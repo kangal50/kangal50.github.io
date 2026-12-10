@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JWT Authentication — Node.js Backend Geliştirme | Evrim Ersin Kangal</title>
+<meta name="description" content="header.payload.signature, HS256 imzası, bcrypt ve refresh token akışı">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+<link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔑</text></svg>">
+<link rel="stylesheet" href="/assets/css/main.css">
+<link rel="canonical" href="https://kangal.github.io/blog/nodejs/data15/">
+<style>body{font-family:Arial,sans-serif;margin:40px}.container,.post-content{text-align:justify}pre{background:#f4f7fb;color:#003566;overflow-x:auto;font-size:14px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;max-width:820px;padding:12px;border-radius:4px;display:block;margin:10px 0;border-left:4px solid #1B5E20}table{border-collapse:collapse;margin:14px 0;width:100%;max-width:820px}table th,table td{border:1px solid #d8dde6;padding:8px 12px;text-align:left}table th{background:#E8F5E9;color:#1B5E20}table tr:nth-child(even) td{background:#fafbfd}h2{color:#1B5E20;border-bottom:2px solid #E8F5E9;padding-bottom:6px;margin-top:28px}h3{color:#FB8C00;margin-top:22px}.post-title{color:#1B5E20}code{background:#E8F5E9;color:#1B5E20;padding:1px 5px;border-radius:3px;font-family:"Courier New",monospace}pre code{background:none;color:inherit;padding:0}.tip-box{background:#FFFDE7;border-left:4px solid #FFC107;padding:12px 16px;margin:14px 0;border-radius:4px}
+.goal-box{background:#E8F5E9;border-left:4px solid #43A047;padding:12px 18px;margin:14px 0;border-radius:4px}.goal-box ul{margin:6px 0 0}
+.intuition{background:#E3F2FD;border-left:4px solid #1E88E5;padding:12px 16px;margin:14px 0;border-radius:4px}
+.warn-box{background:#FFEBEE;border-left:4px solid #E53935;padding:12px 16px;margin:14px 0;border-radius:4px}
+.example{border:1px solid #d8dde6;border-radius:8px;padding:14px 18px;margin:18px 0;background:#fff}.example h3{margin-top:0}.example .lbl{font-weight:bold;color:#1B5E20}
+.example .result{background:#F1F8E9;padding:8px 12px;border-radius:4px;margin:8px 0}.example .pitfall{background:#FFF8E1;padding:8px 12px;border-radius:4px;margin:8px 0}
+details{background:#fafbfd;border:1px solid #d8dde6;border-radius:6px;padding:8px 12px;margin:8px 0 14px}details summary{cursor:pointer;color:#1B5E20;font-weight:bold}
+.summary-box{background:linear-gradient(135deg,#E8F5E9 0%,#F1F8E9 100%);border-left:5px solid #43A047;border-radius:10px;padding:16px 20px;margin:28px 0}
+.lesson-nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:28px 0 70px}.lesson-nav a{display:inline-block;padding:8px 14px;border:1px solid #43A047;border-radius:6px;color:#1B5E20;text-decoration:none}.lesson-nav a:hover{background:#E8F5E9}
+svg text{font-family:Arial,sans-serif}
+@media (max-width:600px){body{margin:16px}}</style></head>
+<body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+<div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">15. JWT Authentication</h2></header><article class="post-content"><div class="container">
+
+<p style="text-align:center;color:#555;font-style:italic;">header.payload.signature, HS256 imzası, bcrypt ve refresh token akışı</p>
+
+<div class="goal-box"><b>🎯 Bu derste öğreneceklerin</b>
+<ul>
+<li><b>Kimlik doğrulama</b> (authentication) ile <b>yetkilendirme</b> (authorization) farkını,</li>
+<li>JWT'nin üç parçasını, <b>base64url</b> kodlamasını ve standart alanları (<code>sub</code>, <code>exp</code>, <code>iat</code>…),</li>
+<li><b>HS256</b> imzasının matematiğini (HMAC-SHA256) ve imzanın neyi garanti ettiğini,</li>
+<li>Parolaları <b>bcrypt</b> ile saklamayı ve <i>cost</i> faktörünün anlamını,</li>
+<li>Access + refresh token akışını ve <b>refresh token rotation</b>'ı.</li>
+</ul></div>
+
+<h2>1. Sezgi: Festival Bilekliği</h2>
+<div class="intuition">
+<p>Festivale girişte kimliğini gösterirsin (<b>login</b>: e-posta + parola). Görevli sana sahte yapılamayan, üzerinde "VIP, Cumartesi geçerli" yazan bir bileklik takar (<b>token</b>). Sonraki her kapıda kimliğini tekrar göstermezsin; görevli sadece bilekliğe bakar ve <i>mühürün gerçek olup olmadığını</i> kontrol eder.</p>
+<p><b>JWT</b> (<i>JSON Web Token</i>) bu bilekliktir: içinde kim olduğun ve yetkilerin yazılıdır (<b>payload</b>), sunucunun gizli anahtarıyla üretilmiş bir mühür taşır (<b>signature</b>). Sunucu her istekte veritabanına bakmadan, sadece imzayı doğrulayarak kim olduğunu bilir → <b>stateless</b> kimlik doğrulama.</p>
+<ul>
+<li><b>Authentication</b>: "Sen kimsin?" → hata kodu 401.</li>
+<li><b>Authorization</b>: "Bunu yapmaya iznin var mı?" → hata kodu 403.</li>
+</ul>
+</div>
+
+<h2>2. JWT'nin Yapısı</h2>
+<pre>eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0MiIsInJvbGUiOiJ1c2VyIiwiaWF0IjoxNzAwMDAwMDAwLCJleHAiOjQxMDI0NDQ4MDB9.o9pca1Ubxz7N4LVPqNEUCygEhu_sBbTR4a1r_57MAEA
+└──────────── header ────────────┘ └──────────────────────────── payload ───────────────────────────────┘ └──────────── signature ────────────┘</pre>
+<table>
+<tr><th>Parça</th><th>İçerik (çözülmüş)</th></tr>
+<tr><td>Header</td><td><code>{"alg":"HS256","typ":"JWT"}</code> — imza algoritması</td></tr>
+<tr><td>Payload</td><td><code>{"sub":"42","role":"user","iat":1700000000,"exp":4102444800}</code> — <b>claim</b>'ler (iddialar)</td></tr>
+<tr><td>Signature</td><td>HMAC-SHA256(secret, header + "." + payload) — 32 bayt, base64url</td></tr>
+</table>
+<p><b>base64url</b>: İkili veriyi URL'de güvenle taşınabilen metne çeviren kodlama (base64'teki <code>+</code> → <code>-</code>, <code>/</code> → <code>_</code>, sondaki <code>=</code> atılır). <b>Şifreleme değildir</b>: herkes çözebilir.</p>
+
+<h3>Standart claim'ler</h3>
+<table>
+<tr><th>Claim</th><th>Anlamı</th></tr>
+<tr><td><code>sub</code></td><td>Subject — token'ın ait olduğu kullanıcı ID'si</td></tr>
+<tr><td><code>iat</code></td><td>Issued at — üretilme zamanı (Unix saniye)</td></tr>
+<tr><td><code>exp</code></td><td>Expiration — son geçerlilik zamanı (Unix saniye)</td></tr>
+<tr><td><code>nbf</code></td><td>Not before — bu zamandan önce geçersiz</td></tr>
+<tr><td><code>iss</code> / <code>aud</code></td><td>Issuer (üreten) / Audience (hedef servis)</td></tr>
+<tr><td><code>jti</code></td><td>JWT ID — benzersiz kimlik (iptal listeleri için)</td></tr>
+</table>
+<div class="warn-box"><b>⚠️</b> Payload herkes tarafından okunabilir. İçine <b>parola, TC kimlik no, kart bilgisi</b> gibi gizli veri koyma. JWT bütünlüğü (değiştirilmediğini) garanti eder, gizliliği değil.</div>
+
+<h2>3. HS256 İmzasının Matematiği</h2>
+<p><b>HMAC</b> (<i>Hash-based Message Authentication Code</i>), bir gizli anahtar ve bir hash fonksiyonuyla mesaj için doğrulama kodu üretir:</p>
+<p style="text-align:center">HMAC(K, m) = H( (K′ ⊕ opad) ‖ H( (K′ ⊕ ipad) ‖ m ) )</p>
+<p>Burada H = SHA-256, K′ = blok boyutuna (64 bayt) getirilmiş anahtar, ipad = 0x36 tekrarı, opad = 0x5c tekrarı, ‖ birleştirme, ⊕ XOR'dur. JWT için:</p>
+<p style="text-align:center"><b>signature = base64url( HMAC-SHA256( secret, base64url(header) + "." + base64url(payload) ) )</b></p>
+<p><b>Neden güvenli?</b> Anahtarı bilmeyen biri payload'u değiştirirse (ör. <code>"role":"admin"</code>), yeni payload için doğru imzayı hesaplayamaz; SHA-256'nın özellikleri nedeniyle anahtarı tahmin etmek pratikte imkânsızdır (anahtar yeterince uzun ve rastgele ise: en az 256 bit, ör. <code>crypto.randomBytes(32).toString('hex')</code>).</p>
+<p><b>HS256 vs RS256:</b> HS256 simetriktir (aynı gizli anahtarla imzala ve doğrula). <b>RS256</b> asimetriktir: auth sunucusu <b>özel</b> anahtarla imzalar, diğer servisler <b>açık</b> anahtarla yalnızca doğrular. Birden çok servis token doğruluyorsa RS256 (veya ES256) tercih edilir.</p>
+
+<h2>4. Parola Saklama: bcrypt</h2>
+<p>Parolalar asla düz metin ya da hızlı bir hash (MD5, SHA-256) ile saklanmaz. Veritabanı sızarsa saldırgan GPU ile saniyede milyarlarca SHA-256 deneyebilir. <b>bcrypt</b> kasıtlı olarak <b>yavaş</b> ve <b>tuzlu</b> (salt) bir parola hash fonksiyonudur.</p>
+<ul>
+<li><b>Salt</b>: Her parolaya eklenen rastgele değer. Aynı parolayı kullanan iki kullanıcının hash'leri farklı olur; önceden hesaplanmış tablolar (rainbow table) işe yaramaz.</li>
+<li><b>Cost faktörü</b> c: İç döngü 2<sup>c</sup> kez çalışır. c'yi 1 artırmak süreyi <b>2 katına</b> çıkarır.</li>
+</ul>
+<pre>$2b$10$pR7/PzSp/epjLL1neYjgM.Wh3mpJTBVOolgOMc6Xzj4w70eFoQenO
+ │   │  └─ 22 karakter salt ──┘└────── 31 karakter hash ──────┘
+ │   └─ cost = 10  (2^10 = 1024 tur)
+ └─ algoritma sürümü</pre>
+<pre>const bcrypt = require('bcrypt');          // veya saf JS: bcryptjs (aynı API)
+const hash = await bcrypt.hash(password, 12);           // kayıt
+const ok   = await bcrypt.compare(password, user.hash); // login</pre>
+
+<h2>5. Express'te JWT Akışı</h2>
+<pre>const jwt = require('jsonwebtoken');
+const { JWT_SECRET } = process.env;
+
+// POST /auth/login
+app.post('/auth/login', async (req, res) =&gt; {
+  const { email, password } = req.body;
+  const user = await prisma.user.findUnique({ where: { email } });
+  const ok = user &amp;&amp; await bcrypt.compare(password, user.passwordHash);
+  if (!ok) return res.status(401).json({ error: 'E-posta veya parola hatalı' });   // hangisi olduğunu söyleme
+
+  const accessToken = jwt.sign({ sub: String(user.id), role: user.role }, JWT_SECRET,
+                               { expiresIn: '15m', algorithm: 'HS256' });
+  res.json({ accessToken });
+});
+
+// Koruma middleware'i
+function requireAuth(req, res, next) {
+  const [scheme, token] = (req.get('Authorization') || '').split(' ');
+  if (scheme !== 'Bearer' || !token) return res.status(401).json({ error: 'Token gerekli' });
+  try {
+    req.user = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+    next();
+  } catch (err) {
+    const msg = err.name === 'TokenExpiredError' ? 'Token süresi dolmuş' : 'Geçersiz token';
+    res.status(401).json({ error: msg });
+  }
+}
+const requireRole = (...roles) =&gt; (req, res, next) =&gt;
+  roles.includes(req.user.role) ? next() : res.status(403).json({ error: 'Yetki yok' });
+
+app.get('/me', requireAuth, (req, res) =&gt; res.json({ id: req.user.sub }));
+app.delete('/users/:id', requireAuth, requireRole('ADMIN'), deleteUser);   // Ders 13'teki enum Role değeri</pre>
+
+<h2>6. Refresh Token ve Rotation</h2>
+<p>Access token'ı kısa ömürlü tutmak (5–15 dk) çalınırsa zararı sınırlar, ama kullanıcıyı sürekli login ekranına atmak istemeyiz. Çözüm iki token:</p>
+<table>
+<tr><th></th><th>Access token</th><th>Refresh token</th></tr>
+<tr><td>Ömür</td><td>Kısa (15 dk)</td><td>Uzun (7–30 gün)</td></tr>
+<tr><td>Nereye gider?</td><td>Her API isteğine (<code>Authorization: Bearer</code>)</td><td>Yalnızca <code>POST /auth/refresh</code>'e</td></tr>
+<tr><td>Nerede saklanır?</td><td>Bellekte (JS değişkeni)</td><td><code>httpOnly; Secure; SameSite=Strict</code> cookie</td></tr>
+<tr><td>Sunucuda kayıt?</td><td>Hayır (stateless)</td><td>Evet (hash'i DB/Redis'te) → iptal edilebilir</td></tr>
+</table>
+<p><b>Rotation</b> (döndürme): Her <code>/auth/refresh</code> çağrısında eski refresh token geçersiz kılınır ve yenisi verilir. Daha önce kullanılmış (geçersiz) bir refresh token tekrar gelirse bu <b>çalınma işaretidir</b> → o kullanıcının tüm refresh token ailesi iptal edilir (<b>reuse detection</b>).</p>
+
+<h2>✍️ Çözümlü Örnekler</h2>
+<p>Kodlar Node.js'in <code>crypto</code> modülü, <code>jsonwebtoken</code> ve <code>bcryptjs</code> paketleriyle çalıştırılarak doğrulanmıştır.</p>
+
+<div class="example">
+<h3>Örnek 1 (orta) — Kütüphanesiz HS256 JWT üretmek</h3>
+<p><span class="lbl">Soru:</span> <code>{ sub: '42', role: 'user', iat: 1700000000, exp: 4102444800 }</code> payload'u ve <code>super-gizli-anahtar</code> secret'ı ile JWT'yi elle üretin. (Bu secret yalnızca ders örneğidir; gerçek projede secret kodda sabit yazılmaz, <code>.env</code>'den okunur ve en az 256 bit rastgele olur.)</p>
+<pre>const crypto = require('crypto');
+const b64url = (obj) =&gt; Buffer.from(JSON.stringify(obj)).toString('base64url');
+
+function signHS256(payload, secret) {
+  const header = { alg: 'HS256', typ: 'JWT' };
+  const data = `${b64url(header)}.${b64url(payload)}`;               // 1) imzalanacak metin
+  const sig = crypto.createHmac('sha256', secret).update(data).digest('base64url');  // 2) HMAC
+  return `${data}.${sig}`;                                            // 3) birleştir
+}
+const token = signHS256({ sub: '42', role: 'user', iat: 1700000000, exp: 4102444800 },
+                        'super-gizli-anahtar');</pre>
+<p><span class="lbl">Çözüm:</span></p>
+<ol>
+<li>base64url(header) = <code>eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9</code> (<code>{"alg":"HS256","typ":"JWT"}</code>'nin kodlanmışı; her HS256 JWT bununla başlar).</li>
+<li>base64url(payload) = <code>eyJzdWIiOiI0MiIsInJvbGUiOiJ1c2VyIiwiaWF0IjoxNzAwMDAwMDAwLCJleHAiOjQxMDI0NDQ4MDB9</code></li>
+<li>HMAC-SHA256 → 32 bayt → base64url (43 karakter): <code>o9pca1Ubxz7N4LVPqNEUCygEhu_sBbTR4a1r_57MAEA</code></li>
+</ol>
+<div class="result"><b>Sonuç:</b> Üretilen token, <code>jsonwebtoken</code>'ın <code>jwt.verify(token, secret)</code> fonksiyonundan başarıyla geçti ve aynı payload'u döndürdü.</div>
+<div class="pitfall"><b>İpucu:</b> Bunu üretimde kendin yazma; kütüphaneler algoritma kontrolü, saat toleransı, <code>aud/iss</code> doğrulaması gibi ayrıntıları da yapar. Amaç mekanizmayı anlamak.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 2 (kolay) — Payload'u kim okuyabilir?</h3>
+<p><span class="lbl">Soru:</span> Elinde yalnızca token var, secret yok. Payload'u okuyabilir misin?</p>
+<pre>const [h, p] = token.split('.');
+console.log(Buffer.from(h, 'base64url').toString());   // {"alg":"HS256","typ":"JWT"}
+console.log(JSON.parse(Buffer.from(p, 'base64url').toString()));
+// { sub: '42', role: 'user', iat: 1700000000, exp: 4102444800 }</pre>
+<div class="result"><b>Sonuç:</b> Evet, secret olmadan herkes okur (jwt.io sitesi de bunu yapar). Secret yalnızca <b>imza üretmek ve doğrulamak</b> için gerekir.</div>
+<div class="pitfall"><b>Sık hata:</b> <code>jwt.decode()</code> ile kullanıcıyı "doğrulamak". <code>decode</code> imzayı kontrol etmez; kimlik doğrulamada her zaman <code>jwt.verify()</code>.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 3 (orta) — Değiştirilmiş token'ı yakalamak</h3>
+<p><span class="lbl">Soru:</span> Saldırgan payload'daki <code>role</code>'ü <code>admin</code> yapıp eski imzayı koruyor. Ne olur?</p>
+<pre>const [h, p, s] = token.split('.');
+const evil = Buffer.from(JSON.stringify({ sub: '42', role: 'admin', iat: 1700000000, exp: 4102444800 })).toString('base64url');
+jwt.verify(`${h}.${evil}.${s}`, secret);
+
+// Elle doğrulama (sabit zamanlı karşılaştırma)
+function verifyHS256(token, secret) {
+  const [h, p, s] = token.split('.');
+  const expected = crypto.createHmac('sha256', secret).update(`${h}.${p}`).digest();
+  const given = Buffer.from(s, 'base64url');
+  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected))
+    throw new Error('Geçersiz imza');
+  const payload = JSON.parse(Buffer.from(p, 'base64url').toString());
+  if (payload.exp &amp;&amp; Date.now() / 1000 &gt;= payload.exp) throw new Error('Token süresi dolmuş');
+  return payload;
+}</pre>
+<p><span class="lbl">Çözüm:</span> Sunucu <code>HMAC(secret, h + "." + evil)</code>'i yeniden hesaplar; payload değiştiği için sonuç eski imzadan tamamen farklıdır (SHA-256'da tek bit değişikliği çıktının ~yarısını değiştirir).</p>
+<div class="result"><b>Sonuç (çalıştırıldı):</b> <code>jsonwebtoken</code>: <code>JsonWebTokenError: invalid signature</code>; elle: <code>Geçersiz imza</code> → 401.</div>
+<div class="pitfall"><b>İpucu:</b> İmzaları <code>===</code> ile değil <code>crypto.timingSafeEqual</code> ile karşılaştır; <code>===</code> ilk farklı karakterde durduğu için ölçülen süre farkıyla imza bayt bayt tahmin edilebilir (timing attack).</div>
+</div>
+
+<div class="example">
+<h3>Örnek 4 (kolay) — <code>exp</code> hesabı</h3>
+<p><span class="lbl">Soru:</span> Token <code>iat = 1700000000</code> anında <code>expiresIn: '15m'</code> ile üretildi. <code>exp</code> nedir, UTC olarak hangi tarihe karşılık gelir? <code>1700001000</code> anında doğrulanırsa?</p>
+<p><span class="lbl">Çözüm:</span></p>
+<ol>
+<li>15 dk = 15 × 60 = 900 sn → <code>exp = 1700000000 + 900 = 1700000900</code>.</li>
+<li><code>new Date(1700000000 * 1000)</code> = 2023-11-14T22:13:20Z → exp = <b>2023-11-14T22:28:20Z</b>. (JWT zamanları <b>saniye</b>, JS <code>Date</code> <b>milisaniye</b> kullanır: ×1000.)</li>
+<li>1700001000 &gt; 1700000900 → süresi 100 sn önce dolmuş.</li>
+</ol>
+<div class="result"><b>Sonuç (çalıştırıldı):</b> <code>jwt.sign({sub:'42'}, secret, {expiresIn:'15m'})</code> için <code>exp − iat = 900</code>; süresi dolmuş token'da <code>TokenExpiredError: jwt expired</code>, <code>expiredAt = 2023-11-14T22:28:20.000Z</code>.</div>
+<div class="pitfall"><b>Sık hata:</b> <code>exp: Date.now() + 900</code> yazmak: milisaniye ile saniyeyi karıştırmak token'ı ~54 bin yıl geçerli yapar! <code>Math.floor(Date.now()/1000) + 900</code> olmalı.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 5 (orta) — bcrypt cost seçimi</h3>
+<p><span class="lbl">Soru:</span> Bu makinede cost 10 ile bir hash ≈ 53 ms sürdü. (a) Cost 12 kaç ms sürer? (b) Saldırgan aynı hızda bir çekirdekle 1 milyon parolalık sözlüğü tek bir hash'e karşı denemek isterse cost 10 ve 12'de kaç saat sürer?</p>
+<p><span class="lbl">Çözüm:</span></p>
+<ol>
+<li>(a) 2<sup>12</sup>/2<sup>10</sup> = 4 kat → 53 × 4 ≈ <b>212 ms</b> (ölçülen: <b>196 ms</b>).</li>
+<li>(b) cost 10: 10<sup>6</sup> × 0.053 s = 53 000 s ≈ <b>14.7 saat</b>; cost 12: 10<sup>6</sup> × 0.212 s = 212 000 s ≈ <b>58.9 saat</b>. Üstelik salt sayesinde bu iş <b>her kullanıcı için ayrı</b> yapılmalıdır.</li>
+<li>Karşılaştırma: SHA-256 bir GPU'da saniyede milyarlarca hesaplanır → aynı sözlük milisaniyeler içinde biter.</li>
+</ol>
+<div class="result"><b>Sonuç:</b> Pratik kural: login'de hash süresi ~100–300 ms olacak şekilde cost seç (günümüzde tipik 10–12).</div>
+<div class="pitfall"><b>Gözlem:</b> Aynı parolayı iki kez hash'lemek farklı sonuç verir (<code>same? false</code>) çünkü salt rastgeledir. Bu yüzden karşılaştırma <code>hash === hash</code> ile değil <code>bcrypt.compare</code> ile yapılır (salt'ı hash'in içinden okur). Not: bcrypt girdinin yalnızca ilk 72 baytını kullanır.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 6 (zor) — Refresh token reuse detection senaryosu</h3>
+<p><span class="lbl">Soru:</span> Kullanıcı login olur ve R1 alır. Saldırgan R1'i çalar. Kullanıcı önce yeniler (R1 → R2), sonra saldırgan R1 ile yenilemeye çalışır. Rotation + reuse detection'lı bir sistemde ne olur?</p>
+<p><span class="lbl">Çözüm:</span></p>
+<table>
+<tr><th>Adım</th><th>Olay</th><th>Sunucudaki durum</th></tr>
+<tr><td>1</td><td>Login → R1 verilir (aile F)</td><td>F: {R1: geçerli}</td></tr>
+<tr><td>2</td><td>Kullanıcı R1 ile yeniler → yeni access + R2</td><td>F: {R1: kullanıldı, R2: geçerli}</td></tr>
+<tr><td>3</td><td>Saldırgan R1 ile yeniler</td><td>R1 "kullanıldı" → <b>yeniden kullanım tespit edildi</b></td></tr>
+<tr><td>4</td><td>Sunucu F ailesinin tamamını iptal eder</td><td>F: {R1, R2: iptal}</td></tr>
+<tr><td>5</td><td>Saldırgan 401 alır; kullanıcı da bir sonraki yenilemede 401 alıp tekrar login olur</td><td>Yeni aile G</td></tr>
+</table>
+<pre>app.post('/auth/refresh', async (req, res) =&gt; {
+  const token = req.cookies.refresh;                         // cookie-parser gerekir
+  const hash = crypto.createHash('sha256').update(token ?? '').digest('hex');
+  const rec = await db.refreshToken.findUnique({ where: { hash } });
+  if (!rec || rec.revoked) return res.status(401).end();
+  if (rec.usedAt) {                                          // REUSE!
+    await db.refreshToken.updateMany({ where: { family: rec.family }, data: { revoked: true } });
+    return res.status(401).json({ error: 'Oturum güvenlik nedeniyle sonlandırıldı' });
+  }
+  await db.refreshToken.update({ where: { hash }, data: { usedAt: new Date() } });
+  const newRefresh = crypto.randomBytes(32).toString('base64url');
+  await db.refreshToken.create({ data: {
+    hash: crypto.createHash('sha256').update(newRefresh).digest('hex'),
+    family: rec.family, userId: rec.userId } });
+  res.cookie('refresh', newRefresh, { httpOnly: true, secure: true, sameSite: 'strict',
+                                     path: '/auth/refresh', maxAge: 7 * 24 * 3600 * 1000 });
+  res.json({ accessToken: jwt.sign({ sub: String(rec.userId) }, JWT_SECRET, { expiresIn: '15m' }) });
+});</pre>
+<div class="result"><b>Sonuç:</b> Çalınan token en fazla bir kez işe yarar; çalınma fark edildiği anda tüm oturum ailesi kapanır.</div>
+<div class="pitfall"><b>İpucu:</b> Refresh token'ı veritabanında da parola gibi <b>hash'li</b> sakla; DB sızarsa token'lar kullanılamaz. Rastgele 32 baytlık token için hızlı SHA-256 yeterlidir (parolalardan farklı olarak tahmin edilemez).</div>
+</div>
+
+<h2>📝 Alıştırmalar</h2>
+<ol>
+<li><p>Header'ı <code>{"alg":"none"}</code> olan, imzasız bir token sunucuya gönderiliyor. <code>jwt.verify(token, secret)</code> ne yapar? Kendi doğrulamanı yazarken neye dikkat etmelisin?</p>
+<details><summary>Cevabı göster</summary><p><code>jsonwebtoken</code> reddeder (test: <code>JsonWebTokenError: jwt signature is required</code>). Kendi kodunda header'daki <code>alg</code>'a güvenme; beklenen algoritmayı sabitle (<code>{ algorithms: ['HS256'] }</code>). "alg: none" ve RS256→HS256 karışıklığı bilinen saldırılardır.</p></details></li>
+<li><p>Access token'ı <code>localStorage</code>'da saklamanın riski nedir?</p>
+<details><summary>Cevabı göster</summary><p>Sayfada bir XSS açığı olursa saldırganın JS kodu <code>localStorage</code>'ı okuyup token'ı çalabilir. <code>httpOnly</code> cookie'ler JS'den okunamaz. Yaygın çözüm: kısa ömürlü access token bellekte, refresh token httpOnly cookie'de (cookie kullanıldığında CSRF'e karşı <code>SameSite</code> önlemi).</p></details></li>
+<li><p>Kullanıcı "çıkış yap" dediğinde stateless bir access token'ı nasıl geçersiz kılarsın?</p>
+<details><summary>Cevabı göster</summary><p>Tam olarak kılamazsın; süresi dolana kadar geçerlidir. Bu yüzden ömür kısa tutulur. Çıkışta refresh token iptal edilir (yeni access alınamaz). Anında iptal şartsa <code>jti</code>'leri <code>exp</code>'e kadar Redis'te bir kara listede tut ve <code>requireAuth</code>'ta kontrol et (stateless'lığın bir kısmından vazgeçilir).</p></details></li>
+<li><p>Cost 11 için 100 ms ölçülüyor. Cost 13 kaç ms sürer?</p>
+<details><summary>Cevabı göster</summary><p>2<sup>13−11</sup> = 4 → ≈ 400 ms.</p></details></li>
+</ol>
+
+<div class="summary-box"><b>📌 Özet</b>
+<ul>
+<li>JWT = base64url(header).base64url(payload).signature; payload okunabilir, gizli değildir.</li>
+<li>HS256: signature = HMAC-SHA256(secret, header.payload); değiştirilen payload doğrulamadan geçmez.</li>
+<li>Her zaman <code>jwt.verify</code> + sabit algoritma; secret ≥ 256 bit rastgele ve <code>.env</code>'de.</li>
+<li>Parolalar bcrypt ile (cost 10–12, süre ×2 / cost+1); <code>bcrypt.compare</code> ile kontrol.</li>
+<li>Kısa ömürlü access token + httpOnly cookie'de refresh token + rotation + reuse detection.</li>
+<li>401 = kimlik yok/geçersiz, 403 = yetki yok.</li>
+</ul></div>
+
+<div class="lesson-nav"><a href="/blog/nodejs/data14/index.html">← 14. Redis — Caching ve Rate Limit</a><a href="/blog/nodejs/index.html">📚 Ders ana sayfası</a><a href="/blog/nodejs/data16/index.html">16. OAuth 2.0 ve Sessions →</a></div>
+
+</div></article></div></div>
+<footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+</body></html>

@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Redis — Caching ve Rate Limit — Node.js Backend Geliştirme | Evrim Ersin Kangal</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+<link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚡</text></svg>">
+<link rel="stylesheet" href="/assets/css/main.css">
+<link rel="canonical" href="https://kangal.github.io/blog/nodejs/data14/">
+<style>body{font-family:Arial,sans-serif;margin:40px}.container,.post-content{text-align:justify}.post{padding-bottom:70px}pre{background:#f4f7fb;color:#003566;overflow-x:auto;font-size:14px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;max-width:820px;padding:12px;border-radius:4px;display:block;margin:10px 0;border-left:4px solid #1B5E20}table{border-collapse:collapse;margin:14px 0;width:100%;max-width:820px}table th,table td{border:1px solid #d8dde6;padding:8px 12px;text-align:left}table th{background:#E8F5E9;color:#1B5E20}table tr:nth-child(even) td{background:#fafbfd}h2{color:#1B5E20;border-bottom:2px solid #E8F5E9;padding-bottom:6px;margin-top:28px}h3{color:#FB8C00;margin-top:22px}.post-title{color:#1B5E20}code{background:#E8F5E9;color:#1B5E20;padding:1px 5px;border-radius:3px;font-family:"Courier New",monospace}pre code{background:none;color:inherit;padding:0}.tip-box{background:#FFFDE7;border-left:4px solid #FFC107;padding:12px 16px;margin:14px 0;border-radius:4px}.goal-box{background:#E3F2FD;border-left:4px solid #1E88E5;padding:12px 16px;margin:14px 0;border-radius:4px}.warn-box{background:#FFEBEE;border-left:4px solid #E53935;padding:12px 16px;margin:14px 0;border-radius:4px}.sum-box{background:#E8F5E9;border:1px solid #A5D6A7;padding:14px 18px;margin:18px 0;border-radius:6px}.ex{border:1px solid #d8dde6;border-left:4px solid #FB8C00;border-radius:6px;padding:12px 16px;margin:16px 0;background:#fffaf3}.ex h3{margin-top:4px}.ex .q{font-weight:bold}.ex .res{background:#E8F5E9;padding:6px 10px;border-radius:4px;margin:8px 0}.ex .hint{color:#8a4b00;font-size:0.95em}details{background:#f7f7f9;border:1px solid #e1e4e8;border-radius:4px;padding:6px 12px;margin:6px 0 12px}details summary{cursor:pointer;color:#1B5E20;font-weight:bold}.navrow{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:24px}</style></head>
+<body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+<div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">14. Redis — Caching ve Rate Limit</h2></header><article class="post-content"><div class="container">
+
+<p style="text-align:center;color:#555;font-style:italic;">Bellek içi anahtar-değer deposu: cache-aside, TTL, rate limit, pub/sub, kilit</p>
+
+<div class="goal-box"><b>🎯 Bu derste öğreneceklerin</b>
+<ul>
+<li>Redis'in ne olduğunu ve neden bu kadar hızlı olduğunu açıklamak</li>
+<li>Temel veri tipleri ve komutlar: String, Hash, List, Set, Sorted Set; <code>EX</code>/<code>TTL</code></li>
+<li><b>Cache-aside</b> desenini Node.js'te uygulamak, cache invalidation (geçersizleştirme) stratejileri</li>
+<li>Fixed window, sliding window ve token bucket <b>rate limit</b> algoritmalarını karşılaştırmak</li>
+<li>Pub/Sub, session store ve <b>dağıtık kilit</b> (distributed lock) kullanımları</li>
+</ul></div>
+
+<h2>1. Sezgi: Masadaki not defteri</h2>
+<p>Veritabanı, bodrumdaki büyük arşiv dolabıdır: her şey oradadır ama her seferinde inip aramak yavaştır. <b>Redis</b> (REmote DIctionary Server) ise masanın üstündeki not defterine benzer: sık bakılan bilgiyi oraya yazarsın, anında okursun. Defter küçüktür ve gerekirse silinebilir — çünkü asıl kayıt arşivdedir.</p>
+<p>Teknik olarak Redis, veriyi <b>RAM'de</b> tutan bir <b>anahtar-değer</b> (key-value) deposudur. Komutları tek bir thread'de sırayla işler; bu yüzden her tekil komut <b>atomiktir</b> (yarıda kesilmez). Tipik okuma/yazma süresi 1 ms'nin altındadır; diskteki bir veritabanı sorgusu ise genelde 5–50 ms sürer.</p>
+<table>
+<tr><th>Kullanım</th><th>Neden Redis?</th></tr>
+<tr><td>Cache</td><td>Pahalı sorgu sonuçlarını TTL ile saklamak</td></tr>
+<tr><td>Rate limit</td><td>Atomik <code>INCR</code> + süre sınırı</td></tr>
+<tr><td>Session store</td><td>Birden çok Node sunucusu ortak oturum okur</td></tr>
+<tr><td>Pub/Sub, kuyruk</td><td>Sunucular arası mesajlaşma (Socket.io adapter, BullMQ)</td></tr>
+<tr><td>Liderlik tablosu</td><td>Sorted Set ile sıralı skorlar</td></tr>
+</table>
+
+<h2>2. Temel komutlar ve veri tipleri</h2>
+<pre>SET user:42:name "Ada"            # string
+GET user:42:name                  # "Ada"
+SET otp:5551234 "839201" EX 120   # 120 saniye sonra kendiliğinden silinir
+TTL otp:5551234                   # kalan saniye; -1 = süresiz, -2 = anahtar yok
+SET lock:order:7 "abc" NX PX 5000 # sadece YOKSA yaz (NX), 5000 ms ömür
+INCR page:views                   # atomik +1, yeni değeri döndürür
+EXPIRE page:views 60
+DEL user:42:name
+
+HSET user:42 name "Ada" age 30    # hash: alan-değer çiftleri
+HGETALL user:42
+LPUSH queue:mail "m1"             # list: kuyruk/yığın
+RPOP queue:mail
+SADD online:users 42 43           # set: tekrarsız küme
+ZADD leaderboard 1500 "ada" 1200 "can"   # sorted set: skora göre sıralı
+ZREVRANGE leaderboard 0 9 WITHSCORES     # ilk 10</pre>
+<p><b>Anahtar adlandırma:</b> <code>nesne:id:alan</code> biçimi (<code>user:42:profile</code>) yaygındır; büyük sistemlerde silme ve izleme kolaylaşır.</p>
+
+<h2>3. Node.js'ten bağlanmak (node-redis v4+)</h2>
+<pre>npm install redis
+
+const { createClient } = require('redis');
+const redis = createClient({ url: process.env.REDIS_URL });   // redis://localhost:6379
+redis.on('error', err =&gt; console.error('Redis hatası', err));
+
+async function main() {
+  await redis.connect();
+  await redis.set('greeting', 'merhaba', { EX: 60 });
+  console.log(await redis.get('greeting'));        // 'merhaba'
+  console.log(await redis.ttl('greeting'));        // ≤ 60
+}
+main();</pre>
+<p>Redis yalnız string saklar; nesneleri <code>JSON.stringify</code> ile yazıp <code>JSON.parse</code> ile okursun.</p>
+
+<h2>4. Cache-aside deseni</h2>
+<p><b>Cache-aside</b> (lazy loading): Uygulama önce cache'e bakar. Varsa (<b>cache hit</b>) onu döner; yoksa (<b>cache miss</b>) veritabanından okur, sonucu cache'e TTL ile yazar ve döner.</p>
+<pre>async function getProduct(id) {
+  const key = `product:${id}`;
+  const cached = await redis.get(key);
+  if (cached) return JSON.parse(cached);                     // HIT
+
+  const product = await Product.findById(id).lean();         // MISS → DB
+  if (product) await redis.set(key, JSON.stringify(product), { EX: 300 });
+  return product;
+}
+
+async function updateProduct(id, data) {
+  const p = await Product.findByIdAndUpdate(id, data, { new: true });
+  await redis.del(`product:${id}`);                          // INVALIDATION
+  return p;
+}</pre>
+<table>
+<tr><th>Strateji</th><th>Nasıl?</th><th>Artı / eksi</th></tr>
+<tr><td>TTL ile süre dolumu</td><td>Her anahtar X saniye yaşar</td><td>Basit; X saniyeye kadar bayat veri</td></tr>
+<tr><td>Yazınca sil (invalidate)</td><td>Güncellemede <code>DEL</code></td><td>Taze veri; bütün yazma yollarında unutulmamalı</td></tr>
+<tr><td>Write-through</td><td>DB'ye yazarken cache'e de yaz</td><td>Cache hep dolu; gereksiz veri de yazılır</td></tr>
+</table>
+<div class="warn-box"><b>⚠️ Cache stampede:</b> Popüler bir anahtarın süresi dolduğu anda yüzlerce istek aynı anda miss alıp veritabanına koşar. Çözümler: TTL'ye rastgele sapma (jitter) eklemek, ilk isteğin kısa bir kilitle yeniden hesaplaması.</div>
+
+<h2>5. Rate limiting</h2>
+<p><b>Rate limit</b>, bir istemcinin (IP, kullanıcı, API anahtarı) belirli sürede yapabileceği istek sayısını sınırlar; aşılınca <b>429 Too Many Requests</b> döner. Brute-force giriş denemelerine ve kötüye kullanıma karşı temel savunmadır.</p>
+<h3>a) Fixed window (sabit pencere)</h3>
+<pre>async function rateLimit(req, res, next) {
+  const pencere = Math.floor(Date.now() / 60000);              // dakika numarası
+  const key = `rl:${req.ip}:${pencere}`;
+  const sayi = await redis.incr(key);                          // atomik
+  if (sayi === 1) await redis.expire(key, 60);                 // ilk istekte ömür ver
+  res.set('X-RateLimit-Remaining', Math.max(0, 100 - sayi));
+  if (sayi &gt; 100) return res.status(429).json({ error: 'Çok fazla istek' });
+  next();
+}</pre>
+<h3>b) Sliding window ve token bucket</h3>
+<table>
+<tr><th>Algoritma</th><th>Fikir</th><th>Artı</th><th>Eksi</th></tr>
+<tr><td>Fixed window</td><td>Her dakika için bir sayaç</td><td>En basit, 1 anahtar</td><td>Pencere sınırında 2× patlama</td></tr>
+<tr><td>Sliding window log</td><td>Her isteğin zamanı Sorted Set'te; son 60 s sayılır</td><td>Kesin</td><td>İstek başına bellek</td></tr>
+<tr><td>Sliding window counter</td><td>Önceki pencere × kalan oran + şimdiki pencere</td><td>Ucuz, yumuşak</td><td>Yaklaşık değer</td></tr>
+<tr><td>Token bucket</td><td>Kova sabit hızla dolar, her istek 1 jeton harcar</td><td>Kontrollü ani yüklere izin</td><td>Durum (jeton, zaman) saklanmalı</td></tr>
+</table>
+<p>Hazır çözüm: <code>express-rate-limit</code> + <code>rate-limit-redis</code> store'u (birden çok sunucuda ortak sayaç için Redis şart).</p>
+
+<h2>6. Pub/Sub, session ve dağıtık kilit</h2>
+<pre>// PUB/SUB — abone için ayrı bağlantı gerekir
+const sub = redis.duplicate(); await sub.connect();
+await sub.subscribe('orders', msg =&gt; console.log('Yeni sipariş:', JSON.parse(msg)));
+await redis.publish('orders', JSON.stringify({ id: 7 }));
+
+// SESSION — express-session + connect-redis
+const session = require('express-session');
+const { RedisStore } = require('connect-redis');   // v8+ (eski sürümlerde default export)
+app.use(session({ store: new RedisStore({ client: redis }), secret: process.env.SESSION_SECRET,
+                  resave: false, saveUninitialized: false, cookie: { httpOnly: true, secure: true, sameSite: 'lax', maxAge: 3600e3 } }));
+
+// DAĞITIK KİLİT — tek Redis düğümü için basit sürüm
+const crypto = require('crypto');
+const token = crypto.randomUUID();
+const ok = await redis.set('lock:report', token, { NX: true, PX: 10000 });
+if (ok) {
+  try { await raporUret(); }
+  finally {
+    // Sadece KENDİ kilidini sil (Lua betiği atomik çalışır)
+    await redis.eval(
+      "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
+      { keys: ['lock:report'], arguments: [token] });
+  }
+}</pre>
+<p><b>Redlock</b>, aynı fikri birden çok bağımsız Redis düğümüne (ör. 5) uygulayıp çoğunluktan (≥3) kilit alarak tek düğüm arızasına dayanıklı hâle getiren algoritmadır (<code>redlock</code> paketi).</p>
+
+<h2>✍️ Çözümlü Örnekler</h2>
+
+<div class="ex"><h3>Örnek 1 (kolay) — TTL değerlerini yorumlama</h3>
+<p class="q">Soru: Sırayla çalıştırılan komutların çıktıları nedir? <code>SET a 1</code>, <code>TTL a</code>, <code>SET b 1 EX 30</code>, (10 s bekle) <code>TTL b</code>, <code>TTL c</code>, <code>SET b 2</code>, <code>TTL b</code>.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li><code>SET a 1</code> → OK; ömür verilmedi → <code>TTL a</code> = <b>-1</b> (süresiz).</li>
+<li><code>SET b 1 EX 30</code> → 10 s sonra <code>TTL b</code> ≈ <b>20</b>.</li>
+<li><code>c</code> hiç yok → <b>-2</b>.</li>
+<li>Düz <code>SET b 2</code> mevcut TTL'yi <b>siler</b> → <code>TTL b</code> = <b>-1</b>.</li>
+</ol>
+<p class="res"><b>Sonuç:</b> -1, ≈20, -2, -1.</p>
+<p class="hint">⚠️ Sık hata: Cache'i güncellerken <code>EX</code> vermeyi unutmak → anahtar sonsuza dek kalır, bellek dolar. TTL'yi korumak için <code>SET ... KEEPTTL</code>.</p></div>
+
+<div class="ex"><h3>Örnek 2 (kolay) — Cache'in kazancını hesaplamak</h3>
+<p class="q">Soru: Bir endpoint saniyede 1 000 istek alıyor. DB sorgusu 50 ms, Redis okuması 1 ms. Cache hit oranı %90. Ortalama gecikme ve DB'ye giden istek sayısı nedir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Hit (%90): sadece Redis → 1 ms.</li>
+<li>Miss (%10): önce Redis'e bakılır (1 ms) + DB (50 ms) = 51 ms (cache'e yazma süresini ihmal ediyoruz).</li>
+<li>Ortalama = 0,9 × 1 + 0,1 × 51 = 0,9 + 5,1 = <b>6 ms</b>.</li>
+<li>DB yükü = 1 000 × 0,1 = <b>100 istek/s</b> (cache olmasaydı 1 000).</li>
+</ol>
+<p class="res"><b>Sonuç:</b> Gecikme 50 ms → 6 ms (≈8 kat), DB yükü 10 kat azalır.</p>
+<p class="hint">💡 Hit oranı %90'dan %99'a çıkınca ortalama 0,99 + 0,01×51 = 1,5 ms olur; son yüzdeler büyük fark yaratır.</p></div>
+
+<div class="ex"><h3>Örnek 3 (orta) — Fixed window'u adım adım izlemek</h3>
+<p class="q">Soru: Limit dakikada 5 istek. Bir IP şu saniyelerde istek atıyor: 0, 10, 20, 30, 40, 50, 55, 59, 60, 61. Bölüm 5a'daki algoritma hangilerine 429 döner? Bu algoritmanın zayıflığı nedir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>0–59. saniyeler pencere 0'dır. Sayaç: 0→1, 10→2, 20→3, 30→4, 40→5 (hepsi ≤5 → OK).</li>
+<li>50→6, 55→7, 59→8 → &gt;5 → <b>429</b>.</li>
+<li>60. saniye yeni pencere (1) → yeni anahtar, sayaç 1 → OK; 61 → 2 → OK.</li>
+</ol>
+<pre>0:OK 10:OK 20:OK 30:OK 40:OK 50:429 55:429 59:429 60:OK 61:OK</pre>
+<p class="res"><b>Sonuç:</b> 50, 55, 59. saniyeler reddedilir (JS ile simüle edilerek doğrulandı).</p>
+<p class="hint">⚠️ Zayıflık: İstemci 5 isteği 59. saniyede, 5 isteği 60. saniyede atarsa <b>2 saniyede 10 istek</b> geçer — limitin 2 katı. Sliding window bu patlamayı yumuşatır.</p></div>
+
+<div class="ex"><h3>Örnek 4 (orta) — Sliding window counter ve token bucket</h3>
+<p class="q">Soru: (a) Limit 100/dk. Önceki dakikada 80, şimdiki dakikada 30 istek var; şimdiki dakikanın %25'i geçti. Sliding window counter yeni isteğe izin verir mi? (b) Token bucket: kapasite 10, dolum hızı 2 jeton/s; t=0'da kova boş. t=3 s'de ardı ardına 8 istek gelirse kaçı geçer?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>(a) Kayan 60 saniyelik pencerenin %75'i önceki dakikaya denk gelir. Tahmin = 80 × (1 − 0,25) + 30 = 60 + 30 = <b>90</b> &lt; 100 → <b>izin</b>.</li>
+<li>(b) 3 s'de birikmiş jeton = min(10, 0 + 2 × 3) = <b>6</b>. İlk 6 istek birer jeton harcar ve geçer; kalan 2 istek 429 alır.</li>
+</ol>
+<p class="res"><b>Sonuç:</b> (a) İzin verilir (tahmini 90). (b) 6 geçer, 2 reddedilir.</p>
+<p class="hint">💡 Token bucket kapasitesi “izin verilen ani yük”tür; dolum hızı ise uzun vadeli ortalama hızdır.</p></div>
+
+<div class="ex"><h3>Örnek 5 (zor) — Kilit neden token ve Lua ile silinir?</h3>
+<p class="q">Soru: İki sunucu (A, B) gece raporunu aynı anda üretmeye çalışıyor. Kilit <code>SET lock:report A NX PX 10000</code> ile alınıyor. A'nın işi 12 s sürerse ve A sonunda düz <code>DEL lock:report</code> yaparsa ne olur? Bölüm 6'daki çözüm bunu nasıl önler?</p>
+<p><b>Çözüm (zaman çizelgesi):</b></p>
+<ol>
+<li>t=0: A kilidi alır (NX başarılı). B denemesi <code>null</code> döner, B çıkar.</li>
+<li>t=10: Kilidin PX süresi dolar, anahtar silinir. A hâlâ çalışıyor.</li>
+<li>t=11: B tekrar dener, <b>kilidi alır</b> (değer = B'nin token'ı).</li>
+<li>t=12: A biter ve düz <code>DEL</code> yapar → <b>B'nin kilidini siler!</b> Artık üçüncü bir süreç de girebilir.</li>
+<li>Çözüm: Kilidin değerine her sahibe özel rastgele bir token yaz; silmeden önce “değer hâlâ benim token'ım mı?” kontrol et. GET ve DEL iki ayrı komut olursa arada değer değişebilir, bu yüzden ikisi tek bir <b>Lua betiği</b> içinde atomik çalıştırılır.</li>
+</ol>
+<p class="res"><b>Sonuç:</b> Token + Lua ile A, t=12'de <code>get == "A-token"</code> koşulunu sağlayamaz ve 0 döner; B'nin kilidi korunur. Ayrıca kilit süresi, işin en kötü süresinden uzun seçilmeli (ya da iş sürerken uzatılmalı).</p></div>
+
+<h2>📝 Alıştırmalar</h2>
+<ol>
+<li>1 milyon aktif oturumun her biri ortalama 500 byte ise Redis'te yaklaşık ne kadar RAM gerekir?
+<details><summary>Cevabı göster</summary>10<sup>6</sup> × 500 B = 5×10<sup>8</sup> B ≈ <b>477 MB</b> (yalnız veri; anahtar adları ve Redis iç yapıları ek yük getirir, pratikte daha fazlası planlanır).</details></li>
+<li>Rate limit kodunda <code>INCR</code> yerine <code>GET</code> + <code>SET sayi+1</code> kullanmak neden hatalıdır?
+<details><summary>Cevabı göster</summary>İki komut arasında başka istek araya girer; ikisi de aynı değeri okuyup aynı değeri yazar → sayım kaybolur (race condition). <code>INCR</code> tek komut olduğu için atomiktir.</details></li>
+<li>Bir ürünün fiyatı güncellendi ama kullanıcılar 5 dakika eski fiyatı gördü. Sebep ve çözüm?
+<details><summary>Cevabı göster</summary>Cache TTL'si 300 s ve güncellemede invalidation yapılmamış. Güncelleme yolunda <code>DEL product:id</code> ekle (veya write-through).</details></li>
+<li>Liderlik tablosunda Ada'nın sırasını nasıl bulursun?
+<details><summary>Cevabı göster</summary><code>ZREVRANK leaderboard "ada"</code> (0 tabanlı; en yüksek skor 0). Skor için <code>ZSCORE</code>.</details></li>
+</ol>
+
+<div class="sum-box"><b>📌 Özet</b>
+<ul>
+<li>Redis: RAM'de, tek thread, atomik komutlar; ms-altı gecikme.</li>
+<li>Cache-aside: get → miss ise DB → set EX; yazmada DEL ile invalidation; stampede'e dikkat.</li>
+<li>Rate limit: fixed window basit ama sınırda 2× patlar; sliding window / token bucket daha düzgün. Aşımda 429.</li>
+<li><code>SET NX PX</code> + benzersiz token + Lua ile güvenli kilit; çok düğümde Redlock.</li>
+<li>Pub/Sub için ayrı bağlantı; çok sunuculu session için Redis store.</li>
+</ul></div>
+
+
+<div class="tip-box navrow"><a href="/blog/nodejs/data13/index.html">← 13. PostgreSQL + Prisma</a><a href="/blog/nodejs/">📚 Ders ana sayfası</a><a href="/blog/nodejs/data15/index.html">15. JWT Authentication →</a></div>
+
+</div></article></div></div>
+<footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+</body></html>

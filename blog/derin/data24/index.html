@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>Evrim Ersin Kangal | Derin Öğrenme · 24 · Autoencoder ve VAE</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/css/mdb.min.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css"/>
+    <link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Roboto+Slab:100,300,400,500,700|Material+Icons">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧠</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="canonical" href="https://kangal.github.io/blog/derin/data24/">
+    <script src="/assets/js/theme.js"></script>
+    <script src="/assets/js/dark_mode.js"></script>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 40px; }
+      .container, .post-content { text-align: justify; }
+      pre { background-color: #f4f7fb; color: #003566; overflow-x: auto; font-size: 15px; line-height: 1.5; font-family: "Courier New", monospace; text-align: left; white-space: pre-wrap; max-width: 820px; padding: 12px; border-radius: 4px; display: block; margin: 10px 0; border-left: 4px solid #003566; }
+      table { border-collapse: collapse; margin: 14px 0; width: 100%; max-width: 820px; }
+      table th, table td { border: 1px solid #d8dde6; padding: 8px 12px; text-align: left; }
+      table th { background: #e3f2fd; color: #003566; }
+      table tr:nth-child(even) td { background: #fafbfd; }
+      h2 { color: #003566; border-bottom: 2px solid #e3f2fd; padding-bottom: 6px; margin-top: 28px; }
+      h3 { color: #f77f00; margin-top: 22px; }
+      .post-title { color: #003566; }
+      code { background: #e3f2fd; color: #003566; padding: 1px 5px; border-radius: 3px; font-family: "Courier New", monospace; }
+      .info-box { background: #e3f2fd; border-left: 4px solid #003566; padding: 12px 16px; margin: 14px 0; border-radius: 4px; }
+      .warn-box { background: #fff3e0; border-left: 4px solid #f77f00; padding: 12px 16px; margin: 14px 0; border-radius: 4px; }
+      .danger-box { background: #ffebee; border-left: 4px solid #c62828; padding: 12px 16px; margin: 14px 0; border-radius: 4px; }
+      .tip-box { background: #fffde7; border-left: 4px solid #ffba08; padding: 12px 16px; margin: 14px 0; border-radius: 4px; }
+      .success-box { background: #e8f5e9; border-left: 4px solid #2e7d32; padding: 12px 16px; margin: 14px 0; border-radius: 4px; }
+      .viz-card { background:#fff; border:1px solid #e0e6ee; border-radius:10px; padding:18px; margin:18px auto; max-width:820px; box-shadow:0 4px 14px rgba(0,53,102,0.06); }
+      .viz-title { font-size:0.95rem; font-weight:700; color:#003566; margin:0 0 4px; text-align:center; }
+      .viz-caption { font-size:0.82rem; color:#666; text-align:center; margin-top:8px; font-style:italic; }
+      .viz-svg { display:block; width:100%; height:auto; max-width:100%; }
+      .legend { display:flex; justify-content:center; gap:18px; flex-wrap:wrap; margin-top:8px; font-size:0.82rem; }
+      .legend span { display:inline-flex; align-items:center; gap:6px; }
+      .legend i { display:inline-block; width:18px; height:3px; border-radius:2px; }
+    </style>
+  </head>
+  <body class="fixed-top-nav ">
+    <header>
+      <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top">
+        <div class="container">
+          <a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a>
+          <button class="navbar-toggler collapsed ml-auto" type="button" data-toggle="collapse" data-target="#navbarNav"><span class="sr-only">Toggle navigation</span><span class="icon-bar top-bar"></span><span class="icon-bar middle-bar"></span><span class="icon-bar bottom-bar"></span></button>
+          <div class="collapse navbar-collapse text-right" id="navbarNav">
+            <ul class="navbar-nav ml-auto flex-nowrap">
+              <li class="nav-item "><a class="nav-link" href="/">about</a></li>
+              <li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li>
+              <li class="nav-item "><a class="nav-link" href="/projects/">projects</a></li>
+              <div class="toggle-container"><a id="light-toggle"><i class="fas fa-moon"></i><i class="fas fa-sun"></i></a></div>
+            </ul>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <div class="container mt-5">
+      <div class="post">
+      <header class="post-header">
+        <h2 class="post-title">24. Autoencoder ve VAE</h2>
+
+<!-- ===================================================== -->
+<!-- ŞEKİL 0 — AE AİLESİ                                     -->
+<!-- ===================================================== -->
+<div class="viz-card">
+  <div class="viz-title">🎨 Şekil 0 — Autoencoder Ailesi</div>
+  <svg class="viz-svg" viewBox="0 0 600 230" xmlns="http://www.w3.org/2000/svg">
+    <text x="300" y="20" font-size="13" font-weight="700" fill="#003566" text-anchor="middle">"Sıkıştır → ayarla → geri yarat" — temsilden üretime</text>
+
+    <g transform="translate(15,45)">
+      <rect width="180" height="170" rx="10" fill="#0277BD" fill-opacity="0.10" stroke="#0277BD" stroke-width="2"/>
+      <text x="90" y="22" font-size="12" font-weight="700" fill="#0277BD" text-anchor="middle">Klasik AE (24.2-4)</text>
+      <text x="90" y="48" font-size="10" fill="#1a2530" text-anchor="middle">Vanilla · Sparse · Denoising</text>
+      <text x="90" y="72" font-size="10" font-family="monospace" fill="#003566" text-anchor="middle">x → z → x̂</text>
+      <text x="90" y="98" font-size="10" fill="#1a2530" text-anchor="middle">deterministik latent</text>
+      <text x="90" y="120" font-size="9" fill="#0277BD" font-style="italic" text-anchor="middle">temsil öğrenme</text>
+      <text x="90" y="135" font-size="9" fill="#0277BD" font-style="italic" text-anchor="middle">anomali, denoising</text>
+    </g>
+
+    <g transform="translate(210,45)">
+      <rect width="180" height="170" rx="10" fill="#43A047" fill-opacity="0.10" stroke="#43A047" stroke-width="2"/>
+      <text x="90" y="22" font-size="12" font-weight="700" fill="#1B5E20" text-anchor="middle">VAE (24.4-7)</text>
+      <text x="90" y="48" font-size="10" fill="#1a2530" text-anchor="middle">olasılıksal latent</text>
+      <text x="90" y="72" font-size="10" font-family="monospace" fill="#003566" text-anchor="middle">z ∼ N(μ, σ²)</text>
+      <text x="90" y="98" font-size="10" fill="#1a2530" text-anchor="middle">ELBO + reparam trick</text>
+      <text x="90" y="120" font-size="9" fill="#1B5E20" font-style="italic" text-anchor="middle">Kingma-Welling '13</text>
+      <text x="90" y="135" font-size="9" fill="#1B5E20" font-style="italic" text-anchor="middle">üretici!</text>
+    </g>
+
+    <g transform="translate(405,45)">
+      <rect width="180" height="170" rx="10" fill="#6a1b9a" fill-opacity="0.12" stroke="#6a1b9a" stroke-width="2"/>
+      <text x="90" y="22" font-size="12" font-weight="700" fill="#6a1b9a" text-anchor="middle">Modern (24.8)</text>
+      <text x="90" y="48" font-size="10" fill="#1a2530" text-anchor="middle">VQ-VAE · β-VAE</text>
+      <text x="90" y="62" font-size="10" fill="#1a2530" text-anchor="middle">Latent Diffusion</text>
+      <text x="90" y="86" font-size="10" font-family="monospace" fill="#003566" text-anchor="middle">ayrık latent / disentangle</text>
+      <text x="90" y="120" font-size="9" fill="#6a1b9a" font-style="italic" text-anchor="middle">DALL-E, Stable Diffusion</text>
+      <text x="90" y="135" font-size="9" fill="#6a1b9a" font-style="italic" text-anchor="middle">üretken AI'nin temeli</text>
+    </g>
+  </svg>
+  <div class="viz-caption">AE deterministik sıkıştırıcı; VAE olasılıksal — bu tek değişiklik onu üretici yapar. Modern üretken AI (DALL-E, Stable Diffusion) hâlâ VAE'nin akrabalarını latent uzayı için kullanır.</div>
+</div>
+
+      </header>
+        <article class="post-content" style="text-align:justify">
+            <div class="container">
+
+<div class="info-box">
+<b>Özet:</b> Autoencoder = girdiyi <b>kendine</b> dönüştüren ağ — basit ama güçlü fikir. Bottleneck katmanı veriyi sıkıştırıp <b>özellikleri</b> öğrenmeye zorlar. <b>Variational AE (VAE)</b> bu fikri olasılığa taşır: latent değişken bir <b>dağılım</b> (öğrenilen $\mu, \sigma$), Gauss prior'a yakınlaştırılır → uzaydan örnekleme ile yeni veri <b>üretilebilir</b>. Bu modülde 4 AE türünü, VAE'nin reparameterization trick'ini, ELBO kayıp türetimini, sayısal örneği ve modern türevleri (VQ-VAE, β-VAE, latent diffusion) inceleyeceğiz.
+</div>
+
+<!-- ===================================================== -->
+<!-- 24.1 AE NEDİR?                                         -->
+<!-- ===================================================== -->
+<h2>24.1) Autoencoder: Self-Supervised Sıkıştırma</h2>
+
+<p>3 parça:</p>
+
+<ol>
+<li><b>Encoder $f_\phi$:</b> Girdi $x \in \mathbb{R}^D$ → latent $z \in \mathbb{R}^d$ ($d \ll D$).</li>
+<li><b>Bottleneck $z$:</b> Sıkıştırılmış temsil — modelin "ne öğrendiği".</li>
+<li><b>Decoder $g_\theta$:</b> $z$ → yeniden inşa $\hat x$.</li>
+</ol>
+
+$$\boxed{\;\hat x = g_\theta(f_\phi(x)), \qquad \mathcal{L} = \|x - \hat x\|^2\;}$$
+
+<div class="tip-box"><b>Sezgi:</b> Bir arkadaşınıza bir resmi telefonda yalnızca 32 kelimeyle anlattığınızı, onun da bu kelimelerden resmi yeniden çizdiğini düşünün. İyi bir sonuç için o 32 kelimeye en önemli bilgiyi ("ortada eğik bir 7 rakamı") koymanız gerekir. Encoder "anlatan", decoder "çizen", <b>latent</b> (gizli) vektör $z$ ise o 32 kelimedir.</div>
+
+<p>Etiket gerekmez! Hedef girdinin kendisi → <b>self-supervised</b>. Bottleneck $D \to d \to D$ "kıstırması" modeli en önemli özellikleri tutmaya zorlar.</p>
+
+<div class="viz-card">
+  <div class="viz-title">⏳ Şekil 1 — Autoencoder Pipeline</div>
+  <svg class="viz-svg" viewBox="0 0 600 220" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="arAE" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#0277BD"/></marker></defs>
+
+    <!-- Input -->
+    <polygon points="20,40 100,80 100,140 20,180" fill="#e3f2fd" stroke="#003566" stroke-width="2"/>
+    <text x="60" y="113" text-anchor="middle" font-size="14" font-weight="700" fill="#003566">x</text>
+    <text x="60" y="200" text-anchor="middle" font-size="9" fill="#003566">girdi (D=784)</text>
+
+    <line x1="100" y1="110" x2="125" y2="110" stroke="#0277BD" stroke-width="2" marker-end="url(#arAE)"/>
+
+    <!-- Encoder (taper) -->
+    <polygon points="125,80 230,100 230,120 125,140" fill="#fff3e0" stroke="#f77f00" stroke-width="2"/>
+    <text x="178" y="115" text-anchor="middle" font-size="11" fill="#bf360c" font-weight="700">Encoder</text>
+    <text x="178" y="175" text-anchor="middle" font-size="9" fill="#bf360c">f_φ</text>
+
+    <line x1="230" y1="110" x2="265" y2="110" stroke="#0277BD" stroke-width="2" marker-end="url(#arAE)"/>
+
+    <!-- Bottleneck z -->
+    <rect x="265" y="90" width="60" height="40" rx="6" fill="#fffde7" stroke="#ffba08" stroke-width="2.5"/>
+    <text x="295" y="115" text-anchor="middle" font-size="14" fill="#5d4e00" font-weight="700">z</text>
+    <text x="295" y="200" text-anchor="middle" font-size="9" fill="#5d4e00">latent (d=32)</text>
+
+    <line x1="325" y1="110" x2="360" y2="110" stroke="#0277BD" stroke-width="2" marker-end="url(#arAE)"/>
+
+    <!-- Decoder (expand) -->
+    <polygon points="360,100 360,120 465,140 465,80" fill="#fff3e0" stroke="#f77f00" stroke-width="2"/>
+    <text x="412" y="115" text-anchor="middle" font-size="11" fill="#bf360c" font-weight="700">Decoder</text>
+    <text x="412" y="175" text-anchor="middle" font-size="9" fill="#bf360c">g_θ</text>
+
+    <line x1="465" y1="110" x2="490" y2="110" stroke="#0277BD" stroke-width="2" marker-end="url(#arAE)"/>
+
+    <!-- Output -->
+    <polygon points="490,80 570,40 570,180 490,140" fill="#ffebee" stroke="#c62828" stroke-width="2"/>
+    <text x="530" y="113" text-anchor="middle" font-size="14" font-weight="700" fill="#c62828">x̂</text>
+    <text x="530" y="200" text-anchor="middle" font-size="9" fill="#c62828">yeniden inşa</text>
+
+    <!-- Loss arrow -->
+    <path d="M 60 50 Q 295 15 530 50" stroke="#c62828" stroke-width="2" stroke-dasharray="4,2" fill="none"/>
+    <text x="295" y="20" text-anchor="middle" font-size="10" fill="#c62828" font-weight="700">L = ‖x − x̂‖²</text>
+  </svg>
+  <div class="viz-caption">Klasik "saat kumu" şekli: $D \to d \to D$ (tipik MNIST: 784 → 32 → 784). Bottleneck modelin tüm bilgiyi 32 sayıya sığdırmasını zorlar — özet "anlam" çıkarımı.</div>
+</div>
+
+<!-- ===================================================== -->
+<!-- 24.2 AE VARYANTLARI                                    -->
+<!-- ===================================================== -->
+<h2>24.2) AE Varyantları: Vanilla, Sparse, Denoising</h2>
+
+<table>
+<tr><th>Tür</th><th>Loss</th><th>Niye?</th></tr>
+<tr><td>Vanilla AE</td><td>$\|x - \hat x\|^2$</td><td>Sade sıkıştırma</td></tr>
+<tr><td>Sparse AE</td><td>$\|x - \hat x\|^2 + \lambda \|z\|_1$</td><td>Az nöron aktif → yorumlanabilir</td></tr>
+<tr><td>Denoising AE</td><td>$\|x - g(f(x + \text{noise}))\|^2$</td><td>Gürültüden gerçek manifoldu öğren</td></tr>
+<tr><td>Contractive AE</td><td>$+ \|J_f(x)\|_F^2$</td><td>Latent x'in küçük değişimlerine duyarsız</td></tr>
+</table>
+
+<p><b>Denoising AE'in dehası:</b> Girdiye gürültü ekleyip <b>orijinali</b> tahmin et → modelin "gerçek dağılım nereye yatık?" sorusunu öğrenmesi gerek. Bu, modern Diffusion modellerinin (Modül 25) doğrudan atası.</p>
+
+<!-- ===================================================== -->
+<!-- 24.3 AE'NİN SORUNU                                     -->
+<!-- ===================================================== -->
+<h2>24.3) Klasik AE'in Üretici Olamamasının Sebebi</h2>
+
+<p>"Eğer AE bana $z$'yi $\hat x$'e çeviriyorsa, neden rastgele $z$ üretip yeni görüntü yapamıyorum?"</p>
+
+<p>Sebep: AE'in latent uzayı <b>düzensiz</b>. Eğitim verisi belli noktalar etrafında "küme küme" oturmuş; aralardaki uzay anlamsız. Rastgele $z$ örnekle → çıkış genelde gürültü.</p>
+
+<div class="viz-card">
+  <div class="viz-title">🌌 Şekil 2 — AE Latent Uzayı vs VAE Latent Uzayı</div>
+  <svg class="viz-svg" viewBox="0 0 600 240" xmlns="http://www.w3.org/2000/svg">
+    <text x="150" y="22" font-size="12" font-weight="700" fill="#bf360c" text-anchor="middle">Klasik AE: dağınık kümeler</text>
+    <text x="450" y="22" font-size="12" font-weight="700" fill="#1B5E20" text-anchor="middle">VAE: Gauss'a yakın sürekli</text>
+
+    <!-- LEFT: AE -->
+    <g transform="translate(30,40)">
+      <rect width="240" height="180" fill="#fafbfd" stroke="#bbb"/>
+      <line x1="120" y1="0" x2="120" y2="180" stroke="#ccc"/>
+      <line x1="0" y1="90" x2="240" y2="90" stroke="#ccc"/>
+
+      <!-- Scattered, isolated clusters -->
+      <g fill="#bf360c">
+        <circle cx="40"  cy="40"  r="3"/>
+        <circle cx="48"  cy="45"  r="3"/>
+        <circle cx="42"  cy="50"  r="3"/>
+        <circle cx="190" cy="50"  r="3"/>
+        <circle cx="195" cy="58"  r="3"/>
+        <circle cx="60"  cy="150" r="3"/>
+        <circle cx="65"  cy="155" r="3"/>
+        <circle cx="180" cy="140" r="3"/>
+        <circle cx="185" cy="148" r="3"/>
+        <circle cx="180" cy="155" r="3"/>
+      </g>
+
+      <!-- Random sample point in empty space -->
+      <circle cx="120" cy="100" r="5" fill="none" stroke="#c62828" stroke-width="2"/>
+      <text x="120" y="115" text-anchor="middle" font-size="9" fill="#c62828">rastgele z</text>
+      <text x="120" y="128" text-anchor="middle" font-size="9" fill="#c62828">→ gürültü çıkar</text>
+    </g>
+
+    <!-- RIGHT: VAE -->
+    <g transform="translate(330,40)">
+      <rect width="240" height="180" fill="#fafbfd" stroke="#bbb"/>
+      <line x1="120" y1="0" x2="120" y2="180" stroke="#ccc"/>
+      <line x1="0" y1="90" x2="240" y2="90" stroke="#ccc"/>
+
+      <!-- Continuous Gaussian-like distribution -->
+      <ellipse cx="120" cy="90" rx="100" ry="70" fill="#1B5E20" fill-opacity="0.1"/>
+      <ellipse cx="120" cy="90" rx="80"  ry="55" fill="#1B5E20" fill-opacity="0.15"/>
+      <ellipse cx="120" cy="90" rx="55"  ry="38" fill="#1B5E20" fill-opacity="0.2"/>
+      <ellipse cx="120" cy="90" rx="30"  ry="20" fill="#1B5E20" fill-opacity="0.3"/>
+
+      <!-- Many points scattered uniformly -->
+      <g fill="#1B5E20">
+        <circle cx="80"  cy="70"  r="2"/>
+        <circle cx="100" cy="80"  r="2"/>
+        <circle cx="120" cy="60"  r="2"/>
+        <circle cx="140" cy="90"  r="2"/>
+        <circle cx="100" cy="100" r="2"/>
+        <circle cx="130" cy="110" r="2"/>
+        <circle cx="160" cy="85"  r="2"/>
+        <circle cx="90"  cy="120" r="2"/>
+        <circle cx="150" cy="65"  r="2"/>
+        <circle cx="170" cy="100" r="2"/>
+        <circle cx="60"  cy="90"  r="2"/>
+        <circle cx="180" cy="120" r="2"/>
+      </g>
+
+      <!-- Random sample → meaningful output -->
+      <circle cx="135" cy="75" r="5" fill="none" stroke="#1B5E20" stroke-width="2"/>
+      <text x="135" y="60" text-anchor="middle" font-size="9" fill="#1B5E20">rastgele z</text>
+      <text x="135" y="135" text-anchor="middle" font-size="9" fill="#1B5E20">→ anlamlı çıkış!</text>
+    </g>
+  </svg>
+  <div class="viz-caption">AE'de latent değerler keyfi — eğitim verisi noktalardan oluşur, aralarda boşluk. VAE KL kısıtıyla latent dağılımını $\mathcal{N}(0, I)$'a "iter" → her nokta anlamlı, sürekli interpolasyon mümkün.</div>
+</div>
+
+<!-- ===================================================== -->
+<!-- 24.4 VAE                                               -->
+<!-- ===================================================== -->
+<h2>24.4) Variational Autoencoder (VAE)</h2>
+
+<p>Kingma &amp; Welling (2013). Üç değişiklik:</p>
+
+<ol>
+<li><b>Encoder dağılım üretir:</b> Tek $z$ değil, $(\mu, \sigma)$ — yani $z$'nin dağılımı $q_\phi(z|x) = \mathcal{N}(\mu_\phi(x), \sigma_\phi(x)^2)$.</li>
+<li><b>Reparameterization trick:</b> $z = \mu + \sigma \odot \epsilon$, $\epsilon \sim \mathcal{N}(0, I)$ → gradient akabilir.</li>
+<li><b>KL düzenleyicisi:</b> Loss'a $D_{KL}(q_\phi(z|x) \| p(z))$ ekle, $p(z) = \mathcal{N}(0, I)$ prior. Latent uzayı standart Gauss'a doğru iter.</li>
+</ol>
+
+<div class="viz-card">
+  <div class="viz-title">🎲 Şekil 3 — VAE: Reparameterization Trick</div>
+  <svg class="viz-svg" viewBox="0 0 600 240" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="arVae" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#0277BD"/></marker></defs>
+
+    <!-- Input -->
+    <rect x="20" y="100" width="50" height="40" fill="#e3f2fd" stroke="#003566"/>
+    <text x="45" y="125" text-anchor="middle" font-size="13" fill="#003566" font-weight="700">x</text>
+
+    <line x1="70" y1="120" x2="92" y2="120" stroke="#0277BD" stroke-width="2" marker-end="url(#arVae)"/>
+
+    <!-- Encoder -->
+    <rect x="92" y="80" width="80" height="80" rx="6" fill="#fff3e0" stroke="#f77f00" stroke-width="2"/>
+    <text x="132" y="125" text-anchor="middle" font-size="11" fill="#bf360c" font-weight="700">Encoder</text>
+
+    <line x1="172" y1="100" x2="200" y2="80" stroke="#0277BD" stroke-width="1.5" marker-end="url(#arVae)"/>
+    <line x1="172" y1="140" x2="200" y2="160" stroke="#0277BD" stroke-width="1.5" marker-end="url(#arVae)"/>
+
+    <!-- μ -->
+    <rect x="200" y="60" width="50" height="35" fill="#e8f5e9" stroke="#1B5E20"/>
+    <text x="225" y="83" text-anchor="middle" font-size="13" fill="#1B5E20" font-weight="700">μ</text>
+
+    <!-- σ -->
+    <rect x="200" y="145" width="50" height="35" fill="#e8f5e9" stroke="#1B5E20"/>
+    <text x="225" y="168" text-anchor="middle" font-size="13" fill="#1B5E20" font-weight="700">σ</text>
+
+    <!-- Random ε -->
+    <rect x="200" y="210" width="50" height="22" fill="#fffde7" stroke="#ffba08"/>
+    <text x="225" y="225" text-anchor="middle" font-size="11" fill="#5d4e00" font-weight="700">ε∼N(0,I)</text>
+
+    <!-- ⊙ multiply σ × ε -->
+    <line x1="225" y1="180" x2="290" y2="180" stroke="#0277BD" stroke-width="1.5"/>
+    <line x1="225" y1="210" x2="290" y2="210" stroke="#0277BD" stroke-width="1.5"/>
+    <circle cx="295" cy="195" r="13" fill="#fff3e0" stroke="#f77f00" stroke-width="2"/>
+    <text x="295" y="200" text-anchor="middle" font-size="14" fill="#bf360c" font-weight="700">⊙</text>
+
+    <!-- ⊕ add μ + (σ⊙ε) -->
+    <line x1="225" y1="95" x2="335" y2="120" stroke="#0277BD" stroke-width="1.5" marker-end="url(#arVae)"/>
+    <line x1="308" y1="195" x2="335" y2="135" stroke="#0277BD" stroke-width="1.5" marker-end="url(#arVae)"/>
+    <circle cx="345" cy="125" r="13" fill="#fffde7" stroke="#ffba08" stroke-width="2"/>
+    <text x="345" y="130" text-anchor="middle" font-size="14" fill="#5d4e00" font-weight="700">+</text>
+
+    <line x1="358" y1="125" x2="380" y2="125" stroke="#0277BD" stroke-width="2" marker-end="url(#arVae)"/>
+
+    <!-- z -->
+    <rect x="380" y="105" width="50" height="40" fill="#e8f5e9" stroke="#1B5E20" stroke-width="2"/>
+    <text x="405" y="130" text-anchor="middle" font-size="13" fill="#1B5E20" font-weight="700">z</text>
+
+    <line x1="430" y1="125" x2="455" y2="125" stroke="#0277BD" stroke-width="2" marker-end="url(#arVae)"/>
+
+    <!-- Decoder -->
+    <rect x="455" y="90" width="80" height="70" rx="6" fill="#fff3e0" stroke="#f77f00" stroke-width="2"/>
+    <text x="495" y="130" text-anchor="middle" font-size="11" fill="#bf360c" font-weight="700">Decoder</text>
+
+    <line x1="535" y1="125" x2="555" y2="125" stroke="#0277BD" stroke-width="2" marker-end="url(#arVae)"/>
+
+    <rect x="555" y="105" width="40" height="40" fill="#ffebee" stroke="#c62828"/>
+    <text x="575" y="130" text-anchor="middle" font-size="13" fill="#c62828" font-weight="700">x̂</text>
+
+    <text x="300" y="40" text-anchor="middle" font-size="11" fill="#003566" font-weight="700">z = μ + σ ⊙ ε  ← gradient μ ve σ'ya akar (ε rastgele ama parametre değil)</text>
+  </svg>
+  <div class="viz-caption">Püf nokta: rastgelelik yalnız $\epsilon$'da. Gradient $z$'den $\mu$ ve $\sigma$'ya doğal akar — sanki "deterministik" bir hesaplamış gibi. $\epsilon$'ya gradient gerekmez (parametresi yok).</div>
+</div>
+
+<!-- ===================================================== -->
+<!-- 24.5 ELBO                                              -->
+<!-- ===================================================== -->
+<h2>24.5) ELBO: VAE'in Loss Türetimi</h2>
+
+<p>VAE'in matematiksel kalbi: <b>Evidence Lower BOund (ELBO)</b>. Asıl hedef veri olasılığını $\log p(x)$ maksimize etmek; analitik intractable, ama alttan sınır:</p>
+
+$$\log p(x) \ge \mathbb{E}_{q_\phi(z|x)}\bigl[\log p_\theta(x|z)\bigr] - D_{KL}\bigl(q_\phi(z|x) \| p(z)\bigr)$$
+
+<p>Negatif al → minimize edilen kayıp:</p>
+
+$$\boxed{\;\mathcal{L}_{\text{VAE}} = \underbrace{-\mathbb{E}[\log p_\theta(x|z)]}_{\text{recon kayıp}} + \underbrace{D_{KL}(q_\phi(z|x) \| \mathcal{N}(0, I))}_{\text{KL düzenleyicisi}}\;}$$
+
+<p><b>Recon</b>: Decoder $z$'den $x$'i ne kadar iyi inşa eder? Tipik MSE veya BCE.</p>
+<p><b>KL</b>: Encoder dağılımı standart Gauss'a ne kadar yakın?</p>
+
+<h3>Alt Sınır Nereden Geliyor? (Adım Adım)</h3>
+<p>Eşitsizliği tek bir özdeşlikten çıkarabiliriz. $\log p(x)$, $z$'ye bağlı olmadığı için herhangi bir dağılım altında beklentisi kendisine eşittir; Bayes kuralıyla $p(x) = p(x,z)/p(z|x)$ yazıp pay ve paydayı $q_\phi(z|x)$ ile genişletelim:</p>
+$$\log p(x) = \mathbb{E}_{q}\Bigl[\log \frac{p(x,z)}{p(z|x)}\Bigr] = \underbrace{\mathbb{E}_{q}\Bigl[\log \frac{p(x,z)}{q(z|x)}\Bigr]}_{\text{ELBO}} + \underbrace{\mathbb{E}_{q}\Bigl[\log \frac{q(z|x)}{p(z|x)}\Bigr]}_{D_{KL}(q(z|x)\,\|\,p(z|x))\ \ge\ 0}$$
+<p>KL her zaman sıfır veya pozitif olduğundan $\log p(x) \ge \text{ELBO}$ çıkar. Aradaki fark, encoder'ın tahmin ettiği $q(z|x)$ ile gerçek (hesaplanamayan) posterior $p(z|x)$ arasındaki KL'dir: encoder ne kadar iyiyse sınır o kadar sıkıdır. Son olarak $p(x,z) = p(x|z)\,p(z)$ yazılınca ELBO iki parçaya ayrılır:</p>
+$$\text{ELBO} = \mathbb{E}_{q}\bigl[\log p(x|z)\bigr] + \mathbb{E}_{q}\Bigl[\log \frac{p(z)}{q(z|x)}\Bigr] = \mathbb{E}_{q}\bigl[\log p(x|z)\bigr] - D_{KL}\bigl(q(z|x)\,\|\,p(z)\bigr)$$
+<p>Bu tam olarak yukarıdaki iki terimdir. Sezgi: ELBO'yu büyütmek iki şeyi birden yapar — veriyi iyi açıklamak (recon) ve gerçek posterior'a yaklaşmak (aradaki KL'yi küçültmek).</p>
+
+<h3>Diagonal Gauss için Kapalı KL</h3>
+
+<p>$q = \mathcal{N}(\mu, \mathrm{diag}(\sigma^2))$, $p = \mathcal{N}(0, I)$:</p>
+
+$$D_{KL} = \dfrac{1}{2}\sum_{i=1}^{d}\left(\sigma_i^2 + \mu_i^2 - 1 - \log \sigma_i^2\right)$$
+
+<p>Pratikte ağ doğrudan $\sigma^2$ yerine $\log \sigma^2$ üretir: $\log\sigma^2$ her reel değeri alabilir, $\sigma^2 = \exp(\log\sigma^2)$ ise her zaman pozitif çıkar. Böylece varyansın negatif olmaması garanti edilir ve sayısal olarak daha kararlıdır.</p>
+
+<!-- ===================================================== -->
+<!-- 24.6 SAYISAL ÖRNEK                                     -->
+<!-- ===================================================== -->
+<h2>24.6) Tam Sayısal Akış (1 Örnek, $d=2$)</h2>
+
+<p>Encoder çıktısı:</p>
+$$\mu = (0.3,\ -0.5), \qquad \log\sigma^2 = (-1.0,\ 0.5)$$
+
+<h3>Adım 1 — $\sigma$ hesabı</h3>
+$$\sigma = \exp(0.5 \cdot \log\sigma^2) = (\exp(-0.5),\ \exp(0.25)) = (0.6065,\ 1.2840)$$
+
+<h3>Adım 2 — $\epsilon$ örnekle (eğitim için, sabit varsay)</h3>
+$$\epsilon = (0.5,\ -1.2)$$
+
+<h3>Adım 3 — Reparam: $z = \mu + \sigma \odot \epsilon$</h3>
+$$z_1 = 0.3 + 0.6065 \cdot 0.5 = 0.3 + 0.3033 = 0.6033$$
+$$z_2 = -0.5 + 1.2840 \cdot (-1.2) = -0.5 - 1.5408 = -2.0408$$
+$$z = (0.6033,\ -2.0408)$$
+
+<h3>Adım 4 — KL Hesabı</h3>
+
+$$\sigma^2 = (0.3679,\ 1.6487), \quad \mu^2 = (0.09,\ 0.25)$$
+
+<p>KL terimi tek tek:</p>
+$$\text{Boyut 1: } 0.5 \cdot (0.3679 + 0.09 - 1 - (-1.0)) = 0.5 \cdot 0.4579 = 0.2290$$
+$$\text{Boyut 2: } 0.5 \cdot (1.6487 + 0.25 - 1 - 0.5) = 0.5 \cdot 0.3987 = 0.1994$$
+
+$$D_{KL} = 0.2290 + 0.1994 = \boxed{0.4283}$$
+
+<h3>Adım 5 — Toplam Kayıp</h3>
+
+<p>Decoder $z$'den $\hat x$ ürettikten sonra (örneğin MSE 0.15):</p>
+$$\mathcal{L}_{\text{VAE}} = 0.15 + 0.4283 = 0.5783$$
+
+<div class="success-box">
+<b>Anahtar gözlem:</b> KL terimi olmazsa VAE → AE'e döner, latent uzayı dağılır. KL terimi kayba çok baskın gelirse (ya da decoder çok güçlüyse) "posterior collapse" olur: KL sıfıra iner, $\mu \to 0$, $\sigma \to 1$ → encoder $x$'i tamamen yok sayar. Bu yüzden <b>β-VAE</b>: $\mathcal{L} = \text{recon} + \beta \cdot \text{KL}$ ile $\beta$ ayarla.
+</div>
+
+<!-- ===================================================== -->
+<!-- 24.7 LATENT INTERPOLATION                              -->
+<!-- ===================================================== -->
+<h2>24.7) Latent Uzayda Yürüyüş</h2>
+
+<p>VAE'in tatmin edici özelliği: <b>latent uzayda lineer interpolasyon</b> = anlamlı çıktı dönüşümü.</p>
+
+<div class="viz-card">
+  <div class="viz-title">🌀 Şekil 4 — Latent Interpolasyon: 2 Rakamı 8 Rakamına Dönüştür</div>
+  <svg class="viz-svg" viewBox="0 0 600 200" xmlns="http://www.w3.org/2000/svg">
+    <text x="300" y="20" font-size="13" font-weight="700" fill="#003566" text-anchor="middle">z = (1−α)·z_A + α·z_B  →  her α için anlamlı görüntü</text>
+
+    <!-- Sequence of digit-like glyphs -->
+    <g font-size="32" text-anchor="middle" fill="#003566" font-weight="700">
+      <text x="60"  y="110">2</text>
+      <text x="135" y="110">2̆</text>
+      <text x="210" y="110">3</text>
+      <text x="285" y="110">5</text>
+      <text x="360" y="110">5̃</text>
+      <text x="435" y="110">8</text>
+      <text x="510" y="110">8</text>
+    </g>
+
+    <!-- α labels -->
+    <g font-size="9" text-anchor="middle" fill="#666">
+      <text x="60"  y="160">α=0.0</text>
+      <text x="135" y="160">α=0.17</text>
+      <text x="210" y="160">α=0.33</text>
+      <text x="285" y="160">α=0.5</text>
+      <text x="360" y="160">α=0.67</text>
+      <text x="435" y="160">α=0.83</text>
+      <text x="510" y="160">α=1.0</text>
+    </g>
+
+    <!-- Latent z bar -->
+    <line x1="40" y1="180" x2="540" y2="180" stroke="#1B5E20" stroke-width="3"/>
+    <circle cx="60" cy="180" r="4" fill="#0277BD"/>
+    <text x="60" y="195" text-anchor="middle" font-size="9" fill="#0277BD">z_A</text>
+    <circle cx="510" cy="180" r="4" fill="#bf360c"/>
+    <text x="510" y="195" text-anchor="middle" font-size="9" fill="#bf360c">z_B</text>
+
+    <text x="300" y="55" text-anchor="middle" font-size="10" fill="#666" font-style="italic">Düz çizgi üstünde 7 nokta — her biri decoder'a verilir</text>
+  </svg>
+  <div class="viz-caption">2 başlangıç → 8 son. Aradaki örneklemeler "yarı-2", "3 ile 5 arası", "5'imsi 8" gibi anlamlı ara sınıflar verir. AE'de bu yol genelde gürültüye düşer; VAE sürekli bir manifold öğrenmiştir.</div>
+</div>
+
+<!-- ===================================================== -->
+<!-- 24.8 MODERN                                            -->
+<!-- ===================================================== -->
+<h2>24.8) Modern VAE Türevleri</h2>
+
+<table>
+<tr><th>Model</th><th>Yenilik</th><th>Etki</th></tr>
+<tr><td>β-VAE</td><td>$\beta$ ile KL ağırlığı</td><td>Disentangled latent (her boyut farklı özellik)</td></tr>
+<tr><td>Conditional VAE</td><td>$q(z|x, y)$ (etiket koşullu)</td><td>Etiketli üretim</td></tr>
+<tr><td>VQ-VAE</td><td>Latent ayrık (codebook)</td><td>DALL-E, audio (Jukebox)</td></tr>
+<tr><td>NVAE</td><td>Hiyerarşik latent</td><td>Yüksek çözünürlük</td></tr>
+<tr><td>Latent Diffusion</td><td>VAE encoder + diffusion latent uzayda</td><td>Stable Diffusion temeli!</td></tr>
+</table>
+
+<div class="info-box">
+<b>VQ-VAE sezgisi:</b> Sürekli $z$ yerine, $K$ "kod kelimesi"nden en yakını seçilir → ayrık latent. Bu sayede bir görüntü, her biri $K$ koddan birini gösteren $32\times32 = 1024$ uzunlukta bir token dizisi olur → Transformer ile dil-tipi üretim. DALL-E'nin temeli.
+</div>
+
+<div class="info-box">
+<b>Stable Diffusion'ın sırrı:</b> 512×512 görüntü doğrudan diffuse etmek pahalı. Önce bir VAE ile 64×64 latent'e in, ORADA diffusion yap, sonra VAE decoder ile 512×512'ye geri çık. Uzamsal konum sayısı $512^2/64^2 = 64$ kat azalır; hesap maliyeti kabaca o oranda düşer, kalite ise neredeyse korunur.
+</div>
+
+<!-- ===================================================== -->
+<!-- 24.9 PYTORCH                                           -->
+<!-- ===================================================== -->
+<h2>24.9) PyTorch Karşılığı</h2>
+
+<pre>import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+# --- Vanilla AE ---
+class VanillaAE(nn.Module):
+    def __init__(self, in_dim=784, latent_dim=32):
+        super().__init__()
+        self.encoder = nn.Sequential(
+            nn.Linear(in_dim, 256), nn.ReLU(),
+            nn.Linear(256, latent_dim),
+        )
+        self.decoder = nn.Sequential(
+            nn.Linear(latent_dim, 256), nn.ReLU(),
+            nn.Linear(256, in_dim), nn.Sigmoid(),
+        )
+    def forward(self, x):
+        z = self.encoder(x)
+        return self.decoder(z), z
+
+# --- VAE ---
+class VAE(nn.Module):
+    def __init__(self, in_dim=784, latent_dim=32):
+        super().__init__()
+        self.fc1     = nn.Linear(in_dim, 256)
+        self.fc_mu   = nn.Linear(256, latent_dim)
+        self.fc_logv = nn.Linear(256, latent_dim)         # log σ²
+        self.dec1    = nn.Linear(latent_dim, 256)
+        self.dec2    = nn.Linear(256, in_dim)
+
+    def encode(self, x):
+        h = F.relu(self.fc1(x))
+        return self.fc_mu(h), self.fc_logv(h)             # μ, log σ²
+
+    def reparam(self, mu, logv):
+        std = torch.exp(0.5 * logv)                       # σ
+        eps = torch.randn_like(std)                       # ε ∼ N(0, I)
+        return mu + std * eps                             # z
+
+    def decode(self, z):
+        h = F.relu(self.dec1(z))
+        return torch.sigmoid(self.dec2(h))                # x̂ ∈ [0,1]
+
+    def forward(self, x):
+        mu, logv = self.encode(x)
+        z = self.reparam(mu, logv)
+        return self.decode(z), mu, logv
+
+def vae_loss(x_hat, x, mu, logv, beta=1.0):
+    # Reconstruction (MNIST için BCE)
+    recon = F.binary_cross_entropy(x_hat, x, reduction='sum')
+    # KL divergence (kapalı form)
+    kl = -0.5 * torch.sum(1 + logv - mu.pow(2) - logv.exp())
+    return recon + beta * kl
+
+# --- Eğitim döngüsü ---
+model = VAE()
+opt   = torch.optim.Adam(model.parameters(), lr=1e-3)
+
+for x, _ in mnist_loader:
+    x = x.view(-1, 784)
+    x_hat, mu, logv = model(x)
+    loss = vae_loss(x_hat, x, mu, logv)
+    opt.zero_grad(); loss.backward(); opt.step()
+
+# --- Yeni örnek üret (latent uzaydan örnekle) ---
+@torch.no_grad()
+def generate(model, n=64):
+    z = torch.randn(n, 32)            # standart normal
+    return model.decode(z).view(-1, 28, 28)
+
+# --- Latent interpolasyon ---
+@torch.no_grad()
+def interpolate(model, x_a, x_b, steps=10):
+    mu_a, _ = model.encode(x_a.view(-1, 784))
+    mu_b, _ = model.encode(x_b.view(-1, 784))
+    alphas = torch.linspace(0, 1, steps).view(-1, 1)
+    z = (1 - alphas) * mu_a + alphas * mu_b
+    return model.decode(z).view(-1, 28, 28)</pre>
+
+<!-- ===================================================== -->
+<!-- ÇÖZÜMLÜ ÖRNEKLER                                        -->
+<!-- ===================================================== -->
+<h2 id="cozumlu-ornekler">✍️ Çözümlü Örnekler</h2>
+
+<div class="info-box"><b>Örnek 1 (Kolay) — Sıkıştırma oranı ve parametre sayısı</b><br><b>Soru:</b> 24.9'daki <code>VanillaAE</code> (784 → 256 → 32 → 256 → 784) için sıkıştırma oranı ve toplam parametre sayısı nedir?</div>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>Sıkıştırma oranı: $784 / 32 = 24.5$.</li>
+<li>Encoder: $784\cdot256 + 256 = 200\,960$; $256\cdot32 + 32 = 8\,224$.</li>
+<li>Decoder: $32\cdot256 + 256 = 8\,448$; $256\cdot784 + 784 = 201\,488$.</li>
+<li>Toplam: $200\,960 + 8\,224 + 8\,448 + 201\,488 = 419\,120$.</li>
+</ol>
+<div class="success-box"><b>Sonuç:</b> 24.5× sıkıştırma; 419 120 parametre. Parametrelerin %96'sı 784 boyutlu uç katmanlardadır.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Encoder ve decoder'ın ağırlıklarını "aynı" sayıp bir kez saymak. Ağırlık paylaşımı (tied weights, $W_{\text{dec}} = W_{\text{enc}}^\top$) ayrıca yapılmadıkça iki taraf bağımsız parametrelerdir.</div>
+
+<div class="info-box"><b>Örnek 2 (Kolay) — Tek boyutlu KL değerleri</b><br><b>Soru:</b> $D_{KL}(\mathcal{N}(\mu, \sigma^2) \,\|\, \mathcal{N}(0,1)) = \tfrac12(\sigma^2 + \mu^2 - 1 - \ln\sigma^2)$ formülüyle şu durumları hesaplayın: (a) $\mu=0, \sigma=1$; (b) $\mu=1, \sigma=1$; (c) $\mu=0, \sigma=0.5$; (d) $\mu=2, \sigma=0.1$.</div>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>(a) $\tfrac12(1 + 0 - 1 - 0) = 0$.</li>
+<li>(b) $\tfrac12(1 + 1 - 1 - 0) = 0.5$.</li>
+<li>(c) $\sigma^2 = 0.25$, $\ln 0.25 = -1.386$ → $\tfrac12(0.25 + 0 - 1 + 1.386) = 0.318$.</li>
+<li>(d) $\sigma^2 = 0.01$, $\ln 0.01 = -4.605$ → $\tfrac12(0.01 + 4 - 1 + 4.605) = 3.808$.</li>
+</ol>
+<div class="success-box"><b>Sonuç:</b> 0 / 0.5 / 0.318 / 3.808. KL, hem ortalamanın 0'dan uzaklaşmasını hem de varyansın 1'den (özellikle sıfıra doğru) sapmasını cezalandırır.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> $\ln\sigma$ ile $\ln\sigma^2$'yi karıştırmak (2 kat hata). Kodda ağ $\log\sigma^2$ verir; $\sigma = \exp(0.5\cdot\log\sigma^2)$ olur.</div>
+
+<div class="info-box"><b>Örnek 3 (Orta) — Reparameterization ve gradient</b><br><b>Soru:</b> Encoder $\mu = 1$, $\log\sigma^2 = \ln 0.25$ veriyor; örneklenen $\epsilon = -0.8$. $z$'yi bulun. Kayıptan gelen gradient $\partial\mathcal{L}/\partial z = 2$ ise $\partial\mathcal{L}/\partial\mu$ ve $\partial\mathcal{L}/\partial(\log\sigma^2)$ nedir?</div>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>$\sigma = \exp(0.5 \ln 0.25) = 0.5$ → $z = 1 + 0.5\cdot(-0.8) = 0.6$.</li>
+<li>$\partial z/\partial \mu = 1$ → $\partial\mathcal{L}/\partial\mu = 2 \cdot 1 = 2$.</li>
+<li>$z = \mu + e^{0.5 v}\epsilon$ ($v = \log\sigma^2$) → $\partial z/\partial v = 0.5\, \sigma\, \epsilon = 0.5\cdot0.5\cdot(-0.8) = -0.2$.</li>
+<li>$\partial\mathcal{L}/\partial v = 2 \cdot (-0.2) = -0.4$.</li>
+</ol>
+<div class="success-box"><b>Sonuç:</b> $z = 0.6$; $\partial\mathcal{L}/\partial\mu = 2$; $\partial\mathcal{L}/\partial\log\sigma^2 = -0.4$ (yalnızca recon yolu; KL teriminin gradienti ayrıca eklenir).</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> $z$'yi doğrudan <code>torch.normal(mu, std)</code> ile örneklemek: bu işlem $\mu$ ve $\sigma$'ya gradient geçirmez. Rastgeleliği parametresiz $\epsilon$'a taşımak, trick'in tüm amacıdır.</div>
+
+<div class="info-box"><b>Örnek 4 (Orta) — BCE ile yeniden inşa kaybı</b><br><b>Soru:</b> 4 pikselli ikili bir görüntü $x = (1, 0, 1, 1)$, decoder çıktısı $\hat x = (0.9, 0.2, 0.6, 0.99)$. BCE (toplam) ve MSE (toplam) kaybını hesaplayın; hangi piksel en çok cezalandırılıyor?</div>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>BCE $= -\sum [x\ln\hat x + (1-x)\ln(1-\hat x)]$.</li>
+<li>Pikseller: $-\ln 0.9 = 0.105$; $-\ln 0.8 = 0.223$; $-\ln 0.6 = 0.511$; $-\ln 0.99 = 0.010$.</li>
+<li>Toplam BCE $\approx 0.849$.</li>
+<li>MSE: $0.01 + 0.04 + 0.16 + 0.0001 = 0.2101$.</li>
+</ol>
+<div class="success-box"><b>Sonuç:</b> BCE ≈ 0.849, MSE ≈ 0.210. En büyük ceza 3. pikselde (0.6 tahmini, hedef 1) — iki ölçüt de aynı pikseli işaret eder, ama BCE emin-yanlış tahminleri çok daha sert cezalandırır.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> BCE'yi decoder çıkışında sigmoid olmadan kullanmak ($\hat x \notin (0,1)$ → $\ln$ tanımsız). <code>F.binary_cross_entropy</code> olasılık bekler; ham logit varsa <code>binary_cross_entropy_with_logits</code> kullanın. Ayrıca <code>reduction='sum'</code> ile KL'nin ölçekleri dengeli olur.</div>
+
+<div class="info-box"><b>Örnek 5 (Zor) — β-VAE dengesi ve interpolasyon</b><br><b>Soru:</b> Bir batch'te recon kaybı 80, KL 12. (a) $\beta = 0.5, 1, 4$ için toplam kayıp nedir; $\beta$ büyüdükçe eğitim hangi terimi azaltmaya odaklanır? (b) İki görüntünün latent ortalamaları $\mu_a = (1, -2)$, $\mu_b = (-1, 2)$; $\alpha = 0.25$'teki interpolasyon noktası nedir?</div>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>(a) $\beta=0.5$: $80 + 6 = 86$; $\beta=1$: $80 + 12 = 92$; $\beta=4$: $80 + 48 = 128$.</li>
+<li>$\beta=4$'te KL toplamın %37.5'i olur ($48/128$) → optimizer KL'yi küçültmeye, yani latent'i $\mathcal{N}(0,I)$'a yaklaştırmaya ağırlık verir: daha düzenli/ayrışık latent, daha bulanık yeniden inşa.</li>
+<li>(b) $z = (1-\alpha)\mu_a + \alpha\mu_b = 0.75(1,-2) + 0.25(-1,2) = (0.75 - 0.25,\ -1.5 + 0.5) = (0.5, -1.0)$.</li>
+</ol>
+<div class="success-box"><b>Sonuç:</b> (a) 86 / 92 / 128; büyük $\beta$ → KL baskın. (b) $z = (0.5, -1.0)$; bu nokta decoder'dan geçirilince "çoğunlukla $a$, biraz $b$" görünümlü bir çıktı beklenir.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Interpolasyonda $\alpha$'nın yönünü karıştırmak ($\alpha=0$ → $\mu_a$). Ayrıca $\beta$'yı çok büyük seçmek posterior collapse'a ($q(z|x) \approx \mathcal{N}(0,I)$, girdiden bağımsız) yol açabilir; pratikte <b>KL annealing</b> ($\beta$'yı 0'dan yavaşça artırmak) kullanılır.</div>
+
+<!-- ===================================================== -->
+<!-- BÖLÜM SONU                                             -->
+<!-- ===================================================== -->
+<h3>Sahada: Yeniden İnşa Hatasıyla Anomali Tespiti</h3>
+<p>Autoencoder'ın en yaygın endüstriyel kullanımlarından biri anomali tespitidir. Fikir basittir: AE yalnızca <b>normal</b> örneklerle eğitilir (ör. sağlam ürün fotoğrafları, normal çalışan bir motorun titreşim sinyalleri). Model normal verinin yapısını öğrendiği için normal örnekleri iyi, hiç görmediği türden örnekleri kötü yeniden inşa eder. Eşik şöyle seçilebilir: doğrulama setindeki normal örneklerin yeniden inşa hataları ortalama $0.020$, standart sapma $0.005$ ise eşik $0.020 + 3\cdot0.005 = 0.035$ alınabilir. Yeni bir örneğin hatası $0.012$ ise "normal", $0.080$ ise "anomali" işaretlenir. Kredi kartı dolandırıcılığı, ağ trafiğinde saldırı tespiti ve üretim hattında kusur bulma bu yaklaşımın tipik uygulamalarıdır; avantajı, nadir görülen anomaliler için etiketli örnek gerektirmemesidir.</p>
+
+<h3>Sık Yapılan Hatalar / Kavram Yanılgıları</h3>
+<ul>
+<li><b>"Autoencoder, PCA'den her zaman farklı bir şey öğrenir."</b> Aktivasyonsuz (doğrusal) ve MSE ile eğitilmiş bir AE, PCA ile aynı alt uzayı öğrenir (ağırlıklar dik olmak zorunda değildir, ama kapsanan uzay aynıdır). AE'nin üstünlüğü doğrusal olmayan katmanlardan gelir.</li>
+<li><b>Bottleneck'i çok geniş yapmak.</b> $d \ge D$ ise ağ özdeşlik fonksiyonunu öğrenip hiçbir şey sıkıştırmadan mükemmel yeniden inşa yapabilir; anlamlı özellik öğrenmek için ya dar bir bottleneck ya da sparse/denoising gibi bir kısıt gerekir.</li>
+<li><b>VAE çıktılarının bulanıklığını hata sanmak.</b> Gauss varsayımı + MSE, belirsiz piksellerde "ortalama" bir tahmini ödüllendirir; bu yüzden VAE örnekleri GAN veya diffusion çıktılarına göre genellikle daha bulanıktır. Bu, modelin bir özelliğidir.</li>
+<li><b>Çıkarımda da $\epsilon$ örneklemek.</b> Yeniden inşa veya temsil çıkarma için genellikle $z = \mu$ kullanılır; rastgele örnekleme yalnızca eğitimde ve yeni örnek üretirken gereklidir.</li>
+</ul>
+
+<h3>Alıştırmalar</h3>
+<ol>
+<li>$\mu = 0.5$, $\sigma = 1$ olan tek boyutlu bir latent için KL (standart Gauss'a göre) kaçtır? <i>(Cevap: $\tfrac12(1 + 0.25 - 1 - 0) = 0.125$.)</i></li>
+<li>$\mu = 2$, $\log\sigma^2 = 0$, $\epsilon = 0.5$ için reparameterization ile $z$ nedir? <i>(Cevap: $\sigma = 1$ → $z = 2 + 0.5 = 2.5$.)</i></li>
+<li>Anomali eşiği $0.035$ iken üç örneğin hataları $0.030,\ 0.036,\ 0.100$. Hangileri anomali işaretlenir? <i>(Cevap: $0.036$ ve $0.100$; $0.036$ eşiğe çok yakın olduğu için sınırda bir vakadır.)</i></li>
+</ol>
+
+<h2>📋 Bölüm Özeti</h2>
+
+<table>
+<tr><th>Konu</th><th>Anahtar formül</th><th>Not</th></tr>
+<tr><td>Vanilla AE</td><td>$\mathcal{L} = \|x - \hat x\|^2$</td><td>Sıkıştırma, anomali</td></tr>
+<tr><td>Sparse AE</td><td>$+ \lambda \|z\|_1$</td><td>Yorumlanabilir latent</td></tr>
+<tr><td>Denoising AE</td><td>$\hat x = g(f(x + \text{noise}))$</td><td>Diffusion'ın atası</td></tr>
+<tr><td>VAE encoder</td><td>$q(z|x) = \mathcal{N}(\mu_\phi, \sigma_\phi^2)$</td><td>Olasılıksal</td></tr>
+<tr><td>Reparam trick</td><td>$z = \mu + \sigma \odot \epsilon$</td><td>Gradient akışı</td></tr>
+<tr><td>ELBO</td><td>$\text{recon} + D_{KL}(q \| \mathcal{N}(0,I))$</td><td>VAE kayıbı</td></tr>
+<tr><td>Diagonal KL</td><td>$\tfrac{1}{2}\sum(\sigma^2 + \mu^2 - 1 - \log\sigma^2)$</td><td>Kapalı form</td></tr>
+<tr><td>β-VAE</td><td>$+ \beta \cdot \text{KL}$</td><td>Disentanglement</td></tr>
+<tr><td>VQ-VAE</td><td>Codebook ile ayrık $z$</td><td>DALL-E temeli</td></tr>
+<tr><td>Latent Diffusion</td><td>VAE'de + diffusion</td><td>Stable Diffusion!</td></tr>
+</table>
+
+<div class="info-box">
+<b>Sonraki Bölüm:</b> Müfredatın son modülü 25'te <b>Diffusion Models</b>'a geçeceğiz: gürültü ekle → çıkar mantığıyla DALL-E 3, Stable Diffusion'ın matematiksel temeli. Modül 24.2'deki Denoising AE'in modern, çok-adımlı versiyonu.
+</div>
+
+<p style="margin-top:32px;">
+<a href="/blog/derin/data23/" style="background:#003566;color:#fff;padding:8px 18px;border-radius:6px;text-decoration:none;font-weight:600;">← Modül 23</a>
+&nbsp;
+<a href="/blog/derin/" style="background:#888;color:#fff;padding:8px 18px;border-radius:6px;text-decoration:none;font-weight:600;">Müfredat</a>
+&nbsp;
+<a href="/blog/derin/data25/" style="background:#f77f00;color:#fff;padding:8px 18px;border-radius:6px;text-decoration:none;font-weight:600;">Modül 25 →</a>
+</p>
+
+            </div>
+        </article>
+      </div>
+    </div>
+
+    <footer class="footer fixed-bottom">
+      <div class="container mt-0"><p class="text-center text-muted">© 2026 Evrim Ersin Kangal · Derin Öğrenme Müfredatı</p></div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.2/dist/umd/popper.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+    <script>
+      window.MathJax = { tex: { inlineMath: [['$','$'], ['\\(','\\)']], displayMath: [['$$','$$'], ['\\[','\\]']], tags: 'ams' }, svg: { fontCache: 'global' } };
+    </script>
+    <script defer id="MathJax-script" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.0/es5/tex-mml-chtml.js"></script>
+  </body>
+</html>

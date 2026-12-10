@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>Evrim Ersin Kangal | Derin Öğrenme · 18 · LSTM ve GRU</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/css/mdb.min.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css"/>
+    <link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Roboto+Slab:100,300,400,500,700|Material+Icons">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧠</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="canonical" href="https://kangal.github.io/blog/derin/data18/">
+    <script src="/assets/js/theme.js"></script>
+    <script src="/assets/js/dark_mode.js"></script>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 40px; }
+      .container, .post-content { text-align: justify; }
+      pre { background-color: #f4f7fb; color: #003566; overflow-x: auto; font-size: 15px; line-height: 1.5; font-family: "Courier New", monospace; text-align: left; white-space: pre-wrap; max-width: 820px; padding: 12px; border-radius: 4px; display: block; margin: 10px 0; border-left: 4px solid #003566; }
+      table { border-collapse: collapse; margin: 14px 0; width: 100%; max-width: 820px; }
+      table th, table td { border: 1px solid #d8dde6; padding: 8px 12px; text-align: left; }
+      table th { background: #e3f2fd; color: #003566; }
+      table tr:nth-child(even) td { background: #fafbfd; }
+      h2 { color: #003566; border-bottom: 2px solid #e3f2fd; padding-bottom: 6px; margin-top: 28px; }
+      h3 { color: #f77f00; margin-top: 22px; }
+      .post-title { color: #003566; }
+      code { background: #e3f2fd; color: #003566; padding: 1px 5px; border-radius: 3px; font-family: "Courier New", monospace; }
+      .info-box { background: #e3f2fd; border-left: 4px solid #003566; padding: 12px 16px; margin: 14px 0; border-radius: 4px; }
+      .warn-box { background: #fff3e0; border-left: 4px solid #f77f00; padding: 12px 16px; margin: 14px 0; border-radius: 4px; }
+      .danger-box { background: #ffebee; border-left: 4px solid #c62828; padding: 12px 16px; margin: 14px 0; border-radius: 4px; }
+      .tip-box { background: #fffde7; border-left: 4px solid #ffba08; padding: 12px 16px; margin: 14px 0; border-radius: 4px; }
+      .success-box { background: #e8f5e9; border-left: 4px solid #2e7d32; padding: 12px 16px; margin: 14px 0; border-radius: 4px; }
+      .viz-card { background:#fff; border:1px solid #e0e6ee; border-radius:10px; padding:18px; margin:18px auto; max-width:820px; box-shadow:0 4px 14px rgba(0,53,102,0.06); }
+      .viz-title { font-size:0.95rem; font-weight:700; color:#003566; margin:0 0 4px; text-align:center; }
+      .viz-caption { font-size:0.82rem; color:#666; text-align:center; margin-top:8px; font-style:italic; }
+      .viz-svg { display:block; width:100%; height:auto; max-width:100%; }
+      .legend { display:flex; justify-content:center; gap:18px; flex-wrap:wrap; margin-top:8px; font-size:0.82rem; }
+      .legend span { display:inline-flex; align-items:center; gap:6px; }
+      .legend i { display:inline-block; width:18px; height:3px; border-radius:2px; }
+    </style>
+  </head>
+  <body class="fixed-top-nav ">
+    <header>
+      <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top">
+        <div class="container">
+          <a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a>
+          <button class="navbar-toggler collapsed ml-auto" type="button" data-toggle="collapse" data-target="#navbarNav"><span class="sr-only">Toggle navigation</span><span class="icon-bar top-bar"></span><span class="icon-bar middle-bar"></span><span class="icon-bar bottom-bar"></span></button>
+          <div class="collapse navbar-collapse text-right" id="navbarNav">
+            <ul class="navbar-nav ml-auto flex-nowrap">
+              <li class="nav-item "><a class="nav-link" href="/">about</a></li>
+              <li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li>
+              <li class="nav-item "><a class="nav-link" href="/projects/">projects</a></li>
+              <div class="toggle-container"><a id="light-toggle"><i class="fas fa-moon"></i><i class="fas fa-sun"></i></a></div>
+            </ul>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <div class="container mt-5">
+      <div class="post">
+      <header class="post-header">
+        <h2 class="post-title">18. LSTM ve GRU — Kapılı Tekrarlayan Ağlar</h2>
+
+<!-- ===================================================== -->
+<!-- ŞEKİL 0 — KAPILI AİLE                                   -->
+<!-- ===================================================== -->
+<div class="viz-card">
+  <div class="viz-title">🚪 Şekil 0 — Kapılı RNN Ailesi</div>
+  <svg class="viz-svg" viewBox="0 0 600 230" xmlns="http://www.w3.org/2000/svg">
+    <text x="300" y="20" font-size="13" font-weight="700" fill="#003566" text-anchor="middle">Bilgiyi "ne kadar geçir, ne kadar unut" — sigmoid kapılarla kontrol</text>
+
+    <g transform="translate(15,45)">
+      <rect width="180" height="170" rx="10" fill="#0277BD" fill-opacity="0.10" stroke="#0277BD" stroke-width="2"/>
+      <text x="90" y="22" font-size="12" font-weight="700" fill="#0277BD" text-anchor="middle">LSTM (18.2-5)</text>
+      <text x="90" y="48" font-size="10" fill="#1a2530" text-anchor="middle">3 kapı + cell state</text>
+      <text x="90" y="72" font-size="10" font-family="monospace" fill="#003566" text-anchor="middle">f, i, o + c</text>
+      <text x="90" y="98" font-size="10" fill="#1a2530" text-anchor="middle">en güçlü, en pahalı</text>
+      <text x="90" y="120" font-size="9" fill="#0277BD" font-style="italic" text-anchor="middle">Hochreiter '97</text>
+      <text x="90" y="135" font-size="9" fill="#0277BD" font-style="italic" text-anchor="middle">~4× vanilla param</text>
+    </g>
+
+    <g transform="translate(210,45)">
+      <rect width="180" height="170" rx="10" fill="#43A047" fill-opacity="0.10" stroke="#43A047" stroke-width="2"/>
+      <text x="90" y="22" font-size="12" font-weight="700" fill="#1B5E20" text-anchor="middle">GRU (18.6)</text>
+      <text x="90" y="48" font-size="10" fill="#1a2530" text-anchor="middle">2 kapı (sadeleştirilmiş)</text>
+      <text x="90" y="72" font-size="10" font-family="monospace" fill="#003566" text-anchor="middle">z, r (cell yok)</text>
+      <text x="90" y="98" font-size="10" fill="#1a2530" text-anchor="middle">LSTM'e yakın, daha hızlı</text>
+      <text x="90" y="120" font-size="9" fill="#1B5E20" font-style="italic" text-anchor="middle">Cho '14</text>
+      <text x="90" y="135" font-size="9" fill="#1B5E20" font-style="italic" text-anchor="middle">~3× vanilla param</text>
+    </g>
+
+    <g transform="translate(405,45)">
+      <rect width="180" height="170" rx="10" fill="#6a1b9a" fill-opacity="0.12" stroke="#6a1b9a" stroke-width="2"/>
+      <text x="90" y="22" font-size="12" font-weight="700" fill="#6a1b9a" text-anchor="middle">Varyantlar (18.8)</text>
+      <text x="90" y="48" font-size="10" fill="#1a2530" text-anchor="middle">Peephole · Coupled</text>
+      <text x="90" y="62" font-size="10" fill="#1a2530" text-anchor="middle">LayerNorm-LSTM</text>
+      <text x="90" y="86" font-size="10" font-family="monospace" fill="#003566" text-anchor="middle">küçük iyileştirmeler</text>
+      <text x="90" y="120" font-size="9" fill="#6a1b9a" font-style="italic" text-anchor="middle">marjinal fark</text>
+      <text x="90" y="135" font-size="9" fill="#6a1b9a" font-style="italic" text-anchor="middle">çoğu LSTM = std</text>
+    </g>
+  </svg>
+  <div class="viz-caption">LSTM 1997'den 2017'ye RNN dünyasının kralı; GRU 2014'te "biraz daha sade, neredeyse aynı performans" dedi. Sonra Transformer (Modül 21) ikisini de büyük ölçüde geçti.</div>
+</div>
+
+      </header>
+        <article class="post-content" style="text-align:justify">
+            <div class="container">
+
+<div class="info-box">
+<b>Özet:</b> Vanilla RNN (Modül 17) uzun bağımlılıklarda vanishing gradient ile çöküyordu. LSTM ve GRU, <b>sigmoid kapılarla</b> bilgi akışını öğrenilebilir biçimde kontrol ederek bu sorunu çözer. LSTM'in <b>cell state</b>'i $c_t$ "gradient otobanı" gibi davranır — vanishing yerine bilgi 100+ adım önce de korunabilir. Bu modülde LSTM'in 3 kapısını ve aday hücreyi, tek adımlık tam sayısal hesabı, gradient akışındaki büyüsünü, GRU'nun sadeleştirmesini ve PyTorch karşılığını inceleyeceğiz.
+</div>
+
+<!-- ===================================================== -->
+<!-- 18.1 NEDEN KAPI?                                       -->
+<!-- ===================================================== -->
+<h2>18.1) Neden Kapılı (Gated) Ağ?</h2>
+
+<p>Modül 17.5'te gördük: vanilla RNN'de gradient $T$ adımda $\|W_{hh}\|^T$ ile çarpılır → uzun zincir kaybolur veya patlar.</p>
+
+<div class="tip-box"><b>Sezgi:</b> Bir kitabı okurken her cümlede tüm hafızanızı silip baştan yazmazsınız; önemli bilgiyi ("katil uşaktı") saklar, önemsizi unutursunuz. <b>Kapı</b> (gate), 0 ile 1 arasında bir sayıyla bir sinyalin ne kadarının geçeceğini belirleyen öğrenilebilir bir "vana"dır. LSTM bu vanalarla hafızayı seçici biçimde günceller.</div>
+
+<p>Çare: $h$'yi her adımda <b>tamamen yeniden hesaplamak yerine</b>, "neyi tut, neyi unut" kararını <b>öğrenilebilir bir kapıya</b> bırak. Sigmoid çıkışı $[0,1]$ → çarpan: 0 = "tamamen kapat", 1 = "tamamen aç".</p>
+
+<table>
+<tr><th>Vanilla RNN</th><th>LSTM</th></tr>
+<tr><td>$h_t = \tanh(Wh + Ux + b)$ — her adımda yeniden yaz</td><td>$c_t = f_t \cdot c_{t-1} + i_t \cdot \tilde c_t$ — eskiyi tut + yeni ekle</td></tr>
+<tr><td>Gradient $\|W\|^T$ ile çarpan</td><td>Gradient $\prod f_t$ ile çarpan ($f \approx 1$ ise korunur)</td></tr>
+</table>
+
+<!-- ===================================================== -->
+<!-- 18.2 LSTM ANATOMİSİ                                    -->
+<!-- ===================================================== -->
+<h2>18.2) LSTM Hücre Anatomisi: 3 Kapı + Cell State</h2>
+
+<p>LSTM'in iki "hafıza" yapısı vardır:</p>
+
+<ul>
+<li><b>Cell state $c_t$:</b> uzun vadeli hafıza. Doğrusal akar, kapılarla yazılır/silinir.</li>
+<li><b>Hidden state $h_t$:</b> kısa vadeli/dış çıkış. $c_t$'nin filtrelenmiş hâli.</li>
+</ul>
+
+<p>Üç kapı:</p>
+
+<table>
+<tr><th>Kapı</th><th>Sembol</th><th>Görevi</th></tr>
+<tr><td>Forget</td><td>$f_t$</td><td>"Önceki cell state'in ne kadarını tut?"</td></tr>
+<tr><td>Input</td><td>$i_t$</td><td>"Yeni adaydan ne kadar al?"</td></tr>
+<tr><td>Output</td><td>$o_t$</td><td>"Cell state'i hidden'a ne kadar yansıt?"</td></tr>
+</table>
+
+<div class="viz-card">
+  <div class="viz-title">🚪 Şekil 1 — LSTM Hücresinin İç Akışı</div>
+  <svg class="viz-svg" viewBox="0 0 600 280" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="arL18" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#0277BD"/></marker></defs>
+
+    <!-- Cell state highway: top -->
+    <line x1="20" y1="50" x2="580" y2="50" stroke="#1B5E20" stroke-width="3"/>
+    <text x="40" y="42" font-size="10" fill="#1B5E20" font-weight="700">c_{t-1}</text>
+    <text x="555" y="42" font-size="10" fill="#1B5E20" font-weight="700">c_t</text>
+
+    <!-- Hidden state line: bottom -->
+    <line x1="20" y1="240" x2="580" y2="240" stroke="#003566" stroke-width="2"/>
+    <text x="40" y="232" font-size="10" fill="#003566" font-weight="700">h_{t-1}</text>
+    <text x="555" y="232" font-size="10" fill="#003566" font-weight="700">h_t</text>
+
+    <!-- x_t input -->
+    <text x="170" y="270" font-size="10" fill="#003566" font-weight="700">x_t ↓</text>
+    <line x1="170" y1="265" x2="170" y2="240" stroke="#003566" stroke-width="1.5"/>
+
+    <!-- Forget gate -->
+    <circle cx="120" cy="50" r="14" fill="#fff3e0" stroke="#f77f00" stroke-width="2"/>
+    <text x="120" y="55" text-anchor="middle" font-size="14" fill="#bf360c" font-weight="700">×</text>
+    <rect x="95" y="100" width="50" height="30" rx="6" fill="#ffebee" stroke="#c62828" stroke-width="2"/>
+    <text x="120" y="120" text-anchor="middle" font-size="11" fill="#c62828" font-weight="700">σ (f)</text>
+    <line x1="120" y1="100" x2="120" y2="64" stroke="#c62828" stroke-width="1.5" marker-end="url(#arL18)"/>
+    <text x="148" y="80" font-size="9" fill="#c62828">forget</text>
+
+    <!-- Input gate sigma + candidate tanh -->
+    <rect x="220" y="100" width="50" height="30" rx="6" fill="#ffebee" stroke="#c62828" stroke-width="2"/>
+    <text x="245" y="120" text-anchor="middle" font-size="11" fill="#c62828" font-weight="700">σ (i)</text>
+    <rect x="290" y="100" width="55" height="30" rx="6" fill="#fffde7" stroke="#ffba08" stroke-width="2"/>
+    <text x="317" y="120" text-anchor="middle" font-size="11" fill="#5d4e00" font-weight="700">tanh (g)</text>
+
+    <!-- ⊗ multiply i × g -->
+    <circle cx="280" cy="80" r="14" fill="#fff3e0" stroke="#f77f00" stroke-width="2"/>
+    <text x="280" y="85" text-anchor="middle" font-size="14" fill="#bf360c" font-weight="700">×</text>
+    <line x1="245" y1="100" x2="270" y2="90" stroke="#c62828" stroke-width="1.5" marker-end="url(#arL18)"/>
+    <line x1="317" y1="100" x2="290" y2="90" stroke="#5d4e00" stroke-width="1.5" marker-end="url(#arL18)"/>
+
+    <!-- ⊕ add to cell -->
+    <circle cx="280" cy="50" r="14" fill="#e8f5e9" stroke="#1B5E20" stroke-width="2"/>
+    <text x="280" y="55" text-anchor="middle" font-size="14" fill="#1B5E20" font-weight="700">+</text>
+    <line x1="280" y1="65" x2="280" y2="63" stroke="#1B5E20"/>
+
+    <!-- Output gate -->
+    <rect x="400" y="100" width="50" height="30" rx="6" fill="#ffebee" stroke="#c62828" stroke-width="2"/>
+    <text x="425" y="120" text-anchor="middle" font-size="11" fill="#c62828" font-weight="700">σ (o)</text>
+
+    <!-- tanh of cell -->
+    <rect x="470" y="100" width="55" height="30" rx="6" fill="#fffde7" stroke="#ffba08" stroke-width="2"/>
+    <text x="497" y="120" text-anchor="middle" font-size="11" fill="#5d4e00" font-weight="700">tanh(c_t)</text>
+    <line x1="497" y1="100" x2="497" y2="65" stroke="#1B5E20" stroke-width="1.5" marker-end="url(#arL18)"/>
+
+    <!-- ⊗ output × tanh(c) -->
+    <circle cx="460" cy="170" r="14" fill="#fff3e0" stroke="#f77f00" stroke-width="2"/>
+    <text x="460" y="175" text-anchor="middle" font-size="14" fill="#bf360c" font-weight="700">×</text>
+    <line x1="425" y1="130" x2="450" y2="160" stroke="#c62828" stroke-width="1.5" marker-end="url(#arL18)"/>
+    <line x1="497" y1="130" x2="470" y2="160" stroke="#5d4e00" stroke-width="1.5" marker-end="url(#arL18)"/>
+
+    <!-- h_t output below -->
+    <line x1="460" y1="184" x2="460" y2="240" stroke="#003566" stroke-width="2" marker-end="url(#arL18)"/>
+
+    <!-- Inputs to gates from h_{t-1} and x_t -->
+    <g stroke="#888" stroke-width="0.6" stroke-dasharray="2,1">
+      <line x1="80" y1="240" x2="120" y2="100"/>
+      <line x1="170" y1="245" x2="245" y2="100"/>
+      <line x1="170" y1="245" x2="317" y2="100"/>
+      <line x1="170" y1="245" x2="425" y2="100"/>
+    </g>
+
+    <text x="100" y="200" font-size="9" fill="#888" font-style="italic">[h_{t-1}, x_t] tüm kapılara girer</text>
+  </svg>
+  <div class="legend">
+    <span><i style="background:#1B5E20"></i>cell state (uzun vadeli)</span>
+    <span><i style="background:#003566"></i>hidden state (kısa vadeli)</span>
+    <span><i style="background:#ffebee;border:1px solid #c62828"></i>sigmoid kapı</span>
+    <span><i style="background:#fffde7;border:1px solid #ffba08"></i>tanh aday</span>
+  </div>
+  <div class="viz-caption">Üst yeşil çizgi = "cell state otobanı". Forget kapısı eskisini ne kadar tutar (×), input + candidate yeniyi ekler (+), output kapısı dış çıkışı belirler. Her kapı $[h_{t-1}, x_t]$'den hesaplanır.</div>
+</div>
+
+<!-- ===================================================== -->
+<!-- 18.3 LSTM DENKLEMLERİ                                  -->
+<!-- ===================================================== -->
+<h2>18.3) LSTM'in Tam Denklemleri</h2>
+
+$$\boxed{\;\begin{aligned}
+f_t &= \sigma(W_{xf} x_t + W_{hf} h_{t-1} + b_f) \quad &&\text{forget kapısı} \\
+i_t &= \sigma(W_{xi} x_t + W_{hi} h_{t-1} + b_i) \quad &&\text{input kapısı} \\
+o_t &= \sigma(W_{xo} x_t + W_{ho} h_{t-1} + b_o) \quad &&\text{output kapısı} \\
+\tilde c_t &= \tanh(W_{xc} x_t + W_{hc} h_{t-1} + b_c) \quad &&\text{aday cell} \\
+c_t &= f_t \odot c_{t-1} + i_t \odot \tilde c_t \quad &&\text{cell güncelleme} \\
+h_t &= o_t \odot \tanh(c_t) \quad &&\text{hidden çıktı}
+\end{aligned}\;}$$
+
+<p>Toplam parametre: $4 \times (D \cdot H + H \cdot H + H) = 4(D+H+1)H$ — vanilla RNN'in 4 katı.</p>
+
+<!-- ===================================================== -->
+<!-- 18.4 SAYISAL ÖRNEK                                     -->
+<!-- ===================================================== -->
+<h2>18.4) Tek Adımlık Tam Sayısal Akış</h2>
+
+<p>Hidden $H=2$, girdi $D=2$. Başlangıç $h_0 = c_0 = (0, 0)$. Ağırlıklar (basit, $W_h = 0$ koy):</p>
+
+$$W_{xf} = \begin{pmatrix} 0.1 & 0.2 \\ 0.3 & 0.4 \end{pmatrix}, \ b_f = (1.0, 1.0)$$
+$$W_{xi} = \begin{pmatrix} 0.2 & 0.1 \\ 0.4 & 0.3 \end{pmatrix}, \ b_i = (0, 0)$$
+$$W_{xo} = \begin{pmatrix} 0.3 & 0.4 \\ 0.1 & 0.2 \end{pmatrix}, \ b_o = (0, 0)$$
+$$W_{xc} = \begin{pmatrix} 0.5 & 0.3 \\ 0.2 & 0.6 \end{pmatrix}, \ b_c = (0, 0)$$
+
+<p>Girdi $x_1 = (1.0, 0.5)$.</p>
+
+<h3>Adım 1 — Forget kapısı</h3>
+
+$$z_f = (0.1 + 0.1 + 1.0,\ 0.3 + 0.2 + 1.0) = (1.2, 1.5)$$
+$$f_1 = \sigma(z_f) = (0.7685,\ 0.8176)$$
+
+<div class="info-box">
+<b>Bias=1 ipucu (Modül 10.8):</b> Forget bias'ı 1'e başlattık → $f_1$ baştan ~0.7-0.8. Eğitim başında "her şeyi tut" → ağ önce yararlı şeyleri öğrenip, sonra neyi unutacağını öğreniyor.
+</div>
+
+<h3>Adım 2 — Input kapısı</h3>
+
+$$z_i = (0.2 + 0.05,\ 0.4 + 0.15) = (0.25, 0.55)$$
+$$i_1 = \sigma(z_i) = (0.5622,\ 0.6341)$$
+
+<h3>Adım 3 — Aday cell</h3>
+
+$$z_c = (0.5 + 0.15,\ 0.2 + 0.30) = (0.65, 0.50)$$
+$$\tilde c_1 = \tanh(z_c) = (0.5717,\ 0.4621)$$
+
+<h3>Adım 4 — Cell güncelleme</h3>
+
+$$c_1 = f_1 \odot c_0 + i_1 \odot \tilde c_1 = (0,0) + (0.5622 \cdot 0.5717,\ 0.6341 \cdot 0.4621)$$
+$$c_1 = (0.3214,\ 0.2930)$$
+
+<h3>Adım 5 — Output kapısı</h3>
+
+$$z_o = (0.3 + 0.2,\ 0.1 + 0.1) = (0.5, 0.2)$$
+$$o_1 = \sigma(z_o) = (0.6225,\ 0.5498)$$
+
+<h3>Adım 6 — Hidden çıktı</h3>
+
+$$\tanh(c_1) = (\tanh 0.3214,\ \tanh 0.2930) = (0.3108,\ 0.2849)$$
+$$h_1 = o_1 \odot \tanh(c_1) = (0.6225 \cdot 0.3108,\ 0.5498 \cdot 0.2849) = (0.1934,\ 0.1567)$$
+
+<div class="success-box">
+<b>Sonuç:</b> Tek LSTM adımında 6 ara değer hesaplandı. Vanilla RNN tek $\tanh$ ile bitiyordu — LSTM <b>3 sigmoid kapı + 1 tanh aday</b> + üç eleman-düzeyi çarpım + bir toplam. Tüm ek karmaşıklığın sebebi: $c_t$ otobanı + öğrenilebilir kapılar.
+</div>
+
+<table>
+<tr><th>Sembol</th><th>Değer</th><th>Anlam</th></tr>
+<tr><td>$f_1$</td><td>(0.77, 0.82)</td><td>"Eskiyi %77/%82 tut"</td></tr>
+<tr><td>$i_1$</td><td>(0.56, 0.63)</td><td>"Yeniden %56/%63 al"</td></tr>
+<tr><td>$\tilde c_1$</td><td>(0.57, 0.46)</td><td>"Yeni içerik adayı"</td></tr>
+<tr><td>$c_1$</td><td>(0.32, 0.29)</td><td>Cell state (uzun vadeli)</td></tr>
+<tr><td>$o_1$</td><td>(0.62, 0.55)</td><td>"Dışa %62/%55 ver"</td></tr>
+<tr><td>$h_1$</td><td>(0.19, 0.16)</td><td>Hidden (dış çıkış)</td></tr>
+</table>
+
+<!-- ===================================================== -->
+<!-- 18.5 GRADIENT AKIŞI                                    -->
+<!-- ===================================================== -->
+<h3>Adım 7 — İkinci Adım: Girdi Yokken Hafıza Ne Olur?</h3>
+<p>Kapıların gerçekten "hafıza" gibi davrandığını görmek için ikinci adımda girdiyi sıfırlayalım: $x_2 = (0, 0)$. Bu örnekte $W_h = 0$ aldığımız için kapı girişleri yalnızca bias'lardan oluşur:</p>
+$$f_2 = \sigma(1.0) = 0.7311,\qquad i_2 = \sigma(0) = 0.5,\qquad \tilde c_2 = \tanh(0) = 0,\qquad o_2 = \sigma(0) = 0.5$$
+$$c_2 = f_2 \odot c_1 + i_2 \odot \tilde c_2 = 0.7311\cdot(0.3214,\ 0.2930) + 0 = (0.2350,\ 0.2142)$$
+$$h_2 = o_2 \odot \tanh(c_2) = 0.5\cdot(0.2308,\ 0.2110) = (0.1154,\ 0.1055)$$
+<p>Yeni bilgi gelmediği hâlde cell state, ilk adımdaki bilginin yaklaşık %73'ünü korudu; bu oranı belirleyen tek şey forget kapısıdır. Ağ bir bilgiyi uzun süre saklamak isterse $f$'yi 1'e yaklaştırmayı, silmek isterse 0'a yaklaştırmayı öğrenir. Vanilla RNN'de ise "ne kadar tutulacağı" ayrı bir kapıyla değil, her adımda aynı $W_{hh}$ ve $\tanh$ ile belirlenir; ağın bunu girdiye göre ayarlama esnekliği yoktur.</p>
+<p><b>Benzetme:</b> Cell state bir su deposu, forget kapısı deponun altındaki sızıntı vanası, input kapısı ise doldurma musluğudur. Musluk kapalıyken bile vana sıkıysa depo uzun süre dolu kalır.</p>
+
+<h2>18.5) Gradient Akışı: Cell State'in Sırrı</h2>
+
+<p>Vanilla RNN'de $\partial h_t / \partial h_{t-1} = \mathrm{diag}(\tanh'(z))\, W_{hh}$. Çarpan zinciri patlar veya söner.</p>
+
+<p>LSTM'de cell state'in türevi:</p>
+
+$$\dfrac{\partial c_t}{\partial c_{t-1}} = f_t \quad (\text{element-wise!})$$
+
+<p><b>Çok şaşırtıcı sonuç:</b> $W_{hh}$ matris çarpımı yok — sadece <b>forget kapısının değeri</b>. Eğer $f_t \approx 1$ ise gradient zincirinde 1 ile çarpılır → <b>kaybolmaz</b>!</p>
+
+<div class="viz-card">
+  <div class="viz-title">↩️ Şekil 2 — Cell State: Gradient Otobanı</div>
+  <svg class="viz-svg" viewBox="0 0 600 240" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arGv" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#c62828"/></marker>
+    </defs>
+
+    <text x="300" y="20" font-size="13" font-weight="700" fill="#003566" text-anchor="middle">"Forget kapısı 1 → gradient bozulmadan akar"</text>
+
+    <!-- Vanilla -->
+    <text x="60" y="55" font-size="11" font-weight="700" fill="#c62828">Vanilla:</text>
+
+    <g transform="translate(0,60)">
+      <rect x="60"  y="0" width="60" height="30" rx="4" fill="#fff3e0" stroke="#f77f00"/>
+      <text x="90" y="20" text-anchor="middle" font-size="10" fill="#bf360c">h₁</text>
+      <rect x="160" y="0" width="60" height="30" rx="4" fill="#fff3e0" stroke="#f77f00"/>
+      <text x="190" y="20" text-anchor="middle" font-size="10" fill="#bf360c">h₂</text>
+      <rect x="260" y="0" width="60" height="30" rx="4" fill="#fff3e0" stroke="#f77f00"/>
+      <text x="290" y="20" text-anchor="middle" font-size="10" fill="#bf360c">h₃</text>
+      <rect x="360" y="0" width="60" height="30" rx="4" fill="#fff3e0" stroke="#f77f00"/>
+      <text x="390" y="20" text-anchor="middle" font-size="10" fill="#bf360c">h₄</text>
+      <rect x="460" y="0" width="60" height="30" rx="4" fill="#fff3e0" stroke="#f77f00"/>
+      <text x="490" y="20" text-anchor="middle" font-size="10" fill="#bf360c">h₅</text>
+
+      <!-- Backward arrows shrinking -->
+      <line x1="160" y1="50" x2="120" y2="50" stroke="#c62828" stroke-width="2.6" marker-end="url(#arGv)"/>
+      <line x1="260" y1="50" x2="220" y2="50" stroke="#c62828" stroke-width="2.0" stroke-opacity="0.7" marker-end="url(#arGv)"/>
+      <line x1="360" y1="50" x2="320" y2="50" stroke="#c62828" stroke-width="1.4" stroke-opacity="0.45" marker-end="url(#arGv)"/>
+      <line x1="460" y1="50" x2="420" y2="50" stroke="#c62828" stroke-width="0.8" stroke-opacity="0.2" marker-end="url(#arGv)"/>
+      <text x="285" y="68" text-anchor="middle" font-size="9" fill="#c62828" font-style="italic">×W_hh·σ' her seviyede sönüyor</text>
+    </g>
+
+    <!-- LSTM cell state -->
+    <text x="60" y="135" font-size="11" font-weight="700" fill="#1B5E20">LSTM cell:</text>
+
+    <g transform="translate(0,140)">
+      <rect x="60"  y="0" width="60" height="30" rx="4" fill="#e8f5e9" stroke="#1B5E20"/>
+      <text x="90" y="20" text-anchor="middle" font-size="10" fill="#1B5E20">c₁</text>
+      <rect x="160" y="0" width="60" height="30" rx="4" fill="#e8f5e9" stroke="#1B5E20"/>
+      <text x="190" y="20" text-anchor="middle" font-size="10" fill="#1B5E20">c₂</text>
+      <rect x="260" y="0" width="60" height="30" rx="4" fill="#e8f5e9" stroke="#1B5E20"/>
+      <text x="290" y="20" text-anchor="middle" font-size="10" fill="#1B5E20">c₃</text>
+      <rect x="360" y="0" width="60" height="30" rx="4" fill="#e8f5e9" stroke="#1B5E20"/>
+      <text x="390" y="20" text-anchor="middle" font-size="10" fill="#1B5E20">c₄</text>
+      <rect x="460" y="0" width="60" height="30" rx="4" fill="#e8f5e9" stroke="#1B5E20"/>
+      <text x="490" y="20" text-anchor="middle" font-size="10" fill="#1B5E20">c₅</text>
+
+      <!-- Backward arrows STAY STRONG -->
+      <line x1="160" y1="50" x2="120" y2="50" stroke="#c62828" stroke-width="2.6" marker-end="url(#arGv)"/>
+      <line x1="260" y1="50" x2="220" y2="50" stroke="#c62828" stroke-width="2.6" marker-end="url(#arGv)"/>
+      <line x1="360" y1="50" x2="320" y2="50" stroke="#c62828" stroke-width="2.6" marker-end="url(#arGv)"/>
+      <line x1="460" y1="50" x2="420" y2="50" stroke="#c62828" stroke-width="2.6" marker-end="url(#arGv)"/>
+      <text x="285" y="68" text-anchor="middle" font-size="9" fill="#1B5E20" font-style="italic">×f_t (≈1 ise korunur)</text>
+    </g>
+  </svg>
+  <div class="viz-caption">Vanilla'da geri akan kırmızı oklar her seviyede inceliyor (vanish). LSTM cell state'inde forget kapısı 1'e yakınsa oklar tam kalınlıkta — LSTM'in 100+ adım hatırlamasının matematik temeli.</div>
+</div>
+
+<!-- ===================================================== -->
+<!-- 18.6 GRU                                               -->
+<!-- ===================================================== -->
+<h2>18.6) GRU — Daha Sade Bir Alternatif</h2>
+
+<p>Cho et al. (2014). LSTM'in 3 kapı + cell state'ini <b>2 kapı</b>'ya indirir, cell state'i ayrı tutmaz:</p>
+
+$$\boxed{\;\begin{aligned}
+z_t &= \sigma(W_{xz} x_t + W_{hz} h_{t-1} + b_z) \quad &&\text{update kapısı} \\
+r_t &= \sigma(W_{xr} x_t + W_{hr} h_{t-1} + b_r) \quad &&\text{reset kapısı} \\
+\tilde h_t &= \tanh(W_{xh} x_t + W_{hh}(r_t \odot h_{t-1}) + b_h) \quad &&\text{aday hidden} \\
+h_t &= (1 - z_t) \odot h_{t-1} + z_t \odot \tilde h_t \quad &&\text{son hidden}
+\end{aligned}\;}$$
+
+<table>
+<tr><th>GRU Kapı</th><th>İşlevi</th><th>LSTM karşılığı</th></tr>
+<tr><td>$z_t$ (update)</td><td>Eskisi vs yenisi karışım oranı</td><td>$f$ ve $i$'in birleşmiş hâli</td></tr>
+<tr><td>$r_t$ (reset)</td><td>Geçmişin ne kadarı yeni aday hesabına girsin</td><td>Doğrudan karşılığı yok (GRU'da output kapısı da yoktur)</td></tr>
+</table>
+
+<p><b>Param sayısı:</b> GRU'da 3 ağırlık bloğu ($z$, $r$, $\tilde h$) var, LSTM'de 4 ($f$, $i$, $o$, $\tilde c$) → GRU, LSTM'in yaklaşık <b>%75</b>'i kadar parametre taşır: $3(D+H+1)H$. Eğitim biraz daha hızlı, performans çoğu görevde benzer.</p>
+
+<!-- ===================================================== -->
+<!-- 18.7 LSTM vs GRU                                       -->
+<!-- ===================================================== -->
+<h2>18.7) LSTM vs GRU vs Vanilla: Karşılaştırma</h2>
+
+<table>
+<tr><th>Özellik</th><th>Vanilla RNN</th><th>LSTM</th><th>GRU</th></tr>
+<tr><td>Kapı sayısı</td><td>0</td><td>3 (f, i, o)</td><td>2 (z, r)</td></tr>
+<tr><td>Cell state</td><td>—</td><td>var ($c_t$)</td><td>—</td></tr>
+<tr><td>Param ($H$ hidden)</td><td>$\sim H^2$</td><td>$\sim 4 H^2$</td><td>$\sim 3 H^2$</td></tr>
+<tr><td>Vanishing</td><td>Yüksek</td><td>Çok düşük</td><td>Düşük</td></tr>
+<tr><td>Uzun bağımlılık (kaba, göreve bağlı)</td><td>~10 adım</td><td>yüzlerce adım</td><td>yüzlerce adım (LSTM'e yakın)</td></tr>
+<tr><td>Eğitim hızı</td><td>1×</td><td>~0.4×</td><td>~0.5×</td></tr>
+<tr><td>Empirik performans</td><td>Zayıf</td><td>En iyi (genelde)</td><td>LSTM'e yakın</td></tr>
+</table>
+
+<div class="info-box">
+<b>Hangisini seç?</b>
+<ul style="margin:6px 0 0 18px;">
+<li>Az veri / küçük model → <b>GRU</b> (overfit riski az, hızlı)</li>
+<li>Çok veri / kritik performans → <b>LSTM</b> (hâlâ küçük marjla önde)</li>
+<li>Modern üretim → <b>Transformer</b> (Modül 21) — RNN'i çoğu görevde geçti</li>
+</ul>
+</div>
+
+<!-- ===================================================== -->
+<!-- 18.8 VARYANTLAR                                        -->
+<!-- ===================================================== -->
+<h2>18.8) LSTM Varyantları</h2>
+
+<table>
+<tr><th>Varyant</th><th>Değişiklik</th><th>Pratik etki</th></tr>
+<tr><td>Peephole LSTM</td><td>Kapılar $c_{t-1}$'i de görür</td><td>Marjinal +%0.5</td></tr>
+<tr><td>Coupled (CIFG)</td><td>$i_t = 1 - f_t$ (tek kapı)</td><td>Param azalır, performans aynı</td></tr>
+<tr><td>LayerNorm-LSTM</td><td>Her gate öncesi LayerNorm</td><td>Çok derin LSTM'de yardımcı</td></tr>
+<tr><td>ConvLSTM</td><td>Matmul yerine conv</td><td>Video, uzaysal-zamansal</td></tr>
+<tr><td>Bidirectional</td><td>İleri + geri (Modül 17.7)</td><td>Standart NLP</td></tr>
+<tr><td>Stacked (deep)</td><td>$h^{(\ell)}$'in $h^{(\ell+1)}$ girdisi</td><td>Tipik 2-4 katman</td></tr>
+</table>
+
+<p>Greff et al. (2017) "LSTM: A Search Space Odyssey" — tüm varyantları test etti, sonuç: <b>standart LSTM zaten neredeyse en iyi</b>. Çoğu varyant marjinal.</p>
+
+<!-- ===================================================== -->
+<!-- 18.9 PYTORCH                                           -->
+<!-- ===================================================== -->
+<h2>18.9) PyTorch Karşılığı</h2>
+
+<pre>import torch
+import torch.nn as nn
+
+# --- LSTM modülü ---
+lstm = nn.LSTM(
+    input_size=2,          # D
+    hidden_size=2,         # H
+    num_layers=1,
+    batch_first=True,
+    bidirectional=False,
+)
+
+x = torch.tensor([[[1.0, 0.5]]])               # (B=1, T=1, D=2)
+h_0 = torch.zeros(1, 1, 2)
+c_0 = torch.zeros(1, 1, 2)
+
+out, (h_n, c_n) = lstm(x, (h_0, c_0))
+# out: (B, T, H) = (1, 1, 2)
+# h_n, c_n: son hidden ve cell state
+
+# --- GRU (cell state YOK) ---
+gru = nn.GRU(input_size=2, hidden_size=2, batch_first=True)
+out, h_n = gru(x, h_0)                          # tek tuple çıkış
+
+# --- Manuel LSTM adımı (18.4'teki sayıları doğrula) ---
+def lstm_step(x_t, h_prev, c_prev,
+              W_xf, W_hf, b_f,
+              W_xi, W_hi, b_i,
+              W_xo, W_ho, b_o,
+              W_xc, W_hc, b_c):
+    f = torch.sigmoid(W_xf @ x_t + W_hf @ h_prev + b_f)
+    i = torch.sigmoid(W_xi @ x_t + W_hi @ h_prev + b_i)
+    o = torch.sigmoid(W_xo @ x_t + W_ho @ h_prev + b_o)
+    g = torch.tanh   (W_xc @ x_t + W_hc @ h_prev + b_c)
+    c_new = f * c_prev + i * g
+    h_new = o * torch.tanh(c_new)
+    return h_new, c_new
+
+# --- Forget bias = 1 ipucu (KRİTİK ince nokta) ---
+def init_forget_bias(model):
+    """LSTM'lerde forget gate bias'ı 1 yap (Modül 10.8)."""
+    for name, p in model.named_parameters():
+        if 'bias' in name:
+            n = p.size(0)
+            # PyTorch LSTM bias düzeni: [b_i, b_f, b_g, b_o]
+            # Forget kısmı n//4'ten n//2'ye
+            # NOT: PyTorch'ta bias_ih ve bias_hh ayrı tutulur ve toplanır;
+            # ikisine de 1 yazılırsa etkin forget bias = 2 olur.
+            p.data.fill_(0)
+            if 'bias_ih' in name:   # bias_hh 0 kalır → etkin forget bias = 1
+                p.data[n//4 : n//2].fill_(1.0)
+
+# --- Stacked Bidirectional LSTM (klasik NLP modeli) ---
+class StackedBiLSTM(nn.Module):
+    def __init__(self, vocab, embed=128, hidden=256, num_layers=2, classes=2):
+        super().__init__()
+        self.emb  = nn.Embedding(vocab, embed)
+        self.lstm = nn.LSTM(embed, hidden, num_layers=num_layers,
+                            bidirectional=True, dropout=0.3, batch_first=True)
+        self.fc   = nn.Linear(2 * hidden, classes)   # bi → 2H
+    def forward(self, x):
+        e = self.emb(x)
+        out, (h_n, c_n) = self.lstm(e)
+        # Son katmanın ileri+geri h'sini birleştir
+        h = torch.cat([h_n[-2], h_n[-1]], dim=1)
+        return self.fc(h)
+
+# --- Gradient clipping (Modül 17.5'ten hatırla) ---
+nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)</pre>
+
+<div class="warn-box">
+<b>3 ipucu:</b>
+<ol style="margin:6px 0 0 18px;">
+<li><b>Forget bias = 1</b>: LSTM eğitiminin başında "her şeyi tut" → öğrenme kararlı olsun.</li>
+<li><b>Gradient clipping (1.0)</b>: RNN'lerde exploding hâlâ olabilir, BN gibi otomatik koruma yok.</li>
+<li><b>Dropout LSTM içinde</b>: <code>nn.LSTM(..., dropout=0.3)</code> sadece <b>katmanlar arasında</b> uygular, zaman içine değil. Zamansal dropout için variational dropout kullan.</li>
+</ol>
+</div>
+
+<!-- ===================================================== -->
+<!-- ÇÖZÜMLÜ ÖRNEKLER                                        -->
+<!-- ===================================================== -->
+<h2 id="cozumlu-ornekler">✍️ Çözümlü Örnekler</h2>
+
+<div class="info-box"><b>Örnek 1 (Kolay) — Parametre sayımı</b><br><b>Soru:</b> Girdi boyutu $D=10$, hidden boyutu $H=20$ olan tek katmanlı bir vanilla RNN, LSTM ve GRU'nun parametre sayılarını bulun (her blokta tek bias varsayın). PyTorch'un <code>nn.LSTM</code>'i neden farklı bir sayı verir?</div>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>Bir "blok" (bir kapı veya aday) = $W_x$ ($H\times D$) + $W_h$ ($H\times H$) + $b$ ($H$) → $DH + H^2 + H = 200 + 400 + 20 = 620$.</li>
+<li>Vanilla RNN: 1 blok → $620$.</li>
+<li>LSTM: 4 blok ($f, i, o, \tilde c$) → $4 \times 620 = 2480$.</li>
+<li>GRU: 3 blok ($z, r, \tilde h$) → $3 \times 620 = 1860$.</li>
+<li>PyTorch her blok için iki bias tutar (<code>bias_ih</code> ve <code>bias_hh</code>) → LSTM: $4(DH + H^2 + 2H) = 4 \times 640 = 2560$.</li>
+</ol>
+<div class="success-box"><b>Sonuç:</b> RNN 620, LSTM 2480 (PyTorch: 2560), GRU 1860. GRU/LSTM = 1860/2480 = %75.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> $H\times H$ tekrarlayan ağırlığı unutup yalnızca $D\times H$ saymak. Bir de PyTorch'un çift bias'ı yüzünden elle hesap ile <code>sum(p.numel() ...)</code> arasında $4H$ fark çıkması normaldir.</div>
+
+<div class="info-box"><b>Örnek 2 (Kolay) — Tek boyutlu cell güncellemesi</b><br><b>Soru:</b> Skaler bir LSTM'de $c_{t-1}=2$, $f_t=0.9$, $i_t=0.5$, $\tilde c_t=-0.4$, $o_t=0.8$ verilmiş. $c_t$ ve $h_t$'yi hesaplayın.</div>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>Eski bilginin tutulan kısmı: $f_t c_{t-1} = 0.9 \times 2 = 1.8$.</li>
+<li>Eklenen yeni bilgi: $i_t \tilde c_t = 0.5 \times (-0.4) = -0.2$.</li>
+<li>$c_t = 1.8 - 0.2 = 1.6$.</li>
+<li>$\tanh(1.6) \approx 0.9217$ → $h_t = o_t \tanh(c_t) = 0.8 \times 0.9217 \approx 0.7373$.</li>
+</ol>
+<div class="success-box"><b>Sonuç:</b> $c_t = 1.6$, $h_t \approx 0.737$.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> $h_t = o_t \cdot c_t$ yazmak ($\tanh$'ı unutmak). $c_t$ sınırsız büyüyebilir ($|c_t|>1$ olabilir), ama $h_t$ her zaman $(-1, 1)$ aralığındadır.</div>
+
+<div class="info-box"><b>Örnek 3 (Orta) — 50 adım geriye gradient</b><br><b>Soru:</b> Gradient 50 adım geriye akıyor. (a) Vanilla RNN'de her adımın Jacobian çarpanı ortalama 0.5 ise, (b) LSTM'de cell yolu üzerinden $f_t = 0.9$ ve (c) $f_t = 0.99$ ise toplam çarpan ne olur? (Kapıların $c$ üzerinden dolaylı etkilerini ihmal edin.)</div>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>Zincir kuralı: $\dfrac{\partial c_{50}}{\partial c_0} = \prod_{t=1}^{50} \dfrac{\partial c_t}{\partial c_{t-1}} = \prod f_t$.</li>
+<li>(a) $0.5^{50} \approx 8.9 \times 10^{-16}$ → pratikte sıfır.</li>
+<li>(b) $0.9^{50} \approx 0.0052$ → zayıf ama sıfır değil.</li>
+<li>(c) $0.99^{50} \approx 0.605$ → gradientin %60'ı korunur.</li>
+</ol>
+<div class="success-box"><b>Sonuç:</b> $8.9\times10^{-16}$ / $0.0052$ / $0.605$. Forget kapısı 1'e yaklaştıkça uzun vadeli bağımlılık öğrenilebilir hâle gelir.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> "LSTM vanishing gradient'i tamamen yok eder" demek. Yalnızca $f_t \approx 1$ olduğu sürece korunur; ağ unutmayı seçerse ($f_t$ küçük) gradient yine söner — bu bir hata değil, tasarımın kendisidir.</div>
+
+<div class="info-box"><b>Örnek 4 (Orta) — Forget bias'ın etkisi</b><br><b>Soru:</b> Eğitimin başında ağırlıklar küçük olduğu için kapı girişi yaklaşık $z_f \approx b_f$'dir. $b_f = 0, 1, 2$ için $f$ değerini ve 10 adım sonra cell'de kalan oranı ($f^{10}$) hesaplayın.</div>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>$b_f=0$: $f=\sigma(0)=0.5$ → $0.5^{10} \approx 0.00098$.</li>
+<li>$b_f=1$: $f=\sigma(1)\approx 0.731$ → $0.731^{10} \approx 0.0436$.</li>
+<li>$b_f=2$: $f=\sigma(2)\approx 0.881$ → $0.881^{10} \approx 0.281$.</li>
+</ol>
+<div class="success-box"><b>Sonuç:</b> Bias 0 ile 10 adımda bilginin %99.9'u silinir; bias 1 ile ~%4, bias 2 ile ~%28 kalır. Bu yüzden forget bias'ı 1 (veya daha büyük) başlatmak yaygın bir ipucudur.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> PyTorch'ta <code>bias_ih</code> ve <code>bias_hh</code> toplandığı için ikisine de 1 yazarsanız etkin bias 2 olur. Bias düzeni $[i, f, g, o]$'dur; yanlış dilimi doldurmak input kapısını açar.</div>
+
+<div class="info-box"><b>Örnek 5 (Zor) — Skaler GRU adımı</b><br><b>Soru:</b> Skaler GRU: $h_{t-1}=0.5$, $x_t=1$. Update: $W_{xz}=1, W_{hz}=1, b_z=0$; reset: $W_{xr}=0.5, W_{hr}=-1, b_r=0$; aday: $W_{xh}=1, W_{hh}=2, b_h=0$. $h_t$'yi bulun.</div>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>Update: $z_t = \sigma(1 \cdot 1 + 1 \cdot 0.5) = \sigma(1.5) \approx 0.8176$.</li>
+<li>Reset: $r_t = \sigma(0.5 \cdot 1 - 1 \cdot 0.5) = \sigma(0) = 0.5$.</li>
+<li>Aday: $\tilde h_t = \tanh(1 \cdot 1 + 2 \cdot (0.5 \times 0.5)) = \tanh(1.5) \approx 0.9051$.</li>
+<li>Karışım: $h_t = (1-0.8176)\cdot 0.5 + 0.8176 \cdot 0.9051 \approx 0.0912 + 0.7400 = 0.8312$.</li>
+</ol>
+<div class="success-box"><b>Sonuç:</b> $h_t \approx 0.831$. $z_t$ büyük olduğu için yeni aday ağır basmıştır.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Reset kapısını $h_t$'ye uygulamak. $r_t$ yalnızca <b>aday hesabının içinde</b> $h_{t-1}$'i çarpar. Ayrıca bazı kaynaklar (ve PyTorch) $h_t = (1-z)\tilde h + z h_{t-1}$ yazar: $z$'nin anlamı ters çevrilmiştir, ikisi de geçerlidir ama karıştırılmamalıdır.</div>
+
+<!-- ===================================================== -->
+<!-- BÖLÜM SONU                                             -->
+<!-- ===================================================== -->
+<h3>Sık Yapılan Hatalar / Kavram Yanılgıları</h3>
+<ul>
+<li><b>Kapıları ikili (açık/kapalı) anahtarlar sanmak.</b> Sigmoid çıkışı $(0,1)$ aralığında sürekli bir değerdir; kapılar bilgiyi "kısmen" geçirir. Tam 0 veya 1 değerleri pratikte nadiren görülür.</li>
+<li><b>$h_t$ ile $c_t$'yi karıştırmak.</b> Sonraki katmana ve çıkış başlığına giden $h_t$'dir; $c_t$ hücrenin içinde kalan iç hafızadır. PyTorch'ta <code>out</code> yalnızca $h_t$'leri içerir, $c_n$ ayrıca döner.</li>
+<li><b>"LSTM sınırsız uzunlukta bağımlılık öğrenir."</b> Pratikte yüzlerce adım civarında bağımlılıklar öğrenilebilir; binlerce adımlık bağlamda performans düşer. Attention mekanizmasının (Modül 20) ortaya çıkış nedenlerinden biri budur.</li>
+</ul>
+
+<div class="info-box">
+<b>Sahada:</b> LSTM'ler 2010'ların ortasında konuşma tanıma, el yazısı tanıma ve makine çevirisi sistemlerinin temel yapı taşı oldu. Bugün dil işlemede Transformer'lar öne geçmiş olsa da LSTM/GRU; enerji tüketimi ve talep tahmini gibi zaman serisi problemlerinde, endüstriyel sensörlerden gelen verilerde anomali tespitinde ve düşük bellekli cihazlarda akış hâlinde çalışan modellerde yaygın olarak kullanılmaya devam etmektedir.
+</div>
+
+<h3>Alıştırmalar</h3>
+<ol>
+<li>Skaler bir LSTM'de $c_{t-1} = 1$, $f_t = 0.5$, $i_t = 1$, $\tilde c_t = 0.6$, $o_t = 1$ ise $c_t$ ve $h_t$ nedir? <i>(Cevap: $c_t = 0.5 + 0.6 = 1.1$; $h_t = \tanh(1.1) \approx 0.800$.)</i></li>
+<li>$D = 32$, $H = 64$ için tek katmanlı LSTM ve GRU'nun parametre sayısı (blok başına tek bias)? <i>(Cevap: LSTM $4(32+64+1)\cdot64 = 24\,832$; GRU $3(32+64+1)\cdot64 = 18\,624$.)</i></li>
+<li>Bir LSTM'de forget kapısı 100 adım boyunca sabit $0.95$ ise ilk adımdaki bilginin cell state yolunda kalan oranı nedir? <i>(Cevap: $0.95^{100} \approx 0.0059$, yani yaklaşık %0.6.)</i></li>
+</ol>
+
+<h2>📋 Bölüm Özeti</h2>
+
+<table>
+<tr><th>Konu</th><th>Anahtar formül</th><th>Etki</th></tr>
+<tr><td>Forget gate</td><td>$f_t = \sigma(W_f \cdot [h, x] + b_f)$</td><td>"Eskiyi ne kadar tut"</td></tr>
+<tr><td>Cell update</td><td>$c_t = f_t c_{t-1} + i_t \tilde c_t$</td><td>Doğrusal akış → gradient otobanı</td></tr>
+<tr><td>Hidden output</td><td>$h_t = o_t \tanh(c_t)$</td><td>Filtrelenmiş dış çıkış</td></tr>
+<tr><td>Gradient akışı</td><td>$\partial c_t / \partial c_{t-1} = f_t$</td><td>Vanishing kaybolur ($f \approx 1$ ise)</td></tr>
+<tr><td>GRU update</td><td>$h_t = (1-z) h + z \tilde h$</td><td>2 kapı, ~%75 LSTM param</td></tr>
+<tr><td>Forget bias = 1</td><td>başlangıç ipucu</td><td>Kararlı eğitim</td></tr>
+<tr><td>Gradient clip</td><td>$\|g\| \le 1.0$</td><td>Exploding'e karşı standart</td></tr>
+</table>
+
+<div class="info-box">
+<b>Sonraki Bölüm:</b> Modül 19'da <b>Sequence-to-Sequence</b>'a geçeceğiz: encoder-decoder mimarisi ile değişken uzunlukta <b>çıkış</b> üretmek (çeviri, özetleme). LSTM'in iki nüshasını yan yana koyup attention'a giden yolu göreceğiz.
+</div>
+
+<p style="margin-top:32px;">
+<a href="/blog/derin/data17/" style="background:#003566;color:#fff;padding:8px 18px;border-radius:6px;text-decoration:none;font-weight:600;">← Modül 17</a>
+&nbsp;
+<a href="/blog/derin/" style="background:#888;color:#fff;padding:8px 18px;border-radius:6px;text-decoration:none;font-weight:600;">Müfredat</a>
+&nbsp;
+<a href="/blog/derin/data19/" style="background:#f77f00;color:#fff;padding:8px 18px;border-radius:6px;text-decoration:none;font-weight:600;">Modül 19 →</a>
+</p>
+
+            </div>
+        </article>
+      </div>
+    </div>
+
+    <footer class="footer fixed-bottom">
+      <div class="container mt-0"><p class="text-center text-muted">© 2026 Evrim Ersin Kangal · Derin Öğrenme Müfredatı</p></div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.2/dist/umd/popper.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+    <script>
+      window.MathJax = { tex: { inlineMath: [['$','$'], ['\\(','\\)']], displayMath: [['$$','$$'], ['\\[','\\]']], tags: 'ams' }, svg: { fontCache: 'global' } };
+    </script>
+    <script defer id="MathJax-script" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.0/es5/tex-mml-chtml.js"></script>
+  </body>
+</html>

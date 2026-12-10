@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Testing — Jest + RTL | React</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+<link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧪</text></svg>">
+<link rel="stylesheet" href="/assets/css/main.css">
+<style>body{font-family:Arial,sans-serif;margin:40px}.container,.post-content{text-align:justify}pre{background:#f4f7fb;color:#003566;overflow-x:auto;font-size:14px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;max-width:820px;padding:12px;border-radius:4px;display:block;margin:10px 0;border-left:4px solid #0277BD}table{border-collapse:collapse;margin:14px 0;width:100%;max-width:820px}table th,table td{border:1px solid #d8dde6;padding:8px 12px;text-align:left}table th{background:#E1F5FE;color:#0277BD}table tr:nth-child(even) td{background:#fafbfd}h2{color:#0277BD;border-bottom:2px solid #E1F5FE;padding-bottom:6px;margin-top:28px}h3{color:#FB8C00;margin-top:22px}.post-title{color:#0277BD}code{background:#E1F5FE;color:#0277BD;padding:1px 5px;border-radius:3px;font-family:"Courier New",monospace}pre code{background:none;color:inherit;padding:0}.tip-box{background:#FFFDE7;border-left:4px solid #FFC107;padding:12px 16px;margin:14px 0;border-radius:4px}.visual{background:linear-gradient(135deg,#F0F9FF,#E1F5FE);border:1px solid #B3E5FC;border-radius:8px;padding:18px;margin:18px 0;text-align:center;max-width:820px}.visual svg{max-width:100%;height:auto}.visual-cap{font-size:0.85rem;color:#555;margin-top:10px;font-style:italic}body{padding-bottom:70px}.info-box{background:#E1F5FE;border-left:4px solid #0277BD;padding:12px 16px;margin:14px 0;border-radius:4px;max-width:820px}.warn-box{background:#FFF3E0;border-left:4px solid #FB8C00;padding:12px 16px;margin:14px 0;border-radius:4px;max-width:820px}.ex-box{background:#F6FBF6;border:1px solid #C8E6C9;border-left:4px solid #2E7D32;border-radius:6px;padding:12px 16px;margin:18px 0;max-width:820px}.ex-box h3{margin-top:4px;color:#2E7D32;font-size:1.05rem}.ex-box .lbl{font-weight:bold;color:#2E7D32}.ex-box .hata{background:#FFF8E1;border-left:3px solid #FFA000;padding:6px 10px;margin-top:8px;border-radius:3px}.sum-box{background:#EDE7F6;border-left:4px solid #5E35B1;padding:12px 16px;margin:18px 0;border-radius:4px;max-width:820px}details{background:#fafbfd;border:1px solid #d8dde6;border-radius:4px;padding:8px 12px;margin:8px 0;max-width:820px}summary{cursor:pointer;color:#0277BD;font-weight:bold}.lesson-nav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;max-width:820px;margin:20px 0}.lesson-nav a{background:#E1F5FE;color:#0277BD;padding:8px 14px;border-radius:4px;text-decoration:none}</style></head>
+<body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+<div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">21. Testing — Jest + React Testing Library</h2></header><article class="post-content"><div class="container">
+
+<p style="text-align:center;color:#555;font-style:italic;">"Kullanıcı gibi" test yaz — implementation detail'leri test etme</p>
+
+<div class="info-box"><b>💡 Sezgi / Neden önemli?</b> Bir test, "bu kod bugün çalışıyor" iddiasını <b>otomatik olarak tekrar edilebilen</b> bir kanıta dönüştürür. Yarın bir arkadaşın kodu değiştirdiğinde testler kırılırsa hata kullanıcıya ulaşmadan yakalanır. RTL'in fikri basittir: kullanıcı senin <code>useState</code>'ini görmez; butonu, etiketi, metni görür. Testler de bunlar üzerinden yazılırsa, iç yapıyı yeniden düzenlediğinde (refactor) testler gereksiz yere kırılmaz, ama kullanıcıyı etkileyen bir bozulmada mutlaka kırılır.</div>
+
+<div class="tip-box"><b>🎯 Hedefler:</b> Vitest + RTL ortamını kurmak; erişilebilirlik öncelikli sorgu seçmek; getBy/queryBy/findBy farkını uygulamak; userEvent ile etkileşim simüle etmek; MSW ile API'yi taklit etmek (başarı ve hata senaryosu); custom hook ve zamanlayıcı test etmek; coverage oranlarını yorumlamak.</div>
+
+
+<h2>1. Felsefe</h2>
+<p>React Testing Library'nin maxim'i: <b>"The more your tests resemble the way your software is used, the more confidence they can give you."</b> Component'in iç state'ini değil, kullanıcının gördüğünü/yaptığını test et.</p>
+
+<div class="visual">
+<svg viewBox="0 0 720 260" xmlns="http://www.w3.org/2000/svg">
+  <text x="360" y="20" text-anchor="middle" font-size="13" font-weight="bold" fill="#0277BD">Test Pyramid</text>
+
+  <polygon points="360,40 220,170 500,170" fill="#E8F5E9" stroke="#1B5E20" stroke-width="1.5"/>
+
+  <polygon points="360,40 320,75 400,75" fill="#FFEBEE" stroke="#c62828" stroke-width="1.5"/>
+  <text x="360" y="62" text-anchor="middle" font-size="10" font-weight="bold" fill="#c62828">E2E</text>
+
+  <polygon points="320,75 400,75 360,75 280,125 440,125" fill="#FFF3E0" stroke="#FB8C00" stroke-width="1.5"/>
+  <text x="360" y="105" text-anchor="middle" font-size="11" font-weight="bold" fill="#FB8C00">Integration</text>
+
+  <polygon points="280,125 440,125 360,125 220,170 500,170" fill="#E8F5E9" stroke="#1B5E20" stroke-width="1.5"/>
+  <text x="360" y="155" text-anchor="middle" font-size="12" font-weight="bold" fill="#1B5E20">Unit + Component</text>
+
+  <text x="540" y="55" font-size="11" fill="#c62828" font-weight="bold">Az sayıda</text>
+  <text x="540" y="70" font-size="10" fill="#666">Playwright/Cypress</text>
+  <text x="540" y="83" font-size="10" fill="#666">~10-20 senaryo</text>
+  <text x="540" y="97" font-size="10" fill="#666">Gerçek tarayıcı</text>
+
+  <text x="540" y="115" font-size="11" fill="#FB8C00" font-weight="bold">Orta sayıda</text>
+  <text x="540" y="130" font-size="10" fill="#666">RTL + MSW</text>
+  <text x="540" y="143" font-size="10" fill="#666">~50-100 senaryo</text>
+
+  <text x="540" y="160" font-size="11" fill="#1B5E20" font-weight="bold">Çok sayıda</text>
+  <text x="540" y="175" font-size="10" fill="#666">Jest/Vitest</text>
+  <text x="540" y="188" font-size="10" fill="#666">~500+ test</text>
+  <text x="540" y="201" font-size="10" fill="#666">Hızlı, yalıtık</text>
+
+  <text x="180" y="115" font-size="11" fill="#c62828" font-weight="bold">Yavaş</text>
+  <text x="180" y="130" font-size="10" fill="#666">Kırılgan</text>
+  <text x="180" y="145" font-size="10" fill="#666">Pahalı</text>
+
+  <text x="180" y="170" font-size="11" fill="#1B5E20" font-weight="bold">Hızlı</text>
+  <text x="180" y="185" font-size="10" fill="#666">Stabil</text>
+  <text x="180" y="200" font-size="10" fill="#666">Ucuz</text>
+
+  <text x="360" y="220" text-anchor="middle" font-size="11" fill="#666">Geniş tabandan dar tepeye: hız ve maliyet ters orantılı</text>
+  <text x="360" y="240" text-anchor="middle" font-size="11" fill="#1B5E20" font-weight="bold">Bu derste RTL + Vitest (orta katman)</text>
+</svg>
+<div class="visual-cap">Test piramidi: çok unit, biraz integration, az E2E. Düşük seviye = hızlı + stabil.</div>
+</div>
+
+<h2>2. Kurulum (Vite + Vitest)</h2>
+<pre>npm install -D vitest @testing-library/react @testing-library/jest-dom @testing-library/user-event jsdom
+
+// vite.config.js
+import { defineConfig } from 'vitest/config';
+import react from '@vitejs/plugin-react';
+
+export default defineConfig({
+  plugins: [react()],
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    setupFiles: './test/setup.js'
+  }
+});
+
+// test/setup.js
+import '@testing-library/jest-dom/vitest';   // Vitest için; Jest'te: '@testing-library/jest-dom'</pre>
+
+<p>(Next.js ve eski CRA projelerinde Jest hâlâ yaygın; API neredeyse aynı: <code>describe/it/expect</code>. Fark: Vitest'te <code>vi.fn()</code>, <code>vi.useFakeTimers()</code>; Jest'te <code>jest.fn()</code>, <code>jest.useFakeTimers()</code> yazılır.)</p>
+<p><b>Terimler:</b> <b>Test runner</b> (Vitest/Jest) test dosyalarını bulur, çalıştırır ve sonuçları raporlar. <b>jsdom</b>, Node.js içinde tarayıcı DOM'unu taklit eden bir kütüphanedir; böylece gerçek tarayıcı açmadan bileşen render edilebilir. <b>RTL</b> (React Testing Library) bileşeni bu sahte DOM'a render edip kullanıcı gibi sorgulamaya yarar. <b>Matcher</b>, <code>expect(x).toBe(...)</code> içindeki kontrol fonksiyonudur; <code>jest-dom</code> DOM'a özel matcher'lar ekler (<code>toBeInTheDocument</code>, <code>toBeDisabled</code>...). <code>globals: true</code> sayesinde <code>test</code>/<code>expect</code> import edilmeden kullanılabilir ve RTL her testten sonra DOM'u otomatik temizler (cleanup).</p>
+
+<h2>3. İlk Test</h2>
+<pre>// Counter.jsx
+export function Counter() {
+  const [n, setN] = useState(0);
+  return (
+    &lt;&gt;
+      &lt;p&gt;Count: {n}&lt;/p&gt;
+      &lt;button onClick={() =&gt; setN(n + 1)}&gt;artır&lt;/button&gt;
+    &lt;/&gt;
+  );
+}
+
+// Counter.test.jsx
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Counter } from './Counter';
+
+test('artır butonu sayıyı artırır', async () =&gt; {
+  const user = userEvent.setup();
+  render(&lt;Counter /&gt;);
+
+  expect(screen.getByText(/count: 0/i)).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: /artır/i }));
+  expect(screen.getByText(/count: 1/i)).toBeInTheDocument();
+});</pre>
+
+<h2>4. Query Önceliği (Erişilebilirlik Odaklı)</h2>
+<table><tr><th>Sıra</th><th>Query</th><th>Ne için</th></tr>
+<tr><td>1</td><td>getByRole</td><td>button, link, heading, textbox… (en iyi)</td></tr>
+<tr><td>2</td><td>getByLabelText</td><td>Form input'ları</td></tr>
+<tr><td>3</td><td>getByPlaceholderText</td><td>Label yoksa</td></tr>
+<tr><td>4</td><td>getByText</td><td>Statik metin</td></tr>
+<tr><td>5</td><td>getByDisplayValue</td><td>Dolu input</td></tr>
+<tr><td>6</td><td>getByAltText</td><td>img</td></tr>
+<tr><td>7</td><td>getByTitle</td><td>title attribute</td></tr>
+<tr><td>8</td><td>getByTestId</td><td>Son çare</td></tr>
+</table>
+
+<h2>5. getBy / queryBy / findBy</h2>
+<table><tr><th>Prefix</th><th>Bulamayınca</th><th>Async?</th></tr>
+<tr><td>getBy*</td><td>throw eder</td><td>Hayır</td></tr>
+<tr><td>queryBy*</td><td>null döner</td><td>Hayır (yokluk testi için)</td></tr>
+<tr><td>findBy*</td><td>Varsayılan 1000 ms bekler (50 ms aralıklarla dener), sonra throw</td><td>Evet (Promise)</td></tr>
+</table>
+
+<pre>// Yokluk testi
+expect(screen.queryByText(/hata/i)).not.toBeInTheDocument();
+
+// Async görünüm
+expect(await screen.findByText(/yüklendi/i)).toBeInTheDocument();</pre>
+
+<h2>6. Form Test</h2>
+<pre>test('login formu submit eder', async () =&gt; {
+  const onSubmit = vi.fn();
+  const user = userEvent.setup();
+  render(&lt;LoginForm onSubmit={onSubmit} /&gt;);
+
+  await user.type(screen.getByLabelText(/e-posta/i), 'a@b.com');
+  await user.type(screen.getByLabelText(/şifre/i), '123456');
+  await user.click(screen.getByRole('button', { name: /giriş/i }));
+
+  expect(onSubmit).toHaveBeenCalledWith({ email: 'a@b.com', password: '123456' });
+});</pre>
+
+<h2>7. Async + Loading State</h2>
+<pre>test('kullanıcıları gösterir', async () =&gt; {
+  render(&lt;Users /&gt;);
+  expect(screen.getByText(/yükleniyor/i)).toBeInTheDocument();
+
+  expect(await screen.findByText('Ali')).toBeInTheDocument();
+  expect(screen.queryByText(/yükleniyor/i)).not.toBeInTheDocument();
+});</pre>
+
+<h2>8. Mock — fetch / API</h2>
+<pre>// MSW (Mock Service Worker) — önerilen
+npm install -D msw
+
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+
+// Not: Node'un fetch'i göreli URL ('/api/users') kabul etmez; testte bileşen tam adres
+// (ör. http://localhost/api/users) istemeli ve handler da aynı adresi kullanmalıdır.
+const server = setupServer(
+  http.get('/api/users', () =&gt; HttpResponse.json([{ id: 1, name: 'Ali' }]))
+);
+
+beforeAll(() =&gt; server.listen({ onUnhandledRequest: 'error' }));   // tanımsız istek → test hata versin
+afterEach(() =&gt; server.resetHandlers());
+afterAll(() =&gt; server.close());</pre>
+
+<div class="visual">
+<svg viewBox="0 0 720 230" xmlns="http://www.w3.org/2000/svg">
+  <text x="360" y="20" text-anchor="middle" font-size="13" font-weight="bold" fill="#0277BD">MSW (Mock Service Worker)</text>
+
+  <rect x="40" y="40" width="130" height="60" rx="8" fill="#fff" stroke="#0277BD" stroke-width="2"/>
+  <text x="105" y="62" text-anchor="middle" font-size="12" font-weight="bold" fill="#0277BD">Test Code</text>
+  <text x="105" y="80" text-anchor="middle" font-size="11">render(&lt;Users/&gt;)</text>
+  <text x="105" y="95" text-anchor="middle" font-size="11">→ fetch /api/users</text>
+
+  <line x1="175" y1="70" x2="245" y2="70" stroke="#FB8C00" stroke-width="2" marker-end="url(#a21m)"/>
+
+  <rect x="250" y="40" width="220" height="60" rx="8" fill="#FFF3E0" stroke="#FB8C00" stroke-width="2"/>
+  <text x="360" y="60" text-anchor="middle" font-size="12" font-weight="bold" fill="#FB8C00">MSW Interceptor</text>
+  <text x="360" y="78" text-anchor="middle" font-size="11">network katmanını yakalar</text>
+  <text x="360" y="92" text-anchor="middle" font-size="11">handlers.find(req.url)</text>
+
+  <line x1="360" y1="105" x2="360" y2="135" stroke="#1B5E20" stroke-width="2" marker-end="url(#a21g)"/>
+
+  <rect x="250" y="140" width="220" height="50" rx="8" fill="#E8F5E9" stroke="#1B5E20" stroke-width="2"/>
+  <text x="360" y="160" text-anchor="middle" font-size="12" font-weight="bold" fill="#1B5E20">Mock Response</text>
+  <text x="360" y="178" text-anchor="middle" font-size="11">HttpResponse.json([{id:1, name:'Ali'}])</text>
+
+  <line x1="245" y1="165" x2="175" y2="100" stroke="#1B5E20" stroke-width="2" marker-end="url(#a21g)"/>
+
+  <rect x="500" y="40" width="180" height="150" rx="8" fill="#FFEBEE" stroke="#c62828" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text x="590" y="62" text-anchor="middle" font-size="12" font-weight="bold" fill="#c62828">Real Network</text>
+  <text x="590" y="82" text-anchor="middle" font-size="11">api.example.com</text>
+  <text x="590" y="125" text-anchor="middle" font-size="24">🚫</text>
+  <text x="590" y="155" text-anchor="middle" font-size="10" fill="#c62828">İstek hiç ulaşmaz</text>
+  <text x="590" y="175" text-anchor="middle" font-size="10" fill="#c62828">DB'ye dokunmaz</text>
+
+  <text x="360" y="215" text-anchor="middle" font-size="11" fill="#1B5E20">fetch/axios kodu aynen çalışır — uygulama değişmiyor, sadece test ortamı mock'lanıyor</text>
+
+  <defs>
+    <marker id="a21m" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><polygon points="0 0,10 3,0 6" fill="#FB8C00"/></marker>
+    <marker id="a21g" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><polygon points="0 0,10 3,0 6" fill="#1B5E20"/></marker>
+  </defs>
+</svg>
+<div class="visual-cap">MSW Service Worker katmanında çalışır → fetch/axios kodu değişmeden mock response döner. Implementation-agnostik.</div>
+</div>
+
+<p>MSW ağ katmanını intercept eder; fetch/axios kodu aynen çalışır, ama gerçek istek atmaz. <b>Implementation'dan bağımsız</b> test sağlar.</p>
+
+<h2>9. Custom Hook Test</h2>
+<pre>import { renderHook, act } from '@testing-library/react';
+
+test('useCounter artırır', () =&gt; {
+  const { result } = renderHook(() =&gt; useCounter(0));
+  expect(result.current.count).toBe(0);
+
+  act(() =&gt; result.current.increment());
+  expect(result.current.count).toBe(1);
+});</pre>
+
+<h2>10. Snapshot Testing</h2>
+<pre>test('Button snapshot', () =&gt; {
+  const { container } = render(&lt;Button label="Tıkla" /&gt;);
+  expect(container.firstChild).toMatchSnapshot();
+});
+// İlk çalıştırmada .snap dosyası oluşur; sonra her run'da karşılaştırılır.
+// Bilinçli UI değişiklikleri için: npx vitest -u</pre>
+
+<h2>11. Coverage</h2>
+<pre>npm install -D @vitest/coverage-v8   # coverage sağlayıcısı (bir kez)
+npx vitest run --coverage
+# %80+ statement coverage çoğu projeye yeter; %100 hedeflemek aşırılık
+# Kritik dosyalar (auth, payment) için yüksek tut</pre>
+
+<h2>12. E2E için Playwright (Bonus)</h2>
+<pre>npm install -D @playwright/test
+npx playwright install
+
+// e2e/login.spec.js
+import { test, expect } from '@playwright/test';
+
+test('login akışı', async ({ page }) =&gt; {
+  await page.goto('http://localhost:5173/login');
+  await page.getByLabel('E-posta').fill('a@b.com');
+  await page.getByLabel('Şifre').fill('123456');
+  await page.getByRole('button', { name: 'Giriş' }).click();
+  await expect(page).toHaveURL(/dashboard/);
+});</pre>
+
+<p><b>Unit + RTL</b> mantığı doğrular, <b>E2E (Playwright)</b> tam akışı gerçek tarayıcıda doğrular. İkisi tamamlayıcıdır.</p>
+
+<h2>✍️ Çözümlü Örnekler</h2>
+
+<div class="ex-box">
+<h3>Örnek 1 (kolay) — Doğru sorguyu seçmek</h3>
+<p><span class="lbl">Soru:</span> Aşağıdaki her eleman için öncelik tablosuna göre en uygun sorguyu yaz.</p>
+<pre>&lt;h2&gt;Sepetim&lt;/h2&gt;
+&lt;button&gt;Sepete ekle&lt;/button&gt;
+&lt;label htmlFor="kupon"&gt;Kupon kodu&lt;/label&gt;&lt;input id="kupon" /&gt;
+&lt;img src="logo.png" alt="Şirket logosu" /&gt;
+&lt;a href="/odeme"&gt;Ödemeye geç&lt;/a&gt;</pre>
+<table><tr><th>Eleman</th><th>Sorgu</th></tr>
+<tr><td>Başlık</td><td><code>getByRole('heading', { name: 'Sepetim', level: 2 })</code></td></tr>
+<tr><td>Buton</td><td><code>getByRole('button', { name: /sepete ekle/i })</code></td></tr>
+<tr><td>Input</td><td><code>getByLabelText(/kupon kodu/i)</code> (veya <code>getByRole('textbox', { name: /kupon/i })</code>)</td></tr>
+<tr><td>Görsel</td><td><code>getByRole('img', { name: /logo/i })</code> veya <code>getByAltText(/logo/i)</code></td></tr>
+<tr><td>Link</td><td><code>getByRole('link', { name: /ödemeye geç/i })</code></td></tr>
+</table>
+<p><span class="lbl">Sonuç:</span> Hepsi <code>getByRole</code> ile bulunabiliyor; <code>name</code> erişilebilir addır (buton metni, label, alt metni).</p>
+<div class="hata"><b>İpucu:</b> Bir elemanı <code>getByRole</code> ile bulamıyorsan bu genelde bir <b>erişilebilirlik hatası</b> işaretidir (ör. label'sız input, <code>div</code>'den yapılmış buton). Testi değil bileşeni düzelt. Rolleri görmek için <code>screen.logTestingPlaygroundURL()</code> veya <code>screen.debug()</code>.</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 2 (kolay) — getBy ile yokluk testi neden patlar?</h3>
+<p><span class="lbl">Soru:</span> <code>expect(screen.getByText(/hata/i)).not.toBeInTheDocument();</code> testi, hata mesajı gerçekten yokken neden başarısız olur?</p>
+<p><span class="lbl">Adım adım çözüm:</span> (1) JavaScript önce argümanı değerlendirir: <code>getByText</code> çalışır. (2) Eleman yok → <code>getBy</code> <b>hata fırlatır</b>. (3) <code>expect(...)</code>'e hiç ulaşılmaz; test "Unable to find an element" ile kırılır.</p>
+<p><span class="lbl">Sonuç:</span> Yokluk için <code>queryByText</code> kullan: <code>null</code> döner ve <code>not.toBeInTheDocument()</code> geçer. Bir elemanın <b>sonradan kaybolmasını</b> bekliyorsan: <code>await waitForElementToBeRemoved(() =&gt; screen.queryByText(/yükleniyor/i))</code>.</p>
+<div class="hata"><b>Kural:</b> Var olmalı → <code>getBy</code>. Olmamalı → <code>queryBy</code>. Sonradan gelecek → <code>findBy</code> (<code>await</code> ile).</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 3 (orta) — Test edilebilir bir LoginForm</h3>
+<p><span class="lbl">Soru:</span> Sayfadaki "Form Test" örneğinin geçmesi için <code>LoginForm</code> nasıl yazılmalı? <code>getByLabelText(/e-posta/i)</code> hangi durumda bulunamaz?</p>
+<pre>export function LoginForm({ onSubmit }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  return (
+    &lt;form onSubmit={e =&gt; { e.preventDefault(); onSubmit({ email, password }); }}&gt;
+      &lt;label htmlFor="email"&gt;E-posta&lt;/label&gt;
+      &lt;input id="email" type="email" value={email} onChange={e =&gt; setEmail(e.target.value)} /&gt;
+
+      &lt;label htmlFor="pw"&gt;Şifre&lt;/label&gt;
+      &lt;input id="pw" type="password" value={password} onChange={e =&gt; setPassword(e.target.value)} /&gt;
+
+      &lt;button type="submit"&gt;Giriş&lt;/button&gt;
+    &lt;/form&gt;
+  );
+}</pre>
+<p><span class="lbl">Adım adım çözüm:</span> (1) <code>user.type</code> her karakter için gerçek tuş olaylarını üretir → controlled state dolar. (2) Butona tıklama formu submit eder → <code>onSubmit({ email: 'a@b.com', password: '123456' })</code>. (3) <code>vi.fn()</code> bu çağrıyı kaydeder; <code>toHaveBeenCalledWith</code> argümanları derin eşitlikle karşılaştırır.</p>
+<p><span class="lbl">Sonuç:</span> Test geçer. <code>htmlFor</code>/<code>id</code> eşleşmesi yoksa (veya input label'ın içine yerleştirilmemişse) label input'a bağlanmaz ve <code>getByLabelText</code> "no form control was found associated to that label" hatası verir.</p>
+<div class="hata"><b>Sık hata:</b> <code>user.type</code>/<code>user.click</code> önüne <code>await</code> koymamak. userEvent v14'te bu metotlar Promise döndürür; <code>await</code>'siz assertion etkileşim bitmeden çalışır.</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 4 (orta) — MSW ile hata senaryosu</h3>
+<p><span class="lbl">Soru:</span> <code>Users</code> bileşeni API 500 dönünce "Kullanıcılar yüklenemedi" gösteriyor. Varsayılan handler başarılı cevap verirken yalnızca bu testte hatayı nasıl üretirsin?</p>
+<pre>import { http, HttpResponse } from 'msw';
+
+test('sunucu hatasında mesaj gösterir', async () =&gt; {
+  server.use(                                   // sadece bu test için handler'ı ez
+    http.get('/api/users', () =&gt; new HttpResponse(null, { status: 500 }))
+  );
+  render(&lt;Users /&gt;);
+  expect(await screen.findByText(/yüklenemedi/i)).toBeInTheDocument();
+  expect(screen.queryByText('Ali')).not.toBeInTheDocument();
+});</pre>
+<p><span class="lbl">Adım adım çözüm:</span> (1) <code>server.use</code> geçici bir handler ekler ve varsayılandan önce eşleşir. (2) Bileşen fetch eder → 500 → <code>r.ok</code> false → hata state'i. (3) <code>findByText</code> mesaj görünene kadar bekler. (4) <code>afterEach(() =&gt; server.resetHandlers())</code> sayesinde sonraki test yine başarılı cevabı alır.</p>
+<p><span class="lbl">Sonuç:</span> Aynı bileşenin başarı ve hata yollarını, bileşen kodunda hiçbir mock olmadan test ettik.</p>
+<div class="hata"><b>İpucu:</b> Ağ gecikmesini test etmek için handler'da <code>await delay(200)</code> (msw'den) kullanabilirsin; "Yükleniyor" metnini bu şekilde güvenle yakalarsın.</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 5 (zor) — Zamanlayıcılı hook testi (fake timers)</h3>
+<p><span class="lbl">Soru:</span> <code>useDebounce(value, 500)</code> hook'u değeri 500 ms gecikmeyle döndürüyor. Gerçekten yarım saniye beklemeden nasıl test edersin?</p>
+<pre>// useDebounce.js
+export function useDebounce(value, ms) {
+  const [v, setV] = useState(value);
+  useEffect(() =&gt; {
+    const t = setTimeout(() =&gt; setV(value), ms);
+    return () =&gt; clearTimeout(t);
+  }, [value, ms]);
+  return v;
+}
+
+// useDebounce.test.js
+import { renderHook, act } from '@testing-library/react';
+
+test('500 ms sonra günceller', () =&gt; {
+  vi.useFakeTimers();
+  const { result, rerender } = renderHook(({ v }) =&gt; useDebounce(v, 500), {
+    initialProps: { v: 'a' },
+  });
+  rerender({ v: 'ab' });
+  act(() =&gt; vi.advanceTimersByTime(499));
+  expect(result.current).toBe('a');           // henüz değişmedi
+  act(() =&gt; vi.advanceTimersByTime(1));
+  expect(result.current).toBe('ab');          // tam 500 ms'de değişti
+  vi.useRealTimers();
+});</pre>
+<p><span class="lbl">Adım adım çözüm:</span> (1) Fake timer'lar <code>setTimeout</code>'u sanal saate bağlar. (2) <code>rerender</code> yeni değeri verir → effect yeni zamanlayıcı kurar. (3) 499 ms ilerletince zamanlayıcı henüz tetiklenmez. (4) 1 ms daha → toplam 500 → <code>setV('ab')</code>. (5) State güncellemesi <code>act</code> içinde olduğu için React render'ı tamamlar.</p>
+<p><span class="lbl">Sonuç:</span> Test milisaniyeler içinde biter ve sınır değeri (499/500) kesin olarak doğrular.</p>
+<div class="hata"><b>Sık hata:</b> Fake timer'larla <code>userEvent</code> kullanırken <code>userEvent.setup({ advanceTimers: vi.advanceTimersByTime })</code> vermemek → userEvent'in iç beklemeleri hiç ilerlemez ve test asılı kalır. Test sonunda <code>vi.useRealTimers()</code> ile saati geri al.</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 6 (kolay) — Coverage raporunu okumak</h3>
+<p><span class="lbl">Soru:</span> Bir dosyada 200 statement'ın 170'i, 40 branch'in 26'sı, 25 fonksiyonun 24'ü testlerde çalıştı. Oranlar nedir, hangisi en çok dikkat ister?</p>
+<p><span class="lbl">Adım adım çözüm:</span> Statement: 170/200 = <b>%85</b>. Branch: 26/40 = <b>%65</b>. Function: 24/25 = <b>%96</b>.</p>
+<p><span class="lbl">Sonuç:</span> En zayıf olan <b>branch</b> coverage'ı: <code>if/else</code>, ternary, <code>&amp;&amp;</code> kollarının üçte biri hiç denenmemiş — genelde hata ve kenar durumları (boş liste, 500 cevabı) bunlardır.</p>
+<div class="hata"><b>İpucu:</b> Coverage, kodun <b>çalıştırıldığını</b> gösterir, <b>doğrulandığını</b> değil. Hiç <code>expect</code> içermeyen bir test de coverage'ı artırır. Oranı amaç değil, test edilmemiş yolları bulma aracı olarak kullan.</div>
+</div>
+
+<h2>📝 Alıştırmalar</h2>
+<ol>
+<li>"Sepete ekle" butonuna tıklayıp sepet rozetinin "1" olduğunu doğrulayan testi yaz.
+<details><summary>Cevabı göster</summary><code>const user = userEvent.setup(); render(&lt;Shop /&gt;); await user.click(screen.getByRole('button', { name: /sepete ekle/i })); expect(screen.getByLabelText(/sepet/i)).toHaveTextContent('1');</code> (rozetin <code>aria-label="Sepet"</code> taşıdığı varsayıldı).</details></li>
+<li>Sayfa ilk açıldığında hata mesajının <b>olmadığını</b> nasıl doğrularsın?
+<details><summary>Cevabı göster</summary><code>expect(screen.queryByRole('alert')).not.toBeInTheDocument();</code> — <code>getBy</code> değil <code>queryBy</code>.</details></li>
+<li>Counter testinde <code>n</code> state'ini doğrudan okumak (ör. bileşen örneğine erişerek) neden kötü bir fikirdir?
+<details><summary>Cevabı göster</summary>İç uygulama detayıdır: <code>useState</code>'i <code>useReducer</code>'a çevirdiğinde kullanıcı açısından hiçbir şey değişmediği hâlde test kırılır. Ekrandaki "Count: 1" metnini kontrol etmek hem davranışı doğrular hem refactor'a dayanıklıdır.</details></li>
+</ol>
+
+<div class="sum-box"><b>📌 Özet</b>
+<ul>
+<li>Vitest + jsdom + RTL + jest-dom (<code>/vitest</code> girişi) + userEvent temel kurulumdur.</li>
+<li>Sorgu önceliği: <code>getByRole</code> → <code>getByLabelText</code> → ... → <code>getByTestId</code>.</li>
+<li>Var → getBy, yok → queryBy, gelecek → <code>await findBy</code> (varsayılan 1 sn).</li>
+<li>userEvent çağrılarını <code>await</code> et; API için MSW (<code>server.use</code> ile senaryo bazlı handler).</li>
+<li>Hook'lar <code>renderHook</code> + <code>act</code>; zamanlayıcılar fake timers ile; coverage bir yol haritasıdır, hedef değil.</li>
+</ul></div>
+
+<div class="tip-box"><b>📌 Sonraki:</b> <a href="/blog/react/data22/">Next.js ve Deployment</a></div>
+<div class="lesson-nav"><a href="/blog/react/data20/">⬅ Önceki: Performance Optimization</a><a href="/blog/react/">🏠 Ders ana sayfası</a><a href="/blog/react/data22/">Sonraki: Next.js ve Deployment ➡</a></div>
+
+</div></article></div></div>
+<footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+</body></html>

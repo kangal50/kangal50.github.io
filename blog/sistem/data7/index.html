@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>7. Kernel Güvenliği ve LSM — Sistem Güvenliği | Evrim Ersin Kangal</title>
+    <meta name="keywords" content="sistem guvenligi, system security, kernel, hardening, malware, selinux, tpm" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/css/mdb.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/academicons@1.9.1/css/academicons.min.css">
+    <link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Roboto+Slab:100,300,400,500,700">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔒</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="canonical" href="https://kangal.github.io/blog/sistem/data7/">
+    <script src="/assets/js/theme.js"></script>
+    <script src="/assets/js/dark_mode.js"></script>
+    <style>
+      .post-content { line-height: 1.65; }
+      .post-content h3 { margin-top: 2.2rem; margin-bottom: 0.6rem; color: #311B92; border-bottom: 2px solid #EDE7F6; padding-bottom: 6px; }
+      .post-content h4 { margin-top: 1.4rem; margin-bottom: 0.4rem; color: #5E35B1; }
+      .post-content p { margin: 0.6rem 0; }
+      .post-content ul, .post-content ol { margin: 0.5rem 0 1rem; padding-left: 1.4rem; }
+      table { width:100%; border-collapse:collapse; margin:14px 0 20px; font-size:0.95rem; }
+      th, td { border:1px solid #E0E6EE; padding:10px 12px; text-align:left; vertical-align:top; }
+      th { background-color:#EDE7F6; color:#311B92; font-weight:700; }
+      tr:nth-child(even) td { background-color:#FAFBFD; }
+      code { background-color:#FFF3E0; color:#BF360C; padding:2px 6px; border-radius:4px; font-family:"Courier New", monospace; font-size:0.92em; }
+      pre { background-color:#F5F7FA; color:#1A0544; overflow-x:auto; font-size:13.5px; line-height:1.55; font-family:"Courier New", monospace; text-align:left; white-space:pre; padding:14px 16px; border-radius:8px; border-left:4px solid #311B92; display:block; margin:12px 0; max-width:100%; }
+      pre code { background:transparent; color:inherit; padding:0; }
+      .viz-card { background:#fff; border:1px solid #E0E6EE; border-radius:12px; padding:18px; margin:22px auto; max-width:860px; box-shadow:0 4px 14px rgba(49,27,146,0.1); }
+      .viz-title { font-size:0.98rem; font-weight:700; color:#311B92; margin:0 0 6px; text-align:center; }
+      .viz-caption { font-size:0.85rem; color:#546E7A; text-align:center; margin-top:10px; font-style:italic; line-height:1.5; }
+      .viz-svg { display:block; width:100%; height:auto; max-width:100%; }
+      .ozet-kutu { background:linear-gradient(135deg,#EDE7F6,#FFF3E0); border-left:5px solid #311B92; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .ozet-kutu b { color:#1A0544; }
+      .compare-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px; margin:14px 0; }
+      .compare-cell { padding:14px 16px; border-radius:10px; font-size:0.92rem; }
+      .compare-cell b { font-size:1.02rem; display:block; margin-bottom:4px; }
+      .quiz-box { background: linear-gradient(135deg,#FFFDE7,#F3E5F5); border:2px solid #6A1B9A; border-radius:12px; padding:18px 20px; margin:20px auto; max-width:880px; }
+      .quiz-box h3.quiz-title { color:#4A148C; margin:0 0 8px; font-size:1.05rem; border:none; padding:0; }
+      .quiz-box .quiz-intro { color:#546E7A; font-size:0.9rem; font-style:italic; margin-bottom:14px; }
+      .quiz-q { background:#fff; border:1px solid #CE93D8; border-radius:8px; padding:12px 14px; margin:10px 0; }
+      .quiz-q .q-text { font-weight:600; color:#4A148C; margin-bottom:8px; font-size:0.96rem; }
+      .quiz-q .q-opts { display:flex; flex-direction:column; gap:6px; }
+      .quiz-q .q-opt { text-align:left; background:#F3E5F5; border:1px solid #CE93D8; border-radius:6px; padding:8px 12px; cursor:pointer; font-size:0.92rem; color:#37474F; transition:all 0.15s; }
+      .quiz-q .q-opt:hover:not(:disabled) { background:#E1BEE7; border-color:#6A1B9A; }
+      .quiz-q .q-opt.correct { background:#C8E6C9; border-color:#2E7D32; color:#1B5E20; font-weight:600; }
+      .quiz-q .q-opt.wrong { background:#FFCDD2; border-color:#C62828; color:#B71C1C; }
+      .quiz-q .q-opt:disabled { cursor:default; }
+      .quiz-q .q-explain { margin-top:8px; font-size:0.88rem; color:#37474F; background:#F5F5F5; padding:8px 10px; border-radius:6px; display:none; border-left:3px solid #6A1B9A; }
+      .quiz-q .q-explain.show { display:block; }
+      .quiz-score { margin-top:14px; font-weight:700; color:#4A148C; text-align:center; padding:10px; background:#fff; border-radius:8px; }
+      .quiz-reset { background:#6A1B9A; color:#fff; border:none; padding:6px 14px; border-radius:6px; font-size:0.88rem; cursor:pointer; margin-top:8px; }
+      .uh-box { background:linear-gradient(135deg,#E8EAF6,#D1C4E9); border-left:5px solid #311B92; padding:14px 18px; margin:20px 0; border-radius:8px; }
+      .uh-box .uh-title { color:#1A0544; font-weight:700; margin-bottom:8px; font-size:1rem; }
+      .antipattern { background:linear-gradient(135deg,#FFEBEE,#FFCDD2); border-left:5px solid #C62828; padding:12px 16px; margin:14px 0; border-radius:6px; font-size:0.93rem; }
+      .antipattern b { color:#B71C1C; }
+      .exercise-box { background:linear-gradient(135deg,#FFF9C4,#FFECB3); border-left:5px solid #F57F17; border-radius:8px; padding:14px 18px; margin:20px auto; max-width:880px; }
+      .exercise-box h3.ex-title { color:#E65100; margin:0 0 10px; font-size:1.05rem; border:none; padding:0; }
+      .exercise-box ol { margin:8px 0 0 0; padding-left:1.4rem; }
+      .exercise-box li { margin:8px 0; font-size:0.94rem; color:#37474F; }
+      .exercise-box details { margin-top:6px; background:#FFFDE7; padding:6px 10px; border-radius:6px; font-size:0.88rem; }
+      .exercise-box details summary { cursor:pointer; color:#E65100; font-weight:600; }
+      .hedef-kutu { background:#E8F5E9; border-left:5px solid #2E7D32; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .hedef-kutu b { color:#1B5E20; }
+      .ornek { background:#fff; border:1px solid #D1C4E9; border-left:5px solid #5E35B1; border-radius:8px; padding:12px 16px; margin:16px 0; }
+      .ornek .ornek-baslik { font-weight:700; color:#311B92; margin-bottom:6px; }
+      .ornek .sonuc { background:#E8F5E9; border-radius:6px; padding:6px 10px; margin:8px 0; }
+      .ornek .ipucu { background:#FFF8E1; border-radius:6px; padding:6px 10px; margin:8px 0; font-size:0.92rem; }
+      .ders-nav { display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; margin:26px 0 10px; padding-top:12px; border-top:2px solid #EDE7F6; font-size:0.95rem; }
+    </style>
+  </head>
+  <body class="fixed-top-nav ">
+    <header>
+      <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top">
+        <div class="container">
+          <a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a>
+          <button class="navbar-toggler collapsed ml-auto" type="button" data-toggle="collapse" data-target="#navbarNav"><span class="icon-bar top-bar"></span><span class="icon-bar middle-bar"></span><span class="icon-bar bottom-bar"></span></button>
+          <div class="collapse navbar-collapse text-right" id="navbarNav">
+            <ul class="navbar-nav ml-auto flex-nowrap">
+              <li class="nav-item "><a class="nav-link" href="/">about</a></li>
+              <li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li>
+              <li class="nav-item "><a class="nav-link" href="/projects/">projects</a></li>
+              <div class="toggle-container"><a id="light-toggle"><i class="fas fa-moon"></i><i class="fas fa-sun"></i></a></div>
+            </ul>
+          </div>
+        </div>
+      </nav>
+    </header>
+    <div class="container mt-5">
+      <div class="post">
+        <header class="post-header">
+          <h2 class="post-title">7. Kernel Güvenliği — SELinux, AppArmor, Seccomp, eBPF</h2>
+          <p class="post-description"><a href="/blog/sistem/">← Sistem Güvenliği Müfredatı</a></p>
+        </header>
+        <article class="post-content" style="text-align:justify">
+          <div class="container">
+
+<div class="viz-card">
+  <div class="viz-title">🔐 Linux Security Modules (LSM) Mimarisi</div>
+  <svg class="viz-svg" viewBox="0 0 640 340" xmlns="http://www.w3.org/2000/svg">
+    <g transform="translate(30,30)">
+      <rect width="580" height="60" rx="8" fill="#E3F2FD" stroke="#0D47A1" stroke-width="2"/>
+      <text x="290" y="25" font-size="13" font-weight="800" fill="#0D47A1" text-anchor="middle">User Space</text>
+      <text x="290" y="47" font-size="11" fill="#1565C0" text-anchor="middle">openat("/etc/shadow", O_RDONLY)</text>
+    </g>
+    <path d="M 320 95 L 320 115" stroke="#311B92" stroke-width="2" marker-end="url(#arr)"/>
+    <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#311B92"/></marker></defs>
+    <g transform="translate(30,120)">
+      <rect width="580" height="55" rx="8" fill="#FFF3E0" stroke="#E65100" stroke-width="2"/>
+      <text x="290" y="25" font-size="13" font-weight="800" fill="#BF360C" text-anchor="middle">Syscall → DAC Check (rwx)</text>
+      <text x="290" y="45" font-size="10" fill="#E65100" text-anchor="middle">POSIX izinleri: uid=1001, file owner=root 0640 → DENY</text>
+    </g>
+    <path d="M 320 180 L 320 200" stroke="#311B92" stroke-width="2" marker-end="url(#arr)"/>
+    <g transform="translate(30,205)">
+      <rect width="580" height="70" rx="8" fill="#EDE7F6" stroke="#311B92" stroke-width="3"/>
+      <text x="290" y="25" font-size="13" font-weight="800" fill="#311B92" text-anchor="middle">🛡️ LSM Hook (security_inode_permission)</text>
+      <text x="290" y="47" font-size="10" fill="#4A148C" text-anchor="middle">SELinux: context user_u:object_r:shadow_t → policy check</text>
+      <text x="290" y="63" font-size="10" fill="#4A148C" text-anchor="middle">AppArmor: profile /usr/bin/cat → deny</text>
+    </g>
+    <path d="M 320 280 L 320 300" stroke="#311B92" stroke-width="2" marker-end="url(#arr)"/>
+    <g transform="translate(30,305)">
+      <rect width="580" height="30" rx="6" fill="#C8E6C9" stroke="#2E7D32" stroke-width="2"/>
+      <text x="290" y="21" font-size="12" font-weight="700" fill="#1B5E20" text-anchor="middle">ALLOW / DENY → dosya açılır veya EACCES</text>
+    </g>
+  </svg>
+  <div class="viz-caption">LSM kernel içinde hook noktaları sunar. DAC geçse bile MAC (SELinux/AppArmor) denebilir. "İki kapı" yaklaşımı.</div>
+</div>
+
+<p>Kernel güvenliği, <b>OS'in en ayrıcalıklı kod parçasını</b> korur. Bir kernel bug = tam root. Linux'ta temel güvenlik katmanları: <b>LSM</b> (SELinux, AppArmor, Tomoyo), <b>Capabilities</b>, <b>Seccomp-BPF</b>, <b>Namespaces</b>, <b>Lockdown</b>.</p>
+
+<h3>📖 Terimler — Kısa Sözlük</h3>
+<ul>
+  <li><b>DAC (Discretionary Access Control):</b> dosya sahibinin izinleri belirlediği klasik model (rwx, 3. ders).</li>
+  <li><b>MAC (Mandatory Access Control):</b> kuralları sistem politikasının belirlediği, root'un bile kendi isteğiyle aşamadığı model.</li>
+  <li><b>LSM (Linux Security Modules):</b> kernel'in kritik noktalarına (dosya açma, exec, soket…) yerleştirilmiş kancalar; SELinux, AppArmor gibi modüller bu kancalarda "izin/red" kararı verir.</li>
+  <li><b>Type Enforcement (TE):</b> SELinux'ta her süreç bir <i>domain</i> (ör. <code>httpd_t</code>), her dosya bir <i>type</i> (ör. <code>httpd_sys_content_t</code>) taşır; politika hangi domain'in hangi type'a ne yapabileceğini listeler.</li>
+  <li><b>AVC (Access Vector Cache):</b> SELinux kararlarının önbelleği; reddedilen erişimler "AVC denied" olarak audit loguna yazılır.</li>
+  <li><b>Capability:</b> root yetkisinin ~41 parçaya bölünmüş hali (ör. <code>CAP_NET_BIND_SERVICE</code>).</li>
+  <li><b>seccomp-BPF:</b> bir sürecin yapabileceği sistem çağrılarını BPF programıyla filtreleyen mekanizma.</li>
+</ul>
+<p><b>Sezgi:</b> DAC "dosyanın sahibi kim?" diye sorar; saldırgan nginx sürecini ele geçirdiğinde nginx kullanıcısının erişebildiği her şeye erişir. MAC ise "bu <i>program</i> bu işi yapmalı mı?" diye sorar: ele geçirilen nginx, dosya izinleri izin verse bile <code>/home</code>'u okuyamaz. Erişim için <b>iki kapının da</b> (DAC ve LSM) açık olması gerekir.</p>
+
+<p><b>Bir <code>open()</code> çağrısı kernel'de nasıl karara bağlanır?</b> Süreç <code>open("/etc/shadow", O_RDONLY)</code> çağırdığında kernel sırasıyla şunları yapar: (1) yolu çözer ve dosyanın inode'unu bulur; (2) klasik DAC denetimini yapar (sahip/grup/diğer izinleri, root için ilgili capability'ler); (3) DAC geçerse LSM kancasını (ör. <code>security_file_open</code>) çağırır; etkin her güvenlik modülü kendi politikasına bakar. (4) Herhangi bir adım "hayır" derse çağrı <code>EACCES</code> veya <code>EPERM</code> ile döner; SELinux/AppArmor reddi ayrıca audit loguna yazılır. Bu tasarımın önemli bir sonucu vardır: <b>LSM yalnızca kısıtlayabilir, yetki veremez</b>. DAC'in reddettiği bir erişimi hiçbir SELinux kuralı açamaz. Bu yüzden MAC eklemek mevcut güvenliği asla zayıflatmaz, en kötü ihtimalle bir şeyi fazladan engeller.</p>
+<p>SELinux politikası da aynı mantıkla okunur. <code>allow httpd_t httpd_sys_content_t:file { open read getattr };</code> kuralı "httpd_t domain'indeki süreçler, httpd_sys_content_t tipindeki <i>dosyaları</i> açabilir, okuyabilir ve özniteliklerini görebilir" demektir. Yazma izni (<code>write</code>) kuralda olmadığı için verilmez: SELinux'ta varsayılan karar <b>red</b>dir, izin verilenler tek tek sayılır.</p>
+<div class="viz-card">
+  <div class="viz-title">🏷️ Type Enforcement Kararı: Domain → Type</div>
+  <svg class="viz-svg" viewBox="0 0 640 290" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arrTEok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#2E7D32"/></marker>
+      <marker id="arrTEno" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#C62828"/></marker>
+    </defs>
+    <rect x="20" y="95" width="170" height="100" rx="8" fill="#E3F2FD" stroke="#0D47A1" stroke-width="2"/>
+    <text x="105" y="125" font-size="11" fill="#1565C0" text-anchor="middle">Süreç domain'i</text>
+    <text x="105" y="152" font-size="16" font-weight="800" fill="#0D47A1" text-anchor="middle">httpd_t</text>
+    <text x="105" y="176" font-size="11" fill="#1565C0" text-anchor="middle">(web sunucusu süreci)</text>
+
+    <rect x="400" y="20" width="220" height="95" rx="8" fill="#E8F5E9" stroke="#2E7D32" stroke-width="2"/>
+    <text x="510" y="44" font-size="11" fill="#2E7D32" text-anchor="middle">Dosya type'ı</text>
+    <text x="510" y="66" font-size="13" font-weight="800" fill="#1B5E20" text-anchor="middle">httpd_sys_content_t</text>
+    <text x="510" y="88" font-size="11" fill="#1B5E20" text-anchor="middle">allow kuralı var</text>
+    <text x="510" y="106" font-size="12" font-weight="700" fill="#1B5E20" text-anchor="middle">ALLOW</text>
+
+    <rect x="400" y="175" width="220" height="95" rx="8" fill="#FFEBEE" stroke="#C62828" stroke-width="2"/>
+    <text x="510" y="199" font-size="11" fill="#C62828" text-anchor="middle">Dosya type'ı</text>
+    <text x="510" y="221" font-size="13" font-weight="800" fill="#B71C1C" text-anchor="middle">shadow_t</text>
+    <text x="510" y="243" font-size="11" fill="#B71C1C" text-anchor="middle">eşleşen allow kuralı yok</text>
+    <text x="510" y="261" font-size="12" font-weight="700" fill="#B71C1C" text-anchor="middle">DENY → EACCES</text>
+
+    <path d="M 192 125 L 396 70" stroke="#2E7D32" stroke-width="2.5" fill="none" marker-end="url(#arrTEok)"/>
+    <text x="285" y="80" font-size="11" font-weight="700" fill="#1B5E20" text-anchor="middle">open, read, getattr</text>
+    <path d="M 192 165 L 396 222" stroke="#C62828" stroke-width="2.5" stroke-dasharray="7 4" fill="none" marker-end="url(#arrTEno)"/>
+    <text x="285" y="228" font-size="11" font-weight="700" fill="#B71C1C" text-anchor="middle">kural yok: red</text>
+  </svg>
+  <div class="viz-caption">SELinux'ta varsayılan karar red'dir: yalnızca politikada yazılı domain/type/işlem üçlüleri geçer.</div>
+</div>
+<div class="ornek"><div class="ornek-baslik">Benzetme — Apartman kapısı: DAC ile MAC farkı</div>
+<p>Bir apartmanda her dairenin anahtarını daire sahibi verir. Bu <b>DAC</b> gibidir: kimin girebileceğine sahip karar verir. Ama bina yönetimi "çöp odasına yalnızca temizlik görevlisi girer" diye bir kural koymuşsa, daire sahibi o odanın anahtarını da verse kimse giremez. Bu <b>MAC</b>'tir: karar sistemin politikasındadır.</p>
+<p>Linux'a çevirirsek: dosyanın sahibi <code>root</code>, izni <code>0600</code> ise normal bir kullanıcı dosyayı okuyamaz (DAC). Sunucu süreci <code>httpd_t</code> etiketiyle çalışıyorsa, dosya izinleri açık olsa bile etiketi uymayan bir dosyaya erişemez (MAC).</p>
+<div class="sonuc"><b>Sonuç:</b> DAC sahibin kararıdır, MAC sistemin kuralıdır; bir erişim ikisinden de geçmek zorundadır.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek — Sistemde hangi LSM'ler etkin?</div>
+<p>Kernel'in hangi güvenlik modüllerini etkinleştirdiğini şu dosyadan okuyabilirsin:</p>
+<pre><code>cat /sys/kernel/security/lsm
+# Tipik çıktı (dağıtıma ve kernel sürümüne göre değişir):
+# lockdown,capability,landlock,yama,apparmor,ima,evm</code></pre>
+<p>Kendi kabuğunun SELinux bağlamını görmek için:</p>
+<pre><code>id -Z
+# SELinux etkinse: unconfined_u:unconfined_r:unconfined_t:s0-s0:c0.c1023 gibi bir bağlam
+# SELinux yoksa anlamlı bir bağlam dönmez</code></pre>
+<div class="sonuc"><b>Sonuç:</b> İlk komut sistemdeki katmanları, ikincisi sürecin etiketini gösterir. Birden çok modül etkinse, her birinin izni ayrı ayrı gerekir.</div></div>
+
+
+<h3>🏷️ SELinux Labels ve Context</h3>
+<pre><code># Her dosya/süreç/soket 4-parçalı context'e sahip
+# user:role:type:level
+
+ls -Z /etc/shadow
+# system_u:object_r:shadow_t:s0 /etc/shadow
+
+ps -eZ | head -3
+# system_u:system_r:init_t:s0      1 ? init
+# system_u:system_r:kernel_t:s0    2 ? [kthreadd]
+# user_u:user_r:user_t:s0       1234 pts/0 bash
+
+# Policy: "httpd_t" type "httpd_sys_content_t"'i okuyabilir
+# httpd_t shadow_t'i asla okuyamaz — context mismatch
+
+# Boolean'lar (geçici policy değişiklikleri)
+getsebool -a | grep httpd
+setsebool -P httpd_can_network_connect on
+
+# Audit log'u incele
+ausearch -m avc -ts recent
+# → neden reddedildi
+sealert -a /var/log/audit/audit.log</code></pre>
+
+<h3>🛡️ AppArmor — Yol Tabanlı Basit MAC</h3>
+<pre><code># /etc/apparmor.d/usr.sbin.nginx  (Debian/Ubuntu'da nginx: /usr/sbin/nginx)
+profile /usr/sbin/nginx {
+    #include &lt;abstractions/base&gt;
+    #include &lt;abstractions/nameservice&gt;
+
+    capability net_bind_service,      # port 80 bind
+    capability setuid,                # worker'ları www-data'ya düşürmek için
+    capability setgid,
+
+    /etc/nginx/** r,                  # okuyabilir
+    /var/log/nginx/*.log w,           # yazabilir
+    /var/www/html/** r,               # web root
+
+    deny /etc/shadow r,               # açıkça yasakla
+    deny /home/** rw,                 # ana klasörler tabu
+}
+
+# Enforce/complain mod
+sudo aa-complain /etc/apparmor.d/usr.sbin.nginx   # önce yalnızca logla
+sudo aa-enforce  /etc/apparmor.d/usr.sbin.nginx   # sonra uygula
+sudo aa-status</code></pre>
+
+<h3>⚙️ Seccomp — Syscall Filtreleme</h3>
+<pre><code>// Bir süreç hangi syscall'ları çağırabilir — filtrele
+// systemd servisleri, container runtime, tarayıcılar kullanır
+
+// Docker'da özel seccomp profili ile çalıştırma:
+docker run --security-opt seccomp=default.json nginx
+
+// default.json örnek (izin listesi yaklaşımı — yalnızca biçimi gösterir;
+// gerçek bir nginx için onlarca syscall daha gerekir, ör. accept4, epoll_wait, mmap)
+{
+  "defaultAction": "SCMP_ACT_ERRNO",
+  "syscalls": [
+    {
+      "names": ["accept", "bind", "read", "write", "close", "openat"],
+      "action": "SCMP_ACT_ALLOW"
+    }
+  ]
+}
+
+// Kod içinden (prctl):
+#include &lt;sys/prctl.h&gt;
+#include &lt;linux/seccomp.h&gt;
+prctl(PR_SET_SECCOMP, SECCOMP_MODE_STRICT);
+// Sonra: sadece read/write/exit/sigreturn kullanılabilir</code></pre>
+
+<h3>🧪 Capabilities Detaylı</h3>
+<pre><code># 40+ capability, root'u bölüştürür
+capsh --print | head
+
+# Önemli olanlar:
+# CAP_NET_ADMIN    # network config (firewall, routing)
+# CAP_NET_RAW      # raw socket (ping)
+# CAP_SYS_ADMIN    # "yeni root" — çok geniş (mount, namespace)
+# CAP_SYS_PTRACE   # başka sürece attach
+# CAP_DAC_OVERRIDE # DAC'i bypass
+# CAP_KILL         # başka sürece sinyal
+
+# Binary'ye cap ver (SUID yerine)
+sudo setcap cap_net_raw+ep /usr/bin/myping
+
+# Konteynerde drop et (Docker default)
+docker run --cap-drop=ALL --cap-add=NET_BIND_SERVICE nginx</code></pre>
+
+<div class="uh-box">
+  <div class="uh-title">🎓 Altında Ne Var? — eBPF &amp; Modern Güvenlik</div>
+  <p><b>eBPF</b> (extended Berkeley Packet Filter) kernel içinde güvenli program çalıştırmayı mümkün kılar — verifier bytecode'u statik analiz edip kabul/red eder. Bu sayede: <b>Falco</b> (runtime threat detection), <b>Cilium</b> (L7 firewall + observability), <b>Tetragon</b>, <b>Tracee</b> gibi modern araçlar kernel modülü yazmadan syscall+file+net izleme yapabiliyor. LSM-BPF (Linux 5.7+) ile kendi MAC politikanı BPF yazabilirsiniz. Google ve Meta production sistemlerinin önemli kısmını eBPF ile gözlüyor.</p>
+</div>
+
+<div class="antipattern">
+  <b>❌ Anti-Pattern: SELinux'u Kapatmak.</b> "Sürekli engelliyor, setenforce 0 çekip geçtim." <b>Doğrusu:</b> <code>audit2allow</code> ile eksik policy kurallarını üret, <code>semodule -i</code> ile ekle. SELinux engelleme yapmazken (<code>setenforce 0</code> = permissive veya <code>disabled</code>) MAC koruması kalkar: ele geçirilen bir servis artık hiçbir etiket sınırıyla durdurulmaz. Geçici çözüm gerekiyorsa yalnızca ilgili domain'i permissive yap: <code>semanage permissive -a httpd_t</code>. audit2allow çıktısını da körü körüne yükleme; önce etiket (<code>restorecon</code>) ve boolean çözümlerine bak (bkz. Örnek 2).
+</div>
+<h3>🧱 Kernel'in Kendini Koruması</h3>
+<p>LSM'ler kullanıcı alanındaki süreçleri kısıtlar; ama saldırgan bir kernel açığını (ör. bir sürücüdeki bellek hatasını) istismar ederse, kancaları da atlayabilir. Bu yüzden modern çekirdekler kendi kodlarını da sertleştirir:</p>
+<ul>
+  <li><b>KASLR:</b> Kernel her açılışta rastgele bir adrese yüklenir; saldırgan kernel fonksiyonlarının adresini önceden bilemez (5. dersteki ASLR'ın kernel karşılığı).</li>
+  <li><b>SMEP / SMAP</b> (x86) ve ARM'daki karşılıkları: Kernel modundayken kullanıcı sayfalarındaki kodun <i>çalıştırılmasını</i> (SMEP) ve bu sayfalara açık izin olmadan <i>erişilmesini</i> (SMAP) donanım düzeyinde engeller. Böylece "kernel'i kullanıcı alanına hazırlanmış koda atlatmak" klasik tekniği çalışmaz.</li>
+  <li><b>Modül imzalama:</b> Kernel yalnızca güvenilir anahtarla imzalanmış modülleri yükleyecek şekilde yapılandırılabilir; Secure Boot ile birlikte (8. ders) root olan bir saldırganın bile kernel'e kod sokmasını zorlaştırır.</li>
+  <li><b>Lockdown LSM:</b> Root kullanıcının bile çalışan kernel'i değiştirebileceği arayüzleri (ör. <code>/dev/mem</code>'e yazma, imzasız kexec) kapatır.</li>
+</ul>
+<p><b>Sahada:</b> Android, uygulamaları birbirinden ve sistemden ayırmak için SELinux'u zorunlu (enforcing) modda kullanır. Red Hat ailesi dağıtımlar SELinux'u, Ubuntu ve SUSE ise varsayılan olarak AppArmor'u etkinleştirir. Docker ve Kubernetes de varsayılan bir seccomp profili ve kısıtlı bir capability kümesi uygular; bunlar bu derste gördüğün mekanizmaların doğrudan uygulamalarıdır.</p>
+<div class="ornek"><div class="ornek-baslik">Örnek — SMEP ve SMAP destekleniyor mu?</div>
+<p>x86 işlemcilerde bu iki donanım korumasının bayrakları <code>/proc/cpuinfo</code> içinde görünür:</p>
+<pre><code>grep -o -w -E 'smep|smap' /proc/cpuinfo | sort -u
+# Tipik çıktı (x86 makinede):
+# smap
+# smep</code></pre>
+<p>Çıktı boş dönerse işlemci bu korumaları sunmuyor olabilir ya da sanal makine bayrağı göstermiyordur. ARM tarafında karşılıkları PAN ve PXN adlarıyla bulunur; bu komut onları aramaz.</p>
+<div class="sonuc"><b>Sonuç:</b> smap ve smep satırları görünüyorsa işlemci bu korumaları destekliyor demektir; kernel'in bunları etkinleştirmesi ayrıca yapılandırmaya bağlıdır.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek — KASLR ve modül imza zorunluluğu derlemede açık mı?</div>
+<p>Çalışan kernel'in derleme ayarları çoğu dağıtımda <code>/boot</code> altındaki yapılandırma dosyasında yazılıdır:</p>
+<pre><code>grep -E 'CONFIG_RANDOMIZE_BASE|CONFIG_MODULE_SIG_FORCE' /boot/config-$(uname -r)
+# Örnek çıktı (dağıtıma göre değişir; sertleştirilmiş bir kernel için):
+# CONFIG_RANDOMIZE_BASE=y     (KASLR derlemede açık)
+# CONFIG_MODULE_SIG_FORCE=y   (imzasız modül yüklenemez)
+# Birçok dağıtımda ikinci satır "# CONFIG_MODULE_SIG_FORCE is not set" olarak görünür.</code></pre>
+<p>Satır "is not set" biçimindeyse ilgili özellik bu kernel'de derlenmemiştir. Yapılandırma dosyası yoksa bazı kernel'lerde <code>/proc/config.gz</code> de kullanılabilir.</p>
+<div class="sonuc"><b>Sonuç:</b> KASLR ve modül imzası gibi sertleştirmeler derleme seçenekleriyle belirlenir; kontrol komutu bu seçeneklerin açık olup olmadığını gösterir.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Derleme ayarının <code>=y</code> olması, açılışta bir parametrenin korumayı kapatmadığı anlamına gelmez. <code>nokaslr</code> gibi açılış parametreleri KASLR'ı kapatabilir; bu yüzden <code>cat /proc/cmdline</code> çıktısı da kontrol edilmelidir.</div></div>
+
+<h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
+<ul>
+  <li><b>"SELinux bir izin verirse DAC'i aşar":</b> LSM yalnızca kısıtlar; erişim için hem DAC hem MAC'in izin vermesi gerekir.</li>
+  <li><b>"Permissive mod = kapalı":</b> Permissive modda SELinux engellemez ama ihlalleri loglamaya devam eder; politika geliştirmek için kullanılır. <code>setenforce 0</code> ile girilen bu mod yeniden başlatmada <code>/etc/selinux/config</code>'deki moda döner.</li>
+  <li><b>"Capability vermek SUID kadar risklidir":</b> Tek bir dar capability (ör. <code>cap_net_raw</code>) tam root'tan çok daha küçük bir saldırı yüzeyidir. İstisna <code>CAP_SYS_ADMIN</code> gibi çok geniş capability'lerdir.</li>
+  <li><b>"Seccomp dosya erişimini de kısıtlar":</b> Seccomp hangi <i>syscall</i>'ın çağrılabileceğine bakar; <code>openat</code>'a izin verildiyse hangi dosyanın açıldığını ayırt etmez. Dosya bazlı kısıtlama için LSM gerekir.</li>
+  <li><b>İki MAC'in dosya taşımaya tepkisini aynı sanmak:</b> AppArmor kuralları <i>yola</i> bağlıdır; dosya profilin izin verdiği bir dizine taşınırsa erişilebilir hâle gelir. SELinux'ta etiket dosyanın kendisinde (genişletilmiş öznitelik) durur: <code>mv</code> eski etiketi korur (taşınan web içeriğinde 403 hatalarının sık bir nedeni), <code>cp</code> ise hedef dizinin varsayılan etiketini verir.</li>
+</ul>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 1 (Kolay) — Capability maskesini çöz</div>
+<p><b>Soru:</b> <code>grep Cap /proc/1234/status</code> çıktısında <code>CapEff: 0000000000003000</code> görünüyor. Süreç hangi yetkilere sahip? <code>0x400</code> olsaydı?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Maske bir bit dizisidir; i. bit 1 ise i numaralı capability etkindir.</li>
+  <li><code>0x3000</code> = 0b0011 0000 0000 0000 → bit 12 ve bit 13 açık.</li>
+  <li>Numaralar: 10 = <code>CAP_NET_BIND_SERVICE</code>, 12 = <code>CAP_NET_ADMIN</code>, 13 = <code>CAP_NET_RAW</code>.</li>
+  <li><code>0x3000</code> → <b>net_admin + net_raw</b>; <code>0x400</code> = bit 10 → <b>net_bind_service</b>.</li>
+  <li>Pratik: <code>capsh --decode=0000000000003000</code> → <code>cap_net_admin,cap_net_raw</code>.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> 0x3000 = ağ yapılandırma + raw soket; 0x400 = yalnızca &lt;1024 port bağlama.</div>
+<div class="ipucu"><b>💡 İpucu:</b> Docker'ın varsayılan maskesi <code>0xa80425fb</code> → chown, dac_override, fowner, fsetid, kill, setgid, setuid, setpcap, net_bind_service, net_raw, sys_chroot, mknod, audit_write, setfcap (14 capability; Python ile çözüldü). Çoğu uygulama bunların neredeyse hiçbirine ihtiyaç duymaz → <code>--cap-drop ALL</code>.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 2 (Orta) — SELinux AVC reddini doğru düzelt</div>
+<p><b>Soru:</b> Web içeriği <code>/srv/web</code> dizinine taşındı; nginx 403 veriyor. Log:</p>
+<pre><code>type=AVC msg=audit(1732700000.123:842): avc:  denied  { read } for  pid=2211 comm="nginx"
+  name="index.html" dev="sda1" ino=393217 scontext=system_u:system_r:httpd_t:s0
+  tcontext=unconfined_u:object_r:default_t:s0 tclass=file permissive=0</code></pre>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Oku: özne (scontext) <code>httpd_t</code>, nesne (tcontext) <code>default_t</code>, sınıf <code>file</code>, izin <code>read</code>. Yani nginx, etiketi "varsayılan/bilinmeyen" olan bir dosyayı okuyamıyor.</li>
+  <li>Kök neden: dosyalar yeni dizinde doğru <b>etiketi</b> almamış. Politika hatalı değil, etiket hatalı.</li>
+  <li>Doğru düzeltme — kalıcı etiket kuralı + uygulama:<br><code>sudo semanage fcontext -a -t httpd_sys_content_t "/srv/web(/.*)?"</code><br><code>sudo restorecon -Rv /srv/web</code></li>
+  <li>Doğrula: <code>ls -Z /srv/web/index.html</code> → <code>httpd_sys_content_t</code>; sayfa açılır.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> Etiket düzeltilerek sorun çözülür; politika genişletilmez.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> <code>audit2allow -M</code> ile "httpd_t, default_t okuyabilsin" modülü yüklemek. Bu, nginx'e etiketlenmemiş <i>her</i> dosyayı okuma yetkisi verir. audit2allow çıktısı her zaman incelenmeli; önce boolean (<code>getsebool</code>) ve etiket (<code>restorecon</code>) çözümlerine bak.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 3 (Orta) — AppArmor: complain'den enforce'a</div>
+<p><b>Soru:</b> Yeni bir nginx profili yazdın. Üretimde servisi bozmadan nasıl devreye alırsın? Enforce sonrası şu log görülürse ne yaparsın?</p>
+<pre><code>apparmor="DENIED" operation="open" profile="/usr/sbin/nginx" name="/home/ali/.ssh/id_ed25519"
+  requested_mask="r" denied_mask="r" fsuid=33 ouid=1000</code></pre>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li><code>sudo aa-complain /etc/apparmor.d/usr.sbin.nginx</code> → profil ihlalleri engellemez, yalnızca loglar.</li>
+  <li>Normal trafiği birkaç gün çalıştır; <code>sudo aa-logprof</code> ile loglardaki meşru erişimleri inceleyip profile ekle.</li>
+  <li>Log temizlenince <code>sudo aa-enforce /etc/apparmor.d/usr.sbin.nginx</code>; <code>aa-status</code> ile "enforce" modunda olduğunu doğrula.</li>
+  <li>Verilen log: www-data (fsuid=33) olarak çalışan nginx, bir kullanıcının <b>SSH özel anahtarını</b> okumaya çalışmış. Bu meşru bir web sunucusu davranışı değildir → profile <i>ekleme</i>; bu bir <b>olay</b> (incident) göstergesidir: süreç ele geçirilmiş olabilir, yol geçişi (path traversal) zafiyeti aranmalı.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> complain → aa-logprof → enforce; SSH anahtarı okuma denemesi engellenmiştir ve güvenlik olayı olarak incelenmelidir.</div>
+<div class="ipucu"><b>💡 İpucu:</b> Her DENIED satırı "profile ekle" demek değildir. MAC'in asıl değeri, tam da bu tür beklenmeyen erişimleri hem engellemesi hem görünür kılmasıdır (9. ders: SIEM alarmı).</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 4 (Zor) — SECCOMP_MODE_STRICT tuzağı</div>
+<p><b>Soru:</b> Aşağıdaki program strict mod seccomp'u açıp <code>printf</code> ile yazıyor ve <code>main</code>'den dönüyor. Çıktı ne olur, süreç nasıl biter?</p>
+<pre><code>#include &lt;stdio.h&gt;
+#include &lt;sys/prctl.h&gt;
+#include &lt;linux/seccomp.h&gt;
+int main(void) {
+    printf("once\n"); fflush(stdout);
+    prctl(PR_SET_SECCOMP, SECCOMP_MODE_STRICT);
+    printf("sonra\n"); fflush(stdout);
+    return 0;
+}</code></pre>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Strict mod yalnızca <code>read</code>, <code>write</code>, <code>_exit</code> (<code>exit</code>) ve <code>sigreturn</code>'e izin verir; başka her syscall'da kernel süreci <b>SIGKILL</b> ile öldürür.</li>
+  <li>"once" ve "sonra" <code>write</code> ile yazılır → ikisi de görünür (tampon zaten <code>fflush</code> ile boşaltıldı; tampon boşsa ek syscall gerekmez).</li>
+  <li><code>return 0</code> → libc <code>exit()</code> → kernel'de <b><code>exit_group</code></b> çağrısı. Bu çağrı izin listesinde değil → süreç SIGKILL ile ölür; kabukta <code>Killed</code>, çıkış kodu 137 (128 + 9).</li>
+  <li>Düzgün çıkış için <code>syscall(SYS_exit, 0)</code> kullanılmalı veya daha esnek <b>SECCOMP_MODE_FILTER</b> (BPF ile özel izin listesi, ör. libseccomp) tercih edilmeli.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> "once" ve "sonra" yazılır, ardından süreç SIGKILL ile ölür (çıkış kodu 137).</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> İzin listesi yazarken libc'nin arka planda yaptığı çağrıları (<code>exit_group</code>, <code>brk</code>, <code>mmap</code>, <code>futex</code>…) unutmak. Profili <code>strace -f -c</code> ile gerçek iş yükünden çıkarmak gerekir; üstteki <code>default.json</code> örneği bu yüzden yalnızca biçimi göstermektedir — bu kadar kısa bir liste ile nginx başlamaz.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 5 (Zor) — systemd ile servis sandbox'ı ve skor</div>
+<p><b>Soru:</b> Kendi yazdığın <code>rapor.service</code> (8080 portunda dinleyen, yalnızca <code>/var/lib/rapor</code>'a yazan bir Python servisi) root olarak, hiçbir kısıtlama olmadan çalışıyor. LSM/seccomp/capabilities fikirlerini systemd ile uygula ve etkisini ölç.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Önce ölç: <code>systemd-analyze security rapor.service</code> → "exposure" skoru (0 = en iyi, 10 = en kötü); kısıtsız servis tipik olarak ≈ 9,x "UNSAFE".</li>
+  <li>Birim dosyasına (drop-in: <code>systemctl edit rapor</code>) ekle:</li>
+</ol>
+<pre><code>[Service]
+DynamicUser=yes                 # root yerine geçici, yetkisiz kullanıcı
+StateDirectory=rapor            # /var/lib/rapor yazılabilir, sahibi bu kullanıcı
+ProtectSystem=strict            # / salt-okunur
+ProtectHome=yes                 # /home, /root görünmez
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=          # hiçbir capability yok (8080 &gt; 1024)
+RestrictAddressFamilies=AF_INET AF_INET6
+SystemCallFilter=@system-service    # seccomp: yalnızca tipik servis çağrıları
+SystemCallArchitectures=native
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes</code></pre>
+<ol start="3">
+  <li><code>systemctl daemon-reload &amp;&amp; systemctl restart rapor</code>; servis loglarını (<code>journalctl -u rapor</code>) kontrol et — bir izin eksikse hata burada görünür.</li>
+  <li>Yeniden ölç: exposure skoru belirgin biçimde düşer (tipik olarak 2–3 civarı "OK").</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> Kod değiştirmeden servis yetkisiz kullanıcıya, salt-okunur dosya sistemine, sıfır capability'ye ve seccomp filtresine alındı.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Tüm seçenekleri birden açıp servis bozulunca hepsini geri almak. Seçenekleri gruplar halinde ekle ve her adımda test et; <code>MemoryDenyWriteExecute</code> JIT kullanan çalışma ortamlarını (ör. Node.js, Java) bozabilir.</div></div>
+<script type="application/json" class="quiz-data">{"title":"Kernel Güvenliği — Kendini Sına","intro":"LSM, SELinux, AppArmor, seccomp ve capability kavramlarını bu beş soruyla kontrol et.","questions":[{"q":"LSM kancaları hakkında hangisi doğrudur?","opts":["Erişim izni verebilir ve DAC kararını genişletebilir","Yalnızca kullanıcı alanında çalışan programlardır","Yalnızca kısıtlayabilir; reddettikleri erişimi açamazlar","DAC'i tamamen devre dışı bırakır"],"a":2,"explain":"LSM yalnızca reddedebilir. DAC bir erişimi reddetmişse hiçbir SELinux kuralı o erişimi açamaz."},{"q":"Bir dosyanın SELinux etiketini (user:role:type:level) hangi komutla görürsün?","opts":["ls -Z","ls -l","capsh --print","getsebool -a"],"a":0,"explain":"ls -Z etiketi gösterir. ls -l yalnızca POSIX izinlerini, capsh yetenekleri, getsebool ise boolean değerlerini listeler."},{"q":"CAP_SYS_ADMIN için hangisi doğrudur?","opts":["Yalnızca log dosyalarını okumaya izin verir","Yalnızca ağ paketlerini filtreler","Sistemdeki tüm süreçleri sonlandırır","Mount, namespace gibi çok geniş işlemleri kapsadığı için 'yeni root' olarak anılır"],"a":3,"explain":"Çok sayıda yetkiyi tek capability altında topladığı için dar bir yetki gibi düşünülmemelidir."},{"q":"Seccomp-BPF neyi filtreler?","opts":["Dosyaların içeriğini","Süreçlerin çağırabileceği sistem çağrılarını (syscall)","Ağ trafiğinin şifresini","Kullanıcı parolalarını"],"a":1,"explain":"Dosya bazlı kararlar için LSM gerekir; seccomp hangi syscall'ın çağrılabileceğine bakar, dosya adına bakmaz."},{"q":"SELinux permissive modu hakkında hangisi doğrudur?","opts":["İhlalleri loglamaz","SELinux'u tamamen kapatır","Engellemez ama ihlalleri loglamaya devam eder","setenforce 0 yeniden başlatmadan sonra da kalıcıdır"],"a":2,"explain":"setenforce 0 ile girilen mod, yeniden başlatmada /etc/selinux/config dosyasındaki moda döner."}]}</script>
+<div class="exercise-box"><h3 class="ex-title">📝 Ders Sonu Alıştırmaları</h3><ol><li>LSM nedir ve neden kernel içinde?<details><summary>Cevabı göster</summary>Linux Security Module framework — hook noktaları. Kernel-enforced olması zorunluluk.</details></li><li>SELinux Type Enforcement'ı 3 cümleyle anlat.<details><summary>Cevabı göster</summary>Her dosya/proc'a type etiketi. Policy hangi type hangi type'a erişebilir tanımlar. DAC geçse bile TE denebilir.</details></li><li>AppArmor ve SELinux karşılaştır.<details><summary>Cevabı göster</summary>AppArmor path-based, basit profil yazılır. SELinux label-based, daha güçlü ama karmaşık.</details></li><li>Seccomp bir container'ı nasıl sertleştirir?<details><summary>Cevabı göster</summary>Kullanılabilir syscall setini daraltır. Kernel attack surface azalır.</details></li><li>CAP_SYS_ADMIN neden 'yeni root'?<details><summary>Cevabı göster</summary>40+ işlem içerir: mount, namespace, bpf, swapon. Tek cap ~root yetkisi.</details></li><li>eBPF Falco nasıl kullanır?<details><summary>Cevabı göster</summary>Kernel eventlerini (syscall, network) eBPF ile yakalar, kurallara göre alert üretir.</details></li><li>audit2allow ile SELinux kuralı ekleme adımları?<details><summary>Cevabı göster</summary>ausearch ile denial bul → audit2allow ile .te üret → checkmodule → semodule_package → semodule -i.</details></li><li>setuid binary'yi capabilities ile nasıl değiştirirsin?<details><summary>Cevabı göster</summary>chmod u-s /path &amp;&amp; setcap cap_xxx+ep /path. Dry-run önce: capsh test.</details></li></ol></div><div class="ders-nav"><a href="/blog/sistem/data6/">← 6. Zararlı Yazılımlar</a><a href="/blog/sistem/">📚 Ders ana sayfası</a><a href="/blog/sistem/data8/">8. Secure Boot ve TPM →</a></div>
+          </div>
+        </article>
+      </div>
+    </div>
+    <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.2/dist/umd/popper.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/js/mdb.min.js"></script>
+  <script>
+  (function(){
+    var raw=document.querySelectorAll('script[type="application/json"].quiz-data');
+    raw.forEach(function(n){
+      var data; try{data=JSON.parse(n.textContent);}catch(e){return;}
+      var box=document.createElement('div'); box.className='quiz-box';
+      box.innerHTML='<h3 class="quiz-title">🎯 '+data.title+'</h3><p class="quiz-intro">'+data.intro+'</p>';
+      var qwrap=document.createElement('div');
+      data.questions.forEach(function(q,qi){
+        var qd=document.createElement('div'); qd.className='quiz-q';
+        qd.innerHTML='<div class="q-text">'+(qi+1)+'. '+q.q+'</div>';
+        var opts=document.createElement('div'); opts.className='q-opts';
+        q.opts.forEach(function(o,oi){
+          var b=document.createElement('button'); b.className='q-opt'; b.type='button'; b.textContent=o;
+          b.onclick=function(){
+            var btns=opts.querySelectorAll('.q-opt');
+            btns.forEach(function(x){x.disabled=true;});
+            if(oi===q.a){b.classList.add('correct');}else{b.classList.add('wrong'); btns[q.a].classList.add('correct');}
+            var ex=qd.querySelector('.q-explain'); if(ex){ex.classList.add('show');}
+            update();
+          };
+          opts.appendChild(b);
+        });
+        qd.appendChild(opts);
+        if(q.explain){var ex=document.createElement('div'); ex.className='q-explain'; ex.innerHTML='<b>💡 Açıklama:</b> '+q.explain; qd.appendChild(ex);}
+        qwrap.appendChild(qd);
+      });
+      box.appendChild(qwrap);
+      var sc=document.createElement('div'); sc.className='quiz-score'; sc.textContent='Soruları yanıtla — anında sonuç!'; box.appendChild(sc);
+      var rb=document.createElement('button'); rb.className='quiz-reset'; rb.textContent='🔄 Tekrar Dene';
+      rb.onclick=function(){
+        box.querySelectorAll('.q-opt').forEach(function(b){b.disabled=false; b.classList.remove('correct','wrong');});
+        box.querySelectorAll('.q-explain').forEach(function(e){e.classList.remove('show');});
+        sc.textContent='Soruları yanıtla — anında sonuç!';
+      };
+      box.appendChild(rb);
+      function update(){
+        var total=data.questions.length, done=0, ok=0;
+        box.querySelectorAll('.quiz-q').forEach(function(q){
+          var c=q.querySelector('.q-opt.correct'), w=q.querySelector('.q-opt.wrong');
+          if(c||w){done++;} if(c&&!w){ok++;}
+        });
+        if(done===total){sc.innerHTML='🎉 Skor: <b>'+ok+'/'+total+'</b> ('+Math.round(ok/total*100)+'%)';}
+      }
+      n.parentNode.replaceChild(box, n);
+    });
+  })();
+  </script>
+  </body>
+</html>

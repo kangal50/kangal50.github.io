@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>useState — Derinlemesine | React</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+<link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🪝</text></svg>">
+<link rel="stylesheet" href="/assets/css/main.css">
+<style>body{font-family:Arial,sans-serif;margin:40px}.container,.post-content{text-align:justify}pre{background:#f4f7fb;color:#003566;overflow-x:auto;font-size:14px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;max-width:820px;padding:12px;border-radius:4px;display:block;margin:10px 0;border-left:4px solid #0277BD}table{border-collapse:collapse;margin:14px 0;width:100%;max-width:820px}table th,table td{border:1px solid #d8dde6;padding:8px 12px;text-align:left}table th{background:#E1F5FE;color:#0277BD}table tr:nth-child(even) td{background:#fafbfd}h2{color:#0277BD;border-bottom:2px solid #E1F5FE;padding-bottom:6px;margin-top:28px}h3{color:#FB8C00;margin-top:22px}.post-title{color:#0277BD}code{background:#E1F5FE;color:#0277BD;padding:1px 5px;border-radius:3px;font-family:"Courier New",monospace}pre code{background:none;color:inherit;padding:0}.tip-box{background:#FFFDE7;border-left:4px solid #FFC107;padding:12px 16px;margin:14px 0;border-radius:4px}.visual{background:linear-gradient(135deg,#F0F9FF,#E1F5FE);border:1px solid #B3E5FC;border-radius:8px;padding:18px;margin:18px 0;text-align:center;max-width:820px}.visual svg{max-width:100%;height:auto}.visual-cap{font-size:0.85rem;color:#555;margin-top:10px;font-style:italic}body{padding-bottom:70px}.info-box{background:#E1F5FE;border-left:4px solid #0277BD;padding:12px 16px;margin:14px 0;border-radius:4px;max-width:820px}.warn-box{background:#FFF3E0;border-left:4px solid #FB8C00;padding:12px 16px;margin:14px 0;border-radius:4px;max-width:820px}.ex-box{background:#F6FBF6;border:1px solid #C8E6C9;border-left:4px solid #2E7D32;border-radius:6px;padding:12px 16px;margin:18px 0;max-width:820px}.ex-box h3{margin-top:4px;color:#2E7D32;font-size:1.05rem}.ex-box .lbl{font-weight:bold;color:#2E7D32}.ex-box .hata{background:#FFF8E1;border-left:3px solid #FFA000;padding:6px 10px;margin-top:8px;border-radius:3px}.sum-box{background:#EDE7F6;border-left:4px solid #5E35B1;padding:12px 16px;margin:18px 0;border-radius:4px;max-width:820px}details{background:#fafbfd;border:1px solid #d8dde6;border-radius:4px;padding:8px 12px;margin:8px 0;max-width:820px}summary{cursor:pointer;color:#0277BD;font-weight:bold}.lesson-nav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;max-width:820px;margin:20px 0}.lesson-nav a{background:#E1F5FE;color:#0277BD;padding:8px 14px;border-radius:4px;text-decoration:none}</style></head>
+<body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+<div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">5. useState — Derinlemesine</h2></header><article class="post-content"><div class="container">
+
+<p style="text-align:center;color:#555;font-style:italic;">Primitives, object/array state, lazy init, functional updates ve batch'leme</p>
+
+<div class="info-box"><b>💡 Sezgi / Neden önemli?</b> <code>useState</code> küçük bir "kutu"dur: React kutunun içindekini render'lar arasında saklar. Kutunun içindekini değiştirmenin tek yolu setter'dır ve React kutuya <b>yeni bir şey konup konmadığını</b> referans karşılaştırmasıyla (<code>Object.is</code>) anlar. Bu yüzden nesne ve dizilerde "içini değiştirmek" yerine "yenisini koymak" zorundasın. Bu derste bu kuralın bütün pratik sonuçlarını göreceğiz.</div>
+
+<div class="tip-box"><b>🎯 Hedefler:</b> İç içe nesne ve dizileri immutable güncellemek; lazy init'i doğru kullanmak; batching sayesinde kaç render olacağını tahmin etmek; key ile state sıfırlamak; birden fazla useState / tek nesne / useReducer arasında seçim yapmak.</div>
+
+
+<h2>1. İmza</h2>
+<pre>const [state, setState] = useState(initialValue);</pre>
+<ul>
+<li><code>state</code> — mevcut değer</li>
+<li><code>setState(next)</code> — değer atar VEYA <code>setState(prev =&gt; next)</code> functional updater</li>
+<li><code>initialValue</code> — ilk render'da kullanılır; sonraki render'larda yok sayılır</li>
+</ul>
+
+<h2>2. Primitive State</h2>
+<pre>const [count, setCount] = useState(0);
+const [name, setName] = useState('');
+const [isOpen, setIsOpen] = useState(false);</pre>
+
+<h2>3. Object State</h2>
+<pre>const [user, setUser] = useState({ name: '', email: '', age: 0 });
+
+// Update — spread şart
+setUser(prev =&gt; ({ ...prev, email: 'new@x.com' }));
+
+// Nested
+const [form, setForm] = useState({ user: { name: '' }, prefs: { theme: 'light' } });
+setForm(prev =&gt; ({
+  ...prev,
+  user: { ...prev.user, name: 'Ali' }
+}));</pre>
+
+<p>Nested daha karmaşıksa <code>useReducer</code> veya <code>immer</code> daha temiz olur.</p>
+
+<div class="visual">
+<svg viewBox="0 0 720 230" xmlns="http://www.w3.org/2000/svg">
+  <text x="180" y="20" text-anchor="middle" font-size="13" font-weight="bold" fill="#c62828">❌ Mutation — React tetiklenmez</text>
+  <rect x="30" y="35" width="300" height="180" rx="8" fill="#FFEBEE" stroke="#c62828" stroke-width="1.5"/>
+  <rect x="50" y="55" width="260" height="50" rx="4" fill="#fff" stroke="#c62828"/>
+  <text x="180" y="76" text-anchor="middle" font-size="12" font-family="Courier New">user = {name:"Ali", age:25}</text>
+  <text x="180" y="95" text-anchor="middle" font-size="11" fill="#666">Bellek adresi: 0x1234</text>
+  <text x="180" y="118" text-anchor="middle" font-size="12" font-family="Courier New" fill="#c62828">user.age = 26;  // mutate!</text>
+  <text x="180" y="138" text-anchor="middle" font-size="12" font-family="Courier New" fill="#c62828">setUser(user);  // aynı 0x1234</text>
+  <rect x="50" y="155" width="260" height="50" rx="4" fill="#FFE0B2" stroke="#c62828"/>
+  <text x="180" y="176" text-anchor="middle" font-size="11" fill="#c62828">React: "ref aynı, render'ı atla"</text>
+  <text x="180" y="195" text-anchor="middle" font-size="12" fill="#c62828" font-weight="bold">⚠ Render YOK</text>
+
+  <text x="540" y="20" text-anchor="middle" font-size="13" font-weight="bold" fill="#1B5E20">✓ Spread — yeni referans</text>
+  <rect x="390" y="35" width="300" height="180" rx="8" fill="#E8F5E9" stroke="#1B5E20" stroke-width="1.5"/>
+  <rect x="410" y="55" width="260" height="50" rx="4" fill="#fff" stroke="#1B5E20"/>
+  <text x="540" y="76" text-anchor="middle" font-size="12" font-family="Courier New">user = {name:"Ali", age:25}</text>
+  <text x="540" y="95" text-anchor="middle" font-size="11" fill="#666">Bellek adresi: 0x1234</text>
+  <text x="540" y="118" text-anchor="middle" font-size="12" font-family="Courier New" fill="#1B5E20">setUser({...user, age:26})</text>
+  <text x="540" y="138" text-anchor="middle" font-size="11" fill="#666">→ Yeni obje 0x5678</text>
+  <rect x="410" y="155" width="260" height="50" rx="4" fill="#C8E6C9" stroke="#1B5E20"/>
+  <text x="540" y="176" text-anchor="middle" font-size="11" fill="#1B5E20">React: "ref değişti, render!"</text>
+  <text x="540" y="195" text-anchor="middle" font-size="12" fill="#1B5E20" font-weight="bold">✓ Render yapılır</text>
+</svg>
+<div class="visual-cap">React <code>Object.is(oldRef, newRef)</code> ile karşılaştırır — referans eşitse render etmez. Spread yeni referans yaratır.</div>
+</div>
+
+<h2>4. Array State</h2>
+<pre>const [items, setItems] = useState([]);
+
+setItems(prev =&gt; [...prev, newItem]);                          // append
+setItems(prev =&gt; [newItem, ...prev]);                          // prepend
+setItems(prev =&gt; prev.filter(i =&gt; i.id !== id));               // remove
+setItems(prev =&gt; prev.map(i =&gt; i.id === id ? { ...i, done: true } : i));  // update
+setItems(prev =&gt; [...prev].sort((a,b) =&gt; a.x - b.x));          // sort (kopya!)
+setItems(prev =&gt; prev.toSorted((a,b) =&gt; a.x - b.x));           // ES2023: kopyalayarak sıralar</pre>
+
+<h2>5. Lazy Initialization</h2>
+<p><code>useState(ifade)</code> yazdığında <code>ifade</code> <b>her render'da yeniden hesaplanır</b> — çünkü JavaScript bir fonksiyonun argümanını, fonksiyonu çağırmadan önce değerlendirir. React ise bu değeri ilk render dışında kullanmaz, yani hesaplama boşa gider. Pahalı bir hesaplama varsa (localStorage okuma, büyük dizi oluşturma) sonucu değil <b>fonksiyonun kendisini</b> ver; React onu yalnızca ilk render'da çağırır. Buna <b>lazy initialization</b> (tembel başlatma) denir:</p>
+<pre>// Her render'da localStorage okur — kötü
+const [data, setData] = useState(JSON.parse(localStorage.getItem('data')));
+
+// Sadece ilk render'da çağrılır — iyi
+const [data, setData] = useState(() =&gt; JSON.parse(localStorage.getItem('data')));</pre>
+
+<div class="visual">
+<svg viewBox="0 0 720 200" xmlns="http://www.w3.org/2000/svg">
+  <text x="360" y="20" text-anchor="middle" font-size="12" font-weight="bold" fill="#0277BD">Render zaman çizgisi</text>
+
+  <line x1="40" y1="80" x2="700" y2="80" stroke="#0277BD" stroke-width="2"/>
+  <circle cx="80" cy="80" r="7" fill="#1B5E20"/>
+  <text x="80" y="55" text-anchor="middle" font-size="11" font-weight="bold" fill="#1B5E20">render #1</text>
+  <text x="80" y="105" text-anchor="middle" font-size="10" fill="#666">mount</text>
+
+  <circle cx="230" cy="80" r="7" fill="#FB8C00"/>
+  <text x="230" y="55" text-anchor="middle" font-size="11" font-weight="bold" fill="#FB8C00">render #2</text>
+  <text x="230" y="105" text-anchor="middle" font-size="10" fill="#666">setState</text>
+
+  <circle cx="380" cy="80" r="7" fill="#FB8C00"/>
+  <text x="380" y="55" text-anchor="middle" font-size="11" font-weight="bold" fill="#FB8C00">render #3</text>
+
+  <circle cx="530" cy="80" r="7" fill="#FB8C00"/>
+  <text x="530" y="55" text-anchor="middle" font-size="11" font-weight="bold" fill="#FB8C00">render #4</text>
+
+  <circle cx="680" cy="80" r="7" fill="#FB8C00"/>
+  <text x="680" y="55" text-anchor="middle" font-size="11" font-weight="bold" fill="#FB8C00">render #5</text>
+
+  <rect x="40" y="135" width="200" height="40" rx="6" fill="#FFEBEE" stroke="#c62828"/>
+  <text x="140" y="155" text-anchor="middle" font-size="11" fill="#c62828">useState(JSON.parse(...))</text>
+  <text x="140" y="170" text-anchor="middle" font-size="10" fill="#c62828">5 render = 5× parse 💸</text>
+
+  <rect x="470" y="135" width="230" height="40" rx="6" fill="#E8F5E9" stroke="#1B5E20"/>
+  <text x="585" y="155" text-anchor="middle" font-size="11" fill="#1B5E20">useState(() =&gt; JSON.parse(...))</text>
+  <text x="585" y="170" text-anchor="middle" font-size="10" fill="#1B5E20">5 render = 1× parse ⚡</text>
+</svg>
+<div class="visual-cap">Lazy initializer: fonksiyon olarak verilen initial value sadece ilk render'da çağrılır. Pahalı hesaplar için kritik.</div>
+</div>
+
+<h2>6. Functional Updates</h2>
+<pre>// Önceki state'e bağlı update varsa
+setCount(c =&gt; c + 1);
+
+// Batch'leme: aynı event'te birden çok set
+function handleClick() {
+  setCount(c =&gt; c + 1);
+  setCount(c =&gt; c + 1);
+  setCount(c =&gt; c + 1);   // sonuç: +3
+}</pre>
+
+<h2>7. React 18 Automatic Batching</h2>
+<p>React 18 ile (<code>createRoot</code> kullanıldığında) <b>tüm</b> update'ler — <code>setTimeout</code>, Promise ve native event içindekiler dahil — batch'lenir → tek render. <b>Batching</b>, aynı "tik" içinde gelen birden çok state isteğini toplayıp tek bir render'da uygulamaktır:</p>
+<pre>function handleClick() {
+  setA(1);
+  setB(2);
+  setC(3);            // → 1 render
+
+  setTimeout(() =&gt; {
+    setX(1);
+    setY(2);          // React 18: 1 render (eskiden 2)
+  }, 0);
+}</pre>
+
+<h2>8. State Reset Pattern</h2>
+<p>Component remount'la state sıfırlanabilir → <code>key</code> prop ile:</p>
+<pre>// Form, kullanıcı değişince sıfırlansın
+&lt;Form key={currentUserId} /&gt;
+// userId değişince component yeniden mount → state initial value'ya döner</pre>
+
+<h2>9. Multiple useState vs Tek Object</h2>
+<table><tr><th>Yaklaşım</th><th>Ne zaman</th></tr>
+<tr><td>Birden fazla <code>useState</code></td><td>Bağımsız değişkenler (count, isOpen, theme)</td></tr>
+<tr><td>Tek object state</td><td>Birlikte değişen ilişkili veriler (form fields)</td></tr>
+<tr><td><code>useReducer</code></td><td>Karmaşık state geçişleri (5+ field, business logic)</td></tr>
+</table>
+
+<h2>10. Anahtar Kavramlar</h2>
+<table><tr><th>Kavram</th><th>Anlam</th></tr>
+<tr><td>Initial value</td><td>İlk render'da kullanılır; sonraki render'larda yok sayılır</td></tr>
+<tr><td>Lazy init</td><td>Pahalı initial hesap için <code>useState(() =&gt; ...)</code></td></tr>
+<tr><td>Functional updater</td><td>Önceki state'e güvenli erişim</td></tr>
+<tr><td>Immutability</td><td>State'i mutate etme — yeni referans dön</td></tr>
+<tr><td>Auto batching</td><td>React 18 ile tüm setState'ler tek render'da</td></tr>
+</table>
+
+<h2>✍️ Çözümlü Örnekler</h2>
+
+<div class="ex-box">
+<h3>Örnek 1 (kolay) — Nesne state birleşmez!</h3>
+<p><span class="lbl">Soru:</span> <code>const [s, setS] = useState({ a: 1, b: 2 });</code> iken <code>setS({ a: 5 })</code> çağrılırsa yeni state ne olur?</p>
+<p><span class="lbl">Adım adım çözüm:</span> Class component'lerdeki <code>this.setState</code> nesneleri birleştirirdi (merge). <code>useState</code>'in setter'ı ise değeri <b>tamamen değiştirir</b> (replace). Verilen nesne neyse yeni state odur.</p>
+<p><span class="lbl">Sonuç:</span> <code>{ a: 5 }</code> — <code>b</code> kayboldu. Doğrusu: <code>setS(prev =&gt; ({ ...prev, a: 5 }))</code> → <code>{ a: 5, b: 2 }</code>.</p>
+<div class="hata"><b>Sık hata:</b> Ok fonksiyonunda nesne döndürürken parantezi unutmak: <code>prev =&gt; { ...prev, a: 5 }</code> bir fonksiyon gövdesi olarak yorumlanır ve sözdizimi hatası verir. Nesneyi <code>({ ... })</code> ile sar.</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 2 (orta) — İç içe nesnede hangi referanslar değişir?</h3>
+<p><span class="lbl">Soru:</span> <code>{ user: { name: 'Ali', address: { city: 'Ankara', zip: '06000' } }, theme: 'light' }</code> state'inde şehri 'İzmir' yap. Hangi nesneler yeni, hangileri aynı kalır?</p>
+<p><span class="lbl">Adım adım çözüm:</span> Değişen yaprağa giden yoldaki <b>her seviye</b> kopyalanmalıdır: kök → <code>user</code> → <code>address</code>.</p>
+<pre>setState(prev =&gt; ({
+  ...prev,                          // 1) yeni kök (theme kopyalanır)
+  user: {
+    ...prev.user,                   // 2) yeni user (name kopyalanır)
+    address: {
+      ...prev.user.address,         // 3) yeni address (zip kopyalanır)
+      city: 'İzmir'
+    }
+  }
+}));</pre>
+<p><span class="lbl">Sonuç:</span> Kök, <code>user</code> ve <code>address</code> <b>yeni</b> nesnelerdir (3 kopya). <code>theme</code>, <code>name</code>, <code>zip</code> değerleri aynen taşınır. Böylece <code>prev.user !== yeni.user</code> olur ve <code>user</code>'a bağlı memo'lu bileşenler güncellenir.</p>
+<div class="hata"><b>İpucu:</b> 3+ seviye derinlik varsa ya state'i düzleştir (normalize) ya da <code>immer</code> (<code>produce(prev, d =&gt; { d.user.address.city = 'İzmir' })</code>) veya <code>useReducer</code> kullan.</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 3 (orta) — Dizi işlemleri zinciri</h3>
+<p><span class="lbl">Soru:</span> <code>[{id:1, t:'a', done:false}, {id:2, t:'b', done:true}, {id:3, t:'c', done:false}]</code> listesinde sırasıyla (1) id=1'i tamamla, (2) tamamlananları sil, (3) başa <code>{id:4, t:'d', done:false}</code> ekle. Son dizi ve her adımın kodu?</p>
+<p><span class="lbl">Adım adım çözüm:</span></p>
+<pre>setItems(p =&gt; p.map(i =&gt; i.id === 1 ? { ...i, done: true } : i));
+// → [{1,a,true}, {2,b,true}, {3,c,false}]
+setItems(p =&gt; p.filter(i =&gt; !i.done));
+// → [{3,c,false}]
+setItems(p =&gt; [{ id: 4, t: 'd', done: false }, ...p]);
+// → [{4,d,false}, {3,c,false}]</pre>
+<p><span class="lbl">Sonuç:</span> <code>[{id:4, t:'d', done:false}, {id:3, t:'c', done:false}]</code>. Üç çağrı aynı olay içindeyse functional updater sayesinde doğru sırayla uygulanır ve <b>tek render</b> olur.</p>
+<div class="hata"><b>Sık hata:</b> <code>push</code>, <code>splice</code>, <code>sort</code>, <code>reverse</code> diziyi yerinde değiştirir. Bunların kopyalayan karşılıkları: <code>[...p, x]</code>, <code>filter</code>, <code>toSorted</code>, <code>toReversed</code>.</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 4 (orta) — Lazy init: kaç kez çağrılır?</h3>
+<p><span class="lbl">Soru:</span> Bir component toplam 5 kez render oluyor. <code>useState(hesapla())</code> ve <code>useState(hesapla)</code> sürümlerinde <code>hesapla</code> kaç kez çalışır?</p>
+<p><span class="lbl">Adım adım çözüm:</span> (1) <code>hesapla()</code>: parantez var → her render'da JS önce fonksiyonu çağırır, sonucu <code>useState</code>'e verir → 5 kez. React yalnızca ilkini kullanır. (2) <code>hesapla</code>: fonksiyon referansı verilir → React onu yalnızca ilk render'da çağırır → 1 kez.</p>
+<p><span class="lbl">Sonuç:</span> 5'e karşı 1 (production). Geliştirme modunda <code>StrictMode</code> hataları yakalamak için render'ı ve initializer'ı iki kez çalıştırır; o yüzden konsolda 10'a karşı 2 görebilirsin — bu normaldir.</p>
+<div class="hata"><b>Sık hata:</b> State'te bir <b>fonksiyon</b> saklamak istemek: <code>setOnSave(kaydet)</code> yazarsan React <code>kaydet</code>'i updater sanıp çağırır! Doğrusu <code>setOnSave(() =&gt; kaydet)</code>; başlangıçta da <code>useState(() =&gt; kaydet)</code>.</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 5 (zor) — Kaç render olur?</h3>
+<p><span class="lbl">Soru:</span> React 18 + <code>createRoot</code> ile aşağıdaki tıklama yöneticisi toplam kaç render üretir (StrictMode yok)?</p>
+<pre>async function handleClick() {
+  setLoading(true);
+  setError(null);                 // (A)
+  const data = await api.get();   // ağ isteği
+  setData(data);
+  setLoading(false);              // (B)
+}</pre>
+<p><span class="lbl">Adım adım çözüm:</span> (A) bloğundaki iki set aynı senkron parçada → tek render. <code>await</code> fonksiyonu böler; istek dönünce (B) bloğundaki iki set yine aynı tik içinde → React 18 bunları da batch'ler → tek render. React 17'de (veya eski <code>ReactDOM.render</code> ile) <code>await</code> sonrası batching yoktu; (B) iki ayrı render üretirdi.</p>
+<p><span class="lbl">Sonuç:</span> React 18: <b>2 render</b>. React 17: <b>3 render</b> (1 + 2).</p>
+<div class="hata"><b>İpucu:</b> Çok nadiren bir set'in hemen DOM'a yansıması gerekir (ör. ölçüm yapmak için). Bunun için <code>flushSync(() =&gt; setX(1))</code> vardır, ama performansı düşürdüğü için istisna olarak kullan.</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 6 (zor) — Aynı değeri set etmek ve key ile sıfırlama</h3>
+<p><span class="lbl">Soru:</span> (a) <code>count</code> 5 iken <code>setCount(5)</code> render tetikler mi? (b) Profil formunda kullanıcı değişince (<code>userId</code> 7 → 8) input'lardaki eski metin kalıyor. En kısa çözüm nedir?</p>
+<p><span class="lbl">Adım adım çözüm:</span> (a) React yeni değeri <code>Object.is(5, 5) === true</code> ile karşılaştırır ve render'dan <b>kaçınır</b> (bail out). Nesnede ise <code>setUser(user)</code> aynı referans olduğu için yine render yoktur — mutasyon hatasının sebebi budur. (b) React state'i <b>component'in ağaçtaki konumu ve key'i</b>ne göre saklar. Key değişirse React eski component'i kaldırıp yenisini oluşturur (remount), tüm state baştan başlar.</p>
+<pre>&lt;ProfilFormu key={userId} userId={userId} /&gt;</pre>
+<p><span class="lbl">Sonuç:</span> (a) Hayır (React bail-out yapar: çocuklar render edilmez, DOM güncellenmez; nadiren component fonksiyonu bir kez daha çağrılıp sonra atlanabilir). (b) <code>key={userId}</code>: 7 → 8 geçişinde form sıfırlanır; <code>useEffect</code> ile elle temizlemeye gerek kalmaz.</p>
+<div class="hata"><b>Sık hata:</b> Prop'tan state başlatıp (<code>useState(props.name)</code>) prop değişince state'in de değişmesini beklemek. Başlangıç değeri yalnızca ilk render'da okunur.</div>
+</div>
+
+<h2>📝 Alıştırmalar</h2>
+<ol>
+<li><code>items.push(4); setItems(items);</code> neden ekranı güncellemez? Düzelt.
+<details><summary>Cevabı göster</summary>Dizi referansı aynı kaldığı için <code>Object.is</code> "değişmedi" der. Doğrusu: <code>setItems(prev =&gt; [...prev, 4])</code>.</details></li>
+<li>Sepet state'i <code>[{id:1, adet:2}, {id:2, adet:1}]</code>. id=2'nin adedini 1 artıran tek satırlık güncellemeyi yaz.
+<details><summary>Cevabı göster</summary><code>setSepet(p =&gt; p.map(u =&gt; u.id === 2 ? { ...u, adet: u.adet + 1 } : u))</code> → <code>[{id:1, adet:2}, {id:2, adet:2}]</code>.</details></li>
+<li>Form 6 alan, ayrıca "gönderiliyor", "hata", "başarılı" durumları ve bunlar arası kurallı geçişler içeriyor. Hangi yaklaşımı seçersin?
+<details><summary>Cevabı göster</summary>Geçiş kuralları olduğu için <code>useReducer</code> (Ders 8). Alanlar tek nesnede, durum ise tek bir <code>status</code> alanında (<code>'idle' | 'submitting' | 'error' | 'success'</code>) tutulmalı; üç ayrı boolean çelişkili durumlara (ör. hem hata hem başarı) izin verir.</details></li>
+<li><code>useState(JSON.parse(localStorage.getItem('ayar')) ?? {tema:'light'})</code> satırını lazy hâle getir.
+<details><summary>Cevabı göster</summary><code>useState(() =&gt; JSON.parse(localStorage.getItem('ayar')) ?? { tema: 'light' })</code>. Not: <code>getItem</code> anahtar yoksa <code>null</code> döner; <code>JSON.parse(null)</code> da <code>null</code> verdiği için <code>??</code> varsayılanı devreye girer.</details></li>
+</ol>
+
+<div class="sum-box"><b>📌 Özet</b>
+<ul>
+<li>Setter değeri <b>değiştirir</b> (birleştirmez); nesnede <code>...prev</code> şart.</li>
+<li>İç içe güncellemede değişen yola düşen her seviye kopyalanır.</li>
+<li><code>useState(fn)</code> lazy init: fn yalnızca ilk render'da çalışır; <code>useState(fn())</code> her render'da çalışır.</li>
+<li>React 18 her yerde batch'ler; <code>await</code> her "parça" için ayrı bir render demektir.</li>
+<li>Aynı değer (<code>Object.is</code>) → render yok. State sıfırlamak için <code>key</code> değiştir.</li>
+</ul></div>
+
+<div class="tip-box"><b>📌 Sonraki:</b> <a href="/blog/react/data6/">useEffect — Yan Etkiler</a></div>
+<div class="lesson-nav"><a href="/blog/react/data4/">⬅ Önceki: Conditional Rendering ve Lists</a><a href="/blog/react/">🏠 Ders ana sayfası</a><a href="/blog/react/data6/">Sonraki: useEffect — Yan Etkiler ➡</a></div>
+
+</div></article></div></div>
+<footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+</body></html>

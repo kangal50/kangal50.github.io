@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>Evrim Ersin Kangal | Derin Öğrenme · 16 · Object Detection — YOLO</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/css/mdb.min.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css"/>
+    <link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Roboto+Slab:100,300,400,500,700|Material+Icons">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧠</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="canonical" href="https://kangal.github.io/blog/derin/data16/">
+    <script src="/assets/js/theme.js"></script>
+    <script src="/assets/js/dark_mode.js"></script>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 40px; }
+      .container, .post-content { text-align: justify; }
+      pre { background-color: #f4f7fb; color: #003566; overflow-x: auto; font-size: 15px; line-height: 1.5; font-family: "Courier New", monospace; text-align: left; white-space: pre-wrap; max-width: 820px; padding: 12px; border-radius: 4px; display: block; margin: 10px 0; border-left: 4px solid #003566; }
+      table { border-collapse: collapse; margin: 14px 0; width: 100%; max-width: 820px; }
+      table th, table td { border: 1px solid #d8dde6; padding: 8px 12px; text-align: left; }
+      table th { background: #e3f2fd; color: #003566; }
+      table tr:nth-child(even) td { background: #fafbfd; }
+      h2 { color: #003566; border-bottom: 2px solid #e3f2fd; padding-bottom: 6px; margin-top: 28px; }
+      h3 { color: #f77f00; margin-top: 22px; }
+      .post-title { color: #003566; }
+      code { background: #e3f2fd; color: #003566; padding: 1px 5px; border-radius: 3px; font-family: "Courier New", monospace; }
+      .info-box { background: #e3f2fd; border-left: 4px solid #003566; padding: 12px 16px; margin: 14px 0; border-radius: 4px; }
+      .warn-box { background: #fff3e0; border-left: 4px solid #f77f00; padding: 12px 16px; margin: 14px 0; border-radius: 4px; }
+      .danger-box { background: #ffebee; border-left: 4px solid #c62828; padding: 12px 16px; margin: 14px 0; border-radius: 4px; }
+      .tip-box { background: #fffde7; border-left: 4px solid #ffba08; padding: 12px 16px; margin: 14px 0; border-radius: 4px; }
+      .success-box { background: #e8f5e9; border-left: 4px solid #2e7d32; padding: 12px 16px; margin: 14px 0; border-radius: 4px; }
+      .viz-card { background:#fff; border:1px solid #e0e6ee; border-radius:10px; padding:18px; margin:18px auto; max-width:820px; box-shadow:0 4px 14px rgba(0,53,102,0.06); }
+      .viz-title { font-size:0.95rem; font-weight:700; color:#003566; margin:0 0 4px; text-align:center; }
+      .viz-caption { font-size:0.82rem; color:#666; text-align:center; margin-top:8px; font-style:italic; }
+      .viz-svg { display:block; width:100%; height:auto; max-width:100%; }
+      .legend { display:flex; justify-content:center; gap:18px; flex-wrap:wrap; margin-top:8px; font-size:0.82rem; }
+      .legend span { display:inline-flex; align-items:center; gap:6px; }
+      .legend i { display:inline-block; width:18px; height:3px; border-radius:2px; }
+    </style>
+  </head>
+  <body class="fixed-top-nav ">
+    <header>
+      <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top">
+        <div class="container">
+          <a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a>
+          <button class="navbar-toggler collapsed ml-auto" type="button" data-toggle="collapse" data-target="#navbarNav"><span class="sr-only">Toggle navigation</span><span class="icon-bar top-bar"></span><span class="icon-bar middle-bar"></span><span class="icon-bar bottom-bar"></span></button>
+          <div class="collapse navbar-collapse text-right" id="navbarNav">
+            <ul class="navbar-nav ml-auto flex-nowrap">
+              <li class="nav-item "><a class="nav-link" href="/">about</a></li>
+              <li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li>
+              <li class="nav-item "><a class="nav-link" href="/projects/">projects</a></li>
+              <div class="toggle-container"><a id="light-toggle"><i class="fas fa-moon"></i><i class="fas fa-sun"></i></a></div>
+            </ul>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <div class="container mt-5">
+      <div class="post">
+      <header class="post-header">
+        <h2 class="post-title">16. Object Detection — YOLO</h2>
+
+<!-- ===================================================== -->
+<!-- ŞEKİL 0 — DETECTION AİLESİ                              -->
+<!-- ===================================================== -->
+<div class="viz-card">
+  <div class="viz-title">🎯 Şekil 0 — Object Detection Ailesi</div>
+  <svg class="viz-svg" viewBox="0 0 600 230" xmlns="http://www.w3.org/2000/svg">
+    <text x="300" y="20" font-size="13" font-weight="700" fill="#003566" text-anchor="middle">"Ne var?" + "Nerede?" — iki soruya tek ağ</text>
+
+    <g transform="translate(15,45)">
+      <rect width="180" height="170" rx="10" fill="#0277BD" fill-opacity="0.10" stroke="#0277BD" stroke-width="2"/>
+      <text x="90" y="22" font-size="12" font-weight="700" fill="#0277BD" text-anchor="middle">Two-stage (16.4)</text>
+      <text x="90" y="48" font-size="10" fill="#1a2530" text-anchor="middle">R-CNN · Faster R-CNN</text>
+      <text x="90" y="72" font-size="10" font-family="monospace" fill="#003566" text-anchor="middle">propose → classify</text>
+      <text x="90" y="98" font-size="10" fill="#1a2530" text-anchor="middle">doğruluk yüksek</text>
+      <text x="90" y="120" font-size="9" fill="#c62828" font-style="italic" text-anchor="middle">~5 FPS, yavaş</text>
+      <text x="90" y="135" font-size="9" fill="#666" font-style="italic" text-anchor="middle">tıbbi, otonom</text>
+    </g>
+
+    <g transform="translate(210,45)">
+      <rect width="180" height="170" rx="10" fill="#43A047" fill-opacity="0.10" stroke="#43A047" stroke-width="2"/>
+      <text x="90" y="22" font-size="12" font-weight="700" fill="#1B5E20" text-anchor="middle">One-stage (16.5-9)</text>
+      <text x="90" y="48" font-size="10" fill="#1a2530" text-anchor="middle">YOLO · SSD · RetinaNet</text>
+      <text x="90" y="72" font-size="10" font-family="monospace" fill="#003566" text-anchor="middle">tek tahminle hepsi</text>
+      <text x="90" y="98" font-size="10" fill="#1a2530" text-anchor="middle">gerçek zamanlı</text>
+      <text x="90" y="120" font-size="9" fill="#1B5E20" font-style="italic" text-anchor="middle">~100 FPS</text>
+      <text x="90" y="135" font-size="9" fill="#1B5E20" font-style="italic" text-anchor="middle">video, mobil, robot</text>
+    </g>
+
+    <g transform="translate(405,45)">
+      <rect width="180" height="170" rx="10" fill="#6a1b9a" fill-opacity="0.12" stroke="#6a1b9a" stroke-width="2"/>
+      <text x="90" y="22" font-size="12" font-weight="700" fill="#6a1b9a" text-anchor="middle">Modern (16.10)</text>
+      <text x="90" y="48" font-size="10" fill="#1a2530" text-anchor="middle">DETR · YOLOv8/v10</text>
+      <text x="90" y="72" font-size="10" font-family="monospace" fill="#003566" text-anchor="middle">anchor-free · Transformer</text>
+      <text x="90" y="98" font-size="10" fill="#1a2530" text-anchor="middle">NMS'siz (DETR, YOLOv10)</text>
+      <text x="90" y="120" font-size="9" fill="#6a1b9a" font-style="italic" text-anchor="middle">2020 sonrası</text>
+      <text x="90" y="135" font-size="9" fill="#6a1b9a" font-style="italic" text-anchor="middle">SOTA + sade</text>
+    </g>
+  </svg>
+  <div class="viz-caption">Klasik iki-aşama (önce öner, sonra sınıfla) yavaş ama doğru. YOLO her şeyi tek tahminde halletti → gerçek zamanlı. Modern modeller anchor'ları bile kaldırdı.</div>
+</div>
+
+      </header>
+        <article class="post-content" style="text-align:justify">
+            <div class="container">
+
+<div class="info-box">
+<b>Özet:</b> Object Detection, görüntüde nesneleri hem <b>yerleştirir</b> (bounding box) hem <b>tanımlar</b> (sınıf). Sınıflamadan farkı: çıkış sayısı sabit değil — bir resimde 0, 1 ya da 100 nesne olabilir. Bu modülde bbox temsili, IoU ile çakışma ölçümü, YOLO'nun grid + anchor + tek-tahmin mimarisi, NMS sonrası seçim ve mAP metriğini sayısal örneklerle inceleyeceğiz.
+</div>
+
+<!-- ===================================================== -->
+<!-- 16.1 NEDIR?                                            -->
+<!-- ===================================================== -->
+<h2>16.1) Sınıflama vs Detection vs Segmentation</h2>
+
+<table>
+<tr><th>Görev</th><th>Çıkış</th><th>Soru</th></tr>
+<tr><td>Image Classification</td><td>Tek sınıf etiketi</td><td>"Bu resimde ne var?"</td></tr>
+<tr><td>Localization</td><td>1 bbox + sınıf</td><td>"Tek nesne nerede?"</td></tr>
+<tr><td>Object Detection</td><td>N adet (bbox + sınıf + güven)</td><td>"Hangi nesneler nerede?"</td></tr>
+<tr><td>Semantic Segmentation</td><td>Piksel başına sınıf</td><td>"Her piksel hangi sınıfa ait?"</td></tr>
+<tr><td>Instance Segmentation</td><td>Piksel başına sınıf + örnek</td><td>"Aynı sınıftan farklı nesneler?"</td></tr>
+</table>
+
+<div class="viz-card">
+  <div class="viz-title">🖼️ Şekil 1 — Görme Görevlerinin Hiyerarşisi</div>
+  <svg class="viz-svg" viewBox="0 0 600 200" xmlns="http://www.w3.org/2000/svg">
+    <!-- Classification -->
+    <g transform="translate(20,30)">
+      <rect width="120" height="120" fill="#e3f2fd" stroke="#003566"/>
+      <text x="60" y="65" text-anchor="middle" font-size="20">🐱</text>
+      <text x="60" y="160" text-anchor="middle" font-size="10" font-weight="700" fill="#003566">Classification</text>
+      <text x="60" y="174" text-anchor="middle" font-size="9" fill="#666">"cat"</text>
+    </g>
+
+    <!-- Detection -->
+    <g transform="translate(170,30)">
+      <rect width="120" height="120" fill="#e3f2fd" stroke="#003566"/>
+      <text x="40" y="55" text-anchor="middle" font-size="16">🐱</text>
+      <text x="85" y="90" text-anchor="middle" font-size="16">🐶</text>
+      <rect x="20" y="35" width="40" height="40" fill="none" stroke="#1B5E20" stroke-width="2"/>
+      <rect x="65" y="70" width="45" height="45" fill="none" stroke="#bf360c" stroke-width="2"/>
+      <text x="60" y="160" text-anchor="middle" font-size="10" font-weight="700" fill="#003566">Detection</text>
+      <text x="60" y="174" text-anchor="middle" font-size="9" fill="#666">cat:0.95, dog:0.88</text>
+    </g>
+
+    <!-- Semantic Seg -->
+    <g transform="translate(320,30)">
+      <rect width="120" height="120" fill="#e3f2fd" stroke="#003566"/>
+      <path d="M 20,50 L 60,30 L 90,55 L 75,90 L 30,80 Z" fill="#1B5E20" opacity="0.6"/>
+      <path d="M 70,75 L 110,65 L 115,110 L 85,115 Z" fill="#bf360c" opacity="0.6"/>
+      <text x="60" y="160" text-anchor="middle" font-size="10" font-weight="700" fill="#003566">Semantic Seg</text>
+      <text x="60" y="174" text-anchor="middle" font-size="9" fill="#666">piksel→sınıf</text>
+    </g>
+
+    <!-- Instance Seg -->
+    <g transform="translate(470,30)">
+      <rect width="120" height="120" fill="#e3f2fd" stroke="#003566"/>
+      <path d="M 20,50 L 50,35 L 65,60 L 50,80 L 25,75 Z" fill="#0277BD" opacity="0.7"/>
+      <path d="M 50,30 L 80,30 L 80,60 L 60,65 L 50,55 Z" fill="#1B5E20" opacity="0.7"/>
+      <path d="M 70,75 L 110,65 L 115,110 L 85,115 Z" fill="#bf360c" opacity="0.7"/>
+      <text x="60" y="160" text-anchor="middle" font-size="10" font-weight="700" fill="#003566">Instance Seg</text>
+      <text x="60" y="174" text-anchor="middle" font-size="9" fill="#666">aynı sınıf farklı örnek</text>
+    </g>
+  </svg>
+  <div class="viz-caption">Soldan sağa: <b>ne</b> → <b>ne+nerede (kutu)</b> → <b>hangi piksel</b> → <b>hangi piksel + hangi örnek</b>. Bu modül 2. sütun.</div>
+</div>
+
+<!-- ===================================================== -->
+<!-- 16.2 BBOX TEMSİLİ                                      -->
+<!-- ===================================================== -->
+<h2>16.2) Bounding Box Temsili</h2>
+
+<p>3 yaygın format:</p>
+
+<table>
+<tr><th>Format</th><th>Parametre</th><th>Kullanım</th></tr>
+<tr><td>XYXY (corner)</td><td>$(x_1, y_1, x_2, y_2)$</td><td>PASCAL VOC, görsel hesap</td></tr>
+<tr><td>XYWH (corner+size)</td><td>$(x, y, w, h)$</td><td>COCO ann formatı</td></tr>
+<tr><td>CXCYWH (center)</td><td>$(c_x, c_y, w, h)$</td><td>YOLO çıkışı, optimizasyon</td></tr>
+</table>
+
+<p>Dönüşümler:</p>
+
+$$c_x = (x_1 + x_2)/2, \quad c_y = (y_1 + y_2)/2, \quad w = x_2 - x_1, \quad h = y_2 - y_1$$
+
+<p>YOLO genelde <b>normalize edilmiş</b> ($[0,1]$ aralığı) cxcywh kullanır → görüntü boyutundan bağımsız.</p>
+
+<!-- ===================================================== -->
+<!-- 16.3 IoU                                               -->
+<!-- ===================================================== -->
+<h2>16.3) IoU — Intersection over Union</h2>
+
+<p>İki kutunun "uyumunu" ölçen tek sayı:</p>
+
+$$\boxed{\;\mathrm{IoU}(A, B) = \dfrac{|A \cap B|}{|A \cup B|} = \dfrac{|A \cap B|}{|A| + |B| - |A \cap B|}\;}$$
+
+<p>Aralık: $[0, 1]$. 0 = hiç çakışma, 1 = mükemmel çakışma. <b>0.5</b> tipik "doğru tespit" eşiği.</p>
+
+<div class="viz-card">
+  <div class="viz-title">📐 Şekil 2 — IoU: Çakışma Hesabı</div>
+  <svg class="viz-svg" viewBox="0 0 600 240" xmlns="http://www.w3.org/2000/svg">
+    <text x="300" y="22" font-size="13" font-weight="700" fill="#003566" text-anchor="middle">İki kutu arasındaki örtüşmenin oranı</text>
+
+    <g transform="translate(80,40)">
+      <!-- Background grid -->
+      <rect width="200" height="160" fill="#fafbfd" stroke="#bbb"/>
+
+      <!-- Box A: ground truth -->
+      <rect x="20" y="30" width="80" height="100" fill="#0277BD" fill-opacity="0.3" stroke="#003566" stroke-width="2"/>
+      <text x="60" y="20" text-anchor="middle" font-size="10" fill="#003566" font-weight="700">A (gerçek)</text>
+
+      <!-- Box B: prediction -->
+      <rect x="60" y="60" width="100" height="80" fill="#bf360c" fill-opacity="0.3" stroke="#bf360c" stroke-width="2"/>
+      <text x="170" y="80" font-size="10" fill="#bf360c" font-weight="700">B (tahmin)</text>
+
+      <!-- Intersection (darker) -->
+      <rect x="60" y="60" width="40" height="70" fill="#6a1b9a" fill-opacity="0.6" stroke="#6a1b9a" stroke-dasharray="3,2"/>
+      <text x="80" y="100" text-anchor="middle" font-size="9" fill="#fff" font-weight="700">∩</text>
+    </g>
+
+    <!-- Calculation -->
+    <g transform="translate(330,50)">
+      <text x="0" y="20" font-size="11" font-weight="700" fill="#003566">A: (10, 20, 50, 80)</text>
+      <text x="0" y="35" font-size="9" fill="#003566">→ alan = 40×60 = <b>2400</b></text>
+
+      <text x="0" y="60" font-size="11" font-weight="700" fill="#bf360c">B: (30, 40, 70, 90)</text>
+      <text x="0" y="75" font-size="9" fill="#bf360c">→ alan = 40×50 = <b>2000</b></text>
+
+      <text x="0" y="100" font-size="11" font-weight="700" fill="#6a1b9a">∩: (30, 40, 50, 80)</text>
+      <text x="0" y="115" font-size="9" fill="#6a1b9a">→ alan = 20×40 = <b>800</b></text>
+
+      <text x="0" y="140" font-size="11" font-weight="700" fill="#1B5E20">∪ = 2400+2000−800 = <b>3600</b></text>
+
+      <line x1="0" y1="150" x2="240" y2="150" stroke="#333"/>
+
+      <text x="0" y="175" font-size="13" font-weight="700" fill="#1B5E20">IoU = 800/3600 = 0.222</text>
+    </g>
+  </svg>
+  <div class="viz-caption">Mor bölge intersection (∩). IoU = mor / (mavi+turuncu−mor). Bu örnekte 0.22 → "kötü tespit" (0.5 eşik altında).</div>
+</div>
+
+<table>
+<tr><th>IoU değeri</th><th>Yorum</th></tr>
+<tr><td>$\geq 0.9$</td><td>Mükemmel</td></tr>
+<tr><td>$\geq 0.7$</td><td>İyi</td></tr>
+<tr><td>$\geq 0.5$</td><td>"Kabul edilebilir" — PASCAL VOC eşiği</td></tr>
+<tr><td>$< 0.5$</td><td>Tespit yanlış (false positive)</td></tr>
+</table>
+
+<!-- ===================================================== -->
+<!-- 16.4 İKİ AŞAMA                                         -->
+<!-- ===================================================== -->
+<h2>16.4) Two-Stage vs One-Stage Detector</h2>
+
+<table>
+<tr><th>Aşama</th><th>Two-Stage (Faster R-CNN)</th><th>One-Stage (YOLO)</th></tr>
+<tr><td>1</td><td><b>Region proposal</b>: aday kutular (R-CNN'de Selective Search ile ~2000; Faster R-CNN'de RPN ile ~300–1000)</td><td>—</td></tr>
+<tr><td>2</td><td>Her aday için: sınıfla + bbox rötuşla</td><td>Tek geçişte tüm grid hücreleri için tahmin</td></tr>
+<tr><td>FPS</td><td>~5</td><td>~100</td></tr>
+<tr><td>mAP@COCO (0.5:0.95)</td><td>~%37–47 (Faster R-CNN ResNet-50-FPN, v1–v2)</td><td>~%50 (YOLOv8m)</td></tr>
+</table>
+
+<p>2015'te YOLOv1: "Detection bir <b>regresyon problemi</b>; aday kutu önerisine gerek yok!" Tek CNN forward pass: $7\times7$ ızgara × 2 kutu = yalnızca 98 kutu tahmini → gerçek zamanlı.</p>
+<p><b>Terimler:</b> <i>Grid (ızgara) hücresi</i> = görüntünün eşit parçalarından biri. <i>Anchor box</i> = önceden belirlenmiş tipik en-boy oranına sahip referans kutu; ağ kutuyu sıfırdan değil, anchor'a göre <b>düzeltme</b> olarak tahmin eder. <i>Objectness</i> = "bu kutuda herhangi bir nesne var mı?" olasılığı.</p>
+
+<!-- ===================================================== -->
+<!-- 16.5 YOLO GRID                                         -->
+<!-- ===================================================== -->
+<h2>16.5) YOLO Grid + Anchor Yaklaşımı</h2>
+
+<p>Görüntüyü $S \times S$ <b>grid</b>'e böl. Her hücre $B$ adet <b>anchor box</b> + sınıf olasılıkları öngörür.</p>
+
+<p>YOLOv3 örneği: 416×416 girdi → 13×13 grid (her hücre 32×32 piksel). 3 anchor per hücre, 80 sınıf (COCO):</p>
+
+$$\text{çıkış tensör} = 13 \times 13 \times 3 \times (5 + 80) = 13 \times 13 \times 255$$
+
+<p>"5" = $(t_x, t_y, t_w, t_h, \text{objectness})$. Her sayı bir tahmin. YOLOv3 aslında <b>üç ölçekte</b> tahmin yapar: 13×13 (büyük nesneler), 26×26 ve 52×52 (küçük nesneler) → toplam $3\cdot(169+676+2704) = 10\,647$ kutu.</p>
+
+<div class="viz-card">
+  <div class="viz-title">🔲 Şekil 3 — YOLO Grid Tahmini</div>
+  <svg class="viz-svg" viewBox="0 0 600 260" xmlns="http://www.w3.org/2000/svg">
+    <text x="300" y="22" font-size="13" font-weight="700" fill="#003566" text-anchor="middle">Görüntü grid'e bölünür (burada 7×5 çizildi; YOLOv3'te 13×13), her hücre kendi nesnesini tahmin eder</text>
+
+    <!-- Image with grid -->
+    <g transform="translate(160,40)">
+      <rect width="280" height="200" fill="#e3f2fd"/>
+      <!-- Grid lines -->
+      <g stroke="#003566" stroke-width="0.5" opacity="0.5">
+        <line x1="0"   y1="0" x2="0"   y2="200"/>
+        <line x1="40"  y1="0" x2="40"  y2="200"/>
+        <line x1="80"  y1="0" x2="80"  y2="200"/>
+        <line x1="120" y1="0" x2="120" y2="200"/>
+        <line x1="160" y1="0" x2="160" y2="200"/>
+        <line x1="200" y1="0" x2="200" y2="200"/>
+        <line x1="240" y1="0" x2="240" y2="200"/>
+        <line x1="280" y1="0" x2="280" y2="200"/>
+        <line y1="0"   x1="0" y2="0"   x2="280"/>
+        <line y1="40"  x1="0" y2="40"  x2="280"/>
+        <line y1="80"  x1="0" y2="80"  x2="280"/>
+        <line y1="120" x1="0" y2="120" x2="280"/>
+        <line y1="160" x1="0" y2="160" x2="280"/>
+        <line y1="200" x1="0" y2="200" x2="280"/>
+      </g>
+
+      <!-- A "responsible cell" for the dog -->
+      <rect x="120" y="80" width="40" height="40" fill="#1B5E20" fill-opacity="0.4" stroke="#1B5E20" stroke-width="2"/>
+      <text x="140" y="105" text-anchor="middle" font-size="10" fill="#fff" font-weight="700">📦</text>
+
+      <!-- Object bbox -->
+      <rect x="80" y="60" width="120" height="100" fill="none" stroke="#bf360c" stroke-width="2.5"/>
+      <text x="80" y="55" font-size="10" fill="#bf360c" font-weight="700">dog (gerçek)</text>
+
+      <!-- Center dot -->
+      <circle cx="140" cy="100" r="3" fill="#bf360c"/>
+    </g>
+
+    <!-- Side annotations -->
+    <text x="20" y="60" font-size="10" fill="#1B5E20" font-weight="700">Yeşil hücre:</text>
+    <text x="20" y="78" font-size="9" fill="#1B5E20">dog'un merkezini</text>
+    <text x="20" y="91" font-size="9" fill="#1B5E20">içeriyor →</text>
+    <text x="20" y="104" font-size="9" fill="#1B5E20">"sorumlu" hücre</text>
+
+    <text x="20" y="135" font-size="10" fill="#bf360c" font-weight="700">Tahmin (5 sayı):</text>
+    <text x="20" y="153" font-size="9" font-family="monospace" fill="#003566">tx, ty, tw, th, conf</text>
+
+    <text x="20" y="175" font-size="9" fill="#666">+ 80 sınıf olasılığı</text>
+
+    <text x="460" y="60" font-size="10" fill="#003566" font-weight="700">Kural:</text>
+    <text x="460" y="78" font-size="9" fill="#003566">Her nesne için</text>
+    <text x="460" y="91" font-size="9" fill="#003566">merkezini içeren</text>
+    <text x="460" y="104" font-size="9" fill="#003566">tek hücre sorumlu</text>
+  </svg>
+  <div class="viz-caption">Görüntü hücrelere bölünür, her nesnenin <b>merkezinin</b> içinde olduğu hücre o nesneyi tahmin etmekle yükümlüdür. 13×13 grid 169 farklı nesneye yer verebilir (her hücre 3 anchor ile 507 tahmin).</div>
+</div>
+
+<h3>Tahmin Dönüşümü</h3>
+
+<p>Ham çıkış $(t_x, t_y, t_w, t_h)$ → gerçek bbox:</p>
+
+$$b_x = \sigma(t_x) + c_x, \quad b_y = \sigma(t_y) + c_y$$
+$$b_w = p_w \cdot e^{t_w}, \quad b_h = p_h \cdot e^{t_h}$$
+
+<p>$(c_x, c_y)$ hücrenin sol-üst koordinatı (ızgara biriminde, ör. 6. sütun → 6), $(p_w, p_h)$ anchor'ın boyutu. $\sigma$ ile merkez ofseti $(0,1)$ aralığında, yani hücre içinde sınırlanır → kararlı eğitim. $b_x, b_y$ ızgara birimindedir; piksele çevirmek için stride ile (ör. 32) çarpılır (bkz. Çözümlü Örnek 3).</p>
+
+<!-- ===================================================== -->
+<!-- 16.6 LOSS                                              -->
+<!-- ===================================================== -->
+<h2>16.6) YOLO Loss: Üç Bileşen</h2>
+
+$$\mathcal{L} = \lambda_{\text{box}}\, \mathcal{L}_{\text{box}} + \lambda_{\text{obj}}\, \mathcal{L}_{\text{obj}} + \lambda_{\text{cls}}\, \mathcal{L}_{\text{cls}}$$
+
+<table>
+<tr><th>Bileşen</th><th>Ne yapar?</th><th>Kayıp türü</th></tr>
+<tr><td>$\mathcal{L}_{\text{box}}$</td><td>Bbox koordinatlarını eşleştir</td><td>MSE veya CIoU</td></tr>
+<tr><td>$\mathcal{L}_{\text{obj}}$</td><td>"Burada nesne var mı?"</td><td>BCE</td></tr>
+<tr><td>$\mathcal{L}_{\text{cls}}$</td><td>Hangi sınıf?</td><td>BCE per class (sigmoid)</td></tr>
+</table>
+
+<p>Modern YOLO (v5, v8): bbox loss için <b>CIoU</b> (Complete IoU) — sadece çakışmayı değil, merkez mesafesini ve en-boy oranı uyumunu da dahil eder.</p>
+
+<!-- ===================================================== -->
+<!-- 16.7 NMS                                               -->
+<!-- ===================================================== -->
+<h3>Neden Düz IoU Kayıp Olarak Yetmez? GIoU Örneği</h3>
+<p>Kutu kaybı olarak $1 - \mathrm{IoU}$ kullanmak doğal görünür, ama bir sorun vardır: kutular <b>hiç örtüşmüyorsa</b> IoU her zaman 0'dır. Tahmin gerçek kutuya 10 piksel de uzak olsa, 100 piksel de uzak olsa kayıp aynıdır ve gradient sıfırdır — model tahmini hangi yöne kaydıracağını bilemez. Generalized IoU (GIoU), iki kutuyu birlikte kapsayan en küçük kutuyu $C$ kullanarak bu boşluğu cezalandırır:</p>
+$$\mathrm{GIoU} = \mathrm{IoU} - \frac{|C| - |A \cup B|}{|C|}$$
+<p><b>Sayısal örnek</b> (XYXY): gerçek kutu $A = (0,0,10,10)$, alanı 100.</p>
+<ul>
+<li>Tahmin $B = (20,0,30,10)$: IoU $=0$, birleşim $= 200$, kapsayan kutu $C = (0,0,30,10)$, $|C| = 300$ → GIoU $= 0 - 100/300 = -0.333$.</li>
+<li>Tahmin $B' = (40,0,50,10)$: IoU yine $0$, birleşim $200$, $C = (0,0,50,10)$, $|C| = 500$ → GIoU $= 0 - 300/500 = -0.6$.</li>
+</ul>
+<p>Düz IoU iki tahmini ayırt edemezken GIoU, uzak olanı daha çok cezalandırır; kayıp $1-\mathrm{GIoU}$ artık "kutuyu hedefe doğru yaklaştır" yönünde gradient verir. CIoU bu fikri merkezler arası mesafe ve en-boy oranı terimleriyle genişletir. GIoU'nun aralığı $(-1, 1]$'dir.</p>
+
+<h2>16.7) Non-Maximum Suppression (NMS)</h2>
+
+<p>Bir nesneyi birden fazla hücre/anchor tahmin edebilir → çoklu kutular. <b>NMS</b> en iyiyi tutar, fazlalıkları siler.</p>
+
+<pre>NMS(boxes, scores, iou_threshold=0.5):
+    keep = []
+    sort boxes by score (descending)
+    while boxes is not empty:
+        b = boxes.pop(0)         # en yüksek skorlu
+        keep.append(b)
+        boxes = [box for box in boxes if IoU(b, box) &lt; iou_threshold]
+    return keep</pre>
+
+<div class="viz-card">
+  <div class="viz-title">🗑️ Şekil 4 — NMS: Fazlalık Kutuları Süzme</div>
+  <svg class="viz-svg" viewBox="0 0 600 220" xmlns="http://www.w3.org/2000/svg">
+    <text x="150" y="20" font-size="12" font-weight="700" fill="#003566" text-anchor="middle">NMS öncesi: 3 kutu</text>
+    <text x="450" y="20" font-size="12" font-weight="700" fill="#1B5E20" text-anchor="middle">NMS sonrası: 1 kutu</text>
+
+    <!-- LEFT: 3 boxes overlapping -->
+    <g transform="translate(40,40)">
+      <rect width="240" height="160" fill="#fafbfd" stroke="#bbb"/>
+      <rect x="40" y="30" width="100" height="110" fill="#0277BD" fill-opacity="0.2" stroke="#0277BD" stroke-width="2.5"/>
+      <text x="50" y="20" font-size="10" fill="#003566" font-weight="700">conf=0.92</text>
+
+      <rect x="55" y="45" width="100" height="100" fill="#bf360c" fill-opacity="0.2" stroke="#bf360c" stroke-width="2"/>
+      <text x="160" y="50" font-size="9" fill="#bf360c" font-weight="700">0.85</text>
+
+      <rect x="65" y="60" width="95" height="85" fill="#F57F17" fill-opacity="0.2" stroke="#F57F17" stroke-width="1.5"/>
+      <text x="155" y="155" font-size="9" fill="#bf360c" font-weight="700">0.71</text>
+    </g>
+
+    <!-- Arrow -->
+    <line x1="295" y1="120" x2="335" y2="120" stroke="#003566" stroke-width="2.5"/>
+    <polygon points="335,120 327,116 327,124" fill="#003566"/>
+    <text x="315" y="110" text-anchor="middle" font-size="10" fill="#003566" font-weight="700">NMS</text>
+    <text x="315" y="138" text-anchor="middle" font-size="8" fill="#666">IoU≥0.5</text>
+
+    <!-- RIGHT: 1 box (winner) -->
+    <g transform="translate(350,40)">
+      <rect width="240" height="160" fill="#fafbfd" stroke="#bbb"/>
+      <rect x="40" y="30" width="100" height="110" fill="#1B5E20" fill-opacity="0.3" stroke="#1B5E20" stroke-width="3"/>
+      <text x="50" y="20" font-size="10" fill="#1B5E20" font-weight="700">KAZANAN: 0.92</text>
+
+      <!-- ghosted suppressed boxes -->
+      <rect x="55" y="45" width="100" height="100" fill="none" stroke="#888" stroke-width="1" stroke-dasharray="3,2"/>
+      <rect x="65" y="60" width="95" height="85" fill="none" stroke="#888" stroke-width="1" stroke-dasharray="3,2"/>
+      <text x="200" y="100" font-size="9" fill="#666" font-style="italic">silindi</text>
+    </g>
+  </svg>
+  <div class="viz-caption">3 kutu birbiriyle yüksek IoU'ya sahip → en yüksek skorlu (0.92) tutulur, diğer 2'si elenir. NMS'siz çıktı çoklu yamuk kutularla "köpek 3 kez tespit edildi" gösterir.</div>
+</div>
+
+<h3>16.7 — Sayısal NMS Adımı</h3>
+
+<p>3 dog kutusu: B₁ (0.92), B₂ (0.85), B₃ (0.71). IoU(B₁, B₂)=0.7, IoU(B₁, B₃)=0.6:</p>
+
+<ol>
+<li>B₁ kazanır (en yüksek skor) → keep.</li>
+<li>IoU(B₁, B₂)=0.7 ≥ 0.5 → <b>B₂ silindi</b>.</li>
+<li>IoU(B₁, B₃)=0.6 ≥ 0.5 → <b>B₃ silindi</b>.</li>
+<li>Liste boş, sonuç: [B₁].</li>
+</ol>
+
+<!-- ===================================================== -->
+<!-- 16.8 mAP                                               -->
+<!-- ===================================================== -->
+<h2>16.8) mAP — Mean Average Precision</h2>
+
+<p>Detection'ın altın standart metriği. <b>3 katmanlı</b> ortalama:</p>
+
+<ol>
+<li><b>Precision-Recall eğrisi</b>: confidence eşiğini değiştirerek</li>
+<li><b>Average Precision (AP)</b>: PR eğrisinin altındaki alan (tek sınıf için)</li>
+<li><b>mean AP (mAP)</b>: tüm sınıfların AP ortalaması</li>
+</ol>
+
+<p>İki standart:</p>
+<ul>
+<li><b>mAP@0.5</b> (PASCAL VOC): IoU ≥ 0.5 doğru tespit sayılır</li>
+<li><b>mAP@[0.5:0.05:0.95]</b> (COCO): 10 IoU eşiği, ortalama (daha sıkı)</li>
+</ul>
+
+<table>
+<tr><th>Model</th><th>mAP@0.5</th><th>mAP@0.5:0.95</th><th>FPS (V100)</th></tr>
+<tr><td>Faster R-CNN (R50)</td><td>~%59</td><td>~%37</td><td>~7</td></tr>
+<tr><td>YOLOv5s</td><td>~%56</td><td>~%37</td><td>~140</td></tr>
+<tr><td>YOLOv5x</td><td>~%69</td><td>~%50</td><td>~30</td></tr>
+<tr><td>YOLOv8x</td><td>~%72</td><td>~%53</td><td>~25</td></tr>
+<tr><td>DETR</td><td>~%62</td><td>~%42</td><td>~28</td></tr>
+</table>
+
+<!-- ===================================================== -->
+<!-- 16.9 ANCHOR-FREE & MODERN                              -->
+<!-- ===================================================== -->
+<h2>16.9) Modern: Anchor-Free ve Transformer Tabanlı</h2>
+
+<p><b>Anchor problemi:</b> Anchor sayıları/boyutları manuel tasarım, dataset'e bağımlı. FCOS, CenterNet (2019) <b>anchor'ları kaldırdı</b>: her piksel için doğrudan kutu boyutu ve merkez ofseti tahmin.</p>
+
+<p><b>DETR</b> (Carion et al. 2020): Transformer'ı detection'a getirdi. Encoder-decoder + 100 öğrenilebilir "object query" → sabit sayı kutu çıkışı, NMS gereksiz!</p>
+
+<table>
+<tr><th>Yıl</th><th>Model</th><th>Yenilik</th></tr>
+<tr><td>2015</td><td>YOLOv1</td><td>Tek-aşama, regresyon</td></tr>
+<tr><td>2016–2018</td><td>YOLOv2/v3</td><td>Anchor box, multi-scale</td></tr>
+<tr><td>2017</td><td>RetinaNet</td><td>Focal loss (Modül 6.7)</td></tr>
+<tr><td>2019</td><td>FCOS</td><td>Anchor-free</td></tr>
+<tr><td>2020</td><td>YOLOv4/v5</td><td>BoF/BoS bag of freebies</td></tr>
+<tr><td>2020</td><td>DETR</td><td>Transformer + bipartite matching</td></tr>
+<tr><td>2023</td><td>YOLOv8</td><td>Anchor-free + decoupled head</td></tr>
+<tr><td>2024</td><td>YOLOv10</td><td>NMS-free training</td></tr>
+</table>
+
+<!-- ===================================================== -->
+<!-- 16.10 PYTORCH                                          -->
+<!-- ===================================================== -->
+<h2>16.10) PyTorch: Hazır Kullanım</h2>
+
+<pre>import torch
+import torchvision
+
+# --- 1. Hazır Faster R-CNN (torchvision) ---
+from torchvision.models.detection import fasterrcnn_resnet50_fpn_v2
+from torchvision.models.detection.faster_rcnn import FasterRCNN_ResNet50_FPN_V2_Weights
+
+weights = FasterRCNN_ResNet50_FPN_V2_Weights.COCO_V1
+model = fasterrcnn_resnet50_fpn_v2(weights=weights)
+model.eval()
+
+# Inference
+img = torch.rand(3, 800, 1200)         # tek görüntü tensörü
+with torch.no_grad():
+    preds = model([img])
+# preds[0]: {'boxes': (N,4), 'scores': (N,), 'labels': (N,)}
+# Not: torchvision detektörleri NMS'i zaten içeride uygular; aşağıdaki adım öğretim amaçlıdır.
+
+# --- 2. NMS uygula (manuel) ---
+from torchvision.ops import nms
+
+boxes  = preds[0]['boxes']
+scores = preds[0]['scores']
+keep_idx = nms(boxes, scores, iou_threshold=0.5)
+final_boxes = boxes[keep_idx]
+
+# --- 3. IoU hesapla ---
+from torchvision.ops import box_iou
+boxes_a = torch.tensor([[10., 20., 50., 80.]])    # XYXY
+boxes_b = torch.tensor([[30., 40., 70., 90.]])
+iou_matrix = box_iou(boxes_a, boxes_b)   # (N_a, N_b) → tensor([[0.2222]])
+
+# --- 4. YOLO için ultralytics paketi (en kolay) ---
+# pip install ultralytics
+from ultralytics import YOLO
+
+yolo = YOLO('yolov8n.pt')              # nano version, 3.2M param
+results = yolo('image.jpg')             # inference (eğitim için aşağıdaki .train)
+results[0].boxes                        # bbox tensor
+results[0].plot()                       # görselleştirme
+
+# Kendi datasetinde fine-tune
+yolo.train(
+    data='custom.yaml',                # path to dataset YAML
+    epochs=50,
+    imgsz=640,
+    batch=16,
+    device=0,                          # GPU id
+)
+
+# --- 5. mAP değerlendirme (pycocotools) ---
+from pycocotools.coco import COCO
+from pycocotools.cocoeval import COCOeval
+
+coco_gt = COCO('annotations.json')
+coco_dt = coco_gt.loadRes('predictions.json')
+ev = COCOeval(coco_gt, coco_dt, iouType='bbox')
+ev.evaluate(); ev.accumulate(); ev.summarize()
+# AP@[0.5:0.95], AP@0.5, AP@0.75, AP_small/medium/large basılır</pre>
+
+<div class="tip-box">
+<b>Pratik kural:</b> Yeni bir detection görevi için <b>YOLOv8</b> (ultralytics) ile başla. Pretrained COCO ağırlıklarıyla 100 görüntü ve 50 epoch genelde çalışılabilir bir baseline verir. Sonra etiket kalitesine, augmentation'a, daha büyük varyantlara (s/m/l/x) yatırım yap.
+</div>
+
+<!-- ===================================================== -->
+<!-- BÖLÜM SONU                                             -->
+<!-- ===================================================== -->
+<h2 id="cozumlu-ornekler">✍️ Çözümlü Örnekler</h2>
+
+<div class="info-box"><b>Örnek 1 (Kolay) — Kutu formatı dönüşümü</b><br><b>Soru:</b> $640\times480$ bir görüntüde kutu XYXY formatında $(50,\ 40,\ 150,\ 120)$. CXCYWH'ye ve YOLO'nun normalize formatına çevirin.</div>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>$c_x = (50+150)/2 = 100$, $c_y = (40+120)/2 = 80$.</li>
+<li>$w = 150-50 = 100$, $h = 120-40 = 80$.</li>
+<li>Normalize: $x$ değerlerini genişliğe (640), $y$ değerlerini yüksekliğe (480) böl: $(100/640,\ 80/480,\ 100/640,\ 80/480) = (0.15625,\ 0.1667,\ 0.15625,\ 0.1667)$.</li>
+</ol>
+<div class="success-box"><b>Sonuç:</b> CXCYWH $=(100, 80, 100, 80)$; YOLO etiketi: <code>sınıf 0.15625 0.1667 0.15625 0.1667</code>.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Kare olmayan görüntüde hepsini aynı sayıya bölmek, ya da COCO'nun XYWH'sini (sol-üst köşe + boyut) merkez formatı sanmak.</div>
+
+<div class="info-box"><b>Örnek 2 (Kolay) — IoU hesabı</b><br><b>Soru:</b> Gerçek kutu $A = (10,10,50,50)$, tahmin $B = (30,20,70,60)$ (XYXY). IoU nedir? PASCAL VOC eşiğiyle doğru tespit mi?</div>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>Kesişim: $x$ aralığı $[\max(10,30), \min(50,70)] = [30, 50]$ → genişlik 20; $y$ aralığı $[\max(10,20), \min(50,60)] = [20, 50]$ → yükseklik 30. $|A\cap B| = 600$.</li>
+<li>$|A| = 40\cdot40 = 1600$, $|B| = 40\cdot40 = 1600$.</li>
+<li>$|A\cup B| = 1600 + 1600 - 600 = 2600$.</li>
+<li>$\mathrm{IoU} = 600/2600 = 0.231$.</li>
+</ol>
+<div class="success-box"><b>Sonuç:</b> IoU $\approx 0.23 < 0.5$ → bu tahmin <b>false positive</b> sayılır (ve $A$ kaçırılmışsa bir de false negative oluşur).</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Kesişim genişliği/yüksekliği negatif çıkınca (kutular ayrık) sıfıra kırpmamak: $\max(0, \cdot)$ şarttır, yoksa negatif alan çıkar.</div>
+
+<div class="info-box"><b>Örnek 3 (Orta) — YOLO çıkışını kutuya çevirme</b><br><b>Soru:</b> YOLOv3, $416\times416$ girdi, 13×13 ızgara (stride 32). $(c_x, c_y) = (6, 4)$ hücresindeki anchor $(p_w, p_h) = (116, 90)$ piksel. Ham çıkış $t = (0.2,\ -0.4,\ 0.5,\ -0.3)$. Kutunun piksel cinsinden merkezini ve boyutunu bulun.</div>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>$\sigma(0.2) = 0.5498$, $\sigma(-0.4) = 0.4013$.</li>
+<li>Izgara biriminde: $b_x = 6 + 0.5498 = 6.5498$, $b_y = 4 + 0.4013 = 4.4013$.</li>
+<li>Piksele çevir (×32): $b_x = 209.6$, $b_y = 140.8$.</li>
+<li>Boyut (anchor zaten piksel): $b_w = 116\cdot e^{0.5} = 116\cdot1.6487 = 191.3$; $b_h = 90\cdot e^{-0.3} = 90\cdot0.7408 = 66.7$.</li>
+</ol>
+<div class="success-box"><b>Sonuç:</b> Merkez $\approx(209.6,\ 140.8)$, boyut $\approx 191.3\times66.7$ piksel. XYXY: $(114.0,\ 107.5,\ 305.2,\ 174.2)$.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Merkez ofsetini stride ile çarpmayı unutmak (sonuç 6.55 piksel çıkar) ya da $e^{t}$ yerine $t$'yi doğrudan anchor ile çarpmak (negatif boyut çıkabilir — üstel fonksiyon boyutu hep pozitif tutar).</div>
+
+<div class="info-box"><b>Örnek 4 (Orta) — Koordinatlarla NMS</b><br><b>Soru:</b> Aynı sınıf için 4 kutu (XYXY, skor): $B_1=(100,100,200,200)$ 0.90; $B_2=(110,105,210,205)$ 0.80; $B_3=(300,300,380,380)$ 0.75; $B_4=(150,150,250,250)$ 0.60. IoU eşiği 0.5 ile NMS uygulayın.</div>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>Skora göre sıralı: $B_1, B_2, B_3, B_4$. $B_1$ tutulur.</li>
+<li>$\mathrm{IoU}(B_1,B_2)$: kesişim $90\times95 = 8550$, birleşim $10000+10000-8550 = 11450$ → $0.747 \ge 0.5$ → $B_2$ silinir.</li>
+<li>$\mathrm{IoU}(B_1,B_3) = 0$ → kalır. $\mathrm{IoU}(B_1,B_4)$: kesişim $50\times50 = 2500$, birleşim $17500$ → $0.143$ → kalır.</li>
+<li>Sıradaki en yüksek: $B_3$ tutulur. $\mathrm{IoU}(B_3,B_4) = 0$ → $B_4$ kalır; son olarak $B_4$ tutulur.</li>
+</ol>
+<div class="success-box"><b>Sonuç:</b> Tutulanlar: $[B_1,\ B_3,\ B_4]$. $B_4$, $B_1$ ile kısmen örtüşse de (0.14) ayrı bir nesne kabul edilir.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> NMS'i sınıflar arasında karışık uygulamak: yan yana duran bir kedi ve köpek kutusu yüksek IoU'ya sahip olabilir; NMS normalde <b>sınıf başına</b> ayrı yapılır (<code>torchvision.ops.batched_nms</code>).</div>
+
+<div class="info-box"><b>Örnek 5 (Zor) — Precision, recall ve AP</b><br><b>Soru:</b> Bir sınıfta 4 gerçek nesne var. Model skora göre sıralı 5 tespit üretiyor; IoU ≥ 0.5 eşleşmesine göre durumları: TP, TP, FP, TP, FP. Her adımda precision/recall'u ve (VOC tüm-nokta interpolasyonuyla) AP'yi hesaplayın.</div>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>Precision $= \text{TP}/(\text{TP}+\text{FP})$ (tespitlerin ne kadarı doğru), Recall $= \text{TP}/\text{GT}$ (gerçek nesnelerin ne kadarı bulundu).</li>
+<li>Kümülatif: (1) P=1/1=1.00, R=1/4=0.25; (2) P=2/2=1.00, R=0.50; (3) P=2/3=0.667, R=0.50; (4) P=3/4=0.75, R=0.75; (5) P=3/5=0.60, R=0.75.</li>
+<li>İnterpolasyon: her recall seviyesinde, o recall'dan büyük-eşit noktaların en yüksek precision'ı alınır. $[0, 0.25]$: 1.0; $(0.25, 0.5]$: 1.0; $(0.5, 0.75]$: 0.75; $(0.75, 1]$: hiç ulaşılmadı → 0.</li>
+<li>AP $= 0.25\cdot1.0 + 0.25\cdot1.0 + 0.25\cdot0.75 + 0.25\cdot0 = 0.6875$.</li>
+</ol>
+<div class="success-box"><b>Sonuç:</b> AP $\approx 0.69$. mAP, bu değerin tüm sınıflar üzerinden ortalamasıdır; COCO'da ayrıca 10 IoU eşiği üzerinden ortalanır.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Recall'u tespit sayısına bölmek (5'e). Payda <b>gerçek nesne sayısıdır</b> (4); hiç bulunamayan nesneler AP'yi düşürür.</div>
+
+<h3>Alıştırmalar</h3>
+<ol>
+<li>YOLOv3, $416\times416$ girdide 13, 26 ve 52'lik üç ızgara kullanır, her hücrede 3 anchor. Toplam kaç kutu tahmini yapılır? PASCAL VOC (20 sınıf) için her ölçeğin kanal sayısı kaçtır?
+<details><summary>Cevabı göster</summary>Hücre: $169+676+2704 = 3549$; kutu: $3\cdot3549 = 10\,647$. Kanal: $3\cdot(5+20) = 75$.</details></li>
+<li>İki kutu birebir aynı ama biri 2 kat ölçeklenmiş ve aynı merkezde (biri $10\times10$, diğeri $20\times20$). IoU kaçtır?
+<details><summary>Cevabı göster</summary>Küçük kutu tamamen içerde: $100/400 = 0.25$.</details></li>
+<li>NMS eşiğini 0.5'ten 0.8'e çıkarmak kalabalık sahnelerde ne yapar?
+<details><summary>Cevabı göster</summary>Daha az kutu silinir: birbirine yakın gerçek nesneler (kalabalık) korunur ama aynı nesneye ait yinelenen kutular da artar (daha çok FP).</details></li>
+</ol>
+
+<h3>Sık Yapılan Hatalar / Kavram Yanılgıları</h3>
+<ul>
+<li><b>Farklı makalelerin mAP değerlerini doğrudan karşılaştırmak.</b> mAP@0.5 ile mAP@0.5:0.95 çok farklı ölçeklerdedir (16.8'deki tabloda aynı model için ~%56'ya karşı ~%37). Hangi metriğin, hangi veri setinde ve hangi girdi çözünürlüğünde raporlandığına bakılmalıdır.</li>
+<li><b>Güven eşiğini çok düşük ya da çok yüksek seçmek.</b> mAP tüm eşikler üzerinden hesaplandığından eşikten bağımsızdır, ama uygulamada bir eşik seçilmelidir: düşük eşik kaçırılan nesneyi azaltır (yüksek recall) ama yanlış alarmı artırır; yüksek eşik tersini yapar. Doğru seçim uygulamanın maliyetine bağlıdır.</li>
+<li><b>Küçük nesneleri unutmak.</b> 13×13 ızgarada bir hücre 32×32 piksele karşılık gelir; çok küçük nesneler kaba ızgarada kaybolabilir. Bu yüzden modern detektörler farklı çözünürlükteki özellik haritalarından (çok ölçekli tahmin) yararlanır.</li>
+<li><b>Etiket formatını karıştırmak.</b> Etiketler XYXY iken modele CXCYWH verildiğini sanmak, hata vermeden tamamen yanlış eğitim üretir. Eğitim öncesi birkaç etiketi görüntü üzerinde çizerek kontrol etmek en ucuz testtir.</li>
+</ul>
+
+<div class="info-box">
+<b>Sahada:</b> Nesne tespiti; otonom sürüşte yaya, araç ve trafik işareti algılamada, perakendede raf doluluğu takibinde, tarımda meyve sayımı ve hastalıklı yaprak tespitinde, üretimde kusur denetiminde ve güvenlik kameralarında yaygın olarak kullanılır. Bu uygulamaların çoğunda doğruluk kadar <b>gecikme</b> de önemlidir: bir aracın kamerası saniyede onlarca kare işlemelidir. YOLO gibi tek aşamalı detektörlerin sahada bu kadar yaygın olmasının nedeni, hız-doğruluk dengesini gerçek zamanlı uygulamalara uygun biçimde kurmalarıdır.
+</div>
+
+<h2>📋 Bölüm Özeti</h2>
+
+<table>
+<tr><th>Konu</th><th>Anahtar formül / fikir</th><th>Not</th></tr>
+<tr><td>Bbox formatları</td><td>xyxy, xywh, cxcywh</td><td>YOLO normalize cxcywh</td></tr>
+<tr><td>IoU</td><td>$|A \cap B| / |A \cup B|$</td><td>Eşik 0.5 standart</td></tr>
+<tr><td>Two-stage (R-CNN)</td><td>propose → classify</td><td>Doğru, yavaş</td></tr>
+<tr><td>One-stage (YOLO)</td><td>tek geçiş, grid+anchor</td><td>Hızlı, gerçek zamanlı</td></tr>
+<tr><td>YOLO çıkışı</td><td>$S \times S \times B(5+C)$</td><td>13×13×255 (COCO)</td></tr>
+<tr><td>Loss</td><td>$\lambda_{\text{box}}L_{\text{box}} + \lambda_{\text{obj}}L_{\text{obj}} + \lambda_{\text{cls}}L_{\text{cls}}$</td><td>Modern: CIoU</td></tr>
+<tr><td>NMS</td><td>en yüksek skoru tut, çakışan sil</td><td>Post-process zorunlu</td></tr>
+<tr><td>mAP</td><td>PR eğrisi altı, sınıf ortalaması</td><td>COCO standart metrik</td></tr>
+<tr><td>DETR / YOLOv10</td><td>NMS-free, transformer</td><td>Modern trend</td></tr>
+</table>
+
+<div class="info-box">
+<b>Sonraki Bölüm:</b> Modül 17'de <b>RNN — Recurrent Networks</b>'e geçeceğiz: sıralı veri (zaman serisi, dil) için hidden state ile bilgi taşıyan ağlar. CNN'den farklı bir induktif yanlılık.
+</div>
+
+<p style="margin-top:32px;">
+<a href="/blog/derin/data15/" style="background:#003566;color:#fff;padding:8px 18px;border-radius:6px;text-decoration:none;font-weight:600;">← Modül 15</a>
+&nbsp;
+<a href="/blog/derin/" style="background:#888;color:#fff;padding:8px 18px;border-radius:6px;text-decoration:none;font-weight:600;">Müfredat</a>
+&nbsp;
+<a href="/blog/derin/data17/" style="background:#f77f00;color:#fff;padding:8px 18px;border-radius:6px;text-decoration:none;font-weight:600;">Modül 17 →</a>
+</p>
+
+            </div>
+        </article>
+      </div>
+    </div>
+
+    <footer class="footer fixed-bottom">
+      <div class="container mt-0"><p class="text-center text-muted">© 2026 Evrim Ersin Kangal · Derin Öğrenme Müfredatı</p></div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.2/dist/umd/popper.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+    <script>
+      window.MathJax = { tex: { inlineMath: [['$','$'], ['\\(','\\)']], displayMath: [['$$','$$'], ['\\[','\\]']], tags: 'ams' }, svg: { fontCache: 'global' } };
+    </script>
+    <script defer id="MathJax-script" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.0/es5/tex-mml-chtml.js"></script>
+  </body>
+</html>

@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>10. Sandboxing ve Konteynerler — Sistem Güvenliği | Evrim Ersin Kangal</title>
+    <meta name="keywords" content="sistem guvenligi, system security, kernel, hardening, malware, selinux, tpm" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/css/mdb.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/academicons@1.9.1/css/academicons.min.css">
+    <link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Roboto+Slab:100,300,400,500,700">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔒</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="canonical" href="https://kangal.github.io/blog/sistem/data10/">
+    <script src="/assets/js/theme.js"></script>
+    <script src="/assets/js/dark_mode.js"></script>
+    <style>
+      .post-content { line-height: 1.65; }
+      .post-content h3 { margin-top: 2.2rem; margin-bottom: 0.6rem; color: #311B92; border-bottom: 2px solid #EDE7F6; padding-bottom: 6px; }
+      .post-content h4 { margin-top: 1.4rem; margin-bottom: 0.4rem; color: #5E35B1; }
+      .post-content p { margin: 0.6rem 0; }
+      .post-content ul, .post-content ol { margin: 0.5rem 0 1rem; padding-left: 1.4rem; }
+      table { width:100%; border-collapse:collapse; margin:14px 0 20px; font-size:0.95rem; }
+      th, td { border:1px solid #E0E6EE; padding:10px 12px; text-align:left; vertical-align:top; }
+      th { background-color:#EDE7F6; color:#311B92; font-weight:700; }
+      tr:nth-child(even) td { background-color:#FAFBFD; }
+      code { background-color:#FFF3E0; color:#BF360C; padding:2px 6px; border-radius:4px; font-family:"Courier New", monospace; font-size:0.92em; }
+      pre { background-color:#F5F7FA; color:#1A0544; overflow-x:auto; font-size:13.5px; line-height:1.55; font-family:"Courier New", monospace; text-align:left; white-space:pre; padding:14px 16px; border-radius:8px; border-left:4px solid #311B92; display:block; margin:12px 0; max-width:100%; }
+      pre code { background:transparent; color:inherit; padding:0; }
+      .viz-card { background:#fff; border:1px solid #E0E6EE; border-radius:12px; padding:18px; margin:22px auto; max-width:860px; box-shadow:0 4px 14px rgba(49,27,146,0.1); }
+      .viz-title { font-size:0.98rem; font-weight:700; color:#311B92; margin:0 0 6px; text-align:center; }
+      .viz-caption { font-size:0.85rem; color:#546E7A; text-align:center; margin-top:10px; font-style:italic; line-height:1.5; }
+      .viz-svg { display:block; width:100%; height:auto; max-width:100%; }
+      .ozet-kutu { background:linear-gradient(135deg,#EDE7F6,#FFF3E0); border-left:5px solid #311B92; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .ozet-kutu b { color:#1A0544; }
+      .compare-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px; margin:14px 0; }
+      .compare-cell { padding:14px 16px; border-radius:10px; font-size:0.92rem; }
+      .compare-cell b { font-size:1.02rem; display:block; margin-bottom:4px; }
+      .quiz-box { background: linear-gradient(135deg,#FFFDE7,#F3E5F5); border:2px solid #6A1B9A; border-radius:12px; padding:18px 20px; margin:20px auto; max-width:880px; }
+      .quiz-box h3.quiz-title { color:#4A148C; margin:0 0 8px; font-size:1.05rem; border:none; padding:0; }
+      .quiz-box .quiz-intro { color:#546E7A; font-size:0.9rem; font-style:italic; margin-bottom:14px; }
+      .quiz-q { background:#fff; border:1px solid #CE93D8; border-radius:8px; padding:12px 14px; margin:10px 0; }
+      .quiz-q .q-text { font-weight:600; color:#4A148C; margin-bottom:8px; font-size:0.96rem; }
+      .quiz-q .q-opts { display:flex; flex-direction:column; gap:6px; }
+      .quiz-q .q-opt { text-align:left; background:#F3E5F5; border:1px solid #CE93D8; border-radius:6px; padding:8px 12px; cursor:pointer; font-size:0.92rem; color:#37474F; transition:all 0.15s; }
+      .quiz-q .q-opt:hover:not(:disabled) { background:#E1BEE7; border-color:#6A1B9A; }
+      .quiz-q .q-opt.correct { background:#C8E6C9; border-color:#2E7D32; color:#1B5E20; font-weight:600; }
+      .quiz-q .q-opt.wrong { background:#FFCDD2; border-color:#C62828; color:#B71C1C; }
+      .quiz-q .q-opt:disabled { cursor:default; }
+      .quiz-q .q-explain { margin-top:8px; font-size:0.88rem; color:#37474F; background:#F5F5F5; padding:8px 10px; border-radius:6px; display:none; border-left:3px solid #6A1B9A; }
+      .quiz-q .q-explain.show { display:block; }
+      .quiz-score { margin-top:14px; font-weight:700; color:#4A148C; text-align:center; padding:10px; background:#fff; border-radius:8px; }
+      .quiz-reset { background:#6A1B9A; color:#fff; border:none; padding:6px 14px; border-radius:6px; font-size:0.88rem; cursor:pointer; margin-top:8px; }
+      .uh-box { background:linear-gradient(135deg,#E8EAF6,#D1C4E9); border-left:5px solid #311B92; padding:14px 18px; margin:20px 0; border-radius:8px; }
+      .uh-box .uh-title { color:#1A0544; font-weight:700; margin-bottom:8px; font-size:1rem; }
+      .antipattern { background:linear-gradient(135deg,#FFEBEE,#FFCDD2); border-left:5px solid #C62828; padding:12px 16px; margin:14px 0; border-radius:6px; font-size:0.93rem; }
+      .antipattern b { color:#B71C1C; }
+      .exercise-box { background:linear-gradient(135deg,#FFF9C4,#FFECB3); border-left:5px solid #F57F17; border-radius:8px; padding:14px 18px; margin:20px auto; max-width:880px; }
+      .exercise-box h3.ex-title { color:#E65100; margin:0 0 10px; font-size:1.05rem; border:none; padding:0; }
+      .exercise-box ol { margin:8px 0 0 0; padding-left:1.4rem; }
+      .exercise-box li { margin:8px 0; font-size:0.94rem; color:#37474F; }
+      .exercise-box details { margin-top:6px; background:#FFFDE7; padding:6px 10px; border-radius:6px; font-size:0.88rem; }
+      .exercise-box details summary { cursor:pointer; color:#E65100; font-weight:600; }
+      .hedef-kutu { background:#E8F5E9; border-left:5px solid #2E7D32; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .hedef-kutu b { color:#1B5E20; }
+      .ornek { background:#fff; border:1px solid #D1C4E9; border-left:5px solid #5E35B1; border-radius:8px; padding:12px 16px; margin:16px 0; }
+      .ornek .ornek-baslik { font-weight:700; color:#311B92; margin-bottom:6px; }
+      .ornek .sonuc { background:#E8F5E9; border-radius:6px; padding:6px 10px; margin:8px 0; }
+      .ornek .ipucu { background:#FFF8E1; border-radius:6px; padding:6px 10px; margin:8px 0; font-size:0.92rem; }
+      .ders-nav { display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; margin:26px 0 10px; padding-top:12px; border-top:2px solid #EDE7F6; font-size:0.95rem; }
+    </style>
+  </head>
+  <body class="fixed-top-nav ">
+    <header>
+      <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top">
+        <div class="container">
+          <a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a>
+          <button class="navbar-toggler collapsed ml-auto" type="button" data-toggle="collapse" data-target="#navbarNav"><span class="icon-bar top-bar"></span><span class="icon-bar middle-bar"></span><span class="icon-bar bottom-bar"></span></button>
+          <div class="collapse navbar-collapse text-right" id="navbarNav">
+            <ul class="navbar-nav ml-auto flex-nowrap">
+              <li class="nav-item "><a class="nav-link" href="/">about</a></li>
+              <li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li>
+              <li class="nav-item "><a class="nav-link" href="/projects/">projects</a></li>
+              <div class="toggle-container"><a id="light-toggle"><i class="fas fa-moon"></i><i class="fas fa-sun"></i></a></div>
+            </ul>
+          </div>
+        </div>
+      </nav>
+    </header>
+    <div class="container mt-5">
+      <div class="post">
+        <header class="post-header">
+          <h2 class="post-title">10. Sandboxing ve Konteynerler — Namespace, cgroup, Docker, gVisor</h2>
+          <p class="post-description"><a href="/blog/sistem/">← Sistem Güvenliği Müfredatı</a></p>
+        </header>
+        <article class="post-content" style="text-align:justify">
+          <div class="container">
+<div class="hedef-kutu"><b>🎯 Bu derste:</b>
+<ul>
+  <li>Sandbox (kum havuzu) fikrini ve Linux'ta onu oluşturan üç yapı taşını (namespace, cgroup, seccomp) açıklayabilmek,</li>
+  <li>Linux namespace türlerini ve neyi yalıttıklarını sayabilmek, cgroup v2 limitlerini hesaplayabilmek,</li>
+  <li>Bir Docker konteynerini güvenli bayraklarla (cap-drop, read-only, no-new-privileges, rootless) çalıştırabilmek,</li>
+  <li>Konteyner ile VM arasındaki izolasyon farkını ve gVisor, Kata, Firecracker'ın bu boşluğu nasıl kapattığını bilmek.</li>
+</ul></div>
+
+<h3>💡 Sezgi — Konteyner bir "kutu" değil, bir "perde"dir</h3>
+<p><b>Sandbox</b> (kum havuzu), güvenilmeyen veya ele geçirilebilecek kodu, sistemin geri kalanına sınırlı erişimle çalıştıran yalıtım ortamıdır. Sanal makine (VM), donanımı taklit eden ayrı bir kernel çalıştırır; <b>konteyner</b> ise ayrı bir kernel <i>değildir</i>: aynı host kernel'i üzerinde çalışan sıradan süreçlerdir, yalnızca kernel onlara dünyanın daraltılmış bir görünümünü sunar. Bu yüzden konteyner güvenliğinin özü şudur: <b>tüm konteynerler tek bir kernel'i paylaşır</b>; kernel'deki bir açık, tüm sınırları aşmak (container escape) için yeterli olabilir. Savunma, bu paylaşılan yüzeyi katman katman daraltmaktır.</p>
+<div class="ornek"><div class="ornek-baslik">Benzetme — Ortak bina, ayrı daireler</div>
+<p>Bir apartmanda her dairenin kendi kapısı ve sayacı vardır (namespace ve cgroup); ama hepsi aynı binanın elektrik hattını ve çatısını paylaşır (paylaşılan kernel). Bir dairedeki kısa devre tüm binayı etkileyebileceği için yalnızca daire kapılarını sağlamlaştırmak yetmez; binanın kendisi de denetlenmelidir.</p></div>
+<div class="viz-card">
+  <div class="viz-title">🧱 Konteyner Sandbox'ının Katmanları</div>
+  <svg class="viz-svg" viewBox="0 0 640 270" xmlns="http://www.w3.org/2000/svg">
+    <rect x="20" y="215" width="600" height="40" rx="8" fill="#311B92"/><text x="320" y="240" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">Paylaşılan host Linux kernel'i</text>
+    <g font-size="11" text-anchor="middle">
+      <rect x="20" y="170" width="600" height="38" rx="6" fill="#C62828"/><text x="320" y="194" fill="#fff" font-weight="700">LSM: AppArmor / SELinux — hangi dosya/kaynağa erişebilir?</text>
+      <rect x="20" y="125" width="600" height="38" rx="6" fill="#E65100"/><text x="320" y="149" fill="#fff" font-weight="700">seccomp-BPF + capabilities — hangi syscall'lar ve ayrıcalıklar?</text>
+      <rect x="20" y="80" width="600" height="38" rx="6" fill="#F9A825"/><text x="320" y="104" fill="#1A0544" font-weight="700">cgroups v2 — ne kadar CPU, bellek, süreç sayısı?</text>
+      <rect x="20" y="35" width="600" height="38" rx="6" fill="#2E7D32"/><text x="320" y="59" fill="#fff" font-weight="700">namespaces — ne GÖREBİLİR? (PID, ağ, dosya sistemi, kullanıcı…)</text>
+    </g>
+    <text x="320" y="22" font-size="12" fill="#311B92" text-anchor="middle">Konteyner süreci (ör. nginx) — en üstte; her katman bir soruya cevap verir</text>
+  </svg>
+  <div class="viz-caption">Namespace görünürlüğü, cgroup miktarı, seccomp/capabilities yetenekleri, LSM erişimi kısıtlar. Hiçbiri tek başına yeterli değildir; derinlemesine savunma ilkesi.</div>
+</div>
+
+<h3>🪟 Linux Namespace'leri</h3>
+<p><b>Namespace</b> (ad alanı), bir global sistem kaynağını sarmalayıp içindeki süreçlere o kaynağın <i>kendine ait ayrı bir kopyası</i> varmış gibi gösteren kernel özelliğidir. Linux'ta 8 tür vardır:</p>
+<table>
+  <tr><th>Namespace</th><th>Yalıttığı kaynak</th><th>Güvenlik etkisi</th></tr>
+  <tr><td><b>mnt</b></td><td>Bağlama noktaları (mount) / dosya sistemi ağacı</td><td>Konteyner host dosyalarını görmez (kendi kök dizini)</td></tr>
+  <tr><td><b>pid</b></td><td>Süreç numaraları</td><td>Konteyner içinde ilk süreç PID 1; host süreçleri görünmez, sinyal gönderilemez</td></tr>
+  <tr><td><b>net</b></td><td>Ağ arayüzleri, IP, port, routing, firewall</td><td>Kendi ağ yığını; host'un portlarına doğrudan erişemez</td></tr>
+  <tr><td><b>ipc</b></td><td>System V IPC, POSIX mesaj kuyrukları</td><td>Paylaşımlı bellekle başka süreçlere sızma engellenir</td></tr>
+  <tr><td><b>uts</b></td><td>Hostname ve domain adı</td><td>Konteyner kendi hostname'ini değiştirebilir, host'unkini değil</td></tr>
+  <tr><td><b>user</b></td><td>UID/GID eşlemesi</td><td>İçeride root (UID 0), dışarıda yetkisiz kullanıcı (ör. UID 100000) — en önemli savunmalardan</td></tr>
+  <tr><td><b>cgroup</b></td><td>cgroup hiyerarşisinin görünümü</td><td>Host'un cgroup yapısı gizlenir</td></tr>
+  <tr><td><b>time</b></td><td>CLOCK_MONOTONIC / BOOTTIME saatleri</td><td>Konteyner kendi açılış süresini görür (kernel 5.6+)</td></tr>
+</table>
+<pre><code># Bir sürecin namespace'lerini gör
+ls -l /proc/$$/ns
+# Yeni PID + mount namespace'te kabuk aç (root gerekir); içeride ps yalnızca kendini görür
+sudo unshare --pid --fork --mount-proc bash -c 'ps aux'
+# Root yetkisi olmadan user namespace: içeride "root", dışarıda sıradan kullanıcı
+unshare --user --map-root-user bash -c 'id; cat /proc/self/uid_map'
+# uid=0(root) ...      0   1000   1   → içerideki 0, dışarıdaki 1000'e eşlenir
+# Konteyner sürecinin host'taki gerçek UID'ini görmek için:
+ps -o user,pid,cmd -C nginx</code></pre>
+<div class="ornek"><div class="ornek-baslik">Örnek — Aynı süreç, iki görünüm</div>
+<pre><code># Host'tan bakış (nginx ana süreci)
+ps -eo pid,cmd | grep [n]ginx
+# 4321 nginx: master process nginx -g daemon off;   (örnek çıktı)
+# Konteyner içinden bakış: aynı süreç genellikle PID 1 olarak görünür (pid namespace)
+# docker top, konteynerin süreçlerini host PID'leriyle listeler:
+docker top web</code></pre>
+<p>Süreç tek ve aynıdır; yalnızca görünürlüğü farklıdır. Olay incelemesinde host PID'i (örnekte 4321) ile konteyner içi PID'i (1) karıştırmamak gerekir; <code>docker top</code> konteyner süreçlerinin host'taki numaralarını verir.</p>
+<div class="sonuc"><b>Sonuç:</b> Namespace süreci gizlemez, yalnızca farklı bir görünüm sunar. Yalıtılmış süreç aynı kernel üzerinde çalışmaya devam eder.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek — UTS namespace ile hostname izolasyonu</div>
+<p>Aşağıdaki komut yalnızca yeni bir UTS namespace içinde hostname değiştirir; host'un adı değişmez (çıktılar örnek amaçlıdır):</p>
+<pre><code>hostname                                               # sunucu-adi  (host)
+sudo unshare --uts bash -c 'hostname kutu; hostname'   # kutu
+hostname                                               # sunucu-adi  (değişmedi)</code></pre>
+<div class="sonuc"><b>Sonuç:</b> UTS namespace yalnızca kendi görünümünü ayırır. Konteynerlerin kendi hostname'ini taşıyabilmesinin nedeni budur.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek — Sistemdeki net namespace'leri listelemek</div>
+<pre><code>sudo lsns -t net
+# (tipik çıktı; numaralar sisteme göre değişir)
+#         NS TYPE NPROCS   PID USER   COMMAND
+# 4026531840 net      98     1 root   /sbin/init
+# 4026532315 net       3  2210 100000 nginx: master process</code></pre>
+<p>Her satır bir net namespace'tir; NPROCS o namespace'teki süreç sayısını verir. Konteyner içindeki nginx, host'un ana ağ namespace'inden farklı bir namespace'te (ayrı ağ yığını) çalıştığı için ayrı bir satır olarak görünür.</p>
+<div class="sonuc"><b>Sonuç:</b> <code>lsns</code>, konteynerlerin hangi namespace'lerde yalıtıldığını doğrulamak için hızlı bir kontroldür.</div></div>
+
+<h3>📊 cgroups v2 — Kaynak Limitleri</h3>
+<p><b>cgroup</b> (control group), süreç gruplarının kaynak kullanımını sınırlayan ve ölçen kernel mekanizmasıdır. Güvenlik açısından amacı <b>erişilebilirliği</b> korumaktır: ele geçirilen bir konteyner fork bomb veya bellek tüketimiyle host'u ve komşu konteynerleri çökertememelidir. cgroup v2'de tüm denetleyiciler <code>/sys/fs/cgroup</code> altında tek bir hiyerarşidedir.</p>
+<table>
+  <tr><th>Dosya</th><th>Biçim</th><th>Anlamı</th></tr>
+  <tr><td><code>cpu.max</code></td><td><code>KOTA PERİYOT</code> (µs)</td><td>Her PERİYOT'ta en fazla KOTA kadar CPU zamanı. <code>50000 100000</code> = 0,5 CPU</td></tr>
+  <tr><td><code>memory.max</code></td><td>bayt</td><td>Sert bellek limiti; aşılırsa grup içinde OOM killer çalışır</td></tr>
+  <tr><td><code>pids.max</code></td><td>sayı</td><td>Gruptaki en fazla süreç/thread sayısı — fork bomb'a karşı</td></tr>
+  <tr><td><code>io.max</code></td><td><code>MAJ:MIN rbps=… wbps=…</code></td><td>Disk okuma/yazma hız limiti</td></tr>
+</table>
+<pre><code># Docker'da aynı limitler bayraklarla verilir
+docker run --cpus=1.5 --memory=512m --pids-limit=200 nginx
+# Oluşan cgroup'u incele (systemd cgroup sürücüsünde yol örneği)
+cat /sys/fs/cgroup/system.slice/docker-&lt;ID&gt;.scope/cpu.max     # 150000 100000
+cat /sys/fs/cgroup/system.slice/docker-&lt;ID&gt;.scope/pids.max    # 200</code></pre>
+
+<p><b>Konteyner mi, sanal makine mi? — bir benzetme:</b> Konteynerler aynı apartmandaki daireler gibidir: her dairenin kendi kapısı ve kilidi (namespace), kendi sayaç limiti (cgroup) vardır, ama hepsi aynı temel ve taşıyıcı duvarlar üzerinde durur. Bu ortak yapı, paylaşılan <b>kernel</b>'dir. Temelde bir çatlak (kernel açığı) varsa bütün daireler etkilenir. Sanal makineler (VM) ise ayrı müstakil evler gibidir: her birinin kendi temeli (kendi kernel'i) vardır ve aralarında yalnızca hypervisor'ın çizdiği arsa sınırı bulunur. Konteyner saniyenin altında başlar ve neredeyse hiç ek yük getirmez; VM daha ağırdır ama saldırı yüzeyi (hypervisor arayüzü) çok daha dardır. Aşağıda göreceğin gVisor ve Firecracker, bu iki dünyanın arasında bir denge arar.</p>
+<div class="ornek"><div class="ornek-baslik">Örnek — Bellek ve süreç sınırı</div>
+<p><code>docker run --memory=256m --pids-limit=100 alpine sleep 3600</code> komutunun oluşturduğu cgroup değerleri (cgroup v2, systemd sürücüsü; yol konteyner kimliğine göre değişir) şöyledir:</p>
+<pre><code>cat /sys/fs/cgroup/system.slice/docker-&lt;ID&gt;.scope/memory.max   # 268435456
+cat /sys/fs/cgroup/system.slice/docker-&lt;ID&gt;.scope/pids.max     # 100</code></pre>
+<p>256 MiB = 256 × 1024 × 1024 = 268435456 bayt. Gruptaki süreç sayısı 100'e ulaştığında yeni <code>fork()</code> çağrıları hata alır; bellek sınırı aşılırsa grup içindeki süreç OOM killer ile sonlandırılır.</p>
+<div class="sonuc"><b>Sonuç:</b> Cgroup değerleri bayt ve sayı olarak yazılır; limitler konteynerin host'a zarar vermesini sınırlar.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Benzetme — Kantin tepsisi kotası</div>
+<p>Okul kantininde bir sınıfa toplam en fazla otuz tepsi veriliyorsa (pids.max), o sınıf tüm tepsileri kapıp kantini boşaltamaz. Kota, diğer sınıfların hizmet almaya devam etmesini sağlar; bu yüzden fork bomb'a ve bellek tüketimine karşı cgroup limitleri ilk savunma hatlarından biridir.</p></div>
+
+<h3>⚙️ seccomp ve Capabilities (konteyner bağlamında)</h3>
+<p><b>seccomp-BPF</b> (7. ders), bir sürecin hangi sistem çağrılarını yapabileceğini filtreler. Docker, varsayılan olarak yaklaşık 300+ syscall'dan riskli olan birkaç düzinesini (ör. <code>kexec_load</code>, <code>open_by_handle_at</code>, <code>add_key</code>, çoğu durumda <code>mount</code>) engelleyen bir izin listesi profiliyle çalışır. <b>Capabilities</b> ise root yetkisini parçalara böler; Docker varsayılanda 14 kadar capability bırakır, <code>CAP_SYS_ADMIN</code> gibi tehlikelileri vermez.</p>
+<pre><code># Özel seccomp profili (izin listesi mantığı, kısaltılmış)
+{
+  "defaultAction": "SCMP_ACT_ERRNO",
+  "architectures": ["SCMP_ARCH_X86_64"],
+  "syscalls": [
+    { "names": ["read","write","openat","close","fstat","mmap","munmap","brk",
+                "rt_sigaction","rt_sigreturn","exit_group","futex","epoll_wait",
+                "accept4","socket","bind","listen","sendto","recvfrom"],
+      "action": "SCMP_ACT_ALLOW" }
+  ]
+}
+docker run --security-opt seccomp=profil.json ...
+# Konteynerdeki etkin capability'leri gör
+docker run --rm alpine sh -c 'grep Cap /proc/self/status'</code></pre>
+<div class="ornek"><div class="ornek-baslik">Örnek — Tüm capability'leri bırakmak</div>
+<pre><code>docker run --rm --cap-drop ALL alpine grep CapEff /proc/self/status
+# CapEff:  0000000000000000                (tipik çıktı)
+docker run --rm alpine mount -t tmpfs none /mnt
+# İzin hatası beklenir (ör. "permission denied"): mount için gereken CAP_SYS_ADMIN yok</code></pre>
+<p>İlk komutta etkin capability kümesi tamamen boştur. İkinci komut, varsayılan profilde bulunmayan bir yetkiyi (mount) gerektirdiği için reddedilir. Uygulama gerçekten bir yetkiye ihtiyaç duyuyorsa, onu <code>--cap-add</code> ile tek tek eklemek gerekir.</p>
+<div class="sonuc"><b>Sonuç:</b> <code>--cap-drop ALL</code> ile başlayıp yalnızca gerekli yetkiyi eklemek en az yetki ilkesinin uygulamasıdır.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Benzetme — Kapıdaki izin listesi</div>
+<p>Bir binanın güvenlik görevlisi, listesinde olmayan kişileri içeri almaz. seccomp profili de aynı işi yapar: listede olmayan bir sistem çağrısı (ör. <code>kexec_load</code>) kernel'e ulaşmadan reddedilir. Görevli kimin içeri girdiğine bakar, seccomp de hangi çağrının yapılabileceğine bakar.</p></div>
+
+<h3>🐳 Docker Sertleştirme</h3>
+<pre><code>docker run -d --name web \
+  --user 10001:10001 \
+  --read-only \
+  --tmpfs /tmp:rw,noexec,nosuid,size=64m \
+  --cap-drop ALL \
+  --security-opt no-new-privileges:true \
+  --security-opt apparmor=docker-default \
+  --pids-limit 200 --memory 512m --cpus 1 \
+  -p 443:8443 \
+  ornek/web:1.4.2@sha256:&lt;digest&gt;</code></pre>
+<ul>
+  <li><code>--user 10001:10001</code>: konteyner içinde root olarak çalışma.</li>
+  <li><code>--read-only</code> + <code>--tmpfs /tmp</code>: kök dosya sistemi salt-okunur; yalnızca geçici, çalıştırılamaz (noexec) bir /tmp yazılabilir.</li>
+  <li><code>--cap-drop ALL</code>: tüm capability'leri at. Uygulama konteyner içinde 1024 üstü bir portu (8443) dinler, host'un 443'üne <code>-p 443:8443</code> ile yönlendirilir; böylece <code>NET_BIND_SERVICE</code> bile gerekmez. (Root olmayan kullanıcıyla <code>--cap-add</code> edilen yetkiler çoğu durumda etkin kümeye geçmez; düşük port gerekiyorsa bu yüzden port yönlendirme daha temiz çözümdür.)</li>
+  <li><code>no-new-privileges</code>: SUID binary veya dosya capability'si ile yetki yükseltme engellenir.</li>
+  <li><code>--pids-limit / --memory / --cpus</code>: cgroup limitleri.</li>
+  <li><code>@sha256:…</code>: değişebilen etiket yerine değişmez imaj özeti (digest).</li>
+</ul>
+<table>
+  <tr><th>Tehlikeli ayar</th><th>Neden tehlikeli</th></tr>
+  <tr><td><code>--privileged</code></td><td>Tüm capability'ler, tüm cihazlar, seccomp/AppArmor kapalı — fiilen host root'u</td></tr>
+  <tr><td><code>-v /var/run/docker.sock:/var/run/docker.sock</code></td><td>Docker API'sine erişen, istediği ayarla yeni konteyner başlatıp host'u ele geçirebilir</td></tr>
+  <tr><td><code>-v /:/host</code></td><td>Host dosya sistemi tamamen açık</td></tr>
+  <tr><td><code>--pid=host</code>, <code>--net=host</code></td><td>İlgili namespace yalıtımı tamamen kalkar</td></tr>
+  <tr><td><code>--cap-add SYS_ADMIN</code></td><td>"Yeni root": mount, namespace, bpf gibi onlarca işlem</td></tr>
+</table>
+<p><b>Rootless Docker/Podman:</b> Docker daemon'u ve konteynerler sıradan bir kullanıcı olarak, user namespace içinde çalışır. Bir kaçış olsa bile saldırgan host'ta yalnızca o yetkisiz kullanıcı olur. <b>userns-remap</b> ise daemon root'ken konteynerdeki UID 0'ı host'ta yüksek bir yetkisiz UID'e eşler.</p>
+
+<p><b>Neden <code>docker</code> grubuna üye olmak root olmaktır?</b> Docker daemon'u (rootless kurulum hariç) root olarak çalışır ve <code>/var/run/docker.sock</code> soketine erişebilen herkesin emirlerini yerine getirir. Bu gruptaki bir kullanıcı <code>docker run -v /:/host --privileged …</code> ile host'un tüm dosya sistemini bir konteynere bağlayıp istediği değişikliği yapabilir. Bu yüzden <code>docker</code> grup üyeliği, denetimlerde <code>sudo</code> yetkisiyle aynı ağırlıkta değerlendirilmelidir. Örnek 4'te docker.sock'un konteynere bağlanmasının kritik bulgu sayılmasının nedeni de budur.</p>
+<pre><code># Denetim: çalışan konteynerlerde tehlikeli ayar var mı?
+docker inspect --format '{{.Name}} priv={{.HostConfig.Privileged}} caps={{.HostConfig.CapAdd}} ro={{.HostConfig.ReadonlyRootfs}} user={{.Config.User}}' $(docker ps -q)
+# Otomatik denetim: CIS Docker Benchmark betiği
+docker run --rm --net host --pid host --userns host --cap-add audit_control \
+  -v /etc:/etc:ro -v /var/lib:/var/lib:ro -v /var/run/docker.sock:/var/run/docker.sock:ro \
+  docker/docker-bench-security</code></pre>
+
+<h3>🛡️ Daha Güçlü İzolasyon: gVisor, Kata, Firecracker</h3>
+<table>
+  <tr><th>Teknoloji</th><th>Nasıl çalışır?</th><th>Güçlü yanı</th><th>Bedeli</th></tr>
+  <tr><td><b>runc</b> (varsayılan)</td><td>Namespace + cgroup + seccomp; host kernel doğrudan</td><td>En hızlı, en uyumlu</td><td>Kernel açığı = kaçış riski</td></tr>
+  <tr><td><b>gVisor</b> (runsc)</td><td>Kullanıcı alanında Go ile yazılmış bir "kernel" (Sentry) syscall'ları yakalar ve kendisi işler; host'a çok daha az syscall gider</td><td>Host kernel saldırı yüzeyi büyük ölçüde küçülür</td><td>Syscall yoğun işlerde yavaşlık, bazı uyumsuzluklar</td></tr>
+  <tr><td><b>Kata Containers</b></td><td>Her konteyner (pod) hafif bir VM içinde, kendi kernel'iyle</td><td>Donanım sanallaştırma sınırı (VM düzeyi izolasyon)</td><td>Bellek/başlatma maliyeti</td></tr>
+  <tr><td><b>Firecracker</b></td><td>Minimal cihaz modeli olan microVM monitörü (AWS Lambda/Fargate)</td><td>~125 ms açılış, küçük saldırı yüzeyi</td><td>Sınırlı cihaz desteği</td></tr>
+</table>
+<p><b>Chrome sandbox</b> da aynı fikirleri kullanır: her sekmenin render süreci user/pid/net namespace'leri ve sıkı bir seccomp filtresiyle yalıtılır; dosya veya ağ erişimi gerektiğinde ayrıcalıklı "broker" sürecine IPC ile istek gönderir. Bu, <i>ayrıcalık ayrımı</i> (privilege separation) ilkesinin klasik örneğidir.</p>
+<div class="ornek"><div class="ornek-baslik">Örnek — Aynı komut, iki çekirdek</div>
+<pre><code>docker run --rm alpine uname -r                    # host çekirdeği (ör. 6.8.0-45-generic)
+docker run --rm --runtime=runsc alpine uname -r    # gVisor: sabit, sahte bir sürüm (ör. 4.4.0)</code></pre>
+<p>gVisor ile çalışan konteyner, host çekirdeğinin sürümünü değil, kendi kullanıcı alanı çekirdeğinin (Sentry) bildirdiği sürümü görür. Bu, uygulamanın syscall'larının büyük bölümünün host kernel'e ulaşmadan gVisor tarafından karşılandığının basit bir işaretidir. (Komutun çalışması için <code>runsc</code> kurulu ve Docker'a runtime olarak tanımlı olmalıdır; çıktı sürüme göre değişebilir.)</p>
+<div class="sonuc"><b>Sonuç:</b> İki sürüm farklıysa, syscall'lar farklı bir kernel katmanında işleniyor demektir; saldırı yüzeyi host kernel'e karşı daralır.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Benzetme — Otel resepsiyonu</div>
+<p>Otelde misafir (uygulama) bina sahibiyle (host kernel) doğrudan konuşmaz; resepsiyondaki görevli (gVisor'un Sentry'si) istekleri alır, gerekli olanı kendisi yapar ve yalnızca izin verilen işleri bina yönetimine iletir. Kata ve Firecracker ise her misafire kendi ayrı dairesini (kendi kernel'ini) verir.</p></div>
+
+<div class="antipattern"><b>❌ Anti-Pattern: "Çalışmadı, --privileged ekledim."</b> Bir konteynerin bir cihaza veya tek bir yeteneğe ihtiyacı varsa, yalnızca onu ver: <code>--device /dev/ttyUSB0</code>, <code>--cap-add NET_ADMIN</code>. <code>--privileged</code> konteyneri bir sandbox olmaktan çıkarır.</div>
+
+<div class="uh-box"><div class="uh-title">🎓 Altında Ne Var? — Neden user namespace bu kadar önemli?</div>
+<p>Konteyner kaçışlarının çoğu, konteyner içindeki root'un (UID 0) host üzerinde de UID 0 olmasından yararlanır: kaçan süreç host dosyalarına root olarak yazar. User namespace ile içerideki 0, host'ta örneğin 100000'e eşlenir; kaçan süreç host'ta hiçbir dosyanın sahibi olmayan sıradan bir kullanıcıdır. Öte yandan user namespace yetkisiz kullanıcılara kernel'in daha fazla kod yolunu (ör. ağ yapılandırması) açtığı için bazı dağıtımlar <code>kernel.unprivileged_userns_clone</code> / AppArmor kısıtlamalarıyla bunu sınırlar — her güvenlik özelliğinin kendi saldırı yüzeyi vardır.</p></div>
+
+<p><b>Sahada — gerçek kaçışlar:</b> Konteyner izolasyonunun sınırlarını gösteren iki iyi bilinen örnek var. 2019'da açıklanan <b>CVE-2019-5736</b>, kötü niyetli bir konteynerin host'taki <code>runc</code> ikili dosyasının üzerine yazmasına ve böylece host'ta root olarak kod çalıştırmasına izin veriyordu; konteyneri root olarak çalıştırmak saldırının ön koşullarından biriydi. 2022'deki <b>Dirty Pipe</b> (CVE-2022-0847) ise bir Linux kernel açığıydı: kernel paylaşıldığı için konteyner içinden de istismar edilebiliyordu. Her iki durumda da bu dersteki katmanlar (yetkisiz kullanıcı, user namespace, salt-okunur dosya sistemi, güncel kernel) saldırıyı ya engelliyor ya da zorlaştırıyordu. Ayrıca görüntü (image) tarafında, Trivy gibi tarayıcılarla imajları bilinen açıklara karşı taramak ve sürümleri <code>@sha256</code> özetiyle sabitlemek, tedarik zinciri riskini azaltır.</p>
+
+<h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
+<ul>
+  <li><b>"Konteyner bir güvenlik sınırıdır, VM kadar güçlüdür":</b> Konteynerler kernel'i paylaşır; güvenilmeyen kod için ek katman (gVisor, microVM) gerekir.</li>
+  <li><b>"Konteyner içindeki root zararsızdır":</b> User namespace kullanılmıyorsa içerideki UID 0 host'ta da UID 0'dır; bir kaçışta doğrudan host root'u elde edilir.</li>
+  <li><b><code>:latest</code> etiketine güvenmek:</b> Etiket her an başka bir imajı gösterebilir; tekrarlanabilirlik ve güvenlik için sürüm ve digest sabitlenmelidir.</li>
+  <li><b>"Küçük imaj = güvenli imaj":</b> Küçük taban imajı saldırı yüzeyini azaltır, ama uygulamanın kendi bağımlılıklarındaki açıkları gidermez; tarama yine gereklidir.</li>
+  <li><b>Limitsiz konteyner çalıştırmak:</b> <code>--memory</code> ve <code>--pids-limit</code> olmadan tek bir konteyner tüm host'un belleğini veya süreç tablosunu tüketebilir (Örnek 3).</li>
+</ul>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 1 (Kolay) — Hangi namespace?</div>
+<p><b>Soru:</b> Hangi namespace aşağıdaki gözlemi açıklar? (a) Konteynerde <code>ps aux</code> yalnızca 3 süreç gösteriyor. (b) Konteyner 80. portu dinliyor ama host'ta 80. port boş. (c) Konteynerde <code>id</code> "uid=0(root)" diyor, host'ta aynı süreç UID 100000 görünüyor.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>(a) Süreç listesi daraltılmış → <b>pid</b> namespace.</li>
+  <li>(b) Ayrı ağ yığını, ayrı port uzayı → <b>net</b> namespace (host'a ulaşmak için <code>-p</code> ile port yönlendirme gerekir).</li>
+  <li>(c) UID eşlemesi → <b>user</b> namespace (rootless veya userns-remap).</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> (a) pid, (b) net, (c) user.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Namespace'lerin <i>erişimi</i> kısıtladığını sanmak. Namespace görünürlüğü değiştirir; ne kadar kaynak (cgroup) ve hangi işlem (seccomp, capabilities, LSM) sorularını başka mekanizmalar cevaplar.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 2 (Kolay) — cpu.max hesabı</div>
+<p><b>Soru:</b> (a) <code>cpu.max = 50000 100000</code> kaç CPU'ya karşılık gelir? (b) <code>docker run --cpus=1.5</code> hangi cpu.max değerini üretir (periyot 100000 µs)? (c) 4 çekirdekli bir host'ta <code>200000 100000</code> host CPU kapasitesinin yüzde kaçıdır?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>(a) 50000 / 100000 = <b>0,5 CPU</b> (her 100 ms'de 50 ms).</li>
+  <li>(b) 1,5 × 100000 = 150000 → <code>150000 100000</code>.</li>
+  <li>(c) 200000 / 100000 = 2 CPU; 2 / 4 = <b>%50</b>.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> 0,5 CPU; <code>150000 100000</code>; %50.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> KOTA'nın periyottan büyük olamayacağını sanmak. Çok çekirdekli sistemde kota birden fazla çekirdeğe yayılabilir; <code>200000 100000</code> = 2 tam çekirdek. <code>max 100000</code> ise limitsiz demektir.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 3 (Orta) — Fork bomb'a karşı pids.max</div>
+<p><b>Soru:</b> Ele geçirilen bir konteyner, her süreç saniyede bir kendini ikiye kopyalayan bir fork bomb başlatıyor (1 → 2 → 4 → …). <code>--pids-limit=200</code> varsa limit kaçıncı saniyede dolar? Limit olmasaydı host'un <code>pid_max = 4194304</code> (2²²) değeri kaç saniyede tükenirdi?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>t saniye sonra süreç sayısı 2ᵗ. 2⁷ = 128 &lt; 200 ≤ 2⁸ = 256 → limit <b>8. saniyede</b> dolar; ardından yeni <code>fork()</code> çağrıları konteyner içinde <code>EAGAIN</code> hatası alır, host etkilenmez.</li>
+  <li>Limitsiz: 2ᵗ ≥ 2²² → t = <b>22 saniye</b>de tüm PID'ler tükenir; host'ta hiçbir yeni süreç (SSH girişi dahil) başlatılamaz.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> 8 saniye (yalnızca konteyner etkilenir) ↔ 22 saniye (tüm host erişilemez).</div>
+<div class="ipucu"><b>💡 İpucu:</b> Bu bir <b>erişilebilirlik</b> (CIA'nın A'sı) korumasıdır. Aynı mantıkla <code>memory.max</code> olmadan tek konteyner host'u OOM'a sokabilir.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 4 (Orta) — Güvensiz docker-compose'u düzelt</div>
+<p><b>Soru:</b> Aşağıdaki servisi en az yetki ilkesine göre düzelt. Uygulama 8080 portunu dinliyor, yalnızca <code>/app/uploads</code> dizinine yazıyor.</p>
+<pre><code>services:
+  web:
+    image: ornek/web:latest
+    privileged: true
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./uploads:/app/uploads</code></pre>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li><code>privileged: true</code> → kaldır; <code>cap_drop: [ALL]</code>. 8080 &gt; 1024 olduğu için <code>NET_BIND_SERVICE</code> bile gerekmez.</li>
+  <li><code>docker.sock</code> bağlaması → kaldır (uygulamanın Docker'ı yönetmesi gerekmiyor; gerekseydi kısıtlı bir proxy kullanılırdı).</li>
+  <li><code>:latest</code> → sabit sürüm veya digest (tedarik zinciri güvenliği ve tekrarlanabilirlik).</li>
+  <li>Kök dosya sistemi salt-okunur, yazılabilir alan yalnızca uploads volume'ü ve tmpfs.</li>
+  <li>Root olmayan kullanıcı, <code>no-new-privileges</code>, kaynak limitleri.</li>
+</ol>
+<pre><code>services:
+  web:
+    image: ornek/web:1.4.2
+    user: "10001:10001"
+    read_only: true
+    tmpfs: ["/tmp:size=64m,noexec,nosuid"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 200
+    mem_limit: 512m
+    cpus: 1.0
+    ports: ["443:8080"]
+    volumes:
+      - ./uploads:/app/uploads:rw</code></pre>
+<div class="sonuc"><b>Sonuç:</b> İki kritik kaçış yolu (privileged, docker.sock) kapandı; konteyner yetkisiz kullanıcı, sıfır capability, salt-okunur kök ve kaynak limitleriyle çalışıyor.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> <code>./uploads</code> dizininin host'taki sahibini unutmak: UID 10001 yazamazsa uygulama hata verir ve geliştirici tekrar <code>privileged</code>'a döner. Çözüm: <code>chown 10001:10001 ./uploads</code>.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 5 (Zor) — Doğru izolasyon teknolojisini seç</div>
+<p><b>Soru:</b> Bir üniversite, öğrencilerin yüklediği <i>güvenilmeyen</i> kodu otomatik değerlendiren bir sistem kuruyor (saniyede onlarca kısa iş, her biri &lt; 5 sn). Seçenekler: runc + sıkı seccomp, gVisor, Kata, Firecracker. Gerekçeli seçim yap.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li><b>Tehdit:</b> Kod kasıtlı olarak zararlı olabilir → kernel açığıyla kaçış girişimi gerçekçi. Paylaşılan kernel (salt runc) riskli.</li>
+  <li><b>Performans:</b> Çok sayıda kısa iş → başlatma süresi kritik. Tam VM (saniyeler) uygun değil.</li>
+  <li><b>gVisor:</b> Host kernel yüzeyini daraltır, konteyner gibi hızlı başlar; derleme/çalıştırma işleri genelde uyumludur.</li>
+  <li><b>Firecracker:</b> VM düzeyi sınır + ~125 ms açılış; en güçlü izolasyonu kabul edilebilir maliyetle verir (AWS Lambda'nın tercihi).</li>
+  <li>Her durumda ek katmanlar: ağ kapalı (<code>--network none</code>), CPU/bellek/pids limitleri, zaman aşımı, salt-okunur imaj, yetkisiz kullanıcı.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> Firecracker microVM (en güçlü) veya gVisor (daha basit işletim); salt runc yetersiz. Hangisi seçilirse seçilsin ağ kapalı + kaynak limitleri zorunlu.</div>
+<div class="ipucu"><b>💡 İpucu:</b> İzolasyon seçimi her zaman <b>tehdit modeli × performans × işletim maliyeti</b> üçgenidir. Kendi yazdığın, güvendiğin bir mikroservis için runc + sertleştirme genelde yeterlidir.</div></div>
+
+<div class="exercise-box"><h3 class="ex-title">📝 Ders Sonu Alıştırmaları</h3><ol>
+<li>Konteyner ile VM arasındaki temel güvenlik farkı nedir?<details><summary>Cevabı göster</summary>Konteynerler host kernel'ini paylaşır; kernel açığı tüm konteynerleri etkileyebilir. VM'ler kendi kernel'ini çalıştırır, sınır donanım sanallaştırmasıdır (hypervisor) ve saldırı yüzeyi daha küçüktür.</details></li>
+<li>8 Linux namespace türünü say.<details><summary>Cevabı göster</summary>mnt, pid, net, ipc, uts, user, cgroup, time.</details></li>
+<li><code>cpu.max = 25000 100000</code> kaç CPU'dur? <code>--cpus=3</code> hangi değeri üretir?<details><summary>Cevabı göster</summary>0,25 CPU. <code>300000 100000</code>.</details></li>
+<li><code>--security-opt no-new-privileges</code> neyi engeller?<details><summary>Cevabı göster</summary>Süreç ve çocuklarının execve ile SUID/SGID binary'ler veya dosya capability'leri üzerinden yeni ayrıcalık kazanmasını (kernel'de PR_SET_NO_NEW_PRIVS bayrağı).</details></li>
+<li>Docker soketini konteynere bağlamak neden "host root'u vermek" ile eşdeğerdir?<details><summary>Cevabı göster</summary>Soket üzerinden Docker API'sine erişen, <code>--privileged -v /:/host</code> ile yeni bir konteyner başlatabilir ve host dosya sistemine root olarak yazabilir.</details></li>
+<li>gVisor ile Kata Containers'ın izolasyon yaklaşımını karşılaştır.<details><summary>Cevabı göster</summary>gVisor syscall'ları kullanıcı alanındaki kendi kernel uygulamasında (Sentry) işler, host kernel'e az ve filtrelenmiş çağrı gider. Kata her pod'u kendi kernel'i olan hafif VM'de çalıştırır; sınır donanım sanallaştırmasıdır.</details></li>
+<li>Fork bomb her saniye ikiye katlanıyor; <code>pids.max=1000</code> kaçıncı saniyede dolar?<details><summary>Cevabı göster</summary>2⁹ = 512 &lt; 1000 ≤ 2¹⁰ = 1024 → 10. saniye.</details></li>
+<li>Rootless konteynerin, root daemon + userns-remap'e göre ek avantajı nedir?<details><summary>Cevabı göster</summary>Daemon'un kendisi de yetkisiz kullanıcı olarak çalışır; daemon'daki bir açık veya soket erişimi bile host root'u vermez.</details></li>
+</ol></div>
+<script type="application/json" class="quiz-data">{"title":"Kendini Sına: Sandboxing ve Konteynerler","intro":"Konteyner izolasyonuyla ilgili kısa sorular. Bir şık seçtiğinde doğru cevap ve açıklama hemen görünür.","questions":[{"q":"Konteyner ile sanal makine arasındaki temel güvenlik farkı nedir?","opts":["Konteyner ayrı bir kernel çalıştırır, VM çalıştırmaz","İkisi de kernel paylaşmaz","Konteyner host kernel'ini paylaşır, VM kendi kernel'ini çalıştırır","Konteynerler yalnızca ağ katmanında yalıtılır"],"a":2,"explain":"Konteynerler aynı host kernel'i üzerinde çalışan süreçlerdir; bu yüzden bir kernel açığı tüm konteynerleri etkileyebilir. VM'ler kendi kernel'lerini çalıştırır."},{"q":"Süreç numaralarını (PID) yalıtan namespace hangisidir?","opts":["mnt","net","uts","pid"],"a":3,"explain":"pid namespace, konteyner içindeki sürecin host'taki PID'lerden ayrı bir numaralandırma görmesini sağlar."},{"q":"cpu.max = 50000 100000 değeri kaç CPU'ya karşılık gelir?","opts":["0,05","0,5","5","50"],"a":1,"explain":"Her 100000 µs periyotta en fazla 50000 µs CPU zamanı kullanılabilir; 50000 / 100000 = 0,5 CPU."},{"q":"--privileged bayrağının asıl sakıncası nedir?","opts":["Ağ hızını düşürür","Konteyner adını değiştirir","Yalnızca loglama yapar","Tüm capability'leri ve cihazları verir, seccomp/AppArmor'ı kapatır"],"a":3,"explain":"Bu bayrak konteyneri fiilen host üzerinde root yetkisiyle çalışan bir sürece dönüştürür; yalnızca gereken cihaz veya yetki verilmelidir."},{"q":"no-new-privileges seçeneği neyi engeller?","opts":["SUID binary veya dosya capability'siyle yetki yükseltmeyi","Dosya okumayı","Ağ bağlantısı kurmayı","Bellek kullanımını sınırlamayı"],"a":0,"explain":"Süreç ve çocukları execve sırasında yeni ayrıcalık kazanamaz (PR_SET_NO_NEW_PRIVS). Bellek sınırı için memory limiti kullanılır."}]}</script>
+
+<div class="ozet-kutu"><b>📌 Özet:</b> Konteyner, paylaşılan kernel üzerinde yalıtılmış süreçtir. Namespace'ler (mnt, pid, net, ipc, uts, user, cgroup, time) <i>görünürlüğü</i>, cgroups v2 (cpu.max, memory.max, pids.max) <i>miktarı</i>, seccomp + capabilities <i>yetenekleri</i>, AppArmor/SELinux <i>erişimi</i> kısıtlar. Docker'ı yetkisiz kullanıcı, <code>--cap-drop ALL</code>, <code>--read-only</code>, <code>no-new-privileges</code>, limitler ve sabit digest ile çalıştır; <code>--privileged</code> ve docker.sock bağlamaktan kaçın. Güvenilmeyen kod için gVisor (kullanıcı alanı kernel) veya Kata/Firecracker (microVM) daha güçlü sınır sağlar.</div>
+
+<div class="ders-nav"><a href="/blog/sistem/data9/">← 9. Log ve Denetim</a><a href="/blog/sistem/">📚 Ders ana sayfası</a><a href="/blog/sistem/data11/">11. Sistem Sertleştirme →</a></div>
+          </div>
+        </article>
+      </div>
+    </div>
+    <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.2/dist/umd/popper.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/js/mdb.min.js"></script>
+  <script>
+  (function(){
+    var raw=document.querySelectorAll('script[type="application/json"].quiz-data');
+    raw.forEach(function(n){
+      var data; try{data=JSON.parse(n.textContent);}catch(e){return;}
+      var box=document.createElement('div'); box.className='quiz-box';
+      box.innerHTML='<h3 class="quiz-title">🎯 '+data.title+'</h3><p class="quiz-intro">'+data.intro+'</p>';
+      var qwrap=document.createElement('div');
+      data.questions.forEach(function(q,qi){
+        var qd=document.createElement('div'); qd.className='quiz-q';
+        qd.innerHTML='<div class="q-text">'+(qi+1)+'. '+q.q+'</div>';
+        var opts=document.createElement('div'); opts.className='q-opts';
+        q.opts.forEach(function(o,oi){
+          var b=document.createElement('button'); b.className='q-opt'; b.type='button'; b.textContent=o;
+          b.onclick=function(){
+            var btns=opts.querySelectorAll('.q-opt');
+            btns.forEach(function(x){x.disabled=true;});
+            if(oi===q.a){b.classList.add('correct');}else{b.classList.add('wrong'); btns[q.a].classList.add('correct');}
+            var ex=qd.querySelector('.q-explain'); if(ex){ex.classList.add('show');}
+            update();
+          };
+          opts.appendChild(b);
+        });
+        qd.appendChild(opts);
+        if(q.explain){var ex=document.createElement('div'); ex.className='q-explain'; ex.innerHTML='<b>💡 Açıklama:</b> '+q.explain; qd.appendChild(ex);}
+        qwrap.appendChild(qd);
+      });
+      box.appendChild(qwrap);
+      var sc=document.createElement('div'); sc.className='quiz-score'; sc.textContent='Soruları yanıtla — anında sonuç!'; box.appendChild(sc);
+      var rb=document.createElement('button'); rb.className='quiz-reset'; rb.textContent='🔄 Tekrar Dene';
+      rb.onclick=function(){
+        box.querySelectorAll('.q-opt').forEach(function(b){b.disabled=false; b.classList.remove('correct','wrong');});
+        box.querySelectorAll('.q-explain').forEach(function(e){e.classList.remove('show');});
+        sc.textContent='Soruları yanıtla — anında sonuç!';
+      };
+      box.appendChild(rb);
+      function update(){
+        var total=data.questions.length, done=0, ok=0;
+        box.querySelectorAll('.quiz-q').forEach(function(q){
+          var c=q.querySelector('.q-opt.correct'), w=q.querySelector('.q-opt.wrong');
+          if(c||w){done++;} if(c&&!w){ok++;}
+        });
+        if(done===total){sc.innerHTML='🎉 Skor: <b>'+ok+'/'+total+'</b> ('+Math.round(ok/total*100)+'%)';}
+      }
+      n.parentNode.replaceChild(box, n);
+    });
+  })();
+  </script>
+  </body>
+</html>

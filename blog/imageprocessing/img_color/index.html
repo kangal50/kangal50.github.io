@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>Renk Uzayları — Görüntü İşleme | Evrim Ersin Kangal</title>
+    <link rel="canonical" href="https://kangal.github.io/blog/imageprocessing/img_color/">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🖼️</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <style>body{font-family:Arial,sans-serif;margin:40px}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #ddd;padding:12px;text-align:left}th{background:#f4f4f4;font-weight:bold}code{background:#f3e5f5;color:#6a1b9a;padding:2px 4px;border-radius:4px;font-family:"Courier New",monospace}pre{background:#f4f4f4;color:#000;overflow-x:auto;font-size:16px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;min-width:400px;max-width:800px;padding:10px;border-radius:4px;display:block;margin:10px 0}</style><style>.viz-card{background:#fff;border:1px solid #e0e6ee;border-radius:10px;padding:18px;margin:18px auto;max-width:820px;box-shadow:0 4px 14px rgba(106,27,154,0.10)}.viz-title{font-size:0.95rem;font-weight:700;color:#6a1b9a;margin:0 0 4px;text-align:center}.viz-caption{font-size:0.82rem;color:#666;text-align:center;margin-top:8px;font-style:italic}.viz-svg{display:block;width:100%;height:auto;max-width:100%}</style>
+    <style>.goal-box,.intuition-box,.summary-box,.study-box{border-radius:8px;padding:14px 18px;margin:18px 0}.goal-box{background:#f3e5f5;border-left:5px solid #6a1b9a}.intuition-box{background:#e3f2fd;border-left:5px solid #0277BD}.summary-box{background:#e8f5e9;border-left:5px solid #43A047}.ex-box{border:1px solid #e0e6ee;border-left:5px solid #F57F17;border-radius:8px;padding:12px 18px;margin:16px 0;background:#fffdf7}.ex-box h4{margin-top:0;color:#E65100;font-size:1.05rem}.ex-box .tip{background:#fff3e0;border-radius:6px;padding:8px 12px;margin-top:8px;font-size:0.95rem}.lesson-nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:30px 0 60px}.lesson-nav a{padding:8px 14px;border:1px solid #6a1b9a;border-radius:6px;color:#6a1b9a;text-decoration:none}@media (max-width:600px){body{margin:12px}pre{min-width:0}}</style>
+  </head>
+  <body class="fixed-top-nav">
+    <header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+
+    <div class="container mt-5"><div class="post">
+    <header class="post-header"><h2 class="post-title">4. Renk Uzayları</h2></header>
+    <article class="post-content" style="text-align:justify"><div class="container">
+
+<div class="goal-box">
+<b>🎯 Bu derste öğreneceklerin</b>
+<ul>
+  <li>Renk uzayı (color space) kavramı; RGB, BGR, Gri, HSV, LAB ve YCrCb uzaylarının ne işe yaradığı</li>
+  <li><code>cv2.cvtColor</code> ile dönüşüm ve OpenCV'nin HSV değer aralıkları (H: 0–179!)</li>
+  <li><code>cv2.inRange</code> ile renge göre maske çıkarma (ör. yeşil/kırmızı nesne bulma)</li>
+  <li><code>cv2.split</code> / <code>cv2.merge</code> ile kanal ayırma ve birleştirme</li>
+</ul>
+</div>
+
+<div class="viz-card">
+  <div class="viz-title">🎨 Şekil 1 — Aynı Piksel, Farklı Renk Uzayları</div>
+  <svg class="viz-svg" viewBox="0 0 600 200" xmlns="http://www.w3.org/2000/svg">
+    <rect x="250" y="20" width="100" height="60" rx="8" fill="rgb(200,150,100)" stroke="#444"/>
+    <text x="300" y="98" font-size="11" fill="#444" text-anchor="middle">tek piksel</text>
+    <g font-size="11" font-family="monospace" text-anchor="middle">
+      <rect x="10" y="120" width="135" height="60" rx="6" fill="#E3F2FD" stroke="#0277BD"/>
+      <text x="77" y="142" fill="#0277BD" font-weight="700">BGR</text><text x="77" y="164" fill="#333">(100,150,200)</text>
+      <rect x="155" y="120" width="135" height="60" rx="6" fill="#F3E5F5" stroke="#6a1b9a"/>
+      <text x="222" y="142" fill="#6a1b9a" font-weight="700">HSV (OpenCV)</text><text x="222" y="164" fill="#333">(15,128,200)</text>
+      <rect x="300" y="120" width="135" height="60" rx="6" fill="#E8F5E9" stroke="#43A047"/>
+      <text x="367" y="142" fill="#2E7D32" font-weight="700">YCrCb</text><text x="367" y="164" fill="#333">(159,157,95)</text>
+      <rect x="445" y="120" width="145" height="60" rx="6" fill="#FFF3E0" stroke="#F57F17"/>
+      <text x="517" y="142" fill="#E65100" font-weight="700">LAB</text><text x="517" y="164" fill="#333">(168,141,162)</text>
+    </g>
+    <line x1="300" y1="100" x2="77" y2="118" stroke="#999"/><line x1="300" y1="100" x2="222" y2="118" stroke="#999"/>
+    <line x1="300" y1="100" x2="367" y2="118" stroke="#999"/><line x1="300" y1="100" x2="517" y2="118" stroke="#999"/>
+  </svg>
+  <div class="viz-caption">Renk değişmez; değişen yalnızca onu anlatan üç sayının anlamıdır. Değerler OpenCV ile hesaplanmıştır (8-bit görüntü).</div>
+</div>
+
+<div class="intuition-box">
+<b>💡 Sezgi — Neden tek bir renk uzayı yetmiyor?</b><br>
+<b>Renk uzayı</b>, bir rengi sayılarla tarif etme kuralıdır. RGB donanım için doğaldır, ama "kırmızı top"u bulmak için kullanışsızdır: top gölgeye girince R, G, B üçü birden değişir. <b>HSV</b> rengi <i>ton (Hue)</i>, <i>doygunluk (Saturation)</i> ve <i>parlaklık (Value)</i> olarak ayırır; gölgede çoğunlukla yalnızca V düşer. Doğru uzayı seçmek problemi yarı yarıya çözmektir.
+</div>
+
+<h4>Neden rengi tam olarak üç sayıyla anlatıyoruz?</h4>
+<p>Işık aslında bir dalga boyu spektrumudur, ama retinada renk görmeyi sağlayan yalnızca <b>üç tür koni</b> vardır (uzun, orta, kısa dalga). Göz spektrumu bu üç tepkiye indirger; spektrumları farklı iki ışık üç koniyi aynı uyarıyorsa <b>aynı renk</b> görünür (metamerizm). Ekranların R, G, B alt pikselleriyle milyonlarca rengi taklit edebilmesinin sebebi budur. Her renk uzayı aynı üç boyutlu bilgiyi farklı eksenlerle yazar; bir noktayı (x, y, z) ya da (uzaklık, açı, yükseklik) ile vermek gibi.</p>
+<p>RGB <b>toplamalı (additive)</b> bir modeldir: ışıklar üst üste eklenir, hepsi tam açıkken beyaz olur. Yazıcılar ise kâğıttan yansıyan ışıktan renk <i>çıkardığı</i> için <b>çıkarmalı (subtractive)</b> CMY(K) modelini kullanır; ekranda gördüğün rengin baskıda biraz farklı çıkmasının bir nedeni de budur.</p>
+
+<h3>1. RGB ve OpenCV'nin BGR Sırası</h3>
+<p>8-bit renkli bir görüntüde her piksel 3 sayıdan oluşur; her biri 0–255 arasıdır. OpenCV tarihsel nedenlerle kanalları <b>B, G, R</b> sırasında saklar. Yani <code>img[y, x]</code> → <code>[mavi, yeşil, kırmızı]</code>.</p>
+<pre>
+import cv2
+img = cv2.imread('resim.jpg')        # BGR olarak okunur
+b, g, r = img[10, 20]                # (y=10, x=20) pikseli
+print(img.shape)                     # (yükseklik, genişlik, 3)
+
+rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)   # matplotlib için
+</pre>
+<p>Bu sıranın pratik sonucu şudur: OpenCV ile okunan bir görüntü doğrudan <code>matplotlib</code> (RGB bekler) ile gösterilirse kırmızı ile mavi yer değiştirir; insan yüzleri mavimsi, gökyüzü turuncumsu görünür. Görüntünün kendisinde bir sorun yoktur, yalnızca sayıların hangi kanala ait olduğu farklı yorumlanmıştır. Kural basittir: OpenCV fonksiyonları arasında BGR ile çalış, görüntüyü başka bir kütüphaneye verirken dönüştür.</p>
+<div class="tip">⚠️ <b>Dikkat:</b> Renkleri elle yazarken de aynı sıra geçerlidir: <code>cv2.rectangle(img, ..., (0, 0, 255), 2)</code> kırmızı çizer, mavi değil.</div>
+
+
+<h3>2. Gri Tonlama (Grayscale)</h3>
+<p>Gri görüntü tek kanallıdır; her piksel bir <b>parlaklık (luminance)</b> değeridir. İnsan gözü yeşile en duyarlı, maviye en az duyarlı olduğu için basit ortalama yerine ağırlıklı toplam kullanılır (ITU-R BT.601):</p>
+<p style="text-align:center"><b>Y = 0.299·R + 0.587·G + 0.114·B</b></p>
+<pre>
+gri = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)   # shape: (h, w) — kanal yok!
+</pre>
+<p>Katsayıların toplamı 0,299 + 0,587 + 0,114 = 1'dir; böylece beyaz (255, 255, 255) yine 255, siyah yine 0 olur. Ağırlıkların etkisini saf renklerle görmek kolaydır:</p>
+<table>
+  <tr><th>Renk (R, G, B)</th><th>Basit ortalama</th><th>Ağırlıklı Y</th></tr>
+  <tr><td>Saf kırmızı (255, 0, 0)</td><td>255/3 = 85</td><td>0,299·255 = 76,2 ≈ 76</td></tr>
+  <tr><td>Saf yeşil (0, 255, 0)</td><td>255/3 = 85</td><td>0,587·255 = 149,7 ≈ 150</td></tr>
+  <tr><td>Saf mavi (0, 0, 255)</td><td>255/3 = 85</td><td>0,114·255 = 29,1 ≈ 29</td></tr>
+</table>
+<p>Basit ortalama üç rengi de aynı griye çevirir; oysa göz saf yeşili maviden çok daha parlak algılar. Gri tonlamada farklı renkler aynı Y'ye düşebilir; renk bilgisi geri döndürülemez biçimde kaybolur, bu yüzden renge dayalı işlemler (HSV gibi) gri görüntüde yapılamaz.</p>
+
+
+<h3>3. HSV — Ton, Doygunluk, Parlaklık</h3>
+<ul>
+  <li><b>H (Hue, ton):</b> Rengin "hangi renk" olduğu; renk çemberindeki açı (0°–360°).</li>
+  <li><b>S (Saturation, doygunluk):</b> Rengin ne kadar "saf" olduğu; 0 = gri, maksimum = canlı renk.</li>
+  <li><b>V (Value, parlaklık):</b> En parlak kanalın değeri; 0 = siyah.</li>
+</ul>
+<p>Dönüşüm formülü (R, G, B 0–255 aralığında; max ve min üç kanalın en büyüğü/en küçüğü):</p>
+<pre>
+V = max
+S = (max - min) / max        (max = 0 ise S = 0)
+H = 60 · (G - B) / (max - min)          eğer max = R
+H = 60 · (B - R) / (max - min) + 120    eğer max = G
+H = 60 · (R - G) / (max - min) + 240    eğer max = B   (H &lt; 0 ise +360)
+</pre>
+<p>Mantık: en baskın kanal rengin hangi "üçte birde" olduğunu (kırmızı 0°, yeşil 120°, mavi 240°), diğer iki kanalın farkı bölge içindeki kaymayı verir. (max − min) rengin ne kadar "renkli" olduğunu ölçer; 0 ise piksel gridir ve H tanımsızdır.</p>
+<p><b>Mini örnek (turuncu):</b> R = 255, G = 128, B = 0 → max = 255 (R), min = 0, fark = 255. V = 255; S = 255/255 = 1; H = 60·(128 − 0)/255 = 7680/255 ≈ 30,1°. OpenCV'de H = 15, S = 255, V = 255. Gölge: (255, 0, 0) → (102, 0, 0): iki durumda da H = 60·(0 − 0)/fark = 0 ve S = 255/255 = 102/102 = 1; yalnızca V 255'ten 102'ye iner. Sezgi kutusundaki iddianın sayısal karşılığı budur.</p>
+
+<h4>⚠️ OpenCV'de HSV aralıkları (8-bit)</h4>
+<table>
+  <tr><th>Kanal</th><th>Matematikte</th><th>OpenCV (uint8)</th><th>Neden?</th></tr>
+  <tr><td>H</td><td>0–360°</td><td><b>0–179</b></td><td>360 bir byte'a sığmaz; açı 2'ye bölünür</td></tr>
+  <tr><td>S</td><td>0–1</td><td>0–255</td><td>255 ile ölçeklenir</td></tr>
+  <tr><td>V</td><td>0–1</td><td>0–255</td><td>255 ile ölçeklenir</td></tr>
+</table>
+<table>
+  <tr><th>Renk</th><th>H (derece)</th><th>H (OpenCV)</th></tr>
+  <tr><td>Kırmızı</td><td>0° (ve 360°)</td><td>0 ve ~179 (iki uçta!)</td></tr>
+  <tr><td>Sarı</td><td>60°</td><td>30</td></tr>
+  <tr><td>Yeşil</td><td>120°</td><td>60</td></tr>
+  <tr><td>Mavi</td><td>240°</td><td>120</td></tr>
+</table>
+
+<h3>4. inRange ile Renk Filtreleme</h3>
+<p><code>cv2.inRange(src, alt, üst)</code> her pikseli kontrol eder: üç kanalın üçü de [alt, üst] aralığındaysa maskede 255, değilse 0 yazar. Ortaya çıkan siyah-beyaz görüntüye <b>maske (mask)</b> denir.</p>
+<pre>
+import cv2
+import numpy as np
+
+img = cv2.imread('meyveler.jpg')
+hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+
+# Yeşil: H ≈ 40–80, yeterince doygun ve parlak
+alt = np.array([40, 70, 50])
+ust = np.array([80, 255, 255])
+maske = cv2.inRange(hsv, alt, ust)
+
+# Maskeyi görüntüye uygula: yalnızca yeşil pikseller kalır
+sonuc = cv2.bitwise_and(img, img, mask=maske)
+print('Yeşil piksel sayısı:', cv2.countNonZero(maske))
+</pre>
+<p>Alt sınırdaki S ≥ 70 ve V ≥ 50 keyfi değildir: gri, beyaz ve siyaha yakın piksellerde (max − min) çok küçüktür ve H gürültüye aşırı hassastır. Örnek: (R, G, B) = (201, 200, 199) için max = R, fark = 2 → H = 60·(200 − 199)/2 = 30° (turuncu); kanallar birer birim oynayıp (199, 200, 201) olunca max = B → H = 60·(199 − 200)/2 + 240 = −30 + 240 = 210° (mavi). Açık pembe (255, 230, 230) için H = 60·(230 − 230)/25 = 0 ama S = 25/255 ≈ 0,1 (OpenCV'de 25) olduğundan kırmızı maskesine girmez.</p>
+<div class="tip">⚠️ <b>Dikkat:</b> Aralık değerleri bir kez seçilip her görüntüye uyacak sabitler değildir. Işık rengi ve kamera beyaz dengesi H'yi birkaç birim kaydırabilir; aralığı birkaç örnek görüntü üzerinde (ör. trackbar ile) ayarlamak gerekir.</div>
+
+
+<h3>5. LAB ve YCrCb</h3>
+<table>
+  <tr><th>Uzay</th><th>Kanallar</th><th>Ne zaman kullanılır?</th></tr>
+  <tr><td><b>LAB</b> (CIE L*a*b*)</td><td>L: açıklık, a: yeşil↔kırmızı, b: mavi↔sarı</td><td>İnsan algısına yakın renk farkı ölçümü; CLAHE'yi yalnızca L kanalına uygulamak</td></tr>
+  <tr><td><b>YCrCb</b></td><td>Y: parlaklık, Cr: kırmızı farkı, Cb: mavi farkı</td><td>JPEG sıkıştırma, ten rengi (skin) tespiti, parlaklıktan bağımsız renk</td></tr>
+</table>
+<pre>
+lab   = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
+ycrcb = cv2.cvtColor(img, cv2.COLOR_BGR2YCrCb)
+
+# Ten rengi için yaygın kullanılan kaba aralık (ışığa göre ayarlanmalı)
+ten = cv2.inRange(ycrcb, (0, 133, 77), (255, 173, 127))
+</pre>
+<p><b>LAB neden "algıya yakın"?</b> RGB'de Öklid uzaklığı insanın gördüğü farkla iyi örtüşmez; LAB'da eşit sayısal farklar yaklaşık eşit algısal fark gibi görünür. İki renk arasındaki fark</p>
+<p style="text-align:center"><b>ΔE = √( (L<sub>1</sub> − L<sub>2</sub>)<sup>2</sup> + (a<sub>1</sub> − a<sub>2</sub>)<sup>2</sup> + (b<sub>1</sub> − b<sub>2</sub>)<sup>2</sup> )</b></p>
+<p>ile ölçülebilir (CIE76). ΔE ≈ 2'nin altı çoğu insan için zor fark edilir. <b>Örnek:</b> (L, a, b) = (50, 10, 20) ve (53, 14, 20) → ΔE = √(3² + 4² + 0²) = √(9 + 16 + 0) = √25 = <b>5</b> (belirgin fark).</p>
+<p><b>YCrCb</b> mantığı "parlaklığı ayır, rengi iki fark kanalında tut"tur: Cr ≈ 0,713·(R − Y) + 128, Cb ≈ 0,564·(B − Y) + 128. Şekil 1'deki piksel (R, G, B) = (200, 150, 100) için Y = 59,8 + 88,05 + 11,4 = 159,25; Cr = 0,713·(200 − 159,25) + 128 = 0,713·40,75 + 128 ≈ 157,1; Cb = 0,564·(100 − 159,25) + 128 = 0,564·(−59,25) + 128 ≈ 94,6 → (159, 157, 95). Ten rengi Y'de çok değişse de Cr–Cb düzleminde dar bir bölgede toplandığı için yukarıdaki aralık işe yarar.</p>
+<div class="tip">⚠️ <b>Dikkat:</b> 8-bit görüntülerde OpenCV LAB değerlerini de ölçekler: L (0–100) → 0–255, a ve b ise 128 kaydırılarak 0–255 aralığına taşınır. Bu yüzden nötr gri bir pikselde a = b = 128 görülür, 0 değil.</div>
+
+
+<h3>6. Kanal Ayırma ve Birleştirme</h3>
+<pre>
+b, g, r = cv2.split(img)              # her biri (h, w)
+rgb_elle = cv2.merge([r, g, b])       # kanalların yerini değiştir
+
+# NumPy ile aynı işi daha hızlı yapmak:
+b = img[:, :, 0]
+rgb_np = img[:, :, ::-1]              # BGR → RGB (kanal eksenini ters çevir)
+
+# Yalnızca kırmızı kanalı göster (diğerleri sıfır)
+sadece_kirmizi = img.copy()
+sadece_kirmizi[:, :, 0] = 0
+sadece_kirmizi[:, :, 1] = 0
+</pre>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+
+<div class="ex-box">
+<h4>Örnek 1 (kolay) — Gri değeri elle hesaplama</h4>
+<p><b>Soru:</b> OpenCV'de bir pikselin değeri <code>[50, 100, 200]</code>. Gri tonlamaya çevrilince hangi değer çıkar?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Sıra BGR olduğundan B = 50, G = 100, <b>R = 200</b>.</li>
+  <li>Y = 0.299·200 + 0.587·100 + 0.114·50</li>
+  <li>= 59.8 + 58.7 + 5.7 = 124.2</li>
+  <li>uint8'e yuvarlanır → 124.</li>
+</ol>
+<p><b>Sonuç:</b> 124. (<code>cv2.cvtColor(np.uint8([[[50,100,200]]]), cv2.COLOR_BGR2GRAY)</code> → <code>[[124]]</code>, doğrulandı.)</p>
+<div class="tip">⚠️ <b>Sık hata:</b> Değerleri RGB sanıp R = 50 almak: 0.299·50 + 0.587·100 + 0.114·200 = 14.95 + 58.7 + 22.8 = 96.45 → 96 gibi yanlış bir sonuç bulunur.</div>
+</div>
+
+<div class="ex-box">
+<h4>Örnek 2 (orta) — Turuncunun HSV değeri</h4>
+<p><b>Soru:</b> RGB = (255, 128, 0) turuncu rengi OpenCV HSV'sinde nedir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>max = 255 (R), min = 0 (B), fark = 255.</li>
+  <li>V = max = <b>255</b>.</li>
+  <li>S = (255 − 0)/255 = 1 → 255 ile ölçekle → <b>255</b>.</li>
+  <li>max = R olduğu için H = 60·(G − B)/fark = 60·128/255 = 7680/255 ≈ 30.1°.</li>
+  <li>OpenCV: H/2 ≈ 15.06 → <b>15</b>.</li>
+</ol>
+<p><b>Sonuç:</b> (15, 255, 255). OpenCV'de <code>BGR=(0,128,255)</code> girişi bu sonucu verir (doğrulandı).</p>
+<div class="tip">💡 <b>İpucu:</b> Bulduğun dereceyi 2'ye bölmeyi unutma. inRange'de H üst sınırını 180'in üstüne yazmak (ör. 200) hiçbir hataya yol açmaz ama hiçbir pikseli de yakalamaz — hata sessizdir.</div>
+</div>
+
+<div class="ex-box">
+<h4>Örnek 3 (orta) — Gölgedeki ve güneşteki aynı renk</h4>
+<p><b>Soru:</b> BGR = (100, 150, 200) pikselinin parlaklığı yarıya inse (50, 75, 100) HSV'de ne değişir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>İlk piksel: R=200, G=150, B=100 → max=200, min=100, fark=100. V=200, S=100/200=0.5 → 0.5·255 = 127.5 → 128, H=60·(150−100)/100=30° → 15.</li>
+  <li>İkinci piksel: R=100, G=75, B=50 → max=100, min=50, fark=50. V=100, S=50/100=0.5 → 127.5 → 128, H=60·(75−50)/50=30° → 15.</li>
+</ol>
+<p><b>Sonuç:</b> (15,128,200) → (15,128,100). Yalnızca <b>V</b> değişti; H ve S aynı. RGB'de ise üç kanalın üçü de değişmişti. Renk filtrelemede HSV'nin tercih edilme sebebi budur.</p>
+<div class="tip">⚠️ <b>Sık hata:</b> V alt sınırını 0 yapmak. Çok karanlık piksellerde H anlamsızlaşır (gürültü); alt sınırı V ≥ 40–50 civarı tutmak daha güvenlidir.</div>
+</div>
+
+<div class="ex-box">
+<h4>Örnek 4 (zor) — Kırmızıyı yakalamak: iki aralık</h4>
+<p><b>Soru:</b> Kırmızı bir nesneyi HSV ile nasıl maskeleriz? Neden tek bir <code>inRange</code> yetmez?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Kırmızı renk çemberinde 0°'nin iki yanındadır: 350° (H=175) ile 10° (H=5) aynı kırmızı tonlarıdır.</li>
+  <li>OpenCV'de bu iki ayrı bölgeye düşer: [0, 10] ve [170, 179].</li>
+  <li>İki maske üretilip bit düzeyinde VEYA ile birleştirilir.</li>
+</ol>
+<pre>
+hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+m1 = cv2.inRange(hsv, (0, 100, 70),   (10, 255, 255))
+m2 = cv2.inRange(hsv, (170, 100, 70), (179, 255, 255))
+kirmizi = cv2.bitwise_or(m1, m2)       # veya: m1 | m2
+</pre>
+<p><b>Sonuç:</b> Tek aralık [170, 10] yazılamaz, çünkü alt sınır üst sınırdan büyük olur ve maske boş çıkar.</p>
+<div class="tip">💡 <b>İpucu:</b> Bir rengin aralığını bulmak için önce o renkten bir pikseli HSV'ye çevirip yazdır; sonra H için ±10, S ve V için geniş bir pencere al.</div>
+</div>
+
+<div class="ex-box">
+<h4>Örnek 5 (zor) — Sentetik görüntüde maskeyi doğrulama</h4>
+<p><b>Soru:</b> 100×300'lük bir görüntünün sol üçte biri kırmızı, ortası yeşil, sağı mavi. Yukarıdaki yeşil aralığıyla (H 40–80) maskede kaç beyaz piksel olur?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Saf yeşil BGR (0,255,0): max = G → H = 60·(0 − 0)/255 + 120 = 120° → 60; S = V = 255 → HSV (60, 255, 255). 60 ∈ [40, 80], S ve V sınırların içinde → yakalanır.</li>
+  <li>Kırmızı (0,0,255): max = R → H = 60·(0 − 0)/255 = 0; mavi (255,0,0): max = B → H = 0 + 240 = 240° → 120; ikisi de [40, 80] dışı.</li>
+  <li>Yeşil bölge 100 satır × 100 sütun = 10 000 piksel.</li>
+</ol>
+<pre>
+img = np.zeros((100, 300, 3), np.uint8)
+img[:, :100] = (0, 0, 255); img[:, 100:200] = (0, 255, 0); img[:, 200:] = (255, 0, 0)
+hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+m = cv2.inRange(hsv, (40, 70, 50), (80, 255, 255))
+print(cv2.countNonZero(m))   # 10000
+</pre>
+<p><b>Sonuç:</b> 10 000 (çalıştırılarak doğrulandı).</p>
+<div class="tip">💡 <b>İpucu:</b> Gerçek fotoğrafa geçmeden önce böyle sentetik bir görüntüyle kodunu test etmek, aralık hatalarını anında gösterir.</div>
+</div>
+
+<div class="ex-box">
+<h4>Örnek 6 (orta) — Ton (H) değerlerinin ortalaması alınabilir mi?</h4>
+<p><b>Soru:</b> Kırmızı bir nesnenin iki pikselinin OpenCV H değerleri 2 ve 178. Ortalama ton nedir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Düz aritmetik ortalama: (2 + 178)/2 = <b>90</b>. OpenCV'de 90 = 180°, yani <b>camgöbeği</b> (cyan): kırmızının tam tersi!</li>
+  <li>Sorun: H bir <b>açıdır</b>; 178 ile 2 arasındaki gerçek mesafe 176 değil, çemberin öbür yönünden 4 birimdir (356° ile 4° arası 8°).</li>
+  <li>Doğrusu: her tonu birim çember üzerinde bir vektör olarak düşünüp vektörleri ortalamak. Dereceye çevirince 2·2 = 4° ve 178·2 = 356°: cos ortalaması = cos 4° ≈ 0,998, sin ortalaması = (sin 4° + sin 356°)/2 = 0 → açı = <b>0°</b> (OpenCV'de H = 0).</li>
+</ol>
+<p><b>Sonuç:</b> Doğru ortalama ton 0 (kırmızı); düz ortalama 90 (camgöbeği) tamamen yanlıştır.</p>
+<div class="tip">⚠️ <b>Sık hata:</b> H kanalına doğrudan bulanıklaştırma veya yeniden boyutlandırma uygulamak da aynı sorunu doğurur: kırmızı bölgelerin sınırında sahte yeşil/camgöbeği pikseller belirir. Bu işlemleri BGR'de yapıp sonra HSV'ye çevir.</div>
+</div>
+
+<h3>⚠️ Sık Yapılan Hatalar ve Yanılgılar</h3>
+<ul>
+  <li><b>"V kanalı, gri görüntüyle aynıdır."</b> Değildir. V = max(R, G, B) iken gri, ağırlıklı ortalamadır. Saf mavi (0, 0, 255) için V = 255 (en parlak) ama gri ≈ 29 (çok koyu).</li>
+  <li><b>"HSV ışıktan tamamen bağımsızdır."</b> Yalnızca parlaklık değişimine karşı kısmen dayanıklıdır. Işığın <i>rengi</i> değişirse (sarı ampul, mavi gölge) H de kayar; aşırı parlak (patlamış, 255'e doymuş) bölgelerde S düşer ve renk kaybolur.</li>
+  <li><b>LAB'da 8-bit ölçeklemeyi unutmak:</b> Yayınlardaki L*a*b* değerlerini (ör. a = −20) doğrudan OpenCV çıktısıyla karşılaştırmak; OpenCV'de bu değer 108 olarak görünür.</li>
+</ul>
+<p><b>🌍 Gerçek dünya:</b> Film ve televizyondaki yeşil perde (chroma key) efekti, belirli bir H aralığındaki pikselleri maskeleyip yerine başka bir arka plan koyar; yeşilin seçilme nedeni insan teninde nadir bulunmasıdır. Tarım ve gıda sanayisinde meyvelerin olgunluğa göre ayrıştırılması, boya ve tekstil sektöründe ΔE ile renk tutarlılığı kontrolü, JPEG ve video sıkıştırmasında YCrCb ile renk kanallarının daha düşük çözünürlükte saklanması renk uzaylarının sahadaki kullanımlarıdır.</p>
+
+<h3>📝 Alıştırmalar</h3>
+<ol>
+  <li>BGR = (255, 255, 255) ve (0, 0, 0) piksellerinin gri değeri ve HSV'si nedir?
+    <details><summary>Cevabı göster</summary>Beyaz: gri 255, HSV (0, 0, 255). Siyah: gri 0, HSV (0, 0, 0). Gri tonlarda S = 0 olduğundan H tanımsızdır; OpenCV 0 yazar.</details></li>
+  <li>Saf mavinin (BGR=(255,0,0)) OpenCV H değeri kaçtır?
+    <details><summary>Cevabı göster</summary>240° / 2 = 120.</details></li>
+  <li>Sarı nesne bulmak için uygun bir inRange aralığı önerin.
+    <details><summary>Cevabı göster</summary>Sarı ≈ 60° → H≈30. Örneğin alt (20, 100, 100), üst (35, 255, 255).</details></li>
+  <li>Bir görüntüyü <code>plt.imshow(img)</code> ile gösterince insanların yüzü mavimsi çıkıyor. Neden ve nasıl düzeltilir?
+    <details><summary>Cevabı göster</summary>OpenCV BGR, matplotlib RGB bekler; R ve B yer değiştirmiş görünür. <code>plt.imshow(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))</code> veya <code>img[:, :, ::-1]</code>.</details></li>
+  <li><code>gri = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)</code> sonrası <code>cv2.cvtColor(gri, cv2.COLOR_BGR2HSV)</code> hata veriyor. Neden?
+    <details><summary>Cevabı göster</summary>Gri görüntü tek kanallıdır; BGR2HSV 3 kanal bekler. Gerekirse önce <code>COLOR_GRAY2BGR</code> ile 3 kanala çevir (renk bilgisi yine geri gelmez).</details></li>
+  <li>Bir fotoğrafın yalnızca kontrastını (renkleri bozmadan) artırmak için hangi renk uzayını kullanırsınız?
+    <details><summary>Cevabı göster</summary>LAB (veya YCrCb): L (Y) kanalına histogram eşitleme/CLAHE uygula, a ve b'yi olduğu gibi bırak, sonra geri çevir.</details></li>
+</ol>
+
+<div class="summary-box">
+<b>📌 Özet</b>
+<ul>
+  <li>OpenCV kanalları <b>BGR</b> sırasında tutar; matplotlib/PIL ile çalışırken RGB'ye çevir.</li>
+  <li>Gri = 0.299R + 0.587G + 0.114B; tek kanallıdır.</li>
+  <li>HSV renk filtrelemede en kullanışlı uzaydır; OpenCV'de <b>H: 0–179</b>, S ve V: 0–255.</li>
+  <li>Kırmızı iki H aralığına bölünür → iki <code>inRange</code> + <code>bitwise_or</code>.</li>
+  <li>LAB algısal renk farkı ve parlaklık işlemleri, YCrCb sıkıştırma ve ten tespiti için uygundur.</li>
+</ul>
+</div>
+
+<div class="lesson-nav">
+  <a href="/blog/imageprocessing/img_upload/index.html">← 3. Görüntü Okuma &amp; Yazma</a>
+  <a href="/blog/imageprocessing/">Ders Ana Sayfası</a>
+  <a href="/blog/imageprocessing/img_crop/index.html">5. Boyutlandırma &amp; Kırpma →</a>
+</div>
+
+      </div></article></div></div>
+    <footer class="fixed-bottom">© Copyright 2025 Evrim Ersin Kangal.</footer>
+  </body>
+</html>

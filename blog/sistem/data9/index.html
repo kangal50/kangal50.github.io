@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>9. Log ve Denetim — Sistem Güvenliği | Evrim Ersin Kangal</title>
+    <meta name="keywords" content="sistem guvenligi, system security, kernel, hardening, malware, selinux, tpm" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/css/mdb.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/academicons@1.9.1/css/academicons.min.css">
+    <link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Roboto+Slab:100,300,400,500,700">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔒</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="canonical" href="https://kangal.github.io/blog/sistem/data9/">
+    <script src="/assets/js/theme.js"></script>
+    <script src="/assets/js/dark_mode.js"></script>
+    <style>
+      .post-content { line-height: 1.65; }
+      .post-content h3 { margin-top: 2.2rem; margin-bottom: 0.6rem; color: #311B92; border-bottom: 2px solid #EDE7F6; padding-bottom: 6px; }
+      .post-content h4 { margin-top: 1.4rem; margin-bottom: 0.4rem; color: #5E35B1; }
+      .post-content p { margin: 0.6rem 0; }
+      .post-content ul, .post-content ol { margin: 0.5rem 0 1rem; padding-left: 1.4rem; }
+      table { width:100%; border-collapse:collapse; margin:14px 0 20px; font-size:0.95rem; }
+      th, td { border:1px solid #E0E6EE; padding:10px 12px; text-align:left; vertical-align:top; }
+      th { background-color:#EDE7F6; color:#311B92; font-weight:700; }
+      tr:nth-child(even) td { background-color:#FAFBFD; }
+      code { background-color:#FFF3E0; color:#BF360C; padding:2px 6px; border-radius:4px; font-family:"Courier New", monospace; font-size:0.92em; }
+      pre { background-color:#F5F7FA; color:#1A0544; overflow-x:auto; font-size:13.5px; line-height:1.55; font-family:"Courier New", monospace; text-align:left; white-space:pre; padding:14px 16px; border-radius:8px; border-left:4px solid #311B92; display:block; margin:12px 0; max-width:100%; }
+      pre code { background:transparent; color:inherit; padding:0; }
+      .viz-card { background:#fff; border:1px solid #E0E6EE; border-radius:12px; padding:18px; margin:22px auto; max-width:860px; box-shadow:0 4px 14px rgba(49,27,146,0.1); }
+      .viz-title { font-size:0.98rem; font-weight:700; color:#311B92; margin:0 0 6px; text-align:center; }
+      .viz-caption { font-size:0.85rem; color:#546E7A; text-align:center; margin-top:10px; font-style:italic; line-height:1.5; }
+      .viz-svg { display:block; width:100%; height:auto; max-width:100%; }
+      .ozet-kutu { background:linear-gradient(135deg,#EDE7F6,#FFF3E0); border-left:5px solid #311B92; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .ozet-kutu b { color:#1A0544; }
+      .compare-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px; margin:14px 0; }
+      .compare-cell { padding:14px 16px; border-radius:10px; font-size:0.92rem; }
+      .compare-cell b { font-size:1.02rem; display:block; margin-bottom:4px; }
+      .quiz-box { background: linear-gradient(135deg,#FFFDE7,#F3E5F5); border:2px solid #6A1B9A; border-radius:12px; padding:18px 20px; margin:20px auto; max-width:880px; }
+      .quiz-box h3.quiz-title { color:#4A148C; margin:0 0 8px; font-size:1.05rem; border:none; padding:0; }
+      .quiz-box .quiz-intro { color:#546E7A; font-size:0.9rem; font-style:italic; margin-bottom:14px; }
+      .quiz-q { background:#fff; border:1px solid #CE93D8; border-radius:8px; padding:12px 14px; margin:10px 0; }
+      .quiz-q .q-text { font-weight:600; color:#4A148C; margin-bottom:8px; font-size:0.96rem; }
+      .quiz-q .q-opts { display:flex; flex-direction:column; gap:6px; }
+      .quiz-q .q-opt { text-align:left; background:#F3E5F5; border:1px solid #CE93D8; border-radius:6px; padding:8px 12px; cursor:pointer; font-size:0.92rem; color:#37474F; transition:all 0.15s; }
+      .quiz-q .q-opt:hover:not(:disabled) { background:#E1BEE7; border-color:#6A1B9A; }
+      .quiz-q .q-opt.correct { background:#C8E6C9; border-color:#2E7D32; color:#1B5E20; font-weight:600; }
+      .quiz-q .q-opt.wrong { background:#FFCDD2; border-color:#C62828; color:#B71C1C; }
+      .quiz-q .q-opt:disabled { cursor:default; }
+      .quiz-q .q-explain { margin-top:8px; font-size:0.88rem; color:#37474F; background:#F5F5F5; padding:8px 10px; border-radius:6px; display:none; border-left:3px solid #6A1B9A; }
+      .quiz-q .q-explain.show { display:block; }
+      .quiz-score { margin-top:14px; font-weight:700; color:#4A148C; text-align:center; padding:10px; background:#fff; border-radius:8px; }
+      .quiz-reset { background:#6A1B9A; color:#fff; border:none; padding:6px 14px; border-radius:6px; font-size:0.88rem; cursor:pointer; margin-top:8px; }
+      .uh-box { background:linear-gradient(135deg,#E8EAF6,#D1C4E9); border-left:5px solid #311B92; padding:14px 18px; margin:20px 0; border-radius:8px; }
+      .uh-box .uh-title { color:#1A0544; font-weight:700; margin-bottom:8px; font-size:1rem; }
+      .antipattern { background:linear-gradient(135deg,#FFEBEE,#FFCDD2); border-left:5px solid #C62828; padding:12px 16px; margin:14px 0; border-radius:6px; font-size:0.93rem; }
+      .antipattern b { color:#B71C1C; }
+      .exercise-box { background:linear-gradient(135deg,#FFF9C4,#FFECB3); border-left:5px solid #F57F17; border-radius:8px; padding:14px 18px; margin:20px auto; max-width:880px; }
+      .exercise-box h3.ex-title { color:#E65100; margin:0 0 10px; font-size:1.05rem; border:none; padding:0; }
+      .exercise-box ol { margin:8px 0 0 0; padding-left:1.4rem; }
+      .exercise-box li { margin:8px 0; font-size:0.94rem; color:#37474F; }
+      .exercise-box details { margin-top:6px; background:#FFFDE7; padding:6px 10px; border-radius:6px; font-size:0.88rem; }
+      .exercise-box details summary { cursor:pointer; color:#E65100; font-weight:600; }
+      .hedef-kutu { background:#E8F5E9; border-left:5px solid #2E7D32; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .hedef-kutu b { color:#1B5E20; }
+      .ornek { background:#fff; border:1px solid #D1C4E9; border-left:5px solid #5E35B1; border-radius:8px; padding:12px 16px; margin:16px 0; }
+      .ornek .ornek-baslik { font-weight:700; color:#311B92; margin-bottom:6px; }
+      .ornek .sonuc { background:#E8F5E9; border-radius:6px; padding:6px 10px; margin:8px 0; }
+      .ornek .ipucu { background:#FFF8E1; border-radius:6px; padding:6px 10px; margin:8px 0; font-size:0.92rem; }
+      .ders-nav { display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; margin:26px 0 10px; padding-top:12px; border-top:2px solid #EDE7F6; font-size:0.95rem; }
+    </style>
+  </head>
+  <body class="fixed-top-nav ">
+    <header>
+      <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top">
+        <div class="container">
+          <a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a>
+          <button class="navbar-toggler collapsed ml-auto" type="button" data-toggle="collapse" data-target="#navbarNav"><span class="icon-bar top-bar"></span><span class="icon-bar middle-bar"></span><span class="icon-bar bottom-bar"></span></button>
+          <div class="collapse navbar-collapse text-right" id="navbarNav">
+            <ul class="navbar-nav ml-auto flex-nowrap">
+              <li class="nav-item "><a class="nav-link" href="/">about</a></li>
+              <li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li>
+              <li class="nav-item "><a class="nav-link" href="/projects/">projects</a></li>
+              <div class="toggle-container"><a id="light-toggle"><i class="fas fa-moon"></i><i class="fas fa-sun"></i></a></div>
+            </ul>
+          </div>
+        </div>
+      </nav>
+    </header>
+    <div class="container mt-5">
+      <div class="post">
+        <header class="post-header">
+          <h2 class="post-title">9. Log ve Denetim — auditd, SIEM, Sigma, MITRE ATT&amp;CK</h2>
+          <p class="post-description"><a href="/blog/sistem/">← Sistem Güvenliği Müfredatı</a></p>
+        </header>
+        <article class="post-content" style="text-align:justify">
+          <div class="container">
+<div class="hedef-kutu"><b>🎯 Bu derste:</b>
+<ul>
+  <li>syslog/rsyslog, journald ve auditd'nin ne kaydettiğini ve farkını açıklayabilmek,</li>
+  <li>auditd kuralları yazıp <code>ausearch</code>/<code>aureport</code> ile olay arayabilmek,</li>
+  <li>Bir SIEM hattını (toplama → ayrıştırma → korelasyon → alarm) ve Sigma kurallarını tanımak,</li>
+  <li>Tespitleri MITRE ATT&amp;CK teknikleriyle eşleyebilmek ve log bütünlüğünü koruyabilmek.</li>
+</ul></div>
+
+<h3>💡 Sezgi — Log, güvenliğin kara kutusudur</h3>
+<p>Önleme kontrolleri (izinler, SELinux, firewall) ne kadar iyi olursa olsun, bir gün aşılırlar. O gün sorulacak sorular hep aynıdır: <i>Ne oldu? Ne zaman? Kim yaptı? Nereye kadar ilerledi?</i> Bu soruların cevabı yalnızca <b>log</b>'larda (olay kayıtlarında) vardır. Uçak kara kutusu gibi, loglar da ancak <b>olaydan önce</b> doğru yapılandırılmışsa işe yarar. Bu derste "ne loglanmalı, nerede saklanmalı, nasıl alarma dönüşmeli" sorularını ele alıyoruz.</p>
+<div class="ornek"><div class="ornek-baslik">Benzetme — Apartman girişi ve kamera kaydı</div>
+<p>Apartman girişindeki ziyaretçi defteri ve kapı kamerası, bir olay olduğunda "kim, ne zaman girdi" sorusunu yanıtlar. Ama kayıt yalnızca binanın içinde durursa, binaya giren biri kaydı silebilir. Bu yüzden kayıt <b>dış bir depoya</b> (ör. SIEM) anında kopyalanır. Uzak kopya sayesinde, saldırgan root yetkisini ele geçirse bile kanıt yok olmaz.</p></div>
+
+<div class="viz-card">
+  <div class="viz-title">📡 Log Kaynaklarından Alarma — SIEM Hattı</div>
+  <svg class="viz-svg" viewBox="0 0 660 250" xmlns="http://www.w3.org/2000/svg">
+    <g font-size="11" text-anchor="middle">
+      <rect x="10" y="30" width="120" height="34" rx="6" fill="#E3F2FD" stroke="#1565C0"/><text x="70" y="52" fill="#0D47A1">journald / syslog</text>
+      <rect x="10" y="74" width="120" height="34" rx="6" fill="#E3F2FD" stroke="#1565C0"/><text x="70" y="96" fill="#0D47A1">auditd (kernel)</text>
+      <rect x="10" y="118" width="120" height="34" rx="6" fill="#E3F2FD" stroke="#1565C0"/><text x="70" y="140" fill="#0D47A1">uygulama (nginx)</text>
+      <rect x="10" y="162" width="120" height="34" rx="6" fill="#E3F2FD" stroke="#1565C0"/><text x="70" y="184" fill="#0D47A1">EDR / Falco</text>
+      <rect x="170" y="85" width="105" height="56" rx="8" fill="#EDE7F6" stroke="#311B92"/><text x="222" y="108" font-weight="700" fill="#311B92">Toplama</text><text x="222" y="124" font-size="9" fill="#311B92">rsyslog TLS, agent</text>
+      <rect x="295" y="85" width="105" height="56" rx="8" fill="#EDE7F6" stroke="#311B92"/><text x="347" y="108" font-weight="700" fill="#311B92">Ayrıştırma</text><text x="347" y="124" font-size="9" fill="#311B92">alanlara böl, normalize</text>
+      <rect x="420" y="85" width="105" height="56" rx="8" fill="#EDE7F6" stroke="#311B92"/><text x="472" y="108" font-weight="700" fill="#311B92">Korelasyon</text><text x="472" y="124" font-size="9" fill="#311B92">Sigma / kurallar</text>
+      <rect x="545" y="85" width="105" height="56" rx="8" fill="#C62828"/><text x="597" y="108" font-weight="700" fill="#fff">Alarm</text><text x="597" y="124" font-size="9" fill="#fff">SOC analisti</text>
+      <rect x="295" y="175" width="230" height="40" rx="8" fill="#FFF3E0" stroke="#E65100"/><text x="410" y="199" fill="#BF360C">Değişmez arşiv (WORM) — adli analiz</text>
+    </g>
+    <g stroke="#311B92" stroke-width="2"><line x1="130" y1="47" x2="170" y2="105"/><line x1="130" y1="91" x2="170" y2="110"/><line x1="130" y1="135" x2="170" y2="118"/><line x1="130" y1="179" x2="170" y2="125"/><line x1="275" y1="113" x2="295" y2="113"/><line x1="400" y1="113" x2="420" y2="113"/><line x1="525" y1="113" x2="545" y2="113"/><line x1="347" y1="141" x2="347" y2="175"/></g>
+  </svg>
+  <div class="viz-caption">Loglar sunucuda kalırsa, sunucuyu ele geçiren saldırgan onları da siler. Bu yüzden loglar mümkün olan en kısa sürede merkezi ve değiştirilemez bir depoya taşınır.</div>
+</div>
+
+<h3>📜 syslog, rsyslog ve journald</h3>
+<p><b>syslog</b>, Unix'te log mesajlarının biçimi ve taşınması için kullanılan klasik standarttır (RFC 5424). Her mesajın bir <b>facility</b>'si (kaynak türü: <code>auth</code>, <code>kern</code>, <code>daemon</code>…) ve <b>severity</b>'si (önem: 0=emerg … 7=debug) vardır. <b>rsyslog</b>, bu mesajları dosyalara yazan ve ağ üzerinden ileten yaygın syslog sunucusudur. <b>journald</b> ise systemd'nin yapılandırılmış (alan-değer biçiminde), ikili formatta tutulan log servisidir.</p>
+
+<p><b>Severity seviyeleri ve PRI değeri:</b> Bir syslog mesajı ağda giderken başında <code>&lt;PRI&gt;</code> biçiminde tek bir sayı taşır: <code>PRI = facility × 8 + severity</code>. Severity 3 bit olduğu için (0–7) facility'yi 8 ile çarpmak, iki bilgiyi tek sayıya sığdırmanın en basit yoludur.</p>
+<table>
+  <tr><th>Severity</th><th>Ad</th><th>Tipik örnek</th></tr>
+  <tr><td>0</td><td>emerg</td><td>Sistem kullanılamaz</td></tr>
+  <tr><td>1</td><td>alert</td><td>Hemen müdahale gerekir</td></tr>
+  <tr><td>2</td><td>crit</td><td>Kritik donanım/yazılım hatası</td></tr>
+  <tr><td>3</td><td>err</td><td>Hata (servis bir isteği tamamlayamadı)</td></tr>
+  <tr><td>4</td><td>warning</td><td>Uyarı</td></tr>
+  <tr><td>5</td><td>notice</td><td>Normal ama dikkat çekici olay</td></tr>
+  <tr><td>6</td><td>info</td><td>Bilgilendirme (ör. başarılı giriş)</td></tr>
+  <tr><td>7</td><td>debug</td><td>Hata ayıklama ayrıntısı</td></tr>
+</table>
+<p><b>Mini örnek:</b> Ağdan <code>&lt;38&gt;</code> ile başlayan bir mesaj geldi. 38 = 4 × 8 + 6 → facility 4 (<code>auth</code>), severity 6 (<code>info</code>). <code>&lt;85&gt;</code> ise 10 × 8 + 5 → facility 10 (<code>authpriv</code>), severity 5 (<code>notice</code>). Kuralların "warning ve üstü" diye filtrelenirken sayının <i>küçüldüğüne</i> dikkat et: daha önemli olan mesajın severity numarası daha düşüktür.</p>
+<pre><code># Debian/Ubuntu: kimlik doğrulama olayları
+sudo tail -f /var/log/auth.log          # RHEL: /var/log/secure
+# journald ile sorgulama
+journalctl -u ssh --since "1 hour ago"  # bir servisin son 1 saati
+journalctl _UID=0 -p warning            # root kaynaklı, warning ve üstü
+journalctl -o json-pretty -n 1          # yapılandırılmış alanları gör
+# journald kalıcı olsun (varsayılan bazen RAM'de, yeniden başlatmada kaybolur)
+sudo mkdir -p /var/log/journal &amp;&amp; sudo systemctl restart systemd-journald
+
+# rsyslog: logları merkezi sunucuya TLS ile ilet (/etc/rsyslog.d/90-remote.conf)
+*.* action(type="omfwd" target="log.ornek.local" port="6514" protocol="tcp"
+           StreamDriver="gtls" StreamDriverMode="1" StreamDriverAuthMode="x509/name")</code></pre>
+
+<div class="ornek"><div class="ornek-baslik">Örnek — Dünün ciddi hatalarını tek komutla çek</div>
+<p><b>Soru:</b> Dün 00:00 ile bugün 00:00 arasında yalnızca <b>err</b> ve daha önemli seviyedeki journal kayıtlarını görmek istiyorsun. Hangi komut?</p>
+<pre><code>journalctl --since "yesterday" --until "today" -p err
+# Çıktı yalnızca severity 0 (emerg) ile 3 (err) arasındaki kayıtları listeler</code></pre>
+<p><b>Çözüm:</b> <code>-p err</code>, "err ve daha önemli" anlamına gelir; <code>-p 3</code> ile aynı sonucu verir. Severity numarası küçüldükçe önem arttığı için bu filtre 0 ile 3 arasını seçer.</p>
+<div class="sonuc"><b>Sonuç:</b> Olay öncesindeki hataların dökümü tek komutla çıkar; ham logu satır satır okumak gerekmez.</div></div>
+
+<h3>🔍 auditd — Kernel Seviyesinde Denetim</h3>
+<p><b>Linux Audit</b> altyapısı, kernel içindeki kancalar sayesinde sistem çağrılarını ve dosya erişimlerini kaydeder; kullanıcı alanındaki <b>auditd</b> servisi bu kayıtları <code>/var/log/audit/audit.log</code> dosyasına yazar. Uygulama logundan farkı: uygulama ne isterse onu yazar, auditd ise uygulamadan bağımsız olarak <i>kernel'in gördüğünü</i> yazar. Her kayıt, kullanıcı oturum açtığında atanan ve <code>sudo</code>/<code>su</code> sonrasında bile değişmeyen <b>auid</b>'yi (audit user id — "aslında kim giriş yaptı") taşır.</p>
+<table>
+  <tr><th>Kural türü</th><th>Biçim</th><th>Anlamı</th></tr>
+  <tr><td>Dosya izleme (watch)</td><td><code>-w /etc/shadow -p wa -k shadow</code></td><td>Dosyaya yazma (w) veya öznitelik değişikliği (a) olursa <code>shadow</code> anahtarıyla kaydet</td></tr>
+  <tr><td>Syscall kuralı</td><td><code>-a always,exit -F arch=b64 -S execve -F euid=0 -F auid&gt;=1000 -F auid!=unset -k root_cmd</code></td><td>Gerçek bir kullanıcının root yetkisiyle çalıştırdığı her programı kaydet</td></tr>
+  <tr><td>Değişmez yapılandırma</td><td><code>-e 2</code></td><td>Kurallar kilitlenir; değiştirmek için yeniden başlatma gerekir</td></tr>
+</table>
+<pre><code># /etc/audit/rules.d/50-guvenlik.rules
+-w /etc/passwd   -p wa -k kimlik
+-w /etc/shadow   -p wa -k kimlik
+-w /etc/sudoers  -p wa -k sudoers
+-w /etc/sudoers.d/ -p wa -k sudoers
+-w /etc/ssh/sshd_config -p wa -k sshd
+-w /etc/ld.so.preload -p wa -k preload
+-a always,exit -F arch=b64 -S init_module,finit_module,delete_module -k modul
+-a always,exit -F arch=b64 -S execve -F euid=0 -F auid&gt;=1000 -F auid!=unset -k root_cmd
+-e 2
+
+# Kuralları yükle ve kontrol et
+sudo augenrules --load &amp;&amp; sudo auditctl -l
+# Arama ve raporlama
+sudo ausearch -k kimlik -ts today -i      # -i: UID'leri isimlere çevir
+sudo aureport --login --failed --summary  # başarısız girişlerin özeti
+sudo aureport -x --summary                # en çok çalıştırılan programlar</code></pre>
+<div class="viz-card">
+  <div class="viz-title">🔍 auditd Denetim Akışı</div>
+  <svg class="viz-svg" viewBox="0 0 660 260" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arrAu" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#311B92"/></marker>
+    </defs>
+    <g stroke="#311B92" stroke-width="2" fill="none">
+      <path d="M 140 120 L 168 120" marker-end="url(#arrAu)"/>
+      <path d="M 320 120 L 348 120" marker-end="url(#arrAu)"/>
+      <path d="M 500 120 L 528 120" marker-end="url(#arrAu)"/>
+      <path d="M 425 170 L 425 192" marker-end="url(#arrAu)"/>
+    </g>
+    <rect x="10" y="70" width="130" height="100" rx="8" fill="#E3F2FD" stroke="#0D47A1" stroke-width="2"/>
+    <text x="75" y="96" font-size="12" font-weight="800" fill="#0D47A1" text-anchor="middle">1 · Süreç</text>
+    <text x="75" y="120" font-size="11" fill="#1565C0" text-anchor="middle">execve, openat,</text>
+    <text x="75" y="138" font-size="11" fill="#1565C0" text-anchor="middle">init_module</text>
+    <text x="75" y="156" font-size="11" fill="#1565C0" text-anchor="middle">syscall çağrısı</text>
+
+    <rect x="170" y="36" width="150" height="24" rx="6" fill="#FFF3E0" stroke="#E65100" stroke-width="1.5"/>
+    <text x="245" y="53" font-size="11" font-weight="700" fill="#BF360C" text-anchor="middle">etiket: -k modul</text>
+    <path d="M 245 61 L 245 68" stroke="#E65100" stroke-width="1.5" fill="none"/>
+    <rect x="170" y="70" width="150" height="100" rx="8" fill="#EDE7F6" stroke="#311B92" stroke-width="3"/>
+    <text x="245" y="96" font-size="12" font-weight="800" fill="#311B92" text-anchor="middle">2 · Audit kancası</text>
+    <text x="245" y="120" font-size="11" fill="#4A148C" text-anchor="middle">kernel içinde</text>
+    <text x="245" y="138" font-size="11" fill="#4A148C" text-anchor="middle">-w / -a kurallarıyla</text>
+    <text x="245" y="156" font-size="11" fill="#4A148C" text-anchor="middle">eşleşme kontrolü</text>
+
+    <rect x="350" y="70" width="150" height="100" rx="8" fill="#FFF3E0" stroke="#E65100" stroke-width="2"/>
+    <text x="425" y="96" font-size="12" font-weight="800" fill="#BF360C" text-anchor="middle">3 · auditd</text>
+    <text x="425" y="120" font-size="11" fill="#E65100" text-anchor="middle">kullanıcı alanı</text>
+    <text x="425" y="138" font-size="11" fill="#E65100" text-anchor="middle">kaydı şuraya yazar:</text>
+    <text x="425" y="156" font-size="10" fill="#BF360C" text-anchor="middle">/var/log/audit/audit.log</text>
+
+    <rect x="530" y="70" width="120" height="100" rx="8" fill="#E8F5E9" stroke="#2E7D32" stroke-width="2"/>
+    <text x="590" y="96" font-size="12" font-weight="800" fill="#1B5E20" text-anchor="middle">4 · Sorgu</text>
+    <text x="590" y="120" font-size="11" fill="#1B5E20" text-anchor="middle">ausearch,</text>
+    <text x="590" y="138" font-size="11" fill="#1B5E20" text-anchor="middle">aureport</text>
+    <text x="590" y="156" font-size="10" fill="#1B5E20" text-anchor="middle">-k, auid, uid ile</text>
+
+    <rect x="290" y="194" width="270" height="52" rx="8" fill="#FFFDE7" stroke="#F57F17" stroke-width="2"/>
+    <text x="425" y="216" font-size="12" font-weight="700" fill="#E65100" text-anchor="middle">Örnek kayıt: auid=1000 uid=0</text>
+    <text x="425" y="234" font-size="11" fill="#37474F" text-anchor="middle">sudo ile root olunmuş; auid değişmez</text>
+  </svg>
+  <div class="viz-caption">Kernel kuralla eşleşen çağrıyı kaydeder, auditd dosyaya yazar, analist anahtar ve kimlik alanlarına göre sorgular.</div>
+</div>
+
+<h3>🧠 SIEM ve Sigma Kuralları</h3>
+<p><b>SIEM</b> (Security Information and Event Management), birçok kaynaktan gelen logları tek yerde toplayan, normalleştiren, ilişkilendiren (korelasyon) ve alarm üreten sistemdir (ör. Wazuh, Elastic Security, Splunk). <b>Korelasyon</b>, tek başına masum görünen olayları birleştirerek anlamlı bir örüntü bulmaktır: "5 başarısız giriş" sıradan; "5 başarısız giriş + ardından aynı IP'den başarılı giriş + yeni sudo kullanıcı" ise ciddi bir olaydır.</p>
+<p><b>Sigma</b>, SIEM'den bağımsız, YAML biçiminde yazılan genel bir tespit kuralı formatıdır; bir derleyici (ör. <code>sigma-cli</code>) kuralı Splunk, Elastic, Wazuh gibi hedef sorgu diline çevirir. Böylece tespit bilgisi ürünler arasında paylaşılabilir.</p>
+<pre><code>title: Kullanicinin sudoers dosyasini degistirmesi
+id: 3f0c2a1e-7b4d-4c2a-9b1e-2d6f0a9c1b11
+status: experimental
+description: sudoers veya sudoers.d altindaki dosyalara yazma (auditd)
+logsource:
+  product: linux
+  service: auditd
+detection:
+  selection:
+    type: PATH
+    name|startswith:
+      - /etc/sudoers
+  condition: selection
+tags:
+  - attack.privilege_escalation
+  - attack.t1548.003
+falsepositives:
+  - Yapilandirma yonetimi araclari (Ansible) ile planli degisiklikler
+level: high</code></pre>
+
+<h3>🗺️ MITRE ATT&amp;CK</h3>
+<p><b>MITRE ATT&amp;CK</b>, gerçek saldırılarda gözlenen saldırgan davranışlarını <b>taktik</b> (amaç: "Kalıcılık", "Yetki Yükseltme") ve <b>teknik</b> (yöntem: "T1053.003 Cron") olarak düzenleyen açık bir bilgi tabanıdır. Savunmacı için kullanımı: her tespit kuralını bir tekniğe eşlemek ve hangi tekniklerin <i>hiç</i> görülmediğini (tespit boşluğu) bulmaktır.</p>
+<table>
+  <tr><th>Taktik</th><th>Teknik (örnek)</th><th>Linux'ta tespit kaynağı</th></tr>
+  <tr><td>Initial Access</td><td>T1078 Valid Accounts</td><td>auth.log: olağandışı IP/saatten başarılı giriş</td></tr>
+  <tr><td>Execution</td><td>T1059.004 Unix Shell</td><td>auditd execve; web kullanıcısının kabuk açması</td></tr>
+  <tr><td>Persistence</td><td>T1053.003 Cron</td><td>auditd <code>-w /etc/cron.d -p wa</code></td></tr>
+  <tr><td>Persistence</td><td>T1098.004 SSH Authorized Keys</td><td>auditd <code>-w /root/.ssh -p wa</code></td></tr>
+  <tr><td>Privilege Escalation</td><td>T1548.003 Sudo and Sudo Caching</td><td>sudoers değişikliği, sudo logları</td></tr>
+  <tr><td>Defense Evasion</td><td>T1070.002 Clear Linux or Mac System Logs</td><td>log dosyasının kesilmesi, log akışında boşluk</td></tr>
+  <tr><td>Credential Access</td><td>T1110 Brute Force</td><td>Kısa sürede çok sayıda başarısız giriş</td></tr>
+</table>
+
+<h3>🔐 Log Bütünlüğü ve Saklama</h3>
+<ul>
+  <li><b>Uzak iletim:</b> loglar oluştuğu anda başka bir sunucuya gitmeli (rsyslog/agent, TLS ile). Yerel log silinse bile kopya kalır.</li>
+  <li><b>Değişmezlik:</b> arşivde WORM (Write Once Read Many) depolama veya nesne kilidi (object lock) kullanılır.</li>
+  <li><b>Zincirleme hash / imza:</b> journald, <code>journalctl --setup-keys</code> ile <b>Forward Secure Sealing</b> (FSS) sunar: log dosyaları periyodik olarak mühürlenir, <code>journalctl --verify</code> değişikliği yakalar.</li>
+  <li><b>Zaman senkronu:</b> tüm sunucularda NTP/chrony; farklı saatli loglarla olay sıralaması yapılamaz.</li>
+  <li><b>Saklama süresi:</b> yasal ve kurumsal gereksinimlere göre (ör. 5651 sayılı Kanun, KVKK, PCI DSS en az 1 yıl, son 3 ayı hemen erişilebilir).</li>
+  <li><b>Gizlilik:</b> loglara parola, kart numarası, kişisel veri yazılmamalı (maskeleme).</li>
+</ul>
+
+<div class="antipattern"><b>❌ Anti-Pattern: "Her şeyi logla, sonra bakarız."</b> Filtresiz <code>-a always,exit -S all</code> gibi kurallar diski ve CPU'yu boğar, SIEM'i gürültüyle doldurur ve gerçek alarmları gömer (alarm yorgunluğu). Doğrusu: tehdit modelinden (1. ders) ve ATT&amp;CK tekniklerinden yola çıkan hedefli kurallar.</div>
+<div class="ornek"><div class="ornek-baslik">Örnek — Journal bütünlüğünü doğrula</div>
+<p><b>Soru:</b> Forward Secure Sealing etkin bir sunucuda, log dosyalarının değiştirilip değiştirilmediğini nasıl kontrol edersin?</p>
+<pre><code>sudo journalctl --verify
+# Tipik çıktı (dosya adları makineye göre değişir):
+# PASS: /var/log/journal/.../system.journal
+# FAIL: /var/log/journal/.../user-1000.journal</code></pre>
+<p><b>Çözüm:</b> Her journal dosyası için ayrı satır basılır. <code>PASS</code>, dosyanın mühür zincirinin tutarlı olduğunu; <code>FAIL</code>, bir değişiklik ya da bozulma olduğunu gösterir. FAIL satırı görülürse dosyanın kopyası alınır, sonra olay olarak incelenir.</p>
+<div class="sonuc"><b>Sonuç:</b> Doğrulama, logun sonradan değiştirildiğini tespit etmenin hızlı bir yoludur; ama yalnızca mühürleme etkinse anlamlıdır.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek — Parolanın loga sızmasını maskele</div>
+<p><b>Soru:</b> Bir uygulama giriş isteğini ham hâliyle logluyor. Aşağıdaki satırı, sır içermeyecek biçimde nasıl düzeltirsin?</p>
+<pre><code># Önce (sakıncalı):
+Dec 08 10:14:22 app1 login[812]: user=ali password=S3cr3t!x ip=198.51.100.20
+# Sonra (maskelenmiş):
+Dec 08 10:14:22 app1 login[812]: user=ali password=**** ip=198.51.100.20</code></pre>
+<p><b>Çözüm:</b> Parola alanı, uygulama tarafında loglanmadan önce maskelenir (ör. yalnızca alanın var olduğu yazılır, değer atılır). Log toplayıcıda (rsyslog veya agent) ek bir maskeleme kuralı da tanımlanabilir; ama asıl düzeltme kaynağa yapılmalıdır, çünkü sır bir kez loglanınca her kopyada yaşar.</p>
+<div class="sonuc"><b>Sonuç:</b> Sır log dosyasına hiç yazılmamalıdır; maskeleme ikinci savunma hattıdır.</div></div>
+
+<p><b>Sahada — alarm kalitesi neden kritik?</b> Bir SOC (Security Operations Center, güvenlik operasyon merkezi) analistinin günde inceleyebileceği alarm sayısı sınırlıdır. Bir kuralın günde 500 kez tetiklendiğini, bunlardan yalnızca 2'sinin gerçek saldırı olduğunu düşün: kuralın <b>kesinliği</b> (precision) 2 / 500 = %0,4'tür. Analist kısa sürede bu kuralı "hep yanlış alarm veren kural" olarak görmeye başlar ve gerçek olay da gözden kaçar. Bu yüzden iyi tespit mühendisliği, kuralı eşik, istisna listesi (ör. Ansible sunucusunun IP'si) ve bağlamla (ör. başarısız denemelerden <i>sonra</i> başarılı giriş, Örnek 3) daraltmak demektir. Hedef, alarm başına harcanan dakikanın gerçekten değer üretmesidir.</p>
+
+<h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
+<ul>
+  <li><b>Saat senkronizasyonunu ihmal etmek:</b> Sunucuların saatleri NTP (ör. chrony) ile eşitlenmemişse farklı makinelerden gelen olaylar yanlış sırada görünür ve olay zinciri kurulamaz. Logları mümkünse UTC ile tutmak da saat dilimi karışıklığını önler.</li>
+  <li><b>Logları yalnızca yerelde tutmak:</b> Sunucuyu ele geçiren root yetkili saldırgan yerel logları silebilir veya değiştirebilir; merkezi ve tercihen değiştirilemez (append-only) bir depoya anında iletmek gerekir.</li>
+  <li><b>Loglara sır yazmak:</b> Parola, oturum çerezi veya API anahtarı içeren istek gövdelerini loglamak, log sunucusunu yeni bir saldırı hedefine dönüştürür.</li>
+  <li><b>"Log var = izleniyor" sanmak:</b> Kimsenin bakmadığı, alarm üretmeyen log yalnızca olaydan sonra adli inceleme (forensics) için işe yarar; tespit için kural ve süreç gerekir.</li>
+  <li><b><code>-w</code> kuralını okuma denetimi sanmak:</b> <code>-p wa</code> yalnızca yazma ve öznitelik değişikliğini izler; dosyanın <i>okunmasını</i> görmek için <code>r</code> izni de eklenmelidir (ör. <code>/etc/shadow</code> için <code>-p rwa</code>).</li>
+</ul>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 1 (Kolay) — Doğru log kaynağını seç</div>
+<p><b>Soru:</b> Aşağıdaki soruların cevabını hangi kaynakta ararsın? (a) Dün gece kim SSH ile giriş yaptı? (b) <code>/etc/shadow</code> dosyasını hangi kullanıcı, hangi programla değiştirdi? (c) nginx'e hangi URL'ler 500 hatası döndürdü?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>(a) sshd kimlik doğrulama olayları → <code>/var/log/auth.log</code> veya <code>journalctl -u ssh</code>; ayrıca <code>last</code> komutu (wtmp).</li>
+  <li>(b) Dosya erişimini kernel seviyesinde görmek gerekir → <b>auditd</b> (<code>-w /etc/shadow -p wa</code> kuralı önceden olmalı), <code>ausearch -k kimlik -i</code>. Kayıttaki <code>auid</code>, sudo kullanılmış olsa bile asıl kullanıcıyı, <code>exe</code> alanı programı gösterir.</li>
+  <li>(c) Uygulama logu → <code>/var/log/nginx/access.log</code> (durum kodu alanı).</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> (a) auth.log/journald, (b) auditd, (c) nginx access log.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> auditd kuralının olaydan <i>sonra</i> eklenmesi. Denetim geriye dönük çalışmaz; kritik dosya kuralları kurulumda tanımlanmalıdır.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 2 (Orta) — auditd kuralı yaz ve yorumla</div>
+<p><b>Soru:</b> "Gerçek bir kullanıcı (UID ≥ 1000) tarafından başlatılan oturumlarda, kernel modülü yükleme veya kaldırma girişimlerini kaydet" kuralını yaz. <code>auid!=unset</code> neden gerekli?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>İlgili syscall'lar: <code>init_module</code>, <code>finit_module</code> (yükleme), <code>delete_module</code> (kaldırma).</li>
+  <li>64-bit sistemde mimari filtresi: <code>-F arch=b64</code> (32-bit çağrılar için ayrıca <code>b32</code> kuralı eklenir; aksi halde 32-bit ABI üzerinden atlatılabilir).</li>
+  <li>Kural: <code>-a always,exit -F arch=b64 -S init_module,finit_module,delete_module -F auid&gt;=1000 -F auid!=unset -k modul</code></li>
+  <li><code>auid</code>, oturum açılmamış sistem servisleri için "unset" (4294967295, yani 2³²−1) değerini taşır; bu değer 1000'den büyük olduğu için filtre olmadan servis süreçleri de "kullanıcı" gibi eşleşirdi.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> Kural yalnızca insan kullanıcı oturumlarından gelen modül işlemlerini, <code>modul</code> anahtarıyla kaydeder.</div>
+<div class="ipucu"><b>💡 İpucu:</b> <code>python3 -c "print(2**32-1)"</code> → 4294967295. auid'nin bu "işaretsiz −1" değeri, loglarda sıkça görülür ve "oturum yok" anlamına gelir.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 3 (Orta) — Brute-force tespiti (Python ile)</div>
+<p><b>Soru:</b> Aşağıdaki <code>auth.log</code> parçasında, 60 saniye içinde aynı IP'den ≥ 5 başarısız giriş olursa alarm üret; ayrıca çok sayıda hatadan sonra aynı IP'den <i>başarılı</i> giriş olursa "kritik" alarm ver.</p>
+<pre><code>Nov 27 10:00:01 web1 sshd[1201]: Failed password for invalid user admin from 203.0.113.7 port 51022 ssh2
+Nov 27 10:00:03 web1 sshd[1201]: Failed password for invalid user admin from 203.0.113.7 port 51024 ssh2
+Nov 27 10:00:04 web1 sshd[1203]: Failed password for root from 203.0.113.7 port 51030 ssh2
+Nov 27 10:00:06 web1 sshd[1203]: Failed password for root from 203.0.113.7 port 51032 ssh2
+Nov 27 10:00:09 web1 sshd[1207]: Failed password for invalid user test from 203.0.113.7 port 51040 ssh2
+Nov 27 10:00:30 web1 sshd[1210]: Failed password for ali from 198.51.100.20 port 40100 ssh2
+Nov 27 10:00:41 web1 sshd[1210]: Accepted password for ali from 198.51.100.20 port 40100 ssh2
+Nov 27 10:01:02 web1 sshd[1215]: Failed password for root from 203.0.113.7 port 51060 ssh2
+Nov 27 10:01:05 web1 sshd[1216]: Accepted password for deploy from 203.0.113.7 port 51066 ssh2</code></pre>
+<p><b>Çözüm:</b> Her satırı düzenli ifadeyle (regex) ayrıştır, IP başına başarısız giriş zamanlarını tut, kayan pencerede say:</p>
+<pre><code>import re, sys, collections
+from datetime import datetime
+pat = re.compile(r'^(\w+ +\d+ [\d:]+) \S+ sshd\[\d+\]: (Failed|Accepted) password for '
+                 r'(?:invalid user )?(\S+) from (\S+)')
+fails = collections.defaultdict(list); alarm = set(); ESIK, PENCERE = 5, 60
+for line in open(sys.argv[1]):
+    m = pat.match(line)
+    if not m: continue
+    t = datetime.strptime("2026 " + m.group(1), "%Y %b %d %H:%M:%S")
+    durum, user, ip = m.groups()[1:]
+    if durum == "Failed":
+        fails[ip].append(t)
+        son = [x for x in fails[ip] if (t - x).total_seconds() &lt;= PENCERE]
+        if len(son) &gt;= ESIK and ip not in alarm:
+            alarm.add(ip); print(f"ALARM brute-force: {ip} {ESIK} hata/{PENCERE}s ({t.time()})")
+    elif len(fails[ip]) &gt;= ESIK:
+        print(f"KRITIK: {ip} cok sayida hatadan sonra '{user}' ile GIRIS YAPTI ({t.time()})")
+for ip, v in fails.items(): print(ip, "toplam hata:", len(v))</code></pre>
+<pre><code>$ python3 brute.py auth.log
+ALARM brute-force: 203.0.113.7 5 hata/60s (10:00:09)
+KRITIK: 203.0.113.7 cok sayida hatadan sonra 'deploy' ile GIRIS YAPTI (10:01:05)
+203.0.113.7 toplam hata: 6
+198.51.100.20 toplam hata: 1</code></pre>
+<div class="sonuc"><b>Sonuç:</b> 203.0.113.7 için 10:00:09'da brute-force alarmı, 10:01:05'te <code>deploy</code> hesabıyla başarılı giriş için kritik alarm. 198.51.100.20'nin tek hatası (kullanıcı parolayı bir kez yanlış yazmış) alarm üretmez.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Yalnızca başarısız girişlere bakmak. Asıl tehlikeli olay, hataların ardından gelen <b>başarılı</b> giriştir (ATT&amp;CK T1110 → T1078). Bu kritik alarmda <code>deploy</code> parolası değiştirilmeli, oturum incelenmeli, SSH'ta parola girişi kapatılmalıdır.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 4 (Orta) — Log depolama kapasitesi</div>
+<p><b>Soru:</b> 50 sunucunun her biri dakikada ortalama 2000 olay üretiyor, olay başına ortalama 250 bayt. (a) Günlük ham log hacmi? (b) 90 gün sıcak (hot) saklama için ham kapasite? (c) Arşivde 10:1 sıkıştırma ile 90 günlük hacim?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Günlük olay: 50 × 2000 × 1440 dk = 144.000.000 olay.</li>
+  <li>(a) 144 × 10⁶ × 250 B = 3,6 × 10¹⁰ B = <b>36 GB/gün</b>.</li>
+  <li>(b) 36 GB × 90 = <b>3,24 TB</b>.</li>
+  <li>(c) 3,24 TB / 10 = <b>324 GB</b>.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> 36 GB/gün; 90 gün ham 3,24 TB; sıkıştırılmış ≈ 324 GB.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Günü 24 × 60 = 1440 dakika yerine 24 saatle çarpıp dakikayı unutmak. Ayrıca SIEM'de indeksleme ek yük getirir (çoğu zaman ham boyutun 1–1,5 katı); kapasite planında pay bırak.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 5 (Zor) — Olay zincirini ATT&amp;CK'e eşle</div>
+<p><b>Soru:</b> Bir sunucuda sırasıyla şu loglar görülüyor: (1) 300 başarısız SSH girişi, ardından <code>deploy</code> ile başarılı giriş; (2) <code>deploy</code> kullanıcısı <code>/home/deploy/.ssh/authorized_keys</code> dosyasına yeni anahtar ekliyor; (3) <code>crontab -e</code> ile her 5 dakikada bir çalışan iş ekleniyor; (4) <code>/var/log/auth.log</code> dosyasının boyutu aniden 0 oluyor. Her adımı taktik/teknikle eşle ve hangi kuralın neyi yakalayacağını yaz.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>(1) Credential Access — <b>T1110 Brute Force</b>; ardından Initial Access — <b>T1078 Valid Accounts</b>. Tespit: Örnek 3'teki korelasyon kuralı.</li>
+  <li>(2) Persistence — <b>T1098.004 SSH Authorized Keys</b>. Tespit: <code>-w /home -p wa</code> çok gürültülü olur; bunun yerine <code>authorized_keys</code> yollarını hedefleyen kural veya dosya bütünlük izleme (AIDE).</li>
+  <li>(3) Persistence — <b>T1053.003 Cron</b>. Tespit: <code>-w /var/spool/cron -p wa -k cron</code> ve <code>-w /etc/cron.d -p wa -k cron</code>.</li>
+  <li>(4) Defense Evasion — <b>T1070.002 Clear Linux System Logs</b>. Tespit: yerel log silinse de uzak SIEM'de kopya vardır; ayrıca "sunucudan log akışı kesildi" alarmı (heartbeat) ve auditd <code>-w /var/log -p wa</code> kayıtları.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> T1110 → T1078 → T1098.004 → T1053.003 → T1070.002. Zincirin her halkası için bir kural, tek bir alarmın kaçırılmasını tolere edilebilir kılar.</div>
+<div class="ipucu"><b>💡 İpucu:</b> ATT&amp;CK Navigator'da kurallarını kapsadıkları tekniklere göre renklendir; boş kalan hücreler bir sonraki tespit çalışmanın yol haritasıdır.</div></div>
+<script type="application/json" class="quiz-data">{"title":"Log ve Denetim — Kendini Sına","intro":"journald, rsyslog, auditd, auid ve PRI kavramlarını bu beş soruyla kontrol et.","questions":[{"q":"journald ile rsyslog arasındaki temel fark hangisidir?","opts":["rsyslog yapılandırılmış ikili kayıt tutar; journald yalnızca metin yazar","journald yapılandırılmış ve ikili formatta tutar; rsyslog klasik metin tabanlı syslog'dur","İkisi de yalnızca kernel mesajlarını tutar","journald yalnızca ağ üzerinden çalışır"],"a":1,"explain":"Çoğu sistemde ikisi birlikte kullanılır: journald yerelde toplar, rsyslog metin dosyasına ya da uzak sunucuya iletir."},{"q":"auid alanı neyi gösterir?","opts":["Sürecin o anki uid değerini (sudo sonrası 0 olabilir)","Dosyanın sahibinin kimliğini","Her zaman 0 olan root kimliğini","Oturumu açan asıl kullanıcının kimliğini; sudo ile değişmez"],"a":3,"explain":"uid, sudo ile değişir; auid değişmez. Adli analizde 'kim yaptı' sorusunun cevabı auid'dir."},{"q":"-w /etc/shadow -p wa -k shadow kuralında 'a' harfi neyi izler?","opts":["Dosyanın öznitelik değişikliğini","Dosyanın okunmasını","Dosyanın çalıştırılmasını","Dosyanın silinmesini"],"a":0,"explain":"-p izinleri: r okuma, w yazma, x çalıştırma, a öznitelik değişikliği. Yalnızca wa seçildiğinde okuma denemeleri kaydedilmez."},{"q":"Audit kurallarında -e 2 satırı ne sağlar?","opts":["Kuralları çalışma anında gevşetir","Log dosyasını şifreler","Kuralları kilitler; değişiklik için yeniden başlatma gerekir","Log seviyesini debug yapar"],"a":2,"explain":"Root ele geçirilse bile kuralların çalışma anında değiştirilmesini zorlaştırır. Bedeli, meşru bir değişiklikte yeniden başlatmadır."},{"q":"PRI değeri 38 olan bir syslog mesajında facility ve severity nedir?","opts":["facility 6, severity 4","facility 3, severity 8","facility 38, severity 0","facility 4 (auth), severity 6 (info)"],"a":3,"explain":"PRI = facility x 8 + severity. 38 = 4 x 8 + 6."}]}</script>
+
+<div class="exercise-box"><h3 class="ex-title">📝 Ders Sonu Alıştırmaları</h3><ol>
+<li>journald ile rsyslog arasındaki iki farkı yaz.<details><summary>Cevabı göster</summary>journald yapılandırılmış (alan-değer), ikili formatta ve systemd ile bütünleşik çalışır; rsyslog düz metin dosyalarına yazar ve ağ iletimi (TCP/TLS, filtreler) konusunda daha esnektir. Çoğu sistemde journald → rsyslog → uzak sunucu birlikte kullanılır.</details></li>
+<li><code>-w /etc/sudoers -p wa -k sudoers</code> kuralındaki her parçayı açıkla.<details><summary>Cevabı göster</summary><code>-w</code>: izlenecek yol; <code>-p wa</code>: yazma ve öznitelik değişikliği izinleri; <code>-k sudoers</code>: aramada kullanılacak anahtar (ausearch -k sudoers).</details></li>
+<li>auid ile uid arasındaki fark nedir? Neden adli analizde önemlidir?<details><summary>Cevabı göster</summary>uid sürecin o anki kimliğidir (sudo sonrası 0 olur); auid oturum açan asıl kullanıcıdır ve sudo/su ile değişmez. "Root bunu yaptı" yerine "ayse sudo ile yaptı" diyebilmeyi sağlar.</details></li>
+<li><code>-e 2</code> satırının faydası ve dezavantajı nedir?<details><summary>Cevabı göster</summary>Faydası: root yetkisi ele geçirilse bile audit kuralları çalışma anında kapatılamaz/değiştirilemez. Dezavantaj: meşru kural değişikliği için yeniden başlatma gerekir.</details></li>
+<li>Bir Sigma kuralının SIEM'e özel sorgudan avantajı nedir?<details><summary>Cevabı göster</summary>Ürün bağımsızdır; bir kez yazılır, farklı SIEM'lerin sorgu diline derlenir ve topluluk ile paylaşılabilir.</details></li>
+<li>30 sunucu × dakikada 1000 olay × 200 bayt için günlük hacmi hesapla.<details><summary>Cevabı göster</summary>30 × 1000 × 1440 × 200 = 8,64 × 10⁹ B ≈ 8,64 GB/gün.</details></li>
+<li>Logların uzak sunucuya iletilmesi hangi ATT&amp;CK tekniğine karşı doğrudan koruma sağlar?<details><summary>Cevabı göster</summary>T1070 Indicator Removal (özellikle T1070.002 log temizleme): yerel log silinse de merkezi kopya kalır.</details></li>
+<li>Alarm yorgunluğunu azaltmak için üç yöntem öner.<details><summary>Cevabı göster</summary>Tehdit modeline dayalı hedefli kurallar; bilinen meşru süreçler için istisna listeleri; korelasyon (tek olay yerine örüntü); önem derecesi ve eşik ayarı; düzenli kural gözden geçirme.</details></li>
+</ol></div>
+
+<div class="ozet-kutu"><b>📌 Özet:</b> syslog/rsyslog ve journald sistem ve uygulama olaylarını, auditd ise kernel'in gördüğü syscall ve dosya erişimlerini (auid ile asıl kullanıcıyı) kaydeder. auditd kuralları <code>-w</code> (dosya) ve <code>-a always,exit -S</code> (syscall) biçimindedir; <code>ausearch</code>/<code>aureport</code> ile sorgulanır. SIEM logları toplar, normalleştirir, korelasyonla alarma dönüştürür; Sigma ürün bağımsız kural formatıdır. Tespitler MITRE ATT&amp;CK tekniklerine eşlenerek boşluklar görülür. Loglar uzakta, değişmez, zaman senkronlu ve kişisel veriden arındırılmış saklanmalıdır.</div>
+
+<div class="ders-nav"><a href="/blog/sistem/data8/">← 8. Secure Boot ve TPM</a><a href="/blog/sistem/">📚 Ders ana sayfası</a><a href="/blog/sistem/data10/">10. Sandboxing ve Konteynerler →</a></div>
+          </div>
+        </article>
+      </div>
+    </div>
+    <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.2/dist/umd/popper.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/js/mdb.min.js"></script>
+  <script>
+  (function(){
+    var raw=document.querySelectorAll('script[type="application/json"].quiz-data');
+    raw.forEach(function(n){
+      var data; try{data=JSON.parse(n.textContent);}catch(e){return;}
+      var box=document.createElement('div'); box.className='quiz-box';
+      box.innerHTML='<h3 class="quiz-title">🎯 '+data.title+'</h3><p class="quiz-intro">'+data.intro+'</p>';
+      var qwrap=document.createElement('div');
+      data.questions.forEach(function(q,qi){
+        var qd=document.createElement('div'); qd.className='quiz-q';
+        qd.innerHTML='<div class="q-text">'+(qi+1)+'. '+q.q+'</div>';
+        var opts=document.createElement('div'); opts.className='q-opts';
+        q.opts.forEach(function(o,oi){
+          var b=document.createElement('button'); b.className='q-opt'; b.type='button'; b.textContent=o;
+          b.onclick=function(){
+            var btns=opts.querySelectorAll('.q-opt');
+            btns.forEach(function(x){x.disabled=true;});
+            if(oi===q.a){b.classList.add('correct');}else{b.classList.add('wrong'); btns[q.a].classList.add('correct');}
+            var ex=qd.querySelector('.q-explain'); if(ex){ex.classList.add('show');}
+            update();
+          };
+          opts.appendChild(b);
+        });
+        qd.appendChild(opts);
+        if(q.explain){var ex=document.createElement('div'); ex.className='q-explain'; ex.innerHTML='<b>💡 Açıklama:</b> '+q.explain; qd.appendChild(ex);}
+        qwrap.appendChild(qd);
+      });
+      box.appendChild(qwrap);
+      var sc=document.createElement('div'); sc.className='quiz-score'; sc.textContent='Soruları yanıtla — anında sonuç!'; box.appendChild(sc);
+      var rb=document.createElement('button'); rb.className='quiz-reset'; rb.textContent='🔄 Tekrar Dene';
+      rb.onclick=function(){
+        box.querySelectorAll('.q-opt').forEach(function(b){b.disabled=false; b.classList.remove('correct','wrong');});
+        box.querySelectorAll('.q-explain').forEach(function(e){e.classList.remove('show');});
+        sc.textContent='Soruları yanıtla — anında sonuç!';
+      };
+      box.appendChild(rb);
+      function update(){
+        var total=data.questions.length, done=0, ok=0;
+        box.querySelectorAll('.quiz-q').forEach(function(q){
+          var c=q.querySelector('.q-opt.correct'), w=q.querySelector('.q-opt.wrong');
+          if(c||w){done++;} if(c&&!w){ok++;}
+        });
+        if(done===total){sc.innerHTML='🎉 Skor: <b>'+ok+'/'+total+'</b> ('+Math.round(ok/total*100)+'%)';}
+      }
+      n.parentNode.replaceChild(box, n);
+    });
+  })();
+  </script>
+  </body>
+</html>

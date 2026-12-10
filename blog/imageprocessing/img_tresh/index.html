@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>Eşikleme (Thresholding): Global, Adaptive ve Otsu — Görüntü İşleme | Evrim Ersin Kangal</title>
+    <link rel="canonical" href="https://kangal.github.io/blog/imageprocessing/img_tresh/">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🖼️</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <style>body{font-family:Arial,sans-serif;margin:40px}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #ddd;padding:12px;text-align:left}th{background:#f4f4f4;font-weight:bold}code{background:#f3e5f5;color:#6a1b9a;padding:2px 4px;border-radius:4px;font-family:"Courier New",monospace}pre{background:#f4f4f4;color:#000;overflow-x:auto;font-size:16px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;min-width:400px;max-width:800px;padding:10px;border-radius:4px;display:block;margin:10px 0}</style><style>.viz-card{background:#fff;border:1px solid #e0e6ee;border-radius:10px;padding:18px;margin:18px auto;max-width:820px;box-shadow:0 4px 14px rgba(106,27,154,0.10)}.viz-title{font-size:0.95rem;font-weight:700;color:#6a1b9a;margin:0 0 4px;text-align:center}.viz-caption{font-size:0.82rem;color:#666;text-align:center;margin-top:8px;font-style:italic}.viz-svg{display:block;width:100%;height:auto;max-width:100%}</style>
+    <style>.hedef{background:#f3e5f5;border-left:4px solid #6a1b9a;padding:12px 18px;margin:16px 0;border-radius:4px}.sezgi{background:#e3f2fd;border-left:4px solid #0277BD;padding:12px 18px;margin:16px 0;border-radius:4px}.ornek{background:#f1f8e9;border:1px solid #c5e1a5;border-left:4px solid #43A047;padding:12px 18px;margin:16px 0;border-radius:6px}.ornek h4{color:#1B5E20;font-size:1.05rem;margin-top:0}.ipucu{background:#fff8e1;border-left:4px solid #F9A825;padding:8px 14px;margin:10px 0;border-radius:4px;font-size:0.95rem}.ozet{background:#ede7f6;border:2px solid #6a1b9a;padding:14px 20px;margin:22px 0;border-radius:10px}.ders-nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:30px 0 60px;padding-top:14px;border-top:1px solid #ddd}.ders-nav a{color:#6a1b9a;font-weight:600}details.cevap{background:#f8f9fa;border-left:3px solid #43A047;padding:6px 12px;margin:6px 0;border-radius:4px}</style>
+  </head>
+  <body class="fixed-top-nav">
+    <header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+
+    <div class="container mt-5"><div class="post">
+    <header class="post-header"><h2 class="post-title">9. Eşikleme (Thresholding): Global, Adaptive ve Otsu</h2></header>
+    <article class="post-content" style="text-align:justify"><div class="container">
+<div class="hedef"><b>🎯 Bu derste öğrenecekleriniz</b>
+<ul>
+<li>Eşiklemenin gri görüntüden <b>ikili (binary)</b> görüntü üretme mantığını,</li>
+<li><code>cv2.threshold</code>'un 5 tipini (BINARY, BINARY_INV, TRUNC, TOZERO, TOZERO_INV) ve çıktılarını,</li>
+<li><b>Otsu yöntemi</b> ile eşiğin otomatik seçilmesini ve elle hesaplanmasını,</li>
+<li>Düzensiz aydınlatmada <b>adaptif eşikleme</b> (adaptive threshold) kullanımını,</li>
+<li>Eşikleme öncesi blur ve sonrası temizlik adımlarını.</li>
+</ul></div>
+
+<div class="viz-card">
+  <div class="viz-title">📸 Şekil 1 — Histogram Üzerinde Eşik</div>
+  <svg class="viz-svg" viewBox="0 0 600 220" xmlns="http://www.w3.org/2000/svg">
+    <line x1="40" y1="180" x2="570" y2="180" stroke="#1a2530"/>
+    <g fill="#455A64">
+      <rect x="70" y="120" width="14" height="60"/><rect x="86" y="80" width="14" height="100"/><rect x="102" y="50" width="14" height="130"/><rect x="118" y="70" width="14" height="110"/><rect x="134" y="110" width="14" height="70"/><rect x="150" y="150" width="14" height="30"/>
+    </g>
+    <g fill="#FBC02D">
+      <rect x="380" y="140" width="14" height="40"/><rect x="396" y="100" width="14" height="80"/><rect x="412" y="70" width="14" height="110"/><rect x="428" y="90" width="14" height="90"/><rect x="444" y="130" width="14" height="50"/><rect x="460" y="160" width="14" height="20"/>
+    </g>
+    <line x1="270" y1="30" x2="270" y2="185" stroke="#E53935" stroke-width="3" stroke-dasharray="6"/>
+    <text x="270" y="22" font-size="12" fill="#E53935" text-anchor="middle" font-weight="700">eşik T</text>
+    <text x="115" y="200" font-size="11" fill="#455A64" text-anchor="middle">karanlık (nesne/yazı) → 0</text>
+    <text x="425" y="200" font-size="11" fill="#F57F17" text-anchor="middle">aydınlık (zemin) → 255</text>
+    <text x="40" y="215" font-size="10" fill="#444">0</text><text x="555" y="215" font-size="10" fill="#444">255</text>
+  </svg>
+  <div class="viz-caption">İki tepeli (bimodal) histogramda iki tepe arasındaki vadiye konan eşik, nesneyi zeminden ayırır. Otsu bu eşiği otomatik bulur.</div>
+</div>
+
+<div class="sezgi"><b>💡 Sezgi / Neden önemli?</b> Eşikleme görüntüyü "Bu piksel T'den parlak mı?" sorusuyla ikiye ayırır; belge tarama, kontur bulma, nesne sayma, OCR ve maske üretiminin ilk adımıdır. Zorluk doğru T'yi seçmektir: sabit T ışık değişince başarısız olabilir; Otsu ve adaptif yöntemler bunun içindir.</div>
+
+<h3>1. Basit (Global) Eşikleme</h3>
+<p><b>Global eşikleme</b>, tüm görüntüye tek bir T değeri uygular. <code>cv2.threshold</code> iki değer döndürür: kullanılan eşik ve sonuç görüntüsü.</p>
+<pre>
+import cv2
+
+gri = cv2.imread('belge.jpg', cv2.IMREAD_GRAYSCALE)   # eşikleme gri görüntüde yapılır
+
+T, ikili = cv2.threshold(gri, 127, 255, cv2.THRESH_BINARY)
+#  ↑ kullanılan eşik        ↑T   ↑maxval  ↑tip
+print('Eşik:', T)
+
+cv2.imshow('Ikili', ikili)
+cv2.waitKey(0)
+</pre>
+<table>
+<tr><th>Tip</th><th>Kural (piksel = p, eşik = T)</th><th>p=150, T=127 için</th></tr>
+<tr><td><code>THRESH_BINARY</code></td><td>p &gt; T ? maxval : 0</td><td>255</td></tr>
+<tr><td><code>THRESH_BINARY_INV</code></td><td>p &gt; T ? 0 : maxval</td><td>0</td></tr>
+<tr><td><code>THRESH_TRUNC</code></td><td>p &gt; T ? T : p</td><td>127</td></tr>
+<tr><td><code>THRESH_TOZERO</code></td><td>p &gt; T ? p : 0</td><td>150</td></tr>
+<tr><td><code>THRESH_TOZERO_INV</code></td><td>p &gt; T ? 0 : p</td><td>0</td></tr>
+</table>
+<p>Kural <b>kesin büyüktür (&gt;)</b>: p = T olan piksel "eşiğin altında" sayılır.</p>
+
+<h3>2. Otsu Yöntemi — Otomatik Eşik</h3>
+<p><b>Otsu yöntemi</b>, histogramı iki sınıfa (arka plan ve ön plan) ayıran her olası T'yi dener ve <b>sınıflar arası varyansı</b> (between-class variance) en büyük yapanı seçer:</p>
+<p style="text-align:center"><b>σ<sub>B</sub>²(T) = w<sub>0</sub> · w<sub>1</sub> · (μ<sub>0</sub> − μ<sub>1</sub>)²</b></p>
+<p>Burada w<sub>0</sub>, w<sub>1</sub> sınıfların piksel oranları (ağırlıkları), μ<sub>0</sub>, μ<sub>1</sub> ortalama parlaklıklarıdır. Sezgisel olarak: iki grup hem kalabalık hem de birbirinden çok farklı olduğunda en iyi ayrım elde edilir. Histogram iki tepeli (bimodal) olduğunda çok iyi çalışır.</p>
+<h4>Formül nereden geliyor?</h4>
+<p>Otsu'nun asıl fikri şudur: iyi bir eşik, her sınıfın <b>kendi içinde</b> olabildiğince tekdüze olmasını sağlar; yani sınıf içi varyans σ<sub>W</sub>² = w<sub>0</sub>σ<sub>0</sub>² + w<sub>1</sub>σ<sub>1</sub>² küçük olmalıdır. İstatistikteki bir özdeşliğe göre görüntünün toplam varyansı ikiye ayrılır:</p>
+<p style="text-align:center"><b>σ<sub>toplam</sub>² = σ<sub>W</sub>²(T) + σ<sub>B</sub>²(T)</b></p>
+<p>Toplam varyans T'ye bağlı değildir; sınıf içi varyansı küçültmek ile sınıflar arası varyansı büyütmek <b>aynı şeydir</b>. Sınıflar arası varyans, sınıf ortalamalarının genel ortalama μ = w<sub>0</sub>μ<sub>0</sub> + w<sub>1</sub>μ<sub>1</sub>'den sapmasının ağırlıklı toplamıdır: σ<sub>B</sub>² = w<sub>0</sub>(μ<sub>0</sub> − μ)² + w<sub>1</sub>(μ<sub>1</sub> − μ)². w<sub>0</sub> + w<sub>1</sub> = 1 olduğundan μ<sub>0</sub> − μ = w<sub>1</sub>(μ<sub>0</sub> − μ<sub>1</sub>) ve μ<sub>1</sub> − μ = w<sub>0</sub>(μ<sub>1</sub> − μ<sub>0</sub>); yerine koyunca σ<sub>B</sub>² = w<sub>0</sub>w<sub>1</sub>²(μ<sub>0</sub>−μ<sub>1</sub>)² + w<sub>1</sub>w<sub>0</sub>²(μ<sub>0</sub>−μ<sub>1</sub>)² = <b>w<sub>0</sub>w<sub>1</sub>(μ<sub>0</sub> − μ<sub>1</sub>)²</b>. Her T için yalnızca kümülatif toplamlar gerektiğinden 256 aday T hızlıca denenir.</p>
+<p><b>Otsu ne zaman yanılır?</b> (1) Nesne görüntünün çok küçük kısmıysa (ör. %2), w<sub>0</sub>·w<sub>1</sub> dengeli bölmeleri ödüllendirdiği için eşik büyük sınıfın içine kayabilir. (2) Histogram tek tepeliyse "iki grup" varsayımı geçersizdir. (3) Aydınlatma düzensizse tek T yetmez (Örnek 4).</p>
+<pre>
+# Eşik olarak 0 verilir, Otsu kendi bulur
+T, otsu = cv2.threshold(gri, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+print('Otsu eşiği:', T)
+
+# Gürültülü görüntüde önce blur → histogram tepeleri belirginleşir
+blur = cv2.GaussianBlur(gri, (5, 5), 0)
+T2, otsu2 = cv2.threshold(blur, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+</pre>
+
+<h3>3. Adaptif Eşikleme</h3>
+<p>Gölgeli bir belgede sayfanın bir köşesi karanlık, diğeri aydınlıktır; tek T her yere uymaz. <b>Adaptif eşikleme</b>, her piksel için eşiği o pikselin <b>komşuluğundan</b> (blockSize × blockSize pencere) hesaplar:</p>
+<p style="text-align:center"><b>T(x, y) = komşuluk ortalaması (veya Gauss ağırlıklı ortalaması) − C</b></p>
+<pre>
+adapt_mean = cv2.adaptiveThreshold(gri, 255, cv2.ADAPTIVE_THRESH_MEAN_C,
+                                   cv2.THRESH_BINARY, 11, 2)
+adapt_gauss = cv2.adaptiveThreshold(gri, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+                                    cv2.THRESH_BINARY, 11, 2)
+#                                                    blockSize ↑  ↑ C
+</pre>
+<ul>
+<li><b>blockSize</b>: tek ve 1'den büyük olmalı (3, 5, 11, …). Yazı kalınlığından birkaç kat büyük seçilir.</li>
+<li><b>C</b>: ortalamadan çıkarılan sabit. Büyük C → daha az piksel siyah olur (gürültü azalır, ince yazı kopabilir).</li>
+<li>Düz (tek renk) bölgelerde ortalama ≈ piksel olduğu için C sayesinde bu bölgeler beyaz kalır.</li>
+</ul>
+<p><b>Sezgi — neden işe yarıyor?</b> Gölge <b>yavaş</b> (düşük frekans), yazı <b>hızlı</b> (yüksek frekans) değişir. Küçük pencerede aydınlatma ≈ sabittir; pencere ortalaması "bu bölgedeki kâğıdın parlaklığı"dır ve piksel ondan C kadar koyuysa yazıdır. Ortalama, integral görüntü ile pencere boyutundan bağımsız sürede hesaplandığı için yöntem gerçek zamanlı kullanılabilir.</p>
+
+<h3>4. Karşılaştırma ve Tam Akış</h3>
+<pre>
+import cv2
+import numpy as np
+
+gri = cv2.imread('belge.jpg', cv2.IMREAD_GRAYSCALE)
+blur = cv2.GaussianBlur(gri, (5, 5), 0)
+
+_, g   = cv2.threshold(blur, 127, 255, cv2.THRESH_BINARY)
+_, o   = cv2.threshold(blur, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+a      = cv2.adaptiveThreshold(blur, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+                               cv2.THRESH_BINARY, 15, 5)
+
+# Küçük siyah gürültü noktalarını temizle (12. ders: morfoloji)
+# Burada zemin beyaz olduğundan siyah noktaları silen işlem CLOSE'dur (OPEN beyaz noktaları siler)
+a = cv2.morphologyEx(a, cv2.MORPH_CLOSE, np.ones((2, 2), np.uint8))
+
+cv2.imshow('Global | Otsu | Adaptive', np.hstack((g, o, a)))
+cv2.waitKey(0)
+</pre>
+<table>
+<tr><th>Yöntem</th><th>Avantaj</th><th>Dezavantaj</th></tr>
+<tr><td>Global</td><td>Çok hızlı, basit</td><td>T elle seçilir, aydınlatma değişince bozulur</td></tr>
+<tr><td>Otsu</td><td>T otomatik, bimodal histogramda optimum</td><td>Hâlâ tek T; gölgeli görüntüde başarısız</td></tr>
+<tr><td>Adaptif</td><td>Düzensiz ışıkta çok iyi (belgeler)</td><td>Daha yavaş, blockSize ve C ayarı gerekir, düz bölgelerde gürültü</td></tr>
+</table>
+
+<h3>5. Renkli Eşikleme — <code>cv2.inRange</code></h3>
+<p>Belirli bir renk aralığını seçmek için her kanala alt/üst sınır uygulanır (genelde HSV'de):</p>
+<pre>
+hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+maske = cv2.inRange(hsv, (35, 50, 50), (85, 255, 255))   # yeşil tonları → 255
+</pre>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+
+<div class="ornek">
+<h4>Örnek 1 — Beş eşik tipi (kolay)</h4>
+<p><b>Soru:</b> Satır <code>[50, 127, 128, 150, 250]</code>, T = 127, maxval = 255. Beş tipin çıktısını yazın.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>T'den büyük olanlar: 128, 150, 250. (127 büyük <i>değil</i>!)</li>
+<li>BINARY: <code>[0, 0, 255, 255, 255]</code>.</li>
+<li>BINARY_INV: <code>[255, 255, 0, 0, 0]</code>.</li>
+<li>TRUNC (büyükse T'ye indir): <code>[50, 127, 127, 127, 127]</code>.</li>
+<li>TOZERO (küçükse sıfırla): <code>[0, 0, 128, 150, 250]</code>.</li>
+<li>TOZERO_INV (büyükse sıfırla): <code>[50, 127, 0, 0, 0]</code>.</li>
+</ol>
+<p><b>Sonuç:</b> Yukarıdaki beş dizi (OpenCV ile doğrulandı).</p>
+<div class="ipucu">⚠️ Sık hata: 127'nin BINARY'de 255 olacağını sanmak. Koşul p &gt; T'dir.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 2 — Otsu'yu elle hesaplama</h4>
+<p><b>Soru:</b> 10 piksellik görüntü: 10 (4 adet), 20 (2), 200 (3), 210 (1). T = 20 ve T = 10 için sınıflar arası varyansı hesaplayın. Otsu hangisini seçer?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>N = 10; toplam = 4·10 + 2·20 + 3·200 + 1·210 = 40 + 40 + 600 + 210 = 890. Sınıf 0 = {≤ T}, sınıf 1 = {&gt; T}; w = piksel sayısı/10, μ = sınıf toplamı/sınıf sayısı.</li>
+<li><b>T = 10:</b> sınıf 0 toplamı 40 (4 piksel), sınıf 1 toplamı 890 − 40 = 850 (6 piksel). <b>T = 20:</b> 80 (6 piksel) ve 810 (4 piksel). <b>T = 200:</b> 680 (9 piksel) ve 210 (1 piksel).</li>
+<li>σ<sub>B</sub>² = w<sub>0</sub> · w<sub>1</sub> · (μ<sub>0</sub> − μ<sub>1</sub>)² her aday için (tablo):</li>
+<li>20 ile 199 arasındaki tüm T'ler aynı ayrımı (8588) verir; OpenCV en büyük varyansı ilk veren (yani en küçük) T'yi döndürür.</li>
+</ol>
+<table>
+<tr><th>T</th><th>w<sub>0</sub></th><th>w<sub>1</sub></th><th>μ<sub>0</sub></th><th>μ<sub>1</sub></th><th>σ<sub>B</sub>² = w<sub>0</sub>·w<sub>1</sub>·(μ<sub>0</sub>−μ<sub>1</sub>)²</th></tr>
+<tr><td>10</td><td>0,4</td><td>0,6</td><td>40/4 = 10</td><td>850/6 ≈ 141,67</td><td>0,24 · 131,67² ≈ 0,24 · 17 336 ≈ <b>4161</b></td></tr>
+<tr><td>20</td><td>0,6</td><td>0,4</td><td>80/6 ≈ 13,33</td><td>810/4 = 202,5</td><td>0,24 · 189,17² ≈ 0,24 · 35 784 ≈ <b>8588</b></td></tr>
+<tr><td>200</td><td>0,9</td><td>0,1</td><td>680/9 ≈ 75,56</td><td>210/1 = 210</td><td>0,09 · 134,44² ≈ 0,09 · 18 075 ≈ <b>1627</b></td></tr>
+</table>
+<p><b>Sonuç:</b> Otsu eşiği <b>20</b>; çıktı <code>[0,0,0,0,0,0,255,255,255,255]</code> (OpenCV <code>THRESH_OTSU</code> ile birebir aynı).</p>
+<div class="ipucu">💡 Otsu'nun döndürdüğü eşik "vadinin ortası" olmak zorunda değildir; aynı ayrımı veren aralığın başı olabilir. Önemli olan ayrımın kendisidir.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 3 — Adaptif eşik tek piksel</h4>
+<p><b>Soru:</b> Merkez pikseli 118 olan 3×3 komşuluk: <code>[[100,110,120],[105,118,125],[90,95,130]]</code>. <code>ADAPTIVE_THRESH_MEAN_C</code>, blockSize = 3, C = 2, THRESH_BINARY ile merkez piksel ne olur?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Satır toplamları: 100+110+120 = 330; 105+118+125 = 348; 90+95+130 = 315 → 330+348+315 = 993.</li>
+<li>Ortalama = 993 / 9 ≈ 110,33.</li>
+<li>T = 110,33 − 2 = 108,33.</li>
+<li>118 &gt; 108,33 → <b>255</b>.</li>
+</ol>
+<p><b>Sonuç:</b> 255 (beyaz). Global T = 127 kullanılsaydı 118 → 0 (siyah) olurdu; adaptif yöntem pikseli kendi çevresine göre değerlendirir.</p>
+<div class="ipucu">⚠️ blockSize çift verilirse (ör. 4) OpenCV hata verir: "blockSize % 2 == 1".</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 4 — Gölgeli belge (yöntem seçimi)</h4>
+<p><b>Soru:</b> Belgenin sol tarafındaki kâğıt parlaklığı ≈ 70, yazılar ≈ 30; sağ tarafta kâğıt ≈ 220, yazılar ≈ 140. Global T = 127 ve Otsu neden başarısız olur? Ne önerirsiniz?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>T = 127: Sol taraf: kâğıt 70 &lt; 127 → siyah (kâğıt yazı gibi görünür!). Sağ taraf: yazı 140 &gt; 127 → beyaz (yazı kaybolur!).</li>
+<li>Otsu da tek bir T bulur; 70 ile 140 arasındaki herhangi bir değer yine bir tarafı bozar (ör. T ≈ 100: sol kâğıt 70 → siyah).</li>
+<li>Her bölgede yazı, <i>yerel</i> kâğıttan koyu: sol 70 − 30 = 40, sağ 220 − 140 = 80 birim.</li>
+<li>Adaptif (yazı oranı küçük → yerel ortalama ≈ kâğıt; C = 10 varsayımı): sol T ≈ 70 − 10 = 60 → kâğıt 70 &gt; 60 → 255, yazı 30 &lt; 60 → 0. Sağ T ≈ 220 − 10 = 210 → kâğıt 220 &gt; 210 → 255, yazı 140 &lt; 210 → 0. Her iki tarafta doğru ayrım.</li>
+</ol>
+<p><b>Sonuç:</b> <code>adaptiveThreshold(..., GAUSSIAN_C, BINARY, blockSize≈15–31, C≈5–10)</code>.</p>
+<div class="ipucu">💡 Alternatif: önce aydınlatmayı düzelt (büyük çekirdekli blur ile arka planı tahmin edip bölmek), sonra Otsu uygula.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 5 — BINARY_INV ile nesne sayma (zor)</h4>
+<p><b>Soru:</b> Beyaz kâğıt üzerinde siyah madeni paralar var. <code>findContours</code> beyaz nesneleri arar. Hangi eşik tipini kullanırsınız ve akışı nasıl kurarsınız?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Paralar koyu, zemin açık → BINARY ile paralar 0 (siyah), zemin 255 olur; bu <i>tersidir</i>.</li>
+<li>BINARY_INV ile paralar 255, zemin 0 → kontur fonksiyonu için doğru biçim.</li>
+<li>Akış: <code>blur = GaussianBlur(gri,(5,5),0)</code> → <code>_, m = threshold(blur, 0, 255, BINARY_INV + OTSU)</code> → <code>morphologyEx(m, MORPH_OPEN, k)</code> → <code>cnts, _ = findContours(m, RETR_EXTERNAL, CHAIN_APPROX_SIMPLE)</code> → <code>len([c for c in cnts if cv2.contourArea(c) &gt; 100])</code>.</li>
+</ol>
+<p><b>Sonuç:</b> BINARY_INV + OTSU; küçük alanlı konturlar (gürültü) elenerek sayılır.</p>
+<div class="ipucu">⚠️ Birbirine değen paralar tek kontur olarak sayılır; bunlar için 18. dersteki watershed kullanılır.</div>
+</div>
+
+<h3>⚠️ Sık Yapılan Hatalar</h3>
+<ul>
+<li><b>Renkli görüntüye doğrudan <code>threshold</code> uygulamak:</b> Her kanal ayrı eşiklenir ve sonuç 3 kanallı, renkli bir "ikili" görüntü olur. Önce griye çevirin (veya renge göre seçim için <code>inRange</code> kullanın).</li>
+<li><b>Otsu bayrağını verip eşiği de vermek:</b> OTSU eklenince verdiğiniz T (ör. 127) yok sayılır; dönen T'yi kullanın.</li>
+<li><b>Ön planın hangi renk olduğunu düşünmemek:</b> Kontur ve morfoloji fonksiyonları nesneyi beyaz kabul eder; koyu nesne açık zemin için BINARY_INV gerekir.</li>
+<li><b>Adaptif eşiklemenin düz alanlarda "kum" üretmesi:</b> C çok küçükse kâğıttaki ufak parlaklık oynamaları bile siyaha döner; C'yi artırın veya önce blur uygulayın.</li>
+</ul>
+<p><b>🌍 Gerçek dünya:</b> OCR öncesi belge ikilileştirme, fabrika hattında koyu bant üzerindeki parçaların sayılması ve kusur tespiti, QR/barkod okuyucular (çoğu adaptif eşik kullanır), mikroskopide hücre ve tıbbi görüntülerde kemik gibi yüksek yoğunluklu dokuların ayrılması eşiklemenin tipik kullanım alanlarıdır.</p>
+
+<h3>Alıştırmalar</h3>
+<ol>
+<li>Bir resme 5 eşik tipini uygulayıp 2×3 ızgarada (orijinal + 5) gösterin.
+<details class="cevap"><summary>Cevabı göster</summary><code>tipler = [cv2.THRESH_BINARY, cv2.THRESH_BINARY_INV, cv2.THRESH_TRUNC, cv2.THRESH_TOZERO, cv2.THRESH_TOZERO_INV]; s = [gri] + [cv2.threshold(gri,127,255,t)[1] for t in tipler]; np.vstack((np.hstack(s[:3]), np.hstack(s[3:])))</code></details></li>
+<li>Trackbar ile T'yi 0–255 arasında değiştirip sonucu canlı gösterin.
+<details class="cevap"><summary>Cevabı göster</summary><code>cv2.createTrackbar('T','W',127,255,lambda v:None)</code>; döngüde <code>t = cv2.getTrackbarPos('T','W')</code> ve <code>cv2.threshold(gri, t, 255, cv2.THRESH_BINARY)</code>.</details></li>
+<li>Aynı gürültülü görüntüde Otsu'yu blur'suz ve blur'lu uygulayıp döndürülen eşikleri karşılaştırın.
+<details class="cevap"><summary>Cevabı göster</summary>Blur'lu sonuçta histogram tepeleri daralır, eşik genellikle vadiye daha yakın ve sonuç daha az "tuz-biber" noktalı olur.</details></li>
+<li>Değerleri 30 (5 adet) ve 220 (5 adet) olan 10 pikselde Otsu eşiği hangi aralıkta olur?
+<details class="cevap"><summary>Cevabı göster</summary>30 ≤ T &lt; 220 aralığındaki her T aynı ayrımı verir; OpenCV T = 30 döndürür. w<sub>0</sub> = w<sub>1</sub> = 5/10 = 0,5; μ<sub>0</sub> = 30, μ<sub>1</sub> = 220 → σ<sub>B</sub>² = 0,5·0,5·(220−30)² = 0,25·36 100 = 9025.</details></li>
+<li>Bir belge fotoğrafında adaptif eşikleme için blockSize = 5, 15, 51 deneyin. Ne gözlemliyorsunuz?
+<details class="cevap"><summary>Cevabı göster</summary>Küçük blok: yazıların içi boşalır (sadece kenarlar kalır), gürültü artar. Çok büyük blok: global eşiklemeye yaklaşır, gölge sorunları geri gelir. Orta değer en iyisidir.</details></li>
+<li>HSV ve <code>inRange</code> ile görüntüdeki kırmızı nesneleri seçin. (İpucu: kırmızı H ekseninin iki ucundadır.)
+<details class="cevap"><summary>Cevabı göster</summary><code>m1 = cv2.inRange(hsv, (0,100,100), (10,255,255)); m2 = cv2.inRange(hsv, (170,100,100), (179,255,255)); m = cv2.bitwise_or(m1, m2)</code></details></li>
+</ol>
+
+<div class="ozet"><b>📌 Özet</b>
+<ul>
+<li>Eşikleme gri görüntüyü ikiliye çevirir; kural p &gt; T.</li>
+<li>5 tip: BINARY, BINARY_INV, TRUNC, TOZERO, TOZERO_INV.</li>
+<li>Otsu: σ<sub>B</sub>² = w<sub>0</sub>w<sub>1</sub>(μ<sub>0</sub>−μ<sub>1</sub>)²'yi maksimize eden T; eşik olarak 0 verip <code>+ THRESH_OTSU</code> eklenir.</li>
+<li>Adaptif: T = yerel ortalama − C; gölgeli belgelerde tek doğru seçenek. blockSize tek olmalı.</li>
+<li>Önce blur, sonra eşik, sonra morfolojik temizlik — standart akış.</li>
+</ul></div>
+
+<div class="ders-nav"><a href="/blog/imageprocessing/img_mix/index.html">← 8. Görüntü Karıştırma</a><a href="/blog/imageprocessing/index.html">📚 Ders Ana Sayfası</a><a href="/blog/imageprocessing/img_blur/index.html">10. Bulanıklaştırma →</a></div>
+      </div></article></div></div>
+    <footer class="fixed-bottom">© Copyright 2025 Evrim Ersin Kangal.</footer>
+  </body>
+</html>

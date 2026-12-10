@@ -1,0 +1,539 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+  <!-- Head -->
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>Bilgisayar Mimarisi - 8. Pipelining ve Hazards</title>
+
+    <meta name="keywords" content="bilgisayar mimarisi, computer architecture, MIPS, RISC-V, cache, pipeline, assembly" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/css/mdb.min.css" integrity="sha256-jpjYvU3G3N6nrrBwXJoVEYI/0zw8htfFnhT9ljN3JJw=" crossorigin="anonymous" />
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css" integrity="sha256-mUZM63G8m73Mcidfrv5E+Y61y7a12O5mW4ezU3bxqW4=" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/academicons@1.9.1/css/academicons.min.css" integrity="sha256-i1+4qU2G2860dGGIOJscdC30s9beBXjFfzjWLjBRsBg=" crossorigin="anonymous">
+    <link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Roboto+Slab:100,300,400,500,700|Material+Icons">
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jwarby/jekyll-pygments-themes@master/github.css" media="none" id="highlight_theme_light" />
+
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚂</text></svg>">
+
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="canonical" href="https://kangal.github.io/blog/mimari/data8/">
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jwarby/jekyll-pygments-themes@master/native.css" media="none" id="highlight_theme_dark" />
+
+    <script src="/assets/js/theme.js"></script>
+    <script src="/assets/js/dark_mode.js"></script>
+    <style>
+      .post-content { line-height: 1.65; }
+      .post-content h3 { margin-top: 2.2rem; margin-bottom: 0.6rem; color: #0D47A1; border-bottom: 2px solid #E3F2FD; padding-bottom: 6px; }
+      .post-content h4 { margin-top: 1.4rem; margin-bottom: 0.4rem; color: #1565C0; }
+      .post-content p { margin: 0.6rem 0; }
+      .post-content ul, .post-content ol { margin: 0.5rem 0 1rem; padding-left: 1.4rem; }
+      .post-content li { margin: 0.25rem 0; }
+
+      table { width:100%; border-collapse:collapse; margin:14px 0 20px; font-size:0.95rem; }
+      th, td { border:1px solid #E0E6EE; padding:10px 12px; text-align:left; vertical-align:top; }
+      th { background-color:#E3F2FD; color:#0D47A1; font-weight:700; }
+      tr:nth-child(even) td { background-color:#FAFBFD; }
+
+      code { background-color:#ECEFF1; color:#37474F; padding:2px 6px; border-radius:4px; font-family:"Courier New", monospace; font-size:0.92em; }
+
+      pre { background-color:#F5F7FA; color:#1A237E; overflow-x:auto; font-size:13.5px; line-height:1.55; font-family:"Courier New", monospace; text-align:left; white-space:pre; padding:14px 16px; border-radius:8px; border-left:4px solid #0D47A1; display:block; margin:12px 0; max-width:100%; }
+      pre code { background:transparent; color:inherit; padding:0; }
+
+      .viz-card { background:#fff; border:1px solid #E0E6EE; border-radius:12px; padding:18px; margin:22px auto; max-width:860px; box-shadow:0 4px 14px rgba(13,71,161,0.08); }
+      .viz-title { font-size:0.98rem; font-weight:700; color:#0D47A1; margin:0 0 6px; text-align:center; }
+      .viz-caption { font-size:0.85rem; color:#546E7A; text-align:center; margin-top:10px; font-style:italic; line-height:1.5; }
+      .viz-svg { display:block; width:100%; height:auto; max-width:100%; }
+
+      .ozet-kutu { background:linear-gradient(135deg,#E3F2FD,#ECEFF1); border-left:5px solid #0D47A1; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .ozet-kutu b { color:#0D47A1; }
+
+      details.uzun-kod { background:#FAFBFD; border:1px dashed #90A4AE; border-radius:6px; padding:8px 12px; margin:8px 0; }
+      details.uzun-kod > summary { cursor:pointer; color:#546E7A; font-style:italic; font-size:0.9rem; }
+
+      .compare-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px; margin:14px 0; }
+      .compare-cell { padding:14px 16px; border-radius:10px; font-size:0.92rem; }
+      .compare-cell b { font-size:1.02rem; display:block; margin-bottom:4px; }
+      .compare-cell small { display:block; margin-top:4px; color:#37474F; }
+
+      .quiz-box { background: linear-gradient(135deg,#FFFDE7,#F3E5F5); border:2px solid #6A1B9A; border-radius:12px; padding:18px 20px; margin:20px auto; max-width:880px; }
+      .quiz-box h3.quiz-title { color:#4A148C; margin:0 0 8px; font-size:1.05rem; border:none; padding:0; }
+      .quiz-box .quiz-intro { color:#546E7A; font-size:0.9rem; font-style:italic; margin-bottom:14px; }
+      .quiz-q { background:#fff; border:1px solid #CE93D8; border-radius:8px; padding:12px 14px; margin:10px 0; }
+      .quiz-q .q-text { font-weight:600; color:#4A148C; margin-bottom:8px; font-size:0.96rem; }
+      .quiz-q .q-opts { display:flex; flex-direction:column; gap:6px; }
+      .quiz-q .q-opt { text-align:left; background:#F3E5F5; border:1px solid #CE93D8; border-radius:6px; padding:8px 12px; cursor:pointer; font-size:0.92rem; color:#37474F; transition:all 0.15s; }
+      .quiz-q .q-opt:hover:not(:disabled) { background:#E1BEE7; border-color:#6A1B9A; }
+      .quiz-q .q-opt.correct { background:#C8E6C9; border-color:#2E7D32; color:#1B5E20; font-weight:600; }
+      .quiz-q .q-opt.wrong { background:#FFCDD2; border-color:#C62828; color:#B71C1C; }
+      .quiz-q .q-opt:disabled { cursor:default; }
+      .quiz-q .q-feedback { margin-top:8px; font-size:0.88rem; padding:8px 10px; border-radius:6px; display:none; }
+      .quiz-q .q-feedback.show { display:block; }
+      .quiz-q .q-feedback.ok { background:#E8F5E9; color:#1B5E20; border-left:3px solid #2E7D32; }
+      .quiz-q .q-feedback.no { background:#FFEBEE; color:#B71C1C; border-left:3px solid #C62828; }
+      .quiz-result { margin-top:14px; padding:12px 16px; background:#fff; border:2px dashed #6A1B9A; border-radius:8px; text-align:center; display:none; }
+      .quiz-result.show { display:block; }
+      .quiz-result .r-score { font-size:1.4rem; font-weight:800; color:#4A148C; }
+      .quiz-result .r-badge { display:inline-block; padding:4px 12px; border-radius:20px; font-size:0.85rem; font-weight:700; margin:6px 4px; }
+      .quiz-result .r-reset { margin-top:10px; background:#6A1B9A; color:#fff; border:none; padding:8px 16px; border-radius:6px; cursor:pointer; font-size:0.9rem; }
+      .quiz-result .r-reset:hover { background:#4A148C; }
+
+      .under-hood { background:linear-gradient(135deg,#263238,#37474F); color:#ECEFF1; border-radius:12px; padding:18px 22px; margin:22px auto; max-width:880px; border-left:6px solid #FFC107; }
+      .under-hood h4 { color:#FFC107; margin:0 0 10px; font-size:1.05rem; border:none; padding:0; }
+      .under-hood p, .under-hood li { color:#ECEFF1; font-size:0.93rem; line-height:1.65; }
+      .under-hood code { background:rgba(255,255,255,0.1); color:#FFE082; padding:1px 6px; border-radius:3px; }
+      .under-hood .uh-tag { display:inline-block; background:#FFC107; color:#263238; padding:2px 8px; border-radius:10px; font-size:0.75rem; font-weight:800; letter-spacing:0.5px; margin-bottom:6px; }
+
+      .anti-pattern { background:#FFEBEE; border-left:5px solid #C62828; padding:14px 18px; margin:16px 0; border-radius:6px; }
+      .anti-pattern h4 { color:#B71C1C; margin:0 0 8px; font-size:0.98rem; border:none; padding:0; }
+      .anti-pattern p { font-size:0.92rem; color:#37474F; margin:4px 0; }
+      .anti-pattern .bad { background:#fff; padding:8px 10px; border-left:3px solid #C62828; border-radius:4px; font-family:"Courier New",monospace; font-size:0.85rem; color:#B71C1C; margin:6px 0; white-space:pre; overflow-x:auto; }
+      .anti-pattern .good { background:#fff; padding:8px 10px; border-left:3px solid #2E7D32; border-radius:4px; font-family:"Courier New",monospace; font-size:0.85rem; color:#1B5E20; margin:6px 0; white-space:pre; overflow-x:auto; }
+      .sezgi-kutu { background:#F1F8E9; border-left:5px solid #558B2F; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .sezgi-kutu b:first-child { color:#33691E; }
+      .cozum-ornek { background:#fff; border:1px solid #C5CAE9; border-left:5px solid #2E7D32; border-radius:8px; padding:12px 16px; margin:16px 0; }
+      .cozum-ornek .co-baslik { font-weight:700; color:#1B5E20; margin-bottom:6px; font-size:1.0rem; }
+      .cozum-ornek .co-sonuc { background:#E8F5E9; padding:6px 10px; border-radius:4px; }
+      .cozum-ornek .co-ipucu { background:#FFF8E1; padding:6px 10px; border-radius:4px; font-size:0.92rem; }
+      .ders-nav { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin:28px 0 10px; padding-top:12px; border-top:2px solid #E3F2FD; font-size:0.95rem; }
+    </style>
+  </head>
+
+  <body class="fixed-top-nav ">
+    <header>
+      <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top">
+        <div class="container">
+          <a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a>
+          <button class="navbar-toggler collapsed ml-auto" type="button" data-toggle="collapse" data-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="sr-only">Toggle navigation</span>
+            <span class="icon-bar top-bar"></span>
+            <span class="icon-bar middle-bar"></span>
+            <span class="icon-bar bottom-bar"></span>
+          </button>
+          <div class="collapse navbar-collapse text-right" id="navbarNav">
+            <ul class="navbar-nav ml-auto flex-nowrap">
+              <li class="nav-item "><a class="nav-link" href="/">about</a></li>
+              <li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li>
+              <li class="nav-item "><a class="nav-link" href="/projects/">projects</a></li>
+              <div class="toggle-container">
+                <a id="light-toggle"><i class="fas fa-moon"></i><i class="fas fa-sun"></i></a>
+              </div>
+            </ul>
+          </div>
+        </div>
+      </nav>
+    </header>
+    <div class="container mt-5">
+      <div class="post">
+      <header class="post-header">
+        <h2 class="post-title">8. Pipelining ve Hazards</h2>
+      </header>
+        <article class="post-content" style="text-align:justify">
+          <div class="container">
+<div class="viz-card">
+  <div class="viz-title">🚂 Şekil 1 — 5-Stage Pipeline</div>
+  <svg class="viz-svg" viewBox="0 0 640 240" xmlns="http://www.w3.org/2000/svg">
+    <text x="320" y="22" font-size="13" font-weight="800" fill="#0D47A1" text-anchor="middle">Çamaşır makinesi gibi — aynı anda 5 kişi iş yapıyor</text>
+
+    <g transform="translate(20,50)">
+      <rect width="110" height="50" rx="8" fill="#E3F2FD" stroke="#1976D2"/>
+      <text x="55" y="22" font-size="11" font-weight="800" fill="#0D47A1" text-anchor="middle">IF</text>
+      <text x="55" y="38" font-size="9" fill="#1976D2" text-anchor="middle">Fetch (IMEM)</text>
+    </g>
+    <g transform="translate(140,50)">
+      <rect width="110" height="50" rx="8" fill="#E8F5E9" stroke="#2E7D32"/>
+      <text x="55" y="22" font-size="11" font-weight="800" fill="#1B5E20" text-anchor="middle">ID</text>
+      <text x="55" y="38" font-size="9" fill="#2E7D32" text-anchor="middle">Decode + RegRead</text>
+    </g>
+    <g transform="translate(260,50)">
+      <rect width="110" height="50" rx="8" fill="#FFF3E0" stroke="#E65100"/>
+      <text x="55" y="22" font-size="11" font-weight="800" fill="#BF360C" text-anchor="middle">EX</text>
+      <text x="55" y="38" font-size="9" fill="#E65100" text-anchor="middle">ALU</text>
+    </g>
+    <g transform="translate(380,50)">
+      <rect width="110" height="50" rx="8" fill="#F3E5F5" stroke="#6A1B9A"/>
+      <text x="55" y="22" font-size="11" font-weight="800" fill="#4A148C" text-anchor="middle">MEM</text>
+      <text x="55" y="38" font-size="9" fill="#6A1B9A" text-anchor="middle">DMEM (LW/SW)</text>
+    </g>
+    <g transform="translate(500,50)">
+      <rect width="110" height="50" rx="8" fill="#FFEBEE" stroke="#C62828"/>
+      <text x="55" y="22" font-size="11" font-weight="800" fill="#B71C1C" text-anchor="middle">WB</text>
+      <text x="55" y="38" font-size="9" fill="#C62828" text-anchor="middle">Register Write</text>
+    </g>
+
+    <g transform="translate(20,130)">
+      <rect width="600" height="100" rx="8" fill="#F5F7FA" stroke="#455A64"/>
+      <text x="300" y="22" font-size="12" font-weight="800" fill="#263238" text-anchor="middle">Zaman ilerledikçe aşamalar paralel</text>
+      <g font-family="monospace" font-size="10" fill="#1A237E">
+        <text x="20" y="45">T1:  [IF i1]</text>
+        <text x="20" y="60">T2:  [ID i1] [IF i2]</text>
+        <text x="20" y="75">T3:  [EX i1] [ID i2] [IF i3]</text>
+        <text x="20" y="90">T4:  [MEM i1] [EX i2] [ID i3] [IF i4]</text>
+        <text x="310" y="45">T5:  [WB i1] [MEM i2] [EX i3] [ID i4] [IF i5]</text>
+        <text x="310" y="75" fill="#2E7D32" font-weight="700">→ Her cycle 1 komut tamamlanır!</text>
+        <text x="310" y="90" fill="#2E7D32" font-weight="700">Hız: ~5x (ideal)</text>
+      </g>
+    </g>
+  </svg>
+  <div class="viz-caption">5-aşama pipeline: IF → ID → EX → MEM → WB. Her aşama bağımsız, aynı anda 5 farklı komut işlenir. Throughput = 5x.</div>
+</div>
+
+<p>Pipeline = montaj hattı. Tek komut 5 cycle sürer, ama her cycle 1 komut tamamlanır. <b>Throughput</b> beş katına çıkar — modern CPU'ların temeli.</p>
+
+<div class="sezgi-kutu"><b>🧭 Sezgi — Neden önemli?</b> Çamaşırhane düşün: yıkama, kurutma, ütü. Tek sepeti baştan sona bitirip sonrakine başlamak yerine, ilk sepet kurutmadayken ikincisini yıkamaya atarsın. Tek sepetin süresi kısalmaz (<b>latency</b> = bir işin baştan sona süresi), ama saatte biten sepet sayısı artar (<b>throughput</b> = birim zamanda tamamlanan iş). Terimler: <b>hazard</b> = bir komutun planlanan cycle'da ilerleyememesine yol açan durum; <b>stall/bubble</b> = pipeline'a boş (işsiz) bir cycle eklemek; <b>flush</b> = yanlışlıkla alınmış komutları pipeline'dan silmek; <b>forwarding/bypassing</b> = sonucu register file'a yazılmasını beklemeden doğrudan ihtiyaç duyan aşamaya iletmek.</div>
+
+<h3>1. 5 Aşama (MIPS/RISC-V Klasik)</h3>
+
+<table>
+  <tr><th>Aşama</th><th>Ne yapar?</th><th>Donanım</th></tr>
+  <tr><td>IF</td><td>Instruction Fetch — bellekten komut oku</td><td>PC, I-Mem</td></tr>
+  <tr><td>ID</td><td>Decode + Register Read</td><td>Control, Reg File</td></tr>
+  <tr><td>EX</td><td>Execute — ALU hesabı</td><td>ALU</td></tr>
+  <tr><td>MEM</td><td>Memory access (sadece LW/SW)</td><td>D-Mem</td></tr>
+  <tr><td>WB</td><td>Write Back — sonucu register'a yaz</td><td>Reg File</td></tr>
+</table>
+
+<p>Aşamaları birbirinden ayıran şey, aralarına yerleştirilen <b>pipeline register</b>'larıdır (IF/ID, ID/EX, EX/MEM, MEM/WB). Her saat kenarında bir aşamanın ürettiği her şey — komut bitleri, okunan register değerleri, ALU sonucu, kontrol sinyalleri — bir sonraki register'a kopyalanır. Böylece her aşama bir sonraki saat döngüsünde kendi komutu üzerinde, diğerlerinden bağımsız çalışabilir. Montaj hattındaki "bantlar arası tepsi" gibi düşünebilirsiniz.</p>
+
+<p>"Throughput 5 kat artar" ifadesi ideal durumu anlatır; gerçekte hız kazancı biraz daha azdır. <b>k</b> aşamalı bir pipeline'da <b>n</b> komutun bitmesi için gereken cycle sayısı:</p>
+
+<p style="text-align:center">\( \text{Cycle sayısı} = k + (n - 1) \)</p>
+
+<p>İlk komut boru hattını doldurmak için k cycle harcar (dolum süresi), sonraki her komut ise yalnızca 1 cycle sonra biter. <b>Mini-örnek:</b> k = 5, n = 100 → 5 + 99 = 104 cycle. Aynı uzunlukta cycle'larla pipeline'sız çalışmak 100 × 5 = 500 cycle sürerdi; hız kazancı 500 / 104 ≈ 4,81'dir. n büyüdükçe bu oran 5'e yaklaşır. Ayrıca saat periyodu <b>en yavaş aşamaya</b> göre ayarlanır ve her pipeline register'ı biraz gecikme ekler; aşamalar dengesizse (ör. biri 200 ps, diğeri 120 ps) kazanç daha da azalır.</p>
+
+<p class="co-ipucu">⚠️ <b>Dikkat:</b> Pipeline tek bir komutun süresini (latency) kısaltmaz, hatta pipeline register gecikmeleri nedeniyle biraz uzatır. Kazanç yalnızca birim zamanda biten komut sayısındadır (throughput).</p>
+
+<h3>2. Pipeline Hazards — 3 Tip</h3>
+
+<div class="compare-grid">
+  <div class="compare-cell" style="background:#FFEBEE;border:1px solid #C62828;">
+    <b>⚔️ Structural Hazard</b>
+    <small>Aynı donanıma 2 aşama erişmek istiyor</small>
+    <small>Çözüm: ayrı IMEM + DMEM (Harvard cache)</small>
+  </div>
+  <div class="compare-cell" style="background:#FFF3E0;border:1px solid #E65100;">
+    <b>🔗 Data Hazard</b>
+    <small>Sonraki komut önceki sonuca bağımlı</small>
+    <small>Çözüm: forwarding, stall</small>
+  </div>
+  <div class="compare-cell" style="background:#F3E5F5;border:1px solid #6A1B9A;">
+    <b>🌿 Control Hazard</b>
+    <small>Branch — hangi komut gelecek belirsiz</small>
+    <small>Çözüm: branch prediction</small>
+  </div>
+</div>
+
+<p>Üç hazard'ın ortak noktası, pipeline'ın "her aşama birbirinden bağımsızdır" varsayımının bozulmasıdır. <b>Structural hazard</b>'ı somutlaştıralım: tek bir bellek olsaydı, T4'te bir LW komutu MEM aşamasında veri okurken aynı cycle'da başka bir komut IF aşamasında aynı bellekten komut okumak isterdi; biri beklemek zorunda kalırdı. Ayrı instruction ve data belleği (L1-I ve L1-D cache) bu çakışmayı donanım düzeyinde ortadan kaldırır. Benzer şekilde register file'a aynı cycle'da hem WB yazar hem ID okur; bu çakışma, yazmanın cycle'ın ilk yarısında, okumanın ikinci yarısında yapılmasıyla çözülür.</p>
+
+<p>Structural hazard'lar genellikle tasarım aşamasında donanım çoğaltılarak çözülür. Data ve control hazard'lar ise programın kendisinden kaynaklandığı için çalışma anında yakalanmaları gerekir; bunları sırayla inceleyelim.</p>
+
+<h3>3. Data Hazard — Örnek</h3>
+
+<pre>
+ADD x1, x2, x3    // x1 = x2 + x3 → WB aşamasında yazılır (T5)
+SUB x4, x1, x5    // x1'i OKU → ID aşamasında (T3)
+
+T:   1    2    3    4    5
+i1: IF   ID   EX   MEM  WB    ← x1 WB'de yazılır
+i2:      IF   ID   EX   MEM   ← x1 ID'de okunur → ESKİ DEĞER!
+
+Çözüm 1 (stall): i2'yi 2 cycle bekletir  ❌ yavaş
+Çözüm 2 (forwarding): EX aşamasında direkt sonuç aktarılır ✓
+</pre>
+
+<p>Forwarding'in neden işe yaradığını görmek için şuna dikkat edin: x1'in yeni değeri aslında T3'ün sonunda, ADD'nin EX aşamasında <b>zaten hesaplanmıştır</b>; sadece register file'a henüz yazılmamıştır. Değer o anda EX/MEM pipeline register'ında beklemektedir. SUB'ın bu değere gerçekten ihtiyaç duyduğu an ise ID değil, kendi EX aşaması olan T4'tür. Forwarding birimi, "EX/MEM'deki komutun hedef register'ı (rd) benim kaynak register'ımla (rs1 veya rs2) aynı mı?" diye karşılaştırır; aynıysa ALU girişindeki MUX'u register file yerine EX/MEM'den beslenecek şekilde değiştirir. Sonuç: hiç bekleme olmaz.</p>
+
+<p>Forwarding'in çözemediği bir durum vardır: <b>load-use hazard</b>. LW'nin getirdiği değer ancak MEM aşamasının sonunda hazırdır; hemen arkasındaki komut bu değeri kendi EX aşamasında (yani aynı anda) isterse, veri henüz gelmemiştir. Zamanda geriye veri gönderilemeyeceği için <b>1 cycle stall</b> (bubble) zorunludur:</p>
+
+<pre>
+T:   1    2    3    4    5    6
+LW  x1, 0(x2):  IF   ID   EX   MEM  WB
+ADD x3, x1, x4:      IF   ID   --   EX   MEM   ← 1 bubble, sonra MEM/WB'den forward
+</pre>
+
+<p>Derleyiciler bu bubble'ı gizlemek için LW ile onu kullanan komutun arasına bağımsız bir komut yerleştirir (instruction scheduling).</p>
+
+<h3>4. Branch Prediction</h3>
+
+<pre>
+BEQ x5, x6, label   // equal ise zıpla
+ADD x7, x8, x9      // ← sonraki komut — ama hangisi?
+
+// CPU beklemek zorunda: branch IF → EX'te çözülür (2 cycle sonra)
+// Bu sürede "tahmin et" → doğruysa kazan, yanlışsa flush
+
+Modern tahminciler:
+• Static: backward branch = taken (loop)
+• Dynamic: 2-bit saturating counter
+• Perceptron (yapay sinir hücresi tabanlı) tahminci (ör. AMD Zen)
+</pre>
+
+<p><b>2-bit saturating counter</b> (doyumlu sayaç), her dal için 0–3 arasında değer tutan küçük bir sayaçtır. Dal alındığında (taken) bir artar, alınmadığında bir azalır; ama 3'ün üstüne çıkmaz, 0'ın altına inmez ("doyum"). Değer 2 veya 3 ise tahmin "taken", 0 veya 1 ise "not taken"dır. Kilit fikir şudur: tahminin yön değiştirmesi için <b>arka arkaya iki</b> yanlışlık gerekir.</p>
+
+<div class="viz-card">
+  <div class="viz-title">🔁 2-bit Saturating Counter — Durum Diyagramı</div>
+  <svg class="viz-svg" viewBox="0 0 640 150" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="ok2b" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#37474F"/></marker></defs>
+    <g font-size="11" text-anchor="middle" font-weight="700">
+      <rect x="20" y="50" width="120" height="44" rx="10" fill="#FFEBEE" stroke="#C62828"/><text x="80" y="70" fill="#B71C1C">00 Güçlü</text><text x="80" y="86" fill="#B71C1C">Not Taken</text>
+      <rect x="180" y="50" width="120" height="44" rx="10" fill="#FFF3E0" stroke="#E65100"/><text x="240" y="70" fill="#E65100">01 Zayıf</text><text x="240" y="86" fill="#E65100">Not Taken</text>
+      <rect x="340" y="50" width="120" height="44" rx="10" fill="#E3F2FD" stroke="#1976D2"/><text x="400" y="70" fill="#0D47A1">10 Zayıf</text><text x="400" y="86" fill="#0D47A1">Taken</text>
+      <rect x="500" y="50" width="120" height="44" rx="10" fill="#E8F5E9" stroke="#2E7D32"/><text x="560" y="70" fill="#1B5E20">11 Güçlü</text><text x="560" y="86" fill="#1B5E20">Taken</text>
+    </g>
+    <g stroke="#37474F" stroke-width="1.5" fill="none" marker-end="url(#ok2b)">
+      <path d="M140,62 L178,62"/><path d="M300,62 L338,62"/><path d="M460,62 L498,62"/>
+      <path d="M180,84 L142,84"/><path d="M340,84 L302,84"/><path d="M500,84 L462,84"/>
+    </g>
+    <g font-size="10" fill="#37474F" text-anchor="middle">
+      <text x="320" y="30">Üst oklar (→): dal alındı (T) · Alt oklar (←): dal alınmadı (NT)</text>
+      <text x="320" y="125">Uçlarda doyum: 11'de T gelirse 11'de kalır, 00'da NT gelirse 00'da kalır</text>
+    </g>
+  </svg>
+  <div class="viz-caption">Tahmin, sayacın üst bitidir: 1x → taken, 0x → not taken. Tek bir sürpriz (ör. döngü çıkışı) güçlü durumu yalnızca zayıfa indirir, tahmini değiştirmez.</div>
+</div>
+
+<p><b>Mini-örnek:</b> 10 tur dönen bir iç döngü dalı düşünün (9 kez taken, 1 kez çıkışta not taken) ve döngü defalarca çalıştırılsın. 1-bit tahminci her döngü çalıştırmasında <b>2</b> kez yanılır: çıkışta (taken bekliyordu) ve döngüye yeniden girişte (son gördüğü not taken olduğu için). 2-bit sayaç ise çıkışta 11'den 10'a iner, hâlâ "taken" tahmin eder; yeniden girişte doğru bilir. Yani her çalıştırmada yalnızca <b>1</b> yanlışlık.</p>
+
+<p>Yanlış tahminin maliyeti CPI formülüyle ölçülür: <b>CPI = 1 + (dal oranı × yanlış tahmin oranı × ceza)</b>. Burada dal oranı komutların ne kadarının dal olduğu, ceza ise flush edilen cycle sayısıdır. Örneğin komutların %20'si dal, tahmin %95 doğru (%5 yanlış) ve ceza 15 cycle ise CPI = 1 + 0,20 × 0,05 × 15 = 1,15 olur; yani yalnızca %5'lik bir yanılgı programı %15 yavaşlatır. Derin pipeline'lı modern CPU'larda tahmincilerin bu kadar önemli olmasının nedeni budur.</p>
+
+<h3>5. Superscalar + Out-of-Order</h3>
+
+<pre>
+Modern CPU'lar tek pipeline değil:
+• Superscalar: aynı cycle 4-8 komut çalıştır (paralel pipeline)
+• Out-of-Order: komutları bağımsızsa sırayı değiştir
+• Speculative: dal tahminine güvenerek ileri çalış
+
+Örnek: Apple M1 büyük çekirdekleri 8-wide decode, 10+ execution unit.
+</pre>
+
+<p><b>Sıra değişince yeni tehlikeler: WAR ve WAW.</b> Sıralı (in-order) 5 aşamalı pipeline'da yalnızca RAW (Read After Write) bağımlılığı sorun çıkarır. Komutların sırası değiştirildiğinde iki tür "sahte" bağımlılık daha önem kazanır:</p>
+<pre>
+i1: add x1, x2, x3
+i2: sub x4, x1, x5     # RAW: i2, i1'in yazdığı x1'i okur  (gerçek bağımlılık)
+i3: mul x1, x6, x7     # WAW: i3 de x1'e yazar → i1'den önce yazarsa sonuç bozulur
+                       # WAR: i3, i2 x1'i okumadan önce yazarsa i2 yanlış değeri okur
+</pre>
+<p>WAR (Write After Read) ve WAW (Write After Write) gerçek veri akışından değil, yalnızca <b>aynı register adının</b> yeniden kullanılmasından doğar. Out-of-order işlemciler bunları <b>register yeniden adlandırma</b> (register renaming) ile ortadan kaldırır: i3'ün yazdığı x1, donanımda farklı bir fiziksel register'a (ör. P37) eşlenir. Böylece i3, i1 ve i2'yi beklemeden çalışabilir. Ders 7'de değinilen "100+ fiziksel register" bu iş için vardır. RAW ise gerçek bir bağımlılıktır; hiçbir adlandırma hilesi, henüz hesaplanmamış bir değeri önceden üretemez.</p>
+
+<div class="ozet-kutu"><b>💡 Özet:</b> Pipeline = 5 aşama paralel. 3 tip hazard: structural (donanım çakışma), data (bağımlılık), control (branch). Forwarding data hazard'ı çözer. Branch prediction kritik — yanlışlık 10-20 cycle pahalı.</div>
+
+<div class="under-hood">
+  <div class="uh-tag">UNDER THE HOOD</div>
+  <h4>Spectre ve Meltdown — Pipeline'in karanlık yüzü</h4>
+  <p><b>2018 Spectre & Meltdown:</b> Speculative execution güvenlik zafiyeti. CPU "belki" senaryoyu ileri çalıştırır, yanlışsa geri alır — ama cache'de iz bırakır. Saldırgan timing ile bu izlerden başka process'in bellek içeriğini çıkarır. <b>Spectre neredeyse tüm modern spekülatif CPU'ları</b> (Intel, AMD, ARM) etkiledi; Meltdown ağırlıkla Intel'i (ve bazı ARM çekirdeklerini). Yazılım yamaları iş yüküne göre birkaç yüzdeden %30'a varan performans kaybı getirdi. Bu olay pipeline'ın ne kadar karmaşık+tehlikeli olduğunu gösterdi.</p>
+  <p><b>Branch predictor'un yapısı:</b> Basit: 1-bit (son ne yaptıysa aynını yap). Gelişmiş: 2-bit saturating counter (strongly/weakly taken/not-taken). Modern: <b>TAGE predictor</b> — geçmiş örüntüleri kullanır, %99+ doğruluk. Intel, AMD, Apple hepsi farklı tahminciler kullanır; detaylar gizli.</p>
+  <p><b>Memory disambiguation:</b> SW x1, 0(x2); LW x3, 0(x4) — x2 ve x4 aynı adresi mi gösteriyor? Store'un adresi henüz hesaplanmadıysa CPU bilemez. <b>Memory dependence prediction</b>: "bağımsız" diye tahmin edip load'u erken çalıştır, yanlışsa flush. Adresler aynı çıkarsa <b>store-to-load forwarding</b> veriyi store buffer'dan doğrudan load'a iletir.</p>
+</div>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 1 (Kolay) — Pipeline hızlanması</div>
+  <p><b>Soru:</b> Her aşama 200 ps sürüyor (5 aşama). Tek-cycle CPU'da bir komut 1000 ps. 100 komutluk, hazard'sız bir program için iki tasarımın süresi ve hızlanma oranı nedir?</p>
+  <ol>
+    <li>Tek-cycle: 100 × 1000 ps = 100 000 ps = 100 ns.</li>
+    <li>Pipeline: ilk komut 5 cycle'da çıkar, sonra her cycle bir komut → (5 + 99) × 200 ps = 20 800 ps = 20,8 ns.</li>
+    <li>Hızlanma = 100 / 20,8 ≈ 4,81.</li>
+  </ol>
+  <p class="co-sonuc"><b>Sonuç:</b> ≈ 4,8 kat. Komut sayısı arttıkça oran 5'e yaklaşır (k aşama için ideal sınır k).</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Pipeline süresini 100 × 200 ps saymak: pipeline'ın dolması için gereken ilk 4 cycle'ı (fill) unutmak. Ayrıca gerçekte aşamalar eşit değildir; en yavaş aşama periyodu belirler.</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 2 (Orta) — Hangi forwarding yolu?</div>
+  <p><b>Soru:</b> Aşağıdaki kodda bağımlılıkları bul ve forwarding'in nereden yapıldığını söyle.</p>
+<pre>
+i1: add x1, x2, x3
+i2: sub x4, x1, x5      # x1'e bağlı (1 komut sonra)
+i3: and x6, x1, x7      # x1'e bağlı (2 komut sonra)
+
+cycle:  1   2   3   4   5   6   7
+i1:     IF  ID  EX  MEM WB
+i2:         IF  ID  EX  MEM WB
+i3:             IF  ID  EX  MEM WB
+</pre>
+  <ol>
+    <li>i2 x1'e cycle 4'te (EX) ihtiyaç duyar; i1'in sonucu o anda EX/MEM pipeline register'ında → <b>EX/MEM → EX</b> forwarding.</li>
+    <li>i3 x1'e cycle 5'te (EX) ihtiyaç duyar; sonuç MEM/WB register'ında → <b>MEM/WB → EX</b> forwarding.</li>
+  </ol>
+  <p class="co-sonuc"><b>Sonuç:</b> İki RAW bağımlılığı da forwarding ile çözülür, <b>hiç stall yok</b>; toplam 7 cycle.</p>
+  <p class="co-ipucu"><b>💡 İpucu:</b> RAW (Read After Write) = önce yazan, sonra okuyan komut. Mesafe 3 komut veya fazlaysa register file "ilk yarıda yaz, ikinci yarıda oku" ile çözülür, forwarding gerekmez.</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 3 (Orta) — Load-use hazard ve kod yeniden sıralama</div>
+  <p><b>Soru:</b> Forwarding'li bir pipeline'da aşağıdaki kod kaç cycle sürer? Komutları yeniden sıralayarak stall'ları kaldır.</p>
+<pre>
+lw  x1, 0(x2)
+add x3, x1, x4     # x1 hemen kullanılıyor → load-use
+lw  x5, 4(x2)
+add x6, x5, x7     # x5 hemen kullanılıyor → load-use
+</pre>
+  <ol>
+    <li>LW'nin verisi ancak MEM aşamasının <i>sonunda</i> hazırdır; hemen sonraki komutun EX'i aynı cycle'dadır → forwarding bile yetmez, <b>1 stall</b> gerekir.</li>
+    <li>İki load-use → 2 stall. Süre = (5 + 3) + 2 = 10 cycle.</li>
+    <li>Yeniden sıralama: <code>lw x1</code> ; <code>lw x5</code> ; <code>add x3, x1, x4</code> ; <code>add x6, x5, x7</code>. Artık her LW ile kullanımı arasında bir komut var → MEM/WB → EX forwarding yeterli.</li>
+  </ol>
+  <p class="co-sonuc"><b>Sonuç:</b> 10 cycle → 8 cycle. Derleyicilerin "instruction scheduling" yaptığı şey budur.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Sıralamayı değiştirirken yeni bir bağımlılık yaratmak (ör. ikinci LW'nin adres register'ı birinci ADD'in sonucu olsaydı bu sıralama yanlış olurdu).</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 4 (Zor) — Hazard'lı ortalama CPI</div>
+  <p><b>Soru:</b> İdeal CPI = 1. Komutların %25'i LW ve bunların %40'ını hemen kullanan bir komut izliyor (1 stall). Komutların %20'si branch; tahmincinin isabetsizlik oranı %10, ceza 2 cycle. Ortalama CPI nedir?</p>
+  <ol>
+    <li>Load-use katkısı: 0,25 × 0,40 × 1 = 0,10.</li>
+    <li>Branch katkısı: 0,20 × 0,10 × 2 = 0,04.</li>
+    <li>CPI = 1 + 0,10 + 0,04 = 1,14.</li>
+  </ol>
+  <p class="co-sonuc"><b>Sonuç:</b> CPI = 1,14 → ideal pipeline'a göre süre %14 uzar (performans 1/1,14 ≈ 0,88, yani ≈ %12 düşer).</p>
+  <p class="co-ipucu"><b>💡 İpucu:</b> Genel kalıp: <code>CPI = CPI_ideal + Σ (olay sıklığı × olay başına ceza)</code>. Sıklıkların hepsi "komut başına" olmalı; "LW'lerin %40'ı" gibi oranları önce komut başına çevir.</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 5 (Zor) — 1-bit ve 2-bit tahminci karşılaştırması</div>
+  <p><b>Soru:</b> Bir iç döngünün branch'i şu sırayla gerçekleşiyor: T T T N T T T N (T = taken, N = not taken). 1-bit tahminci "T" ile, 2-bit sayaç "strongly taken" (11) ile başlıyor. Her birinin yanlış tahmin sayısı?</p>
+<pre>
+Gerçek :  T  T  T  N  T  T  T  N
+1-bit  :  T  T  T  T  N  T  T  T      ✗ at 4, 5, 8  → 3 yanlış
+2-bit  :  T  T  T  T  T  T  T  T      ✗ at 4, 8     → 2 yanlış
+2-bit durum: 11 11 11 11→10 10→11 11 11 11→10
+</pre>
+  <ol>
+    <li>1-bit: "son sonuç neyse onu tahmin et". N gelince tahmin N'e döner, döngü yeniden başlayınca (T) bir kez daha yanılır → her döngü çıkışında 2 hata.</li>
+    <li>2-bit: tek bir N sayacı yalnızca "weakly taken"a (10) düşürür, tahmin hâlâ T → döngü çıkışı başına 1 hata.</li>
+  </ol>
+  <p class="co-sonuc"><b>Sonuç:</b> 1-bit: 3/8 yanlış; 2-bit: 2/8 yanlış (Python simülasyonuyla doğrulandı).</p>
+  <p class="co-ipucu"><b>💡 İpucu:</b> 2-bit sayaç "fikrini değiştirmek için iki kez yanılmalı" kuralıdır; döngü branch'lerinde bu tam olarak istenen davranıştır.</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 6 (Orta) — Dengesiz aşamalar ve pipeline register yükü</div>
+  <p><b>Soru:</b> Aşama gecikmeleri: IF 200 ps, ID 100 ps, EX 200 ps, MEM 200 ps, WB 100 ps. Her pipeline register'ı 20 ps ek gecikme getiriyor. Tek-cycle tasarımla (800 ps) karşılaştırıldığında, 1000 komutluk hazard'sız bir programda hızlanma ne olur? Tek bir komutun gecikmesi (latency) nedir?</p>
+  <ol>
+    <li>Saat periyodu = en yavaş aşama + register yükü = 200 + 20 = 220 ps.</li>
+    <li>Pipeline süresi = (5 + 999) × 220 ps = 220 880 ps ≈ 220,9 ns. Tek-cycle: 1000 × 800 ps = 800 ns.</li>
+    <li>Hızlanma = 800 / 220,9 ≈ 3,62.</li>
+    <li>Tek komutun gecikmesi = 5 × 220 = 1100 ps; tek-cycle tasarımdaki 800 ps'den <i>uzundur</i>.</li>
+  </ol>
+  <p class="co-sonuc"><b>Sonuç:</b> Hızlanma ≈ 3,6 kat (ideal 5 değil); tek komutun gecikmesi 800 ps'den 1100 ps'ye çıkar.</p>
+  <p class="co-ipucu"><b>💡 Neden 5 değil?</b> (1) Aşamalar dengesiz: toplam iş 800 ps, ama saat en yavaş aşamaya (200 ps) göre ayarlanıyor; ID ve WB her döngünün yarısını boş geçiriyor. (2) Her pipeline register'ı sabit bir yük ekliyor. Aşama sayısını artırmak bu yüzden belirli bir noktadan sonra fayda getirmez: register yükü ve yanlış tahmin cezası (daha derin pipeline = daha çok flush edilen komut) kazancı yer.</p>
+</div>
+
+<p><b>Sahada branch prediction:</b> Tahmincinin etkisi sıradan kodda bile ölçülebilir. Klasik bir deney: rastgele sayılardan oluşan büyük bir dizide <code>if (a[i] &gt;= 128) toplam += a[i];</code> döngüsü çalıştırılır. Dizi önceden <b>sıralanırsa</b> aynı döngü belirgin biçimde hızlanır, oysa yapılan iş tamamen aynıdır. Sıralı dizide dal önce hep "alınmaz", sonra hep "alınır"; tahminci neredeyse hiç yanılmaz. Rastgele dizide ise dal yazı-tura gibidir ve yaklaşık her iki seferden birinde pipeline boşaltılır. Derleyiciler ve performans odaklı programcılar bu yüzden bazen dalı tamamen kaldıran <b>dalsız</b> (branchless) kod üretir; örneğin x86'daki koşullu taşıma (<code>cmov</code>) komutu, iki değerden birini dal kullanmadan seçer.</p>
+
+<h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
+<ul>
+  <li><b>"Pipeline her komutu hızlandırır":</b> Pipeline throughput'u artırır, latency'yi kısaltmaz; Örnek 6'da tek komutun süresi uzadı.</li>
+  <li><b>"Forwarding tüm data hazard'larını çözer":</b> Load-use durumunda en az 1 bubble kaçınılmazdır.</li>
+  <li><b>"Daha fazla aşama, her zaman daha yüksek performans":</b> Pipeline register yükü ve büyüyen yanlış tahmin cezası, belirli bir derinlikten sonra kazancı siler.</li>
+  <li><b>Hazard ile hatayı (bug) karıştırmak:</b> Hazard programcının hatası değil, donanımın ele alması gereken bir durumdur. Doğru tasarlanmış bir pipeline, hazard olsa da doğru sonucu üretir; sadece biraz daha yavaş olabilir.</li>
+  <li><b>WAR/WAW'ın sıralı 5 aşamalı pipeline'da sorun çıkardığını sanmak:</b> Bu tasarımda register'a yazma her zaman WB'de, program sırasıyla yapılır; WAR/WAW asıl olarak out-of-order çalışmada önem kazanır.</li>
+</ul>
+
+<h3>🎓 Ders Sonu Alıştırmaları</h3>
+<ol>
+  <li><b>Pipeline Stages:</b> RISC-V klasik 5 aşamayı sırala.
+    <details><summary><b>Cevabı göster</b></summary>IF → ID → EX → MEM → WB</details>
+  </li>
+  <li><b>Throughput:</b> 5-stage pipeline throughput ideal olarak kaç kat?
+    <details><summary><b>Cevabı göster</b></summary>5x (her cycle 1 komut).</details>
+  </li>
+  <li><b>Data Hazard:</b> ADD x1,...; SUB x2,x1,... — hangi hazard?
+    <details><summary><b>Cevabı göster</b></summary>RAW (Read After Write) data hazard.</details>
+  </li>
+  <li><b>Forwarding:</b> Forwarding ne yapar?
+    <details><summary><b>Cevabı göster</b></summary>EX sonucunu WB'ye gitmeden direkt sonraki komuta yönlendirir; stall'ı önler.</details>
+  </li>
+  <li><b>Control Hazard:</b> BEQ sonrası hangi aşamada karar verilir?
+    <details><summary><b>Cevabı göster</b></summary>EX aşamasında (zero flag). O zamana kadar 2 komut pipeline'a girdi — flush gerekir.</details>
+  </li>
+  <li><b>Branch Prediction:</b> Bir döngü için static predictor kararı?
+    <details><summary><b>Cevabı göster</b></summary>Backward taken — döngü genelde tekrar eder.</details>
+  </li>
+  <li><b>Superscalar:</b> 4-wide superscalar ne demek?
+    <details><summary><b>Cevabı göster</b></summary>Aynı cycle 4 komut decode/execute edebilir (paralel pipeline).</details>
+  </li>
+  <li><b>Speculation Maliyeti:</b> Yanlış tahmin kaç cycle kayba neden olur?
+    <details><summary><b>Cevabı göster</b></summary>Modern derin pipeline: 10-20 cycle. Büyük kayıp — branch prediction kritik.</details>
+  </li>
+</ol>
+
+
+<div class="ders-nav"><a href="/blog/mimari/data7/">← 7. Datapath + Control</a><a href="/blog/mimari/">📚 Ders ana sayfası</a><a href="/blog/mimari/data9/">9. Cache →</a></div>
+          </div>
+        </article>
+      </div>
+    </div>
+    <footer class="fixed-bottom">
+      <div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div>
+    </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js" integrity="sha256-/xUj+3OJU5yExlq6GSYGSHk7tPXikynS7ogEvDej/m4=" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.2/dist/umd/popper.min.js" integrity="sha256-l/1pMF/+J4TThfgARS6KwWrk/egwuVvhRzfLAMQ6Ds4=" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js" integrity="sha256-SyTu6CwrfOhaznYZPoolVw2rxoY7lKYKQvqbtqN93HI=" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/js/mdb.min.js" integrity="sha256-NdbiivsvWt7VYCt6hYNT3h/th9vSTL4EDWeGs5SN3DA=" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/masonry-layout@4.2.2/dist/masonry.pkgd.min.js" integrity="sha256-Nn1q/fx0H7SNLZMQ5Hw5JLaTRZp0yILA/FRexe19VdI=" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/imagesloaded@4/imagesloaded.pkgd.min.js"></script>
+  <script defer src="/assets/js/masonry.js" type="text/javascript"></script>
+  <script src="https://cdn.jsdelivr.net/npm/medium-zoom@1.0.6/dist/medium-zoom.min.js" integrity="sha256-EdPgYcPk/IIrw7FYeuJQexva49pVRZNmt3LculEr7zM=" crossorigin="anonymous"></script>
+  <script src="/assets/js/zoom.js"></script>
+  <script src="/assets/js/common.js"></script>
+  <script type="text/javascript">window.MathJax = { tex: { tags: 'ams' } };</script>
+  <script defer type="text/javascript" id="MathJax-script" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.0/es5/tex-mml-chtml.js"></script>
+
+<script>
+(function() {
+  function initQuiz(box) {
+    var dataEl = box.querySelector('script.quiz-data');
+    if (!dataEl) return;
+    var data; try { data = JSON.parse(dataEl.textContent); } catch(e) { return; }
+    var body = box.querySelector('.quiz-body'); if (!body) return;
+    body.innerHTML = ''; var answered = 0, correct = 0, total = data.questions.length;
+    data.questions.forEach(function(q, qi) {
+      var qEl = document.createElement('div'); qEl.className = 'quiz-q';
+      qEl.innerHTML = '<div class="q-text">' + (qi+1) + '. ' + q.q + '</div><div class="q-opts"></div><div class="q-feedback"></div>';
+      var optsEl = qEl.querySelector('.q-opts'); var fbEl = qEl.querySelector('.q-feedback');
+      q.opts.forEach(function(opt, oi) {
+        var btn = document.createElement('button'); btn.className = 'q-opt'; btn.type = 'button';
+        btn.textContent = String.fromCharCode(65+oi) + ') ' + opt;
+        btn.addEventListener('click', function() {
+          if (qEl.dataset.answered) return; qEl.dataset.answered = '1'; answered++;
+          var isRight = (oi === q.correct);
+          if (isRight) { btn.classList.add('correct'); correct++; }
+          else { btn.classList.add('wrong'); var r = optsEl.children[q.correct]; if (r) r.classList.add('correct'); }
+          Array.prototype.forEach.call(optsEl.children, function(b) { b.disabled = true; });
+          fbEl.className = 'q-feedback show ' + (isRight ? 'ok' : 'no');
+          fbEl.textContent = (isRight ? '✓ Dogru! ' : '✗ Yanlis. ') + (q.explain || '');
+          if (answered === total) showResult();
+        });
+        optsEl.appendChild(btn);
+      });
+      body.appendChild(qEl);
+    });
+    var resultEl = box.querySelector('.quiz-result');
+    if (!resultEl) { resultEl = document.createElement('div'); resultEl.className = 'quiz-result'; box.appendChild(resultEl); }
+    else { resultEl.className = 'quiz-result'; resultEl.innerHTML = ''; }
+    function showResult() {
+      var pct = Math.round(100*correct/total); var badge, msg;
+      if (pct >= 80) { badge = 'background:#43A047;color:#fff'; msg = 'Basarili!'; }
+      else if (pct >= 60) { badge = 'background:#FB8C00;color:#fff'; msg = 'Iyi.'; }
+      else { badge = 'background:#E53935;color:#fff'; msg = 'Tekrar oku.'; }
+      resultEl.innerHTML = '<div class="r-score">Skor: ' + correct + ' / ' + total + ' (' + pct + '%)</div><div class="r-badge" style="' + badge + '">' + msg + '</div><br><button class="r-reset" type="button">Tekrar Dene</button>';
+      resultEl.classList.add('show');
+      resultEl.querySelector('.r-reset').addEventListener('click', function() { initQuiz(box); });
+    }
+  }
+  document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.quiz-box').forEach(initQuiz);
+  });
+})();
+</script>
+  </body>
+</html>

@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zustand / Jotai | React</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+<link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🐻</text></svg>">
+<link rel="stylesheet" href="/assets/css/main.css">
+<style>body{font-family:Arial,sans-serif;margin:40px}.container,.post-content{text-align:justify}pre{background:#f4f7fb;color:#003566;overflow-x:auto;font-size:14px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;max-width:820px;padding:12px;border-radius:4px;display:block;margin:10px 0;border-left:4px solid #0277BD}table{border-collapse:collapse;margin:14px 0;width:100%;max-width:820px}table th,table td{border:1px solid #d8dde6;padding:8px 12px;text-align:left}table th{background:#E1F5FE;color:#0277BD}table tr:nth-child(even) td{background:#fafbfd}h2{color:#0277BD;border-bottom:2px solid #E1F5FE;padding-bottom:6px;margin-top:28px}h3{color:#FB8C00;margin-top:22px}.post-title{color:#0277BD}code{background:#E1F5FE;color:#0277BD;padding:1px 5px;border-radius:3px;font-family:"Courier New",monospace}pre code{background:none;color:inherit;padding:0}.tip-box{background:#FFFDE7;border-left:4px solid #FFC107;padding:12px 16px;margin:14px 0;border-radius:4px}.visual{background:linear-gradient(135deg,#F0F9FF,#E1F5FE);border:1px solid #B3E5FC;border-radius:8px;padding:18px;margin:18px 0;text-align:center;max-width:820px}.visual svg{max-width:100%;height:auto}.visual-cap{font-size:0.85rem;color:#555;margin-top:10px;font-style:italic}</style></head>
+<body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+<div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">16. Zustand / Jotai</h2></header><article class="post-content"><div class="container">
+
+<p style="text-align:center;color:#555;font-style:italic;">Minimal boilerplate, hızlı setup — Redux'a hafif alternatifler</p>
+
+<div class="tip-box"><b>💡 Sezgi — Neden önemli?</b> Context her değişimde tüm abonelerini render eder ve Redux kurulumu çok dosya ister. <b>Zustand</b> ve <b>Jotai</b> bu iki ucun arasındadır. <b>Store</b> (depo), state'i ve onu değiştiren fonksiyonları (<b>action</b>) bir arada tutan nesnedir. Zustand'da tek bir store vardır ve component'ler bir <b>selector</b> (store'dan yalnızca ihtiyaç duyulan parçayı seçen fonksiyon, ör. <code>s =&gt; s.bears</code>) ile abone olur; sadece seçtikleri parça değişince render olurlar. Jotai'de ise state, <b>atom</b> denen çok küçük bağımsız parçalara bölünür; her component yalnızca kullandığı atomlara bağlıdır — bir tablodaki hücreler gibi.</div>
+
+
+<h2>1. Zustand — Hook-Based Store</h2>
+<pre>npm install zustand
+
+// store/useBearStore.js
+import { create } from 'zustand';
+
+export const useBearStore = create((set, get) =&gt; ({
+  bears: 0,
+  fish:  0,
+  increasePopulation: () =&gt; set((state) =&gt; ({ bears: state.bears + 1 })),
+  removeAllBears:     () =&gt; set({ bears: 0 }),
+  eatFish:            () =&gt; set((state) =&gt; ({ fish: state.fish - 1 }))
+}));
+
+// Component
+function BearCounter() {
+  const bears = useBearStore(s =&gt; s.bears);   // selector
+  return &lt;h1&gt;{bears} ayı&lt;/h1&gt;;
+}
+
+function Controls() {
+  const increase = useBearStore(s =&gt; s.increasePopulation);
+  return &lt;button onClick={increase}&gt;Bir ayı daha&lt;/button&gt;;
+}</pre>
+
+<p><b>Provider yok!</b> Hook'u herhangi bir component'tan import et, kullan. <b>Selector</b> kullanarak sadece ilgili alan değişince re-render olur.</p>
+
+<div class="visual">
+<svg viewBox="0 0 720 230" xmlns="http://www.w3.org/2000/svg">
+  <text x="180" y="20" text-anchor="middle" font-size="13" font-weight="bold" fill="#0277BD">Redux/Context — Provider gerekli</text>
+  <rect x="30" y="35" width="300" height="180" rx="8" fill="#FFEBEE" stroke="#c62828" stroke-width="1.5"/>
+  <rect x="60" y="55" width="240" height="22" rx="3" fill="#FFCDD2" stroke="#c62828"/>
+  <text x="180" y="71" text-anchor="middle" font-size="11" font-family="Courier New">&lt;Provider store={store}&gt;</text>
+  <rect x="75" y="82" width="210" height="22" rx="3" fill="#FFCDD2" stroke="#c62828"/>
+  <text x="180" y="98" text-anchor="middle" font-size="11" font-family="Courier New"> &lt;ThemeProvider&gt;</text>
+  <rect x="90" y="109" width="180" height="22" rx="3" fill="#FFCDD2" stroke="#c62828"/>
+  <text x="180" y="125" text-anchor="middle" font-size="11" font-family="Courier New">  &lt;AuthProvider&gt;</text>
+  <rect x="105" y="136" width="150" height="22" rx="3" fill="#fff" stroke="#c62828"/>
+  <text x="180" y="152" text-anchor="middle" font-size="11" font-family="Courier New">   &lt;App /&gt;</text>
+  <text x="180" y="180" text-anchor="middle" font-size="11" fill="#c62828">"Provider hell"</text>
+  <text x="180" y="200" text-anchor="middle" font-size="11" fill="#c62828">+ setup boilerplate</text>
+
+  <text x="540" y="20" text-anchor="middle" font-size="13" font-weight="bold" fill="#1B5E20">Zustand — Provider yok</text>
+  <rect x="390" y="35" width="300" height="180" rx="8" fill="#E8F5E9" stroke="#1B5E20" stroke-width="1.5"/>
+  <rect x="430" y="55" width="220" height="40" rx="6" fill="#fff" stroke="#1B5E20"/>
+  <text x="540" y="80" text-anchor="middle" font-size="11" font-family="Courier New">create((set) =&gt; ({...}))</text>
+  <text x="540" y="105" text-anchor="middle" font-size="10" fill="#1B5E20">// module-scope store</text>
+
+  <rect x="430" y="120" width="220" height="22" rx="3" fill="#C8E6C9" stroke="#1B5E20"/>
+  <text x="540" y="136" text-anchor="middle" font-size="11" font-family="Courier New">&lt;App /&gt;</text>
+
+  <line x1="540" y1="148" x2="450" y2="170" stroke="#1B5E20" stroke-width="2" marker-end="url(#a16)"/>
+  <line x1="540" y1="148" x2="540" y2="170" stroke="#1B5E20" stroke-width="2" marker-end="url(#a16)"/>
+  <line x1="540" y1="148" x2="630" y2="170" stroke="#1B5E20" stroke-width="2" marker-end="url(#a16)"/>
+
+  <rect x="410" y="175" width="80" height="30" rx="4" fill="#fff" stroke="#1B5E20"/>
+  <text x="450" y="195" text-anchor="middle" font-size="10">A useBearStore</text>
+  <rect x="500" y="175" width="80" height="30" rx="4" fill="#fff" stroke="#1B5E20"/>
+  <text x="540" y="195" text-anchor="middle" font-size="10">B useBearStore</text>
+  <rect x="590" y="175" width="80" height="30" rx="4" fill="#fff" stroke="#1B5E20"/>
+  <text x="630" y="195" text-anchor="middle" font-size="10">C useBearStore</text>
+
+  <defs><marker id="a16" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><polygon points="0 0,10 3,0 6" fill="#1B5E20"/></marker></defs>
+</svg>
+<div class="visual-cap">Zustand store module-scope (singleton); herhangi bir component import edip kullanır. Wrapping yok.</div>
+</div>
+
+<h2>2. Zustand Async Action</h2>
+<pre>const useUserStore = create((set) =&gt; ({
+  user: null,
+  loading: false,
+  error: null,
+  fetchUser: async (id) =&gt; {
+    set({ loading: true, error: null });
+    try {
+      const r = await fetch(`/api/users/${id}`);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);   // 404/500 de catch'e düşsün
+      const user = await r.json();
+      set({ user, loading: false });
+    } catch (err) {
+      set({ error: err, loading: false });
+    }
+  }
+}));</pre>
+
+<h2>3. Persist Middleware (localStorage)</h2>
+<pre>import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+
+const useStore = create(
+  persist(
+    (set) =&gt; ({
+      theme: 'light',
+      toggleTheme: () =&gt; set((s) =&gt; ({ theme: s.theme === 'light' ? 'dark' : 'light' }))
+    }),
+    { name: 'app-storage' }
+  )
+);
+// Otomatik localStorage sync</pre>
+
+<h2>4. DevTools Middleware</h2>
+<pre>import { devtools } from 'zustand/middleware';
+
+const useStore = create(devtools((set) =&gt; ({...})));
+// Redux DevTools'ta görünür</pre>
+
+<h2>5. Immer Middleware (Nested State)</h2>
+<pre>npm install immer          # immer middleware ayrı paketi ister
+
+import { immer } from 'zustand/middleware/immer';
+
+const useStore = create(immer((set) =&gt; ({
+  user: { profile: { name: '', age: 0 } },
+  updateName: (name) =&gt; set((s) =&gt; { s.user.profile.name = name; })
+})));</pre>
+
+<h2>6. Jotai — Atomic State</h2>
+<pre>npm install jotai
+
+import { atom, useAtom } from 'jotai';
+
+// Tek bir atom = tek bir state parçası
+const countAtom = atom(0);
+const doubledAtom = atom((get) =&gt; get(countAtom) * 2);    // derived
+
+function Counter() {
+  const [count, setCount] = useAtom(countAtom);
+  const [doubled] = useAtom(doubledAtom);
+  return (
+    &lt;&gt;
+      &lt;p&gt;{count} (x2 = {doubled})&lt;/p&gt;
+      &lt;button onClick={() =&gt; setCount(c =&gt; c + 1)}&gt;+&lt;/button&gt;
+    &lt;/&gt;
+  );
+}</pre>
+
+<h2>7. Jotai Async Atom</h2>
+<pre>const userAtom = atom(async (get) =&gt; {
+  const r = await fetch('/api/me');
+  return r.json();
+});
+
+function User() {
+  const [user] = useAtom(userAtom);   // Suspense ile çalışır
+  return &lt;p&gt;{user.name}&lt;/p&gt;;
+}
+
+// Wrap with Suspense
+&lt;Suspense fallback={&lt;Spinner /&gt;}&gt;
+  &lt;User /&gt;
+&lt;/Suspense&gt;</pre>
+
+<div class="visual">
+<svg viewBox="0 0 720 230" xmlns="http://www.w3.org/2000/svg">
+  <text x="180" y="20" text-anchor="middle" font-size="13" font-weight="bold" fill="#0277BD">Redux/Zustand — Tek Store</text>
+  <rect x="30" y="35" width="300" height="180" rx="8" fill="#FFF3E0" stroke="#FB8C00" stroke-width="1.5"/>
+  <rect x="60" y="55" width="240" height="100" rx="6" fill="#fff" stroke="#FB8C00"/>
+  <text x="180" y="75" text-anchor="middle" font-size="12" font-weight="bold" fill="#FB8C00">Tek büyük store</text>
+  <text x="80" y="95" font-size="11" font-family="Courier New">user: {...}</text>
+  <text x="80" y="113" font-size="11" font-family="Courier New">cart: [...]</text>
+  <text x="80" y="131" font-size="11" font-family="Courier New">theme: 'dark'</text>
+  <text x="80" y="149" font-size="11" font-family="Courier New">posts: {data, status}</text>
+
+  <text x="180" y="180" text-anchor="middle" font-size="11" fill="#FB8C00">Tek root state ağacı</text>
+  <text x="180" y="200" text-anchor="middle" font-size="11" fill="#666">Selector ile parça okunur</text>
+
+  <text x="540" y="20" text-anchor="middle" font-size="13" font-weight="bold" fill="#0277BD">Jotai — Atomik State</text>
+  <rect x="390" y="35" width="300" height="180" rx="8" fill="#E8F5E9" stroke="#1B5E20" stroke-width="1.5"/>
+
+  <circle cx="450" cy="80" r="22" fill="#fff" stroke="#1B5E20" stroke-width="1.5"/>
+  <text x="450" y="84" text-anchor="middle" font-size="10">userAtom</text>
+  <circle cx="520" cy="80" r="22" fill="#fff" stroke="#1B5E20" stroke-width="1.5"/>
+  <text x="520" y="84" text-anchor="middle" font-size="10">cartAtom</text>
+  <circle cx="590" cy="80" r="22" fill="#fff" stroke="#1B5E20" stroke-width="1.5"/>
+  <text x="590" y="84" text-anchor="middle" font-size="10">themeAtom</text>
+  <circle cx="660" cy="80" r="22" fill="#fff" stroke="#1B5E20" stroke-width="1.5"/>
+  <text x="660" y="84" text-anchor="middle" font-size="10">countAtom</text>
+
+  <circle cx="485" cy="135" r="22" fill="#C8E6C9" stroke="#1B5E20" stroke-width="1.5"/>
+  <text x="485" y="139" text-anchor="middle" font-size="9">totalAtom</text>
+  <line x1="450" y1="100" x2="478" y2="115" stroke="#1B5E20" stroke-width="1" stroke-dasharray="2 2"/>
+  <line x1="520" y1="100" x2="492" y2="115" stroke="#1B5E20" stroke-width="1" stroke-dasharray="2 2"/>
+
+  <circle cx="625" cy="135" r="22" fill="#C8E6C9" stroke="#1B5E20" stroke-width="1.5"/>
+  <text x="625" y="139" text-anchor="middle" font-size="9">doubleAtom</text>
+  <line x1="660" y1="100" x2="630" y2="115" stroke="#1B5E20" stroke-width="1" stroke-dasharray="2 2"/>
+
+  <text x="540" y="180" text-anchor="middle" font-size="11" fill="#1B5E20">Bağımsız atom'lar</text>
+  <text x="540" y="200" text-anchor="middle" font-size="11" fill="#666">Türetilmiş atom'lar (yeşil)</text>
+</svg>
+<div class="visual-cap">Zustand: tek büyük state ağacı, selector ile parçası alınır. Jotai: çok küçük atom, ihtiyaca göre birleşir.</div>
+</div>
+
+<h2>8. Zustand vs Jotai vs Redux Karşılaştırma</h2>
+<table><tr><th></th><th>Redux Toolkit</th><th>Zustand</th><th>Jotai</th></tr>
+<tr><td>Bundle (min+gzip, yaklaşık; sürüme göre değişir)</td><td>~13–17 KB (react-redux dahil)</td><td>~1 KB</td><td>~3–5 KB</td></tr>
+<tr><td>Provider</td><td>Gerekli</td><td>Yok</td><td>Yok (varsayılan)</td></tr>
+<tr><td>Boilerplate</td><td>Orta</td><td>Çok az</td><td>Çok az</td></tr>
+<tr><td>Mental model</td><td>Store + Reducer</td><td>Hook + setter</td><td>Atom (her state ayrı)</td></tr>
+<tr><td>DevTools</td><td>Built-in</td><td>Middleware</td><td>Yardımcı paket</td></tr>
+<tr><td>Async</td><td>createAsyncThunk</td><td>Sade async fn</td><td>Suspense + async atom</td></tr>
+<tr><td>Persist</td><td>3rd-party</td><td>Middleware</td><td>atomWithStorage</td></tr>
+</table>
+
+<h2>9. Hangisini Seçmeli?</h2>
+<ul>
+<li><b>Küçük-orta proje, hızlı setup:</b> Zustand</li>
+<li><b>Çok sayıda küçük bağımsız state:</b> Jotai</li>
+<li><b>Büyük takım, sıkı kurallar, middleware ekosistemi:</b> Redux Toolkit</li>
+<li><b>Sadece server state:</b> TanStack Query / SWR (state lib gerekmez)</li>
+</ul>
+
+<h2>✍️ Çözümlü Örnekler</h2>
+
+<div style="border:1px solid #B3E5FC;border-left:4px solid #0277BD;border-radius:6px;padding:10px 16px;margin:16px 0;max-width:820px">
+<h3>Örnek 1 (kolay) — <code>set</code> neyi birleştirir?</h3>
+<p><b>Soru:</b> Store state'i <code>{ bears: 0, fish: 5, user: { name: 'Ali', age: 20 } }</code>. Sırayla (a) <code>set({ bears: 3 })</code>, (b) <code>set({ user: { name: 'Veli' } })</code> çağrılıyor. Her adımdan sonra state nedir?</p>
+<p><b>Çözüm:</b> Zustand'ın <code>set</code>'i <b>sığ birleştirme</b> (shallow merge) yapar: verdiğiniz nesnenin üst seviye alanları eskilerin üzerine yazılır, diğer üst seviye alanlar korunur (action fonksiyonları da).</p>
+<ol>
+<li>(a) → <code>{ bears: 3, fish: 5, user: { name: 'Ali', age: 20 } }</code></li>
+<li>(b) → <code>user</code> alanı <b>tamamen değiştirilir</b>: <code>{ bears: 3, fish: 5, user: { name: 'Veli' } }</code> — <code>age</code> kayboldu!</li>
+</ol>
+<p><b>Sonuç / düzeltme:</b> İç içe alanlarda eskisini kendiniz yayın: <code>set(s =&gt; ({ user: { ...s.user, name: 'Veli' } }))</code> → age 20 korunur. Ya da immer middleware kullanın.</p>
+</div>
+
+<div style="border:1px solid #B3E5FC;border-left:4px solid #0277BD;border-radius:6px;padding:10px 16px;margin:16px 0;max-width:820px">
+<h3>Örnek 2 (kolay-orta) — Selector seçimi ve render sayısı</h3>
+<p><b>Soru:</b> <code>eatFish()</code> 3 kez çağrılıyor (bears değişmiyor). Aşağıdaki component'ler kaçar kez yeniden render olur?</p>
+<pre>function A() { const bears = useBearStore(s =&gt; s.bears); ... }
+function B() { const store = useBearStore(); ... }          // selector yok
+function C() { const fish = useBearStore(s =&gt; s.fish); ... }</pre>
+<p><b>Çözüm:</b> Zustand her değişimde selector'ı yeniden çalıştırır ve sonucu öncekiyle <code>Object.is</code> ile karşılaştırır; farklıysa render eder.</p>
+<ol>
+<li>A: <code>bears</code> her seferinde aynı sayı → <b>0</b> render.</li>
+<li>B: selector yok = tüm state nesnesi seçilir; her <code>set</code> yeni state nesnesi üretir → <b>3</b> render.</li>
+<li>C: fish 5→4→3→2 değişir → <b>3</b> render.</li>
+</ol>
+<p><b>Sonuç:</b> A: 0, B: 3, C: 3.</p>
+<p><b>⚠️ Sık hata:</b> <code>useBearStore(s =&gt; ({ bears: s.bears, fish: s.fish }))</code> — selector her çağrıda <b>yeni nesne</b> döndürür, karşılaştırma hep "farklı" der. Zustand v5'te bu sonsuz render döngüsü hatasına (<i>Maximum update depth exceeded</i>) yol açabilir. Çözüm: <code>import { useShallow } from 'zustand/react/shallow'</code> ve <code>useBearStore(useShallow(s =&gt; ({ bears: s.bears, fish: s.fish })))</code>, ya da iki ayrı selector.</p>
+</div>
+
+<div style="border:1px solid #B3E5FC;border-left:4px solid #0277BD;border-radius:6px;padding:10px 16px;margin:16px 0;max-width:820px">
+<h3>Örnek 3 (orta) — Negatif balık: get() ile koruma</h3>
+<p><b>Soru:</b> <code>fish = 2</code> iken <code>eatFish()</code> 4 kez çağrılırsa ne olur? Balık sıfırın altına düşmesin.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Mevcut kod: 2 → 1 → 0 → −1 → <b>−2</b>. İş kuralı ihlali.</li>
+<li><code>get()</code>, action içinden <b>anlık</b> state'i okur; ona göre karar verebiliriz:</li>
+</ol>
+<pre>eatFish: () =&gt; {
+  if (get().fish === 0) return;              // set çağrılmazsa kimse render olmaz
+  set((s) =&gt; ({ fish: s.fish - 1 }));
+},</pre>
+<p><b>Kontrol:</b> 2 → 1 → 0 → (çıkış) → (çıkış). <b>Sonuç:</b> fish = <b>0</b>.</p>
+<p><b>💡 İpucu:</b> İş kurallarını component'lere dağıtmak yerine store action'larında toplamak; aynı kuralın her butonda tekrar yazılmasını önler ve test etmeyi kolaylaştırır (<code>useBearStore.getState().eatFish()</code> React olmadan da çağrılabilir).</p>
+</div>
+
+<div style="border:1px solid #B3E5FC;border-left:4px solid #0277BD;border-radius:6px;padding:10px 16px;margin:16px 0;max-width:820px">
+<h3>Örnek 4 (orta) — Jotai derived ve yazılabilir atom</h3>
+<p><b>Soru:</b> Fiyat ve adet atomlarından KDV'li (%20) toplamı hesaplayan bir türetilmiş (derived) atom yazın. price = 250, qty = 3 için sonuç nedir? Ayrıca "sepeti sıfırla" atomu yazın.</p>
+<pre>import { atom, useAtomValue, useSetAtom } from 'jotai';
+
+const priceAtom = atom(250);
+const qtyAtom   = atom(3);
+
+// Sadece okunabilir (derived): bağımlı atomlar değişince otomatik yeniden hesaplanır
+const totalAtom = atom((get) =&gt; get(priceAtom) * get(qtyAtom) * 1.2);
+
+// Sadece yazılabilir (write-only): ilk parametre null
+const resetAtom = atom(null, (get, set) =&gt; {
+  set(qtyAtom, 0);
+});
+
+function Summary() {
+  const total = useAtomValue(totalAtom);   // sadece okuma
+  const reset = useSetAtom(resetAtom);      // sadece yazma
+  return &lt;p&gt;{total} TL &lt;button onClick={reset}&gt;Sıfırla&lt;/button&gt;&lt;/p&gt;;
+}</pre>
+<p><b>Hesap:</b> 250 × 3 = 750; 750 × 1,2 = <b>900 TL</b>. "Sıfırla" → qty = 0 → total = 250 × 0 × 1,2 = <b>0</b>; Summary otomatik güncellenir.</p>
+<p><b>💡 İpucu:</b> <code>useAtomValue</code> / <code>useSetAtom</code>, <code>useAtom</code>'un okuma/yazma yarılarıdır. Sadece yazan component, atomun değeri değişince render olmaz.</p>
+</div>
+
+<div style="border:1px solid #B3E5FC;border-left:4px solid #0277BD;border-radius:6px;padding:10px 16px;margin:16px 0;max-width:820px">
+<h3>Örnek 5 (zor) — Hangi aracı seçmeli?</h3>
+<p><b>Soru:</b> Aşağıdaki ihtiyaçlar için uygun aracı seçip gerekçelendirin: (a) açık/koyu tema + dil tercihi (yenilemede korunsun), (b) bir çizim uygulamasında yüzlerce şeklin her birinin bağımsız konum/renk bilgisi, (c) ürün listesini API'den çekip önbelleklemek, (d) 30 kişilik ekip, katı kod standartları, zaman yolculuğu ile hata ayıklama.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>(a) <b>Zustand + persist</b>: birkaç global alan, Provider gerekmez, persist middleware localStorage'a yazar.</li>
+<li>(b) <b>Jotai</b>: her şekil bir atom (ör. <code>atomFamily</code> ile); bir şekli sürüklemek sadece o şekli render eder.</li>
+<li>(c) <b>TanStack Query / SWR</b>: bu <b>server state</b>'tir (sahibi sunucu); cache, yeniden çekme, eşzamanlı istek birleştirme hazır gelir. Zustand'a kopyalamak gereksiz senkronizasyon yükü yaratır.</li>
+<li>(d) <b>Redux Toolkit</b>: standart yapı (slice), güçlü DevTools ve middleware ekosistemi büyük ekiplerde tutarlılık sağlar.</li>
+</ol>
+<p><b>Sonuç:</b> Tek bir "en iyi" kütüphane yoktur; client state ile server state'i ayırmak ve ihtiyaca göre seçmek gerekir. Pek çok projede <b>TanStack Query + Zustand</b> birlikte kullanılır.</p>
+</div>
+
+<h2>📝 Alıştırmalar</h2>
+<ol>
+<li>Zustand store'unu React dışından (ör. bir axios interceptor'ında) okumak mümkün mü?
+<details><summary>Cevabı göster</summary>Evet: <code>useBearStore.getState()</code> anlık state'i, <code>useBearStore.setState({...})</code> güncellemeyi, <code>useBearStore.subscribe(fn)</code> dinlemeyi sağlar. Store modül seviyesinde bir nesne olduğu için hook kuralı gerekmez.</details></li>
+<li><code>countAtom</code> 4 iken 6. bölümdeki <code>doubledAtom</code>'un değeri nedir? <code>setCount(c =&gt; c + 1)</code> sonrası?
+<details><summary>Cevabı göster</summary>8; sonra count = 5 olur ve doubled otomatik 10'a güncellenir.</details></li>
+<li>Persist middleware kullanan bir store'da state yapısını değiştirdiniz (yeni alan eklendi). Eski kullanıcıların localStorage'ındaki veri ne olur?
+<details><summary>Cevabı göster</summary>Kayıtlı eski state yüklenir ve başlangıç state'iyle (sığ) birleştirilir; yeni üst seviye alan varsayılan değerinden gelir. Yapı köklü değiştiyse persist'in <code>version</code> ve <code>migrate</code> seçenekleriyle dönüşüm yazılmalıdır.</details></li>
+</ol>
+
+<div class="tip-box"><b>📋 Özet:</b> Zustand: Provider'sız tek store, <code>set</code> sığ birleştirir, selector ile sadece gereken parçaya abone olunur (nesne döndüren selector'da <code>useShallow</code>). Jotai: atom tabanlı, derived atomlar otomatik güncellenir. Server state için TanStack Query/SWR, büyük ekipler için Redux Toolkit.</div>
+
+<div class="tip-box"><b>📌 Sonraki:</b> <a href="/blog/react/data17/">Fetch / Axios ile API</a></div>
+
+</div></article></div></div>
+<footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+</body></html>

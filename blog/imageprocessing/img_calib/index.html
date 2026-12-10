@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>Kamera Kalibrasyonu ve Distorsiyon Düzeltme — Görüntü İşleme | Evrim Ersin Kangal</title>
+    <link rel="canonical" href="https://kangal.github.io/blog/imageprocessing/img_calib/">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🖼️</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <style>body{font-family:Arial,sans-serif;margin:40px}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #ddd;padding:12px;text-align:left}th{background:#f4f4f4;font-weight:bold}code{background:#f3e5f5;color:#6a1b9a;padding:2px 4px;border-radius:4px;font-family:"Courier New",monospace}pre{background:#f4f4f4;color:#000;overflow-x:auto;font-size:16px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;min-width:400px;max-width:800px;padding:10px;border-radius:4px;display:block;margin:10px 0}</style><style>.viz-card{background:#fff;border:1px solid #e0e6ee;border-radius:10px;padding:18px;margin:18px auto;max-width:820px;box-shadow:0 4px 14px rgba(106,27,154,0.10)}.viz-title{font-size:0.95rem;font-weight:700;color:#6a1b9a;margin:0 0 4px;text-align:center}.viz-caption{font-size:0.82rem;color:#666;text-align:center;margin-top:8px;font-style:italic}.viz-svg{display:block;width:100%;height:auto;max-width:100%}</style>
+    <style>.hedef{background:#f3e5f5;border-left:4px solid #6a1b9a;padding:12px 18px;margin:16px 0;border-radius:4px}.sezgi{background:#e3f2fd;border-left:4px solid #0277BD;padding:12px 18px;margin:16px 0;border-radius:4px}.ornek{background:#f1f8e9;border:1px solid #c5e1a5;border-left:4px solid #43A047;padding:12px 18px;margin:16px 0;border-radius:6px}.ornek h4{color:#1B5E20;font-size:1.05rem;margin-top:0}.ipucu{background:#fff8e1;border-left:4px solid #F9A825;padding:8px 14px;margin:10px 0;border-radius:4px;font-size:0.95rem}.ozet{background:#ede7f6;border:2px solid #6a1b9a;padding:14px 20px;margin:22px 0;border-radius:10px}.ders-nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:30px 0 60px;padding-top:14px;border-top:1px solid #ddd}.ders-nav a{color:#6a1b9a;font-weight:600}details.cevap{background:#f8f9fa;border-left:3px solid #43A047;padding:6px 12px;margin:6px 0;border-radius:4px}</style>
+  </head>
+  <body class="fixed-top-nav">
+    <header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+
+    <div class="container mt-5"><div class="post">
+    <header class="post-header"><h2 class="post-title">24. Kamera Kalibrasyonu ve Distorsiyon Düzeltme</h2></header>
+    <article class="post-content" style="text-align:justify"><div class="container">
+<div class="hedef"><b>🎯 Bu derste öğrenecekleriniz</b>
+<ul>
+<li><b>İğne deliği (pinhole) kamera modeli</b> ile 3-B bir noktanın görüntüde nereye düştüğünü hesaplamayı,</li>
+<li><b>Kamera matrisi</b> K'nın (f<sub>x</sub>, f<sub>y</sub>, c<sub>x</sub>, c<sub>y</sub>) anlamını,</li>
+<li><b>Radyal ve teğetsel distorsiyon</b> katsayılarını (k<sub>1</sub>, k<sub>2</sub>, p<sub>1</sub>, p<sub>2</sub>, k<sub>3</sub>),</li>
+<li>Satranç tahtası ile kalibrasyon: <code>findChessboardCorners</code> → <code>calibrateCamera</code> → <code>undistort</code>,</li>
+<li><b>Yeniden izdüşüm hatası</b> (re-projection error) ile kalibrasyon kalitesini değerlendirmeyi.</li>
+</ul></div>
+
+<div class="viz-card">
+  <div class="viz-title">📸 Şekil 1 — Pinhole Kamera Modeli</div>
+  <svg class="viz-svg" viewBox="0 0 600 220" xmlns="http://www.w3.org/2000/svg">
+    <line x1="40" y1="120" x2="580" y2="120" stroke="#999" stroke-dasharray="5"/>
+    <text x="560" y="135" font-size="10" fill="#666">optik eksen (Z)</text>
+    <circle cx="150" cy="120" r="5" fill="#1a2530"/><text x="150" y="145" font-size="10" text-anchor="middle" fill="#1a2530">kamera merkezi</text>
+    <line x1="240" y1="40" x2="240" y2="200" stroke="#0277BD" stroke-width="3"/><text x="245" y="35" font-size="10" fill="#0277BD">görüntü düzlemi</text>
+    <line x1="150" y1="110" x2="240" y2="110" stroke="#F57F17" stroke-width="1.5"/><text x="195" y="105" font-size="10" fill="#F57F17" text-anchor="middle">f</text>
+    <line x1="520" y1="40" x2="520" y2="120" stroke="#43A047" stroke-width="3"/><circle cx="520" cy="40" r="5" fill="#43A047"/>
+    <text x="528" y="45" font-size="11" fill="#1B5E20">P = (X, Y, Z)</text><text x="528" y="85" font-size="10" fill="#1B5E20">Y</text>
+    <line x1="150" y1="120" x2="520" y2="40" stroke="#E53935" stroke-width="1.5"/>
+    <circle cx="240" cy="100.5" r="4" fill="#E53935"/><text x="250" y="96" font-size="10" fill="#E53935">p = (u, v)</text>
+    <line x1="150" y1="175" x2="520" y2="175" stroke="#444"/><text x="335" y="170" font-size="10" fill="#444" text-anchor="middle">Z</text>
+    <text x="330" y="210" font-size="11" fill="#6a1b9a" text-anchor="middle" font-weight="700">u = f<tspan font-size="8" dy="3">x</tspan><tspan dy="-3"> · X/Z + c</tspan><tspan font-size="8" dy="3">x</tspan><tspan dy="-3">     v = f</tspan><tspan font-size="8" dy="3">y</tspan><tspan dy="-3"> · Y/Z + c</tspan><tspan font-size="8" dy="3">y</tspan></text>
+  </svg>
+  <div class="viz-caption">Benzer üçgenler: görüntüdeki yükseklik / f = gerçek yükseklik / uzaklık. Kalibrasyon f ve c değerlerini (ve lens bozulmasını) ölçer.</div>
+</div>
+
+<div class="sezgi"><b>💡 Sezgi / Neden önemli?</b> Odak uzaklığı, optik merkez ve lens bozulması bilinmeden görüntüden <b>metrik ölçüm</b> (nesne kaç cm, kaç metre uzakta), AR (25. ders) ve stereo derinlik yapılamaz. Kalibrasyon, bilinen geometrideki bir nesnenin (satranç tahtası) fotoğraflarından bu parametreleri geri çözer; her kamera/lens için bir kez yapılır.</div>
+
+<h3>1. İç ve Dış Parametreler</h3>
+<p><b>İç parametreler (intrinsics)</b> kameraya özgüdür ve kamera hareket etse de değişmez:</p>
+<pre>
+K = [[fx,  0, cx],      fx, fy : piksel cinsinden odak uzaklığı
+     [ 0, fy, cy],      cx, cy : optik merkez (principal point), genelde ≈ görüntü ortası
+     [ 0,  0,  1]]
+</pre>
+<p>f<sub>x</sub> = f(mm) / piksel boyutu(mm). Örneğin f = 4 mm, piksel 0,002 mm ise f<sub>x</sub> = 4 / 0,002 = 2000 piksel.</p>
+<p><b>Dış parametreler (extrinsics)</b> kameranın dünyaya göre konumu ve yönüdür: dönme vektörü <b>rvec</b> (Rodrigues: yönü eksen, uzunluğu açı) ve öteleme vektörü <b>tvec</b>. Her fotoğrafın kendi rvec/tvec çifti vardır; K tüm fotoğraflarda ortaktır.</p>
+<p>Tam izdüşüm: <b>s·[u, v, 1]<sup>T</sup> = K · [R | t] · [X, Y, Z, 1]<sup>T</sup></b>. Sağdan sola:</p>
+<ul>
+<li><b>[X, Y, Z, 1]<sup>T</sup></b>: noktanın dünya (ör. tahta) koordinatları; sondaki 1 (homojen koordinat) ötelemeyi de matris çarpımına katar.</li>
+<li><b>[R | t]</b> (3×4): noktayı kamera koordinatlarına taşır: X<sub>c</sub> = R·X + t.</li>
+<li><b>K</b>: kamera koordinatlarını piksele çevirir.</li>
+<li><b>s</b> = Z<sub>c</sub> (derinlik). Sağ taraf [s·u, s·v, s] verir; üçüncü bileşene bölünce (u, v) çıkar. Uzaktaki nesnenin küçük görünmesi bu bölmedendir.</li>
+</ul>
+
+<h3>2. Lens Distorsiyonu</h3>
+<p><b>Radyal distorsiyon</b>: lensin merkezden uzaklaştıkça ışığı farklı bükmesi. Düz çizgiler dışa (<b>fıçı / barrel</b>, k<sub>1</sub> &lt; 0) veya içe (<b>yastık / pincushion</b>, k<sub>1</sub> &gt; 0) eğilir. Normalize koordinatlarda (x = X/Z, y = Y/Z), r² = x² + y²:</p>
+<pre>
+x_bozuk = x · (1 + k1·r² + k2·r⁴ + k3·r⁶) + [2·p1·x·y + p2·(r² + 2x²)]
+y_bozuk = y · (1 + k1·r² + k2·r⁴ + k3·r⁶) + [p1·(r² + 2y²) + 2·p2·x·y]
+</pre>
+<p>Köşeli parantezdeki terimler <b>teğetsel distorsiyondur</b>: lens ile sensörün tam paralel olmamasından kaynaklanır. OpenCV katsayıları <code>dist = [k1, k2, p1, p2, k3]</code> sırasıyla tutar. Sonra u = f<sub>x</sub>·x<sub>bozuk</sub> + c<sub>x</sub>.</p>
+<p><b>Mini örnek:</b> k<sub>1</sub> = −0,2, diğer katsayılar 0. r = 0,5 için r² = 0,25 ve çarpan 1 − 0,2·0,25 = 1 − 0,05 = <b>0,95</b>: nokta merkeze %5 yaklaşır. Merkezde (r ≈ 0) çarpan ≈ 1'dir. Kenara doğru çekilme arttığından düz çizginin ortası uçlarına göre dışarıda kalır (fıçı görünümü). Polinom yalnızca r'nin çift kuvvetlerini içerir: bozulma yalnızca merkeze uzaklığa bağlıdır.</p>
+<div class="ipucu">⚠️ <b>Dikkat:</b> Distorsiyon formülü piksel koordinatlarına değil, K ile normalize edilmiş (x = X/Z) koordinatlara uygulanır. Bu yüzden aynı dist katsayıları farklı çözünürlükteki görüntülerde de geçerlidir, ama K geçerli değildir (bkz. 4. bölüm).</div>
+
+<h3>3. Kalibrasyon Adımları</h3>
+<ol>
+<li>Bir satranç tahtası yazdırın ve <b>düz</b> bir yüzeye yapıştırın; kare kenarını cetvelle ölçün.</li>
+<li>Farklı açı, uzaklık ve görüntünün farklı bölgelerinde (özellikle köşeler) <b>10–20 fotoğraf</b> çekin.</li>
+<li>Her fotoğrafta <b>iç köşeleri</b> bulun ve alt-piksel hassasiyetle iyileştirin.</li>
+<li>Dünya koordinatlarını (tahta düzlemi Z = 0) ve görüntü koordinatlarını <code>calibrateCamera</code>'ya verin.</li>
+</ol>
+<p><b>İç köşe (inner corner)</b>: dört karenin buluştuğu nokta. 10×7 karelik bir tahtada <b>9×6</b> iç köşe vardır; <code>patternSize</code> olarak bu verilir.</p>
+<pre>
+import cv2
+import numpy as np
+import glob
+
+DESEN = (9, 6)            # iç köşe sayısı (sütun, satır)
+KARE = 0.025              # kare kenarı: 25 mm = 0.025 m (birim sizin seçiminiz)
+
+# Tahta üzerindeki 3-B köşe koordinatları: (0,0,0), (0.025,0,0), ..., (0.2,0.125,0)
+objp = np.zeros((DESEN[0] * DESEN[1], 3), np.float32)
+objp[:, :2] = np.mgrid[0:DESEN[0], 0:DESEN[1]].T.reshape(-1, 2) * KARE
+
+obj_noktalar, img_noktalar = [], []
+kriter = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, 0.001)
+
+for dosya in glob.glob('kalib/*.jpg'):
+    img = cv2.imread(dosya)
+    gri = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    ok, koseler = cv2.findChessboardCorners(gri, DESEN, None)
+    if ok:
+        koseler = cv2.cornerSubPix(gri, koseler, (11, 11), (-1, -1), kriter)
+        obj_noktalar.append(objp)
+        img_noktalar.append(koseler)
+        cv2.drawChessboardCorners(img, DESEN, koseler, ok)
+        cv2.imshow('Koseler', img); cv2.waitKey(200)
+cv2.destroyAllWindows()
+
+h, w = gri.shape
+rms, K, dist, rvecs, tvecs = cv2.calibrateCamera(obj_noktalar, img_noktalar, (w, h), None, None)
+print('RMS yeniden izdüşüm hatası:', rms)
+print('K =\n', K)
+print('dist =', dist.ravel())
+np.savez('kalibrasyon.npz', K=K, dist=dist)        # bir kez kalibre et, hep kullan
+</pre>
+<p><b>Neden 10–20 fotoğraf?</b> Bilinmeyenler: 4 iç + 5 distorsiyon = 9 ortak, artı fotoğraf başına 6 dış parametre. 15 fotoğrafta 9 + 15·6 = 9 + 90 = 99 bilinmeyen. Her fotoğraftaki 54 köşe 2'şer denklem verir: 15·54·2 = 810·2 = 1620 denklem. Denklemler bilinmeyenlerden çok fazla olduğundan <code>calibrateCamera</code> gürültüyü ortalayan bir <b>en küçük kareler</b> çözümü bulur. Fotoğraflar çeşitli olmalı: hepsi tam karşıdan çekilirse odak uzaklığı ile tahta uzaklığı ayrışmaz; köşelerde tahta yoksa distorsiyon kestirilemez.</p>
+<p><code>cornerSubPix</code>, köşeleri çevre gradyanlarıyla <b>piksel altı</b> hassasiyete (ör. 312,47) iyileştirir. (11, 11) arama penceresinin yarı boyutudur; <code>kriter</code> en fazla 30 yineleme veya 0,001 pikselden küçük değişimde durur. Atlanırsa RMS belirgin büyür.</p>
+
+<p><b><code>calibrateCamera</code> içeride (Zhang yöntemi):</b> (1) <b>Kaba başlangıç:</b> tahta düz (Z = 0) olduğundan her fotoğrafta tahta → görüntü ilişkisi bir homografidir; birkaç homografiden K için doğrusal bir ilk tahmin ve her fotoğrafın R, t'si çıkar. (2) <b>İnce ayar:</b> K, dist ve tüm rvec/tvec, yeniden izdüşüm hatalarının kareleri toplamını en aza indirecek şekilde (Levenberg–Marquardt) birlikte iyileştirilir: bir eğri uydurma problemidir.</p>
+
+<h3>4. Distorsiyonu Düzeltme</h3>
+<pre>
+veri = np.load('kalibrasyon.npz')
+K, dist = veri['K'], veri['dist']
+
+img = cv2.imread('test.jpg')
+h, w = img.shape[:2]
+# alpha=0: yalnızca geçerli pikseller (kenarlar kırpılır), alpha=1: tüm pikseller (siyah kenarlar)
+yeniK, roi = cv2.getOptimalNewCameraMatrix(K, dist, (w, h), 1, (w, h))
+
+duz = cv2.undistort(img, K, dist, None, yeniK)
+x, y, rw, rh = roi
+duz = duz[y:y+rh, x:x+rw]          # geçerli bölgeyi kırp
+
+# Video için daha hızlı: haritaları bir kez hesapla, her karede remap
+map1, map2 = cv2.initUndistortRectifyMap(K, dist, None, yeniK, (w, h), cv2.CV_16SC2)
+# döngüde: duz = cv2.remap(kare, map1, map2, cv2.INTER_LINEAR)
+</pre>
+<p><b>Düzeltme nasıl çalışır?</b> Formül düz noktanın bozuk görüntüdeki yerini verir; tersi analitik çözülemez. OpenCV <b>ters eşleme</b> kullanır: çıktıdaki her (u, v) için formülü ileri uygulayıp bozuk görüntüde nereden okunacağını bulur, değeri enterpolasyonla alır. <code>initUndistortRectifyMap</code> bu tabloyu (map1, map2) bir kez hazırlar; <code>remap</code> yalnızca tabloya bakar, bu yüzden videoda <code>undistort</code>'tan çok daha hızlıdır.</p>
+<p><code>getOptimalNewCameraMatrix</code>'teki <b>alpha</b> bir ödünleşimdir: alpha = 0 siyah kenarları kırpar (görüş alanı kaybolur), alpha = 1 tüm pikselleri korur ama siyah kenar kalır.</p>
+<div class="ipucu">⚠️ <b>Dikkat:</b> K, kalibrasyonun yapıldığı çözünürlüğe aittir. Kalibrasyonu 1280×720'de yapıp 640×360 kareye uygularsan f<sub>x</sub>, f<sub>y</sub>, c<sub>x</sub>, c<sub>y</sub> değerlerini de yarıya indirmen gerekir; dist katsayıları değişmez.</div>
+
+<h3>5. Yeniden İzdüşüm Hatası</h3>
+<p>Bulunan K, dist, rvec, tvec ile tahta köşeleri görüntüye geri izdüşürülür (<code>projectPoints</code>) ve tespit edilen köşelerle arasındaki uzaklık ölçülür. <code>calibrateCamera</code>'nın döndürdüğü <b>RMS</b> değeri bunun karekök-ortalama-karesidir.</p>
+<pre>
+toplam = 0
+for i in range(len(obj_noktalar)):
+    proj, _ = cv2.projectPoints(obj_noktalar[i], rvecs[i], tvecs[i], K, dist)
+    hata = cv2.norm(img_noktalar[i], proj, cv2.NORM_L2) / len(proj)
+    toplam += hata
+print('Ortalama hata:', toplam / len(obj_noktalar))
+</pre>
+<p>Matematiksel olarak, N köşe için d<sub>i</sub> tespit edilen köşe ile geri izdüşürülen köşe arasındaki piksel uzaklığı olmak üzere <b>RMS = √( (d<sub>1</sub>² + d<sub>2</sub>² + … + d<sub>N</sub>²) / N )</b>'dir. Kareler alındığı için büyük hatalar RMS'yi ortalamadan daha çok yükseltir; fotoğraf başına hatayı yazdırıp en kötüleri atmak yaygın bir iyileştirmedir (sayısal örnek: Örnek 6).</p>
+<div class="ipucu">⚠️ <b>Dikkat:</b> Yukarıdaki döngü <code>cv2.norm(...)</code> = √(Σd<sub>i</sub>²) değerini nokta sayısına böler; bu RMS ile aynı şey değildir, RMS'nin √N'de biri kadardır (54 köşede yaklaşık 7 kat küçük). Döngüyle RMS'yi elde etmek istersen bölmeyi <code>/ np.sqrt(len(proj))</code> yap. Fotoğrafları birbiriyle karşılaştırmak için iki ölçü de kullanılabilir, yeter ki tabloyla kıyaslarken RMS kullanılsın.</div>
+<table>
+<tr><th>RMS (piksel)</th><th>Yorum</th></tr>
+<tr><td>&lt; 0,5</td><td>İyi kalibrasyon</td></tr>
+<tr><td>0,5 – 1</td><td>Kabul edilebilir</td></tr>
+<tr><td>&gt; 1</td><td>Sorun var: bulanık fotoğraf, eğik/bükük tahta, yanlış kare boyu veya desen</td></tr>
+</table>
+<p>Bilinen K = [[700,0,330],[0,700,245]] ve distorsiyonlu sanal bir kamerayla 15 sentetik tahta görüntüsü (0,2 piksel gürültü) üretip kalibre ettiğimizde RMS = 0,28 piksel, f<sub>x</sub> ≈ 698,4, c<sub>x</sub> ≈ 329,4 bulundu: gerçek değerlere çok yakın.</p>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+
+<div class="ornek">
+<h4>Örnek 1 — 3-B noktayı izdüşürme (kolay)</h4>
+<p><b>Soru:</b> K: f<sub>x</sub> = f<sub>y</sub> = 800, c<sub>x</sub> = 320, c<sub>y</sub> = 240, distorsiyon yok. Kamera koordinatlarında P = (0,1; 0,05; 2,0) m. Piksel koordinatı nedir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Formül: x = X/Z, y = Y/Z; u = f<sub>x</sub>·x + c<sub>x</sub>, v = f<sub>y</sub>·y + c<sub>y</sub>.</li>
+<li>Normalize: x = 0,1/2,0 = 0,05; y = 0,05/2,0 = 0,025.</li>
+<li>u = 800 · 0,05 + 320 = 40 + 320 = <b>360</b>.</li>
+<li>v = 800 · 0,025 + 240 = 20 + 240 = <b>260</b>.</li>
+</ol>
+<p><b>Sonuç:</b> (360, 260) — <code>cv2.projectPoints</code> ile doğrulandı.</p>
+<div class="ipucu">⚠️ Sık hata: Z'ye bölmeyi unutmak. Uzaklık iki katına çıkınca görüntüdeki kayma yarıya iner; perspektifin özü budur.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 2 — Görüş açısından odak uzaklığı</h4>
+<p><b>Soru:</b> 640 piksel genişlikli bir webcam'in yatay görüş açısı (HFOV) 60°. f<sub>x</sub> yaklaşık kaçtır?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Görüntünün yarısı (320 px), açının yarısını (30°) görür: tan(30°) = 320 / f<sub>x</sub>.</li>
+<li>f<sub>x</sub> = 320 / tan 30° = 320 / 0,5774 ≈ <b>554,3</b> piksel.</li>
+</ol>
+<p><b>Sonuç:</b> ≈ 554 piksel. Kalibrasyon yapmadan önce kaba bir başlangıç tahmini olarak kullanılabilir.</p>
+<div class="ipucu">💡 Tersi: f<sub>x</sub> bilinirse HFOV = 2·atan(w / (2f<sub>x</sub>)).</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 3 — Radyal distorsiyonun etkisi</h4>
+<p><b>Soru:</b> Örnek 1'deki kamerada k<sub>1</sub> = −0,2 (diğerleri 0). P = (1,0; 0; 2,0). Distorsiyonsuz ve distorsiyonlu u değerleri nedir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>x = 1,0/2,0 = 0,5; y = 0/2,0 = 0 → r² = x² + y² = 0,25 + 0 = 0,25 (r⁴ = 0,0625).</li>
+<li>Distorsiyonsuz: u = 800·0,5 + 320 = 400 + 320 = 720.</li>
+<li>Radyal çarpan: 1 + k<sub>1</sub>r² + k<sub>2</sub>r⁴ = 1 + (−0,2)(0,25) + 0 = 1 − 0,05 = 0,95.</li>
+<li>x<sub>bozuk</sub> = 0,5 · 0,95 = 0,475; y<sub>bozuk</sub> = 0 · 0,95 = 0.</li>
+<li>u = 800·0,475 + 320 = 380 + 320 = <b>700</b>; v = 800·0 + 240 = 240.</li>
+<li>Düzeltme (ters yön): x = x<sub>bozuk</sub> / çarpan = 0,475 / 0,95 = 0,5 → u = 800·0,5 + 320 = 720. (Pratikte r bilinmediğinden bu bölme birkaç yinelemeyle yapılır.)</li>
+<li>Varyant, k<sub>2</sub> = 0,05 eklenirse: çarpan = 1 − 0,05 + 0,05·0,0625 = 0,95 + 0,003125 = 0,953125; x<sub>bozuk</sub> = 0,5·0,953125 = 0,4765625; u = 800·0,4765625 + 320 = 381,25 + 320 = 701,25.</li>
+</ol>
+<p><b>Sonuç:</b> 720 yerine 700: nokta merkeze doğru 20 piksel çekildi (fıçı distorsiyonu). <code>projectPoints</code> 700 verdi; <code>undistortPoints</code> ile 700 → 720 geri düzeltildi.</p>
+<div class="ipucu">💡 Merkezdeki (r ≈ 0) noktalar neredeyse hiç kaymaz; distorsiyon kenar ve köşelerde büyüktür. Bu yüzden kalibrasyon fotoğraflarında tahtayı görüntünün köşelerine de götürün.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 4 — Satranç tahtası koordinatları</h4>
+<p><b>Soru:</b> 10×7 karelik, kare kenarı 25 mm olan tahta için <code>patternSize</code> nedir? <code>objp</code>'nin ilk 3 ve son elemanı nedir (metre)?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>İç köşeler: (10 − 1) × (7 − 1) = <b>(9, 6)</b> → 54 köşe.</li>
+<li><code>mgrid</code> önce x'i (sütun) artırır: (0,0,0), (0,025; 0; 0), (0,05; 0; 0), …</li>
+<li>Son köşe: x = 8·0,025 = 0,2; y = 5·0,025 = 0,125 → (0,2; 0,125; 0).</li>
+</ol>
+<p><b>Sonuç:</b> (9,6); ilk üç (0,0,0), (0,025,0,0), (0,05,0,0); son (0,2; 0,125; 0). Sentetik çizilen 10×7 tahtada <code>findChessboardCorners(img, (9,6))</code> True, <code>(10,7)</code> False döndü.</p>
+<div class="ipucu">⚠️ Kare boyunu yanlış girmek K ve dist'i <b>değiştirmez</b> ama tvec'leri (uzaklıkları) aynı oranda yanlış yapar; metrik ölçüm hatalı olur.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 5 — Kalibre kamerayla uzaklık ölçmek (zor)</h4>
+<p><b>Soru:</b> f<sub>x</sub> = 800 olan kalibre kamerada, gerçek genişliği 20 cm olan bir tabela görüntüde 80 piksel genişlikte görünüyor (kameraya dik). Uzaklığı nedir? Tabela 40 piksel görünseydi?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Benzer üçgenler: genişlik<sub>piksel</sub> = f<sub>x</sub> · W / Z → Z = f<sub>x</sub> · W / genişlik<sub>piksel</sub>.</li>
+<li>Z = 800 · 0,20 / 80 = 160 / 80 = <b>2,0 m</b>.</li>
+<li>40 piksel: Z = 160 / 40 = 4,0 m (piksel boyu yarıya inince uzaklık iki katı).</li>
+<li>Hata analizi: 81 piksel → 160/81 ≈ 1,975 m; 79 piksel → 160/79 ≈ 2,025 m; yani ±0,025/2 = ±%1,25. 40 pikselde (160/41 ≈ 3,90; 160/39 ≈ 4,10) ±%2,5. Uzak nesnelerde hata büyür.</li>
+</ol>
+<p><b>Sonuç:</b> 2 m ve 4 m. Kalibrasyonsuz (yanlış f ile) bu hesap doğrudan orantılı olarak hatalı çıkar.</p>
+<div class="ipucu">⚠️ Önce görüntünün distorsiyonunu düzeltin; özellikle görüntü kenarındaki nesnelerde ölçülen piksel genişliği distorsiyon yüzünden kısalmış/uzamış olabilir.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 6 — Yeniden izdüşüm hatası (RMS) hesabı</h4>
+<p><b>Soru:</b> Bir fotoğrafta 4 köşenin tespit ile geri izdüşüm arasındaki uzaklıkları d = 0,3; 0,4; 0,5; 0,2 piksel. RMS nedir? Koddaki <code>norm/len</code> değeri nedir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Kareler: 0,09 + 0,16 + 0,25 + 0,04 = 0,54.</li>
+<li>RMS = √(0,54 / 4) = √0,135 ≈ <b>0,367</b> piksel.</li>
+<li>norm/len: √0,54 / 4 = 0,735 / 4 ≈ <b>0,184</b> (RMS'nin 1/√4 = 1/2'si).</li>
+</ol>
+<p><b>Sonuç:</b> RMS ≈ 0,37 px (&lt; 0,5: iyi); döngüdeki değer 0,18 px, tabloyla kıyaslanamaz.</p>
+</div>
+
+<h3>⚠️ Sık Yapılan Hatalar ve Yanılgılar</h3>
+<ul>
+<li><b>"RMS düşükse kalibrasyon doğrudur."</b> RMS yalnızca kullanılan fotoğraflara uyumu ölçer. Fotoğraflar hep aynı bölgeyi gösteriyorsa (Alıştırma 5) RMS küçük çıkar ama model kenarlarda yanlıştır. Kalibrasyonda kullanılmamış fotoğraflarda da hatayı ölçün.</li>
+<li><b>Kalibrasyondan sonra zoom veya odak değiştirmek:</b> Odak uzaklığı ve hatta distorsiyon değişir; K artık geçersizdir. Otomatik odaklı kameralarda odağı kilitleyin.</li>
+<li><b>Normal bir lens için gereğinden fazla katsayı kullanmak:</b> k<sub>3</sub> ve üstü terimler az veriyle aşırı uyum yapıp köşelerde bükülme üretebilir. Balıkgözü lenslerde bu model yetmez; <code>cv2.fisheye</code> kullanılır.</li>
+<li><b>Tahtayı ekranda göstermek veya parlak kâğıda basmak:</b> Yansıma köşe tespitini bozar, ekran moiré yapabilir. Mat, sert zemine yapıştırılmış baskı en güvenlisidir.</li>
+</ul>
+<p><b>🌍 Gerçek dünya:</b> Stereo derinlik, robotik ve otonom araçlarda kamera–LIDAR birleştirme, AR (Ders 25), fotogrametri ve fabrikalarda görüntüden milimetrik ölçüm kalibrasyonu ön koşul olarak ister; telefonlar da geniş açılı lenslerin distorsiyonunu fabrikada ölçülen parametrelerle düzeltir.</p>
+
+<h3>Alıştırmalar</h3>
+<ol>
+<li>Kendi webcam'inizi 15 fotoğrafla kalibre edin ve RMS değerini raporlayın.
+<details class="cevap"><summary>Cevabı göster</summary>Bölüm 3'teki kod. İyi bir sonuç RMS &lt; 0,5 piksel olmalıdır; büyükse bulanık/tahtanın bulunamadığı fotoğrafları çıkarıp tekrar deneyin.</details></li>
+<li><code>getOptimalNewCameraMatrix</code>'te alpha = 0 ve 1 için sonuçları karşılaştırın.
+<details class="cevap"><summary>Cevabı göster</summary>alpha = 0: siyah kenar yok ama görüntünün bir kısmı kırpılır (yakınlaştırılmış görünür). alpha = 1: tüm orijinal pikseller korunur, kenarlarda kavisli siyah bölgeler oluşur.</details></li>
+<li>K: f = 600, c = (320, 240). P = (−0,3; 0,2; 1,5) hangi piksele düşer?
+<details class="cevap"><summary>Cevabı göster</summary>u = 600·(−0,3/1,5) + 320 = −120 + 320 = 200; v = 600·(0,2/1,5) + 240 = 80 + 240 = 320 → (200, 320).</details></li>
+<li>f = 3,6 mm ve piksel boyutu 1,4 µm olan sensörde f<sub>x</sub> kaç pikseldir?
+<details class="cevap"><summary>Cevabı göster</summary>3,6 / 0,0014 ≈ 2571 piksel (tam çözünürlükte; görüntü küçültülürse aynı oranda küçülür).</details></li>
+<li>Kalibrasyon fotoğraflarının hepsi tahtayı tam karşıdan ve ortada gösteriyorsa ne olur?
+<details class="cevap"><summary>Cevabı göster</summary>Distorsiyon katsayıları (kenarlarda belirginleşir) ve odak uzaklığı (farklı açılar gerekir) kötü belirlenir; RMS düşük çıksa bile model görüntünün kenarlarında hatalıdır. Açı ve konum çeşitliliği şarttır.</details></li>
+<li>Video akışında distorsiyon düzeltmeyi hızlandırın.
+<details class="cevap"><summary>Cevabı göster</summary><code>initUndistortRectifyMap</code> döngüden önce bir kez; döngüde yalnızca <code>cv2.remap(kare, map1, map2, cv2.INTER_LINEAR)</code>. <code>undistort</code> her çağrıda haritayı yeniden hesapladığı için yavaştır.</details></li>
+</ol>
+
+<div class="ozet"><b>📌 Özet</b>
+<ul>
+<li>Pinhole: u = f<sub>x</sub>X/Z + c<sub>x</sub>, v = f<sub>y</sub>Y/Z + c<sub>y</sub>; K iç, (rvec, tvec) dış parametrelerdir.</li>
+<li>Distorsiyon: radyal (k<sub>1</sub>, k<sub>2</sub>, k<sub>3</sub>) + teğetsel (p<sub>1</sub>, p<sub>2</sub>); OpenCV sırası [k1, k2, p1, p2, k3].</li>
+<li>Kalibrasyon: iç köşeler (N−1)×(M−1) → <code>findChessboardCorners</code> + <code>cornerSubPix</code> → <code>calibrateCamera</code>.</li>
+<li>RMS yeniden izdüşüm hatası &lt; 0,5 px iyidir; sonuç dosyaya kaydedilip <code>undistort</code>/<code>remap</code> ile kullanılır.</li>
+</ul></div>
+
+<div class="ders-nav"><a href="/blog/imageprocessing/img_flow/index.html">← 23. Optical Flow</a><a href="/blog/imageprocessing/index.html">📚 Ders Ana Sayfası</a><a href="/blog/imageprocessing/img_aruco/index.html">25. ArUco / AR →</a></div>
+      </div></article></div></div>
+    <footer class="fixed-bottom">© Copyright 2025 Evrim Ersin Kangal.</footer>
+  </body>
+</html>

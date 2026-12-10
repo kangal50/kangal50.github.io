@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>5. Bellek Güvenliği — Sistem Güvenliği | Evrim Ersin Kangal</title>
+    <meta name="keywords" content="sistem guvenligi, system security, kernel, hardening, malware, selinux, tpm" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/css/mdb.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/academicons@1.9.1/css/academicons.min.css">
+    <link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Roboto+Slab:100,300,400,500,700">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔒</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="canonical" href="https://kangal.github.io/blog/sistem/data5/">
+    <script src="/assets/js/theme.js"></script>
+    <script src="/assets/js/dark_mode.js"></script>
+    <style>
+      .post-content { line-height: 1.65; }
+      .post-content h3 { margin-top: 2.2rem; margin-bottom: 0.6rem; color: #311B92; border-bottom: 2px solid #EDE7F6; padding-bottom: 6px; }
+      .post-content h4 { margin-top: 1.4rem; margin-bottom: 0.4rem; color: #5E35B1; }
+      .post-content p { margin: 0.6rem 0; }
+      .post-content ul, .post-content ol { margin: 0.5rem 0 1rem; padding-left: 1.4rem; }
+      table { width:100%; border-collapse:collapse; margin:14px 0 20px; font-size:0.95rem; }
+      th, td { border:1px solid #E0E6EE; padding:10px 12px; text-align:left; vertical-align:top; }
+      th { background-color:#EDE7F6; color:#311B92; font-weight:700; }
+      tr:nth-child(even) td { background-color:#FAFBFD; }
+      code { background-color:#FFF3E0; color:#BF360C; padding:2px 6px; border-radius:4px; font-family:"Courier New", monospace; font-size:0.92em; }
+      pre { background-color:#F5F7FA; color:#1A0544; overflow-x:auto; font-size:13.5px; line-height:1.55; font-family:"Courier New", monospace; text-align:left; white-space:pre; padding:14px 16px; border-radius:8px; border-left:4px solid #311B92; display:block; margin:12px 0; max-width:100%; }
+      pre code { background:transparent; color:inherit; padding:0; }
+      .viz-card { background:#fff; border:1px solid #E0E6EE; border-radius:12px; padding:18px; margin:22px auto; max-width:860px; box-shadow:0 4px 14px rgba(49,27,146,0.1); }
+      .viz-title { font-size:0.98rem; font-weight:700; color:#311B92; margin:0 0 6px; text-align:center; }
+      .viz-caption { font-size:0.85rem; color:#546E7A; text-align:center; margin-top:10px; font-style:italic; line-height:1.5; }
+      .viz-svg { display:block; width:100%; height:auto; max-width:100%; }
+      .ozet-kutu { background:linear-gradient(135deg,#EDE7F6,#FFF3E0); border-left:5px solid #311B92; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .ozet-kutu b { color:#1A0544; }
+      .compare-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px; margin:14px 0; }
+      .compare-cell { padding:14px 16px; border-radius:10px; font-size:0.92rem; }
+      .compare-cell b { font-size:1.02rem; display:block; margin-bottom:4px; }
+      .quiz-box { background: linear-gradient(135deg,#FFFDE7,#F3E5F5); border:2px solid #6A1B9A; border-radius:12px; padding:18px 20px; margin:20px auto; max-width:880px; }
+      .quiz-box h3.quiz-title { color:#4A148C; margin:0 0 8px; font-size:1.05rem; border:none; padding:0; }
+      .quiz-box .quiz-intro { color:#546E7A; font-size:0.9rem; font-style:italic; margin-bottom:14px; }
+      .quiz-q { background:#fff; border:1px solid #CE93D8; border-radius:8px; padding:12px 14px; margin:10px 0; }
+      .quiz-q .q-text { font-weight:600; color:#4A148C; margin-bottom:8px; font-size:0.96rem; }
+      .quiz-q .q-opts { display:flex; flex-direction:column; gap:6px; }
+      .quiz-q .q-opt { text-align:left; background:#F3E5F5; border:1px solid #CE93D8; border-radius:6px; padding:8px 12px; cursor:pointer; font-size:0.92rem; color:#37474F; transition:all 0.15s; }
+      .quiz-q .q-opt:hover:not(:disabled) { background:#E1BEE7; border-color:#6A1B9A; }
+      .quiz-q .q-opt.correct { background:#C8E6C9; border-color:#2E7D32; color:#1B5E20; font-weight:600; }
+      .quiz-q .q-opt.wrong { background:#FFCDD2; border-color:#C62828; color:#B71C1C; }
+      .quiz-q .q-opt:disabled { cursor:default; }
+      .quiz-q .q-explain { margin-top:8px; font-size:0.88rem; color:#37474F; background:#F5F5F5; padding:8px 10px; border-radius:6px; display:none; border-left:3px solid #6A1B9A; }
+      .quiz-q .q-explain.show { display:block; }
+      .quiz-score { margin-top:14px; font-weight:700; color:#4A148C; text-align:center; padding:10px; background:#fff; border-radius:8px; }
+      .quiz-reset { background:#6A1B9A; color:#fff; border:none; padding:6px 14px; border-radius:6px; font-size:0.88rem; cursor:pointer; margin-top:8px; }
+      .uh-box { background:linear-gradient(135deg,#E8EAF6,#D1C4E9); border-left:5px solid #311B92; padding:14px 18px; margin:20px 0; border-radius:8px; }
+      .uh-box .uh-title { color:#1A0544; font-weight:700; margin-bottom:8px; font-size:1rem; }
+      .antipattern { background:linear-gradient(135deg,#FFEBEE,#FFCDD2); border-left:5px solid #C62828; padding:12px 16px; margin:14px 0; border-radius:6px; font-size:0.93rem; }
+      .antipattern b { color:#B71C1C; }
+      .exercise-box { background:linear-gradient(135deg,#FFF9C4,#FFECB3); border-left:5px solid #F57F17; border-radius:8px; padding:14px 18px; margin:20px auto; max-width:880px; }
+      .exercise-box h3.ex-title { color:#E65100; margin:0 0 10px; font-size:1.05rem; border:none; padding:0; }
+      .exercise-box ol { margin:8px 0 0 0; padding-left:1.4rem; }
+      .exercise-box li { margin:8px 0; font-size:0.94rem; color:#37474F; }
+      .exercise-box details { margin-top:6px; background:#FFFDE7; padding:6px 10px; border-radius:6px; font-size:0.88rem; }
+      .exercise-box details summary { cursor:pointer; color:#E65100; font-weight:600; }
+      .hedef-kutu { background:#E8F5E9; border-left:5px solid #2E7D32; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .hedef-kutu b { color:#1B5E20; }
+      .ornek { background:#fff; border:1px solid #D1C4E9; border-left:5px solid #5E35B1; border-radius:8px; padding:12px 16px; margin:16px 0; }
+      .ornek .ornek-baslik { font-weight:700; color:#311B92; margin-bottom:6px; }
+      .ornek .sonuc { background:#E8F5E9; border-radius:6px; padding:6px 10px; margin:8px 0; }
+      .ornek .ipucu { background:#FFF8E1; border-radius:6px; padding:6px 10px; margin:8px 0; font-size:0.92rem; }
+      .ders-nav { display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; margin:26px 0 10px; padding-top:12px; border-top:2px solid #EDE7F6; font-size:0.95rem; }
+    </style>
+  </head>
+  <body class="fixed-top-nav ">
+    <header>
+      <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top">
+        <div class="container">
+          <a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a>
+          <button class="navbar-toggler collapsed ml-auto" type="button" data-toggle="collapse" data-target="#navbarNav"><span class="icon-bar top-bar"></span><span class="icon-bar middle-bar"></span><span class="icon-bar bottom-bar"></span></button>
+          <div class="collapse navbar-collapse text-right" id="navbarNav">
+            <ul class="navbar-nav ml-auto flex-nowrap">
+              <li class="nav-item "><a class="nav-link" href="/">about</a></li>
+              <li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li>
+              <li class="nav-item "><a class="nav-link" href="/projects/">projects</a></li>
+              <div class="toggle-container"><a id="light-toggle"><i class="fas fa-moon"></i><i class="fas fa-sun"></i></a></div>
+            </ul>
+          </div>
+        </div>
+      </nav>
+    </header>
+    <div class="container mt-5">
+      <div class="post">
+        <header class="post-header">
+          <h2 class="post-title">5. Bellek Güvenliği — Buffer Overflow, ASLR, NX</h2>
+          <p class="post-description"><a href="/blog/sistem/">← Sistem Güvenliği Müfredatı</a></p>
+        </header>
+        <article class="post-content" style="text-align:justify">
+          <div class="container">
+
+<div class="viz-card">
+  <div class="viz-title">💥 Buffer Overflow — Stack'in Anatomisi</div>
+  <svg class="viz-svg" viewBox="0 0 640 360" xmlns="http://www.w3.org/2000/svg">
+    <text x="320" y="25" font-size="14" font-weight="800" fill="#311B92" text-anchor="middle">Classic Stack Smashing — Aleph One '96</text>
+    <g transform="translate(80,50)">
+      <rect width="180" height="300" rx="6" fill="#E3F2FD" stroke="#0D47A1" stroke-width="2"/>
+      <text x="90" y="20" font-size="12" font-weight="800" fill="#0D47A1" text-anchor="middle">NORMAL STACK</text>
+      <rect x="10" y="35" width="160" height="40" fill="#BBDEFB"/><text x="90" y="60" font-size="11" fill="#0D47A1" text-anchor="middle">return addr</text>
+      <rect x="10" y="80" width="160" height="40" fill="#BBDEFB"/><text x="90" y="105" font-size="11" fill="#0D47A1" text-anchor="middle">saved EBP</text>
+      <rect x="10" y="125" width="160" height="170" fill="#C5CAE9"/><text x="90" y="200" font-size="11" fill="#0D47A1" text-anchor="middle">char buf[100]</text>
+      <text x="90" y="220" font-size="10" fill="#0D47A1" text-anchor="middle">"Hello"</text>
+    </g>
+    <g transform="translate(380,50)">
+      <rect width="180" height="300" rx="6" fill="#FFEBEE" stroke="#C62828" stroke-width="2"/>
+      <text x="90" y="20" font-size="12" font-weight="800" fill="#B71C1C" text-anchor="middle">OVERFLOW ATAK</text>
+      <rect x="10" y="35" width="160" height="40" fill="#FFCDD2"/><text x="90" y="60" font-size="11" fill="#B71C1C" text-anchor="middle">0xDEADBEEF ← shellcode adresi</text>
+      <rect x="10" y="80" width="160" height="40" fill="#FFCDD2"/><text x="90" y="105" font-size="11" fill="#B71C1C" text-anchor="middle">AAAAAAAA</text>
+      <rect x="10" y="125" width="160" height="170" fill="#FFCDD2"/><text x="90" y="160" font-size="10" fill="#B71C1C" text-anchor="middle">NOP sled + shellcode</text>
+      <text x="90" y="195" font-size="10" fill="#B71C1C" text-anchor="middle">90 90 90 90 ... 31 c0 50 68 ...</text>
+      <text x="90" y="220" font-size="10" fill="#B71C1C" text-anchor="middle">(execve /bin/sh)</text>
+    </g>
+    <text x="320" y="345" font-size="11" fill="#311B92" text-anchor="middle">gets(), strcpy() hiç sınır kontrol etmez → overflow → RIP kontrolü</text>
+  </svg>
+  <div class="viz-caption">Saldırgan buf'ı aşar, return address üstüne yazar. RET talimatı saldırganın adresine atlar — shellcode çalışır.</div>
+</div>
+
+<p>Bellek güvenliği zafiyetleri <b>C/C++ dünyasının klasik lanetidir</b>. Modern sistemlerde bile ciddi zafiyetlerin yaklaşık %70'inin temelidir (Microsoft ve Chrome raporları). Python/Rust/Go bu sınıfı büyük ölçüde çözer.</p>
+
+<h3>📖 Terimler — Kısa Sözlük</h3>
+<ul>
+  <li><b>Buffer overflow (arabellek taşması):</b> sabit boyutlu bir diziye, boyutundan fazla veri yazılması; komşu bellek (ör. dönüş adresi) bozulur.</li>
+  <li><b>Return address (dönüş adresi):</b> fonksiyon bittiğinde <code>ret</code> talimatının atlayacağı adres; stack'te yerel değişkenlerin üstünde durur.</li>
+  <li><b>Canary:</b> yerel değişkenlerle kaydedilmiş çerçeve işaretçisi/dönüş adresi arasına konan rastgele değer; bozulursa program durdurulur.</li>
+  <li><b>ASLR / PIE:</b> bellek bölgelerinin (ve PIE ile programın kendisinin) her çalıştırmada rastgele adrese yüklenmesi.</li>
+  <li><b>NX / DEP:</b> veri sayfalarının (stack, heap) çalıştırılamaz işaretlenmesi.</li>
+  <li><b>RELRO:</b> dinamik bağlama tablolarının (GOT) yükleme sonrası salt-okunur yapılması.</li>
+</ul>
+<p><b>Neden önemli?</b> Savunmacı için hedef, hatayı <i>yazmamak</i> (güvenli API, güvenli dil), yazıldıysa <i>bulmak</i> (sanitizer, fuzzing) ve bulunamadıysa <i>istismarı zorlaştırmaktır</i> (canary, ASLR, NX, CFI).</p>
+
+
+<p><b>Sezgi — taşma neden dönüş adresine ulaşır?</b> Stack yüksek adreslerden düşüğe doğru büyür, ama bir dizinin elemanları düşük adresten yükseğe doğru yazılır. Bir fonksiyon çağrıldığında önce dönüş adresi stack'e konur, sonra fonksiyonun yerel değişkenleri (ör. <code>buf</code>) onun <i>altına</i> yerleşir. <code>strcpy</code> <code>buf[0]</code>'dan başlayıp yukarı doğru yazdığından, sınır kontrolü olmadığında yazma doğal olarak önce kaydedilmiş çerçeve işaretçisine, ardından dönüş adresine çarpar. Bir benzetme: masadaki bir defterin sayfalarına not yazıyorsun ve defterin hemen üstünde "işin bitince şu adrese git" yazan bir kâğıt duruyor. Defter dolunca yazmayı durdurmazsan o kâğıdın üzerine de yazarsın; sonra o kâğıttaki adrese gidersin.</p>
+<div class="ornek"><div class="ornek-baslik">Örnek — Canary: mühürlü kapı benzetmesi</div>
+<p><b>Durum:</b> Bir kasanın kapısına ince bir mühür konmuş. Kapı zorla açılırsa mühür kırılır ve görevli bunu hemen fark eder. Canary de dönüş adresinin önüne konan bu mühürdür: fonksiyon bitmeden önce değeri kontrol edilir.</p>
+<p>Canary korumalı derlenmiş (<code>-fstack-protector-strong</code>) kendi yazdığın kasıtlı hatalı bir laboratuvar programında sınır dışı yazma olduğunda tipik çıktı şudur (mesajın tam biçimi glibc sürümüne göre değişebilir):</p>
+<pre><code>*** stack smashing detected ***: terminated
+Aborted (core dumped)</code></pre>
+<div class="sonuc"><b>Sonuç:</b> Canary bozulduğu için program dönüş adresini kullanmadan durdurulur. Canary yalnızca dönüş adresine doğru ardışık yazmaları fark eder; bu yüzden tek başına yeterli değildir.</div></div>
+<div class="ornek"><div class="ornek-baslik">Örnek — NX: yazılabilen bölge çalıştırılamaz</div>
+<p><b>Durum:</b> Bir deftere yazı yazabilirsin, ama yazdığın cümleler kendiliğinden bir program gibi çalışmaz. NX (veri sayfası çalıştırılamaz) ilkesi bellek için aynısını yapar: yığın (stack) ve heap yazılabilir ama çalıştırılabilir değildir (W^X ilkesi: bir bölge ya yazılabilir ya çalıştırılabilir olur).</p>
+<p>Derlenmiş bir programın yığın izni <code>readelf -lW ./uygulama | grep GNU_STACK</code> ile okunduğunda satırdaki bayrak sütunu <code>RW</code> olmalıdır (satır sonunda hizalama değeri de görünür); bayrak <code>RWE</code> ise yığın çalıştırılabilir demektir ve bu bir sertleştirme eksiğidir.</p>
+<div class="sonuc"><b>Sonuç:</b> NX, enjekte edilen veriyi çalıştırmaya çalışan saldırıyı engeller. Ama mevcut kodu zincirleyen teknikler (ROP) bu korumayı tek başına aşabilir; bu yüzden NX diğer katmanlarla birlikte düşünülür.</div></div>
+
+<h3>💥 Zafiyet Aileleri</h3>
+<table>
+  <tr><th>Tip</th><th>Nasıl Tetiklenir</th><th>Sonuç</th></tr>
+  <tr><td>Stack Overflow</td><td>gets(), strcpy() sınır kontrolsüz</td><td>RET overwrite → RCE</td></tr>
+  <tr><td>Heap Overflow</td><td>malloc edilen alana taşma</td><td>free list bozma → arb. write</td></tr>
+  <tr><td>Use-After-Free</td><td>free edilen pointer tekrar kullanım</td><td>Type confusion → RCE</td></tr>
+  <tr><td>Double Free</td><td>aynı pointer iki kere free</td><td>allocator exploit</td></tr>
+  <tr><td>Format String</td><td>printf(user_input) (%n kullanımı)</td><td>arbitrary read/write</td></tr>
+  <tr><td>Integer Overflow</td><td>int wrap-around → küçük malloc</td><td>heap overflow zinciri</td></tr>
+</table>
+
+<p><b>Use-After-Free adım adım:</b> Heap zafiyetleri stack taşmasından daha az sezgiseldir, çünkü bozulan şey bir dönüş adresi değil, bellek yöneticisinin (allocator) yeniden kullandığı alanlardır:</p>
+<pre><code>struct oturum *s = malloc(sizeof *s);   // 1) nesne ayrıldı
+free(s);                                // 2) alan allocator'a iade edildi
+char *ad = malloc(sizeof *s);           // 3) aynı boyutta yeni istek → büyük olasılıkla AYNI alan
+strcpy(ad, saldirgan_verisi);           // 4) saldırgan o alana istediğini yazar
+s-&gt;geri_cagir();                        // 5) eski işaretçi kullanılır → saldırganın yazdığı adrese atlanır</code></pre>
+<p>Kilit nokta 3. adımdır: allocator'lar performans için yeni boşalan alanları hızla yeniden verir. Böylece "artık geçersiz" olan <code>s</code>, saldırganın içeriğini belirlediği bir nesneyi gösterir. Basit bir alışkanlık riski azaltır: <code>free(s); s = NULL;</code>. NULL'a erişim de bir hatadır, ama saldırganın kontrol edemediği, öngörülebilir bir çökmeye dönüşür.</p>
+<div class="viz-card">
+  <div class="viz-title">⏱️ Use-After-Free Zaman Çizelgesi</div>
+  <svg class="viz-svg" viewBox="0 0 690 320" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="okUaf" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#311B92"/></marker>
+      <marker id="okUafK" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#C62828"/></marker>
+    </defs>
+    <rect x="15" y="15" width="150" height="46" rx="8" fill="#EDE7F6" stroke="#311B92" stroke-width="2"/>
+    <text x="90" y="35" font-size="11" font-weight="700" fill="#311B92" text-anchor="middle">1) malloc</text>
+    <text x="90" y="52" font-size="11" fill="#311B92" text-anchor="middle">→ nesne A</text>
+    <rect x="185" y="15" width="150" height="46" rx="8" fill="#EDE7F6" stroke="#311B92" stroke-width="2"/>
+    <text x="260" y="35" font-size="11" font-weight="700" fill="#311B92" text-anchor="middle">2) free(A)</text>
+    <text x="260" y="52" font-size="11" fill="#311B92" text-anchor="middle">alan iade edilir</text>
+    <rect x="355" y="15" width="150" height="46" rx="8" fill="#EDE7F6" stroke="#311B92" stroke-width="2"/>
+    <text x="430" y="35" font-size="11" font-weight="700" fill="#311B92" text-anchor="middle">3) malloc (aynı boyut)</text>
+    <text x="430" y="52" font-size="11" fill="#311B92" text-anchor="middle">→ nesne B</text>
+    <rect x="525" y="15" width="150" height="46" rx="8" fill="#FFCDD2" stroke="#C62828" stroke-width="2"/>
+    <text x="600" y="35" font-size="11" font-weight="700" fill="#B71C1C" text-anchor="middle">4) s-&gt;geri_cagir()</text>
+    <text x="600" y="52" font-size="11" fill="#B71C1C" text-anchor="middle">eski işaretçi kullanılır</text>
+    <g stroke-width="2">
+      <rect x="25" y="100" width="130" height="80" rx="6" fill="#BBDEFB" stroke="#0D47A1"/>
+      <rect x="195" y="100" width="130" height="80" rx="6" fill="#ECEFF1" stroke="#546E7A" stroke-dasharray="6 4"/>
+      <rect x="365" y="100" width="130" height="80" rx="6" fill="#C8E6C9" stroke="#2E7D32"/>
+      <rect x="535" y="100" width="130" height="80" rx="6" fill="#FFCDD2" stroke="#C62828"/>
+    </g>
+    <g font-size="11" text-anchor="middle">
+      <text x="90" y="120" fill="#0D47A1">0x1000</text>
+      <text x="260" y="120" fill="#37474F">0x1000</text>
+      <text x="430" y="120" fill="#1B5E20">0x1000</text>
+      <text x="600" y="120" fill="#B71C1C">0x1000</text>
+      <text x="260" y="158" fill="#37474F">boş (serbest liste)</text>
+    </g>
+    <g font-size="20" font-weight="700" text-anchor="middle">
+      <text x="90" y="157" fill="#0D47A1">A</text>
+      <text x="430" y="157" fill="#1B5E20">B</text>
+      <text x="600" y="157" fill="#B71C1C">B</text>
+    </g>
+    <g font-size="12" font-weight="700" text-anchor="middle">
+      <rect x="65" y="225" width="50" height="30" rx="6" fill="#fff" stroke="#311B92" stroke-width="2"/><text x="90" y="245" fill="#311B92">s</text>
+      <rect x="235" y="225" width="50" height="30" rx="6" fill="#fff" stroke="#C62828" stroke-width="2"/><text x="260" y="245" fill="#B71C1C">s</text>
+      <rect x="405" y="225" width="50" height="30" rx="6" fill="#fff" stroke="#C62828" stroke-width="2"/><text x="430" y="245" fill="#B71C1C">s</text>
+      <rect x="575" y="225" width="50" height="30" rx="6" fill="#fff" stroke="#C62828" stroke-width="2"/><text x="600" y="245" fill="#B71C1C">s</text>
+    </g>
+    <line x1="90" y1="225" x2="90" y2="183" stroke="#311B92" stroke-width="2" marker-end="url(#okUaf)"/>
+    <g stroke="#C62828" stroke-width="2" marker-end="url(#okUafK)">
+      <line x1="260" y1="225" x2="260" y2="183" stroke-dasharray="5 4"/>
+      <line x1="430" y1="225" x2="430" y2="183" stroke-dasharray="5 4"/>
+      <line x1="600" y1="225" x2="600" y2="183"/>
+    </g>
+    <text x="260" y="278" font-size="11" fill="#37474F" text-anchor="middle">s hâlâ eski adresi tutar</text>
+    <rect x="355" y="270" width="320" height="34" rx="8" fill="#FFCDD2" stroke="#C62828" stroke-width="2"/>
+    <text x="515" y="291" font-size="12" font-weight="700" fill="#B71C1C" text-anchor="middle">geçersiz işaretçi yeni nesneye erişiyor</text>
+  </svg>
+  <div class="viz-caption">free sonrası s sıfırlanmadığı için 3. adımda aynı alana yerleşen yeni nesne B, 4. adımda eski işaretçi üzerinden kullanılır. free(s); s = NULL; alışkanlığı bu hatayı öngörülebilir bir çökmeye çevirir.</div>
+</div>
+<div class="ornek"><div class="ornek-baslik">Örnek — Biçim dizesi hatasını derleyici uyarısıyla yakalamak</div>
+<p><b>Durum:</b> Bir programda kullanıcının yazdığı metin doğrudan <code>printf</code>'e biçim dizesi olarak veriliyor.</p>
+<pre><code>// KÖTÜ: girdi biçim dizesi olarak kullanılıyor
+printf(kullanici_girdisi);
+// İYİ: biçim sabit, girdi yalnızca bir argüman
+printf("%s", kullanici_girdisi);</code></pre>
+<p>Kodu <code>gcc -Wall -Wformat-security -c uygulama.c</code> ile derlediğinde ilk satır için beklenen uyarı şudur: <code>warning: format not a string literal and no format arguments [-Wformat-security]</code>.</p>
+<div class="sonuc"><b>Sonuç:</b> Girdi içindeki biçim belirteçleri yığından değer okutabilir veya bellek yazma anlamına gelebilir. Sabit biçim dizesi kullanmak ve derleyici uyarılarını hata gibi görmek bu sınıfı kapatır.</div>
+<div class="ipucu"><b>Sık hata:</b> "Girdi zaten metin, zararsızdır" düşüncesi. Hata, metnin biçim dizesi olarak yorumlanmasından kaynaklanır; önemli olan içeriğin ne olduğu değil, nasıl kullanıldığıdır.</div></div>
+
+<h3>🛡️ Savunmalar — Katmanlı Mitigasyon</h3>
+<pre><code>// 1. Stack Canary (ssp) — GCC -fstack-protector
+//    Return addr'den önce random değer. Taşma canary'yi bozar → __stack_chk_fail
+//
+// 2. ASLR (Address Space Layout Randomization)
+//    sysctl kernel.randomize_va_space=2  (tam)
+//    Stack, heap, libc rastgele adreslerde → shellcode adresi bilinemez
+//
+// 3. NX / DEP (No-eXecute / Data Execution Prevention)
+//    Stack ve heap "writable but not executable"
+//    Shellcode stack'te artık ÇALIŞAMAZ → ROP chain gerektirir
+//
+// 4. CFI (Control Flow Integrity)
+//    Indirect jump/call hedeflerini kısıtlar
+//    Clang -fsanitize=cfi, Windows CFG
+//
+// 5. Safe Languages
+//    Rust: borrow checker compile-time'da memory bug engeller
+//    Go/Java: GC + bounds checking
+//    Python: managed memory</code></pre>
+<div class="ornek"><div class="ornek-baslik">Örnek — ASLR'ın açık olup olmadığını kontrol etmek</div>
+<p><b>Durum:</b> Bir sunucuda ASLR'ın tam açık olduğunu doğrulamak istiyorsun.</p>
+<pre><code>cat /proc/sys/kernel/randomize_va_space
+2</code></pre>
+<p>Değer <code>0</code> ise ASLR kapalıdır, <code>1</code> ise yığın, mmap bölgeleri ve paylaşımlı bellek rastgeleleştirilir, <code>2</code> ise tam rastgeleleştirme yapılır (yığın, heap, kütüphaneler ve PIE ile programın kendisi). Kalıcı ayar için <code>/etc/sysctl.d/</code> altına bir dosya konur ve <code>sudo sysctl --system</code> ile yüklenir.</p>
+<div class="sonuc"><b>Sonuç:</b> <code>2</code> çıktısı tam ASLR'ı gösterir. Bu kontrol tek başına yeterli değildir; PIE ve NX'in de derlemede açık olduğu ayrıca denetlenmelidir.</div></div>
+<div class="ornek"><div class="ornek-baslik">Örnek — Hata ayıklamada ASLR'ı geçici kapatmak (yalnızca lab)</div>
+<p><b>Durum:</b> Bir çökme raporunda adresler her çalıştırmada değiştiği için karşılaştırma yapamıyorsun. Kendi lab makinende, hata ayıklama amacıyla, programı geçici olarak sabit adreslerle çalıştırabilirsin:</p>
+<pre><code>setarch "$(uname -m)" -R ./uygulama      # bu çalıştırma için ASLR'ı kapatır</code></pre>
+<div class="sonuc"><b>Sonuç:</b> Adresler bu çalıştırmada sabit kalır, böylece raporlar karşılaştırılabilir. Bu ayar üretim sunucusunda kullanılmamalıdır; ASLR'ı kapatmak saldırgana adres tahmini kolaylığı sağlar.</div>
+<div class="ipucu"><b>Sık hata:</b> Hata ayıklama için kapatılan ayarın, unutularak üretimde açık bırakılması. Lab değişikliklerini bir kontrol listesiyle geri almak gerekir.</div></div>
+
+<h3>🧪 Basit Taşma Örneği (sadece eğitim)</h3>
+<pre><code>// vuln.c — KÖTÜ kod
+#include &lt;string.h&gt;
+void f(char *s) {
+    char buf[16];
+    strcpy(buf, s);   // strlen(s) &gt;= 16 ise taşar (sondaki '\0' için 17. bayt gerekir)
+}
+int main(int argc, char **argv) { f(argv[1]); return 0; }
+
+// Derle: gcc -fno-stack-protector -z execstack -no-pie vuln.c
+// (Bütün savunmaları kapat — eğitim lab ortamında!)
+
+// Güvenli versiyon:
+void f_safe(char *s) {
+    char buf[16];
+    strncpy(buf, s, sizeof(buf) - 1);
+    buf[15] = '\0';       // her zaman null-terminate
+}</code></pre>
+<div class="ornek"><div class="ornek-baslik">Örnek — Argüman kontrolü eksik programı düzeltmek</div>
+<p><b>Durum:</b> Yukarıdaki <code>main</code> fonksiyonu <code>argv[1]</code>'e argüman verilmeden de çalışabilir. Programı argümansız çalıştırmak, <code>argv[1]</code> değerinin <code>NULL</code> olmasına ve <code>strcpy</code>'nin geçersiz bir adres üzerinde çalışmasına yol açar. Tipik sonuç <code>Segmentation fault</code> olur.</p>
+<pre><code>#include &lt;stdio.h&gt;      // fprintf için
+int main(int argc, char **argv) {
+    if (argc &lt; 2) {
+        fprintf(stderr, "kullanim: %s METIN\n", argv[0]);
+        return 1;
+    }
+    f_safe(argv[1]);
+    return 0;
+}</code></pre>
+<div class="sonuc"><b>Sonuç:</b> Düzeltmeden sonra argümansız çalıştırma bir kullanım mesajı verir ve 1 koduyla çıkar. Girdi sayısını ve boyutunu doğrulamak, bellek hatalarının ilk savunma çizgisidir.</div></div>
+<div class="ornek"><div class="ornek-baslik">Örnek — Güvenli sürümün beklenen davranışı</div>
+<p><b>Durum:</b> <code>f_safe</code> fonksiyonu 16 baytlık tamponla çağrılıyor. Girdi <code>merhaba</code> (7 karakter) olsun.</p>
+<ol>
+  <li><code>strncpy(buf, s, 15)</code> en fazla 15 karakter kopyalar; burada 7 karakter kopyalanır.</li>
+  <li><code>buf[15] = '\0'</code> satırı, uzun girdilerde bile dizinin sonlandırıldığını garanti eder.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> <code>buf</code> içeriği <code>merhaba</code> olur ve taşma olmaz. 100 karakterlik bir girdide de yalnızca ilk 15 karakter kopyalanır ve dizi geçerli biçimde sonlanır; böylece sınır dışı yazma oluşmaz.</div>
+<div class="ipucu"><b>Sık hata:</b> <code>strncpy</code>'nin kaynak uzunsa sonlandırıcı koymadığını unutmak. <code>buf[15] = '\0'</code> satırı bu yüzden ayrıca gereklidir.</div></div>
+
+<h3>🔧 AddressSanitizer — Bellek Bug Avcısı</h3>
+<pre><code># Clang/GCC ile derleme
+gcc -fsanitize=address -g vuln.c -o vuln
+./vuln AAAAAAAAAAAAAAAAAAA
+
+# ASAN raporu:
+# ==12345==ERROR: AddressSanitizer: stack-buffer-overflow
+#    on address 0x7fff...
+#    WRITE of size 20 at 0x7fff... thread T0
+#    #0 in strcpy
+#    #1 in f at vuln.c:4
+
+# Diğer sanitizer'lar:
+# -fsanitize=undefined    # UBSan
+# -fsanitize=thread       # TSan (race conditions)
+# -fsanitize=memory       # MSan (uninitialized read)</code></pre>
+<div class="ornek"><div class="ornek-baslik">Örnek — UBSan ile işaretli tamsayı taşmasını yakalamak</div>
+<pre><code>// ub.c
+#include &lt;limits.h&gt;
+#include &lt;stdio.h&gt;
+int main(void) {
+    int x = INT_MAX;
+    x = x + 1;          // işaretli taşma: tanımsız davranış (UB)
+    printf("%d\n", x);
+    return 0;
+}
+
+$ gcc -fsanitize=undefined -g ub.c -o ub && ./ub
+ub.c:6:11: runtime error: signed integer overflow: 2147483647 + 1 cannot be represented in type 'int'
+(tipik çıktı; ardından program -2147483648 yazdırır)</code></pre>
+<div class="sonuc"><b>Sonuç:</b> UBSan, işaretli tamsayı taşmasını satır bilgisiyle raporlar. Satır ve sütun numarası derleyiciye göre küçük farklar gösterebilir; hata mesajının türü ise aynıdır. Düzeltme, toplamadan önce sınırı kontrol etmektir.</div>
+<div class="ipucu"><b>Sık hata:</b> UBSan'ın yalnızca çalıştırılan yolları gördüğünü unutmak. Raporun yokluğu, kodun hatasız olduğu anlamına gelmez; test kapsamı da önemlidir.</div></div>
+
+<div class="uh-box">
+  <div class="uh-title">🎓 Altında Ne Var? — ROP (Return-Oriented Programming)</div>
+  <p>NX bit shellcode'u stack'te çalışmaktan alıkoyunca saldırganlar daha da kurnazlaştı: <b>ROP</b>. Mevcut binary içindeki <b>"gadget"</b>ler (ret ile biten küçük kod parçaları) zincirlenir: stack'e birden fazla return adresi yazılır, her biri küçük iş yapıp sonraki gadget'a atlar. libc'deki <code>pop rdi; ret</code> + <code>system</code> ile shell açılır. Savunma: <b>ASLR</b> (adresler bilinemez), <b>PIE</b> (binary adresi de random), <b>CFI</b> (indirect call kısıtlaması), <b>SafeStack</b>. Pwntools kütüphanesi CTF'lerde ROP chain kurmayı otomatikleştirir.</p>
+</div>
+
+<div class="antipattern">
+  <b>❌ Anti-Pattern: strcpy/gets/sprintf Kullanımı.</b> Bu fonksiyonlar SINIR KONTROL ETMEZ. 1988 Morris Worm gets() ile yayıldı. 2014 Heartbleed: memcpy'ye verilen uzunluk kontrol edilmediği için sınır dışı <i>okuma</i> (over-read) — bellek sızıntısı. Modern C: <b>snprintf, fgets</b> (strncpy dikkatli kullanılmalı: kaynak uzunsa '\0' eklemez). Daha iyisi: <b>Rust veya Go</b>. En iyisi: user input'u asla fixed buffer'a kopyalama.
+</div>
+<div class="ozet-kutu"><b>💡 Özet:</b> Bellek hataları, sınır kontrolü olmayan kopyalamadan (stack/heap overflow), ömrü bitmiş işaretçiden (UAF, double free), kullanıcı girdisinin biçim dizesi olarak kullanılmasından (format string) ve tamsayı sarmasından doğar. Savunma katmanlıdır: canary taşmayı <i>fark eder</i>, NX enjekte edilen kodun <i>çalışmasını</i> engeller, ASLR/PIE hedef adresleri <i>gizler</i>, CFI dolaylı atlamaları <i>kısıtlar</i>; güvenli diller ise hatanın büyük kısmının hiç <i>yazılmamasını</i> sağlar.</div>
+
+<p><b>Sahada:</b> Sektör, mitigasyonların tek başına yetmediğini kabul ederek bellek güvenli dillere yöneliyor. Android'de yeni sistem bileşenlerinin önemli bir kısmı Rust ile yazılıyor; Linux çekirdeği 6.1 sürümünden itibaren Rust ile çekirdek kodu yazımı için ilk altyapı desteğini içeriyor. Mevcut milyonlarca satır C/C++ kod ise bir gecede yeniden yazılamayacağı için fuzzing, sanitizer'lar ve derleyici sertleştirme bayrakları savunmanın günlük araçları olmaya devam ediyor.</p>
+
+<h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
+<ul>
+  <li><b>"NX açıksa buffer overflow zararsızdır":</b> NX yalnızca enjekte edilen kodun çalışmasını engeller; ROP ve ret2libc mevcut kodu yeniden kullanır.</li>
+  <li><b>"strncpy güvenli strcpy'dir":</b> Kaynak, verilen uzunluktan uzunsa <code>strncpy</code> sona <code>'\0'</code> koymaz. Yukarıdaki <code>f_safe</code>'deki gibi elle sonlandırmak ya da <code>snprintf</code> kullanmak gerekir.</li>
+  <li><b>"Canary her taşmayı yakalar":</b> Canary yalnızca dönüş adresine doğru <i>ardışık</i> yazmayı fark eder; aynı çerçevedeki başka bir yerel değişkenin (ör. bir işaretçinin) üzerine yazılmasını ya da heap taşmalarını fark etmez.</li>
+  <li><b>"Rust'ta her şey derleme zamanında denetlenir":</b> Sahiplik (ownership) ve ödünç alma (borrowing) kuralları derleme zamanında denetlenir; dizi sınırları ise çalışma zamanında kontrol edilir ve ihlal programı güvenli biçimde durdurur (panic). <code>unsafe</code> bloklarda bu garantiler programcıya bırakılır.</li>
+  <li><b>"ASan üretimde açık kalsın":</b> ASan bir test aracıdır; yavaşlık ve bellek yükü getirir, ayrıca sertleştirme amacıyla tasarlanmamıştır.</li>
+</ul>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 1 (Kolay) — Kaç bayttan sonra ne bozulur?</div>
+<p><b>Soru:</b> x86-64'te, canary kapalı derlenmiş <code>f()</code> fonksiyonunda <code>char buf[16]</code> çerçeve işaretçisinin (rbp) hemen altında duruyor. <code>strcpy</code> ile 30 baytlık bir girdi (+ sondaki <code>'\0'</code>) kopyalanırsa hangi alanlar bozulur?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Yerleşim (düşük adres → yüksek): <code>buf[0..15]</code> (16 B) → kaydedilmiş rbp (8 B) → dönüş adresi (8 B).</li>
+  <li>Yazılan bayt: 30 + 1 = 31.</li>
+  <li>0–15: buf (meşru). 16–23: kaydedilmiş rbp <b>bozulur</b>. 24–30: dönüş adresinin 8 baytından 7'si <b>bozulur</b>.</li>
+  <li>Fonksiyon dönerken <code>ret</code> bozuk adrese atlar → tipik olarak çökme (SIGSEGV); kontrollü veriyle ise akış ele geçirilebilir.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> 17. bayttan itibaren kontrol verisi bozulur; 31 baytlık yazma hem saved rbp'yi hem dönüş adresini ezer.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> "16 baytlık buffer, 16 karakter alır" sanmak. C stringleri sonda <code>'\0'</code> ister: güvenli kapasite 15 karakterdir. Gerçek yerleşimi derleyici belirler (hizalama, başka yerel değişkenler); kesin bilgi için <code>objdump -d</code>.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 2 (Kolay) — AddressSanitizer çıktısını oku (gerçek çalıştırma)</div>
+<p><b>Soru:</b> Yukarıdaki <code>vuln.c</code>, <code>-fsanitize=address -g</code> ile derlenip 19 karakterlik girdiyle çalıştırıldı. Çıktıyı yorumla.</p>
+<pre><code>$ gcc -fsanitize=address -g vuln.c -o vuln &amp;&amp; ./vuln AAAAAAAAAAAAAAAAAAA
+==78841==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x00016ef265f0 ...
+WRITE of size 20 at 0x00016ef265f0 thread T0
+    #0 ... in strcpy
+    #1 ... in f vuln.c:4
+    #2 ... in main vuln.c:6
+$ ./vuln AAAA ; echo $?
+0</code></pre>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li><b>Tür:</b> <code>stack-buffer-overflow</code> — stack'teki bir dizinin sınırı aşıldı.</li>
+  <li><b>Boyut:</b> <code>WRITE of size 20</code> = 19 karakter + <code>'\0'</code>; buf 16 bayt → 4 bayt taşma.</li>
+  <li><b>Yer:</b> yığın izinde (stack trace) <code>f vuln.c:4</code> → <code>strcpy(buf, s)</code> satırı.</li>
+  <li>Kısa girdide (4 karakter) hata yok, program 0 ile çıkar: ASan yalnızca <i>gerçekten olan</i> hatayı yakalar → test girdileri önemlidir (fuzzing).</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> Hata satırı, türü ve boyutu kesin olarak bulundu; düzeltme <code>snprintf(buf, sizeof buf, "%s", s)</code> veya uzunluk kontrolüdür.</div>
+<div class="ipucu"><b>💡 İpucu:</b> ASan'ı CI testlerinde ve fuzzing'de (libFuzzer, AFL++) aç; üretimde değil (≈2× yavaşlık, bellek artışı).</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 3 (Orta) — ASLR entropisi neden önemli?</div>
+<p><b>Soru:</b> Bir kütüphanenin yükleme adresinde (a) 8 bit (eski 32-bit sistemler), (b) 28 bit (x86-64 Linux mmap varsayılanı) rastgelelik var. Adresi tahmin etmek için gereken deneme sayısının beklenen değeri nedir? Saniyede 1000 deneme yapılırsa (b) ne kadar sürer?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>n bit entropi → 2ⁿ olası adres; rastgele denemede beklenen deneme ≈ 2ⁿ⁻¹.</li>
+  <li>(a) 2⁸ = 256 olasılık → ortalama <b>128</b> deneme (saniyeler içinde biter).</li>
+  <li>(b) 2²⁸ = 268.435.456 olasılık → ortalama 2²⁷ ≈ <b>1,34 × 10⁸</b> deneme.</li>
+  <li>2²⁷ / 1000 ≈ 134.218 s ≈ <b>37 saat</b> (tüm uzay: ≈ 74,6 saat); ve her yanlış deneme süreci çökertir.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> 8 bit pratikte koruma sağlamaz; 28 bit kaba kuvveti çok gürültülü hale getirir — çökme döngüsü loglarda/EDR'da kolayca görülür.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> ASLR'ı tek başına yeterli sanmak. Bir <b>bilgi sızıntısı</b> (ör. format string ile bir adresin okunması) ASLR'ı tamamen etkisiz kılar; bu yüzden ASLR + PIE + canary + NX + CFI birlikte kullanılır. <code>fork</code> eden sunucularda çocuk süreçler aynı yerleşimi miras aldığından servisi çökme sonrası yeniden başlatma politikası da önemlidir.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 4 (Orta) — Tamsayı taşmasını yakala (gerçek çalıştırma)</div>
+<p><b>Soru:</b> <code>uint32_t n = 0x40000001;</code> için <code>malloc(n * 4)</code> 32-bit aritmetikle kaç bayt ayırır? Sonra döngü <code>n</code> eleman yazarsa ne olur? Güvenli hale getir.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>n = 1.073.741.825; n × 4 = 4.294.967.300 = 2³² + 4. 32-bit'te mod 2³² → <b>4 bayt</b>.</li>
+  <li>4 baytlık alana ≈ 1 milyar <code>int</code> yazılır → <b>heap overflow</b>.</li>
+  <li>Güvenli yol: çarpmadan önce taşma kontrolü.</li>
+</ol>
+<pre><code>#include &lt;stdio.h&gt;
+#include &lt;stdint.h&gt;
+int main(void){
+    uint32_t n = 0x40000001u, r;
+    printf("n*4 (32-bit) = %u\n", n * 4u);          /* 4 */
+    if (__builtin_mul_overflow(n, 4u, &amp;r))
+        puts("TASMA yakalandi, malloc reddedildi");
+    return 0;
+}
+/* Çıktı:
+n*4 (32-bit) = 4
+TASMA yakalandi, malloc reddedildi */</code></pre>
+<div class="sonuc"><b>Sonuç:</b> 32-bit çarpım 4'e sarar; <code>__builtin_mul_overflow</code> (veya <code>calloc(n, sizeof(int))</code>, ki kendi içinde taşma kontrolü yapar) bunu engeller.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Taşmayı çarpımdan <i>sonra</i> kontrol etmek (<code>if (n*4 &lt; n)</code> çarpma için güvenilir değildir). Kontrol işlemden önce ya da derleyici yerleşikleriyle yapılmalıdır. <code>-fsanitize=undefined</code> işaretli tamsayı taşmalarını da raporlar.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 5 (Zor) — Bir binary'nin korumalarını denetle</div>
+<p><b>Soru:</b> Sunucudaki <code>/usr/local/bin/app</code> programının PIE, NX, canary ve RELRO ile derlenip derlenmediğini yalnızca <code>readelf</code> ile nasıl anlarsın? Eksikse nasıl yeniden derlersin?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li><b>PIE:</b> <code>readelf -h app | grep Type</code> → <code>DYN</code> ise PIE, <code>EXEC</code> ise değil.</li>
+  <li><b>NX:</b> <code>readelf -lW app | grep GNU_STACK</code> → bayraklar <code>RW</code> ise NX var; <code>RWE</code> ise stack çalıştırılabilir (tehlikeli).</li>
+  <li><b>Canary:</b> <code>readelf -sW app | grep __stack_chk_fail</code> → sembol varsa stack protector kullanılmış.</li>
+  <li><b>RELRO:</b> <code>readelf -lW app | grep GNU_RELRO</code> (kısmi) + <code>readelf -dW app | grep BIND_NOW</code> (tam RELRO).</li>
+  <li><b>Yeniden derleme (sertleştirilmiş bayraklar):</b><br><code>gcc -O2 -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fPIE -pie -Wl,-z,relro,-z,now -Wl,-z,noexecstack app.c -o app</code></li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> Type=DYN, GNU_STACK=RW, <code>__stack_chk_fail</code> mevcut, GNU_RELRO + BIND_NOW → tüm temel korumalar açık. Dağıtım paketleri bu bayraklarla derlenir; elle derlenen yazılımlar sıklıkla eksik kalır.</div>
+<div class="ipucu"><b>💡 İpucu:</b> Bu kontrol 12. dersteki denetim projesine "elle kurulmuş binary'lerin derleme korumaları" maddesi olarak eklenebilir. <code>checksec</code> aracı aynı bilgiyi tek komutla özetler.</div></div>
+<script type="application/json" class="quiz-data">{"title":"Kendini Sına: Bellek Güvenliği","intro":"Buffer overflow, canary, NX ve ASLR üzerine kısa sorular. Bir şık seçtiğinde doğru cevap ve açıklama hemen görünür.","questions":[{"q":"Bir buffer overflow saldırısında saldırgan hangi değerin üzerine yazarak akışı ele geçirmeye çalışır?","opts":["Heap üzerindeki serbest blokların boyutu","Programın açık dosya tanımlayıcıları","Fonksiyonun dönüş adresi (return address)","Ortam değişkenleri tablosu"],"a":2,"explain":"Stack'te dönüş adresi yerel dizinin üstünde durur. Taşan yazma bu adrese ulaşırsa ret talimatı saldırganın adresine atlar."},{"q":"Stack canary hangi işi yapar?","opts":["Dönüş adresinden önce rastgele bir değer koyar; bozulursa programı durdurur","Her bellek erişimini izler ve kayıt tutar","Çalıştırılabilir sayfaları salt-okunur yapar","Kütüphane adreslerini sabitler"],"a":0,"explain":"Taşma önce canary'yi bozar. Fonksiyon sonunda kontrol edilir ve değer bozulmuşsa program durdurulur. Canary yalnızca ardışık taşmayı yakalar."},{"q":"NX / DEP mekanizması neyi engeller?","opts":["Kullanıcı parolalarının saklanmasını","Ağ trafiğinin şifrelenmesini","Dosyalara yazılmasını","Stack ve heap üzerinde kodun çalıştırılmasını"],"a":3,"explain":"NX yazılabilir veri sayfalarını çalıştırılamaz işaretler. Enjekte edilen shellcode bu yüzden çalışmaz ve saldırganlar ROP'a yönelir."},{"q":"ASLR hangi amaçla kullanılır?","opts":["Derleyici uyarılarını artırmak için","Stack, heap ve kütüphane adreslerini her çalıştırmada rastgele yapmak için","Bellek sızıntılarını otomatik kapatmak için","Tüm fonksiyonları satır içi yapmak için"],"a":1,"explain":"ASLR hedef adresleri tahmin edilemez kılar. Ancak bir bilgi sızıntısı ASLR'ı tek başına etkisiz bırakabilir."},{"q":"Aşağıdaki fonksiyonlardan hangisi hedef arabelleğin boyutunu denetlemediği için tipik bir overflow kaynağıdır?","opts":["snprintf","fgets","strcpy","__builtin_mul_overflow"],"a":2,"explain":"strcpy hedef boyutunu denetlemez. snprintf ve fgets ise boyut parametresi alır; bu yüzden güvenli alternatiflerdir."}]}</script>
+<div class="exercise-box"><h3 class="ex-title">📝 Ders Sonu Alıştırmaları</h3><ol><li>Buffer overflow, dönüş adresini (return address) neden ele geçirebilir?<details><summary>Cevabı göster</summary>Stack'te dönüş adresi buf'ın üstünde (daha yüksek adreste) durur. Taşan yazma bu adresin üzerine yazar → fonksiyon sonundaki <code>ret</code> talimatı saldırganın adresine atlar. (RET bir register değil, stack'teki adresi PC'ye yükleyen talimattır.)</details></li><li>ASLR bir ROP saldırısını nasıl zorlaştırır?<details><summary>Cevabı göster</summary>libc/binary adresleri rastgele, saldırgan gadget adresini bilemez. PIE ile binary base'i de random.</details></li><li>NX bit'i yok sayan bir saldırı türü söyle.<details><summary>Cevabı göster</summary>ROP — mevcut çalıştırılabilir koddan gadget'lar zincirlenir, yeni shellcode yazmaz.</details></li><li>Stack canary nasıl çalışır?<details><summary>Cevabı göster</summary>Return addr'den önce random değer. Prologue koyar, epilogue kontrol eder. Taşma canary'yi bozar → abort.</details></li><li>AddressSanitizer ne yapar?<details><summary>Cevabı göster</summary>Compile-time instrumentation + runtime shadow memory. Overflow, UAF, double-free yakalar.</details></li><li>Use-After-Free neden tehlikeli?<details><summary>Cevabı göster</summary>free'den sonra pointer hala o alanı gösterir. Yeni malloc oraya başka obje koyarsa type confusion → RCE.</details></li><li>Format string zafiyeti nasıl istismar edilir?<details><summary>Cevabı göster</summary>printf(user_input) → user %n yazarsa arbitrary write, %s ile arbitrary read.</details></li><li>Rust memory safety'yi nasıl garanti eder?<details><summary>Cevabı göster</summary>Borrow checker compile-time: her değerin aynı anda tek mutable borrow'u, lifetime analizi → güvenli Rust'ta dangling pointer derlenmez. Dizi sınırları ise çalışma zamanında denetlenir (ihlalde panic).</details></li></ol></div><div class="ders-nav"><a href="/blog/sistem/data4/">← 4. Dosya Sistemi Güvenliği</a><a href="/blog/sistem/">📚 Ders ana sayfası</a><a href="/blog/sistem/data6/">6. Zararlı Yazılımlar →</a></div>
+          </div>
+        </article>
+      </div>
+    </div>
+    <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.2/dist/umd/popper.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/js/mdb.min.js"></script>
+  <script>
+  (function(){
+    var raw=document.querySelectorAll('script[type="application/json"].quiz-data');
+    raw.forEach(function(n){
+      var data; try{data=JSON.parse(n.textContent);}catch(e){return;}
+      var box=document.createElement('div'); box.className='quiz-box';
+      box.innerHTML='<h3 class="quiz-title">🎯 '+data.title+'</h3><p class="quiz-intro">'+data.intro+'</p>';
+      var qwrap=document.createElement('div');
+      data.questions.forEach(function(q,qi){
+        var qd=document.createElement('div'); qd.className='quiz-q';
+        qd.innerHTML='<div class="q-text">'+(qi+1)+'. '+q.q+'</div>';
+        var opts=document.createElement('div'); opts.className='q-opts';
+        q.opts.forEach(function(o,oi){
+          var b=document.createElement('button'); b.className='q-opt'; b.type='button'; b.textContent=o;
+          b.onclick=function(){
+            var btns=opts.querySelectorAll('.q-opt');
+            btns.forEach(function(x){x.disabled=true;});
+            if(oi===q.a){b.classList.add('correct');}else{b.classList.add('wrong'); btns[q.a].classList.add('correct');}
+            var ex=qd.querySelector('.q-explain'); if(ex){ex.classList.add('show');}
+            update();
+          };
+          opts.appendChild(b);
+        });
+        qd.appendChild(opts);
+        if(q.explain){var ex=document.createElement('div'); ex.className='q-explain'; ex.innerHTML='<b>💡 Açıklama:</b> '+q.explain; qd.appendChild(ex);}
+        qwrap.appendChild(qd);
+      });
+      box.appendChild(qwrap);
+      var sc=document.createElement('div'); sc.className='quiz-score'; sc.textContent='Soruları yanıtla — anında sonuç!'; box.appendChild(sc);
+      var rb=document.createElement('button'); rb.className='quiz-reset'; rb.textContent='🔄 Tekrar Dene';
+      rb.onclick=function(){
+        box.querySelectorAll('.q-opt').forEach(function(b){b.disabled=false; b.classList.remove('correct','wrong');});
+        box.querySelectorAll('.q-explain').forEach(function(e){e.classList.remove('show');});
+        sc.textContent='Soruları yanıtla — anında sonuç!';
+      };
+      box.appendChild(rb);
+      function update(){
+        var total=data.questions.length, done=0, ok=0;
+        box.querySelectorAll('.quiz-q').forEach(function(q){
+          var c=q.querySelector('.q-opt.correct'), w=q.querySelector('.q-opt.wrong');
+          if(c||w){done++;} if(c&&!w){ok++;}
+        });
+        if(done===total){sc.innerHTML='🎉 Skor: <b>'+ok+'/'+total+'</b> ('+Math.round(ok/total*100)+'%)';}
+      }
+      n.parentNode.replaceChild(box, n);
+    });
+  })();
+  </script>
+  </body>
+</html>

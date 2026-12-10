@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Validation — Joi / Zod — Node.js Backend Geliştirme | Evrim Ersin Kangal</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+<link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✅</text></svg>">
+<link rel="stylesheet" href="/assets/css/main.css">
+<link rel="canonical" href="https://kangal.github.io/blog/nodejs/data10/">
+<style>body{font-family:Arial,sans-serif;margin:40px}.container,.post-content{text-align:justify}.post{padding-bottom:70px}pre{background:#f4f7fb;color:#003566;overflow-x:auto;font-size:14px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;max-width:820px;padding:12px;border-radius:4px;display:block;margin:10px 0;border-left:4px solid #1B5E20}table{border-collapse:collapse;margin:14px 0;width:100%;max-width:820px}table th,table td{border:1px solid #d8dde6;padding:8px 12px;text-align:left}table th{background:#E8F5E9;color:#1B5E20}table tr:nth-child(even) td{background:#fafbfd}h2{color:#1B5E20;border-bottom:2px solid #E8F5E9;padding-bottom:6px;margin-top:28px}h3{color:#FB8C00;margin-top:22px}.post-title{color:#1B5E20}code{background:#E8F5E9;color:#1B5E20;padding:1px 5px;border-radius:3px;font-family:"Courier New",monospace}pre code{background:none;color:inherit;padding:0}.tip-box{background:#FFFDE7;border-left:4px solid #FFC107;padding:12px 16px;margin:14px 0;border-radius:4px}.goal-box{background:#E3F2FD;border-left:4px solid #1E88E5;padding:12px 16px;margin:14px 0;border-radius:4px}.warn-box{background:#FFEBEE;border-left:4px solid #E53935;padding:12px 16px;margin:14px 0;border-radius:4px}.sum-box{background:#E8F5E9;border:1px solid #A5D6A7;padding:14px 18px;margin:18px 0;border-radius:6px}.ex{border:1px solid #d8dde6;border-left:4px solid #FB8C00;border-radius:6px;padding:12px 16px;margin:16px 0;background:#fffaf3}.ex h3{margin-top:4px}.ex .q{font-weight:bold}.ex .res{background:#E8F5E9;padding:6px 10px;border-radius:4px;margin:8px 0}.ex .hint{color:#8a4b00;font-size:0.95em}details{background:#f7f7f9;border:1px solid #e1e4e8;border-radius:4px;padding:6px 12px;margin:6px 0 12px}details summary{cursor:pointer;color:#1B5E20;font-weight:bold}.navrow{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:24px}</style></head>
+<body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+<div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">10. Validation — Joi / Zod</h2></header><article class="post-content"><div class="container">
+
+<p style="text-align:center;color:#555;font-style:italic;">Gelen veriye asla güvenme: şema ile doğrula, temizle, tipini garanti et</p>
+
+<div class="goal-box"><b>🎯 Bu derste öğreneceklerin</b>
+<ul>
+<li>Neden “istemciden gelen her veri şüphelidir” ilkesiyle çalışmamız gerektiğini açıklamak</li>
+<li><b>Şema</b> (schema) kavramını ve Joi / Zod ile şema tanımlamayı</li>
+<li>Doğrulama (validation), dönüştürme (coercion/transform) ve temizleme (sanitization) farkını</li>
+<li>Tekrar kullanılabilir bir <code>validate</code> middleware'i yazıp body, query ve params'a bağlamayı</li>
+<li>Hata mesajlarını istemciye düzenli biçimde (400/422) dönmeyi</li>
+</ul></div>
+
+<h2>1. Sezgi: Kapıdaki güvenlik görevlisi</h2>
+<p>Bir binaya giren herkesin kimliğine bakan bir güvenlik görevlisi düşün. İçerideki her ofisin ayrı ayrı kimlik kontrolü yapması hem verimsiz hem de unutulmaya açıktır. <b>Validation</b> (doğrulama), API'nin kapısındaki bu görevlidir: istek controller'a (iş mantığına) ulaşmadan önce verinin <b>biçimi</b>, <b>tipi</b> ve <b>sınırları</b> kontrol edilir.</p>
+<p>Front-end'deki form kontrolleri kullanıcı deneyimi içindir; güvenlik sağlamaz. Herkes <code>curl</code> ile istediği gövdeyi gönderebilir. Bu yüzden doğrulama <b>her zaman sunucuda</b> yapılır.</p>
+<div class="tip-box"><b>💡 Neden önemli?</b> Doğrulanmamış girdi; çöken sunucu (<code>undefined.toLowerCase()</code>), bozuk veritabanı kaydı (<code>age: "yirmi"</code>), yetki yükseltme (<code>{"role":"admin"}</code>) ve NoSQL injection (<code>{"password": {"$ne": null}}</code>) gibi sorunların kaynağıdır.</div>
+
+<h2>2. Temel kavramlar</h2>
+<table>
+<tr><th>Terim</th><th>Anlamı</th><th>Örnek</th></tr>
+<tr><td><b>Şema</b></td><td>Verinin olması gereken yapısının bildirimsel tarifi</td><td>“name: 2–50 karakter string, zorunlu”</td></tr>
+<tr><td><b>Validation</b></td><td>Veri şemaya uyuyor mu? Evet/hayır + hata listesi</td><td><code>age: 15</code> → “en az 18 olmalı”</td></tr>
+<tr><td><b>Coercion</b></td><td>Tipi zorla dönüştürme</td><td><code>'25'</code> → <code>25</code></td></tr>
+<tr><td><b>Transform / sanitization</b></td><td>Değeri normalleştirme/temizleme</td><td><code>'  Ada '</code> → <code>'Ada'</code>, e-postayı küçük harfe çevirme</td></tr>
+<tr><td><b>Unknown keys</b></td><td>Şemada olmayan alanlar</td><td><code>isAdmin: true</code> → reddet veya sil</td></tr>
+</table>
+
+<h2>3. Joi</h2>
+<p><b>Joi</b>, hapi ekosisteminden gelen olgun bir JavaScript doğrulama kütüphanesidir (<code>npm i joi</code>). Şemalar zincirlenen metotlarla kurulur.</p>
+<pre>const Joi = require('joi');
+
+const userSchema = Joi.object({
+  name:     Joi.string().trim().min(2).max(50).required(),
+  email:    Joi.string().email().lowercase().required(),
+  age:      Joi.number().integer().min(18).max(120),        // isteğe bağlı
+  role:     Joi.string().valid('user', 'admin').default('user'),
+  password: Joi.string().min(8).pattern(/[0-9]/).required(),
+});
+
+const { error, value } = userSchema.validate(req.body, {
+  abortEarly: false,     // ilk hatada durma, TÜM hataları topla
+  stripUnknown: true,    // şemada olmayan alanları sessizce sil
+});</pre>
+<ul>
+<li>Joi varsayılan olarak <b>convert</b> modundadır: <code>'25'</code> sayıya çevrilir, <code>trim()</code>/<code>lowercase()</code> uygulanır. Döndürülen <code>value</code>, temizlenmiş veridir — controller'da <code>req.body</code> yerine onu kullan.</li>
+<li>Bilinmeyen alan varsayılan olarak <b>hata</b>dır (<code>"isAdmin" is not allowed</code>). <code>stripUnknown</code> ile silinir.</li>
+</ul>
+
+<h2>4. Zod</h2>
+<p><b>Zod</b>, TypeScript-öncelikli bir şema kütüphanesidir (<code>npm i zod</code>). En büyük avantajı: şemadan <b>TypeScript tipini otomatik çıkarır</b>, böylece tip ve doğrulama tek kaynakta kalır.</p>
+<pre>const { z } = require('zod');
+
+const UserSchema = z.object({
+  name:     z.string().trim().min(2).max(50),
+  email:    z.string().email().toLowerCase(),
+  age:      z.coerce.number().int().min(18).max(120).optional(),
+  role:     z.enum(['user', 'admin']).default('user'),
+  password: z.string().min(8).regex(/[0-9]/, 'En az bir rakam içermeli'),
+});
+
+// TypeScript'te: type User = z.infer&lt;typeof UserSchema&gt;;
+
+const result = UserSchema.safeParse(req.body);   // fırlatmaz
+if (!result.success) {
+  console.log(result.error.issues);              // [{ path, message, code }, ...]
+} else {
+  console.log(result.data);                      // temizlenmiş veri
+}
+UserSchema.parse(req.body);                      // hatada ZodError FIRLATIR</pre>
+<ul>
+<li>Zod alanlar varsayılan olarak <b>zorunludur</b>; isteğe bağlı için <code>.optional()</code>.</li>
+<li>Bilinmeyen alanlar varsayılan olarak <b>sessizce silinir</b> (strip). Reddetmek için <code>.strict()</code>.</li>
+<li>Tip dönüştürme otomatik değildir; <code>z.coerce.number()</code> açıkça istenir.</li>
+</ul>
+<div class="warn-box"><b>⚠️ Sürüm notu:</b> Örnekler Zod 3.x ile yazılıp çalıştırılmıştır. Zod 4'te hata mesaj metinleri değişti ve <code>z.email()</code> gibi üst düzey biçimler eklendi; <code>z.string().email()</code> hâlâ çalışır.</div>
+
+<h3>Joi ve Zod karşılaştırması</h3>
+<table>
+<tr><th></th><th>Joi</th><th>Zod</th></tr>
+<tr><td>Zorunluluk varsayılanı</td><td>İsteğe bağlı (<code>.required()</code> ile zorunlu)</td><td>Zorunlu (<code>.optional()</code> ile serbest)</td></tr>
+<tr><td>Bilinmeyen alan</td><td>Hata</td><td>Sessizce silinir</td></tr>
+<tr><td>Tip dönüştürme</td><td>Varsayılan açık (<code>convert</code>)</td><td>Açıkça <code>z.coerce</code></td></tr>
+<tr><td>Hata yapısı</td><td><code>error.details[]</code> (<code>path</code>, <code>message</code>)</td><td><code>error.issues[]</code>, <code>error.flatten()</code></td></tr>
+<tr><td>TypeScript tipi</td><td>Elle yazılır</td><td><code>z.infer</code> ile otomatik</td></tr>
+<tr><td>Kullanım alanı</td><td>Saf JS projeler, hapi</td><td>TS projeler, tRPC, Next.js; front-end ile şema paylaşımı</td></tr>
+</table>
+
+<h2>5. Validate middleware deseni</h2>
+<p>Her route'ta aynı <code>if (!result.success)</code> kodunu yazmak yerine, şemayı parametre alan bir <b>middleware fabrikası</b> yazılır:</p>
+<pre>// middlewares/validate.js
+const validate = (schema, source = 'body') =&gt; (req, res, next) =&gt; {
+  const result = schema.safeParse(req[source]);
+  if (!result.success) {
+    return res.status(400).json({
+      error: 'ValidationError',
+      details: result.error.issues.map(i =&gt; ({
+        field: i.path.join('.'),
+        message: i.message,
+      })),
+    });
+  }
+  req.valid = { ...(req.valid || {}), [source]: result.data };   // temiz veri
+  next();
+};
+module.exports = validate;
+
+// routes/users.js
+router.post('/',         validate(UserSchema),           createUser);
+router.get('/',          validate(ListQuery, 'query'),   listUsers);
+router.get('/:id',       validate(IdParams, 'params'),   getUser);</pre>
+<div class="tip-box"><b>400 mü 422 mi?</b> Bazı ekipler biçimsel olarak hatalı istekler (bozuk JSON) için 400, şemaya uymayan ama okunabilen gövde için <b>422 Unprocessable Entity</b> kullanır. Önemli olan API boyunca <b>tutarlı</b> olmaktır.</div>
+
+<h2>6. İleri özellikler</h2>
+<pre>// Alanlar arası kural (Zod refine)
+const Register = z.object({
+  password: z.string().min(8),
+  confirm:  z.string(),
+}).refine(d =&gt; d.password === d.confirm, {
+  message: 'Şifreler eşleşmiyor',
+  path: ['confirm'],                 // hatayı hangi alana bağlayalım
+});
+
+// Joi karşılığı
+Joi.object({ password: Joi.string().min(8), confirm: Joi.valid(Joi.ref('password')) });
+
+// İç içe nesne ve dizi
+const Order = z.object({
+  items: z.array(z.object({
+    sku: z.string(),
+    qty: z.number().int().positive(),
+  })).min(1).max(20),
+  address: z.object({ city: z.string(), zip: z.string().regex(/^\d{5}$/) }),
+});</pre>
+
+<h2>✍️ Çözümlü Örnekler</h2>
+
+<div class="ex"><h3>Örnek 1 (kolay) — Joi ile temizlenmiş değer</h3>
+<p class="q">Soru: Bölüm 3'teki <code>userSchema</code>, <code>{ name: '  Ada ', email: 'ADA@Ornek.com', age: '25', password: 'gizli123' }</code> girdisini alıyor. <code>value</code> nedir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li><code>name</code>: <code>trim()</code> → <code>'Ada'</code> (3 karakter ≥ 2 ✔).</li>
+<li><code>email</code>: geçerli e-posta, <code>lowercase()</code> → <code>'ada@ornek.com'</code>.</li>
+<li><code>age</code>: convert modu <code>'25'</code> → <code>25</code>; tam sayı, 18–120 arası ✔.</li>
+<li><code>password</code>: 8 karakter ve rakam içeriyor ✔.</li>
+<li><code>role</code> gelmedi → <code>default('user')</code>.</li>
+</ol>
+<p class="res"><b>Sonuç:</b> <code>{"name":"Ada","email":"ada@ornek.com","age":25,"password":"gizli123","role":"user"}</code>, <code>error</code> = <code>undefined</code> (çalıştırılarak doğrulandı).</p>
+<p class="hint">⚠️ Sık hata: Doğrulamadan sonra yine <code>req.body</code>'yi kullanmak. Temizlenmiş/dönüştürülmüş veri <code>value</code>'dadır; <code>req.body.age</code> hâlâ <code>'25'</code> string'idir.</p></div>
+
+<div class="ex"><h3>Örnek 2 (kolay) — Tüm hataları toplamak</h3>
+<p class="q">Soru: <code>{ name: 'A', email: 'yanlis', age: 15, password: 'kisa' }</code> girdisi için Zod <code>UserSchema.safeParse</code> kaç hata üretir? <code>flatten().fieldErrors</code> neye benzer?</p>
+<p><b>Çözüm:</b> Her alanı kurallarla karşılaştır:</p>
+<ol>
+<li>name: 1 karakter &lt; 2 → 1 hata.</li>
+<li>email: '@' yok → 1 hata.</li>
+<li>age: 15 &lt; 18 → 1 hata.</li>
+<li>password: 4 &lt; 8 <b>ve</b> rakam yok → 2 hata (Zod aynı alanın bütün kurallarını denetler).</li>
+</ol>
+<pre>{
+  "name":     ["String must contain at least 2 character(s)"],
+  "email":    ["Invalid email"],
+  "age":      ["Number must be greater than or equal to 18"],
+  "password": ["String must contain at least 8 character(s)", "En az bir rakam içermeli"]
+}</pre>
+<p class="res"><b>Sonuç:</b> Toplam <b>5 hata</b>. Joi'de aynı sonucu almak için <code>abortEarly: false</code> gerekir; aksi hâlde yalnız ilk hata (name) döner.</p></div>
+
+<div class="ex"><h3>Örnek 3 (orta) — Yetki yükseltme girişimi</h3>
+<p class="q">Soru: Saldırgan kayıt isteğine <code>"isAdmin": true</code> ekliyor ve controller <code>User.create(req.body)</code> çalıştırıyor. Joi (varsayılan), Joi (<code>stripUnknown</code>), Zod (varsayılan) ve Zod (<code>.strict()</code>) ne yapar?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Joi varsayılan: <code>"isAdmin" is not allowed</code> → istek reddedilir.</li>
+<li>Joi + <code>stripUnknown: true</code>: alan silinir; <code>value</code>'da <code>isAdmin</code> yok.</li>
+<li>Zod varsayılan: alan sessizce silinir; <code>result.data</code>'da yok.</li>
+<li>Zod <code>.strict()</code>: <code>Unrecognized key(s) in object: 'isAdmin'</code> → reddedilir.</li>
+</ol>
+<p class="res"><b>Sonuç:</b> Dört seçenek de korur — <b>ama yalnızca</b> controller <code>req.body</code> yerine doğrulanmış veriyi (<code>value</code> / <code>result.data</code>) kullanırsa. Bu açığın adı <b>mass assignment</b>'tır.</p></div>
+
+<div class="ex"><h3>Örnek 4 (orta) — Query string doğrulama ve coercion</h3>
+<p class="q">Soru: Liste endpoint'i için şema yaz: <code>page</code> pozitif tam sayı (varsayılan 1), <code>limit</code> 1–100 (varsayılan 20), <code>sort</code> ∈ {date, -date, title} (varsayılan -date). Girdiler: (a) <code>?page=3</code>, (b) <code>?limit=500</code>, (c) <code>?page=abc</code>.</p>
+<pre>const ListQuery = z.object({
+  page:  z.coerce.number().int().positive().default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  sort:  z.enum(['date', '-date', 'title']).default('-date'),
+});
+router.get('/articles', validate(ListQuery, 'query'), (req, res) =&gt; res.json(req.valid.query));</pre>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Query değerleri hep string'dir → <code>z.coerce.number()</code> şart.</li>
+<li>(a) <code>'3'</code> → 3 ✔; diğerleri varsayılan → <code>{"page":3,"limit":20,"sort":"-date"}</code>.</li>
+<li>(b) 500 &gt; 100 → başarısız → 400.</li>
+<li>(c) <code>Number('abc')</code> = NaN → <code>"Expected number, received nan"</code> → 400.</li>
+</ol>
+<p class="res"><b>Sonuç:</b> (a) geçer, (b) ve (c) 400 döner (supertest ile doğrulandı; <code>GET /articles?page=2&amp;sort=title</code> → <code>{"page":2,"limit":20,"sort":"title"}</code>).</p>
+<p class="hint">⚠️ Coercion tuzakları: <code>z.coerce.boolean().parse('false')</code> → <b>true</b> (boş olmayan her string truthy'dir!) ve <code>z.coerce.number().parse('')</code> → <b>0</b>. Boolean için <code>z.enum(['true','false']).transform(v =&gt; v === 'true')</code> kullan.</p></div>
+
+<div class="ex"><h3>Örnek 5 (zor) — İç içe sipariş şeması ve hata yolları</h3>
+<p class="q">Soru: Bölüm 6'daki <code>Order</code> şemasına <code>{ items: [{sku:'A1',qty:2},{sku:'B2',qty:0}], address: {city:'İzmir', zip:'3500'} }</code> gönderiliyor. Hatalar ve yolları (path) neler? İstemci hangi alanı kırmızı yapmalı?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li><code>items[0]</code>: qty=2 pozitif ✔.</li>
+<li><code>items[1]</code>: qty=0 → <code>positive()</code> (&gt;0) başarısız. Path: <code>['items', 1, 'qty']</code> → <code>"items.1.qty"</code>.</li>
+<li><code>address.zip</code>: '3500' 4 hane, <code>/^\d{5}$/</code> 5 hane ister → başarısız. Path: <code>"address.zip"</code>.</li>
+</ol>
+<pre>Zod: items.1.qty: Number must be greater than 0
+     address.zip: Invalid
+Joi: items.1.qty: "items[1].qty" must be a positive number
+     address.zip: "address.zip" with value "3500" fails to match the required pattern: /^\d{5}$/</pre>
+<p class="res"><b>Sonuç:</b> 2 hata; istemci ikinci ürünün adet alanını ve posta kodu alanını işaretler.</p>
+<p class="hint">💡 İpucu: Regex hatalarında Zod'un varsayılan mesajı (“Invalid”) belirsizdir; <code>.regex(/^\d{5}$/, 'Posta kodu 5 haneli olmalı')</code> ile özel mesaj ver.</p></div>
+
+<h2>📝 Alıştırmalar</h2>
+<ol>
+<li>Zod'da <code>z.string().min(1)</code> ile <code>z.string().optional()</code> arasındaki fark nedir?
+<details><summary>Cevabı göster</summary>İlki alanın <b>var ve boş olmayan</b> string olmasını ister; ikincisi alanın hiç gelmemesine (<code>undefined</code>) izin verir, ama gelirse string olmalıdır (boş string geçerlidir).</details></li>
+<li>Şifre ve şifre tekrarı eşleşmezse hatayı <code>confirm</code> alanında göstermek için ne yaparsın?
+<details><summary>Cevabı göster</summary>Zod: <code>.refine(d =&gt; d.password === d.confirm, { message: 'Şifreler eşleşmiyor', path: ['confirm'] })</code>. Joi: <code>confirm: Joi.valid(Joi.ref('password')).required()</code>.</details></li>
+<li><code>GET /users/:id</code> için id'nin 24 karakterlik hex MongoDB ObjectId olduğunu doğrulayan Zod şeması yaz.
+<details><summary>Cevabı göster</summary><code>const IdParams = z.object({ id: z.string().regex(/^[a-f0-9]{24}$/i, 'Geçersiz id') });</code> → <code>validate(IdParams, 'params')</code>.</details></li>
+<li>Validation ile veritabanı kısıtı (ör. unique index) arasındaki iş bölümü nedir?
+<details><summary>Cevabı göster</summary>Şema biçim/tip/sınır kontrolü yapar ve hızlıdır. “E-posta daha önce alınmış mı” gibi <b>durum</b> gerektiren kontroller veritabanında yapılır (unique index → 409 Conflict). İkisi birbirinin yerine geçmez.</details></li>
+</ol>
+
+<div class="sum-box"><b>📌 Özet</b>
+<ul>
+<li>Sunucu her girdiyi doğrular; front-end kontrolü güvenlik değildir.</li>
+<li>Joi: convert açık, bilinmeyen alan hata, <code>.required()</code> ile zorunlu. Zod: alanlar zorunlu, bilinmeyen silinir, <code>z.coerce</code> ile dönüşüm, <code>z.infer</code> ile TS tipi.</li>
+<li>Tek bir <code>validate(schema, source)</code> middleware'i ile body/query/params'ı doğrula; temiz veriyi kullan.</li>
+<li>Hata cevabı: 400/422 + alan yolu (<code>items.1.qty</code>) + anlaşılır mesaj.</li>
+</ul></div>
+
+
+<div class="tip-box navrow"><a href="/blog/nodejs/data9/index.html">← 9. REST İlkeleri ve URL Tasarımı</a><a href="/blog/nodejs/">📚 Ders ana sayfası</a><a href="/blog/nodejs/data11/index.html">11. Error Handling ve Logging →</a></div>
+
+</div></article></div></div>
+<footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+</body></html>

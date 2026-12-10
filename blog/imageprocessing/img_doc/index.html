@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>Proje: Belge Tarayıcı (CamScanner Benzeri) — Görüntü İşleme | Evrim Ersin Kangal</title>
+    <link rel="canonical" href="https://kangal.github.io/blog/imageprocessing/img_doc/">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🖼️</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <style>body{font-family:Arial,sans-serif;margin:40px}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #ddd;padding:12px;text-align:left}th{background:#f4f4f4;font-weight:bold}code{background:#f3e5f5;color:#6a1b9a;padding:2px 4px;border-radius:4px;font-family:"Courier New",monospace}pre{background:#f4f4f4;color:#000;overflow-x:auto;font-size:16px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;min-width:400px;max-width:800px;padding:10px;border-radius:4px;display:block;margin:10px 0}</style><style>.viz-card{background:#fff;border:1px solid #e0e6ee;border-radius:10px;padding:18px;margin:18px auto;max-width:820px;box-shadow:0 4px 14px rgba(106,27,154,0.10)}.viz-title{font-size:0.95rem;font-weight:700;color:#6a1b9a;margin:0 0 4px;text-align:center}.viz-caption{font-size:0.82rem;color:#666;text-align:center;margin-top:8px;font-style:italic}.viz-svg{display:block;width:100%;height:auto;max-width:100%}</style>
+    <style>.hedef{background:#f3e5f5;border-left:4px solid #6a1b9a;padding:12px 18px;margin:16px 0;border-radius:4px}.sezgi{background:#e3f2fd;border-left:4px solid #0277BD;padding:12px 18px;margin:16px 0;border-radius:4px}.ornek{background:#f1f8e9;border:1px solid #c5e1a5;border-left:4px solid #43A047;padding:12px 18px;margin:16px 0;border-radius:6px}.ornek h4{color:#1B5E20;font-size:1.05rem;margin-top:0}.ipucu{background:#fff8e1;border-left:4px solid #F9A825;padding:8px 14px;margin:10px 0;border-radius:4px;font-size:0.95rem}.ozet{background:#ede7f6;border:2px solid #6a1b9a;padding:14px 20px;margin:22px 0;border-radius:10px}.ders-nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:30px 0 60px;padding-top:14px;border-top:1px solid #ddd}.ders-nav a{color:#6a1b9a;font-weight:600}details.cevap{background:#f8f9fa;border-left:3px solid #43A047;padding:6px 12px;margin:6px 0;border-radius:4px}</style>
+  </head>
+  <body class="fixed-top-nav">
+    <header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+
+    <div class="container mt-5"><div class="post">
+    <header class="post-header"><h2 class="post-title">20. Proje: Belge Tarayıcı (CamScanner Benzeri)</h2></header>
+    <article class="post-content" style="text-align:justify"><div class="container">
+<div class="hedef"><b>🎯 Bu projede öğrenecekleriniz</b>
+<ul>
+<li>Önceki derslerdeki araçları (gri, blur, Canny, kontur, eşikleme) tek bir <b>boru hattında</b> (pipeline) birleştirmeyi,</li>
+<li>Konturu <code>approxPolyDP</code> ile 4 köşeli çokgene indirgeyip belgeyi bulmayı,</li>
+<li>Dört köşeyi tutarlı sıraya (sol-üst, sağ-üst, sağ-alt, sol-alt) koymayı,</li>
+<li><b>Perspektif dönüşüm</b> (homografi) ile eğik çekilmiş belgeyi "kuşbakışı" düzleştirmeyi,</li>
+<li>Adaptif eşikleme ile "taranmış" siyah-beyaz görünüm elde etmeyi ve tam çalışır kodu.</li>
+</ul></div>
+
+<div class="viz-card">
+  <div class="viz-title">📸 Şekil 1 — Belge Tarayıcı Boru Hattı</div>
+  <svg class="viz-svg" viewBox="0 0 600 230" xmlns="http://www.w3.org/2000/svg">
+    <g transform="translate(10,30)">
+      <rect x="0" y="0" width="120" height="100" fill="#424242"/>
+      <polygon points="30,12 100,22 92,90 20,80" fill="#eeeeee"/>
+      <text x="60" y="118" font-size="10" text-anchor="middle" fill="#444">1. Fotoğraf</text>
+    </g>
+    <g transform="translate(155,30)">
+      <rect x="0" y="0" width="120" height="100" fill="#000"/>
+      <polygon points="30,12 100,22 92,90 20,80" fill="none" stroke="#fff" stroke-width="1.5"/>
+      <text x="60" y="118" font-size="10" text-anchor="middle" fill="#444">2. Canny kenar</text>
+    </g>
+    <g transform="translate(300,30)">
+      <rect x="0" y="0" width="120" height="100" fill="#424242"/>
+      <polygon points="30,12 100,22 92,90 20,80" fill="#eeeeee" stroke="#43A047" stroke-width="3"/>
+      <g fill="#E53935"><circle cx="30" cy="12" r="4"/><circle cx="100" cy="22" r="4"/><circle cx="92" cy="90" r="4"/><circle cx="20" cy="80" r="4"/></g>
+      <text x="60" y="118" font-size="10" text-anchor="middle" fill="#444">3. 4 köşe (approxPolyDP)</text>
+    </g>
+    <g transform="translate(445,20)">
+      <rect x="20" y="0" width="90" height="115" fill="#fff" stroke="#1a2530"/>
+      <g stroke="#1a2530" stroke-width="2"><line x1="32" y1="20" x2="98" y2="20"/><line x1="32" y1="35" x2="90" y2="35"/><line x1="32" y1="50" x2="98" y2="50"/><line x1="32" y1="65" x2="80" y2="65"/></g>
+      <text x="65" y="133" font-size="10" text-anchor="middle" fill="#444">4. warpPerspective + eşik</text>
+    </g>
+    <g stroke="#6a1b9a" stroke-width="2"><line x1="132" y1="80" x2="152" y2="80"/><line x1="277" y1="80" x2="297" y2="80"/><line x1="422" y1="80" x2="462" y2="80"/></g>
+    <text x="300" y="200" font-size="11" fill="#6a1b9a" text-anchor="middle" font-weight="700">gri → blur → Canny → kontur → 4 köşe → sırala → perspektif → adaptif eşik</text>
+  </svg>
+  <div class="viz-caption">Her adım daha önceki bir derste öğrenildi; bu projede birleştiriliyor.</div>
+</div>
+
+<div class="sezgi"><b>💡 Sezgi / Neden önemli?</b> Eğik çekilen kâğıt görüntüde yamuk görünür (uzak kenar kısa, yakın kenar uzun). Perspektif dönüşüm, "bu dörtgen aslında dikdörtgendi" bilgisiyle her pikseli olması gereken yere taşır. Kullanım: OCR öncesi hazırlama, fiş/fatura okuma, beyaz tahta düzeltme.</div>
+
+<h3>1. Adım: Ön İşleme ve Kenar Bulma</h3>
+<p>Büyük fotoğraflarda kontur aramak yavaştır ve gürültülüdür; bu yüzden önce görüntüyü ~500 piksel yüksekliğe küçültürüz, köşeleri bulduktan sonra koordinatları <b>orijinal ölçeğe</b> geri çarparız.</p>
+<pre>
+import cv2
+import numpy as np
+
+img = cv2.imread('belge.jpg')
+oran = img.shape[0] / 500.0
+kucuk = cv2.resize(img, (int(img.shape[1] / oran), 500))
+
+gri = cv2.cvtColor(kucuk, cv2.COLOR_BGR2GRAY)
+gri = cv2.GaussianBlur(gri, (5, 5), 0)          # kâğıt dokusu/gürültüyü azalt
+kenar = cv2.Canny(gri, 75, 200)
+kenar = cv2.dilate(kenar, np.ones((3, 3), np.uint8))   # kopuk kenarları birleştir
+</pre>
+<ul>
+<li>Gauss bulanıklığı doku ve yazıyı yumuşatır; Canny yalnızca güçlü sınıra (kâğıt–masa kenarı) tepki verir.</li>
+<li>Canny 75/200 <b>histerezis</b> eşikleridir: gradyan &gt; 200 kesin kenar; 75–200 yalnızca kesin kenara bağlıysa kenar.</li>
+<li><code>dilate</code> kopuklukları kapatır; kontur adımı <b>kapalı</b> sınır bekler, tek piksellik boşluk bile belgeyi kaçırtır.</li>
+</ul>
+
+
+<h3>2. Adım: Belge Konturunu Bulma</h3>
+<p><b>Kontur (contour)</b>: aynı değerli piksellerin sınırını izleyen nokta dizisi. Belge genellikle görüntüdeki <b>en büyük dörtgen</b> konturdur. <code>approxPolyDP</code>, konturu daha az köşeli bir çokgenle yaklaşık temsil eder (Douglas–Peucker algoritması); <code>epsilon</code> = izin verilen en büyük sapma (genelde çevrenin %1–5'i).</p>
+<pre>
+konturlar, _ = cv2.findContours(kenar, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+konturlar = sorted(konturlar, key=cv2.contourArea, reverse=True)[:5]   # en büyük 5
+
+belge = None
+for c in konturlar:
+    cevre = cv2.arcLength(c, True)                       # kapalı kontur uzunluğu
+    yaklasik = cv2.approxPolyDP(c, 0.02 * cevre, True)
+    if len(yaklasik) == 4:                               # 4 köşe → belge adayı
+        belge = yaklasik
+        break
+
+if belge is None:
+    print('Belge bulunamadı; tüm görüntü kullanılacak.')
+</pre>
+<p><b>Douglas–Peucker:</b> Eğrinin iki ucunu doğruyla birleştirir, eğri üzerinde bu doğruya <i>en uzak</i> noktayı bulur. Uzaklık epsilon'dan küçükse aradaki noktalar atılır; büyükse o nokta köşe olarak tutulur ve işlem iki yarıya özyinelemeli uygulanır. Epsilon altındaki sapmalar (kıvrım, gürültü) elenir.</p>
+<p>Epsilon çevrenin <b>yüzdesi</b> olarak verilir (ölçekten bağımsızlık): 2000 px çevrede 0,02 × 2000 = 40 px, 400 px çevrede 0,02 × 400 = 8 px. Çok küçükse belge 5–6 köşeli çıkıp elenir; çok büyükse başka şekiller 4 köşeye indirgenebilir.</p>
+<p>OpenCV 4.x'te <code>findContours</code> <b>iki</b> değer döndürür (konturlar, hiyerarşi); OpenCV 3.x'te üç değer döndürürdü.</p>
+
+<h3>3. Adım: Köşeleri Sıralama</h3>
+<p><code>approxPolyDP</code> köşeleri rastgele bir başlangıçtan döndürür. Perspektif dönüşüm için sıranın hedef dikdörtgenle eşleşmesi gerekir. Pratik bir hile:</p>
+<ul>
+<li><b>Sol-üst</b>: x + y en küçük; <b>sağ-alt</b>: x + y en büyük.</li>
+<li><b>Sağ-üst</b>: y − x en küçük; <b>sol-alt</b>: y − x en büyük.</li>
+</ul>
+<pre>
+def kose_sirala(pts):
+    pts = pts.reshape(4, 2).astype(np.float32)
+    s = pts.sum(axis=1)                 # x + y
+    d = np.diff(pts, axis=1).ravel()    # y - x
+    return np.array([pts[np.argmin(s)],   # sol-üst
+                     pts[np.argmin(d)],   # sağ-üst
+                     pts[np.argmax(s)],   # sağ-alt
+                     pts[np.argmax(d)]],  # sol-alt
+                    dtype=np.float32)
+</pre>
+<p><b>Mini örnek:</b> Köşeler (400, 50), (50, 60), (420, 560), (30, 540).</p>
+<ul>
+<li>x + y: 400+50 = 450; 50+60 = 110; 420+560 = 980; 30+540 = 570 → en küçük 110 sol-üst (50, 60), en büyük 980 sağ-alt (420, 560).</li>
+<li>y − x: 50−400 = −350; 60−50 = 10; 560−420 = 140; 540−30 = 510 → en küçük −350 sağ-üst (400, 50), en büyük 510 sol-alt (30, 540).</li>
+</ul>
+<p>x + y "sağa ve aşağıya", y − x "sola ve aşağıya" ne kadar gidildiğini ölçer; her köşe bunlardan birinde uç değerdedir.</p>
+<div class="ipucu">⚠️ <b>Dikkat:</b> Bu yöntem belge görüntüde kabaca dik durduğunda güvenilirdir. Belge yaklaşık 45° döndürülmüşse iki köşe aynı x + y değerine yaklaşır ve sıralama karışabilir; o durumda köşeleri ağırlık merkezine göre açılarına (<code>atan2</code>) göre sıralamak daha sağlamdır.</div>
+
+<h3>4. Adım: Perspektif Dönüşüm</h3>
+<p><b>Perspektif dönüşüm (homografi)</b>: bir düzlemdeki noktaları başka bir düzleme taşıyan 3×3 matris H. Afin dönüşümden farkı paralel doğruları koruma zorunluluğu olmamasıdır; bu sayede yamuğu dikdörtgene çevirebilir. 8 bilinmeyeni vardır, bu yüzden <b>4 nokta çifti</b> yeter. Bir nokta şöyle dönüşür: [x', y', w]<sup>T</sup> = H·[x, y, 1]<sup>T</sup>, sonuç (x'/w, y'/w).</p>
+<p><b>Neden 8 bilinmeyen?</b> H'yi bir sayıyla çarpmak sonucu değiştirmez (x', y', w birlikte ölçeklenir, x'/w ve y'/w aynı kalır); bu yüzden h<sub>33</sub> = 1 alınır ve 8 sayı kalır. Her nokta çifti 2 denklem verir: 4 çift = 8 denklem. Üç nokta aynı doğru üzerinde olmamalıdır.</p>
+<p>Perspektifi H'nin son satırı yaratır: [0, 0, 1] ise w = 1 ve dönüşüm afindir; aksi hâlde w konuma göre değişir. <b>Mini örnek:</b> Son satırı [0,001, 0, 1], diğer satırları birim matris olan H için w = 0,001·x + 0·y + 1:</p>
+<ul>
+<li>(0, 50): w = 1 → (0/1, 50/1) = (0, 50).</li>
+<li>(100, 50): w = 0,1 + 1 = 1,1 → (100/1,1; 50/1,1) = (90,9; 45,5).</li>
+<li>(500, 50): w = 0,5 + 1 = 1,5 → (500/1,5; 50/1,5) = (333,3; 33,3).</li>
+</ul>
+<p>Sağa gidildikçe y sıkışır (uzaklaşan raylar gibi).</p>
+<table>
+<tr><th>Özellik</th><th>Afin dönüşüm</th><th>Perspektif dönüşüm (homografi)</th></tr>
+<tr><td>Matris</td><td>2×3 (6 serbest parametre)</td><td>3×3, ölçekten bağımsız (8 serbest parametre)</td></tr>
+<tr><td>Gereken nokta çifti</td><td>3</td><td>4</td></tr>
+<tr><td>Paralel doğrular</td><td>Paralel kalır</td><td>Paralel kalmayabilir</td></tr>
+<tr><td>OpenCV</td><td><code>getAffineTransform</code> + <code>warpAffine</code></td><td><code>getPerspectiveTransform</code> + <code>warpPerspective</code></td></tr>
+<tr><td>Yamuk → dikdörtgen</td><td>Yapamaz</td><td>Yapabilir</td></tr>
+</table>
+
+<pre>
+def duzlestir(img, kose):
+    (tl, tr, br, bl) = kose
+    W = int(max(np.linalg.norm(br - bl), np.linalg.norm(tr - tl)))   # üst/alt kenarın uzunu
+    H = int(max(np.linalg.norm(tr - br), np.linalg.norm(tl - bl)))   # sağ/sol kenarın uzunu
+    hedef = np.array([[0, 0], [W - 1, 0], [W - 1, H - 1], [0, H - 1]], dtype=np.float32)
+    M = cv2.getPerspectiveTransform(kose, hedef)
+    return cv2.warpPerspective(img, M, (W, H))
+</pre>
+<p>Kenar uzunluğu √(dx² + dy²) ile bulunur (Örnek 2). Karşılıklı kenarların <b>büyüğü</b> alınır: perspektifte uzak kenar kısa görünür, kısa olanı seçmek yakın kenardaki ayrıntıyı sıkıştırıp kaybettirir. Oran yalnızca yaklaşık doğrudur; A4 biliniyorsa W ve H bu orana göre seçilebilir. <code>warpPerspective</code> hedefteki her piksel için kaynakta <i>tersine</i> gidip değeri oradan okur; çıktıda delik oluşmaz.</p>
+
+
+<h3>5. Adım: "Taranmış" Görünüm</h3>
+<pre>
+duz_gri = cv2.cvtColor(duz, cv2.COLOR_BGR2GRAY)
+tarama = cv2.adaptiveThreshold(duz_gri, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+                               cv2.THRESH_BINARY, 21, 10)
+</pre>
+<p>Adaptif eşikleme (9. ders) gölgeli kâğıtta bile yazıyı siyah, zemini beyaz yapar.</p>
+<p><b>21</b>: komşuluk boyutu (21×21, tek sayı); <b>10</b>: C sabiti. Eşik = Gauss ağırlıklı yerel ortalama − C; piksel eşikten parlaksa beyaz, değilse siyah. Gölgeli köşede ortalama 120 → eşik 120 − 10 = 110: 140 (kâğıt) beyaz, 60 (mürekkep) siyah. Işıklı bölgede ortalama 220 → eşik 210. Tek küresel eşik ikisini birden ayıramazdı. Pozitif C, düz kâğıttaki küçük dalgalanmaların siyah nokta olmasını engeller.</p>
+
+
+<h3>6. Tam Çalışır Kod</h3>
+<pre>
+import cv2
+import numpy as np
+
+def kose_sirala(pts):
+    pts = pts.reshape(4, 2).astype(np.float32)
+    s = pts.sum(axis=1)
+    d = np.diff(pts, axis=1).ravel()
+    return np.array([pts[np.argmin(s)], pts[np.argmin(d)],
+                     pts[np.argmax(s)], pts[np.argmax(d)]], dtype=np.float32)
+
+def belge_tara(img, goster=False):
+    oran = img.shape[0] / 500.0
+    kucuk = cv2.resize(img, (int(img.shape[1] / oran), 500))
+    gri = cv2.GaussianBlur(cv2.cvtColor(kucuk, cv2.COLOR_BGR2GRAY), (5, 5), 0)
+    kenar = cv2.dilate(cv2.Canny(gri, 75, 200), np.ones((3, 3), np.uint8))
+
+    konturlar, _ = cv2.findContours(kenar, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+    konturlar = sorted(konturlar, key=cv2.contourArea, reverse=True)[:5]
+    belge = None
+    for c in konturlar:
+        yak = cv2.approxPolyDP(c, 0.02 * cv2.arcLength(c, True), True)
+        if len(yak) == 4 and cv2.contourArea(yak) &gt; 0.2 * kucuk.shape[0] * kucuk.shape[1]:
+            belge = yak
+            break
+    if belge is None:                       # bulunamazsa tüm görüntü
+        h, w = img.shape[:2]
+        kose = np.array([[0, 0], [w-1, 0], [w-1, h-1], [0, h-1]], np.float32)
+    else:
+        kose = kose_sirala(belge) * oran    # orijinal ölçeğe dön
+
+    tl, tr, br, bl = kose
+    W = int(max(np.linalg.norm(br - bl), np.linalg.norm(tr - tl)))
+    H = int(max(np.linalg.norm(tr - br), np.linalg.norm(tl - bl)))
+    hedef = np.array([[0, 0], [W-1, 0], [W-1, H-1], [0, H-1]], np.float32)
+    duz = cv2.warpPerspective(img, cv2.getPerspectiveTransform(kose, hedef), (W, H))
+
+    g = cv2.cvtColor(duz, cv2.COLOR_BGR2GRAY)
+    tarama = cv2.adaptiveThreshold(g, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+                                   cv2.THRESH_BINARY, 21, 10)
+    if goster:
+        cv2.drawContours(kucuk, [belge] if belge is not None else [], -1, (0, 255, 0), 2)
+        cv2.imshow('Bulunan belge', kucuk)
+        cv2.imshow('Tarama', tarama)
+        cv2.waitKey(0); cv2.destroyAllWindows()
+    return tarama
+
+if __name__ == '__main__':
+    sonuc = belge_tara(cv2.imread('belge.jpg'), goster=True)
+    cv2.imwrite('tarama.png', sonuc)        # ikili sonuç → PNG
+</pre>
+<p>Bu kod, koyu zemin üzerine eğik yerleştirilmiş sentetik bir "kâğıt" görüntüsüyle test edildi: köşeler gerçek köşelere ~2 piksel yakınlıkta bulundu ve 425×435'lik düzleştirilmiş tarama üretildi.</p>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+
+<div class="ornek">
+<h4>Örnek 1 — Köşeleri sıralama (kolay)</h4>
+<p><b>Soru:</b> <code>approxPolyDP</code> şu sırayla 4 köşe döndürdü: (620,130), (160,500), (220,80), (580,560). Sol-üst, sağ-üst, sağ-alt, sol-alt hangileridir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>x + y: (620,130) → 750; (160,500) → 660; (220,80) → 300; (580,560) → 1140. En küçük 300 → <b>sol-üst (220,80)</b>; en büyük 1140 → <b>sağ-alt (580,560)</b>.</li>
+<li>y − x: (620,130) → 130 − 620 = −490; (160,500) → 500 − 160 = 340; (220,80) → 80 − 220 = −140; (580,560) → 560 − 580 = −20. En küçük −490 → <b>sağ-üst (620,130)</b>; en büyük 340 → <b>sol-alt (160,500)</b>.</li>
+</ol>
+<p><b>Sonuç:</b> [(220,80), (620,130), (580,560), (160,500)].</p>
+<div class="ipucu">⚠️ Belge ~45° döndürülmüşse iki köşenin toplamı eşitlenebilir ve bu hile şaşırabilir. Daha sağlam yöntem: köşeleri ağırlık merkezine göre açıya (<code>np.arctan2</code>) göre sıralamak.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 2 — Çıktı boyutunu hesaplama</h4>
+<p><b>Soru:</b> Örnek 1'deki sıralı köşeler için düzleştirilmiş belgenin W ve H değerleri nedir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Formül: uzunluk = √(dx² + dy²).</li>
+<li>Alt kenar br − bl: dx = 580 − 160 = 420, dy = 560 − 500 = 60 → √(420² + 60²) = √(176 400 + 3 600) = √180 000 ≈ 424,26.</li>
+<li>Üst kenar tr − tl: dx = 620 − 220 = 400, dy = 130 − 80 = 50 → √(160 000 + 2 500) = √162 500 ≈ 403,11. → W = int(max(424,26; 403,11)) = <b>424</b>.</li>
+<li>Sağ kenar tr − br: dx = 620 − 580 = 40, dy = 130 − 560 = −430 → √(1 600 + 184 900) = √186 500 ≈ 431,86.</li>
+<li>Sol kenar tl − bl: dx = 220 − 160 = 60, dy = 80 − 500 = −420 → √(3 600 + 176 400) = √180 000 ≈ 424,26. → H = int(max(431,86; 424,26)) = <b>431</b>.</li>
+</ol>
+<p><b>Sonuç:</b> 424×431. Uzun kenarın seçilmesi, perspektif nedeniyle kısalmış kenarın çözünürlük kaybetmesini önler.</p>
+<div class="ipucu">💡 Belgenin A4 olduğu biliniyorsa en-boy oranını zorlayabilirsiniz: H = int(W · 297/210) ≈ 1,414·W.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 3 — approxPolyDP epsilon seçimi</h4>
+<p><b>Soru:</b> Belgenin konturunun çevresi 1600 piksel. epsilon = %2 çevre kaç pikseldir? epsilon %0,1 veya %15 seçilirse ne olur?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>epsilon = oran · çevre. %2: 0,02 · 1600 = <b>32 piksel</b>. Köşe dışındaki küçük kıvrımlar (kâğıt kıvrılması, gölge) 32 pikselden az sapıyorsa yok sayılır → 4 köşe kalır.</li>
+<li>%0,1 = 1,6 piksel: her küçük kıvrım ayrı köşe olur → 4'ten fazla köşe, belge "bulunamaz".</li>
+<li>%15 = 240 piksel: çok kaba; dörtgen üçgene bile inebilir → yine 4 köşe çıkmaz.</li>
+</ol>
+<p><b>Sonuç:</b> 32 px; çok küçük veya çok büyük epsilon 4 köşeyi bozar.</p>
+<div class="ipucu">💡 Sağlam yöntem: epsilon'u %1'den %5'e kadar artırarak ilk 4 köşeli sonucu kabul eden bir döngü.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 4 — Homografinin bir noktayı taşıması</h4>
+<p><b>Soru:</b> Kaynak köşeler (220,80), (620,130), (580,560), (160,500); hedef (0,0), (423,0), (423,430), (0,430) (Örnek 2'deki W = 424, H = 431). <code>getPerspectiveTransform</code> sonrası sağ-üst kaynak köşe (620,130) nereye gider? Matrisin son satırı neden [≠0, ≠0, 1] biçimindedir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Homografi 4 nokta çiftini <b>tam</b> eşleyecek şekilde çözülür; dolayısıyla (620,130) → (423, 0) olmalıdır. <code>cv2.perspectiveTransform</code> ile kontrol: (423,0) ✓.</li>
+<li>Bulunan matris ≈ [[1,0732, 0,1533, −248,38], [−0,1344, 1,0750, −56,43], [0,00003, 0,00013, 1]].</li>
+<li>Son satır [h<sub>31</sub>, h<sub>32</sub>, 1]: h<sub>31</sub>, h<sub>32</sub> ≠ 0 olması, w = h<sub>31</sub>x + h<sub>32</sub>y + 1'in konuma göre değişmesi demektir (perspektif etkisi). Afin dönüşümde bunlar 0'dır.</li>
+<li>Bölme adımı, (620, 130) için: x' = 1,0732·620 + 0,1533·130 − 248,38 = 665,38 + 19,93 − 248,38 = 436,93; y' = −0,1344·620 + 1,0750·130 − 56,43 = −83,33 + 139,75 − 56,43 = −0,01 ≈ 0; w = 0,00003·620 + 0,00013·130 + 1 = 0,0186 + 0,0169 + 1 = 1,0355.</li>
+<li>Böl: (x'/w, y'/w) = (436,93/1,0355; −0,01/1,0355) ≈ (422; 0). Matristeki h<sub>31</sub>, h<sub>32</sub> yuvarlandığı için elle hesap hedeften ~1 piksel (w'de ≈ 0,003) sapar; yuvarlanmamış matrisle (423, 0).</li>
+</ol>
+<p><b>Sonuç:</b> (423, 0); son satırdaki küçük değerler perspektif kısalmayı düzeltir.</p>
+<div class="ipucu">⚠️ <code>getPerspectiveTransform</code> <b>float32</b> diziler ister; int dizi verirseniz hata alırsınız.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 5 — Küçültme oranıyla koordinat dönüşümü (zor)</h4>
+<p><b>Soru:</b> Orijinal fotoğraf 3000×4000 (G×Y). 500 yüksekliğe küçültülüyor. Küçük görüntüde bulunan sol-üst köşe (60, 45) ise orijinalde neresidir? Köşeyi orijinale çevirmeyi unutursak ne olur?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>oran = yükseklik / 500 = 4000 / 500 = 8. Küçük boyut: 3000 / 8 = 375 genişlik × 500.</li>
+<li>Orijinal köşe = küçük köşe × oran = (60·8, 45·8) = <b>(480, 360)</b>.</li>
+<li>Unutulursa: küçük koordinatlar büyük görüntüye uygulanır → sol-üst köşedeki minik bir parça (≈ 1/8 ölçekli bölge) düzleştirilir; sonuç anlamsız ve bulanık olur.</li>
+</ol>
+<p><b>Sonuç:</b> (480, 360). Kontur küçükte bulunur, dönüşüm büyükte yapılır → hem hızlı hem yüksek çözünürlüklü tarama.</p>
+<div class="ipucu">💡 Alternatif olarak dönüşümü küçükte yapmak hızlıdır ama 375 piksellik tarama OCR için yetersiz kalır.</div>
+</div>
+
+<h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
+<ul>
+<li><b>"Kenar uzunluklarının büyüğü gerçek en-boy oranını verir."</b> Yalnızca yaklaşık; görünen uzunluk uzaklığa ve eğime bağlıdır. Kesin oran için odak uzaklığı (Ders 24) gerekir; belge türü biliniyorsa (A4) oranı zorlayın.</li>
+<li><b>Düzleştirmenin çözünürlük kazandırdığını sanmak:</b> Uzak kenar az pikselle temsil edildiyse <code>warpPerspective</code> yalnızca interpolasyon yapar; o kısım bulanık kalır. Belgeyi karşıdan çekin.</li>
+<li><b>Kâğıdın düz olduğunu varsaymak:</b> Homografi yalnızca <b>düzlemsel</b> yüzeyler içindir; açık kitabın kıvrık sayfası düzleşmez.</li>
+<li><b>Ters eşlemeyi unutmak:</b> <code>warpPerspective</code> her <i>çıktı</i> pikseli için H<sup>−1</sup> ile kaynağı okur. Kaynak pikselleri ileri taşırsanız çıktıda delikler oluşur.</li>
+</ul>
+<p><b>🌍 Gerçek dünya:</b> Mobil tarayıcılar, mobil çek ve kimlik doğrulama, fiş/fatura okuyan uygulamalar ve beyaz tahta düzeltme bu boru hattını kullanır; düzleştirilmiş ikili çıktı OCR doğruluğunu belirgin artırır.</p>
+
+<h3>Alıştırmalar</h3>
+<ol>
+<li>Kodu kendi telefonunuzla çektiğiniz 3 farklı belge fotoğrafıyla deneyin. Hangi koşullarda belge bulunamıyor?
+<details class="cevap"><summary>Cevabı göster</summary>Tipik başarısızlıklar: beyaz kâğıt beyaz masada (düşük kontrast kenar), belgenin bir köşesi kadraj dışında, parmak belgenin kenarını kapatıyor, güçlü gölge kenarı bölüyor.</details></li>
+<li>Kenar bulmayı Canny yerine Otsu eşikleme + kontur ile yapın. Hangi durumda daha iyi çalışır?
+<details class="cevap"><summary>Cevabı göster</summary><code>_, m = cv2.threshold(gri, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)</code> ve <code>findContours(m, RETR_EXTERNAL, ...)</code>. Koyu zemin + açık kâğıt gibi yüksek kontrastlı sahnelerde daha kararlıdır; düşük kontrastta Canny daha iyidir.</details></li>
+<li>Çıktıyı A4 oranına (1:1,414) zorlayan bir seçenek ekleyin.
+<details class="cevap"><summary>Cevabı göster</summary><code>if a4: H = int(W * 297 / 210)</code> — hedef noktalarını yeni H ile kurun.</details></li>
+<li>Köşe sıralamasını açıya göre yapan bir <code>kose_sirala2</code> yazın.
+<details class="cevap"><summary>Cevabı göster</summary><code>c = pts.mean(0); aci = np.arctan2(pts[:,1]-c[1], pts[:,0]-c[0]); p = pts[np.argsort(aci)]</code> → sırayla sol-üst, sağ-üst, sağ-alt, sol-alt olur (y aşağı olduğu için açı −π'den başlar: sol-üst ≈ −135°). Sonra <code>np.roll</code> ile x+y'si en küçük olan başa getirilir.</details></li>
+<li>Webcam'den canlı akışta belge konturunu yeşil çizen ve 's' tuşuna basınca taramayı kaydeden sürümü yazın.
+<details class="cevap"><summary>Cevabı göster</summary>Döngüde her karede 1–2. adımları çalıştırıp <code>drawContours</code> ile çizin; <code>if k == ord('s'): cv2.imwrite('tarama.png', belge_tara(frame))</code>.</details></li>
+<li>Tarama sonucunda yazı çok ince/kopuk çıkıyor. Hangi parametreleri değiştirirsiniz?
+<details class="cevap"><summary>Cevabı göster</summary>Adaptif eşikte C'yi düşürün (ör. 10 → 5) ve/veya blockSize'ı büyütün; gerekirse sonuca 2×2 <code>erode</code> (siyah yazıyı kalınlaştırır, çünkü yazı 0'dır) uygulayın.</details></li>
+</ol>
+
+<div class="ozet"><b>📌 Özet</b>
+<ul>
+<li>Akış: küçült → gri → blur → Canny (+dilate) → en büyük konturlar → <code>approxPolyDP</code> ile 4 köşe.</li>
+<li>Köşe sırası: x+y min/max → sol-üst/sağ-alt; y−x min/max → sağ-üst/sol-alt.</li>
+<li>W, H = karşılıklı kenarların uzunu; <code>getPerspectiveTransform</code> (float32, 4 nokta) + <code>warpPerspective</code>.</li>
+<li>Köşeleri orijinal ölçeğe geri çarp; son adımda adaptif eşik, çıktıyı PNG kaydet.</li>
+</ul></div>
+
+<div class="ders-nav"><a href="/blog/imageprocessing/img_feature/index.html">← 19. Feature Detection</a><a href="/blog/imageprocessing/index.html">📚 Ders Ana Sayfası</a><a href="/blog/imageprocessing/img_panorama/index.html">21. Panorama / Stitching →</a></div>
+      </div></article></div></div>
+    <footer class="fixed-bottom">© Copyright 2025 Evrim Ersin Kangal.</footer>
+  </body>
+</html>

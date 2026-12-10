@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Error Handling ve Logging — Node.js Backend Geliştirme | Evrim Ersin Kangal</title>
+<meta name="description" content="Merkezi hata yönetimi, özel hata sınıfları ve yapılandırılmış loglama">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+<link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚨</text></svg>">
+<link rel="stylesheet" href="/assets/css/main.css">
+<link rel="canonical" href="https://kangal.github.io/blog/nodejs/data11/">
+<style>body{font-family:Arial,sans-serif;margin:40px}.container,.post-content{text-align:justify}pre{background:#f4f7fb;color:#003566;overflow-x:auto;font-size:14px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;max-width:820px;padding:12px;border-radius:4px;display:block;margin:10px 0;border-left:4px solid #1B5E20}table{border-collapse:collapse;margin:14px 0;width:100%;max-width:820px}table th,table td{border:1px solid #d8dde6;padding:8px 12px;text-align:left}table th{background:#E8F5E9;color:#1B5E20}table tr:nth-child(even) td{background:#fafbfd}h2{color:#1B5E20;border-bottom:2px solid #E8F5E9;padding-bottom:6px;margin-top:28px}h3{color:#FB8C00;margin-top:22px}.post-title{color:#1B5E20}code{background:#E8F5E9;color:#1B5E20;padding:1px 5px;border-radius:3px;font-family:"Courier New",monospace}pre code{background:none;color:inherit;padding:0}.tip-box{background:#FFFDE7;border-left:4px solid #FFC107;padding:12px 16px;margin:14px 0;border-radius:4px}
+.goal-box{background:#E8F5E9;border-left:4px solid #43A047;padding:12px 18px;margin:14px 0;border-radius:4px}.goal-box ul{margin:6px 0 0}
+.intuition{background:#E3F2FD;border-left:4px solid #1E88E5;padding:12px 16px;margin:14px 0;border-radius:4px}
+.warn-box{background:#FFEBEE;border-left:4px solid #E53935;padding:12px 16px;margin:14px 0;border-radius:4px}
+.example{border:1px solid #d8dde6;border-radius:8px;padding:14px 18px;margin:18px 0;background:#fff}.example h3{margin-top:0}.example .lbl{font-weight:bold;color:#1B5E20}
+.example .result{background:#F1F8E9;padding:8px 12px;border-radius:4px;margin:8px 0}.example .pitfall{background:#FFF8E1;padding:8px 12px;border-radius:4px;margin:8px 0}
+details{background:#fafbfd;border:1px solid #d8dde6;border-radius:6px;padding:8px 12px;margin:8px 0 14px}details summary{cursor:pointer;color:#1B5E20;font-weight:bold}
+.summary-box{background:linear-gradient(135deg,#E8F5E9 0%,#F1F8E9 100%);border-left:5px solid #43A047;border-radius:10px;padding:16px 20px;margin:28px 0}
+.lesson-nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:28px 0 70px}.lesson-nav a{display:inline-block;padding:8px 14px;border:1px solid #43A047;border-radius:6px;color:#1B5E20;text-decoration:none}.lesson-nav a:hover{background:#E8F5E9}
+svg text{font-family:Arial,sans-serif}
+@media (max-width:600px){body{margin:16px}}</style></head>
+<body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+<div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">11. Error Handling ve Logging</h2></header><article class="post-content"><div class="container">
+
+<p style="text-align:center;color:#555;font-style:italic;">Merkezi hata yönetimi, özel hata sınıfları ve yapılandırılmış loglama</p>
+
+<div class="goal-box"><b>🎯 Bu derste öğreneceklerin</b>
+<ul>
+<li><b>Operasyonel hata</b> ile <b>programcı hatası</b> arasındaki farkı,</li>
+<li><code>class AppError extends Error</code> ile özel hata sınıfları tasarlamayı,</li>
+<li>Tüm hataları tek yerde toplayan <b>merkezi error middleware</b>'ini ve tutarlı bir hata cevap formatını,</li>
+<li>Async hataları yakalamayı (<code>asyncHandler</code>, Express 5), <code>unhandledRejection</code> / <code>uncaughtException</code> olaylarını,</li>
+<li>Winston ile <b>yapılandırılmış (structured) loglama</b> ve log seviyelerini.</li>
+</ul></div>
+
+<h2>1. Sezgi: Hastanenin Acil Servisi</h2>
+<div class="intuition">
+<p>Her serviste (route) ayrı ayrı "hata olursa ne yapacağız?" kodu yazmak, her katta ayrı bir acil servis kurmaya benzer: pahalı ve tutarsız. Bunun yerine tüm vakalar <b>tek bir acil servise</b> (merkezi hata middleware'i) yönlendirilir; orada triyaj yapılır (hangi durum kodu?), kayıt tutulur (log) ve hastaya standart bir bilgi verilir (JSON hata cevabı).</p>
+<p><b>Loglama</b> ise uçağın kara kutusudur: sistem çalışırken ne olduğunu sonradan anlayabilmek için kaydedilen olaylar. Üretimde hata ayıklayıcı (debugger) bağlayamazsın; elindeki tek kanıt loglardır.</p>
+</div>
+
+<h2>2. Hata Türleri</h2>
+<table>
+<tr><th></th><th>Operasyonel hata</th><th>Programcı hatası (bug)</th></tr>
+<tr><td>Tanım</td><td>Doğru yazılmış programın çalışma anında karşılaştığı <b>beklenen</b> sorun</td><td>Koddaki bir yanlışlık</td></tr>
+<tr><td>Örnek</td><td>Geçersiz girdi, kayıt bulunamadı, yetkisiz erişim, DB zaman aşımı</td><td><code>undefined.name</code> okumak, yanlış parametre, unutulmuş <code>await</code></td></tr>
+<tr><td>Ne yapılır?</td><td>Uygun durum koduyla istemciye anlamlı mesaj (4xx; bazen 503)</td><td>500 + genel mesaj, ayrıntı <b>yalnızca loga</b>; kodu düzelt</td></tr>
+</table>
+<p>Bu ayrım, istemciye ne kadar bilgi gösterileceğini belirler: operasyonel hatanın mesajı ("Kullanıcı bulunamadı") güvenle gösterilir; bug'ın mesajı ve <b>stack trace</b>'i (hatanın oluştuğu fonksiyon çağrı zinciri) ise iç yapıyı sızdırır, gizlenmelidir.</p>
+
+<h2>3. Özel Hata Sınıfları</h2>
+<pre>class AppError extends Error {
+  constructor(message, statusCode = 500, code = 'INTERNAL') {
+    super(message);                       // Error'un message alanını doldur
+    this.name = this.constructor.name;    // 'NotFoundError' gibi
+    this.statusCode = statusCode;         // HTTP durum kodu
+    this.code = code;                     // makine tarafından okunabilir kod
+    this.isOperational = true;            // beklenen hata işareti
+    Error.captureStackTrace?.(this, this.constructor);
+  }
+}
+class NotFoundError extends AppError {
+  constructor(resource = 'Kaynak') { super(`${resource} bulunamadı`, 404, 'NOT_FOUND'); }
+}
+class ValidationError extends AppError {
+  constructor(details) { super('Doğrulama hatası', 400, 'VALIDATION'); this.details = details; }
+}
+class UnauthorizedError extends AppError {
+  constructor(msg = 'Kimlik doğrulama gerekli') { super(msg, 401, 'UNAUTHORIZED'); }
+}
+module.exports = { AppError, NotFoundError, ValidationError, UnauthorizedError };</pre>
+<p><b>Neden <code>code</code> alanı?</b> Mesajlar dile göre değişebilir veya düzeltilebilir; frontend ise <code>if (err.code === 'NOT_FOUND')</code> gibi sabit bir koda göre davranmalıdır.</p>
+
+<h2>4. Merkezi Error Middleware</h2>
+<pre>// middlewares/errorHandler.js
+module.exports = (err, req, res, next) =&gt; {
+  // Kütüphane hatalarını AppError'a çevir (eşleme/"mapping")
+  if (err.type === 'entity.parse.failed') err = new AppError('Geçersiz JSON gövdesi', 400, 'BAD_JSON');
+
+  const status = err.statusCode || 500;
+  const isProd = process.env.NODE_ENV === 'production';
+
+  if (status &gt;= 500) logger.error(err.message, { stack: err.stack, path: req.originalUrl, reqId: req.id });
+  else logger.warn(err.message, { code: err.code, path: req.originalUrl });
+
+  res.status(status).json({
+    error: {
+      code: err.code || 'INTERNAL',
+      message: err.isOperational ? err.message : 'Beklenmeyen bir hata oluştu',
+      ...(err.details &amp;&amp; { details: err.details }),
+      ...(!isProd &amp;&amp; { stack: err.stack }),          // stack yalnızca geliştirmede
+    },
+  });
+};
+
+// app.js — en sona
+app.use((req, res, next) =&gt; next(new NotFoundError('Route')));  // 404 yakalayıcı
+app.use(errorHandler);</pre>
+
+<h3>Async hatalar</h3>
+<p>Express 5, <code>async</code> handler'dan reddedilen Promise'i otomatik olarak <code>next(err)</code>'e iletir. Express 4'te (hâlâ çok yaygın) bunu bir sarmalayıcı yapar:</p>
+<pre>const asyncHandler = (fn) =&gt; (req, res, next) =&gt;
+  Promise.resolve(fn(req, res, next)).catch(next);
+
+app.get('/users/:id', asyncHandler(async (req, res) =&gt; {
+  const user = await User.findById(req.params.id);
+  if (!user) throw new NotFoundError('Kullanıcı');
+  res.json(user);
+}));</pre>
+
+<h3>Süreç seviyesindeki son savunma hattı</h3>
+<pre>process.on('unhandledRejection', (reason) =&gt; {
+  logger.error('unhandledRejection', { reason });
+  throw reason;                 // uncaughtException'a çevir
+});
+process.on('uncaughtException', (err) =&gt; {
+  logger.error('uncaughtException', { message: err.message, stack: err.stack });
+  process.exit(1);              // durum bozulmuş olabilir: temiz kapan, PM2/Docker yeniden başlatsın
+});</pre>
+<p><b>Neden çıkış?</b> Yakalanmamış bir istisnadan sonra uygulamanın bellekteki durumu tutarsız olabilir (yarım kalmış işlemler, açık kilitler). Node dokümantasyonu da bu olaydan sonra "kaldığın yerden devam etmeyi" önermez. Süreç yöneticisi (PM2, Docker <code>restart: always</code>, Kubernetes) yeni ve temiz bir süreç başlatır.</p>
+
+<h2>5. Loglama: Winston</h2>
+<p><code>console.log</code> geliştirmede yeterlidir ama üretimde eksiktir: seviye yok, zaman damgası yok, dosyaya/servise gönderme yok, makinece aranabilir format yok. <b>Winston</b> bunları sağlayan popüler bir loglama kütüphanesidir.</p>
+<pre>// logger.js
+const winston = require('winston');
+const { combine, timestamp, errors, json, colorize, simple } = winston.format;
+
+const logger = winston.createLogger({
+  level: process.env.LOG_LEVEL || 'info',     // bu seviye ve daha önemlileri yazılır
+  format: combine(timestamp(), errors({ stack: true }), json()),
+  defaultMeta: { service: 'order-api' },
+  transports: [
+    new winston.transports.File({ filename: 'logs/error.log', level: 'error' }),
+    new winston.transports.File({ filename: 'logs/combined.log' }),
+  ],
+});
+if (process.env.NODE_ENV !== 'production') {
+  logger.add(new winston.transports.Console({ format: combine(colorize(), simple()) }));
+}
+module.exports = logger;
+
+// kullanım
+logger.info('Sipariş oluşturuldu', { orderId: 77, userId: 5, total: 249.9 });</pre>
+<p>JSON (yapılandırılmış) çıktı örneği:</p>
+<pre>{"level":"info","message":"Sipariş oluşturuldu","orderId":77,"userId":5,"total":249.9,"service":"order-api","timestamp":"2026-11-27T10:15:02.123Z"}</pre>
+<p><b>Yapılandırılmış log</b>: Mesajı serbest metin yerine alanlara ayrılmış JSON olarak yazmak. Böylece ELK, Loki, Datadog gibi araçlarda <code>userId = 5</code> olan tüm loglar tek sorguyla bulunur.</p>
+
+<h3>Log seviyeleri (npm seviyeleri)</h3>
+<table>
+<tr><th>Seviye</th><th>Öncelik</th><th>Ne için?</th></tr>
+<tr><td>error</td><td>0</td><td>İşlem başarısız, müdahale gerekebilir</td></tr>
+<tr><td>warn</td><td>1</td><td>Beklenmedik ama tolere edilen durum (4xx, yavaş sorgu)</td></tr>
+<tr><td>info</td><td>2</td><td>Önemli iş olayları (sunucu başladı, sipariş oluştu)</td></tr>
+<tr><td>http</td><td>3</td><td>HTTP istek logları</td></tr>
+<tr><td>verbose</td><td>4</td><td>Ayrıntılı bilgi</td></tr>
+<tr><td>debug</td><td>5</td><td>Geliştirici ayrıntısı</td></tr>
+<tr><td>silly</td><td>6</td><td>En ayrıntılı</td></tr>
+</table>
+<p>Kural: logger seviyesi <b>L</b> ise, önceliği ≤ L olan mesajlar yazılır.</p>
+<div class="warn-box"><b>⚠️ Asla loglama:</b> parolalar, token'lar, kredi kartı numaraları, tam <code>Authorization</code> header'ı. Gerekirse maskele: <code>"card": "**** 4242"</code>.</div>
+
+<h2>✍️ Çözümlü Örnekler</h2>
+<p>Örnekler Express 5 ile çalıştırıldı (<code>NODE_ENV=production</code>); çıktılar birebirdir.</p>
+
+<div class="example">
+<h3>Örnek 1 (kolay) — Hata sınıfı hiyerarşisi</h3>
+<p><span class="lbl">Soru:</span> Yukarıdaki sınıflarla aşağıdaki satırlar ne yazdırır?</p>
+<pre>const e = new NotFoundError('Kullanıcı');
+console.log(e instanceof NotFoundError, e instanceof AppError, e instanceof Error);
+console.log(e.name, e.statusCode, e.code, e.message);
+console.log(String(e));</pre>
+<p><span class="lbl">Çözüm:</span> <code>extends</code> zinciri NotFoundError → AppError → Error olduğundan üç <code>instanceof</code> da doğrudur. <code>name</code>, <code>this.constructor.name</code> ile en alttaki sınıfın adını alır. <code>String(e)</code> = <code>`${name}: ${message}`</code>.</p>
+<div class="result"><b>Sonuç:</b><br><code>true true true</code><br><code>NotFoundError 404 NOT_FOUND Kullanıcı bulunamadı</code><br><code>NotFoundError: Kullanıcı bulunamadı</code></div>
+<div class="pitfall"><b>Sık hata:</b> Constructor'da <code>super(message)</code>'ı unutmak → <code>ReferenceError: Must call super constructor…</code>. Ayrıca <code>this.name</code> ayarlanmazsa loglarda her hata "Error" olarak görünür.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 2 (orta) — Merkezi handler'ın cevapları</h3>
+<p><span class="lbl">Soru:</span> Merkezi handler takılıyken aşağıdaki isteklerin durum kodu ve gövdesi nedir?</p>
+<pre>app.get('/users/:id', asyncHandler(async (req, res) =&gt; {
+  const user = users[req.params.id];               // users = { 1: { id: 1, name: 'Ayşe' } }
+  if (!user) throw new NotFoundError('Kullanıcı');
+  res.json(user);
+}));
+app.post('/users', (req, res) =&gt; {
+  const errs = [];
+  if (!req.body.email) errs.push({ field: 'email', msg: 'zorunlu' });
+  if (errs.length) throw new ValidationError(errs);
+  res.status(201).json({ ok: true });
+});
+app.get('/bug', (req, res) =&gt; { const u = undefined; res.json(u.name); });</pre>
+<p><span class="lbl">Çözüm:</span> Her hata handler'a ulaşır; <code>statusCode</code> varsa o kullanılır, yoksa 500. <code>/bug</code>'daki <code>TypeError</code> bir AppError değil (<code>isOperational</code> yok) → mesaj gizlenir, gerçek mesaj sunucu loguna yazılır.</p>
+<table>
+<tr><th>İstek</th><th>Kod</th><th>Gövde</th></tr>
+<tr><td><code>GET /users/1</code></td><td>200</td><td><code>{"id":1,"name":"Ayşe"}</code></td></tr>
+<tr><td><code>GET /users/9</code></td><td>404</td><td><code>{"error":{"code":"NOT_FOUND","message":"Kullanıcı bulunamadı"}}</code></td></tr>
+<tr><td><code>POST /users</code> gövde <code>{}</code></td><td>400</td><td><code>{"error":{"code":"VALIDATION","message":"Doğrulama hatası","details":[{"field":"email","msg":"zorunlu"}]}}</code></td></tr>
+<tr><td><code>GET /bug</code></td><td>500</td><td><code>{"error":{"code":"INTERNAL","message":"Beklenmeyen bir hata oluştu"}}</code></td></tr>
+<tr><td><code>GET /yok</code></td><td>404</td><td><code>{"error":{"code":"NOT_FOUND","message":"Route bulunamadı"}}</code></td></tr>
+</table>
+<div class="pitfall"><b>İpucu:</b> Tüm hatalar <b>aynı şekilde</b> (<code>{ error: { code, message, details? } }</code>) dönünce frontend tek bir hata gösterim bileşeniyle her durumu ele alabilir.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 3 (orta) — Kütüphane hatasını eşlemek: bozuk JSON</h3>
+<p><span class="lbl">Soru:</span> İstemci <code>Content-Type: application/json</code> ile <code>{bad</code> gönderiyor. Eşleme satırı olmadan ve olunca cevap ne olur?</p>
+<p><span class="lbl">Çözüm:</span></p>
+<ol>
+<li><code>express.json()</code> ayrıştıramaz ve <code>status: 400</code>, <code>type: 'entity.parse.failed'</code> alanlı bir <code>SyntaxError</code> ile <code>next(err)</code> çağırır.</li>
+<li>Eşleme yokken: kod 400 doğru gelir (body-parser <code>statusCode</code>'u da ayarlar) ama hata AppError olmadığı için mesaj "Beklenmeyen bir hata oluştu", kod <code>INTERNAL</code> olur — yanıltıcı.</li>
+<li>Eşleme ile: <code>if (err.type === 'entity.parse.failed') err = new AppError('Geçersiz JSON gövdesi', 400, 'BAD_JSON');</code></li>
+</ol>
+<div class="result"><b>Sonuç (test edildi):</b> Önce <code>400 {"error":{"code":"INTERNAL","message":"Beklenmeyen bir hata oluştu"}}</code>; eşlemeden sonra <code>400 {"error":{"code":"BAD_JSON","message":"Geçersiz JSON gövdesi"}}</code>.</div>
+<div class="pitfall"><b>İpucu:</b> Aynı yöntemle Prisma <code>P2002</code> (unique ihlali) → 409, Mongoose <code>CastError</code> → 400, <code>jwt</code> <code>TokenExpiredError</code> → 401 eşlenir.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 4 (kolay) — Hangi loglar yazılır?</h3>
+<p><span class="lbl">Soru:</span> Logger seviyesi sırasıyla <code>info</code>, <code>http</code> ve <code>error</code> olduğunda hangi seviyedeki mesajlar yazılır?</p>
+<p><span class="lbl">Çözüm:</span> Kural: mesaj önceliği ≤ logger önceliği. info=2 → 0,1,2; http=3 → 0..3; error=0 → yalnızca 0.</p>
+<pre>const levels = { error: 0, warn: 1, info: 2, http: 3, verbose: 4, debug: 5, silly: 6 };
+const shouldLog = (msgLevel, configured) =&gt; levels[msgLevel] &lt;= levels[configured];</pre>
+<div class="result"><b>Sonuç:</b> <code>info → error,warn,info</code> · <code>http → error,warn,info,http</code> · <code>error → error</code></div>
+<div class="pitfall"><b>Sık hata:</b> Üretimde <code>debug</code> seviyesinde çalışmak: disk dolar, log maliyeti patlar ve hassas veri sızma riski artar. Üretimde genelde <code>info</code>, sorun araştırırken geçici olarak <code>debug</code>.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 5 (orta) — Yakalanmayan Promise</h3>
+<p><span class="lbl">Soru:</span> (a) <code>node -e "Promise.reject(new Error('x'))"</code> ne yapar? (b) Bir <code>unhandledRejection</code> dinleyicisi eklenirse?</p>
+<pre>process.on('unhandledRejection', (reason) =&gt; {
+  console.log('unhandledRejection:', reason.message);
+  process.exitCode = 1;
+});
+Promise.reject(new Error('DB bağlantısı yok'));
+setTimeout(() =&gt; console.log('süreç hâlâ çalışıyor'), 10);</pre>
+<p><span class="lbl">Çözüm:</span> (a) Node 15+ varsayılan mod <code>--unhandled-rejections=throw</code>'dur: reddedilen Promise yakalanmamış bir istisna gibi davranır, hata ve stack basılır, süreç <b>1</b> koduyla sonlanır. (b) Dinleyici varsa varsayılan davranış devre dışı kalır; süreç devam eder.</p>
+<div class="result"><b>Sonuç (b):</b><br><code>unhandledRejection: DB bağlantısı yok</code><br><code>süreç hâlâ çalışıyor</code><br>çıkış kodu 1 (<code>process.exitCode</code> sayesinde).</div>
+<div class="pitfall"><b>Dikkat:</b> Dinleyici yazıp sadece loglamak, gerçek sorunları "yutmana" yol açar. Asıl çözüm her Promise'i <code>await</code>/<code>.catch</code> ile ele almaktır; dinleyici son savunma hattıdır.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 6 (zor) — Request ID ile log korelasyonu</h3>
+<p><span class="lbl">Soru:</span> Aynı anda yüzlerce istek işlenirken bir hatanın hangi isteğe ait olduğunu loglarda nasıl buluruz?</p>
+<p><span class="lbl">Çözüm:</span> Her isteğe benzersiz bir kimlik (correlation / request ID) ver, her log satırına ekle ve cevap header'ında istemciye döndür. Kullanıcı hata bildirirken bu ID'yi verir, loglarda tek sorguyla isteğin tüm hikâyesi bulunur.</p>
+<pre>const { randomUUID } = require('crypto');
+app.use((req, res, next) =&gt; {
+  req.id = req.get('X-Request-Id') || randomUUID();
+  req.log = logger.child({ reqId: req.id });     // her satıra reqId ekleyen alt logger
+  res.set('X-Request-Id', req.id);
+  next();
+});
+app.get('/orders/:id', async (req, res) =&gt; {
+  req.log.info('Sipariş isteniyor', { orderId: req.params.id });
+  ...
+});</pre>
+<div class="result"><b>Sonuç:</b> Log satırları <code>{"level":"info","message":"Sipariş isteniyor","orderId":"77","reqId":"3f1c…","timestamp":…}</code> biçiminde olur; <code>reqId</code>'ye göre filtrelemek isteğin tüm adımlarını verir.</div>
+<div class="pitfall"><b>İpucu:</b> Mikroservislerde aynı ID'yi bir sonraki servise de header ile ilet; böylece bir istek servisler arasında uçtan uca izlenir (distributed tracing'in temeli).</div>
+</div>
+
+<h2>📝 Alıştırmalar</h2>
+<ol>
+<li><p><code>ConflictError</code> (409, <code>CONFLICT</code>) ve <code>ForbiddenError</code> (403, <code>FORBIDDEN</code>) sınıflarını yazın.</p>
+<details><summary>Cevabı göster</summary><pre>class ConflictError extends AppError {
+  constructor(msg = 'Kaynak çakışması') { super(msg, 409, 'CONFLICT'); }
+}
+class ForbiddenError extends AppError {
+  constructor(msg = 'Bu işlem için yetkiniz yok') { super(msg, 403, 'FORBIDDEN'); }
+}</pre></details></li>
+<li><p>Aşağıdaki kod Express 4'te neden isteği askıda bırakır? İki farklı düzeltme yazın.</p>
+<pre>app.get('/x', async (req, res) =&gt; {
+  const data = await db.query('...');   // reddedilirse?
+  res.json(data);
+});</pre>
+<details><summary>Cevabı göster</summary><p>Express 4, handler'ın döndürdüğü Promise'i izlemez; reddedilince hata error middleware'ine gitmez, cevap gönderilmez. Düzeltme 1: <code>try { … } catch (err) { next(err); }</code>. Düzeltme 2: <code>app.get('/x', asyncHandler(async (req, res) =&gt; { … }))</code>. (Express 5'e geçmek de çözer.)</p></details></li>
+<li><p>Logger seviyesi <code>warn</code>. <code>logger.info</code>, <code>logger.error</code>, <code>logger.warn</code>, <code>logger.debug</code> çağrılarından hangileri yazılır?</p>
+<details><summary>Cevabı göster</summary><p>warn = 1 → yalnızca öncelik ≤ 1: <code>error</code> ve <code>warn</code>.</p></details></li>
+<li><p>Bir 500 cevabında stack trace'i istemciye göndermek neden güvenlik açığıdır?</p>
+<details><summary>Cevabı göster</summary><p>Stack trace dosya yollarını, kullanılan kütüphane ve sürümlerini, fonksiyon adlarını, hatta SQL parçalarını açığa çıkarır; saldırgan bunları bilinen açıkları hedeflemek için kullanır. Ayrıntı loga yazılır, istemciye genel mesaj + request ID verilir.</p></details></li>
+</ol>
+
+<div class="summary-box"><b>📌 Özet</b>
+<ul>
+<li>Operasyonel hata → anlamlı 4xx mesajı; programcı hatası → 500 + genel mesaj, ayrıntı logda.</li>
+<li><code>AppError</code> (statusCode, code, isOperational) ve alt sınıfları hataları standartlaştırır.</li>
+<li>Tek bir 4 parametreli error middleware, tüm hataları tutarlı JSON'a çevirir; kütüphane hatalarını orada eşle.</li>
+<li>Async hatalar: Express 5 otomatik, Express 4'te <code>asyncHandler</code>.</li>
+<li><code>uncaughtException</code> sonrası logla ve çık; süreç yöneticisi yeniden başlatsın.</li>
+<li>Winston: seviyeler (error 0 … silly 6), JSON format, request ID; hassas veriyi asla loglama.</li>
+</ul></div>
+
+<div class="lesson-nav"><a href="/blog/nodejs/data10/index.html">← 10. Validation — Joi / Zod</a><a href="/blog/nodejs/index.html">📚 Ders ana sayfası</a><a href="/blog/nodejs/data12/index.html">12. MongoDB + Mongoose →</a></div>
+
+</div></article></div></div>
+<footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+</body></html>

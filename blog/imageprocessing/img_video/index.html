@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>Video İşleme: VideoCapture, VideoWriter ve FPS — Görüntü İşleme | Evrim Ersin Kangal</title>
+    <link rel="canonical" href="https://kangal.github.io/blog/imageprocessing/img_video/">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🖼️</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <style>body{font-family:Arial,sans-serif;margin:40px}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #ddd;padding:12px;text-align:left}th{background:#f4f4f4;font-weight:bold}code{background:#f3e5f5;color:#6a1b9a;padding:2px 4px;border-radius:4px;font-family:"Courier New",monospace}pre{background:#f4f4f4;color:#000;overflow-x:auto;font-size:16px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;min-width:400px;max-width:800px;padding:10px;border-radius:4px;display:block;margin:10px 0}</style><style>.viz-card{background:#fff;border:1px solid #e0e6ee;border-radius:10px;padding:18px;margin:18px auto;max-width:820px;box-shadow:0 4px 14px rgba(106,27,154,0.10)}.viz-title{font-size:0.95rem;font-weight:700;color:#6a1b9a;margin:0 0 4px;text-align:center}.viz-caption{font-size:0.82rem;color:#666;text-align:center;margin-top:8px;font-style:italic}.viz-svg{display:block;width:100%;height:auto;max-width:100%}</style>
+    <style>.hedef{background:#f3e5f5;border-left:4px solid #6a1b9a;padding:12px 18px;margin:16px 0;border-radius:4px}.sezgi{background:#e3f2fd;border-left:4px solid #0277BD;padding:12px 18px;margin:16px 0;border-radius:4px}.ornek{background:#f1f8e9;border:1px solid #c5e1a5;border-left:4px solid #43A047;padding:12px 18px;margin:16px 0;border-radius:6px}.ornek h4{color:#1B5E20;font-size:1.05rem;margin-top:0}.ipucu{background:#fff8e1;border-left:4px solid #F9A825;padding:8px 14px;margin:10px 0;border-radius:4px;font-size:0.95rem}.ozet{background:#ede7f6;border:2px solid #6a1b9a;padding:14px 20px;margin:22px 0;border-radius:10px}.ders-nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:30px 0 60px;padding-top:14px;border-top:1px solid #ddd}.ders-nav a{color:#6a1b9a;font-weight:600}details.cevap{background:#f8f9fa;border-left:3px solid #43A047;padding:6px 12px;margin:6px 0;border-radius:4px}</style>
+  </head>
+  <body class="fixed-top-nav">
+    <header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+
+    <div class="container mt-5"><div class="post">
+    <header class="post-header"><h2 class="post-title">17. Video İşleme: VideoCapture, VideoWriter ve FPS</h2></header>
+    <article class="post-content" style="text-align:justify"><div class="container">
+<div class="hedef"><b>🎯 Bu derste öğrenecekleriniz</b>
+<ul>
+<li>Videonun bir <b>kare (frame)</b> dizisi olduğunu ve FPS, çözünürlük, codec kavramlarını,</li>
+<li><code>cv2.VideoCapture</code> ile dosyadan, webcam'den ve ağ akışından kare okumayı,</li>
+<li>Her kareyi işleyip <code>cv2.VideoWriter</code> ile kaydetmeyi; <b>FOURCC</b> codec kodlarını,</li>
+<li>Videonun özelliklerini okumayı (<code>CAP_PROP_*</code>), belirli bir kareye atlamayı,</li>
+<li>İşleme hızını (FPS) ölçmeyi ve <code>waitKey</code> gecikmesini doğru seçmeyi.</li>
+</ul></div>
+
+<div class="viz-card">
+  <div class="viz-title">📸 Şekil 1 — Video İşleme Döngüsü</div>
+  <svg class="viz-svg" viewBox="0 0 600 200" xmlns="http://www.w3.org/2000/svg">
+    <g font-size="11" text-anchor="middle">
+      <rect x="10" y="70" width="110" height="55" rx="8" fill="#0277BD" fill-opacity="0.2" stroke="#0277BD"/><text x="65" y="93" font-weight="700" fill="#0277BD">VideoCapture</text><text x="65" y="110" font-size="9" fill="#444">dosya / kamera / URL</text>
+      <rect x="160" y="70" width="100" height="55" rx="8" fill="#FBC02D" fill-opacity="0.3" stroke="#F57F17"/><text x="210" y="93" font-weight="700" fill="#E65100">cap.read()</text><text x="210" y="110" font-size="9" fill="#444">ok, frame</text>
+      <rect x="300" y="70" width="100" height="55" rx="8" fill="#43A047" fill-opacity="0.2" stroke="#43A047"/><text x="350" y="93" font-weight="700" fill="#1B5E20">İşle</text><text x="350" y="110" font-size="9" fill="#444">gri, blur, tespit…</text>
+      <rect x="440" y="30" width="140" height="50" rx="8" fill="#6a1b9a" fill-opacity="0.15" stroke="#6a1b9a"/><text x="510" y="52" font-weight="700" fill="#6a1b9a">imshow + waitKey</text><text x="510" y="68" font-size="9" fill="#444">göster, tuş kontrolü</text>
+      <rect x="440" y="115" width="140" height="50" rx="8" fill="#E53935" fill-opacity="0.15" stroke="#E53935"/><text x="510" y="137" font-weight="700" fill="#C62828">VideoWriter.write</text><text x="510" y="153" font-size="9" fill="#444">diske kaydet</text>
+    </g>
+    <g stroke="#1a2530" fill="none"><line x1="120" y1="97" x2="160" y2="97"/><line x1="260" y1="97" x2="300" y2="97"/><line x1="400" y1="90" x2="440" y2="60"/><line x1="400" y1="105" x2="440" y2="140"/>
+    <path d="M510,30 C510,5 210,5 210,68" stroke-dasharray="5"/></g>
+    <text x="360" y="16" font-size="10" fill="#666" text-anchor="middle">ok == False olana veya 'q' basılana kadar tekrar et</text>
+    <text x="300" y="192" font-size="10" fill="#666" text-anchor="middle">sonunda: cap.release(), out.release(), cv2.destroyAllWindows()</text>
+  </svg>
+  <div class="viz-caption">Video işleme = aynı görüntü işleme adımlarının her kareye bir döngü içinde uygulanması.</div>
+</div>
+
+<div class="sezgi"><b>💡 Sezgi / Neden önemli?</b> Video art arda gösterilen fotoğraflardır; önceki derslerdeki her işlem (eşikleme, blur, kenar) kare kare uygulanır: oku, işle, göster/kaydet. İki yeni zorluk: <b>zaman</b> (30 FPS'te kare başına 1000/30 ≈ 33 ms bütçe) ve <b>depolama</b> (ham video çok büyük, codec gerekir; Örnek 2).</div>
+
+<h3>1. Temel Kavramlar</h3>
+<table>
+<tr><th>Terim</th><th>Anlamı</th></tr>
+<tr><td><b>Kare (frame)</b></td><td>Videodaki tek bir görüntü; OpenCV'de normal bir BGR NumPy dizisi</td></tr>
+<tr><td><b>FPS</b> (frames per second)</td><td>Saniyedeki kare sayısı: 24 (sinema), 25/30 (TV, webcam), 60+ (oyun, spor)</td></tr>
+<tr><td><b>Codec</b></td><td>Videoyu sıkıştıran/açan algoritma (H.264, MPEG-4, MJPEG…). Ardışık kareler çok benzediği için yalnızca <i>farkı</i> saklayarak büyük sıkıştırma sağlar</td></tr>
+<tr><td><b>Kapsayıcı (container)</b></td><td>Dosya biçimi: .mp4, .avi, .mkv. İçinde codec ile sıkıştırılmış video (ve ses) akışı bulunur</td></tr>
+<tr><td><b>FOURCC</b></td><td>Codec'i tanımlayan 4 karakterlik kod (ör. <code>'mp4v'</code>, <code>'XVID'</code>, <code>'MJPG'</code>)</td></tr>
+</table>
+
+<h4>Codec içeride ne yapıyor? — I, P ve B kareleri</h4>
+<p>Modern codec'ler (H.264, H.265) kareleri üç türe ayırır:</p>
+<ul>
+<li><b>I-kare (intra, anahtar kare / keyframe):</b> Tek başına, JPEG'e benzer biçimde sıkıştırılmış tam bir resim. Başka hiçbir kareye ihtiyaç duymadan çözülebilir.</li>
+<li><b>P-kare (predicted):</b> Önceki bir kareye göre <b>tahmin</b> edilir. Görüntü küçük bloklara bölünür; her blok için "önceki karede bu bloğa en çok benzeyen yer neresi?" diye aranır ve yalnızca kayma miktarı (<b>hareket vektörü</b>, motion vector) ile küçük düzeltme farkı (residual) saklanır. Haber spikeri konuşurken arka plan hiç değişmediğinden, o bloklar için neredeyse hiç bit harcanmaz.</li>
+<li><b>B-kare (bi-directional):</b> Hem önceki hem sonraki kareye bakarak tahmin edilir; en az yer kaplayan türdür.</li>
+</ul>
+<p>Sonuç: bir P/B-kareyi göstermek için önceki anahtar kareden başlayıp aradaki kareleri çözmek gerekir; bu yüzden <code>cap.set(CAP_PROP_POS_FRAMES, k)</code> ile atlamak yavaş olabilir ve bazı biçimlerde tam kareye denk gelmeyebilir. Çok hareketli sahnelerde (konfeti, kar) bloklar eşleşmez ve aynı bit hızında görüntü bloklaşır.</p>
+
+<h3>2. Video Okuma — <code>cv2.VideoCapture</code></h3>
+<pre>
+import cv2
+
+cap = cv2.VideoCapture('video.mp4')    # 0 → varsayılan webcam, 1 → ikinci kamera
+                                       # 'rtsp://...' veya 'http://...' → IP kamera
+if not cap.isOpened():
+    raise IOError('Video açılamadı!')
+
+while True:
+    ok, frame = cap.read()             # ok: kare okundu mu? frame: BGR görüntü
+    if not ok:                         # video bitti veya kamera koptu
+        break
+
+    gri = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    cv2.imshow('Video', gri)
+
+    if cv2.waitKey(25) &amp; 0xFF == ord('q'):   # 25 ms bekle; 'q' ile çık
+        break
+
+cap.release()
+cv2.destroyAllWindows()
+</pre>
+<p><code>cv2.waitKey(ms)</code> iki iş yapar: pencereyi günceller ve en fazla <code>ms</code> milisaniye tuş bekler. <code>&amp; 0xFF</code> bazı sistemlerde dönen değerin üst bitlerini temizler. Dosya oynatırken <code>waitKey(1)</code> verirseniz video olabildiğince hızlı (hızlandırılmış) oynar.</p>
+
+<h3>3. Video Özellikleri</h3>
+<pre>
+cap = cv2.VideoCapture('video.mp4')
+w   = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+h   = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+fps = cap.get(cv2.CAP_PROP_FPS)
+n   = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+print(f'{w}x{h}, {fps:.2f} FPS, {n} kare, süre ≈ {n / fps:.1f} s')
+
+# Belirli bir kareye atla (ör. 10. saniye)
+cap.set(cv2.CAP_PROP_POS_FRAMES, int(10 * fps))
+ok, kare = cap.read()
+
+# Webcam çözünürlüğü istemek (kamera desteklemiyorsa yok sayılır)
+cam = cv2.VideoCapture(0)
+cam.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
+cam.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+</pre>
+<p><b>Not:</b> <code>CAP_PROP_FRAME_COUNT</code> bazı biçimlerde tahmini değerdir ve webcam/canlı akışta anlamsızdır (0 veya −1). Kesin sayı gerekiyorsa kareleri okuyarak sayın.</p>
+
+<h3>4. Video Yazma — <code>cv2.VideoWriter</code></h3>
+<pre>
+import cv2
+
+cap = cv2.VideoCapture('girdi.mp4')
+fps = cap.get(cv2.CAP_PROP_FPS)
+w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+
+fourcc = cv2.VideoWriter_fourcc(*'mp4v')          # .mp4 için yaygın seçim
+out = cv2.VideoWriter('cikti.mp4', fourcc, fps, (w, h))   # boyut (GENİŞLİK, YÜKSEKLİK)
+
+while True:
+    ok, frame = cap.read()
+    if not ok:
+        break
+    kenar = cv2.Canny(frame, 100, 200)
+    kenar_bgr = cv2.cvtColor(kenar, cv2.COLOR_GRAY2BGR)   # yazıcı 3 kanal bekliyor
+    out.write(kenar_bgr)
+
+cap.release()
+out.release()          # release unutulursa dosya bozuk/eksik kalabilir!
+</pre>
+<table>
+<tr><th>FOURCC</th><th>Uzantı</th><th>Not</th></tr>
+<tr><td><code>mp4v</code></td><td>.mp4</td><td>MPEG-4 Part 2; pip ile kurulan OpenCV'de genelde çalışır</td></tr>
+<tr><td><code>avc1</code> / <code>H264</code></td><td>.mp4</td><td>En verimli; ancak OpenCV derlemesinde codec yoksa açılmaz</td></tr>
+<tr><td><code>XVID</code></td><td>.avi</td><td>Eski ama yaygın uyumlu</td></tr>
+<tr><td><code>MJPG</code></td><td>.avi</td><td>Her kare ayrı JPEG: hızlı, büyük dosya, kare kare düzenleme kolay</td></tr>
+</table>
+<p>Testimizde aynı 60 karelik 320×240 sentetik video: mp4v 19 KB, XVID 25 KB, MJPG 98 KB tuttu (MJPG kareler arası benzerlikten yararlanmaz).</p>
+
+<h3>5. FPS Ölçme ve Ekrana Yazma</h3>
+<pre>
+import cv2, time
+
+cap = cv2.VideoCapture(0)
+onceki = time.perf_counter()
+while True:
+    ok, frame = cap.read()
+    if not ok:
+        break
+    simdi = time.perf_counter()
+    fps = 1.0 / (simdi - onceki)        # anlık FPS
+    onceki = simdi
+    cv2.putText(frame, f'FPS: {fps:.1f}', (10, 30),
+                cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)
+    cv2.imshow('Kamera', frame)
+    if cv2.waitKey(1) &amp; 0xFF == ord('q'):
+        break
+cap.release(); cv2.destroyAllWindows()
+</pre>
+<p>Anlık FPS çok dalgalanır; daha kararlı bir değer için son N karenin ortalamasını veya üstel hareketli ortalamayı (<code>fps_ort = 0.9*fps_ort + 0.1*fps</code>) kullanın.</p>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+
+<div class="ornek">
+<h4>Örnek 1 — Süre ve kare indeksi (kolay)</h4>
+<p><b>Soru:</b> Bir videoda 900 kare var ve FPS = 30. Süresi nedir? 24 FPS'lik başka bir videoda 12,5. saniyeye atlamak için hangi kare indeksi verilmelidir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Süre = kare / FPS = 900 / 30 = <b>30 s</b>.</li>
+<li>İndeks = süre × FPS = 12,5 s × 24 kare/s = <b>300</b>.</li>
+<li><code>cap.set(cv2.CAP_PROP_POS_FRAMES, 300)</code>.</li>
+</ol>
+<p><b>Sonuç:</b> 30 s; kare 300.</p>
+<div class="ipucu">⚠️ <code>read()</code> sonrası <code>CAP_PROP_POS_FRAMES</code> bir sonraki karenin indeksini gösterir (30'a atlayıp okuyunca 31 döner — testte doğrulandı).</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 2 — Sıkıştırmasız veri hızı ve sıkıştırma oranı</h4>
+<p><b>Soru:</b> 1280×720, 30 FPS renkli video sıkıştırmasız saniyede kaç bayt üretir? H.264 ile 5 Mbit/s'ye sıkıştırılırsa oran nedir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Piksel sayısı: 1280 × 720 = 921 600. Kare başına: 921 600 × 3 kanal = 2 764 800 bayt (1 MiB = 1 048 576 bayt → ≈ 2,64 MiB).</li>
+<li>Saniyede: 2 764 800 × 30 = 82 944 000 bayt; 82 944 000 / 1 048 576 ≈ <b>79,1 MiB/s</b>.</li>
+<li>Bit cinsinden: 82 944 000 × 8 = 663 552 000 bit/s = 663,552 Mbit/s (1 Mbit = 10<sup>6</sup> bit) ≈ 663,6.</li>
+<li>Oran: 663,552 / 5 ≈ <b>133 : 1</b>.</li>
+<li>60 s'lik H.264 klip: 5 Mbit/s × 60 = 300 Mbit; 300 / 8 = 37,5 MB; 37,5·10<sup>6</sup> / 1 048 576 ≈ 35,8 MiB.</li>
+</ol>
+<p><b>Sonuç:</b> ≈ 79 MiB/s ham; codec ile ≈ 133 kat küçülme; 60 s ≈ 36 MiB.</p>
+<div class="ipucu">💡 Bu oranın mümkün olmasının sebebi zamansal fazlalıktır: ardışık kareler neredeyse aynıdır, codec yalnızca hareket eden kısmı kodlar.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 3 — waitKey gecikmesini seçmek</h4>
+<p><b>Soru:</b> 30 FPS'lik bir dosyayı gerçek hızında oynatmak istiyorsunuz. Her karenin işlenmesi ortalama 20 ms sürüyor. <code>waitKey</code>'e kaç ms vermelisiniz? İşleme 45 ms sürseydi?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Kare süresi = 1000 / FPS = 1000 / 30 ≈ 33,3 ms.</li>
+<li>Kalan süre = 33,3 − 20 = 13,3 → <code>waitKey(13)</code>.</li>
+<li>İşleme 45 ms ise 45 &gt; 33,3: en fazla 1000 / 45 ≈ 22,2 FPS elde edilir; <code>waitKey(1)</code> verilir ve video yavaş oynar (veya kare atlanır).</li>
+</ol>
+<p><b>Sonuç:</b> ≈ 13 ms; ikinci durumda gerçek zamanlı oynatma mümkün değil.</p>
+<div class="ipucu">💡 Dinamik çözüm: <code>bekle = max(1, int(1000/fps − gecen_ms))</code>.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 4 — FOURCC kodunu çözmek</h4>
+<p><b>Soru:</b> <code>cv2.VideoWriter_fourcc(*'MJPG')</code> hangi tamsayıyı döndürür?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>ASCII kodları: M = 77, J = 74, P = 80, G = 71.</li>
+<li>FOURCC = c1 + c2·2<sup>8</sup> + c3·2<sup>16</sup> + c4·2<sup>24</sup> (küçük uçlu — little endian).</li>
+<li>Değerler: M = 77, J = 74·256 = 18 944, P = 80·65 536 = 5 242 880, G = 71·16 777 216 = 1 191 182 336. Toplam: 77 + 18 944 + 5 242 880 + 1 191 182 336 = 1 196 444 237.</li>
+<li>Onaltılıkta (en yüksek bayt G): 0x47 (G) 0x50 (P) 0x4A (J) 0x4D (M) → <b>0x47504A4D</b>.</li>
+</ol>
+<p><b>Sonuç:</b> 0x47504A4D (Python'da doğrulandı). <code>cap.get(cv2.CAP_PROP_FOURCC)</code> ile okunan bir videonun codec'ini bu şekilde geri çözebilirsiniz: <code>''.join(chr((int(v) &gt;&gt; 8*i) &amp; 0xFF) for i in range(4))</code>.</p>
+<div class="ipucu">⚠️ <code>VideoWriter_fourcc('MJPG')</code> (yıldızsız) hata verir; fonksiyon 4 ayrı karakter ister, <code>*</code> stringi açar.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 5 — "Video kaydettim ama dosya boş!" (zor)</h4>
+<p><b>Soru:</b> <code>VideoWriter('x.avi', MJPG, 30, (640, 480))</code> oluşturuldu, sonra 320×240 kareler yazıldı. Hata mesajı yok ama dosya oynamıyor. Neden? Gri kareler yazılsaydı ne olurdu?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>VideoWriter, kurulurken verilen boyutla <b>tam aynı</b> boyutta kareler bekler. Uymayan kareler sessizce atlanır.</li>
+<li>Testimizde dosya yalnızca 5,7 KB (başlık) oldu ve <code>CAP_PROP_FRAME_COUNT</code> = 0 okundu.</li>
+<li>Gri (tek kanallı) kareler de varsayılan <code>isColor=True</code> yazıcıda aynı şekilde yazılmaz.</li>
+<li>Çözüm: <code>frame = cv2.resize(frame, (640, 480))</code>; gri için <code>cv2.cvtColor(g, cv2.COLOR_GRAY2BGR)</code> ya da <code>VideoWriter(..., isColor=False)</code>.</li>
+</ol>
+<p><b>Sonuç:</b> Boyut/kanal uyuşmazlığı → boş video. Kontrol listesi: <code>out.isOpened()</code>, boyut (G, Y) sırası, 3 kanal, uint8, en sonda <code>out.release()</code>.</p>
+<div class="ipucu">💡 Hata ayıklamak için ilk karede <code>assert frame.shape[1::-1] == (w, h)</code> yazın.</div>
+</div>
+
+<h3>6. Zaman Boyutunu Kullanmak</h3>
+<p>Video, tek tek fotoğraflardan fazlasıdır: ardışık kareler arasındaki <b>ilişki</b> de bilgi taşır. İki temel fikir:</p>
+<ul>
+<li><b>Kare farkı (frame differencing):</b> |kare<sub>t</sub> − kare<sub>t−1</sub>| görüntüsünde sabit sahne sıfıra yakın, hareket eden nesneler ise parlak çıkar. Eşikleyince en basit hareket dedektörü elde edilir. Sınırlama: tekdüze nesnede yalnızca kenarlar görünür; kamera sallanırsa her şey hareketli sayılır. Geliştirilmiş hâlleri: arka plan çıkarma (Ders 22), optik akış (Ders 23).</li>
+<li><b>Zamansal ortalama:</b> Sabit sahnenin N karesi ortalanırsa bağımsız sensör gürültüsünün standart sapması <b>√N</b> kat azalır; hareketli nesneler silikleşir (kalabalık meydandan "boş meydan" elde edilebilir).</li>
+</ul>
+
+<div class="ornek">
+<h4>Örnek 6 — Ortalama ile gürültü azaltma</h4>
+<p><b>Soru:</b> Sabit bir güvenlik kamerasında piksel gürültüsünün standart sapması σ = 10 gri seviye. 16 karenin ortalaması alınırsa gürültü ne olur? σ'yı 1'in altına indirmek için kaç kare gerekir? 30 FPS'te bu kaç saniyedir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>σ<sub>ort</sub> = σ / √N = 10 / √16 = 10 / 4 = <b>2,5</b>.</li>
+<li>10 / √N &lt; 1 → √N &gt; 10 → N &gt; 10² = 100 (N = 100 tam 1,0 verir, "altında" değil) → en az <b>101</b> kare.</li>
+<li>Süre = 101 / 30 = 3,37 → <b>3,4 s</b>.</li>
+</ol>
+<p><b>Sonuç:</b> 2,5; 101 kare (≈ 3,4 saniye). Kazanç azalan verimlidir: gürültüyü yarıya indirmek için kare sayısını 4 katına çıkarmak gerekir.</p>
+<div class="ipucu">⚠️ Ortalamayı <code>uint8</code> karelerle toplayarak almayın; taşma olur. <code>float32</code> biriktirici kullanın (ör. <code>cv2.accumulateWeighted</code>).</div>
+</div>
+
+<h3>⚠️ Sık Yapılan Hatalar ve Yanılgılar</h3>
+<ul>
+<li><b>"FPS'i <code>VideoWriter</code>'a yüksek verirsem video daha akıcı olur."</b> Hayır; yalnızca aynı kareler daha hızlı oynatılır, yani video hızlanır. Akıcılık kaydedilen kare sayısına bağlıdır.</li>
+<li><b>"Webcam 30 FPS diyorsa 30 FPS alırım."</b> Kötü ışıkta kamera pozlama süresini uzatır ve gerçek FPS düşer; ayrıca işleme süreniz de döngüyü yavaşlatır.</li>
+<li><b>Canlı akışta gecikme birikmesi:</b> Döngü kameradan yavaşsa kareler tampon belleğe (buffer) yığılır ve gösterilen görüntü saniyelerce geride kalır. İşlemi hızlandırmak, kare atlamak veya okumayı ayrı bir iş parçacığına (thread) almak gerekir.</li>
+<li><b>Hızlı nesnelerde bulanıklık ve eğilme:</b> Uzun pozlama hareket bulanıklığı (motion blur) yapar; birçok telefon/webcam sensörü satırları sırayla okuduğundan (rolling shutter) hızlı dönen pervaneler eğri görünür. Bunlar yazılım hatası değil, kayıt sürecinin özellikleridir.</li>
+</ul>
+
+<h3>Alıştırmalar</h3>
+<ol>
+<li>Webcam görüntüsünü gri olarak gösterin; 's' tuşuyla o anki kareyi PNG olarak kaydedin.
+<details class="cevap"><summary>Cevabı göster</summary>Döngüde <code>k = cv2.waitKey(1) &amp; 0xFF</code>; <code>if k == ord('s'): cv2.imwrite(f'kare_{sayac}.png', frame); sayac += 1</code>.</details></li>
+<li>Bir videonun her 30. karesini ayrı resim dosyası olarak kaydedin (küçük resim çıkarma).
+<details class="cevap"><summary>Cevabı göster</summary>Kare sayacı <code>i</code> tutun; <code>if i % 30 == 0: cv2.imwrite(f'thumb_{i:05d}.jpg', frame)</code>.</details></li>
+<li>Videoyu 2× hızlandırılmış olarak kaydedin (iki yöntem).
+<details class="cevap"><summary>Cevabı göster</summary>(a) Her kareyi yazıp yazıcının FPS'ini 2×fps yapın; (b) aynı FPS ile yalnızca çift indeksli kareleri yazın. (b) dosyayı da küçültür.</details></li>
+<li>Videoyu ters (sondan başa) oynatın.
+<details class="cevap"><summary>Cevabı göster</summary>Kısa videolarda tüm kareleri listeye okuyup <code>for f in reversed(kareler)</code>; uzun videolarda <code>CAP_PROP_POS_FRAMES</code> ile geriye doğru atlamak mümkündür ama yavaştır.</details></li>
+<li>Webcam görüntüsünün solunu orijinal, sağını Canny kenarları olarak yan yana gösterin ve kaydedin.
+<details class="cevap"><summary>Cevabı göster</summary><code>yan = np.hstack((frame, cv2.cvtColor(cv2.Canny(frame,100,200), cv2.COLOR_GRAY2BGR)))</code>; VideoWriter boyutu <code>(2*w, h)</code> olmalı.</details></li>
+<li>Son 30 karenin ortalama FPS'ini ekrana yazan döngü yazın.
+<details class="cevap"><summary>Cevabı göster</summary><code>from collections import deque; zamanlar = deque(maxlen=30)</code>; her karede <code>zamanlar.append(time.perf_counter())</code>; <code>fps = (len(zamanlar)-1) / (zamanlar[-1]-zamanlar[0])</code>.</details></li>
+</ol>
+
+<div class="ozet"><b>📌 Özet</b>
+<ul>
+<li>Video = kare dizisi; döngü: <code>ok, frame = cap.read()</code> → işle → göster/yaz → <code>waitKey</code>.</li>
+<li>Özellikler: <code>CAP_PROP_FRAME_WIDTH/HEIGHT/FPS/FRAME_COUNT/POS_FRAMES</code>; süre = kare/FPS.</li>
+<li>VideoWriter: FOURCC + FPS + (G, Y); kareler aynı boyut ve 3 kanal olmalı; sonunda <code>release()</code>.</li>
+<li>Gerçek zamanlılık: işleme süresi &lt; 1000/FPS ms olmalı.</li>
+</ul></div>
+
+<div class="ders-nav"><a href="/blog/imageprocessing/img_detect/index.html">← 16. Nesne Tespiti</a><a href="/blog/imageprocessing/index.html">📚 Ders Ana Sayfası</a><a href="/blog/imageprocessing/img_seg/index.html">18. Segmentasyon →</a></div>
+      </div></article></div></div>
+    <footer class="fixed-bottom">© Copyright 2025 Evrim Ersin Kangal.</footer>
+  </body>
+</html>

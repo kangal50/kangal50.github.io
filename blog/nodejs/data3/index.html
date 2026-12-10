@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Modüller — CommonJS vs ES Modules — Node.js Backend Geliştirme | Evrim Ersin Kangal</title>
+<meta name="description" content="require/module.exports ile import/export; birlikte çalışabilirlik">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+<link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📦</text></svg>">
+<link rel="stylesheet" href="/assets/css/main.css">
+<link rel="canonical" href="https://kangal.github.io/blog/nodejs/data3/">
+<style>body{font-family:Arial,sans-serif;margin:40px}.container,.post-content{text-align:justify}pre{background:#f4f7fb;color:#003566;overflow-x:auto;font-size:14px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;max-width:820px;padding:12px;border-radius:4px;display:block;margin:10px 0;border-left:4px solid #1B5E20}table{border-collapse:collapse;margin:14px 0;width:100%;max-width:820px}table th,table td{border:1px solid #d8dde6;padding:8px 12px;text-align:left}table th{background:#E8F5E9;color:#1B5E20}table tr:nth-child(even) td{background:#fafbfd}h2{color:#1B5E20;border-bottom:2px solid #E8F5E9;padding-bottom:6px;margin-top:28px}h3{color:#FB8C00;margin-top:22px}.post-title{color:#1B5E20}code{background:#E8F5E9;color:#1B5E20;padding:1px 5px;border-radius:3px;font-family:"Courier New",monospace}pre code{background:none;color:inherit;padding:0}.tip-box{background:#FFFDE7;border-left:4px solid #FFC107;padding:12px 16px;margin:14px 0;border-radius:4px}
+.goal-box{background:#E8F5E9;border-left:4px solid #43A047;padding:12px 18px;margin:14px 0;border-radius:4px}.goal-box ul{margin:6px 0 0}
+.intuition{background:#E3F2FD;border-left:4px solid #1E88E5;padding:12px 16px;margin:14px 0;border-radius:4px}
+.warn-box{background:#FFEBEE;border-left:4px solid #E53935;padding:12px 16px;margin:14px 0;border-radius:4px}
+.example{border:1px solid #d8dde6;border-radius:8px;padding:14px 18px;margin:18px 0;background:#fff}.example h3{margin-top:0}.example .lbl{font-weight:bold;color:#1B5E20}
+.example .result{background:#F1F8E9;padding:8px 12px;border-radius:4px;margin:8px 0}.example .pitfall{background:#FFF8E1;padding:8px 12px;border-radius:4px;margin:8px 0}
+details{background:#fafbfd;border:1px solid #d8dde6;border-radius:6px;padding:8px 12px;margin:8px 0 14px}details summary{cursor:pointer;color:#1B5E20;font-weight:bold}
+.summary-box{background:linear-gradient(135deg,#E8F5E9 0%,#F1F8E9 100%);border-left:5px solid #43A047;border-radius:10px;padding:16px 20px;margin:28px 0}
+.lesson-nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:28px 0 70px}.lesson-nav a{display:inline-block;padding:8px 14px;border:1px solid #43A047;border-radius:6px;color:#1B5E20;text-decoration:none}.lesson-nav a:hover{background:#E8F5E9}
+svg text{font-family:Arial,sans-serif}
+@media (max-width:600px){body{margin:16px}}</style></head>
+<body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+<div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">3. Modüller — CommonJS vs ES Modules</h2></header><article class="post-content"><div class="container">
+
+<p style="text-align:center;color:#555;font-style:italic;">require/module.exports ile import/export; birlikte çalışabilirlik</p>
+
+<div class="goal-box"><b>🎯 Bu derste öğreneceklerin</b>
+<ul>
+<li>Modül nedir, neden kodu dosyalara böleriz?</li>
+<li><b>CommonJS</b> (<code>require</code> / <code>module.exports</code>) ve <b>ES Modules</b> (<code>import</code> / <code>export</code>) sözdizimi,</li>
+<li>Node'un bir dosyayı hangi sisteme göre yorumladığı (<code>"type"</code>, <code>.mjs</code>, <code>.cjs</code>),</li>
+<li>Modül önbelleği (cache), <b>live binding</b> ve döngüsel bağımlılık davranışı,</li>
+<li>Dinamik <code>import()</code>, top-level <code>await</code> ve iki sistemin birlikte çalışması (interop).</li>
+</ul></div>
+
+<h2>1. Sezgi: Neden Modül?</h2>
+<div class="intuition">
+<p>Bir <b>modül</b>, kendi kapsamı (scope) olan ve dışarıya yalnızca seçtiği şeyleri açan bir kod dosyasıdır. Tek bir 5000 satırlık <code>app.js</code> yerine <code>db.js</code>, <code>auth.js</code>, <code>routes/users.js</code> gibi dosyalar yazarız. Faydaları: <b>isim çakışması olmaz</b> (her dosyanın değişkenleri kendine özeldir), <b>yeniden kullanım</b> kolaylaşır, <b>test</b> edilebilirlik artar.</p>
+<p>JavaScript'in uzun süre resmi bir modül sistemi yoktu. Node.js 2009'da <b>CommonJS</b>'i benimsedi; 2015'te dilin kendisine <b>ES Modules (ESM)</b> standardı geldi. Bugün ikisi de yaşıyor; bu yüzden ikisini de okuyabilmen gerekir.</p>
+</div>
+
+<h2>2. CommonJS (CJS)</h2>
+<pre>// math.js
+function add(a, b) { return a + b; }
+const PI = 3.14159;
+module.exports = { add, PI };       // dışa açılan nesne
+
+// app.js
+const { add, PI } = require('./math');   // .js uzantısı yazılmayabilir
+const fs = require('fs');                // çekirdek modül
+const express = require('express');      // node_modules içinden paket
+console.log(add(2, 3), PI);</pre>
+
+<h3>Perde arkası: modül sarmalayıcı (wrapper)</h3>
+<p>Node her CJS dosyasını çalıştırmadan önce şu fonksiyonun içine sarar:</p>
+<pre>(function (exports, require, module, __filename, __dirname) {
+  // senin dosyanın içeriği
+});</pre>
+<p>Bu yüzden <code>require</code>, <code>module</code>, <code>__dirname</code> "global gibi" görünür ama aslında fonksiyon parametreleridir. <code>exports</code> başlangıçta <code>module.exports</code> ile <b>aynı nesneye</b> işaret eden bir kısayoldur.</p>
+
+<h3>CJS'in özellikleri</h3>
+<ul>
+<li><b>Senkron yükleme:</b> <code>require</code> çağrıldığı anda dosya okunur ve çalıştırılır. Kodun herhangi bir yerinde (if içinde bile) çağrılabilir.</li>
+<li><b>Önbellek:</b> Bir dosya ilk <code>require</code>'da çalıştırılır, sonucu <code>require.cache</code>'e konur; sonraki çağrılar aynı nesneyi döndürür.</li>
+<li><b>Değer kopyası:</b> Dışa aktarılan ilkel bir değer (sayı, string) içe aktaran tarafa o anki değeriyle gelir; sonradan değişse yansımaz.</li>
+</ul>
+
+<h2>3. ES Modules (ESM)</h2>
+<pre>// math.mjs
+export function add(a, b) { return a + b; }     // named export
+export const PI = 3.14159;
+export default function mul(a, b) { return a * b; }  // default export (en fazla 1)
+
+// app.mjs
+import mul, { add, PI } from './math.mjs';       // uzantı ZORUNLU
+import * as M from './math.mjs';                  // namespace import
+import fs from 'node:fs';                         // çekirdek modül
+console.log(add(2, 3), mul(2, 3), M.PI);</pre>
+
+<h3>ESM'in özellikleri</h3>
+<ul>
+<li><b>Statik yapı:</b> <code>import</code>/<code>export</code> dosyanın en üst seviyesinde olmalıdır; Node, kodu çalıştırmadan önce bağımlılık grafını çıkarır. Bu, <b>tree-shaking</b> (kullanılmayan kodun paketten atılması) gibi optimizasyonlara imkân verir.</li>
+<li><b>Live binding (canlı bağ):</b> İçe aktarılan isim, kaynak modüldeki değişkene canlı bir referanstır; kaynakta değer değişirse içe aktaran taraf da yeni değeri görür (ama ona atama yapamaz).</li>
+<li><b>Strict mode</b> varsayılan olarak açıktır; <code>this</code> en üst seviyede <code>undefined</code>'dır.</li>
+<li><code>__dirname</code>, <code>__filename</code>, <code>require</code> <b>yoktur</b>. Yerine <code>import.meta.url</code>, Node 20.11+ ile <code>import.meta.dirname</code> ve <code>import.meta.filename</code> kullanılır.</li>
+<li><b>Top-level await:</b> Modülün en üst seviyesinde <code>await</code> kullanılabilir.</li>
+</ul>
+
+<h2>4. Node Bir Dosyanın Türüne Nasıl Karar Verir?</h2>
+<table>
+<tr><th>Dosya</th><th>Yorumlanma</th></tr>
+<tr><td><code>.mjs</code></td><td>Her zaman ESM</td></tr>
+<tr><td><code>.cjs</code></td><td>Her zaman CommonJS</td></tr>
+<tr><td><code>.js</code> + en yakın <code>package.json</code>'da <code>"type": "module"</code></td><td>ESM</td></tr>
+<tr><td><code>.js</code> + <code>"type": "commonjs"</code> veya <code>type</code> alanı yok</td><td>CommonJS (varsayılan)</td></tr>
+</table>
+<pre>{
+  "name": "my-api",
+  "type": "module",
+  "main": "src/index.js"
+}</pre>
+
+<h2>5. Karşılaştırma Tablosu</h2>
+<table>
+<tr><th>Özellik</th><th>CommonJS</th><th>ES Modules</th></tr>
+<tr><td>İçe aktarma</td><td><code>const x = require('x')</code></td><td><code>import x from 'x'</code></td></tr>
+<tr><td>Dışa aktarma</td><td><code>module.exports = …</code> / <code>exports.a = …</code></td><td><code>export</code> / <code>export default</code></td></tr>
+<tr><td>Yükleme</td><td>Senkron, çalışma anında</td><td>Asenkron, önce statik analiz</td></tr>
+<tr><td>Koşullu yükleme</td><td><code>if (x) require('y')</code></td><td><code>await import('y')</code></td></tr>
+<tr><td>Aktarılan değer</td><td>Kopya (o anki değer)</td><td>Live binding</td></tr>
+<tr><td><code>__dirname</code></td><td>Var</td><td>Yok → <code>import.meta.dirname</code></td></tr>
+<tr><td>Top-level await</td><td>Yok</td><td>Var</td></tr>
+<tr><td>Uzantı</td><td>Yazmak zorunlu değil</td><td>Göreli yollarda zorunlu</td></tr>
+</table>
+
+<h2>6. Dinamik <code>import()</code> ve Top-level <code>await</code></h2>
+<p><code>import()</code> bir <b>fonksiyon gibi</b> çalışır ve bir Promise döndürür; hem ESM'de hem CJS'de kullanılabilir. Modülü ihtiyaç anında (lazy) yüklemek için idealdir.</p>
+<pre>// config.mjs — top-level await
+const res = await fetch('https://example.com/config.json');
+export const config = await res.json();
+
+// CJS dosyasının içinden ESM paket yükleme
+async function main() {
+  const { default: chalk } = await import('chalk');
+  console.log(chalk.green('ok'));
+}</pre>
+
+<h2>7. Interoperability (Birlikte Çalışma)</h2>
+<ul>
+<li><b>ESM → CJS:</b> ESM, bir CJS modülünü <code>import</code> edebilir. <code>module.exports</code> nesnesi <b>default export</b> olarak gelir; Node statik analizle tespit edebildiği <code>exports.x</code> isimlerini named import olarak da sunar.</li>
+<li><b>CJS → ESM:</b> Eskiden yalnızca <code>await import()</code> ile mümkündü. Node 22.12+ ve 20.19+ sürümlerinde, top-level await <i>içermeyen</i> ESM modülleri <code>require()</code> ile senkron yüklenebilir. Eski sürümlerde <code>ERR_REQUIRE_ESM</code> hatası alırsın.</li>
+<li><b>ESM içinde <code>require</code> gerekiyorsa:</b> <code>import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);</code></li>
+</ul>
+
+<h2>✍️ Çözümlü Örnekler</h2>
+<p>Tüm çıktılar Node.js v26 ile çalıştırılarak doğrulanmıştır.</p>
+
+<div class="example">
+<h3>Örnek 1 (kolay) — <code>exports = …</code> tuzağı</h3>
+<p><span class="lbl">Soru:</span> <code>require('./math-bad')</code> neden boş nesne döndürür?</p>
+<pre>// math-bad.js
+exports = { add: (a, b) =&gt; a + b };
+
+// math-good.js
+exports.add = (a, b) =&gt; a + b;          // ✅ exports nesnesine özellik ekle
+module.exports.sub = (a, b) =&gt; a - b;   // ✅ aynı nesne
+
+// main.js
+console.log(require('./math-bad'));
+const m = require('./math-good');
+console.log(m, m.add(2, 3), m.sub(7, 4));</pre>
+<p><span class="lbl">Çözüm:</span></p>
+<ol>
+<li>Başlangıçta <code>exports</code> ve <code>module.exports</code> aynı boş nesneyi gösterir: <code>exports → {} ← module.exports</code>.</li>
+<li><code>exports = {...}</code> yalnızca yerel <code>exports</code> değişkenini <b>yeni bir nesneye</b> yönlendirir; <code>module.exports</code> hâlâ eski boş nesnedir.</li>
+<li><code>require</code> her zaman <code>module.exports</code>'u döndürür.</li>
+</ol>
+<div class="result"><b>Sonuç:</b><br><code>{}</code><br><code>{ add: [Function (anonymous)], sub: [Function (anonymous)] } 5 3</code></div>
+<div class="pitfall"><b>Kural:</b> Tüm nesneyi değiştireceksen <code>module.exports = {...}</code>; tek tek ekleyeceksen <code>exports.x = …</code>.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 2 (kolay) — Modül önbelleği</h3>
+<p><span class="lbl">Soru:</span> Çıktı nedir? "yüklendi" mesajı kaç kez basılır?</p>
+<pre>// counter.js
+let count = 0;
+console.log('counter.js yüklendi');
+module.exports = { inc: () =&gt; ++count, get: () =&gt; count };
+
+// main.js
+const a = require('./counter');
+const b = require('./counter');
+a.inc(); a.inc(); b.inc();
+console.log(a === b, a.get(), b.get());</pre>
+<p><span class="lbl">Çözüm:</span> İlk <code>require</code> dosyayı çalıştırır (mesaj 1 kez), sonucu önbelleğe koyar. İkinci <code>require</code> aynı nesneyi döndürür → <code>a === b</code>. Üç <code>inc</code> çağrısı aynı <code>count</code>'u artırır: 0→1→2→3.</p>
+<div class="result"><b>Sonuç:</b><br><code>counter.js yüklendi</code><br><code>true 3 3</code></div>
+<div class="pitfall"><b>İpucu:</b> Bu davranış, veritabanı bağlantısı gibi "uygulama boyunca tek örnek" (singleton) nesneleri paylaşmanın en basit yoludur. ESM'de de modüller bir kez çalıştırılır.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 3 (orta) — Değer kopyası vs live binding</h3>
+<p><span class="lbl">Soru:</span> Aynı sayaç mantığı iki sistemde farklı sonuç verir mi?</p>
+<pre>// c-counter.js (CommonJS)
+let count = 0;
+function inc() { count++; }
+module.exports = { count, inc };
+
+// main.js
+const { count, inc } = require('./c-counter');
+inc(); inc();
+console.log('CJS count =', count);
+console.log('CJS obj.count =', require('./c-counter').count);
+
+// e-counter.mjs (ESM)
+export let count = 0;
+export function inc() { count++; }
+
+// main.mjs
+import { count, inc } from './e-counter.mjs';
+inc(); inc();
+console.log('ESM count =', count);</pre>
+<p><span class="lbl">Çözüm:</span></p>
+<ol>
+<li>CJS: <code>module.exports = { count, inc }</code> satırı çalıştığı anda <code>count</code>'un değeri (0) nesneye <b>kopyalanır</b>. <code>inc</code> modül içindeki yerel değişkeni 2 yapar, ama nesnedeki <code>count</code> özelliği 0 kalır.</li>
+<li>ESM: <code>count</code> ismi kaynak değişkene canlı bağlıdır; iki artıştan sonra 2 görünür.</li>
+</ol>
+<div class="result"><b>Sonuç:</b><br><code>CJS count = 0</code><br><code>CJS obj.count = 0</code><br><code>ESM count = 2</code></div>
+<div class="pitfall"><b>Sık hata:</b> CJS'de güncel değeri okumak için getter fonksiyon (<code>get: () =&gt; count</code>) kullanmak gerekir. ESM'de ise <code>count = 5</code> gibi atama yapmaya çalışmak <code>TypeError: Assignment to constant variable</code> verir.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 4 (zor) — Döngüsel bağımlılık</h3>
+<p><span class="lbl">Soru:</span> <code>a.js</code> <code>b.js</code>'i, <code>b.js</code> de <code>a.js</code>'i istiyor. Çıktı nedir?</p>
+<pre>// a.js
+exports.done = false;
+const b = require('./b');
+console.log('a içinde, b.done =', b.done);
+exports.done = true;
+
+// b.js
+exports.done = false;
+const a = require('./a');
+console.log('b içinde, a.done =', a.done);
+exports.done = true;
+
+// main.js
+const a = require('./a');
+console.log('main: a.done =', a.done);</pre>
+<p><span class="lbl">Çözüm:</span></p>
+<ol>
+<li><code>main</code> → <code>a.js</code> çalışmaya başlar, <code>a.done = false</code>, sonra <code>require('./b')</code>.</li>
+<li><code>b.js</code> çalışır, <code>require('./a')</code> der. <code>a</code> zaten önbellekte ama <b>yarım</b>: elimizde <code>{ done: false }</code> var. Node sonsuz döngüye girmez, bu yarım nesneyi döndürür → "b içinde, a.done = false".</li>
+<li><code>b.js</code> biter (<code>b.done = true</code>), kontrol <code>a.js</code>'e döner → "a içinde, b.done = true".</li>
+<li><code>a.done = true</code>, main'e döner.</li>
+</ol>
+<div class="result"><b>Sonuç:</b><br><code>b içinde, a.done = false</code><br><code>a içinde, b.done = true</code><br><code>main: a.done = true</code></div>
+<div class="pitfall"><b>İpucu:</b> Döngüsel bağımlılık çoğu zaman tasarım kokusudur; ortak kodu üçüncü bir modüle taşıyarak döngüyü kır.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 5 (orta) — Dinamik import ile dil dosyası seçmek</h3>
+<p><span class="lbl">Soru:</span> Komut satırından gelen dile göre yalnızca gereken dosyayı yükleyen bir ESM programı yazın.</p>
+<pre>// msg-tr.mjs
+export default { hello: 'Merhaba' };
+// msg-en.mjs
+export default { hello: 'Hello' };
+
+// app.mjs
+const lang = process.argv[2] ?? 'tr';
+const { default: messages } = await import(`./msg-${lang}.mjs`);
+console.log(messages.hello);</pre>
+<p><span class="lbl">Çözüm:</span> Statik <code>import</code> içinde değişken kullanılamaz; <code>import()</code> ise çalışma anında bir yol alır ve modül nesnesini (namespace) çözen bir Promise döndürür. Default export'a <code>.default</code> ile erişilir. Top-level <code>await</code> sayesinde <code>async</code> sarmalayıcıya gerek yoktur.</p>
+<div class="result"><b>Sonuç:</b> <code>node app.mjs</code> → <code>Merhaba</code>; <code>node app.mjs en</code> → <code>Hello</code></div>
+<div class="pitfall"><b>Güvenlik ipucu:</b> Kullanıcı girdisini doğrudan yola koyma (<code>../../gizli</code> gibi). Gerçek uygulamada izinli dillerin listesini kontrol et: <code>if (!['tr','en'].includes(lang)) …</code></div>
+</div>
+
+<div class="example">
+<h3>Örnek 6 (orta) — ESM içinde CJS ve <code>__dirname</code></h3>
+<p><span class="lbl">Soru:</span> Bir ESM dosyasında (1) CJS modülünü içe aktarın, (2) <code>__dirname</code> karşılığını bulun.</p>
+<pre>// math-good.js (CJS) : exports.add = ...; module.exports.sub = ...;
+// app.mjs
+import m from './math-good.js';          // module.exports → default
+import { add } from './math-good.js';    // statik analizle bulunan named export
+console.log(m.add(1, 2), add(4, 5));
+
+console.log(typeof __dirname);           // ESM'de tanımsız
+console.log(import.meta.dirname);        // Node 20.11+
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const dir = path.dirname(fileURLToPath(import.meta.url));  // eski sürümler için</pre>
+<div class="result"><b>Sonuç:</b> <code>3 9</code>, <code>undefined</code>, ardından dosyanın bulunduğu klasörün mutlak yolu (iki yöntem de aynı yolu verir).</div>
+<div class="pitfall"><b>Sık hata:</b> <code>"type": "module"</code> yapılan bir projede eski kodda kalan <code>__dirname</code>, <code>ReferenceError: __dirname is not defined in ES module scope</code> hatası verir.</div>
+</div>
+
+<h2>📝 Alıştırmalar</h2>
+<ol>
+<li><p><code>package.json</code>'da <code>"type": "module"</code> var. <code>config.cjs</code>, <code>server.js</code> ve <code>tool.mjs</code> dosyaları hangi sistemle yorumlanır?</p>
+<details><summary>Cevabı göster</summary><p><code>config.cjs</code> → CommonJS (uzantı her zaman kazanır); <code>server.js</code> → ESM (<code>type: module</code>); <code>tool.mjs</code> → ESM.</p></details></li>
+<li><p>Şu CJS kodunu ESM'e çevirin:</p>
+<pre>const path = require('path');
+const { readFile } = require('fs/promises');
+module.exports = async function load(name) {
+  return readFile(path.join(__dirname, name), 'utf8');
+};</pre>
+<details><summary>Cevabı göster</summary>
+<pre>import path from 'node:path';
+import { readFile } from 'node:fs/promises';
+export default async function load(name) {
+  return readFile(path.join(import.meta.dirname, name), 'utf8');
+}</pre></details></li>
+<li><p><code>if (process.env.NODE_ENV === 'dev') import morgan from 'morgan';</code> neden <code>SyntaxError</code> verir? Düzeltin.</p>
+<details><summary>Cevabı göster</summary><p>Statik <code>import</code> yalnızca modülün en üst seviyesinde olabilir. Çözüm: <code>if (process.env.NODE_ENV === 'dev') { const { default: morgan } = await import('morgan'); app.use(morgan('dev')); }</code></p></details></li>
+<li><p>Bir CJS modülünde <code>module.exports = { version: 1 }</code> yazılıyor ve üç farklı dosya bu modülü <code>require</code> edip <code>version</code>'ı 2 yapıyor. Dosya kaç kez çalıştırılır, son değer nedir?</p>
+<details><summary>Cevabı göster</summary><p>Dosya 1 kez çalıştırılır; üç dosya da önbellekteki aynı nesneyi paylaştığı için hepsi <code>version = 2</code> görür.</p></details></li>
+</ol>
+
+<div class="summary-box"><b>📌 Özet</b>
+<ul>
+<li>CJS: <code>require</code> + <code>module.exports</code>; senkron, çalışma anında, değer kopyası.</li>
+<li>ESM: <code>import</code> + <code>export</code>; statik, live binding, top-level await, uzantı zorunlu.</li>
+<li>Türü belirleyen: <code>.mjs</code>/<code>.cjs</code> uzantısı, yoksa <code>package.json</code>'daki <code>"type"</code>.</li>
+<li><code>exports = …</code> yazma; <code>module.exports = …</code> veya <code>exports.x = …</code> kullan.</li>
+<li>Modüller önbelleğe alınır, bir kez çalışır. Döngüsel bağımlılıkta yarım nesne gelir.</li>
+<li>ESM'de <code>__dirname</code> yok → <code>import.meta.dirname</code>; CJS'den ESM için <code>import()</code> (veya yeni Node'larda <code>require(esm)</code>).</li>
+</ul></div>
+
+<div class="lesson-nav"><a href="/blog/nodejs/data2/index.html">← 2. NPM ve package.json</a><a href="/blog/nodejs/index.html">📚 Ders ana sayfası</a><a href="/blog/nodejs/data4/index.html">4. Asenkron Programlama →</a></div>
+
+</div></article></div></div>
+<footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+</body></html>

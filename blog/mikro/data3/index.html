@@ -1,0 +1,579 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+
+  <!-- Head -->
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>8086 İç Mimarisi — Mikroişlemciler | Evrim Ersin Kangal</title>
+
+    <meta name="keywords" content="8086, BIU, EU, prefetch queue, komut kuyruğu, register, FLAGS, bayrak, minimum mod, maksimum mod" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/css/mdb.min.css" integrity="sha256-jpjYvU3G3N6nrrBwXJoVEYI/0zw8htfFnhT9ljN3JJw=" crossorigin="anonymous" />
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css" integrity="sha256-mUZM63G8m73Mcidfrv5E+Y61y7a12O5mW4ezU3bxqW4=" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/academicons@1.9.1/css/academicons.min.css" integrity="sha256-i1+4qU2G2860dGGIOJscdC30s9beBXjFfzjWLjBRsBg=" crossorigin="anonymous">
+    <link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Roboto+Slab:100,300,400,500,700|Material+Icons">
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jwarby/jekyll-pygments-themes@master/github.css" media="none" id="highlight_theme_light" />
+
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔌</text></svg>">
+
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="canonical" href="https://kangal.github.io/blog/mikro/data3/">
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jwarby/jekyll-pygments-themes@master/native.css" media="none" id="highlight_theme_dark" />
+
+    <script src="/assets/js/theme.js"></script>
+    <script src="/assets/js/dark_mode.js"></script>
+    <style>
+      .post-content { line-height: 1.65; }
+      .post-content h3 { margin-top: 2.2rem; margin-bottom: 0.6rem; color: #0D47A1; border-bottom: 2px solid #E3F2FD; padding-bottom: 6px; }
+      .post-content h4 { margin-top: 1.4rem; margin-bottom: 0.4rem; color: #1565C0; }
+      .post-content p { margin: 0.6rem 0; }
+      .post-content ul, .post-content ol { margin: 0.5rem 0 1rem; padding-left: 1.4rem; }
+      .post-content li { margin: 0.25rem 0; }
+
+      table { width:100%; border-collapse:collapse; margin:14px 0 20px; font-size:0.95rem; }
+      th, td { border:1px solid #E0E6EE; padding:10px 12px; text-align:left; vertical-align:top; }
+      th { background-color:#E3F2FD; color:#0D47A1; font-weight:700; }
+      tr:nth-child(even) td { background-color:#FAFBFD; }
+
+      code { background-color:#ECEFF1; color:#37474F; padding:2px 6px; border-radius:4px; font-family:"Courier New", monospace; font-size:0.92em; }
+
+      pre { background-color:#F5F7FA; color:#1A237E; overflow-x:auto; font-size:13.5px; line-height:1.55; font-family:"Courier New", monospace; text-align:left; white-space:pre; padding:14px 16px; border-radius:8px; border-left:4px solid #0D47A1; display:block; margin:12px 0; max-width:100%; }
+      pre code { background:transparent; color:inherit; padding:0; }
+
+      .viz-card { background:#fff; border:1px solid #E0E6EE; border-radius:12px; padding:18px; margin:22px auto; max-width:860px; box-shadow:0 4px 14px rgba(13,71,161,0.08); }
+      .viz-title { font-size:0.98rem; font-weight:700; color:#0D47A1; margin:0 0 6px; text-align:center; }
+      .viz-caption { font-size:0.85rem; color:#546E7A; text-align:center; margin-top:10px; font-style:italic; line-height:1.5; }
+      .viz-svg { display:block; width:100%; height:auto; max-width:100%; }
+
+      .ozet-kutu { background:linear-gradient(135deg,#E3F2FD,#ECEFF1); border-left:5px solid #0D47A1; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .ozet-kutu b { color:#0D47A1; }
+
+      details.uzun-kod { background:#FAFBFD; border:1px dashed #90A4AE; border-radius:6px; padding:8px 12px; margin:8px 0; }
+      details.uzun-kod > summary { cursor:pointer; color:#546E7A; font-style:italic; font-size:0.9rem; }
+
+      .compare-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px; margin:14px 0; }
+      .compare-cell { padding:14px 16px; border-radius:10px; font-size:0.92rem; }
+      .compare-cell b { font-size:1.02rem; display:block; margin-bottom:4px; }
+      .compare-cell small { display:block; margin-top:4px; color:#37474F; }
+
+      .quiz-box { background: linear-gradient(135deg,#FFFDE7,#F3E5F5); border:2px solid #6A1B9A; border-radius:12px; padding:18px 20px; margin:20px auto; max-width:880px; }
+      .quiz-box h3.quiz-title { color:#4A148C; margin:0 0 8px; font-size:1.05rem; border:none; padding:0; }
+      .quiz-box .quiz-intro { color:#546E7A; font-size:0.9rem; font-style:italic; margin-bottom:14px; }
+      .quiz-q { background:#fff; border:1px solid #CE93D8; border-radius:8px; padding:12px 14px; margin:10px 0; }
+      .quiz-q .q-text { font-weight:600; color:#4A148C; margin-bottom:8px; font-size:0.96rem; }
+      .quiz-q .q-opts { display:flex; flex-direction:column; gap:6px; }
+      .quiz-q .q-opt { text-align:left; background:#F3E5F5; border:1px solid #CE93D8; border-radius:6px; padding:8px 12px; cursor:pointer; font-size:0.92rem; color:#37474F; transition:all 0.15s; }
+      .quiz-q .q-opt:hover:not(:disabled) { background:#E1BEE7; border-color:#6A1B9A; }
+      .quiz-q .q-opt.correct { background:#C8E6C9; border-color:#2E7D32; color:#1B5E20; font-weight:600; }
+      .quiz-q .q-opt.wrong { background:#FFCDD2; border-color:#C62828; color:#B71C1C; }
+      .quiz-q .q-opt:disabled { cursor:default; }
+      .quiz-q .q-feedback { margin-top:8px; font-size:0.88rem; padding:8px 10px; border-radius:6px; display:none; }
+      .quiz-q .q-feedback.show { display:block; }
+      .quiz-q .q-feedback.ok { background:#E8F5E9; color:#1B5E20; border-left:3px solid #2E7D32; }
+      .quiz-q .q-feedback.no { background:#FFEBEE; color:#B71C1C; border-left:3px solid #C62828; }
+      .quiz-result { margin-top:14px; padding:12px 16px; background:#fff; border:2px dashed #6A1B9A; border-radius:8px; text-align:center; display:none; }
+      .quiz-result.show { display:block; }
+      .quiz-result .r-score { font-size:1.4rem; font-weight:800; color:#4A148C; }
+      .quiz-result .r-badge { display:inline-block; padding:4px 12px; border-radius:20px; font-size:0.85rem; font-weight:700; margin:6px 4px; }
+      .quiz-result .r-reset { margin-top:10px; background:#6A1B9A; color:#fff; border:none; padding:8px 16px; border-radius:6px; cursor:pointer; font-size:0.9rem; }
+      .quiz-result .r-reset:hover { background:#4A148C; }
+
+      .under-hood { background:linear-gradient(135deg,#263238,#37474F); color:#ECEFF1; border-radius:12px; padding:18px 22px; margin:22px auto; max-width:880px; border-left:6px solid #FFC107; }
+      .under-hood h4 { color:#FFC107; margin:0 0 10px; font-size:1.05rem; border:none; padding:0; }
+      .under-hood p, .under-hood li { color:#ECEFF1; font-size:0.93rem; line-height:1.65; }
+      .under-hood code { background:rgba(255,255,255,0.1); color:#FFE082; padding:1px 6px; border-radius:3px; }
+      .under-hood .uh-tag { display:inline-block; background:#FFC107; color:#263238; padding:2px 8px; border-radius:10px; font-size:0.75rem; font-weight:800; letter-spacing:0.5px; margin-bottom:6px; }
+
+      .anti-pattern { background:#FFEBEE; border-left:5px solid #C62828; padding:14px 18px; margin:16px 0; border-radius:6px; }
+      .anti-pattern h4 { color:#B71C1C; margin:0 0 8px; font-size:0.98rem; border:none; padding:0; }
+      .anti-pattern p { font-size:0.92rem; color:#37474F; margin:4px 0; }
+      .anti-pattern .bad { background:#fff; padding:8px 10px; border-left:3px solid #C62828; border-radius:4px; font-family:"Courier New",monospace; font-size:0.85rem; color:#B71C1C; margin:6px 0; white-space:pre; overflow-x:auto; }
+      .anti-pattern .good { background:#fff; padding:8px 10px; border-left:3px solid #2E7D32; border-radius:4px; font-family:"Courier New",monospace; font-size:0.85rem; color:#1B5E20; margin:6px 0; white-space:pre; overflow-x:auto; }
+      .sezgi-kutu { background:#F1F8E9; border-left:5px solid #558B2F; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .sezgi-kutu b:first-child { color:#33691E; }
+      .cozum-ornek { background:#fff; border:1px solid #C5CAE9; border-left:5px solid #2E7D32; border-radius:8px; padding:12px 16px; margin:16px 0; }
+      .cozum-ornek .co-baslik { font-weight:700; color:#1B5E20; margin-bottom:6px; font-size:1.0rem; }
+      .cozum-ornek .co-sonuc { background:#E8F5E9; padding:6px 10px; border-radius:4px; }
+      .cozum-ornek .co-ipucu { background:#FFF8E1; padding:6px 10px; border-radius:4px; font-size:0.92rem; }
+      .ders-nav { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin:28px 0 10px; padding-top:12px; border-top:2px solid #E3F2FD; font-size:0.95rem; }
+
+      /* Mikroişlemciler dersine özgü */
+      .hedef-kutu { background:#E8EAF6; border-left:5px solid #3949AB; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .hedef-kutu b:first-child { color:#283593; }
+      .lab-kutu { background:#FFF3E0; border-left:5px solid #EF6C00; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .lab-kutu b:first-child { color:#E65100; }
+      .tbl-wrap { overflow-x:auto; max-width:100%; }
+      table.iz { font-family:"Courier New", monospace; font-size:0.84rem; width:auto; min-width:60%; }
+      table.iz th, table.iz td { padding:4px 8px; text-align:center; white-space:nowrap; }
+      table.iz td:first-child, table.iz th:first-child { text-align:left; }
+      table.iz td b { color:#C62828; }
+    </style>
+  </head>
+
+  <body class="fixed-top-nav ">
+    <header>
+      <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top">
+        <div class="container">
+          <a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a>
+          <button class="navbar-toggler collapsed ml-auto" type="button" data-toggle="collapse" data-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="sr-only">Toggle navigation</span>
+            <span class="icon-bar top-bar"></span>
+            <span class="icon-bar middle-bar"></span>
+            <span class="icon-bar bottom-bar"></span>
+          </button>
+          <div class="collapse navbar-collapse text-right" id="navbarNav">
+            <ul class="navbar-nav ml-auto flex-nowrap">
+              <li class="nav-item "><a class="nav-link" href="/">about</a></li>
+              <li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li>
+              <li class="nav-item "><a class="nav-link" href="/projects/">projects</a></li>
+              <div class="toggle-container">
+                <a id="light-toggle"><i class="fas fa-moon"></i><i class="fas fa-sun"></i></a>
+              </div>
+            </ul>
+          </div>
+        </div>
+      </nav>
+    </header>
+    <div class="container mt-5">
+      <div class="post">
+      <header class="post-header">
+        <h2 class="post-title">Hafta 3 — 8086 İç Mimarisi</h2>
+      </header>
+        <article class="post-content" style="text-align:justify">
+          <div class="container">
+<div class="hedef-kutu">
+<b>🎯 Bu haftanın hedefleri</b>
+<ul>
+  <li>8086'nın iki işlevsel birimini — BIU (Bus Interface Unit) ve EU (Execution Unit) — ve aralarındaki iş bölümünü açıklayabilmek.</li>
+  <li>Komut kuyruğunun (prefetch queue) neden hız kazandırdığını ve atlamalarda neden boşaltıldığını anlamak.</li>
+  <li>14 register'ı (genel amaçlı, segment, işaretçi, indeks, IP, FLAGS) görevleriyle birlikte sayabilmek; AX/AH/AL ilişkisini kullanabilmek.</li>
+  <li>FLAGS register'ındaki 9 bayrağın bit konumlarını bilmek ve bir FLAGS değerini çözebilmek.</li>
+  <li>8086'nın pin yapısını, adres/veri çoğullamasını (multiplexing) ve minimum/maksimum modu kısaca açıklayabilmek.</li>
+</ul>
+</div>
+
+<h3>💡 Sezgi: Bir işlemcinin içinde iki ekip</h3>
+<div class="sezgi-kutu">
+<b>Bir montaj hattı düşünün.</b> Bir işçi (EU) parçaları birleştirir; diğeri (BIU) depodan sıradaki parçaları getirip işçinin yanındaki rafa (kuyruk) dizer. İşçi bir parçayla uğraşırken depocu boş durmaz; böylece işçi hiç "depoya yürümek" zorunda kalmaz. Ama ustabaşı "planı değiştirdik, başka bir modele geç" derse (<b>atlama</b> — jump), raftaki parçalar işe yaramaz, raf boşaltılır ve depocu yeni modelin parçalarını getirmeye başlar.
+</div>
+<p>8086, bu iş bölümüyle getirme ve yürütmeyi kısmen <b>örtüştüren</b> (overlap) ilk Intel işlemcisidir. Bugünkü işlemcilerin onlarca aşamalı boru hatlarının (pipeline) atası bu basit fikirdir.</p>
+
+<h3>1. BIU ve EU</h3>
+<div class="viz-card">
+  <div class="viz-title">🔌 Şekil 1 — 8086 iç blok şeması</div>
+  <svg class="viz-svg" viewBox="0 0 640 300" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif">
+    <defs><marker id="a3" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#37474F"/></marker></defs>
+    <!-- EU -->
+    <rect x="10" y="10" width="300" height="280" rx="10" fill="#E8F5E9" stroke="#2E7D32" stroke-width="2"/>
+    <text x="160" y="32" text-anchor="middle" font-size="14" font-weight="700" fill="#1B5E20">EU — Yürütme Birimi</text>
+    <g font-family="monospace" font-size="12">
+      <rect x="25" y="45" width="60" height="22" fill="#fff" stroke="#2E7D32"/><text x="55" y="61" text-anchor="middle">AH</text>
+      <rect x="85" y="45" width="60" height="22" fill="#fff" stroke="#2E7D32"/><text x="115" y="61" text-anchor="middle">AL</text>
+      <rect x="25" y="67" width="60" height="22" fill="#fff" stroke="#2E7D32"/><text x="55" y="83" text-anchor="middle">BH</text>
+      <rect x="85" y="67" width="60" height="22" fill="#fff" stroke="#2E7D32"/><text x="115" y="83" text-anchor="middle">BL</text>
+      <rect x="25" y="89" width="60" height="22" fill="#fff" stroke="#2E7D32"/><text x="55" y="105" text-anchor="middle">CH</text>
+      <rect x="85" y="89" width="60" height="22" fill="#fff" stroke="#2E7D32"/><text x="115" y="105" text-anchor="middle">CL</text>
+      <rect x="25" y="111" width="60" height="22" fill="#fff" stroke="#2E7D32"/><text x="55" y="127" text-anchor="middle">DH</text>
+      <rect x="85" y="111" width="60" height="22" fill="#fff" stroke="#2E7D32"/><text x="115" y="127" text-anchor="middle">DL</text>
+      <rect x="175" y="45" width="120" height="22" fill="#fff" stroke="#2E7D32"/><text x="235" y="61" text-anchor="middle">SP</text>
+      <rect x="175" y="67" width="120" height="22" fill="#fff" stroke="#2E7D32"/><text x="235" y="83" text-anchor="middle">BP</text>
+      <rect x="175" y="89" width="120" height="22" fill="#fff" stroke="#2E7D32"/><text x="235" y="105" text-anchor="middle">SI</text>
+      <rect x="175" y="111" width="120" height="22" fill="#fff" stroke="#2E7D32"/><text x="235" y="127" text-anchor="middle">DI</text>
+    </g>
+    <path d="M60,170 L140,170 L160,195 L180,170 L260,170 L220,240 L100,240 z" fill="#C8E6C9" stroke="#2E7D32" stroke-width="2"/>
+    <text x="160" y="222" text-anchor="middle" font-size="14" font-weight="700" fill="#1B5E20">ALU (16 bit)</text>
+    <rect x="25" y="252" width="120" height="26" fill="#fff" stroke="#2E7D32"/><text x="85" y="270" text-anchor="middle" font-size="12" font-family="monospace">FLAGS</text>
+    <rect x="165" y="252" width="130" height="26" fill="#fff" stroke="#2E7D32"/><text x="230" y="270" text-anchor="middle" font-size="11">EU kontrol birimi</text>
+    <!-- BIU -->
+    <rect x="330" y="10" width="300" height="280" rx="10" fill="#E3F2FD" stroke="#1565C0" stroke-width="2"/>
+    <text x="480" y="32" text-anchor="middle" font-size="14" font-weight="700" fill="#0D47A1">BIU — Yol Arayüz Birimi</text>
+    <g font-family="monospace" font-size="12">
+      <rect x="345" y="45" width="90" height="22" fill="#fff" stroke="#1565C0"/><text x="390" y="61" text-anchor="middle">CS</text>
+      <rect x="345" y="67" width="90" height="22" fill="#fff" stroke="#1565C0"/><text x="390" y="83" text-anchor="middle">DS</text>
+      <rect x="345" y="89" width="90" height="22" fill="#fff" stroke="#1565C0"/><text x="390" y="105" text-anchor="middle">SS</text>
+      <rect x="345" y="111" width="90" height="22" fill="#fff" stroke="#1565C0"/><text x="390" y="127" text-anchor="middle">ES</text>
+      <rect x="345" y="133" width="90" height="22" fill="#fff" stroke="#1565C0"/><text x="390" y="149" text-anchor="middle">IP</text>
+    </g>
+    <circle cx="530" cy="95" r="30" fill="#BBDEFB" stroke="#1565C0" stroke-width="2"/>
+    <text x="530" y="101" text-anchor="middle" font-size="20" font-weight="700" fill="#0D47A1">Σ</text>
+    <text x="530" y="140" text-anchor="middle" font-size="10" fill="#0D47A1">adres toplayıcı</text>
+    <text x="530" y="152" text-anchor="middle" font-size="10" fill="#0D47A1">segment×16 + offset</text>
+    <line x1="435" y1="95" x2="498" y2="95" stroke="#37474F" stroke-width="2" marker-end="url(#a3)"/>
+    <g font-family="monospace" font-size="11" text-anchor="middle">
+      <rect x="345" y="190" width="45" height="26" fill="#FFF8E1" stroke="#F9A825"/><text x="367" y="207">1</text>
+      <rect x="390" y="190" width="45" height="26" fill="#FFF8E1" stroke="#F9A825"/><text x="412" y="207">2</text>
+      <rect x="435" y="190" width="45" height="26" fill="#FFF8E1" stroke="#F9A825"/><text x="457" y="207">3</text>
+      <rect x="480" y="190" width="45" height="26" fill="#FFF8E1" stroke="#F9A825"/><text x="502" y="207">4</text>
+      <rect x="525" y="190" width="45" height="26" fill="#FFF8E1" stroke="#F9A825"/><text x="547" y="207">5</text>
+      <rect x="570" y="190" width="45" height="26" fill="#FFF8E1" stroke="#F9A825"/><text x="592" y="207">6</text>
+    </g>
+    <text x="480" y="232" text-anchor="middle" font-size="11" fill="#E65100">6 byte komut kuyruğu (8088'de 4)</text>
+    <rect x="345" y="252" width="270" height="26" fill="#fff" stroke="#1565C0"/><text x="480" y="270" text-anchor="middle" font-size="11">Yol kontrol mantığı → dış yollar (A19–A0, D15–D0)</text>
+    <line x1="530" y1="125" x2="530" y2="250" stroke="#37474F" stroke-width="1.5" marker-end="url(#a3)"/>
+    <line x1="345" y1="203" x2="262" y2="203" stroke="#37474F" stroke-width="2" marker-end="url(#a3)"/>
+    <text x="300" y="185" text-anchor="middle" font-size="10" fill="#37474F">komut byte'ları</text>
+  </svg>
+  <div class="viz-caption">EU hesaplar; BIU adres üretir, belleğe/G/Ç'ye erişir ve sıradaki komut byte'larını kuyruğa doldurur.</div>
+</div>
+<table>
+<tr><th>Birim</th><th>Görevleri</th><th>İçerdiği yapılar</th></tr>
+<tr><td><b>BIU</b></td><td>Komut getirme, kuyruğu doldurma, işlenen okuma/yazma, fiziksel adres hesaplama</td><td>CS, DS, SS, ES, IP, Σ adres toplayıcı, 6 byte kuyruk, yol kontrolü</td></tr>
+<tr><td><b>EU</b></td><td>Komutu kuyruktan alıp çözme ve yürütme, bayrakları güncelleme</td><td>AX, BX, CX, DX, SP, BP, SI, DI, ALU, FLAGS, kontrol birimi</td></tr>
+</table>
+<h4>Komut kuyruğu (prefetch queue)</h4>
+<p>EU yol kullanmayan bir iş yaptığı (ör. <code>MUL</code>) her an, BIU kuyrukta en az 2 boş byte varsa (8088'de 1) sonraki komut byte'larını getirir. Kuyruk EU'nun komut beklemesini azaltır. <b>Ancak</b> <code>JMP</code>, <code>CALL</code>, <code>RET</code>, <code>INT</code> veya alınan bir koşullu atlama programın akışını değiştirdiğinde kuyruktaki byte'lar geçersizdir; kuyruk <b>boşaltılır</b> (flush) ve yeni adresten doldurulur. Sık atlayan kod bu yüzden yavaştır.</p>
+<h4>🌍 Sahada: Kuyruğun bugünkü torunları</h4>
+<p>8086'nın 6 byte'lık kuyruğu, bugünkü işlemcilerdeki <b>boru hattının</b> (pipeline) en basit hâlidir. Modern bir çekirdek bir komutu getirirken bir öncekini çözer, ondan öncekini yürütür; aynı anda onlarca komut farklı aşamalarda bulunur. Kuyruktaki "atlamada boşaltma" sorunu da büyüyerek sürmüştür: derin bir boru hattında yanlış yöne gidilirse çok sayıda yarım kalmış iş çöpe gider. Bu yüzden modern işlemciler <b>dallanma tahmini</b> (branch prediction) yapar: bir koşullu atlamanın alınıp alınmayacağını geçmiş davranışa bakarak tahmin eder ve tahmin edilen yoldan komut getirmeye devam eder. Tahmin doğruysa kayıp olmaz, yanlışsa boru hattı 8086'daki gibi boşaltılır. Performans kritik kodda (ör. oyun motorları, veri tabanları) programcıların "tahmin edilemeyen dallanmalardan" kaçınmaya çalışmasının nedeni budur.</p>
+
+<h3>2. Register'lar</h3>
+<div class="tbl-wrap">
+<table>
+<tr><th>Grup</th><th>Register</th><th>Adı / tipik görevi</th><th>Örtük (implicit) kullanımı</th></tr>
+<tr><td rowspan="4">Genel amaçlı (8 bitlik yarılarıyla)</td><td>AX = AH:AL</td><td>Akümülatör</td><td>MUL/DIV, IN/OUT, string LODS/STOS, INT 21h işlev no (AH)</td></tr>
+<tr><td>BX = BH:BL</td><td>Taban (base)</td><td>Bellek adreslemede taban, XLAT</td></tr>
+<tr><td>CX = CH:CL</td><td>Sayaç (count)</td><td>LOOP, REP, kaydırma sayısı (CL)</td></tr>
+<tr><td>DX = DH:DL</td><td>Veri (data)</td><td>MUL/DIV'in üst yarısı, IN/OUT port adresi</td></tr>
+<tr><td rowspan="2">İşaretçi</td><td>SP</td><td>Yığın işaretçisi (stack pointer)</td><td>PUSH/POP/CALL/RET (SS ile)</td></tr>
+<tr><td>BP</td><td>Taban işaretçisi (base pointer)</td><td>Yığındaki parametrelere erişim (SS ile)</td></tr>
+<tr><td rowspan="2">İndeks</td><td>SI</td><td>Kaynak indeksi (source index)</td><td>String komutlarında kaynak (DS:SI)</td></tr>
+<tr><td>DI</td><td>Hedef indeksi (destination index)</td><td>String komutlarında hedef (ES:DI)</td></tr>
+<tr><td rowspan="4">Segment</td><td>CS</td><td>Kod segmenti</td><td>Komutlar CS:IP'den getirilir</td></tr>
+<tr><td>DS</td><td>Veri segmenti</td><td>Varsayılan veri erişimi</td></tr>
+<tr><td>SS</td><td>Yığın segmenti</td><td>SP ve BP ile erişim</td></tr>
+<tr><td>ES</td><td>Ek (extra) segment</td><td>String hedefi</td></tr>
+<tr><td>Diğer</td><td>IP, FLAGS</td><td>Komut işaretçisi; durum + kontrol bayrakları</td><td>Programcı IP'ye doğrudan MOV yapamaz</td></tr>
+</table>
+</div>
+<p>AX, BX, CX ve DX'in her biri iki 8 bitlik register olarak da kullanılabilir: <code>MOV AH,56h</code> yalnızca AX'in üst byte'ını değiştirir. SP, BP, SI, DI ve segment register'ları bölünemez.</p>
+<h4>Neden böyle? Register'lar neden bu kadar değerli?</h4>
+<p>Register'ı çalışma masanızdaki kâğıtlar, belleği ise binanın bodrumundaki arşiv gibi düşünün. Masadaki bir sayıya bakmak anlıktır; arşivdeki bir dosya için ise birinin (BIU) koridordan inip dosyayı getirmesi, yani bir <b>yol çevrimi</b> gerekir. 8086'nın komut süreleri bunu açıkça gösterir: <code>MOV AX,BX</code> 2 saat sürerken <code>MOV BX,[1234h]</code> 8 + EA (etkin adres hesabı; doğrudan adreslemede 6) = 14 saat sürer; <code>ADD AX,BX</code> 3 saat, <code>ADD AX,[mem]</code> ise 9 + EA saattir. Yani sık kullanılan değişkenleri (döngü sayacı, toplam, işaretçi) register'da tutmak, programı birkaç kat hızlandırabilir. C derleyicilerinin en önemli işlerinden biri olan <b>register tahsisi</b> (register allocation) tam olarak budur.</p>
+<p>Peki neden daha çok register konmamış? Her register yonga üzerinde yer kaplar ve komut kodunda onu seçmek için bit gerekir: 8 genel register 3 bitle seçilir; 16 register olsaydı 4 bit gerekir ve komutlar uzardı. 8086 bu dengeyi 8 genel amaçlı register ve her birine örtük görevler vererek kurmuştur; x86-64 ise register sayısını 16'ya çıkarmıştır (13. hafta).</p>
+
+<h4>⚠️ Sık rastlanan kavram yanılgıları</h4>
+<ul>
+  <li><b>"BIU ve EU iki ayrı işlemcidir."</b> İkisi aynı yonga üzerinde, aynı komut akışı için çalışan iki iş birimidir; BIU yalnızca getirme ve yol erişimini, EU çözme ve yürütmeyi üstlenir.</li>
+  <li><b>"16 bitlik işlemci yalnızca 64 KB adresleyebilir."</b> Register'lar 16 bit olsa da 8086 segment:offset birleşimiyle 20 bitlik fiziksel adres üretir (4. hafta).</li>
+  <li><b>"Her komut bayrakları günceller."</b> <code>MOV</code>, <code>XCHG</code>, <code>PUSH/POP</code> (POPF hariç), <code>LOOP</code> ve atlama komutları bayrakları değiştirmez; bir bayrağı test etmeden önce onu en son hangi komutun etkilediğini kontrol edin.</li>
+  <li><b>"IP de diğer register'lar gibi yazılabilir."</b> IP'ye <code>MOV</code> ile değer atanamaz; yalnızca <code>JMP</code>, <code>CALL</code>, <code>RET</code>, <code>INT</code>/<code>IRET</code> ve koşullu atlamalar onu değiştirir.</li>
+</ul>
+
+<h3>3. FLAGS register'ı</h3>
+<div class="viz-card">
+  <div class="viz-title">🚩 Şekil 2 — 8086 FLAGS (16 bit)</div>
+  <svg class="viz-svg" viewBox="0 0 640 110" xmlns="http://www.w3.org/2000/svg" font-family="monospace">
+    <g font-size="10" text-anchor="middle" fill="#546E7A">
+      <text x="30" y="18">15</text><text x="68" y="18">14</text><text x="106" y="18">13</text><text x="144" y="18">12</text><text x="182" y="18">11</text><text x="220" y="18">10</text><text x="258" y="18">9</text><text x="296" y="18">8</text><text x="334" y="18">7</text><text x="372" y="18">6</text><text x="410" y="18">5</text><text x="448" y="18">4</text><text x="486" y="18">3</text><text x="524" y="18">2</text><text x="562" y="18">1</text><text x="600" y="18">0</text>
+    </g>
+    <g font-size="12" font-weight="700" text-anchor="middle">
+      <rect x="11" y="25" width="38" height="34" fill="#ECEFF1" stroke="#90A4AE"/><text x="30" y="47" fill="#90A4AE">–</text>
+      <rect x="49" y="25" width="38" height="34" fill="#ECEFF1" stroke="#90A4AE"/><text x="68" y="47" fill="#90A4AE">–</text>
+      <rect x="87" y="25" width="38" height="34" fill="#ECEFF1" stroke="#90A4AE"/><text x="106" y="47" fill="#90A4AE">–</text>
+      <rect x="125" y="25" width="38" height="34" fill="#ECEFF1" stroke="#90A4AE"/><text x="144" y="47" fill="#90A4AE">–</text>
+      <rect x="163" y="25" width="38" height="34" fill="#FFEBEE" stroke="#C62828"/><text x="182" y="47" fill="#C62828">OF</text>
+      <rect x="201" y="25" width="38" height="34" fill="#E3F2FD" stroke="#1565C0"/><text x="220" y="47" fill="#1565C0">DF</text>
+      <rect x="239" y="25" width="38" height="34" fill="#E3F2FD" stroke="#1565C0"/><text x="258" y="47" fill="#1565C0">IF</text>
+      <rect x="277" y="25" width="38" height="34" fill="#E3F2FD" stroke="#1565C0"/><text x="296" y="47" fill="#1565C0">TF</text>
+      <rect x="315" y="25" width="38" height="34" fill="#FFEBEE" stroke="#C62828"/><text x="334" y="47" fill="#C62828">SF</text>
+      <rect x="353" y="25" width="38" height="34" fill="#FFEBEE" stroke="#C62828"/><text x="372" y="47" fill="#C62828">ZF</text>
+      <rect x="391" y="25" width="38" height="34" fill="#ECEFF1" stroke="#90A4AE"/><text x="410" y="47" fill="#90A4AE">–</text>
+      <rect x="429" y="25" width="38" height="34" fill="#FFEBEE" stroke="#C62828"/><text x="448" y="47" fill="#C62828">AF</text>
+      <rect x="467" y="25" width="38" height="34" fill="#ECEFF1" stroke="#90A4AE"/><text x="486" y="47" fill="#90A4AE">–</text>
+      <rect x="505" y="25" width="38" height="34" fill="#FFEBEE" stroke="#C62828"/><text x="524" y="47" fill="#C62828">PF</text>
+      <rect x="543" y="25" width="38" height="34" fill="#ECEFF1" stroke="#90A4AE"/><text x="562" y="47" fill="#90A4AE">1</text>
+      <rect x="581" y="25" width="38" height="34" fill="#FFEBEE" stroke="#C62828"/><text x="600" y="47" fill="#C62828">CF</text>
+    </g>
+    <g font-family="sans-serif" font-size="11">
+      <rect x="140" y="80" width="14" height="14" fill="#FFEBEE" stroke="#C62828"/><text x="160" y="92">Durum bayrakları (ALU sonucu)</text>
+      <rect x="360" y="80" width="14" height="14" fill="#E3F2FD" stroke="#1565C0"/><text x="380" y="92">Kontrol bayrakları (programcı ayarlar)</text>
+    </g>
+  </svg>
+</div>
+<table>
+<tr><th>Bit</th><th>Bayrak</th><th>Anlamı</th></tr>
+<tr><td>0</td><td>CF — Carry</td><td>İşaretsiz elde/ödünç</td></tr>
+<tr><td>2</td><td>PF — Parity</td><td>Sonucun alt byte'ında çift sayıda 1</td></tr>
+<tr><td>4</td><td>AF — Auxiliary carry</td><td>Bit 3 → bit 4 eldesi (BCD)</td></tr>
+<tr><td>6</td><td>ZF — Zero</td><td>Sonuç sıfır</td></tr>
+<tr><td>7</td><td>SF — Sign</td><td>Sonucun MSB'si</td></tr>
+<tr><td>8</td><td>TF — Trap</td><td>1 ise her komuttan sonra INT 1 (adım adım hata ayıklama)</td></tr>
+<tr><td>9</td><td>IF — Interrupt enable</td><td>1 ise INTR donanım kesmeleri kabul edilir (STI/CLI)</td></tr>
+<tr><td>10</td><td>DF — Direction</td><td>String komutlarında 0: artan, 1: azalan adres (CLD/STD)</td></tr>
+<tr><td>11</td><td>OF — Overflow</td><td>İşaretli taşma</td></tr>
+</table>
+<p>Bit 1, 3, 5 ve 12–15 tanımsızdır. Gerçek 8086'da <code>PUSHF</code> ile okunduğunda bit 12–15 daima 1, bit 1 de 1 gelir; bazı emülatörler bit 12–15'i 0 gösterebilir.</p>
+
+<h3>4. Pin yapısı ve minimum/maksimum mod (kısaca)</h3>
+<p>8086 40 bacaklı (DIP-40) bir kılıftır. Bacak sayısını azaltmak için adres ve veri <b>çoğullanmıştır</b> (multiplexed):</p>
+<ul>
+  <li><b>AD0–AD15</b>: T1'de adresin alt 16 biti, T2–T4'te veri.</li>
+  <li><b>A16/S3–A19/S6</b>: T1'de adresin üst 4 biti, sonra durum bilgisi.</li>
+  <li><b>ALE</b> (Address Latch Enable): T1'de adresin dış tutuculara (8282/74LS373) kilitlenmesini sağlar.</li>
+  <li><b>BHE̅</b> (Bus High Enable): Veri yolunun üst yarısının (D8–D15) kullanılacağını bildirir.</li>
+  <li><b>RD̅, WR̅, M/IO̅</b>: Okuma, yazma, bellek/G/Ç ayrımı (minimum modda).</li>
+  <li><b>MN/MX̅</b>: 1 (Vcc) → <b>minimum mod</b>: tek işlemcili küçük sistem, kontrol sinyallerini 8086 kendisi üretir. 0 (GND) → <b>maksimum mod</b>: kontrol sinyallerini 8288 yol denetleyicisi üretir; 8087 matematik yardımcı işlemcisi gibi birimlerle çok işlemcili yapı mümkün olur (IBM PC bu moddadır).</li>
+</ul>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+<p>İzlerde başlangıçta bayraklar 0 kabul edilmiştir; değişen hücreler <b style="color:#C62828">kalın-kırmızı</b>dır.</p>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 1 (Kolay) — 16 bitlik register ve 8 bitlik yarıları</div>
+  <p><b>Soru:</b> Aşağıdaki komutlardan sonra AX ve BX ne olur? Son toplamanın bayraklarını açıklayın.</p>
+<pre>
+MOV AX,1234h
+MOV AH,56h
+MOV BL,AL
+MOV BH,AH
+ADD AL,BH
+</pre>
+<div class="tbl-wrap"><table class="iz"><tr><th>Komut</th><th>AX</th><th>BX</th><th>CF</th><th>ZF</th><th>SF</th><th>OF</th><th>PF</th><th>AF</th></tr>
+<tr><td><i>başlangıç</i></td><td>0000</td><td>0000</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>MOV AX,1234h</td><td><b>1234</b></td><td>0000</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>MOV AH,56h</td><td><b>5634</b></td><td>0000</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>MOV BL,AL</td><td>5634</td><td><b>0034</b></td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>MOV BH,AH</td><td>5634</td><td><b>5634</b></td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>ADD AL,BH</td><td><b>568A</b></td><td>5634</td><td>0</td><td>0</td><td><b>1</b></td><td><b>1</b></td><td>0</td><td>0</td></tr>
+</table></div>
+  <ol>
+    <li><code>MOV AH,56h</code> yalnızca üst byte'ı değiştirir: 1234h → 5634h.</li>
+    <li>BL ← AL (34h), BH ← AH (56h) → BX = 5634h.</li>
+    <li>AL = 34h + 56h = 8Ah. İşaretli: +52 + 86 = 138 &gt; 127 → <b>OF = 1</b>, sonuç negatif görünür → SF = 1. İşaretsiz 138 &lt; 256 → CF = 0. 4h + 6h = Ah &lt; 10h → AF = 0. 8Ah = 1000 1010b'de üç adet 1 → PF = 0.</li>
+    <li>AH bu toplamadan etkilenmez: 8 bitlik işlemde elde AH'ye geçmez, CF'ye gider.</li>
+  </ol>
+  <p class="co-sonuc"><b>Sonuç:</b> AX = 568Ah, BX = 5634h; CF=0, ZF=0, SF=1, OF=1, PF=0, AF=0.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> <code>MOV AL,…</code> veya <code>ADD AL,…</code> yapıldığında AH'nin sıfırlandığını sanmak. 8 bitlik işlemler diğer yarıya dokunmaz.</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 2 (Kolay) — Komut uzunlukları, IP ve fiziksel adres</div>
+  <p><b>Soru:</b> Örnek 1'deki program CS = 2000h, IP = 0150h'den başlıyor. Makine kodları ve uzunlukları aşağıdaki gibidir. Her komutun getirileceği fiziksel adresi ve son komuttan sonra IP'yi bulun.</p>
+  <table>
+  <tr><th>Komut</th><th>Makine kodu</th><th>Uzunluk</th><th>IP</th><th>Fiziksel adres = CS×16 + IP</th></tr>
+  <tr><td><code>MOV AX,1234h</code></td><td>B8 34 12</td><td>3</td><td>0150h</td><td>20150h</td></tr>
+  <tr><td><code>MOV AH,56h</code></td><td>B4 56</td><td>2</td><td>0153h</td><td>20153h</td></tr>
+  <tr><td><code>MOV BL,AL</code></td><td>88 C3</td><td>2</td><td>0155h</td><td>20155h</td></tr>
+  <tr><td><code>MOV BH,AH</code></td><td>88 E7</td><td>2</td><td>0157h</td><td>20157h</td></tr>
+  <tr><td><code>ADD AL,BH</code></td><td>00 F8</td><td>2</td><td>0159h</td><td>20159h</td></tr>
+  </table>
+  <p>Toplam 11 byte → son komuttan sonra IP = 0150h + 0Bh = <b>015Bh</b>. Makine kodundaki <code>34 12</code>'nin de little-endian olduğuna dikkat.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> Adresler 20150h, 20153h, 20155h, 20157h, 20159h; IP = 015Bh.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> IP'nin her komutta 1 arttığını sanmak. 8086 komutları 1–6 byte uzunluğundadır; IP komut uzunluğu kadar ilerler.</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 3 (Orta) — FLAGS değerini okumak ve çözmek</div>
+  <p><b>Soru:</b> <code>7Fh − 80h</code> işleminden sonra FLAGS'ı <code>PUSHF / POP DX</code> ile DX'e alın. DX'in değerini bitlerine ayırarak doğrulayın.</p>
+<pre>
+MOV AL,7Fh
+SUB AL,80h     ; 127 - (-128) işaretli; 127 - 128 işaretsiz
+PUSHF
+POP DX
+</pre>
+<div class="tbl-wrap"><table class="iz"><tr><th>Komut</th><th>AX</th><th>DX</th><th>CF</th><th>ZF</th><th>SF</th><th>OF</th><th>PF</th><th>AF</th></tr>
+<tr><td><i>başlangıç</i></td><td>0000</td><td>0000</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>MOV AL,7Fh</td><td><b>007F</b></td><td>0000</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>SUB AL,80h</td><td><b>00FF</b></td><td>0000</td><td><b>1</b></td><td>0</td><td><b>1</b></td><td><b>1</b></td><td><b>1</b></td><td>0</td></tr>
+<tr><td>PUSHF</td><td>00FF</td><td>0000</td><td>1</td><td>0</td><td>1</td><td>1</td><td>1</td><td>0</td></tr>
+<tr><td>POP DX</td><td>00FF</td><td><b>0887</b></td><td>1</td><td>0</td><td>1</td><td>1</td><td>1</td><td>0</td></tr>
+</table></div>
+  <ol>
+    <li>7Fh − 80h = FFh. İşaretsiz 127 &lt; 128 → ödünç → CF = 1. İşaretli 127 − (−128) = 255 &gt; 127 → OF = 1. MSB = 1 → SF = 1. FFh'de sekiz adet 1 → PF = 1. Alt nibble F − 0 ödünç istemez → AF = 0.</li>
+    <li>Bitler: OF(11)=1, SF(7)=1, PF(2)=1, bit 1 = 1, CF(0)=1 → 0000 1000 1000 0111b = <b>0887h</b>.</li>
+  </ol>
+  <p class="co-sonuc"><b>Sonuç:</b> DX = 0887h (emülatörde); gerçek bir 8086'da üst 4 bit 1 okunacağı için <b>F887h</b>.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Bit 1'in daima 1 olduğunu unutup 0885h yazmak. FLAGS çözülürken önce sabit bitleri ayırın.</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 4 (Orta) — CX'in örtük sayaç rolü</div>
+  <p><b>Soru:</b> Aşağıdaki döngü kaç kez döner, sonunda AX ne olur? <code>LOOP</code> komutu CX'i 1 azaltır, CX ≠ 0 ise etikete atlar ve bayrakları etkilemez.</p>
+<pre>
+    MOV AX,0
+    MOV CX,3
+L:  ADD AX,CX
+    LOOP L
+</pre>
+<div class="tbl-wrap"><table class="iz"><tr><th>Komut</th><th>AX</th><th>CX</th><th>CF</th><th>ZF</th><th>SF</th><th>OF</th><th>PF</th><th>AF</th></tr>
+<tr><td><i>başlangıç</i></td><td>0000</td><td>0000</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>MOV AX,0</td><td>0000</td><td>0000</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>MOV CX,3</td><td>0000</td><td><b>0003</b></td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>L: ADD AX,CX</td><td><b>0003</b></td><td>0003</td><td>0</td><td>0</td><td>0</td><td>0</td><td><b>1</b></td><td>0</td></tr>
+<tr><td>LOOP L</td><td>0003</td><td><b>0002</b></td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
+<tr><td>L: ADD AX,CX</td><td><b>0005</b></td><td>0002</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
+<tr><td>LOOP L</td><td>0005</td><td><b>0001</b></td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
+<tr><td>L: ADD AX,CX</td><td><b>0006</b></td><td>0001</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
+<tr><td>LOOP L</td><td>0006</td><td><b>0000</b></td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
+</table></div>
+  <p>Döngü 3 kez döner: AX = 3 + 2 + 1 = 6. Son <code>ADD</code>'den sonra AX = 6 = 0110b (iki adet 1) → PF = 1; LOOP'lar PF'yi değiştirmez.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> 3 tur, AX = 0006h, CX = 0000h. Her alınan LOOP atlaması kuyruğu boşaltır.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Döngüye CX = 0 ile girmek: LOOP önce azaltır (0 → FFFFh), sonra test eder; döngü 65 536 kez döner! Bunu önlemek için <code>JCXZ</code> kullanılır (8. hafta).</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 5 (Orta) — Kuyruğu doldurmak: 8086 ve 8088</div>
+  <p><b>Soru:</b> 12 byte'lık atlamasız bir kod bloğu 5 MHz'de getirilecek (yol çevrimi 800 ns). (a) 8086, blok çift adreste başlıyorsa; (b) 8086, tek adreste başlıyorsa; (c) 8088 için getirme çevrimi sayısını ve süresini bulun.</p>
+  <table>
+  <tr><th>Durum</th><th>Getirmeler</th><th>Çevrim</th><th>Süre</th></tr>
+  <tr><td>(a) 8086, çift başlangıç</td><td>6 × word</td><td>6</td><td>4,8 µs</td></tr>
+  <tr><td>(b) 8086, tek başlangıç</td><td>1 byte + 5 word + 1 byte</td><td>7</td><td>5,6 µs</td></tr>
+  <tr><td>(c) 8088</td><td>12 × byte</td><td>12</td><td>9,6 µs</td></tr>
+  </table>
+  <p>8086, kod tek adresten başlıyorsa ilk getirmede yalnızca 1 byte alır ve böylece çift adrese hizalanır. Ayrıca 8086'da kuyruk 6 byte, 8088'de 4 byte'tır; 8086'da 2 byte boşalınca, 8088'de 1 byte boşalınca getirme başlar.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> 6, 7 ve 12 getirme çevrimi; 4,8 / 5,6 / 9,6 µs.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Kuyruğu bir "önbellek" (cache) sanmak. Kuyruk yalnızca ileri akar, tüketilen byte'ları saklamaz; atlanan yere ait byte'lar daha önce getirilmiş olsa bile yeniden getirilir.</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 6 (Zor) — Çoğullanmış yol: T1'de ve T3'te pinlerde ne var?</div>
+  <p><b>Soru:</b> Minimum modda bir 8086, fiziksel adres 12344h'teki word'ü (değeri ABCDh) okuyor. T1 ve T3 anlarında AD15–AD0, A19–A16, BHE̅, ALE, M/IO̅ ve RD̅ pinlerinin durumunu yazın. Adres 12345h olsaydı ne değişirdi?</p>
+  <table>
+  <tr><th>Sinyal</th><th>T1</th><th>T3</th></tr>
+  <tr><td>A19–A16</td><td>1h (adres üst 4 bit)</td><td>S6–S3 durum bitleri</td></tr>
+  <tr><td>AD15–AD0</td><td>2344h (adres alt 16 bit)</td><td>ABCDh (bellekten gelen veri)</td></tr>
+  <tr><td>ALE</td><td>1 darbesi (tutucular adresi kilitler)</td><td>0</td></tr>
+  <tr><td>BHE̅ / A0</td><td>0 / 0 → her iki bank</td><td>—</td></tr>
+  <tr><td>M/IO̅</td><td>1 (bellek)</td><td>1</td></tr>
+  <tr><td>RD̅</td><td>1 (pasif)</td><td>0 (aktif)</td></tr>
+  </table>
+  <ol>
+    <li>12344h = 0001 0010 0011 0100 0100b → üst 4 bit 1h, alt 16 bit 2344h.</li>
+    <li>A0 = 0 (çift adres) ve word okunduğu için BHE̅ = 0: tek çevrimde D0–D7'den CDh (çift bank), D8–D15'ten ABh (tek bank) gelir.</li>
+    <li>12345h (tek adres) olsaydı: 1. çevrim BHE̅ = 0, A0 = 1 → yalnızca tek bank, düşük byte D8–D15'ten; 2. çevrim adres 12346h, BHE̅ = 1, A0 = 0 → yalnızca çift bank, yüksek byte D0–D7'den. Toplam <b>2 yol çevrimi</b>.</li>
+  </ol>
+  <p class="co-sonuc"><b>Sonuç:</b> T1'de pinler adresi (1h + 2344h), T3'te veriyi (ABCDh) taşır; ALE adresi dışarıda tutar. Hizasız word erişimi 2 çevrim sürer.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Adres tutucuları (latch) olmadan belleğe AD hatlarını doğrudan bağlamak: T2'den itibaren adres kaybolur ve bellek yanlış göze bakar.</p>
+</div>
+
+<h3>🧪 Laboratuvar / Kendin dene</h3>
+<div class="lab-kutu">
+<b>Görev:</b> Bayrakları "canlı" izleyin. emu8086'da aşağıdaki programı <b>single step</b> ile çalıştırın; her adımda <i>flags</i> penceresini açıp tahmininizle karşılaştırın. Ardından AL ve BL değerlerini değiştirip (ör. 0FFh ve 01h) tekrar deneyin.
+</div>
+<pre>
+.MODEL SMALL
+.STACK 100h
+.CODE
+MAIN PROC
+    MOV AL,7Fh
+    MOV BL,80h
+    SUB AL,BL       ; CF=1 OF=1 SF=1 PF=1 bekleniyor
+    PUSHF
+    POP DX          ; DX = FLAGS (gerçek 8086: F887h)
+    STC             ; CF = 1 yap
+    CLC             ; CF = 0 yap
+    STD             ; DF = 1
+    CLD             ; DF = 0
+    MOV AX,1234h
+    XCHG AH,AL      ; AX = 3412h (byte takası)
+    MOV AH,4Ch
+    INT 21h
+MAIN ENDP
+END MAIN
+</pre>
+<p><b>Gözlem soruları:</b> STC/CLC hangi biti değiştirdi? <code>XCHG AH,AL</code> bayrakları etkiledi mi? (Hayır — veri transfer komutları bayrak değiştirmez.)</p>
+
+<h3>📝 Alıştırmalar</h3>
+<ol>
+  <li>BIU ve EU'nun her biri hangi register'ları içerir?
+    <details><summary>Cevabı göster</summary>BIU: CS, DS, SS, ES, IP (+ kuyruk, adres toplayıcı). EU: AX, BX, CX, DX, SP, BP, SI, DI, FLAGS (+ ALU).</details></li>
+  <li>AX = 0ABCDh iken <code>MOV AL,12h</code> sonrası AX nedir? <code>MOV AH,0</code> sonrası?
+    <details><summary>Cevabı göster</summary>AB12h; sonra 0012h.</details></li>
+  <li>FLAGS = 0246h (emülatör gösterimi). Hangi bayraklar 1'dir?
+    <details><summary>Cevabı göster</summary>0246h = 0000 0010 0100 0110b → bit 1 (sabit), bit 2 PF, bit 6 ZF, bit 9 IF. Yani PF=1, ZF=1, IF=1; diğerleri 0.</details></li>
+  <li>Kuyruk neden <code>JMP</code> sonrası boşaltılır? Bu, döngülerin performansını nasıl etkiler?
+    <details><summary>Cevabı göster</summary>Kuyruktaki byte'lar atlamadan sonraki ardışık adreslere aittir; yeni hedef farklı bir adres olduğu için geçersizdir. Her döngü turunda alınan atlama kuyruğu boşalttığından, döngü gövdesinin ilk komutu bellekten yeniden getirilmeyi bekler; kısa döngülerde bu belirgin bir yavaşlamadır (döngü açma — loop unrolling bunu azaltır).</details></li>
+  <li>MN/MX̅ pini GND'ye bağlıysa RD̅, WR̅ gibi sinyalleri kim üretir?
+    <details><summary>Cevabı göster</summary>Maksimum mod: 8086'nın S0̅–S2̅ durum çıkışlarını çözen 8288 yol denetleyicisi (MRDC̅, MWTC̅, IORC̅, IOWC̅ vb.).</details></li>
+  <li>Hangi bayraklar programcı tarafından doğrudan tek komutla 1/0 yapılabilir?
+    <details><summary>Cevabı göster</summary>CF (STC/CLC/CMC), DF (STD/CLD), IF (STI/CLI). TF için doğrudan komut yoktur; PUSHF → bit değiştir → POPF ile ayarlanır.</details></li>
+  <li>8088 ile 8086 arasındaki iki iç ve dış fark nedir?
+    <details><summary>Cevabı göster</summary>İç: kuyruk 4 byte (8086: 6). Dış: veri yolu 8 bit (AD0–AD7 + A8–A15), BHE̅ yerine SS0̅ pini vardır; word erişimi her zaman 2 çevrim sürer.</details></li>
+</ol>
+
+<div class="ozet-kutu">
+<b>📋 Özet</b>
+<ul>
+  <li>8086 = BIU (adres, yol, 6 byte kuyruk, segment register'ları, IP) + EU (ALU, genel register'lar, FLAGS).</li>
+  <li>Kuyruk getirme ile yürütmeyi örtüştürür; atlamalar kuyruğu boşaltır.</li>
+  <li>AX/BX/CX/DX 8 bitlik yarılara bölünür; her register'ın örtük görevleri vardır (CX sayaç, SI/DI string, BP/SP yığın).</li>
+  <li>FLAGS: CF(0), PF(2), AF(4), ZF(6), SF(7), TF(8), IF(9), DF(10), OF(11).</li>
+  <li>AD0–AD15 çoğullanmıştır; ALE ile adres kilitlenir; BHE̅/A0 bank seçer. MN/MX̅ = 1 minimum, 0 maksimum mod.</li>
+</ul>
+</div>
+
+
+<div class="ders-nav"><a href="/blog/mikro/data2/">← Önceki: Sayı Sistemleri ve Veri Gösterimi</a><a href="/blog/mikro/">📚 Ders ana sayfası</a><a href="/blog/mikro/data4/">Sonraki: Bellek Organizasyonu ve Segmentasyon →</a></div>
+          </div>
+        </article>
+      </div>
+    </div>
+    <footer class="fixed-bottom">
+      <div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div>
+    </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js" integrity="sha256-/xUj+3OJU5yExlq6GSYGSHk7tPXikynS7ogEvDej/m4=" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.2/dist/umd/popper.min.js" integrity="sha256-l/1pMF/+J4TThfgARS6KwWrk/egwuVvhRzfLAMQ6Ds4=" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js" integrity="sha256-SyTu6CwrfOhaznYZPoolVw2rxoY7lKYKQvqbtqN93HI=" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/js/mdb.min.js" integrity="sha256-NdbiivsvWt7VYCt6hYNT3h/th9vSTL4EDWeGs5SN3DA=" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/masonry-layout@4.2.2/dist/masonry.pkgd.min.js" integrity="sha256-Nn1q/fx0H7SNLZMQ5Hw5JLaTRZp0yILA/FRexe19VdI=" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/imagesloaded@4/imagesloaded.pkgd.min.js"></script>
+  <script defer src="/assets/js/masonry.js" type="text/javascript"></script>
+  <script src="https://cdn.jsdelivr.net/npm/medium-zoom@1.0.6/dist/medium-zoom.min.js" integrity="sha256-EdPgYcPk/IIrw7FYeuJQexva49pVRZNmt3LculEr7zM=" crossorigin="anonymous"></script>
+  <script src="/assets/js/zoom.js"></script>
+  <script src="/assets/js/common.js"></script>
+  <script type="text/javascript">window.MathJax = { tex: { tags: 'ams' } };</script>
+  <script defer type="text/javascript" id="MathJax-script" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.0/es5/tex-mml-chtml.js"></script>
+
+<script>
+(function() {
+  function initQuiz(box) {
+    var dataEl = box.querySelector('script.quiz-data');
+    if (!dataEl) return;
+    var data; try { data = JSON.parse(dataEl.textContent); } catch(e) { return; }
+    var body = box.querySelector('.quiz-body'); if (!body) return;
+    body.innerHTML = ''; var answered = 0, correct = 0, total = data.questions.length;
+    data.questions.forEach(function(q, qi) {
+      var qEl = document.createElement('div'); qEl.className = 'quiz-q';
+      qEl.innerHTML = '<div class="q-text">' + (qi+1) + '. ' + q.q + '</div><div class="q-opts"></div><div class="q-feedback"></div>';
+      var optsEl = qEl.querySelector('.q-opts'); var fbEl = qEl.querySelector('.q-feedback');
+      q.opts.forEach(function(opt, oi) {
+        var btn = document.createElement('button'); btn.className = 'q-opt'; btn.type = 'button';
+        btn.textContent = String.fromCharCode(65+oi) + ') ' + opt;
+        btn.addEventListener('click', function() {
+          if (qEl.dataset.answered) return; qEl.dataset.answered = '1'; answered++;
+          var isRight = (oi === q.correct);
+          if (isRight) { btn.classList.add('correct'); correct++; }
+          else { btn.classList.add('wrong'); var r = optsEl.children[q.correct]; if (r) r.classList.add('correct'); }
+          Array.prototype.forEach.call(optsEl.children, function(b) { b.disabled = true; });
+          fbEl.className = 'q-feedback show ' + (isRight ? 'ok' : 'no');
+          fbEl.textContent = (isRight ? '✓ Dogru! ' : '✗ Yanlis. ') + (q.explain || '');
+          if (answered === total) showResult();
+        });
+        optsEl.appendChild(btn);
+      });
+      body.appendChild(qEl);
+    });
+    var resultEl = box.querySelector('.quiz-result');
+    if (!resultEl) { resultEl = document.createElement('div'); resultEl.className = 'quiz-result'; box.appendChild(resultEl); }
+    else { resultEl.className = 'quiz-result'; resultEl.innerHTML = ''; }
+    function showResult() {
+      var pct = Math.round(100*correct/total); var badge, msg;
+      if (pct >= 80) { badge = 'background:#43A047;color:#fff'; msg = 'Basarili!'; }
+      else if (pct >= 60) { badge = 'background:#FB8C00;color:#fff'; msg = 'Iyi.'; }
+      else { badge = 'background:#E53935;color:#fff'; msg = 'Tekrar oku.'; }
+      resultEl.innerHTML = '<div class="r-score">Skor: ' + correct + ' / ' + total + ' (' + pct + '%)</div><div class="r-badge" style="' + badge + '">' + msg + '</div><br><button class="r-reset" type="button">Tekrar Dene</button>';
+      resultEl.classList.add('show');
+      resultEl.querySelector('.r-reset').addEventListener('click', function() { initQuiz(box); });
+    }
+  }
+  document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.quiz-box').forEach(initQuiz);
+  });
+})();
+</script>
+  </body>
+</html>

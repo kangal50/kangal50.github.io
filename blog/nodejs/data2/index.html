@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NPM ve package.json — Node.js Backend Geliştirme | Evrim Ersin Kangal</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+<link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📦</text></svg>">
+<link rel="stylesheet" href="/assets/css/main.css">
+<link rel="canonical" href="https://kangal.github.io/blog/nodejs/data2/">
+<style>body{font-family:Arial,sans-serif;margin:40px}.container,.post-content{text-align:justify}.post{padding-bottom:70px}pre{background:#f4f7fb;color:#003566;overflow-x:auto;font-size:14px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;max-width:820px;padding:12px;border-radius:4px;display:block;margin:10px 0;border-left:4px solid #1B5E20}table{border-collapse:collapse;margin:14px 0;width:100%;max-width:820px}table th,table td{border:1px solid #d8dde6;padding:8px 12px;text-align:left}table th{background:#E8F5E9;color:#1B5E20}table tr:nth-child(even) td{background:#fafbfd}h2{color:#1B5E20;border-bottom:2px solid #E8F5E9;padding-bottom:6px;margin-top:28px}h3{color:#FB8C00;margin-top:22px}.post-title{color:#1B5E20}code{background:#E8F5E9;color:#1B5E20;padding:1px 5px;border-radius:3px;font-family:"Courier New",monospace}pre code{background:none;color:inherit;padding:0}.tip-box{background:#FFFDE7;border-left:4px solid #FFC107;padding:12px 16px;margin:14px 0;border-radius:4px}.goal-box{background:#E3F2FD;border-left:4px solid #1E88E5;padding:12px 16px;margin:14px 0;border-radius:4px}.warn-box{background:#FFEBEE;border-left:4px solid #E53935;padding:12px 16px;margin:14px 0;border-radius:4px}.sum-box{background:#E8F5E9;border:1px solid #A5D6A7;padding:14px 18px;margin:18px 0;border-radius:6px}.ex{border:1px solid #d8dde6;border-left:4px solid #FB8C00;border-radius:6px;padding:12px 16px;margin:16px 0;background:#fffaf3}.ex h3{margin-top:4px}.ex .q{font-weight:bold}.ex .res{background:#E8F5E9;padding:6px 10px;border-radius:4px;margin:8px 0}.ex .hint{color:#8a4b00;font-size:0.95em}details{background:#f7f7f9;border:1px solid #e1e4e8;border-radius:4px;padding:6px 12px;margin:6px 0 12px}details summary{cursor:pointer;color:#1B5E20;font-weight:bold}.navrow{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:24px}</style></head>
+<body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+<div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">2. NPM ve package.json</h2></header><article class="post-content"><div class="container">
+
+<p style="text-align:center;color:#555;font-style:italic;">Bağımlılık yönetimi, SemVer, npm scripts ve lock dosyası</p>
+
+<div class="goal-box"><b>🎯 Bu derste öğreneceklerin</b>
+<ul>
+<li><code>package.json</code> dosyasının her alanının ne işe yaradığını açıklamak</li>
+<li><code>dependencies</code>, <code>devDependencies</code> ve <code>peerDependencies</code> ayrımını doğru yapmak</li>
+<li>SemVer aralıklarını (<code>^</code>, <code>~</code>, <code>*</code>, <code>x</code>) okuyup hangi sürümün kurulacağını tahmin etmek</li>
+<li><code>npm scripts</code>, <code>pre/post</code> kancaları ve <code>npx</code> ile iş akışı kurmak</li>
+<li>Lock dosyasının ve <code>npm ci</code>'ın neden “aynı kodu her makinede” garantilediğini anlamak</li>
+</ul></div>
+
+<h2>1. Sezgi: Neden bir paket yöneticisine ihtiyacımız var?</h2>
+<p>Bir backend projesi tek başına yazılmaz: HTTP sunucusu için Express, veritabanı için Mongoose, test için Jest gibi başkalarının yazdığı yüzlerce <b>paket</b> (package — yeniden kullanılabilir kod kütüphanesi) kullanırız. Bu paketlerin de kendi bağımlılıkları vardır. Elle indirip kopyalamak hem zahmetli hem de hataya açıktır.</p>
+<p><b>npm</b> (Node Package Manager) üç işi birden yapar: (1) <b>registry</b> denilen merkezi depodan (<code>registry.npmjs.org</code>) paket indirir, (2) projedeki tüm bağımlılıkların bir listesini <code>package.json</code>'da tutar, (3) bağımlılık ağacını çözümleyip <code>node_modules/</code> klasörüne kurar.</p>
+<div class="tip-box"><b>💡 Neden önemli?</b> “Benim makinemde çalışıyordu” sorununun en büyük kaynağı farklı paket sürümleridir. <code>package.json</code> + lock dosyası, projenin <i>tarifini</i> taşır; <code>node_modules</code> ise o tariften pişirilmiş yemektir ve git'e konmaz.</div>
+
+<h2>2. <code>npm init</code> ve <code>package.json</code> anatomisi</h2>
+<pre>$ npm init -y          # soru sormadan varsayılan package.json üretir
+$ npm init             # adım adım sorarak üretir</pre>
+<pre>{
+  "name": "blog-api",
+  "version": "1.2.0",
+  "description": "JWT korumalı blog REST API",
+  "main": "src/index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js",
+    "test": "jest --coverage",
+    "lint": "eslint src"
+  },
+  "engines": { "node": "&gt;=18" },
+  "dependencies": {
+    "express": "^4.19.2",
+    "mongoose": "~8.4.0"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "nodemon": "^3.1.0"
+  },
+  "license": "MIT"
+}</pre>
+<table>
+<tr><th>Alan</th><th>Anlamı</th></tr>
+<tr><td><code>name</code>, <code>version</code></td><td>Paketin kimliği. Yayınlanacaksa <code>name</code> registry'de benzersiz olmalı, <code>version</code> SemVer biçiminde olmalı.</td></tr>
+<tr><td><code>main</code></td><td><code>require('blog-api')</code> denince yüklenecek giriş dosyası.</td></tr>
+<tr><td><code>type</code></td><td><code>"module"</code> ise <code>.js</code> dosyaları ES Module (import/export) olarak yorumlanır; yoksa CommonJS (bkz. Ders 3).</td></tr>
+<tr><td><code>scripts</code></td><td><code>npm run &lt;ad&gt;</code> ile çalıştırılan kısa komutlar.</td></tr>
+<tr><td><code>engines</code></td><td>Desteklenen Node sürümü (bilgi amaçlı; <code>engine-strict</code> açıksa zorlayıcı).</td></tr>
+<tr><td><code>dependencies</code></td><td>Uygulama <b>çalışırken</b> gereken paketler.</td></tr>
+<tr><td><code>devDependencies</code></td><td>Sadece <b>geliştirme/test/derleme</b> sırasında gereken paketler.</td></tr>
+</table>
+
+<h2>3. Bağımlılık türleri</h2>
+<pre>npm install express            # → dependencies   (kısa: npm i express)
+npm install -D jest            # → devDependencies (--save-dev)
+npm install -g nodemon         # global kurulum (projeye yazılmaz)
+npm uninstall express          # kaldır
+npm install                    # package.json'daki her şeyi kur
+npm install --omit=dev         # production: devDependencies kurulmaz</pre>
+<ul>
+<li><b>dependencies:</b> Express, Mongoose, jsonwebtoken, bcrypt… Kod <code>require</code> ediyorsa ve production'da çalışıyorsa buradadır.</li>
+<li><b>devDependencies:</b> Jest, ESLint, Nodemon, TypeScript derleyicisi, Prettier… Sunucu çalışırken gerekmez.</li>
+<li><b>peerDependencies:</b> “Ben bu paketin <i>eklentisiyim</i>, ana paketi sen kur” demektir. Örn. bir Express eklentisi <code>"peerDependencies": {"express": "^4"}</code> der; kendi kopyasını getirmez, böylece projede tek Express olur.</li>
+</ul>
+
+<h2>4. Semantic Versioning (SemVer)</h2>
+<p>Sürüm numarası <code>MAJOR.MINOR.PATCH</code> biçimindedir; örn. <code>4.19.2</code>.</p>
+<table>
+<tr><th>Parça</th><th>Ne zaman artar?</th><th>Örnek</th></tr>
+<tr><td>MAJOR</td><td>Geriye uyumsuz (breaking) değişiklik</td><td>4.19.2 → 5.0.0</td></tr>
+<tr><td>MINOR</td><td>Geriye uyumlu yeni özellik</td><td>4.19.2 → 4.20.0</td></tr>
+<tr><td>PATCH</td><td>Geriye uyumlu hata düzeltmesi</td><td>4.19.2 → 4.19.3</td></tr>
+</table>
+<p>Bir sayı artınca sağındakiler sıfırlanır. <code>1.0.0-beta.1</code> gibi <b>ön sürümler</b> (pre-release) normal sürümden “küçük” sayılır ve aralıklarla eşleşmesi özel kurallara bağlıdır.</p>
+
+<h3>Aralık operatörleri</h3>
+<table>
+<tr><th>Yazım</th><th>Anlamı</th><th>Eşdeğer aralık</th></tr>
+<tr><td><code>4.19.2</code></td><td>Tam olarak bu sürüm</td><td>=4.19.2</td></tr>
+<tr><td><code>^4.19.2</code> (caret)</td><td>MAJOR sabit, MINOR+PATCH serbest</td><td>&gt;=4.19.2 &lt;5.0.0</td></tr>
+<tr><td><code>~4.19.2</code> (tilde)</td><td>MAJOR+MINOR sabit, sadece PATCH serbest</td><td>&gt;=4.19.2 &lt;4.20.0</td></tr>
+<tr><td><code>4.x</code> / <code>4</code></td><td>4 ile başlayan her sürüm</td><td>&gt;=4.0.0 &lt;5.0.0</td></tr>
+<tr><td><code>*</code> / <code>""</code></td><td>Herhangi bir sürüm (tehlikeli!)</td><td>&gt;=0.0.0</td></tr>
+<tr><td><code>^0.2.3</code></td><td>0.x'te caret daha katıdır: soldan ilk sıfır olmayan sayı sabit</td><td>&gt;=0.2.3 &lt;0.3.0</td></tr>
+<tr><td><code>^0.0.3</code></td><td>Sadece 0.0.3</td><td>&gt;=0.0.3 &lt;0.0.4</td></tr>
+</table>
+<div class="tip-box"><b>💡 Kural:</b> Caret (<code>^</code>), “soldan ilk sıfır olmayan basamağı” sabitler. 1.x ve üstünde bu MAJOR'dır; 0.x'te MINOR'dır, 0.0.x'te PATCH'tir. Çünkü 0.x sürümler “henüz kararlı değil” kabul edilir.</div>
+
+<h2>5. Lock dosyası: <code>package-lock.json</code></h2>
+<p><code>^4.19.2</code> bugün 4.19.2'yi, üç ay sonra 4.21.0'ı kurabilir. Bu esneklik güvenlik yamaları için iyidir ama ekipte herkesin farklı sürüm kullanmasına yol açar. <b>Lock dosyası</b>, bağımlılık ağacındaki <i>her</i> paketin (dolaylı olanlar dahil) tam çözülmüş sürümünü, indirme adresini ve <b>integrity</b> (SHA-512 bütünlük özeti) değerini kaydeder.</p>
+<pre>"node_modules/express": {
+  "version": "4.19.2",
+  "resolved": "https://registry.npmjs.org/express/-/express-4.19.2.tgz",
+  "integrity": "sha512-…(88 karakterlik base64 özet)…",
+  "dependencies": { "body-parser": "1.20.2", ... }
+}</pre>
+<table>
+<tr><th></th><th><code>npm install</code></th><th><code>npm ci</code></th></tr>
+<tr><td>Kaynak</td><td>package.json (lock'u da dikkate alır, gerekirse günceller)</td><td>Sadece lock dosyası</td></tr>
+<tr><td>Lock ile uyuşmazlık</td><td>Lock'u günceller</td><td>Hata verip durur</td></tr>
+<tr><td>node_modules</td><td>Var olanı günceller</td><td>Önce tamamen siler, sıfırdan kurar</td></tr>
+<tr><td>Kullanım yeri</td><td>Geliştirme</td><td>CI/CD, Docker build, production</td></tr>
+</table>
+<div class="warn-box"><b>⚠️</b> <code>package-lock.json</code> <b>git'e eklenir</b>; <code>node_modules/</code> ise <code>.gitignore</code>'a eklenir.</div>
+
+<h2>6. npm scripts ve <code>npx</code></h2>
+<p><code>scripts</code> alanındaki her komut, <code>node_modules/.bin</code> klasörü PATH'e eklenmiş olarak çalışır; yani yerel kurulu <code>jest</code>'i global kurmadan <code>"test": "jest"</code> yazarak kullanabilirsin.</p>
+<pre>npm start            # "start" özel isimdir, run gerekmez
+npm test             # "test" de özeldir (kısa: npm t)
+npm run dev          # diğer tüm script'ler için "run" şart
+npm run test -- --watch   # "--" sonrası argümanlar script'e aktarılır</pre>
+<p><b>pre/post kancaları:</b> <code>pretest</code> adlı bir script varsa <code>npm test</code>'ten hemen önce, <code>posttest</code> varsa hemen sonra otomatik çalışır.</p>
+<p><b>npx:</b> Bir paketin çalıştırılabilir dosyasını kurmadan (veya yereldekini) çalıştırır: <code>npx create-react-app app</code>, <code>npx prisma migrate dev</code>, <code>npx eslint --init</code>.</p>
+
+<h2>7. npm, Yarn ve pnpm karşılaştırması</h2>
+<table>
+<tr><th></th><th>npm</th><th>Yarn (v1 / Berry)</th><th>pnpm</th></tr>
+<tr><td>Lock dosyası</td><td>package-lock.json</td><td>yarn.lock</td><td>pnpm-lock.yaml</td></tr>
+<tr><td>Kurulum modeli</td><td>Düzleştirilmiş node_modules</td><td>Düz / Plug'n'Play</td><td>Global içerik-adresli depo + sembolik link</td></tr>
+<tr><td>Disk kullanımı</td><td>Her projede kopya</td><td>Benzer / PnP'de az</td><td>Bir kez saklanır, hard-link ile paylaşılır</td></tr>
+<tr><td>Tek dosyalık CI komutu</td><td><code>npm ci</code></td><td><code>yarn install --frozen-lockfile</code> (v1)</td><td><code>pnpm install --frozen-lockfile</code></td></tr>
+</table>
+<p>Hangisini seçersen seç, <b>tek bir proje içinde tek bir paket yöneticisi</b> kullan; iki lock dosyası birbiriyle çelişir.</p>
+
+<h2>8. Güvenlik: <code>npm audit</code></h2>
+<pre>npm audit            # bilinen açıkları raporla
+npm audit fix        # SemVer aralığı içinde güvenli sürüme yükselt
+npm outdated         # mevcut / istenen (wanted) / en son (latest) sürümleri listele</pre>
+<p><code>npm outdated</code> çıktısında <b>Wanted</b>, aralığın izin verdiği en yüksek sürüm; <b>Latest</b> ise registry'deki son sürümdür. Wanted ≠ Latest ise son sürüm aralığın dışındadır (çoğunlukla bir MAJOR yükseltme gerekir) ve elle yapılmalıdır.</p>
+
+<h2>✍️ Çözümlü Örnekler</h2>
+
+<div class="ex"><h3>Örnek 1 (kolay) — Doğru bağımlılık türü</h3>
+<p class="q">Soru: Bir REST API projesinde şu paketleri hangi komutla kurarsın? express, jest, bcrypt, nodemon, eslint, jsonwebtoken.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Her paket için sor: “Sunucu production'da çalışırken bu kod <code>require</code> ediliyor mu?”</li>
+<li>express (HTTP sunucu), bcrypt (şifre hash), jsonwebtoken (token imzalama) → evet → <code>dependencies</code>.</li>
+<li>jest (test), nodemon (dosya değişince yeniden başlatma), eslint (kod denetimi) → hayır → <code>devDependencies</code>.</li>
+</ol>
+<pre>npm i express bcrypt jsonwebtoken
+npm i -D jest nodemon eslint</pre>
+<p class="res"><b>Sonuç:</b> 3 paket dependencies'e, 3 paket devDependencies'e gider. Production'da <code>npm ci --omit=dev</code> ile sadece ilk üçü kurulur; Docker imajı küçülür.</p>
+<p class="hint">⚠️ Sık hata: TypeScript projelerinde <code>@types/*</code> paketlerini dependencies'e koymak. Bunlar sadece derleme zamanında gerekir → <code>-D</code>.</p></div>
+
+<div class="ex"><h3>Örnek 2 (kolay) — SemVer artışı</h3>
+<p class="q">Soru: Paketin sürümü <code>2.3.9</code>. (a) Bir hata düzelttin, (b) geriye uyumlu yeni bir fonksiyon ekledin, (c) bir fonksiyonun parametre sırasını değiştirdin. Yeni sürümler ne olmalı?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>(a) Hata düzeltme → PATCH: 9 + 1 = 10 → <code>2.3.10</code> (sayılar ondalık değildir; 2.3.9'dan sonra 2.4.0 gelmez).</li>
+<li>(b) Yeni özellik → MINOR artar, PATCH sıfırlanır → <code>2.4.0</code>.</li>
+<li>(c) Parametre sırası değişince eski çağrılar bozulur → breaking → MAJOR artar, diğerleri sıfırlanır → <code>3.0.0</code>.</li>
+</ol>
+<p class="res"><b>Sonuç:</b> 2.3.10, 2.4.0, 3.0.0 (<code>npm version patch|minor|major</code> komutları da tam olarak bunu yapar).</p>
+<p class="hint">💡 İpucu: <code>npm version minor</code> hem package.json'ı günceller hem de git'te <code>v2.4.0</code> etiketi oluşturur.</p></div>
+
+<div class="ex"><h3>Örnek 3 (orta) — Hangi sürüm kurulur?</h3>
+<p class="q">Soru: Registry'de bir paketin şu sürümleri var: 1.4.1, 1.4.2, 1.4.9, 1.5.0, 1.9.3, 2.0.0. Aşağıdaki aralıklar hangi sürümlerle eşleşir ve <code>npm install</code> hangisini kurar? (a) <code>^1.4.2</code> (b) <code>~1.4.2</code> (c) <code>1.x</code></p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>(a) <code>^1.4.2</code> = <code>&gt;=1.4.2 &lt;2.0.0</code>. 1.4.1 alt sınırın altında; 2.0.0 üst sınırda dışarıda. Eşleşenler: 1.4.2, 1.4.9, 1.5.0, 1.9.3. npm en yükseğini seçer → <b>1.9.3</b>.</li>
+<li>(b) <code>~1.4.2</code> = <code>&gt;=1.4.2 &lt;1.5.0</code>. Eşleşenler: 1.4.2, 1.4.9 → <b>1.4.9</b>.</li>
+<li>(c) <code>1.x</code> = <code>&gt;=1.0.0 &lt;2.0.0</code>. Eşleşenler: 1.4.1 … 1.9.3 (5 sürüm) → <b>1.9.3</b>.</li>
+</ol>
+<p class="res"><b>Sonuç:</b> (a) 1.9.3, (b) 1.4.9, (c) 1.9.3. (Bu sonuçlar <code>semver</code> paketiyle <code>semver.maxSatisfying()</code> çağrılarak doğrulanmıştır.)</p>
+<p class="hint">⚠️ Sık hata: Lock dosyası varsa npm bu hesaplamayı yapmaz, lock'taki sürümü kurar. Aralık hesabı sadece lock yokken veya <code>npm update</code> sırasında devreye girer.</p></div>
+
+<div class="ex"><h3>Örnek 4 (orta) — 0.x sürümlerde caret tuzağı</h3>
+<p class="q">Soru: <code>"left-pad": "^0.2.3"</code> yazdın. Registry'de 0.2.9 ve 0.3.0 var. Hangisi kurulur? Peki <code>^0.0.3</code> yazsaydın ve 0.0.4 çıksaydı?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Kural: caret, soldan ilk sıfır olmayan basamağı sabitler. <code>0.2.3</code>'te ilk sıfır olmayan basamak MINOR (2).</li>
+<li>Öyleyse aralık <code>&gt;=0.2.3 &lt;0.3.0</code> → 0.2.9 eşleşir, 0.3.0 eşleşmez → <b>0.2.9</b> kurulur.</li>
+<li><code>^0.0.3</code>'te ilk sıfır olmayan basamak PATCH (3) → aralık <code>&gt;=0.0.3 &lt;0.0.4</code> → yalnız <b>0.0.3</b>; 0.0.4 kurulmaz.</li>
+</ol>
+<p class="res"><b>Sonuç:</b> 0.2.9; ikinci durumda 0.0.3 (yani <code>^0.2.3</code> pratikte <code>~0.2.3</code> ile aynıdır).</p>
+<p class="hint">💡 Neden? 0.x sürümler “API henüz kararlı değil” demektir; her MINOR artışı breaking kabul edilir.</p></div>
+
+<div class="ex"><h3>Örnek 5 (zor) — Script kancaları ve argüman aktarma</h3>
+<p class="q">Soru: Aşağıdaki package.json ile <code>npm test</code> ve <code>npm run greet -- Ayse</code> çalıştırılınca terminalde ne görülür (<code>--silent</code> ile)?</p>
+<pre>{
+  "scripts": {
+    "pretest":  "echo [pretest] lint",
+    "test":     "node -e \"console.log('test args:', process.argv.slice(1))\"",
+    "posttest": "echo [posttest] rapor",
+    "greet":    "node -e \"console.log('Merhaba', process.argv[1] || 'dunya')\""
+  }
+}</pre>
+<p><b>Çözüm:</b></p>
+<ol>
+<li><code>npm test</code>: npm önce <code>pretest</code>'i, sonra <code>test</code>'i, sonra <code>posttest</code>'i arar ve sırayla çalıştırır.</li>
+<li><code>test</code> argümansız çağrıldığı için <code>process.argv.slice(1)</code> boş dizidir.</li>
+<li><code>npm run greet -- Ayse</code>: <code>--</code> sonrası “Ayse” komutun sonuna eklenir → <code>node -e "..." Ayse</code>. <code>node -e</code> ile çalışan kodda <code>process.argv[1]</code> ilk ek argümandır.</li>
+</ol>
+<pre>[pretest] lint
+test args: []
+[posttest] rapor
+
+Merhaba Ayse</pre>
+<p class="res"><b>Sonuç:</b> Kancalar otomatik çalıştı; argüman script'e aktarıldı (npm 11 ile çalıştırılarak doğrulandı).</p>
+<p class="hint">⚠️ Sık hata: Herhangi bir kanca sıfırdan farklı çıkış koduyla biterse zincir durur. Örneğin <code>pretest</code>'teki lint hata verirse test hiç çalışmaz — bu genellikle istenen davranıştır.</p></div>
+
+<h2>📝 Alıştırmalar</h2>
+<ol>
+<li><code>~2.1.0</code> aralığı 2.1.7 ve 2.2.0 sürümlerinden hangisiyle eşleşir?
+<details><summary>Cevabı göster</summary><code>~2.1.0</code> = <code>&gt;=2.1.0 &lt;2.2.0</code> → yalnız <b>2.1.7</b>.</details></li>
+<li>CI sunucusunda neden <code>npm install</code> yerine <code>npm ci</code> kullanılır?
+<details><summary>Cevabı göster</summary><code>npm ci</code> yalnızca lock dosyasını kullanır, uyuşmazlıkta hata verir ve node_modules'ü sıfırdan kurar. Böylece her build birebir aynı ağaçla çalışır (tekrar üretilebilirlik) ve genelde daha hızlıdır.</details></li>
+<li>Bir Mongoose eklentisi yazıyorsun. Mongoose'u package.json'da nereye koymalısın?
+<details><summary>Cevabı göster</summary><code>peerDependencies</code>'e (örn. <code>"mongoose": "^8"</code>); geliştirirken test edebilmek için ayrıca <code>devDependencies</code>'e de eklenir. Böylece kullanıcının projesinde iki ayrı Mongoose kopyası oluşmaz.</details></li>
+<li><code>npm outdated</code> çıktısında <code>Current 4.17.21, Wanted 4.21.1, Latest 5.1.0</code> görüyorsun. Aralık ne olabilir ve <code>npm update</code> neyi kurar?
+<details><summary>Cevabı göster</summary>Aralık büyük olasılıkla <code>^4.17.x</code>'tir. <code>npm update</code> aralık içinde kalır → <b>4.21.1</b> kurulur. 5.1.0 için <code>npm i express@5</code> ile elle MAJOR yükseltme yapılmalı ve breaking değişiklikler okunmalıdır.</details></li>
+<li><code>"build": "tsc"</code> script'i var. <code>npm build</code> yazınca neden çalışmaz?
+<details><summary>Cevabı göster</summary>Yalnızca <code>start</code>, <code>test</code>, <code>stop</code>, <code>restart</code> gibi özel isimler <code>run</code>'sız çalışır. Doğrusu <code>npm run build</code>.</details></li>
+</ol>
+
+<div class="sum-box"><b>📌 Özet</b>
+<ul>
+<li><code>package.json</code> projenin tarifidir; <code>node_modules</code> git'e girmez, <code>package-lock.json</code> girer.</li>
+<li>Runtime'da gereken → dependencies; geliştirme aracı → devDependencies; eklenti olduğun ana paket → peerDependencies.</li>
+<li>SemVer: MAJOR.MINOR.PATCH. <code>^</code> soldan ilk sıfır olmayanı, <code>~</code> MINOR'ı sabitler.</li>
+<li>CI/production'da <code>npm ci</code>; scripts'te pre/post kancaları ve <code>--</code> ile argüman aktarımı.</li>
+</ul></div>
+
+
+<div class="tip-box navrow"><a href="/blog/nodejs/data1/index.html">← 1. Node.js Mimarisi ve Event Loop</a><a href="/blog/nodejs/">📚 Ders ana sayfası</a><a href="/blog/nodejs/data3/index.html">3. Modüller — CommonJS vs ES Modules →</a></div>
+
+</div></article></div></div>
+<footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+</body></html>

@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>Image Inpainting — Görüntü İşleme | Evrim Ersin Kangal</title>
+    <link rel="canonical" href="https://kangal.github.io/blog/imageprocessing/img_inpaint/">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🖼️</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <style>body{font-family:Arial,sans-serif;margin:40px}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #ddd;padding:12px;text-align:left}th{background:#f4f4f4;font-weight:bold}code{background:#f3e5f5;color:#6a1b9a;padding:2px 4px;border-radius:4px;font-family:"Courier New",monospace}pre{background:#f4f4f4;color:#000;overflow-x:auto;font-size:16px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;min-width:400px;max-width:800px;padding:10px;border-radius:4px;display:block;margin:10px 0}</style><style>.viz-card{background:#fff;border:1px solid #e0e6ee;border-radius:10px;padding:18px;margin:18px auto;max-width:820px;box-shadow:0 4px 14px rgba(106,27,154,0.10)}.viz-title{font-size:0.95rem;font-weight:700;color:#6a1b9a;margin:0 0 4px;text-align:center}.viz-caption{font-size:0.82rem;color:#666;text-align:center;margin-top:8px;font-style:italic}.viz-svg{display:block;width:100%;height:auto;max-width:100%}</style>
+    <style>.goal-box,.intuition-box,.summary-box,.study-box{border-radius:8px;padding:14px 18px;margin:18px 0}.goal-box{background:#f3e5f5;border-left:5px solid #6a1b9a}.intuition-box{background:#e3f2fd;border-left:5px solid #0277BD}.summary-box{background:#e8f5e9;border-left:5px solid #43A047}.ex-box{border:1px solid #e0e6ee;border-left:5px solid #F57F17;border-radius:8px;padding:12px 18px;margin:16px 0;background:#fffdf7}.ex-box h4{margin-top:0;color:#E65100;font-size:1.05rem}.ex-box .tip{background:#fff3e0;border-radius:6px;padding:8px 12px;margin-top:8px;font-size:0.95rem}.lesson-nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:30px 0 60px}.lesson-nav a{padding:8px 14px;border:1px solid #6a1b9a;border-radius:6px;color:#6a1b9a;text-decoration:none}@media (max-width:600px){body{margin:12px}pre{min-width:0}}</style>
+  </head>
+  <body class="fixed-top-nav">
+    <header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+
+    <div class="container mt-5"><div class="post">
+    <header class="post-header"><h2 class="post-title">26. Image Inpainting</h2></header>
+    <article class="post-content" style="text-align:justify"><div class="container">
+
+<div class="goal-box">
+<b>🎯 Bu derste öğreneceklerin</b>
+<ul>
+  <li>Inpainting (görüntü onarma) nedir: eksik/hasarlı bölgeyi çevresinden doldurmak</li>
+  <li><code>cv2.inpaint</code> ve iki algoritması: Telea (<code>INPAINT_TELEA</code>) ve Navier–Stokes (<code>INPAINT_NS</code>)</li>
+  <li>Doğru maske üretmek: eşikleme, morfoloji ve fareyle elle çizim</li>
+  <li>Uygulamalar: çizik onarma, yazı/filigran silme, küçük nesne kaldırma ve sınırlar</li>
+</ul>
+</div>
+
+<div class="viz-card">
+  <div class="viz-title">🩹 Şekil 1 — Görüntü + Maske → Onarılmış Görüntü</div>
+  <svg class="viz-svg" viewBox="0 0 600 190" xmlns="http://www.w3.org/2000/svg">
+    <defs><linearGradient id="gr" x1="0" x2="1"><stop offset="0" stop-color="#0277BD"/><stop offset="1" stop-color="#FBC02D"/></linearGradient></defs>
+    <g transform="translate(20,30)"><rect width="150" height="110" fill="url(#gr)"/><line x1="10" y1="15" x2="140" y2="95" stroke="#fff" stroke-width="5"/><text x="75" y="130" font-size="11" text-anchor="middle">Hasarlı görüntü</text></g>
+    <text x="185" y="90" font-size="20" fill="#666">+</text>
+    <g transform="translate(220,30)"><rect width="150" height="110" fill="#000"/><line x1="10" y1="15" x2="140" y2="95" stroke="#fff" stroke-width="7"/><text x="75" y="130" font-size="11" text-anchor="middle">Maske (255 = onar)</text></g>
+    <text x="385" y="90" font-size="20" fill="#666">→</text>
+    <g transform="translate(420,30)"><rect width="150" height="110" fill="url(#gr)"/><text x="75" y="130" font-size="11" text-anchor="middle">cv2.inpaint sonucu</text></g>
+  </svg>
+  <div class="viz-caption">Maske, hasarlı pikselleri biraz taşacak kadar (1–2 piksel) geniş olmalıdır.</div>
+</div>
+
+<div class="intuition-box">
+<b>💡 Sezgi</b><br>
+Çizik, birkaç piksel genişliğinde bir "bilgi kaybı"dır; yanındaki pikseller sağlamdır ve kayıp piksellere benzer. <b>Inpainting</b> bilinmeyen bölgeyi kenarından içeri doğru komşulardan tahminle doldurur. İnce hasarda neredeyse görünmezdir; büyük alanda bulanık leke bırakır.
+</div>
+
+<h3>1. <code>cv2.inpaint</code></h3>
+<pre>
+import cv2
+import numpy as np
+
+img  = cv2.imread('hasarli.jpg')
+mask = cv2.imread('maske.png', 0)       # tek kanal, uint8; 255 = onarılacak, 0 = sağlam
+
+sonuc_telea = cv2.inpaint(img, mask, inpaintRadius=3, flags=cv2.INPAINT_TELEA)
+sonuc_ns    = cv2.inpaint(img, mask, inpaintRadius=3, flags=cv2.INPAINT_NS)
+</pre>
+<table>
+  <tr><th>Parametre</th><th>Açıklama</th></tr>
+  <tr><td><code>src</code></td><td>8-bit 1 veya 3 kanallı görüntü</td></tr>
+  <tr><td><code>inpaintMask</code></td><td>8-bit <b>tek kanallı</b> maske, görüntüyle aynı boyut; sıfırdan farklı pikseller onarılır</td></tr>
+  <tr><td><code>inpaintRadius</code></td><td>Her pikseli doldururken bakılan komşuluk yarıçapı (piksel). Genelde 3–5</td></tr>
+  <tr><td><code>flags</code></td><td><code>INPAINT_TELEA</code> veya <code>INPAINT_NS</code></td></tr>
+</table>
+
+<h3>2. İki Algoritma</h3>
+<table>
+  <tr><th></th><th>Telea (2004)</th><th>Navier–Stokes (2001)</th></tr>
+  <tr><td>Fikir</td><td><b>Hızlı ilerleme (fast marching)</b>: bölgenin sınırından başlayıp içeri doğru katman katman, komşuların ağırlıklı ortalamasıyla doldurur</td><td>Akışkanlar dinamiğinden esinlenir: kenar çizgilerini (izofotları) boşluğun içine doğru "akıtır"</td></tr>
+  <tr><td>Güçlü yanı</td><td>Hızlı, düzgün sonuç</td><td>Kenarların ve yumuşak geçişlerin devamlılığını daha iyi korur</td></tr>
+  <tr><td>Zayıf yanı</td><td>Dokulu bölgelerde bulanıklık</td><td>Biraz daha yavaş; o da büyük bölgelerde bulanık</td></tr>
+</table>
+<p><b>İzofot (isophote)</b>: aynı parlaklıktaki noktaları birleştiren çizgi; bir görüntünün "eş yükselti eğrileri" gibi düşünülebilir.</p>
+<h4>Temel varsayım: görüntü "pürüzsüz"dür</h4>
+<p>Kayıp değeri bilmenin yolu yoktur; inpainting <b>makul bir tahmin</b> yapar. Ortak varsayım: görüntü çoğu yerde yavaş değişir, yani "her eksik piksel komşularının ortalamasıdır". Bunu tüm eksik piksellerde aynı anda sağlayan çözüme <b>harmonik interpolasyon</b> denir (∇²I = 0'ın ayrık hâli).</p>
+<p><b>Mini örnek (1 boyut):</b> Satır [100, ?, ?, 130]; koşullar x<sub>1</sub> = (100 + x<sub>2</sub>)/2 ve x<sub>2</sub> = (x<sub>1</sub> + 130)/2.</p>
+<ul>
+  <li>İkinciyi birinciye koy: x<sub>1</sub> = (100 + (x<sub>1</sub> + 130)/2)/2 = 50 + x<sub>1</sub>/4 + 32.5.</li>
+  <li>x<sub>1</sub> − x<sub>1</sub>/4 = 82.5 → 0.75·x<sub>1</sub> = 82.5 → x<sub>1</sub> = 110.</li>
+  <li>x<sub>2</sub> = (110 + 130)/2 = 120. Sağlama: (100 + 120)/2 = 110 ✓.</li>
+</ul>
+<p>Sonuç iki uç arasında doğrusal geçiştir; pratikte komşu ortalaması tekrar tekrar uygulanarak (yinelemeli) çözülür.</p>
+<p>Telea, <b>hızlı ilerleme</b> ile önce sınıra en yakın pikselleri doldurur, onları sonraki katmana kaynak yapar. NS ise renklerle birlikte <b>izofotların yönünü</b> de içeri taşır; kenar çizgisi kesilmeden karşıya devam etmeye çalışır.</p>
+<p><b>Dokuda neden başarısız?</b> Tuğla, çim, kumaşta "ortalama" düz renktir; desen kaybolur. Bunun için <b>yama tabanlı</b> yöntemler (sınırdaki yamaya en çok benzeyen sağlam yamayı kopyalar; "içeriğe duyarlı dolgu") ve büyük bölgelerde derin öğrenme kullanılır.</p>
+
+<h3>3. Maske Üretmek</h3>
+<h4>a) Eşikleme ile (beyaz çizik/yazı)</h4>
+<pre>
+gri = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+_, mask = cv2.threshold(gri, 240, 255, cv2.THRESH_BINARY)     # çok parlak pikseller
+mask = cv2.dilate(mask, np.ones((3, 3), np.uint8), iterations=1)   # kenarları da kapsa
+</pre>
+<h4>b) Renkle (ör. kırmızı filigran)</h4>
+<pre>
+hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+mask = cv2.inRange(hsv, (0, 120, 120), (10, 255, 255))
+</pre>
+<h4>c) Fareyle elle çizmek</h4>
+<pre>
+mask = np.zeros(img.shape[:2], np.uint8)
+ciziyor = False
+
+def fare(olay, x, y, flags, param):
+    global ciziyor
+    if olay == cv2.EVENT_LBUTTONDOWN:
+        ciziyor = True
+    elif olay == cv2.EVENT_LBUTTONUP:
+        ciziyor = False
+    if ciziyor and olay == cv2.EVENT_MOUSEMOVE:
+        cv2.circle(mask, (x, y), 6, 255, -1)
+        cv2.circle(goster, (x, y), 6, (0, 0, 255), -1)
+
+goster = img.copy()
+cv2.namedWindow('ciz')
+cv2.setMouseCallback('ciz', fare)
+while True:
+    cv2.imshow('ciz', goster)
+    tus = cv2.waitKey(1) &amp; 0xFF
+    if tus == ord('i'):                                   # i: onar
+        cv2.imshow('sonuc', cv2.inpaint(img, mask, 3, cv2.INPAINT_TELEA))
+    elif tus == 27:                                       # ESC: çık
+        break
+cv2.destroyAllWindows()
+</pre>
+
+<h3>4. Eski Fotoğraf Onarımı — Akış</h3>
+<ol>
+  <li>Gri/renkli fotoğrafı oku; gerekirse hafif <code>medianBlur</code> ile toz noktalarını azalt.</li>
+  <li>Çizikleri yakalamak için <b>top-hat</b> (parlak ince çizgiler) veya <b>black-hat</b> (koyu çizgiler) + eşikleme (Ders 12).</li>
+  <li>Maskeyi 1–2 piksel genişlet (dilate).</li>
+  <li><code>cv2.inpaint</code> uygula; Telea ve NS sonuçlarını karşılaştır.</li>
+</ol>
+<pre>
+k = cv2.getStructuringElement(cv2.MORPH_RECT, (9, 9))
+tophat = cv2.morphologyEx(gri, cv2.MORPH_TOPHAT, k)
+_, mask = cv2.threshold(tophat, 30, 255, cv2.THRESH_BINARY)
+mask = cv2.dilate(mask, np.ones((3, 3), np.uint8))
+onarilmis = cv2.inpaint(img, mask, 3, cv2.INPAINT_NS)
+</pre>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+
+<div class="ex-box">
+<h4>Örnek 1 (kolay) — Komşu ortalamasıyla tek piksel</h4>
+<p><b>Soru:</b> 3×3 pencere: [[100,104,108],[102,<b>?</b>,110],[104,108,112]]. Ortadaki bozuk piksel 8 komşunun eşit ağırlıklı ortalamasıyla doldurulursa değeri?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Toplam: 100+104 = 204; +108 = 312; +102 = 414; +110 = 524; +104 = 628; +108 = 736; +112 = 848.</li>
+  <li>Ortalama = 848 / 8 = <b>106</b>.</li>
+  <li>Ağırlıklı ortalama (oyuncak 1B örnek, w = 1/d): sol komşu 100 (d = 1), sağ komşu 130 (d = 2) → (100·1 + 130·0.5)/(1 + 0.5) = 165/1.5 = <b>110</b>; yakın komşu daha çok etkiler.</li>
+</ol>
+<p><b>Sonuç:</b> 106 (satır/sütun eğimine uyuyor). Telea da özünde böyle bir <b>ağırlıklı</b> ortalama kullanır (yakın, sınıra dik ve aynı izofottaki komşulara daha çok ağırlık).</p>
+<div class="tip">⚠️ <b>Sık hata:</b> Bozuk pikselin kendi değerini (ör. 0 veya 255) ortalamaya katmak. Maskelenen pikseller bilinmeyen sayılır.</div>
+</div>
+
+<div class="ex-box">
+<h4>Örnek 2 (orta) — Maske neden tek kanal ve uint8?</h4>
+<p><b>Soru:</b> <code>mask = cv2.imread('maske.png')</code> ile okunan maske <code>cv2.inpaint</code>'te hata veriyor. Neden?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li><code>imread</code> varsayılan olarak 3 kanallı (BGR) okur → şekil (h, w, 3).</li>
+  <li>inpaint maskeyi <b>8-bit, tek kanal</b> ister.</li>
+  <li>Düzeltme: <code>cv2.imread('maske.png', 0)</code> veya <code>cv2.cvtColor(mask, cv2.COLOR_BGR2GRAY)</code>. NumPy ile üretilen maske bool ise <code>mask.astype(np.uint8) * 255</code>.</li>
+</ol>
+<p><b>Sonuç:</b> Maske (h, w) ve uint8 olmalı.</p>
+<div class="tip">💡 <b>İpucu:</b> Maske JPEG olarak kaydedilirse sıkıştırma gürültüsü 0/255 dışında değerler üretir; maskeleri PNG kaydet veya okuduktan sonra eşikle.</div>
+</div>
+
+<div class="ex-box">
+<h4>Örnek 3 (orta) — Sentetik çizik: Telea vs NS</h4>
+<p><b>Soru:</b> 150×200'lük yumuşak renk geçişli bir görüntüye 3 px kalınlıkta beyaz çizgi çizildi. Maske eşikleme ile çıkarılıp iki yöntem uygulandı. Hatalar nasıl karşılaştırılır?</p>
+<pre>
+x = np.linspace(0, 255, 200)
+g = np.tile(x, (150, 1)).astype(np.uint8)
+img = cv2.merge([g, g[:, ::-1], np.full_like(g, 120)])
+hasarli = img.copy()
+cv2.line(hasarli, (10, 20), (190, 130), (255, 255, 255), 3)
+
+mask = cv2.inRange(hasarli, (250, 250, 250), (255, 255, 255))
+for f, ad in [(cv2.INPAINT_TELEA, 'TELEA'), (cv2.INPAINT_NS, 'NS')]:
+    r = cv2.inpaint(hasarli, mask, 3, f)
+    print(ad, np.abs(r.astype(int) - img)[mask &gt; 0].mean())
+</pre>
+<p><b>Çözüm:</b> Hata yalnızca maskelenen piksellerde, orijinal (hasarsız) görüntüyle ölçülür.</p>
+<p><b>Sonuç (çalıştırıldı):</b> maske 1 065 piksel; onarımdan önceki ortalama hata ≈ 130.3 gri seviye, Telea ≈ 1.08, NS ≈ 0.21. Doğrusal renk geçişini NS daha iyi sürdürdü.</p>
+<div class="tip">⚠️ <b>Sık hata:</b> Hatayı tüm görüntü üzerinden ölçmek; maskesiz pikseller zaten değişmediği için fark gizlenir.</div>
+</div>
+
+<div class="ex-box">
+<h4>Örnek 4 (orta) — Maskeyi neden genişletiriz?</h4>
+<p><b>Soru:</b> Beyaz yazı eşiklenip doğrudan inpaint edildi, ama harflerin etrafında ince açık renkli bir "hale" kaldı. Neden ve çözüm?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Yazının kenar pikselleri kenar yumuşatma (anti-aliasing) ve JPEG sıkıştırması yüzünden 240'tan düşük, ama arka plandan parlaktır → eşiğe takılmaz.</li>
+  <li>Inpaint bu "yarı bozuk" pikselleri sağlam sanıp kaynak olarak kullanır → hale.</li>
+  <li>Çözüm: maskeyi 3×3 kernel ile 1–2 iterasyon <code>dilate</code> et.</li>
+</ol>
+<p><b>Sonuç:</b> Hale kaybolur. Genişletme fazla olursa (ör. 5 iterasyon) gereksiz yere sağlam piksel de silinir ve bulanıklık artar.</p>
+<div class="tip">💡 <b>İpucu:</b> Maskeyi görüntünün üzerine kırmızı olarak bindirip (<code>goster[mask&gt;0] = (0,0,255)</code>) gözle kontrol et.</div>
+</div>
+
+<div class="ex-box">
+<h4>Örnek 5 (zor) — Hangi işte başarılı, hangisinde değil?</h4>
+<p><b>Soru:</b> Aşağıdakilerden hangileri <code>cv2.inpaint</code> ile iyi sonuç verir? (a) eski fotoğraftaki ince çizikler, (b) fotoğraftaki tarih damgasını kaldırmak, (c) manzaradan bütün bir insanı silmek, (d) tuğla duvardaki büyük leke.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>(a) ✅ İnce, uzun hasar; her pikselin yakınında sağlam komşu var.</li>
+  <li>(b) ✅ Küçük yazı, genelde düz/yumuşak arka plan üzerinde.</li>
+  <li>(c) ❌ Bölge büyük; merkez piksellerin sağlam komşuları çok uzakta → bulanık leke. Derin öğrenme (ör. LaMa) veya örnek tabanlı yöntemler gerekir.</li>
+  <li>(d) ❌/⚠️ Doku (tuğla deseni) çevreden "uzatılamaz"; Telea/NS düzgün renk üretir, desen kaybolur.</li>
+</ol>
+<p><b>Sonuç:</b> (a) ve (b) uygun; (c) ve (d) için klasik inpaint yetersiz.</p>
+<div class="tip">💡 <b>İpucu:</b> Kural: maskenin genişliği inpaintRadius'un birkaç katını geçmiyorsa sonuçlar genelde iyidir.</div>
+</div>
+
+<h3>⚠️ Kavram Yanılgıları</h3>
+<ul>
+  <li><b>"Inpainting kaybolan bilgiyi geri getirir."</b> Getirmez; çevreye uyumlu, inandırıcı bir tahmin üretir. Bir yüzün kapatılmış gözünü, bir plakadaki silinmiş harfi "kurtaramaz". Bu nedenle adli veya bilimsel görüntülerde onarılmış bölgeler gerçek veri gibi yorumlanmamalıdır.</li>
+  <li><b>"Büyük yarıçap daha iyi sonuç verir."</b> inpaintRadius büyüdükçe daha uzak (ve daha az ilgili) pikseller de hesaba girer; sonuç bulanıklaşır ve işlem yavaşlar.</li>
+  <li><b>Maskeyi tam sınırında çizmek:</b> Örnek 4'teki gibi yarı bozuk kenar pikselleri kaynak olarak kullanılır ve hale bırakır; maske her zaman hasardan biraz geniş olmalıdır.</li>
+</ul>
+<p><b>🌍 Gerçek dünya:</b> Eski fotoğraf/film restorasyonu, uydu görüntüsünde bulut boşluğu doldurma, logo/altyazı kaldırma, "leke düzeltme" fırçaları, tıbbi görüntüde implant artefaktı azaltma.</p>
+
+<h3>📝 Alıştırmalar</h3>
+<ol>
+  <li>Bir fotoğrafa <code>cv2.putText</code> ile beyaz yazı ekleyin, sonra maskesini çıkarıp yazıyı silin.
+    <details><summary>Cevabı göster</summary>Yazıyı aynı zamanda boş bir maskeye de 255 ile çizin (veya eşikleyin) → dilate → <code>cv2.inpaint(img, mask, 3, cv2.INPAINT_TELEA)</code>.</details></li>
+  <li>inpaintRadius 1, 3, 10 için sonuçları karşılaştırın. Ne gözlersiniz?
+    <details><summary>Cevabı göster</summary>Küçük yarıçap daha keskin ama bazen lekeli; büyük yarıçap daha yumuşak/bulanık ve daha yavaş. 3–5 genelde iyi dengedir.</details></li>
+  <li>Maske 3 kanallı geldi. Nasıl tek kanala çevirirsiniz?
+    <details><summary>Cevabı göster</summary><code>mask = cv2.cvtColor(mask, cv2.COLOR_BGR2GRAY)</code>; ardından <code>cv2.threshold(mask, 127, 255, cv2.THRESH_BINARY)</code>.</details></li>
+  <li>Koyu renkli çizikler için hangi morfolojik işlem maskeyi çıkarmaya yardım eder?
+    <details><summary>Cevabı göster</summary>Black-hat (closing − görüntü), ardından eşikleme.</details></li>
+</ol>
+
+<div class="summary-box">
+<b>📌 Özet</b>
+<ul>
+  <li>Inpainting, maskedeki bilinmeyen pikselleri çevreden tahminle doldurur: <code>cv2.inpaint(img, mask, r, flag)</code>.</li>
+  <li>Maske: 8-bit, tek kanal, aynı boyut; 255 = onar. Biraz genişletmek (dilate) haleyi önler.</li>
+  <li>Telea: hızlı ağırlıklı ortalama; NS: kenar/izofot devamlılığı daha iyi.</li>
+  <li>İnce ve küçük hasarlarda çok başarılı; büyük ve dokulu bölgelerde yetersiz.</li>
+</ul>
+</div>
+
+<div class="lesson-nav">
+  <a href="/blog/imageprocessing/img_aruco/index.html">← 25. ArUco / AR</a>
+  <a href="/blog/imageprocessing/">Ders Ana Sayfası</a>
+  <a href="/blog/imageprocessing/img_pyramid/index.html">27. Image Pyramid →</a>
+</div>
+
+      </div></article></div></div>
+    <footer class="fixed-bottom">© Copyright 2025 Evrim Ersin Kangal.</footer>
+  </body>
+</html>

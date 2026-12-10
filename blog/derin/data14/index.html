@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>Evrim Ersin Kangal | Derin Öğrenme · 14 · ResNet — Skip Connections</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/css/mdb.min.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css"/>
+    <link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Roboto+Slab:100,300,400,500,700|Material+Icons">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧠</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="canonical" href="https://kangal.github.io/blog/derin/data14/">
+    <script src="/assets/js/theme.js"></script>
+    <script src="/assets/js/dark_mode.js"></script>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 40px; }
+      .container, .post-content { text-align: justify; }
+      pre { background-color: #f4f7fb; color: #003566; overflow-x: auto; font-size: 15px; line-height: 1.5; font-family: "Courier New", monospace; text-align: left; white-space: pre-wrap; max-width: 820px; padding: 12px; border-radius: 4px; display: block; margin: 10px 0; border-left: 4px solid #003566; }
+      table { border-collapse: collapse; margin: 14px 0; width: 100%; max-width: 820px; }
+      table th, table td { border: 1px solid #d8dde6; padding: 8px 12px; text-align: left; }
+      table th { background: #e3f2fd; color: #003566; }
+      table tr:nth-child(even) td { background: #fafbfd; }
+      h2 { color: #003566; border-bottom: 2px solid #e3f2fd; padding-bottom: 6px; margin-top: 28px; }
+      h3 { color: #f77f00; margin-top: 22px; }
+      .post-title { color: #003566; }
+      code { background: #e3f2fd; color: #003566; padding: 1px 5px; border-radius: 3px; font-family: "Courier New", monospace; }
+      .info-box { background: #e3f2fd; border-left: 4px solid #003566; padding: 12px 16px; margin: 14px 0; border-radius: 4px; }
+      .warn-box { background: #fff3e0; border-left: 4px solid #f77f00; padding: 12px 16px; margin: 14px 0; border-radius: 4px; }
+      .danger-box { background: #ffebee; border-left: 4px solid #c62828; padding: 12px 16px; margin: 14px 0; border-radius: 4px; }
+      .tip-box { background: #fffde7; border-left: 4px solid #ffba08; padding: 12px 16px; margin: 14px 0; border-radius: 4px; }
+      .success-box { background: #e8f5e9; border-left: 4px solid #2e7d32; padding: 12px 16px; margin: 14px 0; border-radius: 4px; }
+      .viz-card { background:#fff; border:1px solid #e0e6ee; border-radius:10px; padding:18px; margin:18px auto; max-width:820px; box-shadow:0 4px 14px rgba(0,53,102,0.06); }
+      .viz-title { font-size:0.95rem; font-weight:700; color:#003566; margin:0 0 4px; text-align:center; }
+      .viz-caption { font-size:0.82rem; color:#666; text-align:center; margin-top:8px; font-style:italic; }
+      .viz-svg { display:block; width:100%; height:auto; max-width:100%; }
+      .legend { display:flex; justify-content:center; gap:18px; flex-wrap:wrap; margin-top:8px; font-size:0.82rem; }
+      .legend span { display:inline-flex; align-items:center; gap:6px; }
+      .legend i { display:inline-block; width:18px; height:3px; border-radius:2px; }
+    </style>
+  </head>
+  <body class="fixed-top-nav ">
+    <header>
+      <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top">
+        <div class="container">
+          <a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a>
+          <button class="navbar-toggler collapsed ml-auto" type="button" data-toggle="collapse" data-target="#navbarNav"><span class="sr-only">Toggle navigation</span><span class="icon-bar top-bar"></span><span class="icon-bar middle-bar"></span><span class="icon-bar bottom-bar"></span></button>
+          <div class="collapse navbar-collapse text-right" id="navbarNav">
+            <ul class="navbar-nav ml-auto flex-nowrap">
+              <li class="nav-item "><a class="nav-link" href="/">about</a></li>
+              <li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li>
+              <li class="nav-item "><a class="nav-link" href="/projects/">projects</a></li>
+              <div class="toggle-container"><a id="light-toggle"><i class="fas fa-moon"></i><i class="fas fa-sun"></i></a></div>
+            </ul>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <div class="container mt-5">
+      <div class="post">
+      <header class="post-header">
+        <h2 class="post-title">14. ResNet — Skip Connections</h2>
+
+<!-- ===================================================== -->
+<!-- ŞEKİL 0 — RESNET AİLESİ                                 -->
+<!-- ===================================================== -->
+<div class="viz-card">
+  <div class="viz-title">🔗 Şekil 0 — ResNet ve Akrabaları: Skip Connection Devrimi</div>
+  <svg class="viz-svg" viewBox="0 0 600 230" xmlns="http://www.w3.org/2000/svg">
+    <text x="300" y="20" font-size="13" font-weight="700" fill="#003566" text-anchor="middle">"y = F(x) + x" — derin öğrenmenin en pahalı tek satırı</text>
+
+    <g transform="translate(15,45)">
+      <rect width="180" height="170" rx="10" fill="#0277BD" fill-opacity="0.10" stroke="#0277BD" stroke-width="2"/>
+      <text x="90" y="22" font-size="12" font-weight="700" fill="#0277BD" text-anchor="middle">ResNet (14.2-7)</text>
+      <text x="90" y="48" font-size="10" fill="#1a2530" text-anchor="middle">basic + bottleneck blok</text>
+      <text x="90" y="72" font-size="10" font-family="monospace" fill="#003566" text-anchor="middle">y = ReLU(F(x) + x)</text>
+      <text x="90" y="98" font-size="10" fill="#1a2530" text-anchor="middle">18, 34, 50, 101, 152</text>
+      <text x="90" y="120" font-size="9" fill="#0277BD" font-style="italic" text-anchor="middle">2015 ImageNet kazanan</text>
+      <text x="90" y="135" font-size="9" fill="#0277BD" font-style="italic" text-anchor="middle">CVPR best paper</text>
+    </g>
+
+    <g transform="translate(210,45)">
+      <rect width="180" height="170" rx="10" fill="#43A047" fill-opacity="0.10" stroke="#43A047" stroke-width="2"/>
+      <text x="90" y="22" font-size="12" font-weight="700" fill="#1B5E20" text-anchor="middle">Akrabalar (14.9)</text>
+      <text x="90" y="48" font-size="10" fill="#1a2530" text-anchor="middle">DenseNet · ResNeXt</text>
+      <text x="90" y="62" font-size="10" fill="#1a2530" text-anchor="middle">RegNet · ConvNeXt</text>
+      <text x="90" y="86" font-size="10" font-family="monospace" fill="#003566" text-anchor="middle">skip + tasarım</text>
+      <text x="90" y="120" font-size="9" fill="#1B5E20" font-style="italic" text-anchor="middle">aynı fikrin türevleri</text>
+      <text x="90" y="135" font-size="9" fill="#1B5E20" font-style="italic" text-anchor="middle">2016-2022 hâkim</text>
+    </g>
+
+    <g transform="translate(405,45)">
+      <rect width="180" height="170" rx="10" fill="#6a1b9a" fill-opacity="0.12" stroke="#6a1b9a" stroke-width="2"/>
+      <text x="90" y="22" font-size="12" font-weight="700" fill="#6a1b9a" text-anchor="middle">Etki (14.10)</text>
+      <text x="90" y="48" font-size="10" fill="#1a2530" text-anchor="middle">Transformer'da da skip!</text>
+      <text x="90" y="72" font-size="10" font-family="monospace" fill="#003566" text-anchor="middle">y = LN(MHA(x) + x)</text>
+      <text x="90" y="98" font-size="10" fill="#1a2530" text-anchor="middle">U-Net, Highway, ViT</text>
+      <text x="90" y="120" font-size="9" fill="#6a1b9a" font-style="italic" text-anchor="middle">"derin = skip" oldu</text>
+      <text x="90" y="135" font-size="9" fill="#6a1b9a" font-style="italic" text-anchor="middle">evrensel motif</text>
+    </g>
+  </svg>
+  <div class="viz-caption">Skip connection 2015 sonrası tüm derin mimarilerin standart bileşeni. Bu ders bu tek satırın neden bu kadar dönüştürücü olduğunu açıklıyor.</div>
+</div>
+
+      </header>
+        <article class="post-content" style="text-align:justify">
+            <div class="container">
+
+<div class="info-box">
+<b>Özet:</b> ResNet (He et al., 2015) <b>skip connection</b> ile $\geq 100$ katmanlı ağ eğitiminin önündeki "degradation problem"i çözdü. Tek değişiklik: bir bloğun çıkışına girdisini ekle ($y = F(x) + x$). Bu küçük dokunuş gradient akışını korur, identity fonksiyonunu öğrenmeyi kolaylaştırır ve <b>152 katmanlı</b> modelin ImageNet'i kazanmasını mümkün kıldı. Bu modülde degradation problemi, skip matematiği, basic vs bottleneck bloklar, gradient analizi, pre-activation varyantı ve modern türevleri inceleyeceğiz.
+</div>
+
+<!-- ===================================================== -->
+<!-- 14.1 DEGRADATION PROBLEM                               -->
+<!-- ===================================================== -->
+<h2>14.1) Degradation Problem: "Daha Derin Daha Kötü"</h2>
+
+<p>2015'in büyük şaşkınlığı: <b>56 katmanlı düz</b> ağ, <b>20 katmanlı düz</b> ağdan <b>eğitim</b> verisinde de daha kötü öğreniyordu. Overfit değil — eğitim loss'u da yüksek. Salt optimizasyon problemi.</p>
+
+<div class="viz-card">
+  <div class="viz-title">📉 Şekil 1 — Düz Derin Ağın Çelişkisi</div>
+  <svg class="viz-svg" viewBox="0 0 600 280" xmlns="http://www.w3.org/2000/svg">
+    <g stroke="#eef2f7" stroke-width="1">
+      <line x1="60"  y1="40" x2="60"  y2="240"/>
+      <line x1="156" y1="40" x2="156" y2="240"/>
+      <line x1="252" y1="40" x2="252" y2="240"/>
+      <line x1="348" y1="40" x2="348" y2="240"/>
+      <line x1="444" y1="40" x2="444" y2="240"/>
+      <line x1="540" y1="40" x2="540" y2="240"/>
+      <line x1="60" y1="80"  x2="540" y2="80"/>
+      <line x1="60" y1="120" x2="540" y2="120"/>
+      <line x1="60" y1="160" x2="540" y2="160"/>
+      <line x1="60" y1="200" x2="540" y2="200"/>
+      <line x1="60" y1="240" x2="540" y2="240"/>
+    </g>
+    <line x1="60" y1="240" x2="540" y2="240" stroke="#333" stroke-width="1.5"/>
+    <line x1="60" y1="40"  x2="60"  y2="240" stroke="#333" stroke-width="1.5"/>
+
+    <!-- Plain 20-layer -->
+    <polyline fill="none" stroke="#0277BD" stroke-width="2.5"
+      points="60,80 100,110 150,140 220,165 290,180 360,190 430,195 500,198 540,200"/>
+    <text x="490" y="194" font-size="10" fill="#0277BD" font-weight="700">Plain-20</text>
+
+    <!-- Plain 56-layer (WORSE!) -->
+    <polyline fill="none" stroke="#c62828" stroke-width="2.5"
+      points="60,75 100,100 150,125 220,150 290,165 360,170 430,168 500,165 540,162"/>
+    <text x="490" y="158" font-size="10" fill="#c62828" font-weight="700">Plain-56 🔴</text>
+
+    <!-- ResNet-56 (better) -->
+    <polyline fill="none" stroke="#1B5E20" stroke-width="2.8"
+      points="60,80 100,115 150,150 220,180 290,205 360,222 430,232 500,237 540,239"/>
+    <text x="490" y="236" font-size="10" fill="#1B5E20" font-weight="700">ResNet-56 ✓</text>
+
+    <text x="555" y="244" font-size="11" fill="#333">epoch</text>
+    <text x="65" y="50" font-size="11" fill="#333">eğitim hatası</text>
+  </svg>
+  <div class="legend">
+    <span><i style="background:#0277BD"></i>Plain-20 (sığ)</span>
+    <span><i style="background:#c62828"></i>Plain-56 (derin, kötü!)</span>
+    <span><i style="background:#1B5E20"></i>ResNet-56 (skip ile)</span>
+  </div>
+  <div class="viz-caption">CIFAR-10'da He et al. ölçtü: 56 katmanlı düz ağın <b>eğitim</b> hatası, 20 katmanlı düz ağınkinden bile daha yüksek. Skip connection eklenince 56 katmanlı ağın hatası 20 katmanlı düz ağdan da düşük olur (şematik çizim).</div>
+</div>
+
+<div class="info-box">
+<b>Mantıksal çelişki:</b> 56 katmanlı ağ 20 katmanlının üstüne 36 <b>identity</b> katman koyup en azından aynı sonucu vermeliydi. Verememesi → ağın "identity"yi öğrenmesi pratikte zor. Çözüm: identity'yi <b>varsayılan başlangıç</b> yap.
+</div>
+
+<!-- ===================================================== -->
+<!-- 14.2 SKIP CONNECTION                                   -->
+<!-- ===================================================== -->
+<h2>14.2) Skip Connection: Tek Satırlık Devrim</h2>
+
+<p>Klasik blok: $y = F(x)$. Bir blok girdiyi alır, dönüştürür, yenisini verir.</p>
+
+<p><b>Residual blok:</b></p>
+
+$$\boxed{\;y = F(x) + x\;}$$
+
+<p><b>Sezgi:</b> Bir metni sıfırdan yeniden yazmak yerine yalnızca <i>düzeltmeleri</i> ("track changes") yazmak çok daha kolaydır. Residual blok tam bunu yapar: girdiyi olduğu gibi geçirir, $F$ yalnızca düzeltmeyi (artığı, <i>residual</i>) öğrenir.</p>
+<p>$F$ artık <b>"tam fonksiyon"u</b> öğrenmiyor — <b>"girdiyi nasıl değiştireceğini"</b> öğreniyor. Eğer ideal cevap girdiyse $F = 0$ yeter (tüm ağırlıklar 0). Tüm aktivasyonlar küçükse $F \approx 0$ → blok yaklaşık identity → derinlik <b>zarar vermez</b>.</p>
+
+<div class="viz-card">
+  <div class="viz-title">🔗 Şekil 2 — Plain Blok vs Residual Blok</div>
+  <svg class="viz-svg" viewBox="0 0 600 220" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="arRes" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#0277BD"/></marker></defs>
+
+    <text x="150" y="20" font-size="12" font-weight="700" fill="#003566" text-anchor="middle">Plain Block</text>
+    <text x="450" y="20" font-size="12" font-weight="700" fill="#1B5E20" text-anchor="middle">Residual Block</text>
+
+    <!-- LEFT: plain -->
+    <g transform="translate(70,40)">
+      <rect x="50" y="0" width="60" height="30" rx="6" fill="#e3f2fd" stroke="#003566"/>
+      <text x="80" y="20" text-anchor="middle" font-size="11" fill="#003566" font-weight="700">x</text>
+
+      <line x1="80" y1="30" x2="80" y2="55" stroke="#0277BD" stroke-width="2" marker-end="url(#arRes)"/>
+
+      <rect x="40" y="55" width="80" height="30" rx="6" fill="#fff3e0" stroke="#f77f00"/>
+      <text x="80" y="75" text-anchor="middle" font-size="11" fill="#bf360c">conv-BN-ReLU</text>
+
+      <line x1="80" y1="85" x2="80" y2="110" stroke="#0277BD" stroke-width="2" marker-end="url(#arRes)"/>
+
+      <rect x="40" y="110" width="80" height="30" rx="6" fill="#fff3e0" stroke="#f77f00"/>
+      <text x="80" y="130" text-anchor="middle" font-size="11" fill="#bf360c">conv-BN</text>
+
+      <line x1="80" y1="140" x2="80" y2="165" stroke="#0277BD" stroke-width="2" marker-end="url(#arRes)"/>
+
+      <rect x="50" y="165" width="60" height="30" rx="6" fill="#ffebee" stroke="#c62828"/>
+      <text x="80" y="185" text-anchor="middle" font-size="11" fill="#c62828" font-weight="700">y = F(x)</text>
+    </g>
+
+    <!-- RIGHT: residual -->
+    <g transform="translate(370,40)">
+      <rect x="50" y="0" width="60" height="30" rx="6" fill="#e3f2fd" stroke="#003566"/>
+      <text x="80" y="20" text-anchor="middle" font-size="11" fill="#003566" font-weight="700">x</text>
+
+      <line x1="80" y1="30" x2="80" y2="55" stroke="#0277BD" stroke-width="2" marker-end="url(#arRes)"/>
+
+      <rect x="40" y="55" width="80" height="30" rx="6" fill="#fff3e0" stroke="#f77f00"/>
+      <text x="80" y="75" text-anchor="middle" font-size="11" fill="#bf360c">conv-BN-ReLU</text>
+
+      <line x1="80" y1="85" x2="80" y2="110" stroke="#0277BD" stroke-width="2" marker-end="url(#arRes)"/>
+
+      <rect x="40" y="110" width="80" height="30" rx="6" fill="#fff3e0" stroke="#f77f00"/>
+      <text x="80" y="130" text-anchor="middle" font-size="11" fill="#bf360c">conv-BN</text>
+
+      <line x1="80" y1="140" x2="80" y2="155" stroke="#0277BD" stroke-width="2"/>
+
+      <!-- skip connection: from x down to ⊕ -->
+      <path d="M 110 15 Q 175 15 175 160" stroke="#1B5E20" stroke-width="2.5" fill="none" stroke-dasharray="4,2"/>
+      <line x1="175" y1="160" x2="125" y2="160" stroke="#1B5E20" stroke-width="2.5" marker-end="url(#arRes)"/>
+      <text x="190" y="90" font-size="10" fill="#1B5E20" font-weight="700">skip</text>
+      <text x="190" y="105" font-size="9" fill="#1B5E20" font-style="italic">(identity)</text>
+
+      <!-- ⊕ -->
+      <circle cx="80" cy="160" r="13" fill="#fffde7" stroke="#ffba08" stroke-width="2"/>
+      <text x="80" y="166" text-anchor="middle" font-size="14" fill="#5d4e00" font-weight="700">+</text>
+
+      <line x1="80" y1="173" x2="80" y2="190" stroke="#0277BD" stroke-width="2" marker-end="url(#arRes)"/>
+
+      <rect x="50" y="190" width="60" height="22" rx="6" fill="#e8f5e9" stroke="#1B5E20"/>
+      <text x="80" y="206" text-anchor="middle" font-size="10" fill="#1B5E20" font-weight="700">ReLU</text>
+    </g>
+
+    <text x="450" y="225" text-anchor="middle" font-size="10" fill="#666" font-style="italic">y = ReLU(F(x) + x): "x'i bozulmadan ekle, sonra aktivasyon"</text>
+  </svg>
+  <div class="viz-caption">Tek değişiklik: girdinin "kestirme yolla" çıkışa eklenmesi. Yeşil ok hiç ağırlık taşımaz; sadece <b>identity</b>. F daha sonra "girdi yetersizse ne ekle?" sorusunu cevaplar.</div>
+</div>
+
+<!-- ===================================================== -->
+<!-- 14.3 SAYISAL ÖRNEK                                     -->
+<!-- ===================================================== -->
+<h2>14.3) Tam Sayısal Örnek (4-Boyutlu Vektör)</h2>
+
+<p>Girdi $x = (1.0,\ -0.5,\ 0.8,\ 0.3)$. İki katmanlı $F$:</p>
+
+$$W_1 = \begin{pmatrix} 0.2 & -0.1 & 0.3 & 0.0 \\ 0.1 & 0.5 & -0.2 & 0.4 \\ -0.3 & 0.2 & 0.1 & 0.0 \\ 0.0 & 0.1 & 0.0 & -0.5 \end{pmatrix}, \quad b_1 = (0.1,\ 0.0,\ -0.1,\ 0.2)$$
+
+<h3>Adım 1 — İlk Lineer + ReLU</h3>
+
+$$z_1 = W_1 x + b_1 = (0.59,\ -0.19,\ -0.42,\ 0)$$
+$$a_1 = \mathrm{ReLU}(z_1) = (0.59,\ 0,\ 0,\ 0)$$
+
+<p>3 nöron ölü! Plain blokta bu veri felakettir — bilgi büyük ölçüde kayboldu.</p>
+
+<h3>Adım 2 — İkinci Lineer (BN'siz, ReLU'suz)</h3>
+
+$$W_2 = \begin{pmatrix} 0.3 & 0.1 & 0.0 & 0.2 \\ 0.2 & -0.4 & 0.1 & 0.0 \\ 0.0 & 0.3 & -0.1 & 0.5 \\ 0.4 & 0.0 & 0.2 & -0.3 \end{pmatrix}, \quad b_2 = (0.0,\ 0.0,\ 0.1,\ -0.1)$$
+
+$$F(x) = W_2 a_1 + b_2 = (0.177,\ 0.118,\ 0.1,\ 0.136)$$
+
+<h3>Adım 3 — Plain vs Residual Karşılaştırması</h3>
+
+<table>
+<tr><th>Mimari</th><th>Çıkış</th></tr>
+<tr><td>Plain: $y = \mathrm{ReLU}(F(x))$</td><td>$(0.177,\ 0.118,\ 0.1,\ 0.136)$</td></tr>
+<tr><td>Residual: $y = \mathrm{ReLU}(F(x) + x)$</td><td>$(\mathbf{1.177},\ 0,\ \mathbf{0.9},\ \mathbf{0.436})$</td></tr>
+</table>
+
+<p>Hesap (residual):</p>
+$$F(x) + x = (0.177 + 1.0,\ 0.118 - 0.5,\ 0.1 + 0.8,\ 0.136 + 0.3) = (1.177,\ -0.382,\ 0.9,\ 0.436)$$
+$$\mathrm{ReLU} \to (1.177,\ 0,\ 0.9,\ 0.436)$$
+
+<div class="success-box">
+<b>Anahtar gözlem:</b> Plain blok girdideki bilginin <b>çoğunu kaybetti</b> (0.177 vs 1.0). Residual blok x'i koruyup üzerine küçük bir düzeltme ekledi. 100 blok üst üste gelince fark dramatik: plain ağda bilgi <b>üstel</b> kaybolur, residual'da korunur.
+</div>
+
+<!-- ===================================================== -->
+<!-- 14.4 GRADIENT AKIŞI                                    -->
+<!-- ===================================================== -->
+<h2>14.4) Gradient Akışı: Skip'in Gerçek Gücü</h2>
+
+<p>Residual blok için backprop:</p>
+
+$$\dfrac{\partial y}{\partial x} = \dfrac{\partial F}{\partial x} + I$$
+
+<p>"+ I" terimi sayesinde gradient için her zaman <b>doğrudan bir yol</b> vardır: $\partial F/\partial x$ çok küçük olsa bile üst katmandaki gradient kestirme yoldan aynen geri akar. (Burada $I$ birim matristir; skaler durumda 1.)</p>
+
+<p>$L$ residual blok zinciri için:</p>
+
+$$\dfrac{\partial L}{\partial x_0} = \dfrac{\partial L}{\partial x_L} \cdot \prod_{\ell=1}^{L} \left( I + \dfrac{\partial F_\ell}{\partial x_{\ell-1}} \right)$$
+
+<p>Karşılaştır plain ile (Modül 4): $\prod W_\ell^\top \mathrm{diag}(\sigma'(z_\ell))$. Bu çarpan zinciri üssel olarak 0'a gidebilir. Residual çarpım açıldığında ise $I + \sum_\ell \partial F_\ell/\partial x + \dots$ biçimini alır: içinde <b>tek başına $I$ terimi</b> bulunur, yani $\partial L/\partial x_L$ doğrudan $x_0$'a ulaşır. Diğer terimlerin bunu tam olarak iptal etmesi pratikte olası değildir. (Tam identity yolu için toplamadan sonra ReLU olmaması gerekir → bkz. 14.6 pre-activation.)</p>
+
+<div class="viz-card">
+  <div class="viz-title">↩️ Şekil 3 — Gradient Akışı: Plain vs Residual</div>
+  <svg class="viz-svg" viewBox="0 0 600 240" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arGP" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#c62828"/></marker>
+    </defs>
+
+    <!-- LEFT: plain -->
+    <g transform="translate(40,40)">
+      <text x="80" y="-5" text-anchor="middle" font-size="11" font-weight="700" fill="#003566">Plain (gradient kayboluyor)</text>
+      <rect x="50" y="0"   width="60" height="25" rx="4" fill="#fff3e0" stroke="#f77f00"/>
+      <text x="80" y="17" text-anchor="middle" font-size="10" fill="#bf360c">F₁</text>
+      <rect x="50" y="40"  width="60" height="25" rx="4" fill="#fff3e0" stroke="#f77f00"/>
+      <text x="80" y="57" text-anchor="middle" font-size="10" fill="#bf360c">F₂</text>
+      <rect x="50" y="80"  width="60" height="25" rx="4" fill="#fff3e0" stroke="#f77f00"/>
+      <text x="80" y="97" text-anchor="middle" font-size="10" fill="#bf360c">F₃</text>
+      <rect x="50" y="120" width="60" height="25" rx="4" fill="#fff3e0" stroke="#f77f00"/>
+      <text x="80" y="137" text-anchor="middle" font-size="10" fill="#bf360c">F₄</text>
+
+      <!-- Backward arrows getting fainter -->
+      <line x1="80" y1="40" x2="80" y2="28" stroke="#c62828" stroke-width="3" marker-end="url(#arGP)"/>
+      <line x1="80" y1="80" x2="80" y2="68" stroke="#c62828" stroke-width="2" stroke-opacity="0.6" marker-end="url(#arGP)"/>
+      <line x1="80" y1="120" x2="80" y2="108" stroke="#c62828" stroke-width="1.5" stroke-opacity="0.3" marker-end="url(#arGP)"/>
+      <line x1="80" y1="160" x2="80" y2="148" stroke="#c62828" stroke-width="0.8" stroke-opacity="0.15" marker-end="url(#arGP)"/>
+
+      <text x="125" y="32" font-size="9" fill="#c62828">×W₁'σ'</text>
+      <text x="125" y="72" font-size="9" fill="#c62828" opacity="0.7">×W₂'σ'</text>
+      <text x="125" y="112" font-size="9" fill="#c62828" opacity="0.4">×W₃'σ'</text>
+      <text x="125" y="152" font-size="9" fill="#c62828" opacity="0.2">≈0 ⛔</text>
+
+      <text x="80" y="190" text-anchor="middle" font-size="10" fill="#c62828" font-weight="700">vanish</text>
+    </g>
+
+    <!-- RIGHT: residual -->
+    <g transform="translate(370,40)">
+      <text x="80" y="-5" text-anchor="middle" font-size="11" font-weight="700" fill="#1B5E20">Residual (gradient korunuyor)</text>
+      <rect x="50" y="0"   width="60" height="25" rx="4" fill="#fff3e0" stroke="#f77f00"/>
+      <text x="80" y="17" text-anchor="middle" font-size="10" fill="#bf360c">F₁ + I</text>
+      <rect x="50" y="40"  width="60" height="25" rx="4" fill="#fff3e0" stroke="#f77f00"/>
+      <text x="80" y="57" text-anchor="middle" font-size="10" fill="#bf360c">F₂ + I</text>
+      <rect x="50" y="80"  width="60" height="25" rx="4" fill="#fff3e0" stroke="#f77f00"/>
+      <text x="80" y="97" text-anchor="middle" font-size="10" fill="#bf360c">F₃ + I</text>
+      <rect x="50" y="120" width="60" height="25" rx="4" fill="#fff3e0" stroke="#f77f00"/>
+      <text x="80" y="137" text-anchor="middle" font-size="10" fill="#bf360c">F₄ + I</text>
+
+      <!-- Skip highway -->
+      <path d="M 30 15 L 30 160" stroke="#1B5E20" stroke-width="2.5" stroke-dasharray="4,2"/>
+      <text x="15" y="90" font-size="9" fill="#1B5E20" font-weight="700">skip</text>
+
+      <!-- Strong backward arrows (don't fade) -->
+      <line x1="80" y1="40" x2="80" y2="28" stroke="#c62828" stroke-width="3" marker-end="url(#arGP)"/>
+      <line x1="80" y1="80" x2="80" y2="68" stroke="#c62828" stroke-width="3" marker-end="url(#arGP)"/>
+      <line x1="80" y1="120" x2="80" y2="108" stroke="#c62828" stroke-width="3" marker-end="url(#arGP)"/>
+      <line x1="80" y1="160" x2="80" y2="148" stroke="#c62828" stroke-width="3" marker-end="url(#arGP)"/>
+
+      <text x="125" y="32" font-size="9" fill="#c62828">×(I+W₁'σ')</text>
+      <text x="125" y="72" font-size="9" fill="#c62828">×(I+W₂'σ')</text>
+      <text x="125" y="112" font-size="9" fill="#c62828">×(I+W₃'σ')</text>
+      <text x="125" y="152" font-size="9" fill="#c62828">≈1 ✓</text>
+
+      <text x="80" y="190" text-anchor="middle" font-size="10" fill="#1B5E20" font-weight="700">akıyor</text>
+    </g>
+  </svg>
+  <div class="viz-caption">Plain ağda gradient her katmanda bir çarpan toplar → kuyrukta sönebilir. Residual'da $(I + \cdot)$ çarpanı 1 civarında kalır (kestirme yolda $I$ terimi hep vardır) — derin ağ "gradient otobanı" gibi çalışır.</div>
+</div>
+
+<!-- ===================================================== -->
+<!-- 14.5 BLOK VARYANTLARI                                  -->
+<!-- ===================================================== -->
+<h3>Açılmış Görünüm: Residual Ağ = Birçok Yolun Toplamı</h3>
+<p>İki residual bloğu art arda yazıp açalım ($x_1 = x_0 + F_1(x_0)$, $x_2 = x_1 + F_2(x_1)$):</p>
+$$x_2 = x_0 + F_1(x_0) + F_2\bigl(x_0 + F_1(x_0)\bigr)$$
+<p>Bilgi girdiden çıkışa farklı yollarla ulaşır: hiçbir bloğa uğramadan (yalnızca skip), yalnızca $F_1$'den, yalnızca $F_2$'den veya ikisinden birden geçerek. Her blokta "$F$'den geç ya da atla" diye iki seçenek olduğundan $n$ blokta $2^n$ yol vardır: 3 blokta 8, 10 blokta 1024 yol. Bu yolların çoğu ağın tam derinliğinden çok daha kısadır. Veit ve ark. (2016) bu gözlemden yola çıkarak residual ağların bir ölçüde "birçok sığ ağın topluluğu (ensemble)" gibi davrandığını ve eğitimde gradientin büyük kısmının görece kısa yollardan aktığını öne sürmüştür; eğitilmiş bir ResNet'ten tek bir bloğu silmenin performansı genellikle yalnızca biraz düşürmesi bu yorumla uyumludur (düz bir ağda tek katmanı silmek ise ağı çökertir).</p>
+<p>Benzetme: düz ağ, tek bir köprüden geçmek zorunda olan bir yol gibidir — köprü çökerse ulaşım durur. Residual ağ ise birçok alternatif güzergâhı olan bir şehir haritasıdır; bir sokak kapansa da trafik başka yoldan akar.</p>
+
+<h2>14.5) Basic vs Bottleneck Blok</h2>
+
+<p>İki blok türü:</p>
+
+<table>
+<tr><th>Blok</th><th>Yapı</th><th>Kullanım</th></tr>
+<tr><td><b>Basic</b></td><td>3×3 → 3×3</td><td>ResNet-18, 34</td></tr>
+<tr><td><b>Bottleneck</b></td><td>1×1 → 3×3 → 1×1</td><td>ResNet-50, 101, 152</td></tr>
+</table>
+
+<h3>Bottleneck'in Sırrı: Parametre Tasarrufu</h3>
+
+<p>256 kanallı girdi için 3×3 conv:</p>
+
+$$\#\text{params}_{\text{basic}} = 3 \cdot 3 \cdot 256 \cdot 256 \times 2 = 1\,179\,648 \approx 1.2\text{M}$$
+
+<p>Bottleneck (256 → 64 → 64 → 256):</p>
+
+$$\#\text{params}_{\text{bn}} = (1 \cdot 1 \cdot 256 \cdot 64) + (3 \cdot 3 \cdot 64 \cdot 64) + (1 \cdot 1 \cdot 64 \cdot 256)$$
+$$= 16\,384 + 36\,864 + 16\,384 = 69\,632 \approx 70\text{K}$$
+
+<p><b>17× daha ucuz!</b> (Bu oran <i>aynı 256 kanal genişliğinde</i> iki 3×3 conv kullanmakla kıyaslar. ResNet'te basic bloklar daha dar — 64 kanal — kullanılır; adil kıyas için bkz. Çözümlü Örnek 4.) 1×1 convler "kanal sıkıştırıcı" + "kanal genişletici" işlevi görür; 3×3 yalnız sıkıştırılmış uzayda işlem yapar.</p>
+
+<div class="viz-card">
+  <div class="viz-title">🔻 Şekil 4 — Basic vs Bottleneck Blok</div>
+  <svg class="viz-svg" viewBox="0 0 600 240" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="arBN2" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#0277BD"/></marker></defs>
+
+    <text x="150" y="20" font-size="12" font-weight="700" fill="#003566" text-anchor="middle">Basic Block (ResNet-18/34)</text>
+    <text x="450" y="20" font-size="12" font-weight="700" fill="#bf360c" text-anchor="middle">Bottleneck (ResNet-50+)</text>
+
+    <!-- LEFT: basic -->
+    <g transform="translate(70,40)">
+      <rect x="40" y="0"   width="80" height="22" rx="4" fill="#e3f2fd" stroke="#003566"/>
+      <text x="80" y="16" text-anchor="middle" font-size="10" fill="#003566" font-weight="700">x (256 ch)</text>
+      <line x1="80" y1="22" x2="80" y2="40" stroke="#0277BD" stroke-width="2" marker-end="url(#arBN2)"/>
+
+      <rect x="40" y="40"  width="80" height="22" rx="4" fill="#fff3e0" stroke="#f77f00"/>
+      <text x="80" y="56" text-anchor="middle" font-size="10" fill="#bf360c">3×3, 256 → 256</text>
+      <line x1="80" y1="62" x2="80" y2="80" stroke="#0277BD" stroke-width="2" marker-end="url(#arBN2)"/>
+
+      <rect x="40" y="80"  width="80" height="22" rx="4" fill="#fff3e0" stroke="#f77f00"/>
+      <text x="80" y="96" text-anchor="middle" font-size="10" fill="#bf360c">3×3, 256 → 256</text>
+      <line x1="80" y1="102" x2="80" y2="120" stroke="#0277BD" stroke-width="2" marker-end="url(#arBN2)"/>
+
+      <circle cx="80" cy="135" r="13" fill="#fffde7" stroke="#ffba08" stroke-width="2"/>
+      <text x="80" y="141" text-anchor="middle" font-size="14" fill="#5d4e00" font-weight="700">+</text>
+
+      <!-- skip -->
+      <path d="M 120 11 Q 175 11 175 135" stroke="#1B5E20" stroke-width="2" fill="none" stroke-dasharray="3,2"/>
+      <line x1="175" y1="135" x2="93" y2="135" stroke="#1B5E20" stroke-width="2" marker-end="url(#arBN2)"/>
+
+      <text x="80" y="180" text-anchor="middle" font-size="10" fill="#003566" font-weight="700">~1.2 M param</text>
+    </g>
+
+    <!-- RIGHT: bottleneck -->
+    <g transform="translate(370,40)">
+      <rect x="40" y="0"   width="80" height="22" rx="4" fill="#e3f2fd" stroke="#003566"/>
+      <text x="80" y="16" text-anchor="middle" font-size="10" fill="#003566" font-weight="700">x (256 ch)</text>
+      <line x1="80" y1="22" x2="80" y2="34" stroke="#0277BD" stroke-width="2" marker-end="url(#arBN2)"/>
+
+      <rect x="40" y="34"  width="80" height="20" rx="4" fill="#e8f5e9" stroke="#1B5E20"/>
+      <text x="80" y="48" text-anchor="middle" font-size="9" fill="#1B5E20" font-weight="700">1×1, 256 → 64 ↓</text>
+      <line x1="80" y1="54" x2="80" y2="64" stroke="#0277BD" stroke-width="2" marker-end="url(#arBN2)"/>
+
+      <rect x="40" y="64"  width="80" height="20" rx="4" fill="#fff3e0" stroke="#f77f00"/>
+      <text x="80" y="78" text-anchor="middle" font-size="9" fill="#bf360c" font-weight="700">3×3, 64 → 64</text>
+      <line x1="80" y1="84" x2="80" y2="94" stroke="#0277BD" stroke-width="2" marker-end="url(#arBN2)"/>
+
+      <rect x="40" y="94"  width="80" height="20" rx="4" fill="#e8f5e9" stroke="#1B5E20"/>
+      <text x="80" y="108" text-anchor="middle" font-size="9" fill="#1B5E20" font-weight="700">1×1, 64 → 256 ↑</text>
+      <line x1="80" y1="114" x2="80" y2="125" stroke="#0277BD" stroke-width="2" marker-end="url(#arBN2)"/>
+
+      <circle cx="80" cy="138" r="13" fill="#fffde7" stroke="#ffba08" stroke-width="2"/>
+      <text x="80" y="144" text-anchor="middle" font-size="14" fill="#5d4e00" font-weight="700">+</text>
+
+      <path d="M 120 11 Q 175 11 175 138" stroke="#1B5E20" stroke-width="2" fill="none" stroke-dasharray="3,2"/>
+      <line x1="175" y1="138" x2="93" y2="138" stroke="#1B5E20" stroke-width="2" marker-end="url(#arBN2)"/>
+
+      <text x="80" y="180" text-anchor="middle" font-size="10" fill="#bf360c" font-weight="700">~70 K param (17× az)</text>
+    </g>
+
+    <text x="300" y="220" text-anchor="middle" font-size="10" fill="#666" font-style="italic">1×1 conv'lar "kanal-yön projeksiyon" — uzaysal değil, kanal-içi karıştırma yapar.</text>
+  </svg>
+  <div class="viz-caption">Bottleneck önce kanalı sıkıştırır (1×1, 256→64), sonra ucuz 3×3 yapar, sonra geri açar (1×1, 64→256). Aynı 256 kanal genişliğinde iki 3×3 conv'a göre yaklaşık 17× daha az parametre ve işlem.</div>
+</div>
+
+<!-- ===================================================== -->
+<!-- 14.6 PRE-ACTIVATION                                    -->
+<!-- ===================================================== -->
+<h2>14.6) Pre-activation (ResNet v2)</h2>
+
+<p>He et al. (2016), "Identity Mappings in Deep Residual Networks". Klasik düzen $(F\,\to\,\text{add}\,\to\,\text{ReLU})$ yerine <b>BN-ReLU</b> conv'dan önce geliyor:</p>
+
+<table>
+<tr><th>Sıralama</th><th>Tipik blok</th><th>Adlandırma</th></tr>
+<tr><td>Klasik (v1)</td><td>Conv → BN → ReLU → Conv → BN → <b>+x</b> → ReLU</td><td>"post-activation"</td></tr>
+<tr><td>Yeni (v2)</td><td>BN → ReLU → Conv → BN → ReLU → Conv → <b>+x</b></td><td>"pre-activation"</td></tr>
+</table>
+
+<p>Pre-activation skip yolunda <b>hiçbir nonlinearity</b> yok → identity tam sağlanır → 1000+ katmanlı ağlar bile eğitilebilir hâle gelir. Transformer'lardaki pre-LN düzeni de aynı fikre dayanır (bkz. 14.9).</p>
+
+<!-- ===================================================== -->
+<!-- 14.7 RESNET VARYANTLARI                                -->
+<!-- ===================================================== -->
+<h2>14.7) ResNet Varyantları</h2>
+
+<table>
+<tr><th>Model</th><th>Blok tipi</th><th>Blok dağılımı</th><th>Param</th><th>FLOPs (224²)</th><th>ImageNet top-1</th></tr>
+<tr><td>ResNet-18</td><td>basic</td><td>2,2,2,2</td><td>11.7M</td><td>1.8 G</td><td>69.8%</td></tr>
+<tr><td>ResNet-34</td><td>basic</td><td>3,4,6,3</td><td>21.8M</td><td>3.7 G</td><td>73.3%</td></tr>
+<tr><td>ResNet-50</td><td>bottleneck</td><td>3,4,6,3</td><td>25.6M</td><td>4.1 G</td><td>76.0%</td></tr>
+<tr><td>ResNet-101</td><td>bottleneck</td><td>3,4,23,3</td><td>44.5M</td><td>7.8 G</td><td>77.4%</td></tr>
+<tr><td>ResNet-152</td><td>bottleneck</td><td>3,8,36,3</td><td>60.2M</td><td>11.6 G</td><td>78.3%</td></tr>
+</table>
+
+<p>"3,4,6,3" = 4 evre, sırasıyla 3, 4, 6, 3 blok. İlk evre hariç her evrenin başında stride-2 ile uzamsal boyut yarıya iner ve kanal iki katına çıkar (ilk evreden önce küçültmeyi stem'deki $7\times7$ stride-2 conv ve max-pool yapar: $224\to56$). Tablodaki doğruluklar torchvision'ın ilk (V1) ağırlıklarına aittir.</p>
+
+<!-- ===================================================== -->
+<!-- 14.8 BOYUT UYUMSUZLUĞU                                 -->
+<!-- ===================================================== -->
+<h2>14.8) Skip Boyutsal Uyumsuzluğu: Projeksiyon Skip</h2>
+
+<p>$F(x) + x$ ancak $F(x)$ ve $x$ <b>aynı şekilde</b> ise tanımlı. Stride veya kanal değişimi varsa:</p>
+
+$$y = F(x) + W_s\,x$$
+
+<p>$W_s$ tipik <b>1×1 conv stride 2</b>: hem örneklemeyi yarıya indirir, hem kanal sayısını eşler. Ekstra parametre küçük, kazanım büyük.</p>
+
+<!-- ===================================================== -->
+<!-- 14.9 MODERN AKRABALAR                                  -->
+<!-- ===================================================== -->
+<h2>14.9) Modern Akrabalar</h2>
+
+<table>
+<tr><th>Model</th><th>Skip varyantı</th><th>Anahtar fikir</th></tr>
+<tr><td>DenseNet</td><td>$y = [x_0, x_1, ..., x_{\ell-1}]$ (concat)</td><td>Her katman hepsine bağlı; param ekonomik</td></tr>
+<tr><td>ResNeXt</td><td>$y = \sum_i F_i(x) + x$ (gruplu)</td><td>Aynı parametre bütçesinde paralel yol sayısını ("cardinality") artırmak, derinlik/genişlik artırmaktan daha verimli</td></tr>
+<tr><td>Highway Network</td><td>$y = T(x)\cdot F(x) + (1-T(x))\cdot x$</td><td>ResNet'in atası, "öğrenilebilir kapı"</td></tr>
+<tr><td>Squeeze-Excitation (SE)</td><td>$y = s(x) \cdot F(x) + x$</td><td>Kanal bazlı dikkat</td></tr>
+<tr><td>U-Net</td><td>encoder–decoder skip</td><td>Yüksek çözünürlük detayını koru (segmentasyon)</td></tr>
+<tr><td>Transformer</td><td>$y = \mathrm{LN}(\mathrm{MHA}(x) + x)$ (orijinal, post-LN); modern: $y = x + \mathrm{MHA}(\mathrm{LN}(x))$ (pre-LN)</td><td>Skip evrensel motif: dikkatte de aynı. Pre-LN, ResNet v2 ile aynı fikirdir</td></tr>
+<tr><td>ConvNeXt (2022)</td><td>ResNet + Transformer trickleri</td><td>"CNN hâlâ rekabetçi"</td></tr>
+</table>
+
+<!-- ===================================================== -->
+<!-- 14.10 PYTORCH                                          -->
+<!-- ===================================================== -->
+<h2>14.10) PyTorch Karşılığı</h2>
+
+<pre>import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+class BasicBlock(nn.Module):
+    """ResNet-18/34 için basic blok."""
+    expansion = 1
+
+    def __init__(self, in_ch, out_ch, stride=1):
+        super().__init__()
+        self.conv1 = nn.Conv2d(in_ch, out_ch, 3, stride=stride, padding=1, bias=False)
+        self.bn1   = nn.BatchNorm2d(out_ch)
+        self.conv2 = nn.Conv2d(out_ch, out_ch, 3, stride=1, padding=1, bias=False)
+        self.bn2   = nn.BatchNorm2d(out_ch)
+
+        # Boyut uyumsuzsa projeksiyon skip
+        self.shortcut = nn.Identity()
+        if stride != 1 or in_ch != out_ch:
+            self.shortcut = nn.Sequential(
+                nn.Conv2d(in_ch, out_ch, 1, stride=stride, bias=False),
+                nn.BatchNorm2d(out_ch),
+            )
+
+    def forward(self, x):
+        out = F.relu(self.bn1(self.conv1(x)))
+        out = self.bn2(self.conv2(out))
+        out = out + self.shortcut(x)              # KRİTİK: F(x) + x
+        return F.relu(out)
+
+
+class BottleneckBlock(nn.Module):
+    """ResNet-50/101/152 için bottleneck (1×1→3×3→1×1)."""
+    expansion = 4
+
+    def __init__(self, in_ch, mid_ch, stride=1):
+        super().__init__()
+        out_ch = mid_ch * self.expansion
+        self.conv1 = nn.Conv2d(in_ch, mid_ch, 1, bias=False)
+        self.bn1   = nn.BatchNorm2d(mid_ch)
+        self.conv2 = nn.Conv2d(mid_ch, mid_ch, 3, stride=stride, padding=1, bias=False)
+        self.bn2   = nn.BatchNorm2d(mid_ch)
+        self.conv3 = nn.Conv2d(mid_ch, out_ch, 1, bias=False)
+        self.bn3   = nn.BatchNorm2d(out_ch)
+
+        self.shortcut = nn.Identity()
+        if stride != 1 or in_ch != out_ch:
+            self.shortcut = nn.Sequential(
+                nn.Conv2d(in_ch, out_ch, 1, stride=stride, bias=False),
+                nn.BatchNorm2d(out_ch),
+            )
+
+    def forward(self, x):
+        out = F.relu(self.bn1(self.conv1(x)))
+        out = F.relu(self.bn2(self.conv2(out)))
+        out = self.bn3(self.conv3(out))
+        out = out + self.shortcut(x)
+        return F.relu(out)
+
+
+# --- Hazır kullanım ---
+import torchvision.models as M
+
+resnet50 = M.resnet50(weights=M.ResNet50_Weights.IMAGENET1K_V2)
+resnet50.eval()
+
+x = torch.randn(1, 3, 224, 224)
+logits = resnet50(x)                              # (1, 1000)
+
+# Fine-tuning için son katmanı değiştir
+resnet50.fc = nn.Linear(2048, num_classes)        # 1000 → senin sınıf sayın</pre>
+
+<div class="tip-box">
+<b>Pratik kural:</b> Yeni bir vision görevine başlarken ImageNet üzerinde önceden eğitilmiş ResNet-50 ile başla. Önce gövdeyi freeze edip sadece yeni son FC'yi normal lr ile (ör. 1e-3) eğit; sonra istersen tüm ağı çözüp küçük lr (1e-4 – 1e-5) ile fine-tune et. Bu "transfer learning" akışı (Modül 15) ResNet'in en yaygın kullanımı.
+</div>
+
+<!-- ===================================================== -->
+<!-- BÖLÜM SONU                                             -->
+<!-- ===================================================== -->
+<h2 id="cozumlu-ornekler">✍️ Çözümlü Örnekler</h2>
+
+<div class="info-box"><b>Örnek 1 (Kolay) — 20 blokta gradyan ne kadar kalır?</b><br><b>Soru:</b> 20 bloklu bir zincirde (a) düz ağda her bloğun yerel türevi $0.5$, (b) residual ağda her $F$'nin yerel türevi $-0.02$ (yani blok türevi $1 + (-0.02)$). Skaler basitleştirmeyle $\partial L/\partial x_0$, $\partial L/\partial x_{20}$'nin kaç katıdır?</div>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>Zincir kuralı: türevler çarpılır.</li>
+<li>(a) Düz: $0.5^{20} = 9.54\times10^{-7}$.</li>
+<li>(b) Residual: $(1-0.02)^{20} = 0.98^{20} = 0.668$.</li>
+</ol>
+<div class="success-box"><b>Sonuç:</b> Düz ağda ilk katmana gradyanın yaklaşık <b>milyonda biri</b> ulaşır; residual'da <b>%67</b>'si ulaşır.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> "Residual'da gradyan hiç azalmaz" demek. Azalabilir veya büyüyebilir; ama çarpanlar $0$ yerine $1$ civarında olduğu için üssel çöküş çok daha yavaştır.</div>
+
+<div class="info-box"><b>Örnek 2 (Kolay) — ResNet katman sayısını saymak</b><br><b>Soru:</b> ResNet-34 (basic, 3-4-6-3) ve ResNet-50 (bottleneck, 3-4-6-3) adlarındaki 34 ve 50 nereden gelir?</div>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>Sayılan katmanlar: ağırlıklı conv ve FC katmanları (BN, ReLU, pooling, projeksiyon 1×1 sayılmaz).</li>
+<li>Blok sayısı: $3+4+6+3 = 16$.</li>
+<li>ResNet-34: basic blokta 2 conv → $16\cdot2 = 32$; + ilk $7\times7$ conv + son FC = $34$.</li>
+<li>ResNet-50: bottleneck'te 3 conv → $16\cdot3 = 48$; $+2 = 50$.</li>
+</ol>
+<div class="success-box"><b>Sonuç:</b> 34 = 32 + 2, 50 = 48 + 2. Aynı kontrolle ResNet-152: $(3+8+36+3)\cdot3 + 2 = 152$ ✓.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Projeksiyon skip'lerindeki 1×1 conv'ları da saymak; isimlendirmede sayılmazlar.</div>
+
+<div class="info-box"><b>Örnek 3 (Orta) — Projeksiyon skip boyutları</b><br><b>Soru:</b> Girdi $56\times56\times64$. Blok ilk 3×3 conv'unda stride 2, padding 1 kullanıyor ve 128 kanal üretiyor. $F(x)$'in boyutu nedir? Skip'te hangi katman gerekir ve kaç ağırlığı vardır?</div>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>Çıkış uzamsal boyutu: $\lfloor (56 + 2\cdot1 - 3)/2 \rfloor + 1 = \lfloor 27.5\rfloor + 1 = 28$. Yani $F(x)$: $28\times28\times128$.</li>
+<li>$x$ ise $56\times56\times64$ → toplama tanımsız; projeksiyon gerekir.</li>
+<li>$W_s$ = 1×1 conv, stride 2, $64\to128$: çıkış $\lfloor(56-1)/2\rfloor+1 = 28$ ✓.</li>
+<li>Ağırlık sayısı: $1\cdot1\cdot64\cdot128 = 8192$ (+ BN için $2\cdot128 = 256$).</li>
+</ol>
+<div class="success-box"><b>Sonuç:</b> $F(x)\in\mathbb{R}^{28\times28\times128}$; skip = 1×1 conv stride 2 (8192 ağırlık) + BN.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Yalnızca kanalı eşleyip stride'ı unutmak (1×1 conv stride 1): kanal 128 olur ama uzamsal boyut 56 kalır ve toplama yine hata verir.</div>
+
+<div class="info-box"><b>Örnek 4 (Orta) — Basic ve bottleneck blokların adil karşılaştırması</b><br><b>Soru:</b> ResNet makalesinde 64 kanallı bir basic blok (3×3, 64 → 3×3, 64) ile 256 kanallı bir bottleneck blok (1×1 256→64, 3×3 64→64, 1×1 64→256) karşılaştırılır. Her birinin ağırlık sayısını (bias yok, BN dahil) hesaplayın.</div>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>Basic conv'lar: $2\cdot(3\cdot3\cdot64\cdot64) = 2\cdot36\,864 = 73\,728$. BN: 2 katman × ($\gamma,\beta$) × 64 = 256. Toplam $73\,984$.</li>
+<li>Bottleneck conv'lar: $16\,384 + 36\,864 + 16\,384 = 69\,632$. BN: $2\cdot(64+64+256) = 768$. Toplam $70\,400$.</li>
+</ol>
+<div class="success-box"><b>Sonuç:</b> Maliyetler neredeyse eşit (~74K vs ~70K) ama bottleneck <b>4 kat geniş</b> (256 kanallı) bir temsil taşır ve 2 yerine 3 katman derinliği verir. Bu yüzden ResNet-50, ResNet-34 ile benzer FLOPs'ta daha iyidir.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> 14.5'teki "17× ucuz" oranını iki farklı mimari arasındaki fark sanmak. O oran, <i>aynı 256 kanal genişliğinde</i> basic blok kullansaydık ne olacağını gösterir.</div>
+
+<div class="info-box"><b>Örnek 5 (Zor) — İki bloklu zincirde elle backprop: düz vs residual</b><br><b>Soru:</b> Skaler girdi $x_0 = 1$, hedef 1, $L = \tfrac12(x_2 - 1)^2$, $w_1 = 0.2$, $w_2 = -0.5$. (a) Düz: $x_1 = w_1 x_0$, $x_2 = w_2 x_1$. (b) Residual: $x_1 = x_0 + w_1 x_0$, $x_2 = x_1 + w_2 x_1$. Her durumda $L$, $\partial L/\partial w_1$, $\partial L/\partial w_2$, $\partial L/\partial x_0$'ı bulun.</div>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>(a) İleri: $x_1 = 0.2$, $x_2 = -0.1$; $L = \tfrac12(-1.1)^2 = 0.605$. $\partial L/\partial x_2 = -1.1$.</li>
+<li>(a) Geri: $\partial L/\partial w_2 = -1.1\cdot x_1 = -0.22$; $\partial L/\partial x_1 = -1.1\cdot w_2 = 0.55$; $\partial L/\partial w_1 = 0.55\cdot x_0 = 0.55$; $\partial L/\partial x_0 = 0.55\cdot w_1 = 0.11$.</li>
+<li>(b) İleri: $x_1 = 1.2$, $x_2 = 1.2 - 0.6 = 0.6$; $L = \tfrac12(-0.4)^2 = 0.08$. $\partial L/\partial x_2 = -0.4$.</li>
+<li>(b) Geri: $\partial L/\partial w_2 = -0.4\cdot x_1 = -0.48$; $\partial L/\partial x_1 = -0.4\cdot(1 + w_2) = -0.2$; $\partial L/\partial w_1 = -0.2\cdot x_0 = -0.2$; $\partial L/\partial x_0 = -0.2\cdot(1 + w_1) = -0.24$.</li>
+</ol>
+<div class="success-box"><b>Sonuç:</b> Düz zincirde $\partial L/\partial x_0$ tüm ağırlıkların <b>çarpımıyla</b> ölçeklenir ($w_1 w_2$ → küçük ağırlıklarda söner). Residual'da $(1+w_1)(1+w_2)$ ile ölçeklenir; ağırlıklar 0'a yakınken bile $\approx 1$ kalır. Ayrıca başlangıç kaybı $0.605$ yerine $0.08$: residual ağ "neredeyse identity" başladığı için hedefe zaten yakındır.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Residual'da $\partial x_2/\partial x_1$'i yalnızca $w_2$ almak. Skip yolu $+1$ ekler: $\partial x_2/\partial x_1 = 1 + w_2$.</div>
+
+<h3>Alıştırmalar</h3>
+<ol>
+<li>14.3'teki örnekte $F(x)$ yerine $F(x) = 0$ olsaydı residual bloğun çıkışı ne olurdu?
+<details><summary>Cevabı göster</summary>$\mathrm{ReLU}(x) = (1.0,\ 0,\ 0.8,\ 0.3)$ — negatif bileşen ReLU yüzünden kaybolur. Bu, v1'de toplamadan sonraki ReLU'nun identity'yi tam koruyamadığını gösterir; v2 (pre-activation) bu ReLU'yu kaldırır.</details></li>
+<li>ResNet-101'in blok dağılımı 3-4-23-3'tür. Kaç katman olduğunu doğrulayın.
+<details><summary>Cevabı göster</summary>$(3+4+23+3)\cdot3 + 2 = 33\cdot3 + 2 = 101$.</details></li>
+<li>DenseNet'te her katman $k=32$ yeni kanal üretiyor ve blok girdisi 64 kanal. 6 katmanlı bir dense bloğun çıkışında kaç kanal vardır?
+<details><summary>Cevabı göster</summary>$64 + 6\cdot32 = 256$ (concat ile kanallar toplanarak birikir).</details></li>
+</ol>
+
+<h3>Sık Yapılan Hatalar / Kavram Yanılgıları</h3>
+<ul>
+<li><b>"ResNet overfitting'i çözdü."</b> Degradation problemi bir <i>optimizasyon</i> sorunuydu: derin düz ağ eğitim verisinde de kötüydü. Skip connection eğitilebilirliği iyileştirir; aşırı öğrenmeye karşı yine düzenleme ve veri gerekir.</li>
+<li><b>Skip ile concat'i karıştırmak.</b> ResNet girdiyi <i>toplar</i> (kanal sayısı aynı kalır); DenseNet ve U-Net ise birleştirir (concat — kanal sayısı artar). Bu fark parametre sayısını ve bellek kullanımını doğrudan etkiler.</li>
+<li><b>Toplamadan önce şekilleri kontrol etmemek.</b> $F(x)$ ile $x$'in şekli farklıysa (stride veya kanal değişimi) projeksiyon gerekir; aksi halde PyTorch hata verir ya da yanlışlıkla broadcast yapılabilir.</li>
+<li><b>"Skip connection gradientin hiç sönmemesini garanti eder."</b> Garanti etmez; ama blok başına çarpanı $1$ civarında tuttuğu için düz ağdaki üssel çöküş büyük ölçüde engellenir (bkz. Örnek 1).</li>
+</ul>
+
+<div class="info-box">
+<b>Sahada:</b> Skip connection fikri ResNet'in çok ötesine yayıldı. Transformer mimarisinde (dil modelleri, görüntü Transformer'ları) her dikkat ve MLP alt katmanının etrafında bir artık bağlantı bulunur; onlarca bloğun üst üste eğitilebilmesi buna dayanır. Tıbbi görüntü segmentasyonunda yaygın olan U-Net, kodlayıcıdan çözücüye uzanan atlama bağlantılarıyla (burada concat) ince ayrıntıları korur. Endüstride ise ResNet-50 hâlâ görüntü tabanlı birçok sistemde güvenilir bir "omurga" (backbone) ve karşılaştırma ölçütü olarak kullanılır.
+</div>
+
+<h2>📋 Bölüm Özeti</h2>
+
+<table>
+<tr><th>Konu</th><th>Anahtar fikir</th><th>Not</th></tr>
+<tr><td>Degradation</td><td>Plain-56 &lt; Plain-20 (eğitimde!)</td><td>Sırf optimizasyon problemi</td></tr>
+<tr><td>Skip connection</td><td>$y = F(x) + x$</td><td>Tek satır devrim</td></tr>
+<tr><td>Identity başlangıç</td><td>$F=0$ → identity blok</td><td>Derinlik zarar vermez</td></tr>
+<tr><td>Gradient akışı</td><td>$\partial y/\partial x = \partial F/\partial x + I$</td><td>Vanish kaybolur</td></tr>
+<tr><td>Bottleneck</td><td>1×1→3×3→1×1</td><td>17× param tasarrufu</td></tr>
+<tr><td>Pre-activation</td><td>v2: BN-ReLU önce</td><td>1000+ katman mümkün</td></tr>
+<tr><td>Projeksiyon skip</td><td>$y = F(x) + W_s x$</td><td>Boyut uyumsuzluğu çözümü</td></tr>
+<tr><td>Etki</td><td>Transformer, U-Net, ViT'te de var</td><td>Evrensel motif</td></tr>
+</table>
+
+<div class="info-box">
+<b>Sonraki Bölüm:</b> Modül 15'te <b>Transfer Learning</b>'e geçeceğiz: ResNet/EfficientNet'in ImageNet ağırlıklarını kendi probleminde nasıl kullanırsın? Freeze, fine-tune, head değişikliği, learning rate stratejileri.
+</div>
+
+<p style="margin-top:32px;">
+<a href="/blog/derin/data13/" style="background:#003566;color:#fff;padding:8px 18px;border-radius:6px;text-decoration:none;font-weight:600;">← Modül 13</a>
+&nbsp;
+<a href="/blog/derin/" style="background:#888;color:#fff;padding:8px 18px;border-radius:6px;text-decoration:none;font-weight:600;">Müfredat</a>
+&nbsp;
+<a href="/blog/derin/data15/" style="background:#f77f00;color:#fff;padding:8px 18px;border-radius:6px;text-decoration:none;font-weight:600;">Modül 15 →</a>
+</p>
+
+            </div>
+        </article>
+      </div>
+    </div>
+
+    <footer class="footer fixed-bottom">
+      <div class="container mt-0"><p class="text-center text-muted">© 2026 Evrim Ersin Kangal · Derin Öğrenme Müfredatı</p></div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.2/dist/umd/popper.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+    <script>
+      window.MathJax = { tex: { inlineMath: [['$','$'], ['\\(','\\)']], displayMath: [['$$','$$'], ['\\[','\\]']], tags: 'ams' }, svg: { fontCache: 'global' } };
+    </script>
+    <script defer id="MathJax-script" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.0/es5/tex-mml-chtml.js"></script>
+  </body>
+</html>

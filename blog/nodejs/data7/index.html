@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Middleware Mimarisi — Node.js Backend Geliştirme | Evrim Ersin Kangal</title>
+<meta name="description" content="(req, res, next) zinciri: sıra, kapsam ve hata middleware&#x27;i">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+<link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔗</text></svg>">
+<link rel="stylesheet" href="/assets/css/main.css">
+<link rel="canonical" href="https://kangal.github.io/blog/nodejs/data7/">
+<style>body{font-family:Arial,sans-serif;margin:40px}.container,.post-content{text-align:justify}pre{background:#f4f7fb;color:#003566;overflow-x:auto;font-size:14px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;max-width:820px;padding:12px;border-radius:4px;display:block;margin:10px 0;border-left:4px solid #1B5E20}table{border-collapse:collapse;margin:14px 0;width:100%;max-width:820px}table th,table td{border:1px solid #d8dde6;padding:8px 12px;text-align:left}table th{background:#E8F5E9;color:#1B5E20}table tr:nth-child(even) td{background:#fafbfd}h2{color:#1B5E20;border-bottom:2px solid #E8F5E9;padding-bottom:6px;margin-top:28px}h3{color:#FB8C00;margin-top:22px}.post-title{color:#1B5E20}code{background:#E8F5E9;color:#1B5E20;padding:1px 5px;border-radius:3px;font-family:"Courier New",monospace}pre code{background:none;color:inherit;padding:0}.tip-box{background:#FFFDE7;border-left:4px solid #FFC107;padding:12px 16px;margin:14px 0;border-radius:4px}
+.goal-box{background:#E8F5E9;border-left:4px solid #43A047;padding:12px 18px;margin:14px 0;border-radius:4px}.goal-box ul{margin:6px 0 0}
+.intuition{background:#E3F2FD;border-left:4px solid #1E88E5;padding:12px 16px;margin:14px 0;border-radius:4px}
+.warn-box{background:#FFEBEE;border-left:4px solid #E53935;padding:12px 16px;margin:14px 0;border-radius:4px}
+.example{border:1px solid #d8dde6;border-radius:8px;padding:14px 18px;margin:18px 0;background:#fff}.example h3{margin-top:0}.example .lbl{font-weight:bold;color:#1B5E20}
+.example .result{background:#F1F8E9;padding:8px 12px;border-radius:4px;margin:8px 0}.example .pitfall{background:#FFF8E1;padding:8px 12px;border-radius:4px;margin:8px 0}
+details{background:#fafbfd;border:1px solid #d8dde6;border-radius:6px;padding:8px 12px;margin:8px 0 14px}details summary{cursor:pointer;color:#1B5E20;font-weight:bold}
+.summary-box{background:linear-gradient(135deg,#E8F5E9 0%,#F1F8E9 100%);border-left:5px solid #43A047;border-radius:10px;padding:16px 20px;margin:28px 0}
+.lesson-nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:28px 0 70px}.lesson-nav a{display:inline-block;padding:8px 14px;border:1px solid #43A047;border-radius:6px;color:#1B5E20;text-decoration:none}.lesson-nav a:hover{background:#E8F5E9}
+svg text{font-family:Arial,sans-serif}
+@media (max-width:600px){body{margin:16px}}</style></head>
+<body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+<div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">7. Middleware Mimarisi</h2></header><article class="post-content"><div class="container">
+
+<p style="text-align:center;color:#555;font-style:italic;">(req, res, next) zinciri: sıra, kapsam ve hata middleware'i</p>
+
+<div class="goal-box"><b>🎯 Bu derste öğreneceklerin</b>
+<ul>
+<li>Middleware'in tanımını ve <code>(req, res, next)</code> imzasını,</li>
+<li>Middleware'lerin <b>kayıt sırasına göre</b> nasıl çalıştığını, <code>next()</code>'in ne yaptığını,</li>
+<li>Uygulama, router, route ve hata (error) seviyesindeki middleware farkını,</li>
+<li>Yerleşik (<code>express.json</code>, <code>express.static</code>) ve üçüncü parti (<code>morgan</code>, <code>cors</code>, <code>helmet</code>) middleware'leri,</li>
+<li>Kendi logger, zamanlayıcı ve kimlik doğrulama middleware'ini yazmayı.</li>
+</ul></div>
+
+<h2>1. Sezgi: Havalimanı Güvenlik Hattı</h2>
+<div class="intuition">
+<p>Bir yolcu (HTTP isteği) uçağa (route handler) ulaşmadan önce sırayla noktalardan geçer: bilet kontrolü → pasaport → X-ray → kapı. Her nokta üç şeyden birini yapabilir:</p>
+<ol>
+<li>Yolcuyu bir sonraki noktaya göndermek → <code>next()</code>,</li>
+<li>Yolcuyu geri çevirmek (cevabı kendisi vermek) → <code>res.status(401).json(...)</code>,</li>
+<li>Bir sorun bildirmek → <code>next(err)</code> (yolcu doğrudan "sorun masasına", yani <b>hata middleware'ine</b> gider).</li>
+</ol>
+<p><b>Middleware</b>, istek ile cevap arasındaki bu kontrol noktalarından her biridir: <code>req</code> ve <code>res</code>'e erişen, onları değiştirebilen ve zinciri devam ettirip ettirmeyeceğine karar veren bir fonksiyondur. Express uygulaması aslında <b>sıralı bir middleware listesinden</b> ibarettir; route handler'lar da bir tür middleware'dir.</p>
+</div>
+
+<h2>2. İmza ve Çalışma Kuralları</h2>
+<pre>function myMiddleware(req, res, next) {
+  // 1) req/res üzerinde iş yap (oku, ekle, değiştir)
+  req.requestTime = Date.now();
+  // 2a) zinciri devam ettir
+  next();
+  // 2b) VEYA cevabı burada bitir: return res.status(403).send('Yasak');
+  // 2c) VEYA hata ilet:        return next(new Error('...'));
+}
+app.use(myMiddleware);</pre>
+<ul>
+<li>Middleware'ler <b>kayıt edildikleri sırayla</b> çalışır.</li>
+<li>Bir middleware ne <code>next()</code> çağırır ne de cevap gönderirse istek <b>askıda kalır</b> (istemci zaman aşımına kadar bekler).</li>
+<li><code>next()</code> sıradakini <i>çağırır</i>; sıradaki zincir bitince kontrol <code>next()</code>'ten sonraki satıra döner (senkron kodda). Bu yüzden <code>next()</code>'ten sonra cevap göndermeye çalışma.</li>
+<li><code>next(err)</code>: Sıradaki tüm normal middleware'ler atlanır, ilk <b>4 parametreli</b> hata middleware'ine gidilir.</li>
+<li><code>next('route')</code>: Aynı route'un kalan handler'larını atlar, eşleşen bir sonraki route'a geçer (yalnızca <code>app.get/post…</code> ile tanımlananlarda).</li>
+</ul>
+
+<svg viewBox="0 0 720 170" width="100%" style="max-width:720px" role="img" aria-label="Middleware zinciri">
+  <defs><marker id="a7" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1B5E20"/></marker>
+  <marker id="r7" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#C62828"/></marker></defs>
+  <text x="10" y="55" font-size="13">İstek →</text>
+  <rect x="70" y="30" width="110" height="40" rx="6" fill="#E8F5E9" stroke="#43A047"/><text x="125" y="55" text-anchor="middle" font-size="13">helmet()</text>
+  <rect x="210" y="30" width="110" height="40" rx="6" fill="#E8F5E9" stroke="#43A047"/><text x="265" y="55" text-anchor="middle" font-size="13">express.json()</text>
+  <rect x="350" y="30" width="110" height="40" rx="6" fill="#E8F5E9" stroke="#43A047"/><text x="405" y="55" text-anchor="middle" font-size="13">auth</text>
+  <rect x="490" y="30" width="110" height="40" rx="6" fill="#E3F2FD" stroke="#1E88E5"/><text x="545" y="55" text-anchor="middle" font-size="13">route handler</text>
+  <text x="615" y="55" font-size="13">→ Cevap</text>
+  <line x1="180" y1="50" x2="208" y2="50" stroke="#1B5E20" stroke-width="2" marker-end="url(#a7)"/>
+  <line x1="320" y1="50" x2="348" y2="50" stroke="#1B5E20" stroke-width="2" marker-end="url(#a7)"/>
+  <line x1="460" y1="50" x2="488" y2="50" stroke="#1B5E20" stroke-width="2" marker-end="url(#a7)"/>
+  <text x="194" y="25" text-anchor="middle" font-size="11" fill="#1B5E20">next()</text>
+  <text x="334" y="25" text-anchor="middle" font-size="11" fill="#1B5E20">next()</text>
+  <text x="474" y="25" text-anchor="middle" font-size="11" fill="#1B5E20">next()</text>
+  <rect x="350" y="115" width="250" height="40" rx="6" fill="#FFEBEE" stroke="#E53935"/><text x="475" y="140" text-anchor="middle" font-size="13">error middleware (err, req, res, next)</text>
+  <path d="M405,70 L420,113" stroke="#C62828" stroke-width="2" fill="none" marker-end="url(#r7)"/>
+  <path d="M545,70 L530,113" stroke="#C62828" stroke-width="2" fill="none" marker-end="url(#r7)"/>
+  <text x="290" y="100" font-size="11" fill="#C62828">next(err) / throw</text>
+</svg>
+
+<h2>3. Middleware Türleri</h2>
+<table>
+<tr><th>Tür</th><th>Nasıl kaydedilir?</th><th>Ne zaman çalışır?</th></tr>
+<tr><td><b>Application-level</b></td><td><code>app.use(fn)</code>, <code>app.use('/api', fn)</code></td><td>Tüm istekler / yolu <code>/api</code> ile başlayan tüm istekler (her metot)</td></tr>
+<tr><td><b>Router-level</b></td><td><code>router.use(fn)</code></td><td>Yalnızca o router'a gelen istekler</td></tr>
+<tr><td><b>Route-level</b></td><td><code>app.get('/me', auth, handler)</code></td><td>Yalnızca o route eşleşirse</td></tr>
+<tr><td><b>Error-handling</b></td><td><code>app.use((err, req, res, next) =&gt; …)</code></td><td>Bir hata iletildiğinde; <b>4 parametre şart</b>, en sona kaydedilir</td></tr>
+<tr><td><b>Built-in</b></td><td><code>express.json()</code>, <code>express.urlencoded()</code>, <code>express.static('public')</code></td><td>Gövde ayrıştırma, statik dosya sunma</td></tr>
+<tr><td><b>Third-party</b></td><td><code>morgan</code>, <code>cors</code>, <code>helmet</code>, <code>compression</code>, <code>cookie-parser</code></td><td>Paketle kurulur</td></tr>
+</table>
+<p><b>Not (yol öneki):</b> <code>app.use('/api', fn)</code> içinde <code>req.path</code> önekten <i>sonraki</i> kısmı gösterir; tam yol için <code>req.originalUrl</code> kullan.</p>
+
+<h3>Tipik bir üretim sıralaması</h3>
+<pre>const express = require('express');
+const helmet = require('helmet');
+const cors = require('cors');
+const morgan = require('morgan');
+
+const app = express();
+app.use(helmet());                                  // 1. güvenlik header'ları
+app.use(cors({ origin: ['https://app.example.com'] })); // 2. CORS
+app.use(morgan('dev'));                             // 3. istek logu
+app.use(express.json({ limit: '1mb' }));            // 4. JSON body (boyut sınırlı)
+app.use(express.urlencoded({ extended: true }));    // 5. form body
+app.use(express.static('public'));                  // 6. statik dosyalar
+
+app.use('/api/users', usersRouter);                 // 7. route'lar
+
+app.use((req, res) =&gt; res.status(404).json({ error: 'Not Found' }));   // 8. 404
+app.use((err, req, res, next) =&gt; {                  // 9. hata yakalayıcı (en son)
+  res.status(err.status || 500).json({ error: err.message });
+});</pre>
+<p><b>Neden bu sıra?</b> Güvenlik header'ları ve CORS her cevapta (hata cevapları dahil) olmalı; body parser route'lardan önce gelmeli ki <code>req.body</code> dolu olsun; 404 ve hata yakalayıcı ise "hiçbir şey eşleşmezse" çalışacağı için en sonda.</p>
+
+<h3>Async handler'larda hata</h3>
+<p><b>Express 5</b>'te <code>async</code> bir handler'ın içinde fırlatılan hata (reddedilen Promise) otomatik olarak <code>next(err)</code>'e iletilir. <b>Express 4</b>'te bu yapılmaz; ya <code>try/catch</code> + <code>next(err)</code> yazarsın ya da bir <code>asyncHandler</code> sarmalayıcı kullanırsın (Ders 11).</p>
+
+<h2>✍️ Çözümlü Örnekler</h2>
+<p>Örnekler Express 5.x ile çalıştırılmış, konsol çıktıları birebir aktarılmıştır.</p>
+
+<div class="example">
+<h3>Örnek 1 (kolay) — Çalışma sırası ve <code>next()</code> sonrası</h3>
+<p><span class="lbl">Soru:</span> <code>GET /api/public</code> isteğinde konsola ne yazılır?</p>
+<pre>app.use((req, res, next) =&gt; {
+  console.log('1: global A'); next(); console.log('5: global A (next sonrası)');
+});
+app.use('/api', (req, res, next) =&gt; { console.log('2: /api prefix'); next(); });
+app.get('/api/public', (req, res) =&gt; {
+  console.log('3: handler'); res.send('ok'); console.log('4: handler bitti');
+});</pre>
+<p><span class="lbl">Çözüm:</span></p>
+<ol>
+<li>İlk middleware "1" yazar ve <code>next()</code> ile ikinciyi çağırır.</li>
+<li>Yol <code>/api</code> ile başladığı için ikinci middleware çalışır: "2".</li>
+<li>Handler "3" yazar, cevabı gönderir, "4" yazar (cevap göndermek fonksiyonu bitirmez!).</li>
+<li>Senkron zincir bitince kontrol ilk middleware'deki <code>next()</code> satırına döner: "5".</li>
+</ol>
+<div class="result"><b>Sonuç:</b> <code>1 → 2 → 3 → 4 → 5</code>; istemci <code>200 ok</code> alır.</div>
+<div class="pitfall"><b>İpucu:</b> "next sonrası" kod, zincirde bir <code>await</code> varsa cevap bitmeden çalışabilir. Cevap süresini ölçmek için bu yüzden <code>res.on('finish', …)</code> kullanılır (Örnek 3).</div>
+</div>
+
+<div class="example">
+<h3>Örnek 2 (kolay) — <code>next()</code> unutulursa</h3>
+<p><span class="lbl">Soru:</span> Aşağıdaki route'a istek atan istemci ne görür?</p>
+<pre>app.get('/hang', (req, res, next) =&gt; {
+  console.log('hang mw: next yok');
+  // ne next() ne res.send()
+});</pre>
+<p><span class="lbl">Çözüm:</span> Express zinciri ilerletmek için <code>next()</code>'i bekler; cevap da gönderilmediği için TCP bağlantısı açık kalır. Sunucu hata vermez, sadece sessizce bekler.</p>
+<div class="result"><b>Sonuç:</b> İstemci zaman aşımına düşer (testte 500 ms'lik <code>AbortSignal.timeout</code> ile <code>TimeoutError</code> alındı). Tarayıcıda sayfa "yükleniyor" durumunda takılı kalır.</div>
+<div class="pitfall"><b>Sık hata:</b> <code>if</code> dallarından birinde <code>next()</code>'i unutmak. Her dalın ya <code>next()</code> ya da <code>return res…</code> ile bittiğinden emin ol.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 3 (orta) — Cevap süresi ölçen middleware</h3>
+<p><span class="lbl">Soru:</span> Her isteğin metodunu, yolunu, durum kodunu ve milisaniye cinsinden süresini loglayan bir middleware yazın.</p>
+<pre>function timing(req, res, next) {
+  const start = process.hrtime.bigint();          // nanosaniye çözünürlüklü saat
+  res.on('finish', () =&gt; {                         // cevap tamamen gönderilince
+    const ms = Number(process.hrtime.bigint() - start) / 1e6;
+    console.log(`${req.method} ${req.originalUrl} ${res.statusCode} ${ms.toFixed(1)}ms`);
+  });
+  next();
+}
+app.use(timing);</pre>
+<p><span class="lbl">Çözüm (hesap):</span> <code>hrtime.bigint()</code> nanosaniye döndürür. Fark 12 345 678 ns ise: 12 345 678 / 10<sup>6</sup> = <b>12.3 ms</b>. <code>finish</code> olayı, handler asenkron olsa bile cevabın gerçekten bittiği anda tetiklenir.</p>
+<div class="result"><b>Örnek çıktı:</b> <code>GET /api/todos 200 12.3ms</code></div>
+<div class="pitfall"><b>Sık hata:</b> Süreyi <code>next()</code>'ten hemen sonra hesaplamak: async handler'da cevap henüz gönderilmemiş olur ve süre ~0 ms çıkar. Bu, <code>morgan</code>'ın da içeride yaptığı şeyin basit bir sürümüdür.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 4 (orta) — Route-level auth middleware</h3>
+<p><span class="lbl">Soru:</span> Yalnızca <code>/api/me</code> route'unu koruyan, token yoksa 401 dönen ve kullanıcıyı <code>req.user</code>'a koyan bir middleware yazın.</p>
+<pre>const auth = (req, res, next) =&gt; {
+  if (req.get('Authorization') !== 'Bearer gizli') {
+    return res.status(401).json({ error: 'Yetkisiz' });   // zinciri bitir
+  }
+  req.user = { id: 7 };                                   // sonraki katmana veri aktar
+  next();
+};
+app.get('/api/me', auth, (req, res) =&gt; res.json({ userId: req.user.id }));</pre>
+<p><span class="lbl">Çözüm:</span> Middleware route tanımına parametre olarak verildiği için yalnızca bu route'ta çalışır. <code>req</code> nesnesi zincir boyunca aynı olduğundan <code>req.user</code>'a yazılan değer handler'da okunur. (Gerçek JWT doğrulaması Ders 15'te.)</p>
+<div class="result"><b>Sonuç (test):</b><br>Header'sız → <code>401 {"error":"Yetkisiz"}</code><br><code>Authorization: Bearer gizli</code> → <code>200 {"userId":7}</code></div>
+<div class="pitfall"><b>İpucu:</b> Birden fazla route'u korumak için: <code>router.use(auth)</code> veya <code>app.use('/api/admin', auth, adminRouter)</code>.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 5 (zor) — Hata akışı: <code>throw</code>, async ve <code>next(err)</code></h3>
+<p><span class="lbl">Soru:</span> Aşağıdaki üç route'a istek atılınca durum kodları ne olur?</p>
+<pre>app.get('/boom',    (req, res) =&gt; { throw new Error('Senkron patladı'); });
+app.get('/aboom',   async (req, res) =&gt; { await null; throw new Error('Async patladı'); });
+app.get('/nexterr', (req, res, next) =&gt;
+  next(Object.assign(new Error('Bulunamadı'), { status: 404 })));
+
+app.use((req, res) =&gt; res.status(404).json({ error: `${req.method} ${req.path} yok` }));
+app.use((err, req, res, next) =&gt; {
+  console.log('error mw:', err.message);
+  res.status(err.status || 500).json({ error: err.message });
+});</pre>
+<p><span class="lbl">Çözüm:</span></p>
+<ol>
+<li><code>/boom</code>: Senkron <code>throw</code>'u Express her sürümde yakalar → error middleware → <code>status</code> yok → 500.</li>
+<li><code>/aboom</code>: Async fonksiyon reddedilen bir Promise döndürür. Express 5 bunu yakalayıp <code>next(err)</code> yapar → 500. (Express 4'te yakalanmaz: istek askıda kalır ve <code>unhandledRejection</code> oluşur; Node 15+ bu durumda varsayılan olarak <b>süreci sonlandırır</b>.)</li>
+<li><code>/nexterr</code>: Hata nesnesine <code>status: 404</code> eklenmiş → 404.</li>
+<li>Hiçbiri 404 middleware'ine (3 parametreli) uğramaz; hata varken normal middleware'ler atlanır.</li>
+</ol>
+<div class="result"><b>Sonuç:</b> <code>/boom → 500</code>, <code>/aboom → 500</code>, <code>/nexterr → 404 {"error":"Bulunamadı"}</code>, olmayan <code>/yok → 404 {"error":"GET /yok yok"}</code></div>
+<div class="pitfall"><b>Sık hata:</b> Hata middleware'ini 3 parametreyle yazmak: <code>(err, req, res) =&gt; …</code>. Express türü <b>parametre sayısına</b> (<code>fn.length</code>) bakarak anlar; 4 olmazsa onu normal middleware sanar. Kullanmasan bile <code>next</code>'i yaz.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 6 (zor) — Express'in çekirdeğini 20 satırda yazmak</h3>
+<p><span class="lbl">Soru:</span> Middleware zincirinin mantığını anlamak için, bir dizi middleware'i sırayla çalıştıran, hatada 4 parametrelilere atlayan bir <code>runMiddlewares</code> fonksiyonu yazın.</p>
+<pre>function runMiddlewares(stack, req, res) {
+  let i = 0;
+  function next(err) {
+    const mw = stack[i++];
+    if (!mw) return;                                  // zincir bitti
+    const isErrorMw = mw.length === 4;
+    try {
+      if (err) return isErrorMw ? mw(err, req, res, next) : next(err);  // hatalıyken normal mw'leri atla
+      if (isErrorMw) return next();                   // hata yokken error mw'leri atla
+      mw(req, res, next);
+    } catch (e) {
+      next(e);
+    }
+  }
+  next();
+}
+
+const log = [];
+const stack = [
+  (req, res, next) =&gt; { log.push('logger'); next(); },
+  (req, res, next) =&gt; { log.push('auth'); if (!req.user) throw new Error('Yetkisiz'); next(); },
+  (req, res, next) =&gt; { log.push('handler'); res.body = 'ok'; },
+  (err, req, res, next) =&gt; { log.push('errorHandler: ' + err.message); res.body = 'hata'; },
+];
+const res1 = {}; runMiddlewares(stack, { user: 'ali' }, res1);
+console.log(log.join(' → '), '| body =', res1.body);
+log.length = 0;
+const res2 = {}; runMiddlewares(stack, {}, res2);
+console.log(log.join(' → '), '| body =', res2.body);</pre>
+<p><span class="lbl">Çözüm:</span> <code>next</code> bir kapanış (closure) olarak <code>i</code> sayacını tutar; her çağrıda sıradaki fonksiyonu alır. <code>fn.length</code> ile hata middleware'i ayırt edilir. <code>throw</code> edilen hata <code>catch</code>'te <code>next(e)</code>'ye çevrilir.</p>
+<div class="result"><b>Sonuç (çalıştırıldı):</b><br><code>logger → auth → handler | body = ok</code><br><code>logger → auth → errorHandler: Yetkisiz | body = hata</code></div>
+<div class="pitfall"><b>İpucu:</b> Gerçek Express bu fikre yol eşleştirme, metot kontrolü, <code>next('route')</code> ve Promise desteği ekler; ama özü tam olarak budur.</div>
+</div>
+
+<h2>📝 Alıştırmalar</h2>
+<ol>
+<li><p>Her cevaba <code>X-Request-Id</code> header'ı ekleyen bir middleware yazın (<code>crypto.randomUUID()</code> kullanın) ve id'yi <code>req.id</code>'ye koyun.</p>
+<details><summary>Cevabı göster</summary><pre>const { randomUUID } = require('crypto');
+app.use((req, res, next) =&gt; {
+  req.id = req.get('X-Request-Id') || randomUUID();   // gelen id'yi koru
+  res.set('X-Request-Id', req.id);
+  next();
+});</pre></details></li>
+<li><p><code>app.use(express.json())</code> satırı route'lardan <b>sonra</b> yazılırsa ne olur?</p>
+<details><summary>Cevabı göster</summary><p>Route handler'lar, body parser'dan önce eşleşip cevap verir; o an <code>req.body</code> henüz ayrıştırılmamıştır → <code>undefined</code>. Middleware sırası önemlidir.</p></details></li>
+<li><p>Yalnızca hafta içi 09:00–18:00 arası erişime izin veren, aksi halde <code>503</code> dönen bir middleware yazın.</p>
+<details><summary>Cevabı göster</summary><pre>function businessHours(req, res, next) {
+  const d = new Date();
+  const day = d.getDay();            // 0 = Pazar, 6 = Cumartesi
+  const h = d.getHours();
+  if (day === 0 || day === 6 || h &lt; 9 || h &gt;= 18) {
+    return res.status(503).json({ error: 'Mesai saatleri dışında' });
+  }
+  next();
+}</pre></details></li>
+<li><p>Sırayla <code>app.use(A)</code>, <code>app.get('/x', B)</code>, <code>app.use(C)</code>, <code>app.use((err,req,res,next)=&gt;E)</code> kayıtlı. <code>A</code> <code>next()</code>, <code>B</code> <code>next(new Error())</code> çağırıyor. <code>GET /x</code> için hangi fonksiyonlar çalışır?</p>
+<details><summary>Cevabı göster</summary><p><code>A → B → E</code>. <code>C</code> normal middleware olduğu için hata varken atlanır.</p></details></li>
+</ol>
+
+<div class="summary-box"><b>📌 Özet</b>
+<ul>
+<li>Middleware = <code>(req, res, next)</code>; ya <code>next()</code> çağırır, ya cevap verir, ya <code>next(err)</code> ile hata iletir.</li>
+<li>Kayıt sırası = çalışma sırası. Güvenlik → parser → route'lar → 404 → hata yakalayıcı.</li>
+<li>Kapsam: <code>app.use</code> (global/önek), <code>router.use</code>, route'a parametre olarak verilen middleware.</li>
+<li>Hata middleware'i 4 parametreli olmalı ve en sona konmalı.</li>
+<li>Express 5 async hataları otomatik yakalar; Express 4'te sarmalayıcı gerekir.</li>
+<li>Cevap süresi gibi "iş bitince" mantığı için <code>res.on('finish')</code>.</li>
+</ul></div>
+
+<div class="lesson-nav"><a href="/blog/nodejs/data6/index.html">← 6. Routing ve Router</a><a href="/blog/nodejs/index.html">📚 Ders ana sayfası</a><a href="/blog/nodejs/data8/index.html">8. Request/Response Handling →</a></div>
+
+</div></article></div></div>
+<footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+</body></html>

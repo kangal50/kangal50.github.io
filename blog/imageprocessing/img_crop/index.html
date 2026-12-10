@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>Boyutlandırma, Kırpma, Döndürme ve Çevirme — Görüntü İşleme | Evrim Ersin Kangal</title>
+    <link rel="canonical" href="https://kangal.github.io/blog/imageprocessing/img_crop/">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🖼️</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <style>body{font-family:Arial,sans-serif;margin:40px}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #ddd;padding:12px;text-align:left}th{background:#f4f4f4;font-weight:bold}code{background:#f3e5f5;color:#6a1b9a;padding:2px 4px;border-radius:4px;font-family:"Courier New",monospace}pre{background:#f4f4f4;color:#000;overflow-x:auto;font-size:16px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;min-width:400px;max-width:800px;padding:10px;border-radius:4px;display:block;margin:10px 0}</style><style>.viz-card{background:#fff;border:1px solid #e0e6ee;border-radius:10px;padding:18px;margin:18px auto;max-width:820px;box-shadow:0 4px 14px rgba(106,27,154,0.10)}.viz-title{font-size:0.95rem;font-weight:700;color:#6a1b9a;margin:0 0 4px;text-align:center}.viz-caption{font-size:0.82rem;color:#666;text-align:center;margin-top:8px;font-style:italic}.viz-svg{display:block;width:100%;height:auto;max-width:100%}</style>
+    <style>.hedef{background:#f3e5f5;border-left:4px solid #6a1b9a;padding:12px 18px;margin:16px 0;border-radius:4px}.sezgi{background:#e3f2fd;border-left:4px solid #0277BD;padding:12px 18px;margin:16px 0;border-radius:4px}.ornek{background:#f1f8e9;border:1px solid #c5e1a5;border-left:4px solid #43A047;padding:12px 18px;margin:16px 0;border-radius:6px}.ornek h4{color:#1B5E20;font-size:1.05rem;margin-top:0}.ipucu{background:#fff8e1;border-left:4px solid #F9A825;padding:8px 14px;margin:10px 0;border-radius:4px;font-size:0.95rem}.ozet{background:#ede7f6;border:2px solid #6a1b9a;padding:14px 20px;margin:22px 0;border-radius:10px}.ders-nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:30px 0 60px;padding-top:14px;border-top:1px solid #ddd}.ders-nav a{color:#6a1b9a;font-weight:600}details.cevap{background:#f8f9fa;border-left:3px solid #43A047;padding:6px 12px;margin:6px 0;border-radius:4px}</style>
+  </head>
+  <body class="fixed-top-nav">
+    <header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+
+    <div class="container mt-5"><div class="post">
+    <header class="post-header"><h2 class="post-title">5. Boyutlandırma, Kırpma, Döndürme ve Çevirme</h2></header>
+    <article class="post-content" style="text-align:justify"><div class="container">
+<div class="hedef"><b>🎯 Bu derste öğrenecekleriniz</b>
+<ul>
+<li><code>cv2.resize</code> ile en-boy oranını koruyarak boyutlandırma ve doğru <b>interpolasyon</b> seçimi,</li>
+<li>NumPy dilimleme (slicing) ile kırpma ve <b>görünüm (view) / kopya</b> farkı,</li>
+<li><code>cv2.flip</code> ve <code>cv2.rotate</code> ile çevirme/90° döndürme,</li>
+<li><code>getRotationMatrix2D</code> + <code>warpAffine</code> ile herhangi bir açıda döndürme ve köşeleri kesmeden döndürme,</li>
+<li>Bir noktanın dönüşümden sonra nereye gittiğini elle hesaplama.</li>
+</ul></div>
+
+<div class="viz-card">
+  <div class="viz-title">📸 Şekil 1 — Kırpma = Satır ve Sütun Aralığı Seçmek</div>
+  <svg class="viz-svg" viewBox="0 0 600 230" xmlns="http://www.w3.org/2000/svg">
+    <rect x="40" y="30" width="320" height="180" fill="#0277BD" fill-opacity="0.15" stroke="#0277BD"/>
+    <text x="45" y="25" font-size="11" fill="#0277BD">(0,0)</text>
+    <text x="365" y="215" font-size="11" fill="#0277BD">(640,480)</text>
+    <rect x="150" y="100" width="120" height="60" fill="#43A047" fill-opacity="0.35" stroke="#1B5E20" stroke-width="2"/>
+    <text x="210" y="134" font-size="11" fill="#1B5E20" text-anchor="middle" font-weight="700">ROI</text>
+    <line x1="40" y1="100" x2="150" y2="100" stroke="#E53935" stroke-dasharray="4"/><text x="60" y="95" font-size="10" fill="#E53935">y1</text>
+    <line x1="40" y1="160" x2="150" y2="160" stroke="#E53935" stroke-dasharray="4"/><text x="60" y="155" font-size="10" fill="#E53935">y2</text>
+    <line x1="150" y1="30" x2="150" y2="100" stroke="#6a1b9a" stroke-dasharray="4"/><text x="154" y="50" font-size="10" fill="#6a1b9a">x1</text>
+    <line x1="270" y1="30" x2="270" y2="100" stroke="#6a1b9a" stroke-dasharray="4"/><text x="274" y="50" font-size="10" fill="#6a1b9a">x2</text>
+    <g transform="translate(390,60)">
+      <rect x="0" y="0" width="190" height="100" rx="8" fill="#f3e5f5" stroke="#6a1b9a"/>
+      <text x="95" y="30" font-size="13" font-family="monospace" text-anchor="middle" fill="#1a2530">roi = img[y1:y2,</text>
+      <text x="95" y="52" font-size="13" font-family="monospace" text-anchor="middle" fill="#1a2530">          x1:x2]</text>
+      <text x="95" y="80" font-size="10" text-anchor="middle" fill="#666">önce SATIR (y), sonra SÜTUN (x)</text>
+    </g>
+  </svg>
+  <div class="viz-caption">ROI (Region of Interest — ilgi bölgesi) dikdörtgeni, satır aralığı [y1, y2) ve sütun aralığı [x1, x2) ile seçilir. Bitiş indeksleri dahil değildir.</div>
+</div>
+
+<div class="sezgi"><b>💡 Sezgi / Neden önemli?</b> Çoğu projenin ilk adımı görüntüyü standartlaştırmaktır (sinir ağı için 224×224, yüz tanıma için yüz bölgesi, belge için düzeltilmiş sayfa). Bu dersteki <b>geometrik dönüşümler</b> değerleri değil piksellerin <i>konumlarını</i> değiştirir; yeni ızgaradaki piksel eski ızgarada tam bir piksele denk gelmeyebileceğinden <b>interpolasyon</b> (ara değer kestirimi) gerekir.</div>
+
+<h3>1. Boyutlandırma — <code>cv2.resize</code></h3>
+<pre>
+import cv2
+
+img = cv2.imread('resim.jpg')
+h, w = img.shape[:2]
+
+# a) Hedef boyut ver: (GENİŞLİK, YÜKSEKLİK) sırası!
+kucuk = cv2.resize(img, (320, 240))
+
+# b) Ölçek katsayısı ver
+yarim = cv2.resize(img, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
+iki_kat = cv2.resize(img, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+
+# c) En-boy oranını koruyarak genişliği 640 yap
+yeni_w = 640
+yeni_h = int(h * yeni_w / w)
+oranli = cv2.resize(img, (yeni_w, yeni_h))
+</pre>
+<p><b>En-boy oranı (aspect ratio)</b> = genişlik / yükseklik. Korunmazsa nesneler basık veya uzamış görünür.</p>
+<p><b>Mini örnek:</b> 1920×1080 görüntünün genişliğini 640'a indirelim: oran = 640 / 1920 = 1/3; yükseklik = 1080 · 640 / 1920 = 691 200 / 1920 = 360. <code>(640, 480)</code> verilseydi 16:9 görüntü 4:3'e sıkışır ve daireler elipse dönerdi.</p>
+<div class="ipucu">⚠️ <b>Dikkat:</b> <code>img.shape</code> sırası <b>(yükseklik, genişlik)</b>, <code>cv2.resize</code>'ın hedef boyut parametresi ise <b>(genişlik, yükseklik)</b>'tir. İkisini karıştırmak bu dersteki en sık hatadır; dikey bir fotoğraf yatay hâle gelir.</div>
+<p><b>İnterpolasyon neden gerekir?</b> OpenCV her çıkış pikseli için "girişte nereye denk geliyor?" diye geriye doğru hesaplar (<i>backward mapping</i>). Bulunan konum çoğunlukla (1.25, 0.5) gibi tam sayı olmayan bir noktadır; değeri çevredeki piksellerden <b>kestirmek</b> gerekir. Tablodaki yöntemler bu kestirimin farklı yollarıdır.</p>
+<p><b>Bilinear interpolasyon elle:</b> Dört komşu: sol üst 10, sağ üst 20, sol alt 30, sağ alt 40. Aranan nokta sol üst pikselden yatayda x = 0.25, dikeyde y = 0.5 uzaktadır. Her köşenin ağırlığı, noktanın <i>karşı</i> köşeye uzaklıklarının çarpımıdır:</p>
+<p style="text-align:center"><b>v = (1−x)(1−y)·10 + x(1−y)·20 + (1−x)y·30 + xy·40</b><br>Ağırlıklar: (1−x)(1−y) = 0.75·0.5 = 0.375; x(1−y) = 0.25·0.5 = 0.125; (1−x)y = 0.75·0.5 = 0.375; xy = 0.25·0.5 = 0.125<br>v = 0.375·10 + 0.125·20 + 0.375·30 + 0.125·40 = 3.75 + 2.5 + 11.25 + 5 = <b>22.5</b></p>
+<p>Ağırlıklar toplamı 0.375 + 0.125 + 0.375 + 0.125 = 1'dir. <code>INTER_NEAREST</code> burada yalnızca en yakın pikseli (10 ya da 30) kopyalardı; büyütmede bloklu "merdiven" kenarlar bu yüzden oluşur.</p>
+<p><b>Küçültmede neden INTER_AREA?</b> 4 kat küçültürken <code>INTER_LINEAR</code> her çıkış pikseli için girişte yalnızca 2×2 piksele bakar; ara pikseller hesaba katılmaz ve ince desenler kırık ya da sahte desenler (moiré, <b>örtüşme / aliasing</b>) üretir. <code>INTER_AREA</code> kapladığı 4×4'lük bölgenin tamamının ortalamasını alır. Örnek: 2×2'lik blok [10, 20; 30, 40] tek piksele inerken (10 + 20 + 30 + 40) / 4 = 100 / 4 = <b>25</b> olur.</p>
+<table>
+<tr><th>İnterpolasyon</th><th>Nasıl çalışır?</th><th>Ne zaman?</th></tr>
+<tr><td><code>INTER_NEAREST</code></td><td>En yakın pikselin değerini kopyalar</td><td>Maske/etiket görüntüleri (yeni değer üretmemeli), piksel sanatı</td></tr>
+<tr><td><code>INTER_LINEAR</code> (varsayılan)</td><td>En yakın 2×2 pikselin mesafe ağırlıklı ortalaması (bilinear)</td><td>Genel amaçlı, hızlı</td></tr>
+<tr><td><code>INTER_AREA</code></td><td>Kaynak piksellerin alan ortalaması</td><td><b>Küçültme</b> için en iyisi (aliasing'i azaltır)</td></tr>
+<tr><td><code>INTER_CUBIC</code></td><td>4×4 komşulukla kübik polinom (bicubic)</td><td><b>Büyütme</b>, daha keskin ama yavaş</td></tr>
+<tr><td><code>INTER_LANCZOS4</code></td><td>8×8 komşuluk, sinc tabanlı</td><td>En kaliteli büyütme, en yavaş</td></tr>
+</table>
+
+<h3>2. Kırpma — NumPy Dilimleme</h3>
+<p>OpenCV görüntüsü bir NumPy dizisidir; kırpma için dilimleme kullanılır: <code>img[y1:y2, x1:x2]</code>. Boyut = (y2 − y1) × (x2 − x1); örn. <code>img[100:300, 200:500]</code> → (300 − 100) × (500 − 200) = 200 × 300.</p>
+<pre>
+import cv2
+
+img = cv2.imread('resim.jpg')
+h, w = img.shape[:2]
+
+roi = img[100:300, 200:500]          # 200 satır × 300 sütun
+print(roi.shape)                     # (200, 300, 3)
+
+# Merkezden 200x100 kırp
+cw, ch = 200, 100
+x1, y1 = (w - cw) // 2, (h - ch) // 2
+merkez = img[y1:y1 + ch, x1:x1 + cw]
+
+# DİKKAT: dilim bir GÖRÜNÜMDÜR (view) → değiştirirsen orijinal de değişir
+roi[:] = 0                           # img'de o bölge de siyah oldu!
+guvenli = img[100:300, 200:500].copy()   # bağımsız kopya
+</pre>
+<p><b>Görünüm (view):</b> Aynı belleği paylaşan ikinci bir "pencere". NumPy dilimlemesi veri kopyalamaz; bu hızlıdır ama yan etkiye açıktır. Bağımsız bir parça istiyorsanız <code>.copy()</code> kullanın.</p>
+
+<h3>3. Çevirme (Flip) ve 90° Döndürme</h3>
+<pre>
+yatay  = cv2.flip(img, 1)    # 1: y eksenine göre ayna (sol ↔ sağ)
+dikey  = cv2.flip(img, 0)    # 0: x eksenine göre (üst ↔ alt)
+ikisi  = cv2.flip(img, -1)   # -1: ikisi birden (= 180° döndürme)
+
+r90  = cv2.rotate(img, cv2.ROTATE_90_CLOCKWISE)
+r180 = cv2.rotate(img, cv2.ROTATE_180)
+r270 = cv2.rotate(img, cv2.ROTATE_90_COUNTERCLOCKWISE)
+print(img.shape, r90.shape)  # (480, 640, 3) → (640, 480, 3)  boyutlar yer değiştirir
+</pre>
+<p>Çevirme formülleri (genişlik W, yükseklik H): yatay çevirmede x' = W − 1 − x; dikey çevirmede y' = H − 1 − y.</p>
+
+<h3>4. Herhangi Bir Açıda Döndürme — Afin Dönüşüm</h3>
+<p><b>Afin dönüşüm</b> (affine transformation), doğruları doğru, paralel doğruları paralel tutan dönüşümdür (öteleme, döndürme, ölçekleme, eğme). 2×3'lük bir matris M ile ifade edilir: [x', y']<sup>T</sup> = M · [x, y, 1]<sup>T</sup>.</p>
+<p><code>cv2.getRotationMatrix2D(merkez, açı, ölçek)</code> şu matrisi üretir (α = ölçek·cos θ, β = ölçek·sin θ, merkez = (c<sub>x</sub>, c<sub>y</sub>)):</p>
+<pre>
+M = [[ α,  β,  (1-α)·cx − β·cy ],
+     [-β,  α,  β·cx + (1-α)·cy ]]
+</pre>
+<p>Pozitif açı, ekranda <b>saat yönünün tersine</b> döndürür (y ekseni aşağı baktığı için).</p>
+<p><b>Üçüncü sütun nereden geliyor?</b> Saf döndürme matrisi [[cos θ, sin θ], [−sin θ, cos θ]] her zaman <b>orijin (0,0)</b> etrafında döndürür. Merkez etrafında döndürmek için üç adım birleştirilir:</p>
+<ol>
+<li>Görüntüyü, merkez orijine gelecek şekilde (−c<sub>x</sub>, −c<sub>y</sub>) kadar ötele,</li>
+<li>Orijin etrafında döndür (ve ölçekle),</li>
+<li>Geri (+c<sub>x</sub>, +c<sub>y</sub>) kadar ötele.</li>
+</ol>
+<p>Çarpınca öteleme terimleri tek sütunda toplanır: x' = α(x − c<sub>x</sub>) + β(y − c<sub>y</sub>) + c<sub>x</sub> = αx + βy + (1−α)c<sub>x</sub> − βc<sub>y</sub> (M'nin ilk satırı). Sağlama: x = c<sub>x</sub>, y = c<sub>y</sub> → x' = c<sub>x</sub>; merkez yerinde kalır.</p>
+<pre>
+import cv2
+
+img = cv2.imread('resim.jpg')
+h, w = img.shape[:2]
+merkez = (w / 2, h / 2)
+
+M = cv2.getRotationMatrix2D(merkez, 30, 1.0)      # 30° saat yönü tersine
+dondu = cv2.warpAffine(img, M, (w, h))             # köşeler kesilir!
+
+# Kesmeden döndürme: yeni tuvali büyüt ve matrisi ötele
+import numpy as np
+cos, sin = abs(M[0, 0]), abs(M[0, 1])
+nW = int(h * sin + w * cos)
+nH = int(h * cos + w * sin)
+M[0, 2] += nW / 2 - merkez[0]
+M[1, 2] += nH / 2 - merkez[1]
+tam = cv2.warpAffine(img, M, (nW, nH), borderValue=(255, 255, 255))
+</pre>
+<p><b>Yeni tuval boyutu:</b> W×H dikdörtgeni θ döndürüldüğünde onu içine alan eksene paralel kutu nW = W·cos θ + H·sin θ, nH = W·sin θ + H·cos θ boyutundadır (kenarların izdüşümleri toplanır). Örnek: 640×480, 30° (cos 30° ≈ 0.86603, sin 30° = 0.5): nW = 640·0.86603 + 480·0.5 = 554.3 + 240 = 794.3 → 794; nH = 640·0.5 + 480·0.86603 = 320 + 415.7 = 735.7 → <code>int</code> ile 735. <code>abs()</code>, açı negatif ya da 90°'den büyükken de uzunlukları pozitif tutar. Son iki satır eski merkezi yeni tuvalin merkezine (nW/2, nH/2) taşır.</p>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+
+<div class="ornek">
+<h4>Örnek 1 — En-boy oranını koruyarak boyutlandırma (kolay)</h4>
+<p><b>Soru:</b> 1920×1080'lik bir kare genişliği 640 olacak şekilde küçültülecek. Yükseklik ne olmalı ve <code>resize</code> çağrısı nasıl yazılır?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Oran = 640 / 1920 = 1/3.</li>
+<li>Yeni yükseklik = 1080 · 1/3 = 360.</li>
+<li><code>cv2.resize(img, (640, 360), interpolation=cv2.INTER_AREA)</code> (küçültme → AREA).</li>
+</ol>
+<p><b>Sonuç:</b> 640×360; <code>shape</code> = (360, 640, 3).</p>
+<div class="ipucu">⚠️ Sık yapılan hata: <code>cv2.resize(img, (360, 640))</code> yazmak. <code>dsize</code> (genişlik, yükseklik) sırasındadır; <code>shape</code> ise (yükseklik, genişlik). Karıştırılırsa görüntü dikey olarak uzar.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 2 — Merkezden kırpma koordinatları</h4>
+<p><b>Soru:</b> 640×480 görüntünün tam ortasından 200×100 (G×Y) bir parça kırpın. Dilim indekslerini bulun.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>x1 = (640 − 200) // 2 = 220, x2 = 220 + 200 = 420.</li>
+<li>y1 = (480 − 100) // 2 = 190, y2 = 190 + 100 = 290.</li>
+<li>Dilim: <code>img[190:290, 220:420]</code> (önce y!).</li>
+</ol>
+<p><b>Sonuç:</b> <code>shape</code> = (100, 200, 3) (venv'de doğrulandı).</p>
+<div class="ipucu">💡 Görüntü dışına taşan dilimler hata vermez, sessizce kısalır: 640 genişlikte <code>img[:, 600:700]</code> yalnızca 40 sütun döndürür. Boyutu her zaman kontrol edin.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 3 — Çevirme sonrası piksel konumu</h4>
+<p><b>Soru:</b> 640×480 görüntüde (x=10, y=20) pikseli <code>flip</code> kodları 1, 0 ve −1 ile nereye gider?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Kod 1 (yatay): x' = 640 − 1 − 10 = 629, y' = 20 → (629, 20).</li>
+<li>Kod 0 (dikey): x' = 10, y' = 480 − 1 − 20 = 459 → (10, 459).</li>
+<li>Kod −1 (ikisi): (629, 459).</li>
+</ol>
+<p><b>Sonuç:</b> (629,20), (10,459), (629,459). Küçük bir test: <code>a = [[0,1,2,3],…]</code> için <code>cv2.flip(a,1)[0]</code> = <code>[3,2,1,0]</code>.</p>
+<div class="ipucu">⚠️ x' = W − x değil, x' = W − 1 − x: indeksler 0'dan başladığı için son pikselin indeksi W − 1'dir, W değil (dikeyde de H − 1).</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 4 — Döndürme matrisini elle kurmak</h4>
+<p><b>Soru:</b> 640×480 görüntüde merkez (320, 240) etrafında 90° (ölçek 1) döndürme matrisi nedir? Merkezin 100 piksel sağındaki (420, 240) noktası nereye gider?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>θ = 90° → α = cos 90° = 0, β = sin 90° = 1.</li>
+<li>Öteleme: t<sub>x</sub> = (1−0)·320 − 1·240 = 80; t<sub>y</sub> = 1·320 + (1−0)·240 = 560.</li>
+<li>M = [[0, 1, 80], [−1, 0, 560]].</li>
+<li>x' = 0·420 + 1·240 + 80 = 320; y' = −1·420 + 0·240 + 560 = −420 + 560 = 140.</li>
+<li>Sağlama: merkez (320, 240) → x' = 0·320 + 1·240 + 80 = 320; y' = −320 + 0 + 560 = 240 (yerinde kalır).</li>
+</ol>
+<p><b>Sonuç:</b> (320, 140): nokta merkezin 100 piksel <b>üstüne</b> gitti → ekranda saat yönünün tersine 90°. (<code>getRotationMatrix2D</code> ile birebir aynı matris elde edildi.)</p>
+<div class="ipucu">⚠️ Saat yönünde döndürmek için açıyı negatif verin: <code>getRotationMatrix2D(c, -90, 1)</code>.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 5 — Köşeleri kesmeden 45° döndürme (zor)</h4>
+<p><b>Soru:</b> 640×480 görüntü 45° döndürülecek ve hiçbir köşe kesilmeyecek. Yeni tuval boyutu ne olmalı? Öteleme nasıl düzeltilir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>|cos 45°| = |sin 45°| ≈ 0,7071.</li>
+<li>nW = h·|sin| + w·|cos| = 480·0,7071 + 640·0,7071 = 1120·0,7071 ≈ 791,96 → <code>int</code> → 791.</li>
+<li>nH = h·|cos| + w·|sin| = aynı → 791.</li>
+<li>Görüntü merkezi yeni tuvalin merkezine taşınmalı: 791/2 = 395,5; M[0,2] += 395,5 − 320 = 75,5; M[1,2] += 395,5 − 240 = 155,5.</li>
+<li>Kontrol: dönüşmüş köşeler x ve y'de yaklaşık −0,5 ile 791,5 arasına düşer; <code>int</code> kesmesi yüzünden uç köşeler en fazla bir piksel taşabilir (önemsizdir; istenirse <code>math.ceil</code> kullanılır).</li>
+</ol>
+<p><b>Sonuç:</b> 791×791 tuval (venv'de köşe koordinatlarıyla doğrulandı).</p>
+<div class="ipucu">💡 Boş kalan köşeler varsayılan olarak siyahtır; <code>borderValue=(255,255,255)</code> ile beyaz, <code>borderMode=cv2.BORDER_REFLECT</code> ile yansıtılmış doldurabilirsiniz.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 6 — Görünüm (view) tuzağı</h4>
+<p><b>Soru:</b> <code>crop = img[100:200, 100:200]; crop[:] = 255</code> çalıştırıldıktan sonra <code>img[150, 150]</code> değeri nedir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Dilim, img ile aynı belleği gösterir (kopya değil).</li>
+<li><code>crop[:] = 255</code> o belleğe yazar → img'nin (100..199, 100..199) bölgesi de beyaz olur.</li>
+<li>(150,150) bu bölgededir.</li>
+</ol>
+<p><b>Sonuç:</b> <code>[255, 255, 255]</code>. Orijinali korumak için <code>.copy()</code>.</p>
+<div class="ipucu">💡 Bu davranış bazen işe yarar: "sadece yüz bölgesini bulanıklaştır" gibi işlerde ROI'ye yazmak doğrudan orijinali günceller (bkz. 7. ders, ROI ile yapıştırma).</div>
+</div>
+
+<h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
+<ul>
+<li><b>"Büyütme ayrıntı ekler."</b> Hiçbir interpolasyon yeni bilgi yaratmaz; yalnızca var olan piksellerin arasını tahminle doldurur. 100×100'lük bir plakayı 4× büyütmek okunmayan harfleri okunur yapmaz. (Derin öğrenme tabanlı "süper çözünürlük" ise öğrendiği örneklerden <i>makul görünen</i> ayrıntı uydurur; gerçek ayrıntı olduğu garanti değildir.)</li>
+<li><b>Art arda küçük açılarla döndürmek:</b> Her <code>warpAffine</code> çağrısı interpolasyon yaptığı için görüntüyü biraz bulanıklaştırır. 10 kez 9° döndürmek, bir kez 90° döndürmekten belirgin biçimde daha bulanık sonuç verir. Doğrusu, toplam açıyı hesaplayıp orijinal görüntüye <b>tek seferde</b> uygulamaktır (dönüşüm matrisleri çarpılarak birleştirilebilir).</li>
+<li><b>90° için <code>warpAffine</code> kullanmak:</b> <code>cv2.rotate</code> ve <code>flip</code> pikselleri yalnızca yeniden sıralar; hiçbir değer değişmez, yani <b>kayıpsızdır</b> ve çok hızlıdır. <code>warpAffine</code> ise aynı işi interpolasyonla yapar ve köşeleri keser.</li>
+<li><b>Maskeyi LINEAR ile boyutlandırmak:</b> 0 ve 255 dışında ara değerler (ör. 127) oluşur; etiket görüntülerinde bu, var olmayan sınıflar üretir. Maskelerde <code>INTER_NEAREST</code> şarttır.</li>
+</ul>
+<p><b>🌍 Gerçek dünya:</b> Derin öğrenmede eğitim verisini çoğaltmak (<b>veri artırma</b>, data augmentation) için görüntüler rastgele kırpılır, çevrilir ve küçük açılarla döndürülür; böylece model nesnenin konumuna ve yönüne karşı dayanıklı hâle gelir. Telefonların fotoğrafları EXIF yön bilgisine göre otomatik döndürmesi, web sitelerinin küçük önizleme resimleri (thumbnail) üretmesi ve belge tarayıcıların eğik çekilmiş sayfaları düzeltmesi de bu dersteki işlemlere dayanır.</p>
+
+<h3>Alıştırmalar</h3>
+<ol>
+<li>Bir resmi en-boy oranını koruyarak yüksekliği 300 olacak şekilde yeniden boyutlandıran <code>yukseklige_gore(img, h)</code> fonksiyonu yazın.
+<details class="cevap"><summary>Cevabı göster</summary><code>def yukseklige_gore(img, yh): h, w = img.shape[:2]; return cv2.resize(img, (int(w * yh / h), yh), interpolation=cv2.INTER_AREA)</code></details></li>
+<li>Bir resmi 4 eşit çeyreğe bölün ve her birini ayrı dosyaya kaydedin.
+<details class="cevap"><summary>Cevabı göster</summary><code>h2, w2 = h//2, w//2; parcalar = [img[:h2,:w2], img[:h2,w2:], img[h2:,:w2], img[h2:,w2:]]</code>; döngüde <code>cv2.imwrite(f'parca{i}.png', p)</code>.</details></li>
+<li>Bir resmi 2× büyütüp NEAREST, LINEAR ve CUBIC sonuçlarını yan yana gösterin.
+<details class="cevap"><summary>Cevabı göster</summary><code>np.hstack([cv2.resize(img, None, fx=2, fy=2, interpolation=m) for m in (cv2.INTER_NEAREST, cv2.INTER_LINEAR, cv2.INTER_CUBIC)])</code>. NEAREST bloklu, CUBIC en keskin görünür.</details></li>
+<li>Resmi kendi merkezi etrafında 15°'lik adımlarla 360° döndürüp her kareyi gösteren bir döngü yazın.
+<details class="cevap"><summary>Cevabı göster</summary><code>for a in range(0, 360, 15): M = cv2.getRotationMatrix2D((w/2, h/2), a, 1); cv2.imshow('R', cv2.warpAffine(img, M, (w, h))); cv2.waitKey(100)</code></details></li>
+<li>"Ayna selfie" efekti: webcam görüntüsünü yatay çevirin. Hangi flip kodu?
+<details class="cevap"><summary>Cevabı göster</summary><code>cv2.flip(frame, 1)</code> (sol ↔ sağ).</details></li>
+<li>640×480 görüntüyü 30° döndürürken kesilmeyen tuval boyutunu hesaplayın.
+<details class="cevap"><summary>Cevabı göster</summary>cos30 ≈ 0,8660, sin30 = 0,5. nW = 480·0,5 + 640·0,866 = 240 + 554,3 = 794; nH = 480·0,866 + 640·0,5 = 415,7 + 320 = 735.</details></li>
+</ol>
+
+<div class="ozet"><b>📌 Özet</b>
+<ul>
+<li><code>cv2.resize(img, (G, Y))</code> — boyut sırası (genişlik, yükseklik); küçültmede <code>INTER_AREA</code>, büyütmede <code>INTER_CUBIC</code>, maskelerde <code>INTER_NEAREST</code>.</li>
+<li>Kırpma: <code>img[y1:y2, x1:x2]</code>; sonuç bir görünümdür, gerekirse <code>.copy()</code>.</li>
+<li><code>flip</code> kodları: 1 yatay, 0 dikey, −1 ikisi; <code>cv2.rotate</code> 90°'nin katları için.</li>
+<li>Serbest açı: <code>getRotationMatrix2D</code> + <code>warpAffine</code>; pozitif açı saat yönünün tersi; kesmemek için tuvali nW, nH'ye büyütüp ötelemeyi düzeltin.</li>
+</ul></div>
+
+<div class="ders-nav"><a href="/blog/imageprocessing/img_color/index.html">← 4. Renk Uzayları</a><a href="/blog/imageprocessing/index.html">📚 Ders Ana Sayfası</a><a href="/blog/imageprocessing/img_figure/index.html">6. Şekil & Metin Çizme →</a></div>
+      </div></article></div></div>
+    <footer class="fixed-bottom">© Copyright 2025 Evrim Ersin Kangal.</footer>
+  </body>
+</html>

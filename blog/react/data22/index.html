@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Next.js ve Deployment | React</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+<link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>▲</text></svg>">
+<link rel="stylesheet" href="/assets/css/main.css">
+<style>body{font-family:Arial,sans-serif;margin:40px}.container,.post-content{text-align:justify}pre{background:#f4f7fb;color:#003566;overflow-x:auto;font-size:14px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;max-width:820px;padding:12px;border-radius:4px;display:block;margin:10px 0;border-left:4px solid #0277BD}table{border-collapse:collapse;margin:14px 0;width:100%;max-width:820px}table th,table td{border:1px solid #d8dde6;padding:8px 12px;text-align:left}table th{background:#E1F5FE;color:#0277BD}table tr:nth-child(even) td{background:#fafbfd}h2{color:#0277BD;border-bottom:2px solid #E1F5FE;padding-bottom:6px;margin-top:28px}h3{color:#FB8C00;margin-top:22px}.post-title{color:#0277BD}code{background:#E1F5FE;color:#0277BD;padding:1px 5px;border-radius:3px;font-family:"Courier New",monospace}pre code{background:none;color:inherit;padding:0}.tip-box{background:#FFFDE7;border-left:4px solid #FFC107;padding:12px 16px;margin:14px 0;border-radius:4px}.visual{background:linear-gradient(135deg,#F0F9FF,#E1F5FE);border:1px solid #B3E5FC;border-radius:8px;padding:18px;margin:18px 0;text-align:center;max-width:820px}.visual svg{max-width:100%;height:auto}.visual-cap{font-size:0.85rem;color:#555;margin-top:10px;font-style:italic}</style></head>
+<body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+<div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">22. Next.js ve Deployment</h2></header><article class="post-content"><div class="container">
+
+<p style="text-align:center;color:#555;font-style:italic;">App Router, Server Components, Server Actions ve Vercel deploy</p>
+
+<div class="tip-box"><b>💡 Sezgi — Neden önemli?</b> Düz bir React (Vite) uygulamasında tarayıcı önce boş bir HTML ve büyük bir JS dosyası indirir, sayfa ancak JS çalışınca görünür (<b>CSR</b> — Client-Side Rendering). Bu, ilk açılışı yavaşlatır ve arama motorlarının içeriği görmesini zorlaştırır. <b>Next.js</b>, React'in üzerine kurulu bir <b>framework</b>'tür (iskelet ve kuralları hazır gelen çatı): sayfaları <b>sunucuda</b> ya da <b>build sırasında</b> HTML'e çevirebilir, routing'i klasör yapısından üretir ve sunucu kodunu (API, veritabanı erişimi) aynı projede yazmanızı sağlar. <b>Deployment</b> ise uygulamanın derlenip (build) internetten erişilebilir bir sunucuya/CDN'e yüklenmesidir.</div>
+
+
+<h2>1. Next.js Nedir?</h2>
+<p>React'in "framework" üst katmanı: <b>SSR (Server-Side Rendering)</b>, <b>SSG (Static Site Generation)</b>, <b>ISR (Incremental Static Regeneration)</b>, dosya bazlı routing, API routes, image optimization, font optimization, built-in CSS/TypeScript desteği. App Router'la artık <b>React Server Components (RSC)</b> default. (Eski <b>Pages Router</b>'da veri çekme <code>getServerSideProps</code>/<code>getStaticProps</code> ile yapılırdı; eski kaynaklarda bunları görürsen karşılığı App Router'da server component içinde <code>fetch</code> kullanmaktır. Bu derste App Router anlatılıyor.)</p>
+
+<h2>2. Proje Oluştur</h2>
+<pre>npx create-next-app@latest my-app
+# ? TypeScript? Yes
+# ? ESLint? Yes
+# ? Tailwind? Yes
+# ? src/ directory? Yes
+# ? App Router? Yes
+# ? Turbopack? Yes
+# ? import alias? @/*
+
+cd my-app
+npm run dev   # http://localhost:3000</pre>
+
+<h2>3. App Router Dizin Yapısı</h2>
+<pre>app/
+├── layout.tsx          # Tüm sayfaların root layout'u
+├── page.tsx            # /
+├── about/
+│   └── page.tsx        # /about
+├── blog/
+│   ├── page.tsx        # /blog
+│   └── [slug]/
+│       └── page.tsx    # /blog/:slug
+├── api/
+│   └── users/
+│       └── route.ts    # GET/POST /api/users
+└── loading.tsx         # Otomatik loading UI</pre>
+
+<h2>4. Server Component (Varsayılan)</h2>
+<pre>// app/page.tsx — sunucuda render, async olabilir
+export default async function Home() {
+  const res = await fetch('https://api.example.com/posts', {
+    next: { revalidate: 60 }    // 60 sn cache (ISR)
+  });
+  const posts = await res.json();
+
+  return (
+    &lt;ul&gt;
+      {posts.map(p =&gt; &lt;li key={p.id}&gt;{p.title}&lt;/li&gt;)}
+    &lt;/ul&gt;
+  );
+}</pre>
+
+<p>Server component'ların <b>kendi kodu tarayıcıya gönderilmez</b>; tarayıcıya yalnızca üretilen HTML ve React'in ağacı birleştirmek için kullandığı küçük bir veri (RSC payload) gider. useState/useEffect ve onClick gibi etkileşimler kullanılamaz. Sunucuda çalıştığı için DB'ye ve gizli anahtarlara doğrudan erişebilir.</p>
+
+<div class="visual">
+<svg viewBox="0 0 720 240" xmlns="http://www.w3.org/2000/svg">
+  <text x="180" y="20" text-anchor="middle" font-size="13" font-weight="bold" fill="#0277BD">Server Component</text>
+  <rect x="30" y="35" width="300" height="190" rx="8" fill="#FFF3E0" stroke="#FB8C00" stroke-width="1.5"/>
+
+  <rect x="50" y="55" width="260" height="32" rx="4" fill="#fff" stroke="#FB8C00"/>
+  <text x="180" y="75" text-anchor="middle" font-size="11" font-family="Courier New">async function Page() {...}</text>
+
+  <text x="180" y="105" text-anchor="middle" font-size="11" fill="#FB8C00" font-weight="bold">🖥️ Sunucuda çalışır:</text>
+  <rect x="50" y="115" width="260" height="20" rx="3" fill="#FFE0B2" stroke="#FB8C00"/>
+  <text x="180" y="129" text-anchor="middle" font-size="10">await fetch(API) | DB query</text>
+  <rect x="50" y="140" width="260" height="20" rx="3" fill="#FFE0B2" stroke="#FB8C00"/>
+  <text x="180" y="154" text-anchor="middle" font-size="10">JSX → HTML render</text>
+
+  <line x1="180" y1="165" x2="180" y2="185" stroke="#1B5E20" stroke-width="2" marker-end="url(#a22)"/>
+
+  <rect x="50" y="190" width="260" height="28" rx="4" fill="#C8E6C9" stroke="#1B5E20"/>
+  <text x="180" y="208" text-anchor="middle" font-size="11" fill="#1B5E20">Tarayıcıya: sadece HTML, 0 JS</text>
+
+  <text x="540" y="20" text-anchor="middle" font-size="13" font-weight="bold" fill="#0277BD">Client Component</text>
+  <rect x="390" y="35" width="300" height="190" rx="8" fill="#E8F5E9" stroke="#1B5E20" stroke-width="1.5"/>
+
+  <rect x="410" y="55" width="260" height="32" rx="4" fill="#fff" stroke="#1B5E20"/>
+  <text x="540" y="71" text-anchor="middle" font-size="11" font-family="Courier New" fill="#c62828">'use client';</text>
+  <text x="540" y="86" text-anchor="middle" font-size="11" font-family="Courier New">function Counter() {...}</text>
+
+  <text x="540" y="105" text-anchor="middle" font-size="11" fill="#1B5E20" font-weight="bold">📱 Tarayıcıda çalışır:</text>
+  <rect x="410" y="115" width="260" height="20" rx="3" fill="#C8E6C9" stroke="#1B5E20"/>
+  <text x="540" y="129" text-anchor="middle" font-size="10">useState, useEffect, onClick</text>
+  <rect x="410" y="140" width="260" height="20" rx="3" fill="#C8E6C9" stroke="#1B5E20"/>
+  <text x="540" y="154" text-anchor="middle" font-size="10">browser API erişim</text>
+
+  <line x1="540" y1="165" x2="540" y2="185" stroke="#1B5E20" stroke-width="2" marker-end="url(#a22)"/>
+
+  <rect x="410" y="190" width="260" height="28" rx="4" fill="#C8E6C9" stroke="#1B5E20"/>
+  <text x="540" y="208" text-anchor="middle" font-size="11" fill="#1B5E20">JS bundle indirilir + hydrate</text>
+
+  <defs><marker id="a22" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><polygon points="0 0,10 3,0 6" fill="#1B5E20"/></marker></defs>
+</svg>
+<div class="visual-cap">RSC: çoğu sayfa server (0 JS, hızlı), yaprak interaktif parçalar 'use client' ile bölünür. Bundle minimal.</div>
+</div>
+
+<h2>5. Client Component</h2>
+<pre>'use client';    // ← bu directive dosyayı client'a çevirir
+
+import { useState } from 'react';
+
+export default function Counter() {
+  const [n, setN] = useState(0);
+  return &lt;button onClick={() =&gt; setN(n + 1)}&gt;{n}&lt;/button&gt;;
+}</pre>
+
+<p><b>Kural:</b> interactivity (onClick, useState, useEffect, browser API) → client. Salt veri/HTML → server. Çoğu sayfa server, sadece "yaprak" interaktif parçalar client.</p>
+
+<h2>6. Rendering Stratejileri</h2>
+<table><tr><th>Mod</th><th>Ne zaman</th><th>fetch option</th></tr>
+<tr><td>SSG (static)</td><td>İçerik nadir değişir (blog)</td><td><code>cache: 'force-cache'</code> (Next 14'te default; <b>Next 15+'ta fetch varsayılan olarak cache'lenmez</b>, açıkça yazın)</td></tr>
+<tr><td>ISR</td><td>Belirli aralıklı tazele</td><td><code>next: { revalidate: 60 }</code></td></tr>
+<tr><td>SSR (dynamic)</td><td>Her istek farklı (user'a özel)</td><td><code>cache: 'no-store'</code></td></tr>
+<tr><td>CSR</td><td>Etkileşim ağırlıklı widget</td><td>'use client' + useEffect</td></tr>
+</table>
+
+<div class="visual">
+<svg viewBox="0 0 720 260" xmlns="http://www.w3.org/2000/svg">
+  <text x="360" y="20" text-anchor="middle" font-size="13" font-weight="bold" fill="#0277BD">Rendering Strategy Karşılaştırma</text>
+
+  <rect x="20" y="40" width="165" height="200" rx="8" fill="#fff" stroke="#1B5E20" stroke-width="1.5"/>
+  <text x="102" y="60" text-anchor="middle" font-size="12" font-weight="bold" fill="#1B5E20">SSG</text>
+  <text x="102" y="78" text-anchor="middle" font-size="10" fill="#666">Static</text>
+  <line x1="40" y1="90" x2="165" y2="90" stroke="#ddd"/>
+  <text x="102" y="108" text-anchor="middle" font-size="10">Build: ✓ HTML</text>
+  <text x="102" y="125" text-anchor="middle" font-size="10">Request: CDN'den</text>
+  <text x="102" y="142" text-anchor="middle" font-size="10">Hız: ⚡⚡⚡</text>
+  <text x="102" y="159" text-anchor="middle" font-size="10">Tazelik: ✗</text>
+  <line x1="40" y1="170" x2="165" y2="170" stroke="#ddd"/>
+  <text x="102" y="190" text-anchor="middle" font-size="10" fill="#1B5E20">Blog, docs</text>
+  <text x="102" y="210" text-anchor="middle" font-size="10" fill="#1B5E20">marketing sayfa</text>
+  <text x="102" y="230" text-anchor="middle" font-size="10" fill="#666">force-cache</text>
+
+  <rect x="195" y="40" width="165" height="200" rx="8" fill="#fff" stroke="#0277BD" stroke-width="1.5"/>
+  <text x="277" y="60" text-anchor="middle" font-size="12" font-weight="bold" fill="#0277BD">ISR</text>
+  <text x="277" y="78" text-anchor="middle" font-size="10" fill="#666">Incremental Static</text>
+  <line x1="215" y1="90" x2="340" y2="90" stroke="#ddd"/>
+  <text x="277" y="108" text-anchor="middle" font-size="10">Build: ✓ HTML</text>
+  <text x="277" y="125" text-anchor="middle" font-size="10">Request: cache</text>
+  <text x="277" y="142" text-anchor="middle" font-size="10">Hız: ⚡⚡</text>
+  <text x="277" y="159" text-anchor="middle" font-size="10">Tazelik: N sn</text>
+  <line x1="215" y1="170" x2="340" y2="170" stroke="#ddd"/>
+  <text x="277" y="190" text-anchor="middle" font-size="10" fill="#0277BD">E-ticaret kataloğu</text>
+  <text x="277" y="210" text-anchor="middle" font-size="10" fill="#0277BD">haber sitesi</text>
+  <text x="277" y="230" text-anchor="middle" font-size="10" fill="#666">revalidate:60</text>
+
+  <rect x="370" y="40" width="165" height="200" rx="8" fill="#fff" stroke="#FB8C00" stroke-width="1.5"/>
+  <text x="452" y="60" text-anchor="middle" font-size="12" font-weight="bold" fill="#FB8C00">SSR</text>
+  <text x="452" y="78" text-anchor="middle" font-size="10" fill="#666">Dynamic per req</text>
+  <line x1="390" y1="90" x2="515" y2="90" stroke="#ddd"/>
+  <text x="452" y="108" text-anchor="middle" font-size="10">Build: skip</text>
+  <text x="452" y="125" text-anchor="middle" font-size="10">Request: render</text>
+  <text x="452" y="142" text-anchor="middle" font-size="10">Hız: ⚡</text>
+  <text x="452" y="159" text-anchor="middle" font-size="10">Tazelik: ✓✓</text>
+  <line x1="390" y1="170" x2="515" y2="170" stroke="#ddd"/>
+  <text x="452" y="190" text-anchor="middle" font-size="10" fill="#FB8C00">Kullanıcı paneli</text>
+  <text x="452" y="210" text-anchor="middle" font-size="10" fill="#FB8C00">kişisel feed</text>
+  <text x="452" y="230" text-anchor="middle" font-size="10" fill="#666">no-store</text>
+
+  <rect x="545" y="40" width="155" height="200" rx="8" fill="#fff" stroke="#c62828" stroke-width="1.5"/>
+  <text x="622" y="60" text-anchor="middle" font-size="12" font-weight="bold" fill="#c62828">CSR</text>
+  <text x="622" y="78" text-anchor="middle" font-size="10" fill="#666">Client only</text>
+  <line x1="565" y1="90" x2="685" y2="90" stroke="#ddd"/>
+  <text x="622" y="108" text-anchor="middle" font-size="10">Build: skip</text>
+  <text x="622" y="125" text-anchor="middle" font-size="10">Request: bundle</text>
+  <text x="622" y="142" text-anchor="middle" font-size="10">Hız: ✗ (JS bekle)</text>
+  <text x="622" y="159" text-anchor="middle" font-size="10">Tazelik: ✓✓✓</text>
+  <line x1="565" y1="90" x2="685" y2="90" stroke="#ddd"/>
+  <text x="622" y="190" text-anchor="middle" font-size="10" fill="#c62828">Editor, dashboard</text>
+  <text x="622" y="210" text-anchor="middle" font-size="10" fill="#c62828">interaktif widget</text>
+  <text x="622" y="230" text-anchor="middle" font-size="10" fill="#666">'use client'</text>
+</svg>
+<div class="visual-cap">Sayfa başına strateji seç: içerik nadir değişir → SSG; aralıklı tazelen → ISR; her istek farklı → SSR; sadece etkileşim → CSR.</div>
+</div>
+
+<h2>7. Dynamic Route + generateStaticParams</h2>
+<pre>// app/blog/[slug]/page.tsx
+export async function generateStaticParams() {
+  const posts = await fetch('https://.../posts').then(r =&gt; r.json());
+  return posts.map(p =&gt; ({ slug: p.slug }));
+}
+
+// Next.js 15+: params bir Promise'tir, await edilmelidir
+export default async function Post({ params }: { params: Promise&lt;{ slug: string }&gt; }) {
+  const { slug } = await params;
+  const post = await getPost(slug);
+  return &lt;article&gt;&lt;h1&gt;{post.title}&lt;/h1&gt;{post.body}&lt;/article&gt;;
+}</pre>
+
+<h2>8. API Route Handler</h2>
+<pre>// app/api/users/route.ts
+import { NextResponse } from 'next/server';
+
+export async function GET() {
+  const users = await db.user.findMany();
+  return NextResponse.json(users);
+}
+
+export async function POST(req: Request) {
+  const body = await req.json();
+  const user = await db.user.create({ data: body });
+  return NextResponse.json(user, { status: 201 });
+}</pre>
+
+<h2>9. Server Actions (Form Submit)</h2>
+<pre>// app/new-post/page.tsx
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+
+async function createPost(formData: FormData) {
+  'use server';
+  const title = String(formData.get('title') ?? '');   // get() → string | File | null
+  await db.post.create({ data: { title } });
+  revalidatePath('/blog');
+  redirect('/blog');
+}
+
+export default function NewPost() {
+  return (
+    &lt;form action={createPost}&gt;
+      &lt;input name="title" /&gt;
+      &lt;button type="submit"&gt;Kaydet&lt;/button&gt;
+    &lt;/form&gt;
+  );
+}</pre>
+
+<p>Server action'lar API route yazma gereğini ortadan kaldırır — formdan direkt sunucu fonksiyonu çağırırsın.</p>
+
+<h2>10. Middleware (Auth Guard)</h2>
+<pre>// middleware.ts (kök dizinde)
+import { NextResponse, type NextRequest } from 'next/server';
+
+export function middleware(req: NextRequest) {
+  const token = req.cookies.get('token');
+  if (!token &amp;&amp; req.nextUrl.pathname.startsWith('/dashboard')) {
+    return NextResponse.redirect(new URL('/login', req.url));
+  }
+}
+
+export const config = { matcher: ['/dashboard/:path*'] };</pre>
+<div class="tip-box"><b>ℹ️ Sürüm notu:</b> Next.js 16 ile <code>middleware.ts</code> dosyasının adı <code>proxy.ts</code> (fonksiyon adı <code>proxy</code>) olarak değiştirildi; eski ad bir süre daha desteklenir. Mantık aynıdır. Ayrıca middleware/proxy yalnızca ilk savunma hattıdır — yetki kontrolünü veriye erişilen yerde (server component, route handler, server action) de yapın.</div>
+
+<h2>11. Image &amp; Font Optimization</h2>
+<pre>import Image from 'next/image';
+import { Inter } from 'next/font/google';
+
+const inter = Inter({ subsets: ['latin'] });
+
+&lt;Image src="/foto.jpg" width={800} height={600} alt="foto" priority /&gt;
+// → otomatik WebP/AVIF, lazy load, responsive srcset</pre>
+
+<h2>12. Deployment — Vercel (En Hızlı)</h2>
+<pre>npm install -g vercel
+vercel              # ilk deploy + login
+vercel --prod       # production
+# veya: git push → Vercel otomatik CI/CD (preview deployment her PR'a)</pre>
+
+<h3>Env Variables</h3>
+<pre># .env.local (gitignore'da)
+DATABASE_URL=postgres://...
+NEXT_PUBLIC_API_URL=https://api.example.com    # NEXT_PUBLIC_ prefix → client'a expose
+
+# Vercel Dashboard → Settings → Environment Variables</pre>
+
+<h2>13. Vite/React (SPA) Deploy Alternatifleri</h2>
+<table><tr><th>Platform</th><th>Build cmd</th><th>Notlar</th></tr>
+<tr><td>Vercel</td><td>npm run build</td><td>En zahmetsiz; preview URL'leri</td></tr>
+<tr><td>Netlify</td><td>npm run build → dist/</td><td>Form, function, identity dahil</td></tr>
+<tr><td>Cloudflare Pages</td><td>npm run build</td><td>Workers ile edge function</td></tr>
+<tr><td>GitHub Pages</td><td>build → docs/ veya gh-pages</td><td>SPA için base path config gerek</td></tr>
+<tr><td>AWS S3 + CloudFront</td><td>aws s3 sync</td><td>Tam kontrol, manuel kurulum</td></tr>
+</table>
+
+<h2>14. Production Checklist</h2>
+<ul>
+<li>Bundle analizi (rollup-plugin-visualizer / @next/bundle-analyzer)</li>
+<li>Lighthouse skoru (Perf, A11y, SEO, Best practices) — 90+ hedef</li>
+<li>Error monitoring (Sentry)</li>
+<li>Analytics (Vercel Analytics / GA4)</li>
+<li>Env değişkenleri secret olarak (commit etme)</li>
+<li>Image optimization (next/image veya CDN)</li>
+<li>HTTP/2 + Brotli (Vercel default)</li>
+<li>CSP, X-Frame-Options, HSTS header'ları (next.config.js)</li>
+<li>robots.txt + sitemap.xml</li>
+</ul>
+
+<h2>15. Müfredat Sonu — Tebrikler 🎉</h2>
+<p>22 ders boyunca: JSX'ten Hook'lara, Form yönetiminden Routing'e, State library'lerinden Server Component'lara kadar tüm modern React ekosistemini gezdik. Devam yolu: <b>kendi projeni</b> kur, <b>open source</b>'a katkı ver, <b>Next.js</b> ile full-stack dene.</p>
+
+<h2>✍️ Çözümlü Örnekler</h2>
+
+<div style="border:1px solid #B3E5FC;border-left:4px solid #0277BD;border-radius:6px;padding:10px 16px;margin:16px 0;max-width:820px">
+<h3>Örnek 1 (kolay) — Server mı, client mı?</h3>
+<p><b>Soru:</b> Bir blog sayfasındaki şu parçalar server component mi client component mi olmalı? (a) Üst menü (sadece linkler), (b) yazının markdown'dan üretilmiş gövdesi, (c) "Beğen" butonu ve sayacı, (d) <code>window.innerWidth</code>'e göre değişen grafik, (e) veritabanından yorum listesini okuyan bölüm.</p>
+<p><b>Çözüm:</b> Kural: state, olay (onClick) veya tarayıcı API'si gerekiyorsa <b>client</b>, değilse <b>server</b>.</p>
+<table><tr><th>Parça</th><th>Tür</th><th>Neden</th></tr>
+<tr><td>(a) Menü</td><td>Server</td><td><code>Link</code> server component'te kullanılabilir; etkileşimli state yok</td></tr>
+<tr><td>(b) Gövde</td><td>Server</td><td>Markdown kütüphanesi tarayıcıya hiç gönderilmez → bundle küçülür</td></tr>
+<tr><td>(c) Beğen</td><td>Client</td><td>useState + onClick</td></tr>
+<tr><td>(d) Grafik</td><td>Client</td><td><code>window</code> sadece tarayıcıda vardır</td></tr>
+<tr><td>(e) Yorumlar</td><td>Server</td><td>DB'ye doğrudan, gizli bilgiler sunucuda kalır</td></tr>
+</table>
+<p><b>💡 İpucu:</b> <code>'use client'</code>'ı ağacın <b>yapraklarına</b> koyun; sayfanın tamamını client yapmak RSC'nin kazancını yok eder.</p>
+</div>
+
+<div style="border:1px solid #B3E5FC;border-left:4px solid #0277BD;border-radius:6px;padding:10px 16px;margin:16px 0;max-width:820px">
+<h3>Örnek 2 (kolay-orta) — Rendering stratejisi seçimi</h3>
+<p><b>Soru:</b> Uygun stratejiyi ve fetch seçeneğini belirleyin: (a) dokümantasyon sayfaları, (b) fiyatları saatte bir güncellenen ürün sayfası, (c) kullanıcının sipariş geçmişi, (d) canlı sohbet kutusu.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>(a) <b>SSG</b> — <code>cache: 'force-cache'</code>: build'de bir kez üretilir, CDN'den sunulur.</li>
+<li>(b) <b>ISR</b> — <code>next: { revalidate: 3600 }</code> (1 saat = 60 × 60 = 3600 sn).</li>
+<li>(c) <b>SSR</b> — <code>cache: 'no-store'</code> (veya cookie okumak sayfayı otomatik dinamik yapar): her kullanıcıya özel, cache'lenmemeli.</li>
+<li>(d) <b>CSR</b> — <code>'use client'</code> + WebSocket/useEffect: sürekli değişen, etkileşimli veri.</li>
+</ol>
+<p><b>⚠️ Sık hata:</b> Kullanıcıya özel sayfayı yanlışlıkla statik/cache'li bırakmak: bir kullanıcının verisi başkasına gösterilebilir. Kişisel veride cache'i açıkça kapatın.</p>
+</div>
+
+<div style="border:1px solid #B3E5FC;border-left:4px solid #0277BD;border-radius:6px;padding:10px 16px;margin:16px 0;max-width:820px">
+<h3>Örnek 3 (orta) — ISR zaman çizelgesi</h3>
+<p><b>Soru:</b> Sayfa <code>revalidate: 60</code> ile t=0'da üretildi (v1). İstekler t=30, t=70, t=75 sn'de geliyor; yeniden üretim 3 sn sürüyor ve bu arada veri değişmiş (v2). Her istek hangi sürümü görür?</p>
+<p><b>Çözüm:</b> ISR "stale-while-revalidate" mantığıyla çalışır: süre dolduktan sonraki <b>ilk istek</b> yine eski sayfayı alır ama arka planda yenilemeyi tetikler.</p>
+<ol>
+<li>t=30: 30 &lt; 60 → taze → <b>v1</b>.</li>
+<li>t=70: 70 &gt; 60 → bayat. Kullanıcıyı bekletmemek için <b>v1</b> döner; arka planda yeniden üretim başlar (t=70 → t=73).</li>
+<li>t=75: yeni sayfa hazır (73 &lt; 75) → <b>v2</b>. Bir sonraki yenileme penceresi t=73 + 60 = 133'e kadar.</li>
+</ol>
+<p><b>Sonuç:</b> v1, v1, v2. Yani veri en fazla "revalidate süresi + bir istek" kadar eski olabilir.</p>
+</div>
+
+<div style="border:1px solid #B3E5FC;border-left:4px solid #0277BD;border-radius:6px;padding:10px 16px;margin:16px 0;max-width:820px">
+<h3>Örnek 4 (orta) — Server'dan client'a fonksiyon geçmek</h3>
+<p><b>Soru:</b> Aşağıdaki kod hata veriyor. Neden ve nasıl düzeltilir?</p>
+<pre>// app/page.tsx (server component)
+import LikeButton from './LikeButton';   // 'use client' dosyası
+
+export default function Page() {
+  const handleLike = () =&gt; console.log('liked');
+  return &lt;LikeButton onLike={handleLike} /&gt;;
+}</pre>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Server'dan client'a geçen props ağ üzerinden <b>serileştirilir</b> (string, sayı, düz nesne, dizi, Date gibi). Sıradan bir fonksiyon serileştirilemez → "Functions cannot be passed directly to Client Components" hatası.</li>
+<li>Düzeltme 1: Olay mantığını client component'in <b>içine</b> taşıyın (onClick LikeButton'da tanımlansın).</li>
+<li>Düzeltme 2: Sunucuda çalışması gereken bir işse <b>Server Action</b> yapın: <code>async function like() { 'use server'; await db.like.create(...) }</code> — server action'lar özel olarak client'a prop olarak verilebilir.</li>
+</ol>
+<p><b>Sonuç:</b> Client'a veri ve server action'lar geçer; sıradan fonksiyon geçmez.</p>
+</div>
+
+<div style="border:1px solid #B3E5FC;border-left:4px solid #0277BD;border-radius:6px;padding:10px 16px;margin:16px 0;max-width:820px">
+<h3>Örnek 5 (zor) — Ortam değişkenleri nerede görünür?</h3>
+<p><b>Soru:</b> <code>.env.local</code>: <code>DATABASE_URL=postgres://...</code> ve <code>NEXT_PUBLIC_API_URL=https://api.example.com</code>. (a) Server component'te, (b) client component'te <code>process.env.DATABASE_URL</code> ve <code>process.env.NEXT_PUBLIC_API_URL</code> ne verir? (c) Deploy'dan sonra Vercel'de <code>NEXT_PUBLIC_API_URL</code>'i değiştirdiniz; yeniden build almadan client kodu yeni değeri görür mü?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>(a) Sunucuda tüm değişkenler okunur: ikisi de değerini verir.</li>
+<li>(b) Client'ta yalnızca <code>NEXT_PUBLIC_</code> önekliler vardır: <code>DATABASE_URL</code> → <b>undefined</b> (gizli kalması için tasarım gereği), <code>NEXT_PUBLIC_API_URL</code> → "https://api.example.com".</li>
+<li>(c) <b>Hayır.</b> <code>NEXT_PUBLIC_</code> değerleri <b>build sırasında</b> JS koduna metin olarak gömülür (inline). Değişiklik için yeniden build/deploy gerekir.</li>
+</ol>
+<p><b>⚠️ Sık hata:</b> Gizli anahtara "çalışsın diye" <code>NEXT_PUBLIC_</code> öneki eklemek — anahtar herkesin indirdiği JS dosyasına yazılır ve sızar.</p>
+</div>
+
+<h2>📝 Alıştırmalar</h2>
+<ol>
+<li><code>app/shop/[category]/[id]/page.tsx</code> dosyası hangi URL'lere karşılık gelir?
+<details><summary>Cevabı göster</summary><code>/shop/:category/:id</code> — ör. <code>/shop/kitap/42</code> → <code>params = { category: 'kitap', id: '42' }</code> (değerler string).</details></li>
+<li>Server component içinde <code>useState</code> kullanırsanız ne olur?
+<details><summary>Cevabı göster</summary>Build/geliştirme sırasında hata alırsınız; hook'lar yalnızca client component'lerde çalışır. Dosyanın başına <code>'use client'</code> ekleyin veya etkileşimli kısmı ayrı bir client component'e çıkarın.</details></li>
+<li>Vite ile yapılmış bir SPA'yı GitHub Pages'e <code>kullanici.github.io/proje/</code> adresine yüklediniz; sayfa boş geliyor. İlk neye bakarsınız?
+<details><summary>Cevabı göster</summary><code>vite.config.js</code>'te <code>base: '/proje/'</code> ayarına. Ayarlanmazsa JS/CSS dosyaları <code>/assets/...</code> kökünden istenir ve 404 olur.</details></li>
+</ol>
+
+<div class="tip-box"><b>📋 Özet:</b> App Router'da component'ler varsayılan server'dır; etkileşim için <code>'use client'</code>. Sayfa başına SSG/ISR/SSR/CSR seçilir (Next 15+'ta fetch varsayılan cache'siz). Server Actions formu doğrudan sunucu fonksiyonuna bağlar. Gizli değişkenler sunucuda kalır; <code>NEXT_PUBLIC_</code> build'de koda gömülür.</div>
+
+<div class="tip-box"><b>🔗 Devam:</b> <a href="/blog/react/">React kataloğuna dön</a> · <a href="/blog/nodejs/">Node.js müfredatı</a></div>
+
+</div></article></div></div>
+<footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+</body></html>

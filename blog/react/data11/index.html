@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zod / Yup ile Validation | React</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+<link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✅</text></svg>">
+<link rel="stylesheet" href="/assets/css/main.css">
+<style>body{font-family:Arial,sans-serif;margin:40px}.container,.post-content{text-align:justify}pre{background:#f4f7fb;color:#003566;overflow-x:auto;font-size:14px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;max-width:820px;padding:12px;border-radius:4px;display:block;margin:10px 0;border-left:4px solid #0277BD}table{border-collapse:collapse;margin:14px 0;width:100%;max-width:820px}table th,table td{border:1px solid #d8dde6;padding:8px 12px;text-align:left}table th{background:#E1F5FE;color:#0277BD}table tr:nth-child(even) td{background:#fafbfd}h2{color:#0277BD;border-bottom:2px solid #E1F5FE;padding-bottom:6px;margin-top:28px}h3{color:#FB8C00;margin-top:22px}.post-title{color:#0277BD}code{background:#E1F5FE;color:#0277BD;padding:1px 5px;border-radius:3px;font-family:"Courier New",monospace}pre code{background:none;color:inherit;padding:0}.tip-box{background:#FFFDE7;border-left:4px solid #FFC107;padding:12px 16px;margin:14px 0;border-radius:4px}.visual{background:linear-gradient(135deg,#F0F9FF,#E1F5FE);border:1px solid #B3E5FC;border-radius:8px;padding:18px;margin:18px 0;text-align:center;max-width:820px}.visual svg{max-width:100%;height:auto}.visual-cap{font-size:0.85rem;color:#555;margin-top:10px;font-style:italic}body{padding-bottom:70px}.info-box{background:#E1F5FE;border-left:4px solid #0277BD;padding:12px 16px;margin:14px 0;border-radius:4px;max-width:820px}.warn-box{background:#FFF3E0;border-left:4px solid #FB8C00;padding:12px 16px;margin:14px 0;border-radius:4px;max-width:820px}.ex-box{background:#F6FBF6;border:1px solid #C8E6C9;border-left:4px solid #2E7D32;border-radius:6px;padding:12px 16px;margin:18px 0;max-width:820px}.ex-box h3{margin-top:4px;color:#2E7D32;font-size:1.05rem}.ex-box .lbl{font-weight:bold;color:#2E7D32}.ex-box .hata{background:#FFF8E1;border-left:3px solid #FFA000;padding:6px 10px;margin-top:8px;border-radius:3px}.sum-box{background:#EDE7F6;border-left:4px solid #5E35B1;padding:12px 16px;margin:18px 0;border-radius:4px;max-width:820px}details{background:#fafbfd;border:1px solid #d8dde6;border-radius:4px;padding:8px 12px;margin:8px 0;max-width:820px}summary{cursor:pointer;color:#0277BD;font-weight:bold}.lesson-nav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;max-width:820px;margin:20px 0}.lesson-nav a{background:#E1F5FE;color:#0277BD;padding:8px 14px;border-radius:4px;text-decoration:none}</style></head>
+<body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+<div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">11. Zod / Yup ile Validation</h2></header><article class="post-content"><div class="container">
+
+<p style="text-align:center;color:#555;font-style:italic;">Schema-based validation: tek şemadan TypeScript tipi + runtime kontrol</p>
+
+<div class="info-box"><b>💡 Sezgi / Neden önemli?</b> Formdan, API'den ya da <code>localStorage</code>'dan gelen veri <b>güvenilmezdir</b>: TypeScript yalnızca derleme anında kontrol yapar, çalışma anında gelen JSON'un gerçekten <code>{ age: number }</code> olduğunu bilemez. Şema kütüphaneleri bir "gümrük kapısı" kurar: veri kapıdan geçerken kontrol edilir; geçerse tipi garanti edilmiş olarak içeri girer, geçemezse alan bazında anlaşılır hata mesajları üretilir. Zod'un ek avantajı, aynı şemadan TypeScript tipini de otomatik çıkarmasıdır — kural ve tip asla birbirinden kopmaz.</div>
+
+<div class="tip-box"><b>🎯 Hedefler:</b> Zod ile şema yazmak; <code>parse</code>/<code>safeParse</code> farkını bilmek; refine/superRefine ile çapraz alan kuralları yazmak; coerce/transform ile form verisini doğru tipe çevirmek; zodResolver ile RHF'ye bağlamak; Yup ile karşılaştırmak.</div>
+
+
+<h2>1. Niye Schema Validation?</h2>
+<ul>
+<li>Tek bir şema → form, API request, DB model için ortak tip</li>
+<li>TypeScript ile <b>otomatik tip çıkarımı</b> (Zod)</li>
+<li>Karmaşık kurallar (nested, conditional, custom) deklaratif</li>
+<li>Tutarlı error mesajları</li>
+</ul>
+
+<h2>2. Zod — Modern Standart</h2>
+<pre>npm install zod @hookform/resolvers</pre>
+<pre>import { z } from 'zod';
+
+const SignUpSchema = z.object({
+  name:     z.string().min(2, 'En az 2 karakter').max(50),
+  email:    z.string().email('Geçersiz email'),
+  age:      z.number().int().min(18, '18+').max(120),
+  password: z.string().min(8, 'En az 8'),
+  confirm:  z.string(),
+  role:     z.enum(['user', 'admin']).default('user'),
+  tags:     z.array(z.string()).max(10),
+  bio:      z.string().optional()
+}).refine(d =&gt; d.password === d.confirm, {
+  message: 'Şifreler uyuşmuyor',
+  path:    ['confirm']
+});
+
+// TypeScript tipi otomatik çıkar
+type SignUpData = z.infer&lt;typeof SignUpSchema&gt;;</pre>
+<p><b>Terimler:</b> <b>Şema</b> (schema), verinin nasıl görünmesi gerektiğinin bildirimsel tarifidir. <b>Parse</b> etmek, bilinmeyen bir veriyi şemaya göre kontrol edip geçerliyse <i>tipi bilinen</i> bir değere dönüştürmektir. <code>schema.parse(x)</code> geçersiz veride hata fırlatır; <code>schema.safeParse(x)</code> ise <code>{ success: true, data }</code> veya <code>{ success: false, error }</code> döndürür. <code>.refine</code> ile eklenen özel kurala <b>refinement</b> denir; <code>path</code> hatanın hangi alana yazılacağını belirler.</p>
+<div class="info-box"><b>Zod v4 notu:</b> Zod 4'te string formatları üst seviyeye taşındı: <code>z.email()</code>, <code>z.url()</code>, <code>z.uuid()</code> önerilen yazımdır; <code>z.string().email()</code> hâlâ çalışır ama "deprecated" sayılır. Hata mesajı ikinci argüman olarak string (<code>'Geçersiz email'</code>) ya da <code>{ error: '...' }</code> nesnesi olarak verilebilir. Bu sayfadaki örnekler her iki sürümde de çalışır.</div>
+
+<div class="visual">
+<svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg">
+  <rect x="280" y="20" width="160" height="60" rx="8" fill="#fff" stroke="#0277BD" stroke-width="2"/>
+  <text x="360" y="45" text-anchor="middle" font-size="13" font-weight="bold" fill="#0277BD">Tek Zod Şeması</text>
+  <text x="360" y="65" text-anchor="middle" font-size="11" font-family="Courier New">UserSchema</text>
+
+  <line x1="280" y1="55" x2="180" y2="110" stroke="#FB8C00" stroke-width="2" marker-end="url(#a11)"/>
+  <line x1="360" y1="80" x2="360" y2="110" stroke="#FB8C00" stroke-width="2" marker-end="url(#a11)"/>
+  <line x1="440" y1="55" x2="540" y2="110" stroke="#FB8C00" stroke-width="2" marker-end="url(#a11)"/>
+
+  <rect x="60" y="115" width="220" height="80" rx="8" fill="#E1F5FE" stroke="#0277BD"/>
+  <text x="170" y="135" text-anchor="middle" font-size="12" font-weight="bold" fill="#0277BD">Frontend Form</text>
+  <text x="170" y="155" text-anchor="middle" font-size="11">zodResolver(UserSchema)</text>
+  <text x="170" y="172" text-anchor="middle" font-size="10" fill="#666">→ register, errors</text>
+  <text x="170" y="187" text-anchor="middle" font-size="10" fill="#666">→ z.infer&lt;...&gt; (TS tipi)</text>
+
+  <rect x="290" y="115" width="160" height="80" rx="8" fill="#FFF3E0" stroke="#FB8C00"/>
+  <text x="370" y="135" text-anchor="middle" font-size="12" font-weight="bold" fill="#FB8C00">Backend API</text>
+  <text x="370" y="155" text-anchor="middle" font-size="11">UserSchema.parse(body)</text>
+  <text x="370" y="172" text-anchor="middle" font-size="10" fill="#666">→ throw if invalid</text>
+  <text x="370" y="187" text-anchor="middle" font-size="10" fill="#666">→ tip güvenli data</text>
+
+  <rect x="460" y="115" width="200" height="80" rx="8" fill="#E8F5E9" stroke="#1B5E20"/>
+  <text x="560" y="135" text-anchor="middle" font-size="12" font-weight="bold" fill="#1B5E20">DB Model + Tip</text>
+  <text x="560" y="155" text-anchor="middle" font-size="11">type User = z.infer&lt;...&gt;</text>
+  <text x="560" y="172" text-anchor="middle" font-size="10" fill="#666">→ ORM ile aynı tip</text>
+  <text x="560" y="187" text-anchor="middle" font-size="10" fill="#666">→ tek hakikat noktası</text>
+
+  <defs><marker id="a11" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><polygon points="0 0,10 3,0 6" fill="#FB8C00"/></marker></defs>
+</svg>
+<div class="visual-cap">Tek şemadan TS tipi + form validation + backend parsing — drift'siz, çift bakım yok.</div>
+</div>
+
+<h2>3. Zod + React Hook Form</h2>
+<pre>import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+
+function SignUp() {
+  const { register, handleSubmit, formState: { errors } } = useForm({
+    resolver: zodResolver(SignUpSchema),
+    // Şemadaki TÜM zorunlu alanlar formda olmalı; yoksa doğrulama hep başarısız olur
+    defaultValues: { name: '', email: '', age: 18, password: '', confirm: '', tags: [] }
+  });
+
+  const onSubmit = (data) =&gt; console.log(data);
+
+  return (
+    &lt;form onSubmit={handleSubmit(onSubmit)}&gt;
+      &lt;input {...register('name')} /&gt;
+      {errors.name &amp;&amp; &lt;span&gt;{errors.name.message}&lt;/span&gt;}
+
+      &lt;input {...register('email')} /&gt;
+      {errors.email &amp;&amp; &lt;span&gt;{errors.email.message}&lt;/span&gt;}
+
+      &lt;input {...register('age', { valueAsNumber: true })} type="number" /&gt;
+      {errors.age &amp;&amp; &lt;span&gt;{errors.age.message}&lt;/span&gt;}
+
+      &lt;input {...register('password')} type="password" /&gt;
+      {errors.password &amp;&amp; &lt;span&gt;{errors.password.message}&lt;/span&gt;}
+
+      &lt;input {...register('confirm')} type="password" /&gt;
+      {errors.confirm &amp;&amp; &lt;span&gt;{errors.confirm.message}&lt;/span&gt;}   {/* refine'ın path'i */}
+
+      &lt;button&gt;Kayıt&lt;/button&gt;
+    &lt;/form&gt;
+  );
+}</pre>
+
+<div class="visual">
+<svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg">
+  <rect x="20" y="30" width="160" height="160" rx="8" fill="#fff" stroke="#0277BD" stroke-width="1.5"/>
+  <text x="100" y="50" text-anchor="middle" font-size="12" font-weight="bold" fill="#0277BD">1. Input</text>
+  <rect x="35" y="65" width="130" height="22" rx="3" fill="#F0F9FF" stroke="#0277BD"/>
+  <text x="100" y="80" text-anchor="middle" font-size="11" font-family="Courier New">name: "A"</text>
+  <rect x="35" y="92" width="130" height="22" rx="3" fill="#F0F9FF" stroke="#0277BD"/>
+  <text x="100" y="107" text-anchor="middle" font-size="11" font-family="Courier New">email: "x"</text>
+  <rect x="35" y="119" width="130" height="22" rx="3" fill="#F0F9FF" stroke="#0277BD"/>
+  <text x="100" y="134" text-anchor="middle" font-size="11" font-family="Courier New">age: 15</text>
+
+  <line x1="185" y1="105" x2="240" y2="105" stroke="#FB8C00" stroke-width="2" marker-end="url(#a11s)"/>
+
+  <rect x="245" y="30" width="190" height="160" rx="8" fill="#FFF3E0" stroke="#FB8C00" stroke-width="1.5"/>
+  <text x="340" y="50" text-anchor="middle" font-size="12" font-weight="bold" fill="#FB8C00">2. Zod parse</text>
+  <text x="260" y="70" font-family="Courier New" font-size="11" fill="#003566">name.min(2)</text>
+  <text x="400" y="70" text-anchor="end" font-size="11" fill="#c62828">✗ "A"</text>
+  <text x="260" y="100" font-family="Courier New" font-size="11" fill="#003566">email.email()</text>
+  <text x="400" y="100" text-anchor="end" font-size="11" fill="#c62828">✗ "x"</text>
+  <text x="260" y="130" font-family="Courier New" font-size="11" fill="#003566">age.min(18)</text>
+  <text x="400" y="130" text-anchor="end" font-size="11" fill="#c62828">✗ 15</text>
+  <text x="340" y="165" text-anchor="middle" font-size="11" fill="#FB8C00">3 hata toplandı</text>
+
+  <line x1="440" y1="105" x2="495" y2="105" stroke="#1B5E20" stroke-width="2" marker-end="url(#a11g)"/>
+
+  <rect x="500" y="30" width="200" height="160" rx="8" fill="#FFEBEE" stroke="#c62828" stroke-width="1.5"/>
+  <text x="600" y="50" text-anchor="middle" font-size="12" font-weight="bold" fill="#c62828">3. errors</text>
+  <rect x="515" y="65" width="170" height="22" rx="3" fill="#fff" stroke="#c62828"/>
+  <text x="525" y="80" font-family="Courier New" font-size="10" fill="#c62828">name: "En az 2 karakter"</text>
+  <rect x="515" y="92" width="170" height="22" rx="3" fill="#fff" stroke="#c62828"/>
+  <text x="525" y="107" font-family="Courier New" font-size="10" fill="#c62828">email: "Geçersiz email"</text>
+  <rect x="515" y="119" width="170" height="22" rx="3" fill="#fff" stroke="#c62828"/>
+  <text x="525" y="134" font-family="Courier New" font-size="10" fill="#c62828">age: "18+"</text>
+  <text x="600" y="165" text-anchor="middle" font-size="11" fill="#666">RHF errors objesine yansır</text>
+
+  <defs>
+    <marker id="a11s" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><polygon points="0 0,10 3,0 6" fill="#FB8C00"/></marker>
+    <marker id="a11g" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><polygon points="0 0,10 3,0 6" fill="#1B5E20"/></marker>
+  </defs>
+</svg>
+<div class="visual-cap">Validation akışı: input → şema parse → hatalar toplanır → UI'da field-bazlı gösterilir.</div>
+</div>
+
+<h2>4. Zod Tipleri ve Modifier'lar</h2>
+<table><tr><th>Tip</th><th>Örnek</th></tr>
+<tr><td>String</td><td><code>z.string().min(2).max(50).email().url().uuid().regex(/.../)</code></td></tr>
+<tr><td>Number</td><td><code>z.number().int().positive().min(0).max(100)</code></td></tr>
+<tr><td>Boolean</td><td><code>z.boolean()</code></td></tr>
+<tr><td>Date</td><td><code>z.date().min(new Date('2020-01-01'))</code></td></tr>
+<tr><td>Enum</td><td><code>z.enum(['a','b','c'])</code></td></tr>
+<tr><td>Array</td><td><code>z.array(z.string()).min(1).max(10)</code></td></tr>
+<tr><td>Object</td><td><code>z.object({...})</code></td></tr>
+<tr><td>Union</td><td><code>z.union([z.string(), z.number()])</code></td></tr>
+<tr><td>Optional</td><td><code>.optional()</code> → <code>T | undefined</code></td></tr>
+<tr><td>Nullable</td><td><code>.nullable()</code> → <code>T | null</code></td></tr>
+<tr><td>Default</td><td><code>.default(0)</code></td></tr>
+<tr><td>Transform</td><td><code>.transform(v =&gt; v.toLowerCase())</code></td></tr>
+<tr><td>Refine (custom)</td><td><code>.refine(v =&gt; v &gt; 0, 'Pozitif olmalı')</code></td></tr>
+</table>
+
+<h2>5. Yup — Diğer Popüler Seçim</h2>
+<pre>npm install yup @hookform/resolvers
+
+import * as yup from 'yup';
+
+const schema = yup.object({
+  name:  yup.string().required().min(2),
+  email: yup.string().email().required(),
+  age:   yup.number().positive().integer().min(18).required()
+});
+
+// RHF ile
+import { yupResolver } from '@hookform/resolvers/yup';
+const { register } = useForm({ resolver: yupResolver(schema) });</pre>
+
+<h2>6. Zod vs Yup Karşılaştırma</h2>
+<table><tr><th></th><th>Zod</th><th>Yup</th></tr>
+<tr><td>TypeScript</td><td>İlk sınıf, <code>z.infer</code></td><td>Var ama daha zayıf: <code>yup.InferType</code></td></tr>
+<tr><td>Sözdizimi</td><td><code>z.object</code></td><td><code>yup.object</code></td></tr>
+<tr><td>Olgunluk</td><td>2020, hızla büyüyor</td><td>2014, çok olgun</td></tr>
+<tr><td>Bundle</td><td>Sürüme göre değişir (Zod 4 ayrıca küçük <code>zod/mini</code> sunar)</td><td>Sürüme göre değişir</td></tr>
+<tr><td>Dönüşüm</td><td><code>.transform</code>, <code>z.coerce</code></td><td>Varsayılan olarak dönüştürür (<code>cast</code>)</td></tr>
+<tr><td>Async validation</td><td><code>z.string().refine(async ...)</code></td><td><code>yup.test</code></td></tr>
+<tr><td>Topluluk</td><td>Daha aktif şu an</td><td>Hâlâ büyük</td></tr>
+</table>
+
+<h2>7. Async Validation (Email Unique Check)</h2>
+<pre>const SignUpSchema = z.object({
+  email: z.string().email().refine(async (email) =&gt; {
+    const r = await fetch(`/api/check-email?email=${encodeURIComponent(email)}`);
+    const { exists } = await r.json();
+    return !exists;
+  }, 'Bu email zaten kayıtlı')
+});</pre>
+
+<div class="warn-box"><b>Dikkat:</b> İçinde async refine olan bir şema <code>schema.parse()</code> ile kullanılamaz (hata verir); <code>await schema.parseAsync(x)</code> veya <code>safeParseAsync</code> gerekir. <code>zodResolver</code> bunu kendisi halleder. Async kontrol her tuşta sunucuya istek atmasın diye RHF'de <code>mode: 'onBlur'</code> tercih et. Bu kontrol yalnızca kullanıcı deneyimi içindir; asıl benzersizlik kontrolü veritabanında (unique index) yapılmalıdır.</div>
+<h2>8. Backend ile Şema Paylaşımı (Monorepo)</h2>
+<p>Zod şemasını <code>packages/schemas/</code>'a koy → hem frontend hem backend import etsin → tip + validation tek yerden:</p>
+<pre>// packages/schemas/user.ts
+export const UserSchema = z.object({...});
+export type User = z.infer&lt;typeof UserSchema&gt;;
+
+// frontend: SignUpForm.tsx
+import { UserSchema } from '@app/schemas';
+useForm({ resolver: zodResolver(UserSchema) });
+
+// backend: routes/user.ts
+import { UserSchema } from '@app/schemas';
+const data = UserSchema.parse(req.body);</pre>
+
+<h2>✍️ Çözümlü Örnekler</h2>
+
+<div class="ex-box">
+<h3>Örnek 1 (kolay) — safeParse sonucu okumak</h3>
+<p><span class="lbl">Soru:</span> Aşağıdaki şemayla <code>{ name: 'A', age: 17.5 }</code> verisi kontrol edilirse kaç hata oluşur, hangi alanlara düşer?</p>
+<pre>const S = z.object({
+  name: z.string().min(2, 'En az 2 karakter'),
+  age:  z.number().int('Tam sayı olmalı').min(18, '18+'),
+});
+const r = S.safeParse({ name: 'A', age: 17.5 });</pre>
+<p><span class="lbl">Adım adım çözüm:</span></p>
+<ol>
+<li><code>name</code>: string ✔, uzunluk 1 &lt; 2 ✘ → "En az 2 karakter".</li>
+<li><code>age</code>: number ✔; <code>int()</code>: 17.5 tam sayı değil ✘; <code>min(18)</code>: 17.5 &lt; 18 ✘. Zod aynı alandaki kontrolleri durmadan çalıştırır, ikisi de raporlanır.</li>
+<li><code>r.success === false</code>; hatalar <code>r.error.issues</code> dizisindedir; her birinin <code>path</code> (ör. <code>['age']</code>) ve <code>message</code> alanı vardır.</li>
+</ol>
+<p><span class="lbl">Sonuç:</span> 3 hata: <code>name</code> → ["En az 2 karakter"], <code>age</code> → ["Tam sayı olmalı", "18+"]. Alan bazlı gruplamak için v3'te <code>r.error.flatten().fieldErrors</code>, v4'te <code>z.flattenError(r.error).fieldErrors</code>.</p>
+<div class="hata"><b>Sık hata:</b> Kullanıcı verisinde <code>parse</code> kullanıp <code>try/catch</code> yazmayı unutmak → yakalanmayan hata uygulamayı çökertir. Kullanıcı girdisi için <code>safeParse</code> daha güvenlidir.</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 2 (kolay) — Şifre tekrarı ve path</h3>
+<p><span class="lbl">Soru:</span> Sayfadaki <code>SignUpSchema</code>'da <code>password = 'abcdefgh'</code>, <code>confirm = 'abcdefgx'</code> (diğer alanlar geçerli). Hata hangi alanda ve hangi mesajla görünür? <code>path</code> verilmeseydi ne olurdu?</p>
+<p><span class="lbl">Adım adım çözüm:</span> (1) Alan kontrolleri geçer (şifre 8 karakter, <code>min(8)</code> ✔). (2) Nesne düzeyindeki <code>refine</code> çalışır: <code>'abcdefgh' === 'abcdefgx'</code> → false. (3) <code>path: ['confirm']</code> sayesinde hata <code>confirm</code> alanına yazılır.</p>
+<p><span class="lbl">Sonuç:</span> RHF'de <code>errors.confirm.message === 'Şifreler uyuşmuyor'</code> ve mesaj ikinci şifre kutusunun altında görünür. <code>path</code> olmasaydı hata nesnenin köküne (<code>path: []</code>) yazılırdı; RHF bu hatayı hiçbir alana bağlayamaz ve hiçbir input'un altında görünmezdi.</p>
+<div class="hata"><b>İpucu:</b> Nesne düzeyindeki <code>refine</code>, bazı alanlarda tür hatası (ör. eksik alan → <code>undefined</code>) varken <b>hiç çalışmayabilir</b>; bu yüzden "şifreler uyuşmuyor" mesajı ancak diğer hatalar düzelince görünebilir. Zod 4'te bu davranış refine'a verilen <code>when</code> seçeneğiyle ayarlanabilir.</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 3 (orta) — coerce ve boş string tuzağı</h3>
+<p><span class="lbl">Soru:</span> HTML input'lar her zaman string üretir. <code>const Yas = z.coerce.number().int().min(18);</code> şeması <code>"25"</code>, <code>"abc"</code> ve <code>""</code> (boş) için ne döndürür?</p>
+<p><span class="lbl">Adım adım çözüm:</span> <code>coerce</code> önce <code>Number(girdi)</code> uygular, sonra kontrolleri çalıştırır.</p>
+<table><tr><th>Girdi</th><th>Number(girdi)</th><th>Sonuç</th></tr>
+<tr><td><code>"25"</code></td><td>25</td><td>✅ 25 (sayı)</td></tr>
+<tr><td><code>"abc"</code></td><td>NaN</td><td>❌ tür hatası (NaN sayı kabul edilmez)</td></tr>
+<tr><td><code>""</code></td><td><b>0</b></td><td>❌ "18'den küçük" — boş kutu 0 sayıldı!</td></tr>
+</table>
+<p><span class="lbl">Sonuç:</span> Boş kutu "zorunlu" yerine yanıltıcı bir "en az 18" hatası verir. Çözüm: boşu ayrıca ele al, ör. <code>z.string().min(1, 'Zorunlu').pipe(z.coerce.number().int().min(18))</code> veya RHF'de <code>valueAsNumber</code> (boşsa NaN üretir).</p>
+<div class="hata"><b>İpucu:</b> Dönüştürme zinciri sırayla çalışır: <code>z.string().trim().toLowerCase().email()</code> şeması <code>"  Ali@X.com "</code> girdisini önce kırpar, sonra küçültür, sonra kontrol eder → <code>"ali@x.com"</code> (geçerli).</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 4 (orta) — Koşullu zorunlu alan (superRefine)</h3>
+<p><span class="lbl">Soru:</span> "Kurumsal fatura" kutucuğu işaretliyse şirket adı zorunlu olsun, değilse boş bırakılabilsin. <code>{ kurumsal: true, sirket: '  ' }</code> için ne olur?</p>
+<pre>const Fatura = z.object({
+  kurumsal: z.boolean(),
+  sirket:   z.string().optional(),
+}).superRefine((d, ctx) =&gt; {
+  if (d.kurumsal &amp;&amp; !d.sirket?.trim()) {
+    ctx.addIssue({ code: 'custom', path: ['sirket'], message: 'Şirket adı zorunlu' });
+  }
+});</pre>
+<p><span class="lbl">Adım adım çözüm:</span> Alan tipleri geçerli. <code>superRefine</code>: <code>kurumsal</code> true; <code>'  '.trim()</code> → <code>''</code> → <code>!''</code> true → hata eklenir.</p>
+<p><span class="lbl">Sonuç:</span> <code>success: false</code>, <code>sirket</code> alanında "Şirket adı zorunlu". <code>{ kurumsal: false }</code> ise geçerlidir.</p>
+<div class="hata"><b>İpucu:</b> <code>refine</code> tek bir koşul ve tek mesaj içindir; birden fazla hata veya farklı path'ler gerekiyorsa <code>superRefine</code> kullan. Tamamen farklı biçimler varsa (bireysel/kurumsal) <code>z.discriminatedUnion('tip', [...])</code> daha temizdir.</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 5 (zor) — Girdi tipi ve çıktı tipi farklı olabilir</h3>
+<p><span class="lbl">Soru:</span> Aşağıdaki şemanın <code>z.input</code> ve <code>z.infer</code> (= <code>z.output</code>) tiplerini yaz.</p>
+<pre>const Profil = z.object({
+  rol: z.enum(['user', 'admin']).default('user'),
+  bio: z.string().optional(),
+  yas: z.string().transform(Number),
+});</pre>
+<p><span class="lbl">Adım adım çözüm:</span> (1) <code>default</code>: girdide alan verilmeyebilir, çıktıda mutlaka vardır. (2) <code>optional</code>: iki tarafta da isteğe bağlı. (3) <code>transform</code>: girdi string, çıktı number.</p>
+<pre>type ProfilInput  = { rol?: 'user' | 'admin'; bio?: string; yas: string };
+type ProfilOutput = { rol: 'user' | 'admin';  bio?: string; yas: number };
+
+Profil.parse({ yas: '30' });   // → { rol: 'user', yas: 30 }</pre>
+<p><span class="lbl">Sonuç:</span> Form değerleri <code>ProfilInput</code>, <code>onSubmit</code>'e gelen veri ise <code>ProfilOutput</code> tipindedir. RHF'de bu yüzden <code>useForm&lt;ProfilInput, any, ProfilOutput&gt;</code> yazılabilir.</p>
+<div class="hata"><b>Sık hata:</b> Transform içeren bir şemanın çıktı tipini form alanlarının tipi sanmak; sonuçta <code>yas</code> alanına sayı atamaya çalışıp tip hatası almak.</div>
+</div>
+
+<h2>📝 Alıştırmalar</h2>
+<ol>
+<li>Türkiye cep telefonu için (5 ile başlayan, toplam 10 hane) şema yaz. <code>"5321234567"</code> ve <code>"05321234567"</code> sonuçları?
+<details><summary>Cevabı göster</summary><code>z.string().regex(/^5\d{9}$/, '5 ile başlayan 10 hane giriniz')</code>. İlki geçerli; ikincisi 0 ile başlıyor ve 11 hane → geçersiz. Başındaki 0'ı kabul etmek istersen önce <code>.transform(s =&gt; s.replace(/^0/, ''))</code> uygula ve kontrolü <code>.pipe(...)</code> ile sonraya al.</details></li>
+<li><code>.optional()</code>, <code>.nullable()</code>, <code>.nullish()</code> farkı nedir?
+<details><summary>Cevabı göster</summary>optional: <code>T | undefined</code> (alan yok olabilir). nullable: <code>T | null</code>. nullish: <code>T | null | undefined</code>. API'ler genelde boş alanı <code>null</code> gönderir; o durumda <code>nullable</code> gerekir.</details></li>
+<li>Sayfadaki formda <code>register('age')</code> (valueAsNumber olmadan) kullanılırsa ne olur?
+<details><summary>Cevabı göster</summary>Değer <code>"20"</code> gibi string gelir; <code>z.number()</code> tür hatası verir (v3'te "Expected number, received string"). Çözüm: <code>register('age', { valueAsNumber: true })</code> veya şemada <code>z.coerce.number()</code> (boş string tuzağına dikkat — Örnek 3).</details></li>
+</ol>
+
+<div class="sum-box"><b>📌 Özet</b>
+<ul>
+<li>Şema = çalışma anı doğrulaması + (Zod'da) otomatik TS tipi (<code>z.infer</code>).</li>
+<li><code>parse</code> hata fırlatır, <code>safeParse</code> sonuç nesnesi döner; async kural varsa <code>parseAsync</code>.</li>
+<li>Çapraz alan kuralları: <code>refine</code> (+<code>path</code>) veya <code>superRefine</code>.</li>
+<li>Form verisi string'dir: <code>valueAsNumber</code> veya <code>z.coerce</code>, ama boş string → 0 tuzağına dikkat.</li>
+<li><code>zodResolver(schema)</code> ile RHF'ye bağlanır; şemadaki her zorunlu alan formda bulunmalıdır.</li>
+</ul></div>
+
+<div class="tip-box"><b>📌 Sonraki:</b> <a href="/blog/react/data12/">React Router v6</a></div>
+<div class="lesson-nav"><a href="/blog/react/data10/">⬅ Önceki: React Hook Form</a><a href="/blog/react/">🏠 Ders ana sayfası</a><a href="/blog/react/data12/">Sonraki: React Router v6 ➡</a></div>
+
+</div></article></div></div>
+<footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+</body></html>

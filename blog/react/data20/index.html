@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Performance Optimization | React</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+<link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚡</text></svg>">
+<link rel="stylesheet" href="/assets/css/main.css">
+<style>body{font-family:Arial,sans-serif;margin:40px}.container,.post-content{text-align:justify}pre{background:#f4f7fb;color:#003566;overflow-x:auto;font-size:14px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;max-width:820px;padding:12px;border-radius:4px;display:block;margin:10px 0;border-left:4px solid #0277BD}table{border-collapse:collapse;margin:14px 0;width:100%;max-width:820px}table th,table td{border:1px solid #d8dde6;padding:8px 12px;text-align:left}table th{background:#E1F5FE;color:#0277BD}table tr:nth-child(even) td{background:#fafbfd}h2{color:#0277BD;border-bottom:2px solid #E1F5FE;padding-bottom:6px;margin-top:28px}h3{color:#FB8C00;margin-top:22px}.post-title{color:#0277BD}code{background:#E1F5FE;color:#0277BD;padding:1px 5px;border-radius:3px;font-family:"Courier New",monospace}pre code{background:none;color:inherit;padding:0}.tip-box{background:#FFFDE7;border-left:4px solid #FFC107;padding:12px 16px;margin:14px 0;border-radius:4px}.visual{background:linear-gradient(135deg,#F0F9FF,#E1F5FE);border:1px solid #B3E5FC;border-radius:8px;padding:18px;margin:18px 0;text-align:center;max-width:820px}.visual svg{max-width:100%;height:auto}.visual-cap{font-size:0.85rem;color:#555;margin-top:10px;font-style:italic}</style></head>
+<body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+<div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">20. Performance Optimization</h2></header><article class="post-content"><div class="container">
+
+<p style="text-align:center;color:#555;font-style:italic;">memo, useMemo, useCallback, virtualization, profiler — render mantığı</p>
+
+<div class="tip-box"><b>💡 Sezgi — Neden önemli?</b> React'te bir güncelleme iki aşamada olur: <b>render</b> (component fonksiyonlarının çalışıp yeni sanal ağacı — <b>Virtual DOM</b>, gerçek DOM'un hafif JavaScript kopyası — üretmesi) ve <b>commit</b> (farkların gerçek DOM'a yazılması). React farkları zaten akıllıca bulur; asıl maliyet çoğu zaman <b>gereksiz yere çalışan render fonksiyonları</b> ve DOM'daki çok fazla eleman olur. Performans çalışması "önce ölç, darboğazı bul, sonra en basit çözümü uygula" döngüsüdür: önce state'i doğru yere koymak, sonra büyük listeleri sanallaştırmak, en son memoization.</div>
+
+
+<h2>1. React Render Modeli — Temel</h2>
+<p>Bir component <b>state</b> veya <b>props</b> değişince re-render olur. Bir parent re-render edince <b>tüm child'lar</b> da varsayılan olarak re-render olur (sanal DOM diff hızlı olsa da, JS execution sıfır değildir).</p>
+
+<div class="visual">
+<svg viewBox="0 0 720 240" xmlns="http://www.w3.org/2000/svg">
+  <text x="360" y="20" text-anchor="middle" font-size="13" font-weight="bold" fill="#0277BD">Parent render → tüm child'lar render</text>
+
+  <rect x="290" y="40" width="140" height="36" rx="6" fill="#FFE0B2" stroke="#FB8C00" stroke-width="2"/>
+  <text x="360" y="63" text-anchor="middle" font-size="12" font-weight="bold">App 🔄</text>
+
+  <line x1="320" y1="76" x2="180" y2="105" stroke="#FB8C00" stroke-width="1.5"/>
+  <line x1="360" y1="76" x2="360" y2="105" stroke="#FB8C00" stroke-width="1.5"/>
+  <line x1="400" y1="76" x2="540" y2="105" stroke="#FB8C00" stroke-width="1.5"/>
+
+  <rect x="110" y="110" width="140" height="36" rx="6" fill="#FFE0B2" stroke="#FB8C00"/>
+  <text x="180" y="133" text-anchor="middle" font-size="11">Header 🔄</text>
+  <rect x="290" y="110" width="140" height="36" rx="6" fill="#FFE0B2" stroke="#FB8C00"/>
+  <text x="360" y="133" text-anchor="middle" font-size="11">Sidebar 🔄</text>
+  <rect x="470" y="110" width="140" height="36" rx="6" fill="#FFE0B2" stroke="#FB8C00"/>
+  <text x="540" y="133" text-anchor="middle" font-size="11">Content 🔄</text>
+
+  <line x1="180" y1="146" x2="80" y2="180" stroke="#FB8C00" stroke-width="1.5"/>
+  <line x1="180" y1="146" x2="180" y2="180" stroke="#FB8C00" stroke-width="1.5"/>
+  <line x1="360" y1="146" x2="280" y2="180" stroke="#FB8C00" stroke-width="1.5"/>
+  <line x1="360" y1="146" x2="430" y2="180" stroke="#FB8C00" stroke-width="1.5"/>
+  <line x1="540" y1="146" x2="540" y2="180" stroke="#FB8C00" stroke-width="1.5"/>
+  <line x1="540" y1="146" x2="640" y2="180" stroke="#FB8C00" stroke-width="1.5"/>
+
+  <rect x="40" y="185" width="80" height="30" rx="4" fill="#FFE0B2" stroke="#FB8C00"/>
+  <text x="80" y="205" text-anchor="middle" font-size="10">Logo 🔄</text>
+  <rect x="140" y="185" width="80" height="30" rx="4" fill="#FFE0B2" stroke="#FB8C00"/>
+  <text x="180" y="205" text-anchor="middle" font-size="10">Nav 🔄</text>
+  <rect x="240" y="185" width="80" height="30" rx="4" fill="#FFE0B2" stroke="#FB8C00"/>
+  <text x="280" y="205" text-anchor="middle" font-size="10">Menu 🔄</text>
+  <rect x="390" y="185" width="80" height="30" rx="4" fill="#FFE0B2" stroke="#FB8C00"/>
+  <text x="430" y="205" text-anchor="middle" font-size="10">Footer 🔄</text>
+  <rect x="500" y="185" width="80" height="30" rx="4" fill="#FFE0B2" stroke="#FB8C00"/>
+  <text x="540" y="205" text-anchor="middle" font-size="10">List 🔄</text>
+  <rect x="600" y="185" width="80" height="30" rx="4" fill="#FFE0B2" stroke="#FB8C00"/>
+  <text x="640" y="205" text-anchor="middle" font-size="10">Chart 🔄</text>
+
+  <text x="360" y="232" text-anchor="middle" font-size="11" fill="#c62828">App'te tek setState → 10 component re-render</text>
+</svg>
+<div class="visual-cap">Default davranış: bir component render olunca alt ağaç tamamen yeniden çalışır. memo/state-colocate ile sınırlanır.</div>
+</div>
+
+<h2>2. React.memo — Component Memoization</h2>
+<pre>const Child = React.memo(function Child({ name, onClick }) {
+  console.log('render Child');
+  return &lt;button onClick={onClick}&gt;{name}&lt;/button&gt;;
+});
+
+// Parent
+function Parent() {
+  const [count, setCount] = useState(0);
+  return (
+    &lt;&gt;
+      &lt;Child name="Ali" onClick={() =&gt; {}} /&gt;
+      &lt;button onClick={() =&gt; setCount(c =&gt; c + 1)}&gt;{count}&lt;/button&gt;
+    &lt;/&gt;
+  );
+}</pre>
+
+<p><b>Tuzak:</b> Burada <code>onClick</code> her render'da yeni referans → memo işe yaramaz. Çözüm: <code>useCallback</code>.</p>
+
+<h2>3. useCallback — Fonksiyon Referansını Sabitle</h2>
+<pre>function Parent() {
+  const [count, setCount] = useState(0);
+  const handleClick = useCallback(() =&gt; {
+    console.log('click');
+  }, []);    // bağımlılık yok → her zaman aynı referans
+
+  return (
+    &lt;&gt;
+      &lt;Child name="Ali" onClick={handleClick} /&gt;
+      &lt;button onClick={() =&gt; setCount(c =&gt; c + 1)}&gt;{count}&lt;/button&gt;
+    &lt;/&gt;
+  );
+}</pre>
+
+<h2>4. useMemo — Pahalı Hesaplamayı Sakla</h2>
+<pre>function ProductList({ products, query }) {
+  const filtered = useMemo(
+    () =&gt; products.filter(p =&gt; p.name.includes(query)),
+    [products, query]
+  );
+  return &lt;List items={filtered} /&gt;;
+}</pre>
+
+<p><b>Kural:</b> useMemo/useCallback'i <b>ölçmeden</b> kullanma. Çoğu zaman gereksiz; memo cache'in kendisi de maliyetlidir.</p>
+
+<h2>5. Key Prop ve Liste Render</h2>
+<pre>{/* ❌ index key — eleman sıralaması değişirse buggy */}
+{items.map((it, i) =&gt; &lt;Item key={i} {...it} /&gt;)}
+
+{/* ✅ stable id */}
+{items.map(it =&gt; &lt;Item key={it.id} {...it} /&gt;)}</pre>
+
+<h2>6. State'i Aşağı Çek (Colocate)</h2>
+<pre>// ❌ Üstte tutulan state alttaki tüm component'leri re-render eder
+function App() {
+  const [search, setSearch] = useState('');
+  return (
+    &lt;&gt;
+      &lt;Header /&gt;
+      &lt;SearchBox value={search} onChange={setSearch} /&gt;
+      &lt;BigChart /&gt;     {/* search'le ilgisi yok ama her keystroke'ta render */}
+      &lt;Results query={search} /&gt;
+    &lt;/&gt;
+  );
+}
+
+// ✅ State'i kullanım yerine yakın taşı
+function SearchPanel() {
+  const [search, setSearch] = useState('');
+  return &lt;&gt;&lt;SearchBox value={search} onChange={setSearch} /&gt;&lt;Results query={search} /&gt;&lt;/&gt;;
+}</pre>
+
+<h2>7. Children Prop ile İzole Et</h2>
+<pre>function Wrapper({ children }) {
+  const [count, setCount] = useState(0);
+  return (
+    &lt;div&gt;
+      &lt;button onClick={() =&gt; setCount(c =&gt; c + 1)}&gt;{count}&lt;/button&gt;
+      {children}    {/* children re-render olmaz — parent'tan geldi */}
+    &lt;/div&gt;
+  );
+}
+
+&lt;Wrapper&gt;&lt;ExpensiveChart /&gt;&lt;/Wrapper&gt;   // ExpensiveChart count'tan etkilenmez</pre>
+
+<h2>8. Virtualization (Büyük Listeler)</h2>
+<pre>npm install @tanstack/react-virtual
+
+import { useVirtualizer } from '@tanstack/react-virtual';
+
+function BigList({ items }) {
+  const parentRef = useRef(null);
+  const v = useVirtualizer({
+    count: items.length,
+    getScrollElement: () =&gt; parentRef.current,
+    estimateSize: () =&gt; 40
+  });
+
+  return (
+    &lt;div ref={parentRef} style={{ height: 500, overflow: 'auto' }}&gt;
+      &lt;div style={{ height: v.getTotalSize(), position: 'relative' }}&gt;
+        {v.getVirtualItems().map(row =&gt; (
+          &lt;div key={row.key} style={{
+            position: 'absolute', top: 0, left: 0, width: '100%',
+            height: row.size, transform: `translateY(${row.start}px)`
+          }}&gt;
+            {items[row.index].name}
+          &lt;/div&gt;
+        ))}
+      &lt;/div&gt;
+    &lt;/div&gt;
+  );
+}
+// 100.000 satır bile akıcı — sadece görünen ~15 satır DOM'da</pre>
+
+<div class="visual">
+<svg viewBox="0 0 720 230" xmlns="http://www.w3.org/2000/svg">
+  <text x="180" y="20" text-anchor="middle" font-size="13" font-weight="bold" fill="#c62828">Naïve: 100.000 li render</text>
+  <rect x="30" y="35" width="300" height="180" rx="8" fill="#FFEBEE" stroke="#c62828" stroke-width="1.5"/>
+  <rect x="50" y="55" width="260" height="120" rx="4" fill="#fff" stroke="#c62828"/>
+  <text x="180" y="78" text-anchor="middle" font-size="11" fill="#666">visible viewport</text>
+  <rect x="60" y="85" width="240" height="10" rx="2" fill="#FFCDD2"/>
+  <rect x="60" y="98" width="240" height="10" rx="2" fill="#FFCDD2"/>
+  <rect x="60" y="111" width="240" height="10" rx="2" fill="#FFCDD2"/>
+  <rect x="60" y="124" width="240" height="10" rx="2" fill="#FFCDD2"/>
+  <text x="180" y="155" text-anchor="middle" font-size="10" fill="#c62828">... 99.984 li görünmüyor ama DOM'da var ...</text>
+  <text x="180" y="195" text-anchor="middle" font-size="11" fill="#c62828" font-weight="bold">DOM: 100.000 düğüm</text>
+  <text x="180" y="208" text-anchor="middle" font-size="10" fill="#c62828">İlk render: 8.4s · scroll donuk 🐌</text>
+
+  <text x="540" y="20" text-anchor="middle" font-size="13" font-weight="bold" fill="#1B5E20">Virtualization</text>
+  <rect x="390" y="35" width="300" height="180" rx="8" fill="#E8F5E9" stroke="#1B5E20" stroke-width="1.5"/>
+  <rect x="410" y="55" width="260" height="120" rx="4" fill="#fff" stroke="#1B5E20"/>
+  <text x="540" y="78" text-anchor="middle" font-size="11" fill="#666">visible viewport</text>
+  <rect x="420" y="85" width="240" height="10" rx="2" fill="#C8E6C9"/>
+  <rect x="420" y="98" width="240" height="10" rx="2" fill="#C8E6C9"/>
+  <rect x="420" y="111" width="240" height="10" rx="2" fill="#C8E6C9"/>
+  <rect x="420" y="124" width="240" height="10" rx="2" fill="#C8E6C9"/>
+  <text x="540" y="155" text-anchor="middle" font-size="10" fill="#666">scroll → görünmeyen düğümler yok</text>
+  <text x="540" y="195" text-anchor="middle" font-size="11" fill="#1B5E20" font-weight="bold">DOM: 15 düğüm</text>
+  <text x="540" y="208" text-anchor="middle" font-size="10" fill="#1B5E20">İlk render: 80ms · scroll akıcı ⚡</text>
+</svg>
+<div class="visual-cap">Virtualization: sadece görünen satırlar DOM'da. Scroll'da sanal pozisyon hesaplanır, render edilir. DOM'daki eleman sayısı binlerce kat azalır.</div>
+</div>
+
+<h2>9. useTransition + useDeferredValue (Concurrent React)</h2>
+<pre>const [query, setQuery] = useState('');
+const deferred = useDeferredValue(query);    // input "anında", liste "gecikmeli" güncellenir (HeavyResults'ın React.memo ile sarılı olması gerekir; bkz. Örnek 5)
+
+return (
+  &lt;&gt;
+    &lt;input value={query} onChange={e =&gt; setQuery(e.target.value)} /&gt;
+    &lt;HeavyResults query={deferred} /&gt;
+  &lt;/&gt;
+);
+
+// useTransition — non-urgent update
+const [isPending, startTransition] = useTransition();
+function onTabClick(tab) {
+  startTransition(() =&gt; setTab(tab));    // input/click cevap vermesini bloklamaz
+}</pre>
+
+<h2>10. Profiler ile Ölçüm</h2>
+<pre>import { Profiler } from 'react';
+
+function onRender(id, phase, actualDuration) {
+  console.log(`${id} ${phase}: ${actualDuration.toFixed(2)}ms`);
+}
+
+&lt;Profiler id="Dashboard" onRender={onRender}&gt;
+  &lt;Dashboard /&gt;
+&lt;/Profiler&gt;</pre>
+
+<p>React DevTools'ta <b>Profiler</b> tab'ı: hangi render uzun sürmüş, sebep ne ("Record why each component rendered while profiling" ayarı açılmalı) — React DevTools tarayıcı eklentisi (Chrome/Firefox/Edge) gerekir. <code>actualDuration</code>: bu commit'te alt ağacın render süresi (ms).</p>
+
+<h2>11. Genel Optimizasyon Sırası</h2>
+<table><tr><th>#</th><th>Adım</th><th>Etki</th></tr>
+<tr><td>1</td><td>State'i aşağı taşı</td><td>Çok büyük</td></tr>
+<tr><td>2</td><td>Children pattern</td><td>Büyük</td></tr>
+<tr><td>3</td><td>Doğru key kullan</td><td>Liste bug'ları + perf</td></tr>
+<tr><td>4</td><td>Code splitting (lazy)</td><td>İlk yük süresi ↓</td></tr>
+<tr><td>5</td><td>Virtualization (büyük list)</td><td>Render sayısı ↓↓</td></tr>
+<tr><td>6</td><td>memo + useCallback + useMemo</td><td>Profiler ile teyit edilen darboğazlarda</td></tr>
+<tr><td>7</td><td>useTransition / useDeferredValue</td><td>Input responsiveness</td></tr>
+</table>
+
+<div class="tip-box"><b>ℹ️ Güncel not — React Compiler:</b> 2025'te kararlı hâle gelen <b>React Compiler</b>, derleme sırasında component'leri ve hesaplamaları otomatik memoize eder. Derleyiciyi kullanan projelerde 2–4. bölümlerdeki elle memoization'a çok daha az ihtiyaç duyulur; ama state colocation, virtualization ve doğru key gibi <b>mimari</b> optimizasyonlar yine sizin işinizdir.</div>
+
+<h2>✍️ Çözümlü Örnekler</h2>
+
+<div style="border:1px solid #B3E5FC;border-left:4px solid #0277BD;border-radius:6px;padding:10px 16px;margin:16px 0;max-width:820px">
+<h3>Örnek 1 (kolay) — "render Child" kaç kez yazar?</h3>
+<p><b>Soru:</b> 2. bölümdeki <code>Parent</code> mount ediliyor, sonra sayaç butonuna 3 kez basılıyor. Konsolda kaç tane "render Child" görülür? 3. bölümdeki (useCallback'li) sürümde? (StrictMode kapalı.)</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Mount: Child ilk kez render → 1.</li>
+<li>2. bölüm: her tıklamada Parent render olur, <code>onClick={() =&gt; {}}</code> <b>yeni fonksiyon</b> üretir. memo props'u sığ karşılaştırır: <code>name</code> aynı ama <code>onClick</code> farklı → Child render. 3 tıklama → +3. Toplam <b>4</b>.</li>
+<li>3. bölüm: <code>handleClick</code> aynı referans, <code>name</code> aynı → memo render'ı atlar. Toplam <b>1</b>.</li>
+</ol>
+<p><b>Sonuç:</b> 4'e karşı 1.</p>
+<p><b>💡 İpucu:</b> <code>React.memo</code> ve <code>useCallback</code> birlikte anlam kazanır; memo'suz bir child'a useCallback'li fonksiyon vermek tek başına hiçbir render'ı engellemez.</p>
+</div>
+
+<div style="border:1px solid #B3E5FC;border-left:4px solid #0277BD;border-radius:6px;padding:10px 16px;margin:16px 0;max-width:820px">
+<h3>Örnek 2 (kolay-orta) — memo'yu bozan gizli yeni referanslar</h3>
+<p><b>Soru:</b> <code>Chart</code> memo'lu olduğu hâlde her render'da yeniden çiziliyor. Hangi prop'lar suçlu?</p>
+<pre>&lt;Chart
+  title="Satışlar"
+  options={{ legend: true }}
+  data={sales.filter(s =&gt; s.year === 2025)}
+  colors={['#0277BD', '#FB8C00']}
+/&gt;</pre>
+<p><b>Çözüm:</b> Sığ karşılaştırmada string'ler değerle, nesne/dizi/fonksiyonlar <b>referansla</b> karşılaştırılır.</p>
+<ol>
+<li><code>title</code>: aynı string → sorun değil.</li>
+<li><code>options</code>: her render'da yeni nesne literal'i → ✘</li>
+<li><code>data</code>: <code>filter</code> her seferinde yeni dizi → ✘</li>
+<li><code>colors</code>: yeni dizi literal'i → ✘</li>
+</ol>
+<p><b>Düzeltme:</b></p>
+<pre>const OPTIONS = { legend: true };              // component dışında: tek referans
+const COLORS = ['#0277BD', '#FB8C00'];
+
+function Dashboard({ sales }) {
+  const data = useMemo(() =&gt; sales.filter(s =&gt; s.year === 2025), [sales]);
+  return &lt;Chart title="Satışlar" options={OPTIONS} data={data} colors={COLORS} /&gt;;
+}</pre>
+<p><b>Sonuç:</b> 3 prop suçluydu; düzeltmeden sonra Chart yalnızca <code>sales</code> değişince render olur.</p>
+</div>
+
+<div style="border:1px solid #B3E5FC;border-left:4px solid #0277BD;border-radius:6px;padding:10px 16px;margin:16px 0;max-width:820px">
+<h3>Örnek 3 (orta) — Virtualization ile kaç satır DOM'da?</h3>
+<p><b>Soru:</b> 8. bölümdeki liste: 100.000 eleman, satır yüksekliği 40 px, kapsayıcı yüksekliği 500 px. (a) İç div'in toplam yüksekliği, (b) DOM'daki yaklaşık satır sayısı (react-virtual varsayılan <code>overscan = 1</code>), (c) kullanıcı 20.000 px aşağı kaydırınca ilk görünen satırın index'i nedir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>(a) <code>getTotalSize()</code> = 100.000 × 40 = <b>4.000.000 px</b> (kaydırma çubuğu gerçek listeymiş gibi davranır).</li>
+<li>(b) Görünen: 500 / 40 = 12,5 → kısmen görünenlerle birlikte 13 (kaydırma konumuna göre 14) satır. Üstte ve altta 1'er overscan (görünür alanın dışında hazır tutulan ek satır) → yaklaşık <b>15 satır</b>. Sanallaştırma olmasa 100.000 satır olurdu: ~6.600 kat daha az DOM elemanı.</li>
+<li>(c) İlk görünen index = ⌊20.000 / 40⌋ = <b>500</b>; o satırın <code>row.start</code> değeri 500 × 40 = 20.000 px'dir ve <code>translateY(20000px)</code> ile yerine konur.</li>
+</ol>
+<p><b>Sonuç:</b> (a) 4.000.000 px, (b) ~15 satır, (c) index 500.</p>
+<p><b>⚠️ Sık hata:</b> Kapsayıcıya sabit bir yükseklik ve <code>overflow: auto</code> vermemek. Kaydırılabilir bir alan yoksa virtualizer tüm satırları "görünür" sanar.</p>
+</div>
+
+<div style="border:1px solid #B3E5FC;border-left:4px solid #0277BD;border-radius:6px;padding:10px 16px;margin:16px 0;max-width:820px">
+<h3>Örnek 4 (orta) — State colocation'ın kazancı</h3>
+<p><b>Soru:</b> 6. bölümdeki ilk <code>App</code>'te kullanıcı arama kutusuna "react hooks" (11 karakter) yazıyor. <code>BigChart</code>'ın her render'ı 30 ms sürüyor. (a) Kötü sürümde BigChart kaç kez render olur, toplam ne kadar CPU harcanır? (b) <code>SearchPanel</code>'e taşınmış sürümde?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>(a) Her tuş → <code>App</code>'in state'i değişir → App'in tüm çocukları render olur → BigChart <b>11 kez</b> × 30 ms = <b>330 ms</b>. 30 ms'lik render, 60 FPS için kare başına düşen ~16,7 ms bütçeyi aşar: yazarken takılma hissedilir.</li>
+<li>(b) <code>search</code> state'i artık SearchPanel'de; App ve BigChart bu state'ten habersiz → <b>0 render</b>, 0 ms.</li>
+</ol>
+<p><b>Sonuç:</b> Tek satır memo yazmadan 330 ms → 0 ms.</p>
+<p><b>💡 İpucu:</b> Optimizasyon sırası tablosunda colocation'ın 1. sırada olmasının nedeni budur: bedava, güvenli ve genellikle en büyük kazancı verir.</p>
+</div>
+
+<div style="border:1px solid #B3E5FC;border-left:4px solid #0277BD;border-radius:6px;padding:10px 16px;margin:16px 0;max-width:820px">
+<h3>Örnek 5 (zor) — useDeferredValue ile akıcı arama</h3>
+<p><b>Soru:</b> <code>HeavyResults</code> her render'da 10.000 ürünü filtreliyor (≈80 ms). Input'a yazarken harfler gecikmeli beliriyor. 9. bölümdeki <code>useDeferredValue</code> çözümü neyi değiştirir? <code>HeavyResults</code>'ın ayrıca <code>memo</code>'lanması neden gereklidir?</p>
+<pre>const HeavyResults = memo(function HeavyResults({ query }) {
+  const items = allProducts.filter(p =&gt; p.name.includes(query));  // ~80 ms
+  return &lt;List items={items} /&gt;;
+});
+
+function Search() {
+  const [query, setQuery] = useState('');
+  const deferred = useDeferredValue(query);
+  const isStale = query !== deferred;
+  return (
+    &lt;&gt;
+      &lt;input value={query} onChange={e =&gt; setQuery(e.target.value)} /&gt;
+      &lt;div style={{ opacity: isStale ? 0.5 : 1 }}&gt;
+        &lt;HeavyResults query={deferred} /&gt;
+      &lt;/div&gt;
+    &lt;/&gt;
+  );
+}</pre>
+<p><b>Adım adım (kullanıcı "a" yazıyor):</b></p>
+<ol>
+<li><b>Acil render:</b> <code>query = "a"</code>, ama <code>deferred</code> hâlâ eski değer <code>""</code>. HeavyResults memo'lu ve prop'u değişmedi → <b>atlanır</b>. Input hemen "a" gösterir (birkaç ms).</li>
+<li><b>Arka plan render:</b> React <code>deferred = "a"</code> ile ikinci bir, <b>kesilebilir</b> render başlatır; HeavyResults 80 ms çalışır. Bu sırada kullanıcı "b" yazarsa React bu yarım işi bırakır ve "ab" ile yeniden başlar.</li>
+<li>Arada eski sonuçlar <code>opacity: 0.5</code> ile soluk gösterilir (<code>isStale</code>).</li>
+</ol>
+<p><b>Sonuç:</b> Yazma her zaman akıcıdır; sonuç listesi biraz geride gelir. <b>memo olmasaydı</b> 1. adımdaki acil render'da da HeavyResults (eski <code>""</code> ile) yeniden çalışır ve 80 ms'lik gecikme geri gelirdi.</p>
+<p><b>⚠️ Sık hata:</b> useDeferredValue'yu debounce ile karıştırmak. Debounce sabit bir süre bekler; deferred value beklemez, cihaz hızlıysa neredeyse anında günceller ve yavaşsa işi kesip yeniden başlatır.</p>
+</div>
+
+<h2>📝 Alıştırmalar</h2>
+<ol>
+<li>Profiler bir component için 2 ms gösteriyor ve saniyede birkaç kez render oluyor. memo eklemeli misiniz?
+<details><summary>Cevabı göster</summary>Büyük ihtimalle hayır. 2 ms, 16,7 ms'lik kare bütçesinin çok altında; memo'nun karşılaştırma maliyeti ve kod karmaşıklığı kazancı aşabilir. Önce gerçekten yavaş olan component'lere odaklanın.</details></li>
+<li><code>key</code>'i bilerek değiştirmek (<code>&lt;Form key={userId} /&gt;</code>) ne işe yarar?
+<details><summary>Cevabı göster</summary>Key değişince React eski component'i unmount edip yenisini sıfırdan mount eder; içindeki tüm state sıfırlanır. Farklı kullanıcıya geçince formu temizlemenin en basit yoludur.</details></li>
+<li>İlk açılış süresini (initial load) düşürmek için bu sayfadaki hangi teknik en etkilidir?
+<details><summary>Cevabı göster</summary>Code splitting (<code>React.lazy</code> + <code>Suspense</code>, route bazlı bölme): kullanıcı bir sayfaya gidene kadar o sayfanın JS'i indirilmez. memo/useCallback ise yükleme süresini değil, çalışma zamanındaki render maliyetini etkiler.</details></li>
+</ol>
+
+<div class="tip-box"><b>📋 Özet:</b> Parent render olunca child'lar da render olur. Önce ölç (Profiler), sonra: state'i aşağı taşı, children ile izole et, büyük listeyi sanallaştır, gerekirse memo + useCallback/useMemo kullan (referansları stabil tut), ağır güncellemeleri <code>useDeferredValue</code>/<code>useTransition</code> ile acil olmayan işe çevir.</div>
+
+<div class="tip-box"><b>📌 Sonraki:</b> <a href="/blog/react/data21/">Testing — Jest + React Testing Library</a></div>
+
+</div></article></div></div>
+<footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+</body></html>

@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>useContext — Prop Drilling Sonu | React</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+<link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎁</text></svg>">
+<link rel="stylesheet" href="/assets/css/main.css">
+<style>body{font-family:Arial,sans-serif;margin:40px}.container,.post-content{text-align:justify}pre{background:#f4f7fb;color:#003566;overflow-x:auto;font-size:14px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;max-width:820px;padding:12px;border-radius:4px;display:block;margin:10px 0;border-left:4px solid #0277BD}table{border-collapse:collapse;margin:14px 0;width:100%;max-width:820px}table th,table td{border:1px solid #d8dde6;padding:8px 12px;text-align:left}table th{background:#E1F5FE;color:#0277BD}table tr:nth-child(even) td{background:#fafbfd}h2{color:#0277BD;border-bottom:2px solid #E1F5FE;padding-bottom:6px;margin-top:28px}h3{color:#FB8C00;margin-top:22px}.post-title{color:#0277BD}code{background:#E1F5FE;color:#0277BD;padding:1px 5px;border-radius:3px;font-family:"Courier New",monospace}pre code{background:none;color:inherit;padding:0}.tip-box{background:#FFFDE7;border-left:4px solid #FFC107;padding:12px 16px;margin:14px 0;border-radius:4px}.visual{background:linear-gradient(135deg,#F0F9FF,#E1F5FE);border:1px solid #B3E5FC;border-radius:8px;padding:18px;margin:18px 0;text-align:center;max-width:820px}.visual svg{max-width:100%;height:auto}.visual-cap{font-size:0.85rem;color:#555;margin-top:10px;font-style:italic}body{padding-bottom:70px}.info-box{background:#E1F5FE;border-left:4px solid #0277BD;padding:12px 16px;margin:14px 0;border-radius:4px;max-width:820px}.warn-box{background:#FFF3E0;border-left:4px solid #FB8C00;padding:12px 16px;margin:14px 0;border-radius:4px;max-width:820px}.ex-box{background:#F6FBF6;border:1px solid #C8E6C9;border-left:4px solid #2E7D32;border-radius:6px;padding:12px 16px;margin:18px 0;max-width:820px}.ex-box h3{margin-top:4px;color:#2E7D32;font-size:1.05rem}.ex-box .lbl{font-weight:bold;color:#2E7D32}.ex-box .hata{background:#FFF8E1;border-left:3px solid #FFA000;padding:6px 10px;margin-top:8px;border-radius:3px}.sum-box{background:#EDE7F6;border-left:4px solid #5E35B1;padding:12px 16px;margin:18px 0;border-radius:4px;max-width:820px}details{background:#fafbfd;border:1px solid #d8dde6;border-radius:4px;padding:8px 12px;margin:8px 0;max-width:820px}summary{cursor:pointer;color:#0277BD;font-weight:bold}.lesson-nav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;max-width:820px;margin:20px 0}.lesson-nav a{background:#E1F5FE;color:#0277BD;padding:8px 14px;border-radius:4px;text-decoration:none}</style></head>
+<body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+<div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">7. useContext — Prop Drilling Sonu</h2></header><article class="post-content"><div class="container">
+
+<p style="text-align:center;color:#555;font-style:italic;">Context API, Provider/Consumer pattern, ne zaman kullanılmalı</p>
+
+<div class="info-box"><b>💡 Sezgi / Neden önemli?</b> Props bir binada kat kat elden ele verilen bir zarf gibidir: en alt kattaki kişiye ulaşması için aradaki herkes zarfı taşımak zorundadır (<b>prop drilling</b>). Context ise binanın <b>anons sistemi</b>dir: değer bir kez yayınlanır, ihtiyacı olan katta dinlenir; aradaki katların bundan haberi bile olmaz. Ama anons herkese gider — bu yüzden sık değişen veriler için dikkatli kullanılmalıdır.</div>
+
+<div class="tip-box"><b>🎯 Hedefler:</b> createContext / Provider / useContext üçlüsünü kurmak; en yakın Provider kuralını uygulamak; custom hook ile güvenli erişim sağlamak; value'yu memoize ederek gereksiz render'ları önlemek; Context ile bir state kütüphanesi arasında doğru seçimi yapmak.</div>
+
+
+<h2>1. Prop Drilling Sorunu</h2>
+<pre>&lt;App theme="dark"&gt;
+  &lt;Layout theme={theme}&gt;
+    &lt;Sidebar theme={theme}&gt;
+      &lt;Menu theme={theme}&gt;
+        &lt;MenuItem theme={theme} /&gt;     // 4 seviye props
+      &lt;/Menu&gt;
+    &lt;/Sidebar&gt;
+  &lt;/Layout&gt;
+&lt;/App&gt;</pre>
+
+<p>Çözüm: <b>Context</b> — bir değeri herhangi bir derinlikteki child'a doğrudan ulaştır.</p>
+
+<div class="visual">
+<svg viewBox="0 0 720 280" xmlns="http://www.w3.org/2000/svg">
+  <text x="180" y="20" text-anchor="middle" font-size="13" font-weight="bold" fill="#c62828">❌ Prop Drilling</text>
+  <rect x="130" y="35" width="100" height="30" rx="6" fill="#FFEBEE" stroke="#c62828"/>
+  <text x="180" y="55" text-anchor="middle" font-size="11">App (theme)</text>
+  <line x1="180" y1="65" x2="180" y2="85" stroke="#c62828" stroke-width="2" marker-end="url(#ar7r)"/>
+  <text x="240" y="80" font-size="10" fill="#c62828">theme={'dark'}</text>
+
+  <rect x="130" y="90" width="100" height="30" rx="6" fill="#FFEBEE" stroke="#c62828"/>
+  <text x="180" y="110" text-anchor="middle" font-size="11">Layout</text>
+  <line x1="180" y1="120" x2="180" y2="140" stroke="#c62828" stroke-width="2" marker-end="url(#ar7r)"/>
+  <text x="240" y="135" font-size="10" fill="#c62828">theme={theme}</text>
+
+  <rect x="130" y="145" width="100" height="30" rx="6" fill="#FFEBEE" stroke="#c62828"/>
+  <text x="180" y="165" text-anchor="middle" font-size="11">Sidebar</text>
+  <line x1="180" y1="175" x2="180" y2="195" stroke="#c62828" stroke-width="2" marker-end="url(#ar7r)"/>
+  <text x="240" y="190" font-size="10" fill="#c62828">theme={theme}</text>
+
+  <rect x="130" y="200" width="100" height="30" rx="6" fill="#FFEBEE" stroke="#c62828"/>
+  <text x="180" y="220" text-anchor="middle" font-size="11">Menu</text>
+  <line x1="180" y1="230" x2="180" y2="250" stroke="#c62828" stroke-width="2" marker-end="url(#ar7r)"/>
+
+  <rect x="120" y="255" width="120" height="30" rx="6" fill="#FFCDD2" stroke="#c62828"/>
+  <text x="180" y="275" text-anchor="middle" font-size="11">MenuItem ✓ ulaştı</text>
+
+  <text x="540" y="20" text-anchor="middle" font-size="13" font-weight="bold" fill="#1B5E20">✓ Context</text>
+  <rect x="450" y="35" width="180" height="30" rx="6" fill="#E8F5E9" stroke="#1B5E20"/>
+  <text x="540" y="55" text-anchor="middle" font-size="11">&lt;ThemeContext.Provider value="dark"&gt;</text>
+
+  <rect x="480" y="75" width="120" height="200" rx="8" fill="rgba(232,245,233,0.5)" stroke="#1B5E20" stroke-dasharray="4 3"/>
+  <text x="540" y="92" text-anchor="middle" font-size="10" fill="#1B5E20" font-style="italic">Provider tree (etki alanı)</text>
+
+  <rect x="490" y="100" width="100" height="26" rx="4" fill="#fff" stroke="#1B5E20"/>
+  <text x="540" y="117" text-anchor="middle" font-size="11">Layout</text>
+  <rect x="490" y="135" width="100" height="26" rx="4" fill="#fff" stroke="#1B5E20"/>
+  <text x="540" y="152" text-anchor="middle" font-size="11">Sidebar</text>
+  <rect x="490" y="170" width="100" height="26" rx="4" fill="#fff" stroke="#1B5E20"/>
+  <text x="540" y="187" text-anchor="middle" font-size="11">Menu</text>
+  <rect x="490" y="205" width="100" height="26" rx="4" fill="#C8E6C9" stroke="#1B5E20"/>
+  <text x="540" y="222" text-anchor="middle" font-size="11">MenuItem</text>
+  <text x="540" y="247" text-anchor="middle" font-size="11" font-family="Courier New" fill="#1B5E20">useContext(Ctx)</text>
+  <text x="540" y="265" text-anchor="middle" font-size="10" fill="#1B5E20">→ direkt eriş, props yok</text>
+
+  <defs><marker id="ar7r" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><polygon points="0 0,10 3,0 6" fill="#c62828"/></marker></defs>
+</svg>
+<div class="visual-cap">Context derinde olan child'a değeri ara durakları geçmeden ulaştırır — props zincirinden kurtulursun.</div>
+</div>
+
+<h2>2. createContext + Provider + useContext</h2>
+<pre>// theme-context.js
+import { createContext } from 'react';
+export const ThemeContext = createContext('light');  // default
+
+// App.jsx
+import { ThemeContext } from './theme-context';
+
+function App() {
+  return (
+    &lt;ThemeContext.Provider value="dark"&gt;
+      &lt;Layout /&gt;
+    &lt;/ThemeContext.Provider&gt;
+  );
+}
+
+// Herhangi bir child
+import { useContext } from 'react';
+import { ThemeContext } from './theme-context';
+
+function MenuItem() {
+  const theme = useContext(ThemeContext);
+  return &lt;li className={theme}&gt;Item&lt;/li&gt;;
+}</pre>
+
+<p><b>Nasıl çalışır?</b> <code>useContext(ThemeContext)</code>, ağaçta <b>yukarı doğru</b> çıkar ve bulduğu <b>en yakın</b> <code>Provider</code>'ın <code>value</code>'sunu döndürür. Hiç Provider yoksa <code>createContext</code>'e verilen varsayılan değer kullanılır. Context'i okuyan component'e <b>consumer</b> (tüketici) denir.</p>
+<div class="info-box"><b>React 19 notu:</b> React 19'da <code>&lt;ThemeContext value="dark"&gt;</code> şeklinde doğrudan context'in kendisi Provider olarak yazılabilir; <code>.Provider</code> yazımı da çalışmaya devam eder. Eski class tabanlı kodlarda göreceğin <code>&lt;ThemeContext.Consumer&gt;{value =&gt; ...}&lt;/ThemeContext.Consumer&gt;</code> render-prop yazımı ise <code>useContext</code>'in eski karşılığıdır.</div>
+<h2>3. Pratik: Theme Switcher</h2>
+<pre>// ThemeProvider.jsx
+import { createContext, useContext, useState } from 'react';
+
+const ThemeContext = createContext();
+
+export function ThemeProvider({ children }) {
+  const [theme, setTheme] = useState('light');
+  const toggle = () =&gt; setTheme(t =&gt; t === 'light' ? 'dark' : 'light');
+  return (
+    &lt;ThemeContext.Provider value={{ theme, toggle }}&gt;
+      {children}
+    &lt;/ThemeContext.Provider&gt;
+  );
+}
+
+// Custom hook (best practice)
+export function useTheme() {
+  const ctx = useContext(ThemeContext);
+  if (!ctx) throw new Error('useTheme must be used within ThemeProvider');
+  return ctx;
+}
+
+// Kullanım
+function ToggleButton() {
+  const { theme, toggle } = useTheme();
+  return &lt;button onClick={toggle}&gt;{theme === 'light' ? '🌙' : '☀️'}&lt;/button&gt;;
+}</pre>
+
+<h2>4. Auth Context (Yaygın Pattern)</h2>
+<pre>import { createContext, useContext, useEffect, useState } from 'react';
+import api from './api/client';   // ör. bir axios instance (Ders 17)
+
+const AuthContext = createContext();
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() =&gt; {
+    fetch('/api/me')
+      .then(r =&gt; (r.ok ? r.json() : null))   // 401 ise kullanıcı yok
+      .then(setUser)
+      .catch(() =&gt; setUser(null))
+      .finally(() =&gt; setLoading(false));
+  }, []);
+
+  const login = async (email, pw) =&gt; {
+    const { data: u } = await api.post('/login', { email, pw });   // axios: gövde response.data içindedir
+    setUser(u);
+  };
+  const logout = () =&gt; { setUser(null); api.post('/logout'); };
+
+  return (
+    &lt;AuthContext.Provider value={{ user, login, logout, loading }}&gt;
+      {children}
+    &lt;/AuthContext.Provider&gt;
+  );
+}
+
+export const useAuth = () =&gt; useContext(AuthContext);</pre>
+
+<h2>5. Context Performans Tuzağı</h2>
+<p>Context değeri her değişiminde <b>tüm consumer'lar</b> yeniden render olur. Object value referansı değişirse de aynı:</p>
+<pre>// ❌ Her render yeni object → tüm consumer'lar re-render
+&lt;Ctx.Provider value={{ theme, toggle }}&gt;...
+
+// ✅ Memoize et — toggle da sabit referans olmalı, yoksa useMemo her render'da yeniden çalışır
+const toggle = useCallback(() =&gt; setTheme(t =&gt; (t === 'light' ? 'dark' : 'light')), []);
+const value  = useMemo(() =&gt; ({ theme, toggle }), [theme, toggle]);
+&lt;Ctx.Provider value={value}&gt;...</pre>
+
+<div class="visual">
+<svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg">
+  <rect x="280" y="20" width="160" height="36" rx="6" fill="#0277BD"/>
+  <text x="360" y="43" text-anchor="middle" font-size="12" fill="#fff" font-weight="bold">Provider (theme değişti)</text>
+
+  <line x1="220" y1="65" x2="100" y2="100" stroke="#FB8C00" stroke-width="2" marker-end="url(#a7p)"/>
+  <line x1="320" y1="65" x2="250" y2="100" stroke="#FB8C00" stroke-width="2" marker-end="url(#a7p)"/>
+  <line x1="400" y1="65" x2="400" y2="100" stroke="#FB8C00" stroke-width="2" marker-end="url(#a7p)"/>
+  <line x1="500" y1="65" x2="550" y2="100" stroke="#FB8C00" stroke-width="2" marker-end="url(#a7p)"/>
+  <line x1="500" y1="65" x2="660" y2="100" stroke="#FB8C00" stroke-width="2" marker-end="url(#a7p)"/>
+
+  <rect x="40" y="105" width="115" height="36" rx="6" fill="#FFE0B2" stroke="#FB8C00" stroke-width="2"/>
+  <text x="98" y="128" text-anchor="middle" font-size="11">Consumer A 🔄</text>
+  <rect x="195" y="105" width="115" height="36" rx="6" fill="#FFE0B2" stroke="#FB8C00" stroke-width="2"/>
+  <text x="252" y="128" text-anchor="middle" font-size="11">Consumer B 🔄</text>
+  <rect x="345" y="105" width="115" height="36" rx="6" fill="#FFE0B2" stroke="#FB8C00" stroke-width="2"/>
+  <text x="402" y="128" text-anchor="middle" font-size="11">Consumer C 🔄</text>
+  <rect x="495" y="105" width="115" height="36" rx="6" fill="#FFE0B2" stroke="#FB8C00" stroke-width="2"/>
+  <text x="552" y="128" text-anchor="middle" font-size="11">Consumer D 🔄</text>
+  <rect x="610" y="105" width="80" height="36" rx="6" fill="#FFE0B2" stroke="#FB8C00" stroke-width="2"/>
+  <text x="650" y="128" text-anchor="middle" font-size="11">E 🔄</text>
+
+  <text x="360" y="170" text-anchor="middle" font-size="12" font-weight="bold" fill="#c62828">⚠ Value değiştiğinde TÜM consumer'lar re-render</text>
+  <text x="360" y="190" text-anchor="middle" font-size="11" fill="#1B5E20">→ useMemo(value, [...deps]) ile gereksiz referans değişikliğini önle</text>
+  <text x="360" y="208" text-anchor="middle" font-size="11" fill="#1B5E20">→ State ve dispatch'i ayrı context'lere böl</text>
+
+  <defs><marker id="a7p" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><polygon points="0 0,10 3,0 6" fill="#FB8C00"/></marker></defs>
+</svg>
+<div class="visual-cap">Context yayın (broadcast) yapar: value değiştiğinde, nesnenin hangi alanını kullandığına bakılmaksızın o context'i okuyan tüm consumer'lar yeniden render olur.</div>
+</div>
+
+<h2>6. Birden Çok Context</h2>
+<pre>function App() {
+  return (
+    &lt;AuthProvider&gt;
+      &lt;ThemeProvider&gt;
+        &lt;LocaleProvider&gt;
+          &lt;Router&gt;...&lt;/Router&gt;
+        &lt;/LocaleProvider&gt;
+      &lt;/ThemeProvider&gt;
+    &lt;/AuthProvider&gt;
+  );
+}
+// "provider hell" → tek bir Compose pattern ile sarmalayabilirsin</pre>
+
+<h2>7. Context vs Redux vs Zustand — Ne Zaman?</h2>
+<table><tr><th>İhtiyaç</th><th>Çözüm</th></tr>
+<tr><td>Az değişen, az consumer (theme, locale, auth)</td><td>Context</td></tr>
+<tr><td>Sık değişen, çok consumer (form state, cache)</td><td>Zustand / Jotai / Redux</td></tr>
+<tr><td>Karmaşık action/middleware</td><td>Redux Toolkit</td></tr>
+<tr><td>Server state (API data)</td><td>TanStack Query / SWR</td></tr>
+</table>
+
+<h2>8. Anahtar Kavramlar</h2>
+<table><tr><th>Kavram</th><th>Anlam</th></tr>
+<tr><td>createContext</td><td>Context objesi yaratır; default value alır</td></tr>
+<tr><td>Provider</td><td>Children'a value sağlar</td></tr>
+<tr><td>useContext</td><td>En yakın Provider'ın value'sunu okur</td></tr>
+<tr><td>Custom hook wrapper</td><td>Direkt useContext yerine <code>useTheme()</code>, <code>useAuth()</code></td></tr>
+<tr><td>Memoize value</td><td>Gereksiz re-render'ı önler</td></tr>
+</table>
+
+<h2>✍️ Çözümlü Örnekler</h2>
+
+<div class="ex-box">
+<h3>Örnek 1 (kolay) — Hangi değer okunur?</h3>
+<p><span class="lbl">Soru:</span> <code>const Renk = createContext('gri');</code> ile aşağıdaki ağaçta A, B ve C component'leri <code>useContext(Renk)</code> ile ne okur?</p>
+<pre>&lt;App&gt;
+  &lt;C /&gt;                              // Provider'ın dışında
+  &lt;Renk.Provider value="mavi"&gt;
+    &lt;A /&gt;
+    &lt;Renk.Provider value="kırmızı"&gt;
+      &lt;B /&gt;
+    &lt;/Renk.Provider&gt;
+  &lt;/Renk.Provider&gt;
+&lt;/App&gt;</pre>
+<p><span class="lbl">Adım adım çözüm:</span> Her consumer için yukarı doğru en yakın Provider aranır. A'nın üstünde yalnızca "mavi" var. B'nin üstünde önce "kırmızı" bulunur (iç Provider dıştakini gölgeler). C'nin üstünde hiç Provider yok → varsayılan.</p>
+<p><span class="lbl">Sonuç:</span> A = <b>mavi</b>, B = <b>kırmızı</b>, C = <b>gri</b>.</p>
+<div class="hata"><b>Sık hata:</b> <code>value={undefined}</code> verilen bir Provider'ın altında varsayılanın (gri) okunacağını sanmak. Provider varsa onun değeri — <code>undefined</code> bile olsa — kullanılır; varsayılan yalnızca <b>hiç Provider yokken</b> devreye girer.</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 2 (orta) — Locale (dil) context'i</h3>
+<p><span class="lbl">Soru:</span> Türkçe/İngilizce arasında geçiş yapan bir <code>LocaleProvider</code> ve <code>t('selam')</code> çeviri fonksiyonu yaz. Dil 'en' iken <code>t('selam')</code> ve sözlükte olmayan <code>t('yok')</code> ne döndürür?</p>
+<pre>const sozluk = {
+  tr: { selam: 'Merhaba', cikis: 'Çıkış' },
+  en: { selam: 'Hello',   cikis: 'Log out' },
+};
+const LocaleContext = createContext(null);
+
+export function LocaleProvider({ children }) {
+  const [dil, setDil] = useState('tr');
+  const value = useMemo(() =&gt; ({
+    dil,
+    setDil,                                     // setter zaten sabit referanstır
+    t: (anahtar) =&gt; sozluk[dil][anahtar] ?? anahtar,
+  }), [dil]);
+  return &lt;LocaleContext.Provider value={value}&gt;{children}&lt;/LocaleContext.Provider&gt;;
+}
+
+export function useLocale() {
+  const ctx = useContext(LocaleContext);
+  if (!ctx) throw new Error('useLocale, LocaleProvider içinde kullanılmalı');
+  return ctx;
+}
+
+function Baslik() {
+  const { t, dil, setDil } = useLocale();
+  return &lt;h1 onClick={() =&gt; setDil(dil === 'tr' ? 'en' : 'tr')}&gt;{t('selam')}&lt;/h1&gt;;
+}</pre>
+<p><span class="lbl">Sonuç:</span> <code>t('selam')</code> → <b>"Hello"</b>; <code>t('yok')</code> → sözlükte yok, <code>??</code> sayesinde anahtarın kendisi <b>"yok"</b> döner (uygulama çökmez, eksik çeviri göze çarpar).</p>
+<div class="hata"><b>İpucu:</b> <code>t</code> fonksiyonu <code>dil</code>'e bağlı olduğu için <code>useMemo</code> bağımlılığı <code>[dil]</code>'dir; <code>setDil</code> React tarafından sabit tutulduğu için listeye eklemek gerekmez (eklemek de zarar vermez).</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 3 (orta) — Memoize edilmemiş value kaç render'a yol açar?</h3>
+<p><span class="lbl">Soru:</span> <code>App</code>'te iki state var: <code>theme</code> ve ilgisiz bir <code>sayac</code>. Context value'su <code>value={{ theme }}</code> olarak inline yazılmış. 3 consumer component <code>React.memo</code> ile sarılı. <code>sayac</code> 1 artınca kaç consumer render olur? Value <code>useMemo(() =&gt; ({ theme }), [theme])</code> olsaydı?</p>
+<p><span class="lbl">Adım adım çözüm:</span></p>
+<ol>
+<li><code>sayac</code> değişince <code>App</code> render olur ve <code>{{ theme }}</code> <b>yeni bir nesne</b> üretir.</li>
+<li>React Provider'ın value'sunu <code>Object.is</code> ile karşılaştırır: eski nesne ≠ yeni nesne → "context değişti".</li>
+<li>Consumer'lar <code>memo</code>'lu olsa da context değişimi memo'yu atlar → 3 consumer render olur.</li>
+<li><code>useMemo</code> ile <code>theme</code> değişmediği sürece aynı nesne döner → context değişmemiş sayılır; memo'lu consumer'lar render <b>olmaz</b>.</li>
+</ol>
+<p><span class="lbl">Sonuç:</span> Inline: <b>3</b> gereksiz render; useMemo ile: <b>0</b>.</p>
+<div class="hata"><b>İnce nokta:</b> Consumer'lar <code>memo</code>'lu değilse ve doğrudan <code>App</code>'in JSX'inde duruyorlarsa, <code>App</code> render olduğunda zaten parent render'ı yüzünden render olurlar; useMemo tek başına bunu engellemez. Bu yüzden Provider'ı ayrı bir component'e (ThemeProvider) taşıyıp çocukları <code>children</code> olarak geçirmek en temiz çözümdür.</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 4 (zor) — State ve dispatch'i ayrı context'lere bölmek</h3>
+<p><span class="lbl">Soru:</span> Sepet context'inde <code>{ items, add, remove }</code> var. Ürün kartlarındaki "Sepete ekle" butonları (50 adet) yalnızca <code>add</code> kullanıyor ama sepete her ürün eklendiğinde 50 kartın hepsi render oluyor. Neden ve nasıl düzeltilir?</p>
+<p><span class="lbl">Adım adım çözüm:</span> <code>items</code> her değiştiğinde value nesnesi değişir; <code>add</code>'i okuyan herkes de abonedir → 50 render. Çözüm: değişen veriyi ve değişmeyen eylemleri iki farklı context'e ayırmak.</p>
+<pre>const SepetState = createContext(null);
+const SepetActions = createContext(null);
+
+function SepetProvider({ children }) {
+  const [items, setItems] = useState([]);
+  const actions = useMemo(() =&gt; ({
+    add:    (urun) =&gt; setItems(p =&gt; [...p, urun]),
+    remove: (id)   =&gt; setItems(p =&gt; p.filter(u =&gt; u.id !== id)),
+  }), []);                               // functional updater sayesinde bağımlılık yok
+  return (
+    &lt;SepetActions.Provider value={actions}&gt;
+      &lt;SepetState.Provider value={items}&gt;{children}&lt;/SepetState.Provider&gt;
+    &lt;/SepetActions.Provider&gt;
+  );
+}
+const useSepet        = () =&gt; useContext(SepetState);
+const useSepetActions = () =&gt; useContext(SepetActions);</pre>
+<p><span class="lbl">Sonuç:</span> Kartlar <code>useSepetActions()</code> kullanır; <code>actions</code> hiç değişmediği için (memo'lu kartlarda) ürün eklemek 50 kartı render etmez; yalnızca <code>useSepet()</code> okuyan sepet rozeti güncellenir.</p>
+<div class="hata"><b>İpucu:</b> Bu kalıp <code>useReducer</code> ile çok doğal birleşir: <code>dispatch</code> zaten sabit referanstır; <code>state</code> bir context'e, <code>dispatch</code> diğerine konur (Ders 14).</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 5 (orta) — "Cannot destructure property" hatası</h3>
+<p><span class="lbl">Soru:</span> <code>const { theme } = useContext(ThemeContext);</code> satırı "Cannot destructure property 'theme' of ... as it is undefined" hatası veriyor. Context <code>createContext()</code> ile oluşturulmuş. Sebep ve kalıcı çözüm?</p>
+<p><span class="lbl">Adım adım çözüm:</span> (1) Varsayılan değer verilmemiş → <code>undefined</code>. (2) Component bir <code>ThemeProvider</code>'ın <b>dışında</b> render edilmiş (ör. Provider'ı <code>App</code>'in içinde değil yanında kullanmak, ya da test ortamında Provider'sız render). (3) <code>undefined</code>'dan alan çekilemez.</p>
+<p><span class="lbl">Sonuç:</span> Component'i Provider'ın içine taşı; kalıcı olarak da yukarıdaki <code>useTheme()</code> gibi <b>hata fırlatan custom hook</b> kullan — böylece mesaj "useTheme must be used within ThemeProvider" olur ve sorun anında anlaşılır.</p>
+<div class="hata"><b>Sık hata:</b> Her context'i <code>createContext({})</code> ile başlatıp hatayı gizlemek. Bu durumda <code>toggle</code> <code>undefined</code> olur ve hata çok daha sonra, tıklamada ortaya çıkar.</div>
+</div>
+
+<h2>📝 Alıştırmalar</h2>
+<ol>
+<li>Bir değer yalnızca 1 seviye aşağıya iniyor. Context mi props mu?
+<details><summary>Cevabı göster</summary>Props. Context, bileşenleri yeniden kullanmayı zorlaştırır (gizli bağımlılık) ve test kurulumunu ağırlaştırır; yalnızca birçok seviyeye ve birçok bileşene yayılan değerler için anlamlıdır.</details></li>
+<li><code>value={{ user, login, logout }}</code> yazan AuthProvider'ı memoize et.
+<details><summary>Cevabı göster</summary><code>login</code> ve <code>logout</code>'u <code>useCallback</code> ile sabitle, sonra <code>const value = useMemo(() =&gt; ({ user, login, logout, loading }), [user, login, logout, loading]);</code></details></li>
+<li>30 bileşenin saniyede birkaç kez güncellenen bir "canlı fiyat" verisini okuduğu bir uygulamada hangi çözümü seçersin?
+<details><summary>Cevabı göster</summary>Context her güncellemede tüm consumer'ları render eder. Seçici (selector) abonelik sunan bir store daha uygundur: Zustand, Redux Toolkit veya Jotai (Ders 15–16); bileşen yalnızca ilgilendiği fiyat değişince render olur.</details></li>
+</ol>
+
+<div class="sum-box"><b>📌 Özet</b>
+<ul>
+<li><code>createContext(varsayilan)</code> → <code>&lt;Ctx.Provider value&gt;</code> → <code>useContext(Ctx)</code>; en yakın Provider kazanır.</li>
+<li>Varsayılan değer yalnızca hiç Provider yokken kullanılır.</li>
+<li>Custom hook (<code>useTheme</code>) + hata fırlatma = güvenli ve okunaklı erişim.</li>
+<li>Value nesnesini <code>useMemo</code>, fonksiyonları <code>useCallback</code> ile sabitle; gerekirse state ve eylemleri ayrı context'lere böl.</li>
+<li>Az değişen global değerler (tema, dil, oturum) → Context; sık değişen paylaşılan state → Zustand/Redux; sunucu verisi → TanStack Query/SWR.</li>
+</ul></div>
+
+<div class="tip-box"><b>📌 Sonraki:</b> <a href="/blog/react/data8/">useReducer + useMemo + useCallback</a></div>
+<div class="lesson-nav"><a href="/blog/react/data6/">⬅ Önceki: useEffect — Yan Etkiler</a><a href="/blog/react/">🏠 Ders ana sayfası</a><a href="/blog/react/data8/">Sonraki: useReducer + useMemo + useCallback ➡</a></div>
+
+</div></article></div></div>
+<footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+</body></html>

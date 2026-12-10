@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>Nesne Tespiti — Görüntü İşleme | Evrim Ersin Kangal</title>
+    <link rel="canonical" href="https://kangal.github.io/blog/imageprocessing/img_detect/">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🖼️</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <style>body{font-family:Arial,sans-serif;margin:40px}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #ddd;padding:12px;text-align:left}th{background:#f4f4f4;font-weight:bold}code{background:#f3e5f5;color:#6a1b9a;padding:2px 4px;border-radius:4px;font-family:"Courier New",monospace}pre{background:#f4f4f4;color:#000;overflow-x:auto;font-size:16px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;min-width:400px;max-width:800px;padding:10px;border-radius:4px;display:block;margin:10px 0}</style><style>.viz-card{background:#fff;border:1px solid #e0e6ee;border-radius:10px;padding:18px;margin:18px auto;max-width:820px;box-shadow:0 4px 14px rgba(106,27,154,0.10)}.viz-title{font-size:0.95rem;font-weight:700;color:#6a1b9a;margin:0 0 4px;text-align:center}.viz-caption{font-size:0.82rem;color:#666;text-align:center;margin-top:8px;font-style:italic}.viz-svg{display:block;width:100%;height:auto;max-width:100%}</style>
+    <style>.goal-box,.intuition-box,.summary-box,.study-box{border-radius:8px;padding:14px 18px;margin:18px 0}.goal-box{background:#f3e5f5;border-left:5px solid #6a1b9a}.intuition-box{background:#e3f2fd;border-left:5px solid #0277BD}.summary-box{background:#e8f5e9;border-left:5px solid #43A047}.ex-box{border:1px solid #e0e6ee;border-left:5px solid #F57F17;border-radius:8px;padding:12px 18px;margin:16px 0;background:#fffdf7}.ex-box h4{margin-top:0;color:#E65100;font-size:1.05rem}.ex-box .tip{background:#fff3e0;border-radius:6px;padding:8px 12px;margin-top:8px;font-size:0.95rem}.lesson-nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:30px 0 60px}.lesson-nav a{padding:8px 14px;border:1px solid #6a1b9a;border-radius:6px;color:#6a1b9a;text-decoration:none}@media (max-width:600px){body{margin:12px}pre{min-width:0}}</style>
+  </head>
+  <body class="fixed-top-nav">
+    <header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+
+    <div class="container mt-5"><div class="post">
+    <header class="post-header"><h2 class="post-title">16. Nesne Tespiti</h2></header>
+    <article class="post-content" style="text-align:justify"><div class="container">
+
+<div class="goal-box">
+<b>🎯 Bu derste öğreneceklerin</b>
+<ul>
+  <li>Nesne tespitinin (object detection) çıktısı: sınırlayıcı kutu (bounding box) + sınıf + güven skoru</li>
+  <li>Klasik yöntemler: kontur bulma, şablon eşleme (template matching), Haar Cascade, HOG + SVM</li>
+  <li>Derin öğrenme tabanlı tespite giriş: <code>cv2.dnn</code> ile YOLO/SSD modeli çalıştırmak</li>
+  <li>Değerlendirme: IoU (Intersection over Union) ve NMS (Non-Maximum Suppression)</li>
+</ul>
+</div>
+
+<div class="viz-card">
+  <div class="viz-title">🎯 Şekil 1 — Tespit Çıktısı ve IoU</div>
+  <svg class="viz-svg" viewBox="0 0 600 210" xmlns="http://www.w3.org/2000/svg">
+    <g transform="translate(20,20)">
+      <rect width="260" height="170" fill="#F1F8E9" stroke="#999"/>
+      <rect x="40" y="30" width="100" height="100" fill="none" stroke="#43A047" stroke-width="3"/>
+      <text x="40" y="24" font-size="11" fill="#2E7D32" font-weight="700">gerçek (ground truth)</text>
+      <rect x="90" y="80" width="100" height="100" fill="none" stroke="#E53935" stroke-width="3" stroke-dasharray="6,3"/>
+      <text x="120" y="165" font-size="11" fill="#C62828" font-weight="700">tahmin: kedi 0.87</text>
+      <rect x="90" y="80" width="50" height="50" fill="#FBC02D" fill-opacity="0.6"/>
+    </g>
+    <g transform="translate(320,40)" font-size="13">
+      <text x="0" y="20" font-weight="700" fill="#6a1b9a">IoU = Kesişim / Birleşim</text>
+      <text x="0" y="50">Kesişim (sarı) = 50 × 50 = 2 500</text>
+      <text x="0" y="75">Birleşim = 10 000 + 10 000 − 2 500 = 17 500</text>
+      <text x="0" y="100" font-weight="700">IoU = 2 500 / 17 500 ≈ 0.14</text>
+      <text x="0" y="130" fill="#666" font-size="11">Genelde IoU ≥ 0.5 ise "doğru tespit" sayılır.</text>
+    </g>
+  </svg>
+  <div class="viz-caption">Bir tespit kutusu ne kadar iyi? Gerçek kutuyla örtüşmesine (IoU) bakılır.</div>
+</div>
+
+<div class="intuition-box">
+<b>💡 Sezgi</b><br>
+<b>Sınıflandırma</b> "resimde kedi var mı?" sorusunu, <b>tespit</b> ise "kedi(ler) <i>nerede</i>?" sorusunu cevaplar. Bunun için ya nesnenin şekli/rengi basitse görüntüyü eşikleyip <b>kontur</b> buluruz, ya aradığımız şeyin bir örneği elimizdeyse görüntüde <b>şablonu kaydırarak</b> ararız, ya da önceden eğitilmiş bir <b>sınıflandırıcıyı</b> (Haar, HOG, CNN) farklı konum ve ölçeklerde çalıştırırız. Modern yöntemler (YOLO, SSD) tüm bunları tek bir sinir ağı geçişinde yapar.
+</div>
+
+<h3>1. Kontur ile Tespit</h3>
+<p><b>Kontur (contour)</b>, ikili bir görüntüde beyaz bir bölgenin sınırını oluşturan nokta dizisidir. Arka planı düz, nesneleri belirgin sahnelerde (masadaki paralar, parçalar) en hızlı yöntemdir.</p>
+<pre>
+import cv2
+import numpy as np
+
+img = cv2.imread('parcalar.jpg')
+gri = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+gri = cv2.GaussianBlur(gri, (5, 5), 0)
+_, ikili = cv2.threshold(gri, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+
+konturlar, _ = cv2.findContours(ikili, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+for c in konturlar:
+    alan = cv2.contourArea(c)
+    if alan &lt; 100:                      # küçük gürültüleri atla
+        continue
+    x, y, w, h = cv2.boundingRect(c)
+    cevre = cv2.arcLength(c, True)
+    kose = len(cv2.approxPolyDP(c, 0.02 * cevre, True))
+    sekil = 'üçgen' if kose == 3 else 'dörtgen' if kose == 4 else 'daire?'
+    cv2.rectangle(img, (x, y), (x + w, y + h), (0, 255, 0), 2)
+    cv2.putText(img, sekil, (x, y - 5), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 255), 1)
+</pre>
+<table>
+  <tr><th>Fonksiyon</th><th>Döndürdüğü</th></tr>
+  <tr><td><code>findContours</code></td><td>Kontur listesi (OpenCV 4.x/5.x: <code>konturlar, hiyerarşi</code>; 3.x: üç değer)</td></tr>
+  <tr><td><code>contourArea</code></td><td>Kontur poligonunun alanı (piksel²)</td></tr>
+  <tr><td><code>boundingRect</code></td><td>(x, y, w, h) eksen hizalı kutu</td></tr>
+  <tr><td><code>approxPolyDP</code></td><td>Konturu daha az köşeli poligona yaklaştırır (köşe sayısı → şekil)</td></tr>
+</table>
+
+<h3>2. Şablon Eşleme (Template Matching)</h3>
+<p>Küçük bir şablon görüntü (T) büyük görüntü (I) üzerinde her konuma kaydırılır ve benzerlik hesaplanır. Sonuç haritasının boyutu (H−h+1) × (W−w+1)'dir.</p>
+<pre>
+sahne = cv2.imread('sahne.jpg', 0)
+sablon = cv2.imread('logo.jpg', 0)
+h, w = sablon.shape
+
+sonuc = cv2.matchTemplate(sahne, sablon, cv2.TM_CCOEFF_NORMED)
+min_v, max_v, min_loc, max_loc = cv2.minMaxLoc(sonuc)
+if max_v &gt; 0.8:
+    sol_ust = max_loc
+    cv2.rectangle(sahne, sol_ust, (sol_ust[0] + w, sol_ust[1] + h), 255, 2)
+
+# Birden çok eşleşme:
+ys, xs = np.where(sonuc &gt;= 0.8)
+</pre>
+<table>
+  <tr><th>Yöntem</th><th>En iyi eşleşme</th><th>Not</th></tr>
+  <tr><td><code>TM_SQDIFF</code></td><td><b>minimum</b> (0 = birebir)</td><td>Farkların kareleri toplamı (SSD)</td></tr>
+  <tr><td><code>TM_SQDIFF_NORMED</code></td><td>minimum</td><td>0–1 arası</td></tr>
+  <tr><td><code>TM_CCORR_NORMED</code></td><td>maksimum</td><td>Parlak bölgelere eğilimli</td></tr>
+  <tr><td><code>TM_CCOEFF_NORMED</code></td><td>maksimum (1 = birebir)</td><td>Ortalama çıkarılır; parlaklık değişimine dayanıklı — en yaygın</td></tr>
+</table>
+<p><b>Neden "normalize"?</b> <code>TM_CCORR</code> iç çarpımdır; pencere sadece <i>daha parlak</i> olunca da büyür. <code>TM_CCOEFF_NORMED</code> ortalamayı çıkarır (parlaklık farkı gider) ve vektör uzunluklarına böler (kontrast farkı gider): sonuç korelasyon katsayısıdır (1 = aynı desen, 0 = ilişkisiz, −1 = ters).</p>
+<p>⚠️ Şablon eşleme <b>ölçek ve dönmeye dayanıklı değildir</b>; nesne farklı boyuttaysa görüntü piramidi ile birden çok ölçekte denemek ya da feature matching (Ders 19) kullanmak gerekir.</p>
+
+<h3>3. Haar Cascade ile Yüz Tespiti</h3>
+<p>Viola–Jones yöntemi: siyah-beyaz dikdörtgen <b>Haar özellikleri</b>, hızlı hesap için <b>integral görüntü</b> ve kolay pencereleri erken eleyen <b>kaskad (basamaklı)</b> sınıflandırıcı. Hafif ve CPU'da hızlıdır, ama yandan/eğik yüzlerde zayıftır.</p>
+<pre>
+yol = cv2.data.haarcascades + 'haarcascade_frontalface_default.xml'
+yuz_cascade = cv2.CascadeClassifier(yol)
+
+gri = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+yuzler = yuz_cascade.detectMultiScale(gri, scaleFactor=1.1, minNeighbors=5, minSize=(30, 30))
+for (x, y, w, h) in yuzler:
+    cv2.rectangle(img, (x, y), (x + w, y + h), (255, 0, 0), 2)
+</pre>
+<ul>
+  <li><b>scaleFactor</b>: Her adımda görüntü bu oranda küçültülür (1.1 = %10). Küçük değer → daha hassas ama yavaş.</li>
+  <li><b>minNeighbors</b>: Bir aday kutunun kabul edilmesi için çevresinde kaç örtüşen tespit olmalı. Büyük → daha az yanlış pozitif.</li>
+</ul>
+<p><i>Sürüm notu:</i> <code>CascadeClassifier</code> ve <code>HOGDescriptor</code> OpenCV 4.x ana modülündedir (kodlar 4.x içindir). 5.x'te bu klasik dedektörler contrib'e taşınmıştır; <code>pip install "opencv-python&lt;5"</code> kur ya da <code>cv2.dnn</code> / <code>cv2.FaceDetectorYN</code> kullan. <code>cv2.data</code> pip paketiyle gelir; başka kurulumlarda XML yolunu elle ver.</p>
+
+<h4>Integral görüntü: herhangi bir dikdörtgenin toplamı 4 işlemle</h4>
+<p>Haar özelliği "üst dikdörtgen toplamı − alt dikdörtgen toplamı" gibi bir farktır. <b>Integral görüntü</b> II(x, y), sol üstten (x, y)'ye kadar (dahil) tüm piksellerin toplamıdır; herhangi bir dikdörtgenin toplamı dört köşe değeriyle bulunur:</p>
+<p style="text-align:center"><b>Toplam = II(sağ-alt) − II(üst komşu) − II(sol komşu) + II(sol-üst çapraz komşu)</b></p>
+<p><b>Mini örnek:</b> Görüntü [[1,2,3],[4,5,6],[7,8,9]] için II(satır, sütun): II(1,1) = 1+2+4+5 = 12; II(1,2) = 12 + 3 + 6 = 21; II(2,1) = 12 + 7 + 8 = 27; II(2,2) = 21 + 27 − 12 + 9 = 45; kenarlar II(0,2) = 6, II(2,0) = 12, II(0,0) = 1. Sağ alttaki 2×2 bölge (5+6+8+9 = 28):</p>
+<p style="text-align:center">II(2,2) − II(0,2) − II(2,0) + II(0,0) = 45 − 6 − 12 + 1 = <b>28</b></p>
+<p>Sol-üst köşe iki kez çıkarıldığı için bir kez geri eklenir. Pencere boyutu ne olursa olsun işlem sayısı 4'tür.</p>
+<p><b>Kaskad:</b> Pencerelerin çoğu yüz değildir; ilk basamaklar birkaç özellikle bunları hemen eler, yalnızca geçenler pahalı basamaklara ulaşır.</p>
+
+<h3>4. HOG + SVM ile Yaya Tespiti</h3>
+<pre>
+hog = cv2.HOGDescriptor()
+hog.setSVMDetector(cv2.HOGDescriptor_getDefaultPeopleDetector())
+kutular, agirliklar = hog.detectMultiScale(img, winStride=(8, 8), scale=1.05)
+</pre>
+<p><b>HOG (Histogram of Oriented Gradients)</b>: görüntüyü küçük hücrelere böler, her hücrede kenar yönlerinin histogramını çıkarır; insan silueti için ayırt edici bir "şekil imzası" oluşur.</p>
+
+<h3>5. Derin Öğrenme ile Tespit (cv2.dnn — Giriş)</h3>
+<pre>
+net = cv2.dnn.readNet('yolov8n.onnx')            # önceden eğitilmiş model dosyası
+blob = cv2.dnn.blobFromImage(img, 1/255.0, (640, 640), swapRB=True)
+net.setInput(blob)
+cikti = net.forward()
+# çıktıdan kutular + skorlar çıkarılır, ardından NMS uygulanır:
+secilen = cv2.dnn.NMSBoxes(kutular, skorlar, score_threshold=0.5, nms_threshold=0.4)
+</pre>
+<p>Çıktının biçimi modele göre değişir (YOLOv5/v8, SSD…); modelin belgesindeki ön/son işleme adımları takip edilmelidir.</p>
+
+<h3>6. IoU ve NMS</h3>
+<p><b>IoU</b> = kesişim alanı / birleşim alanı (0–1). <b>NMS (Non-Maximum Suppression)</b>: aynı nesne için üretilen çok sayıda örtüşen kutudan yalnızca en yüksek skorlusunu tutar: kutuları skora göre sırala → en iyisini seç → onunla IoU'su eşikten büyük olanları sil → tekrarla.</p>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+
+<div class="ex-box">
+<h4>Örnek 1 (kolay) — IoU hesabı</h4>
+<p><b>Soru:</b> Kutular (x, y, w, h) biçiminde: A = (10, 10, 100, 100), B = (60, 60, 100, 100). IoU?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>A: x 10–110, y 10–110. B: x 60–160, y 60–160.</li>
+  <li>Kesişim genişliği = min(110, 160) − max(10, 60) = 110 − 60 = 50; yüksekliği = min(110, 160) − max(10, 60) = 50.</li>
+  <li>Kesişim = 50 · 50 = 2 500. Alanlar: A = 100·100 = 10 000, B = 10 000.</li>
+  <li>Birleşim = 10 000 + 10 000 − 2 500 = 17 500.</li>
+  <li>IoU = 2 500 / 17 500 = 1/7 ≈ <b>0.143</b>.</li>
+</ol>
+<p><b>Sonuç:</b> 0.143 → 0.5 eşiğiyle "yanlış tespit".</p>
+<div class="tip">⚠️ <b>Sık hata:</b> Kesişim genişliği negatif çıkarsa 0 yapmayı unutmak: <code>max(0, min(x2a, x2b) − max(x1a, x1b))</code>.</div>
+</div>
+
+<div class="ex-box">
+<h4>Örnek 2 (orta) — Şablon eşlemeyi elle (SSD)</h4>
+<p><b>Soru:</b> I = [[1,2,3,4],[5,9,8,7],[2,8,9,6],[0,1,2,3]], T = [[9,8],[8,9]]. TM_SQDIFF sonuç haritasının boyutu ve en iyi eşleşme konumu?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Harita boyutu: (4−2+1) × (4−2+1) = 3×3.</li>
+  <li>SSD = (a−9)² + (b−8)² + (c−8)² + (d−9)², pencere [[a,b],[c,d]]. Dokuz konum:</li>
+  <li>(0,0) [[1,2],[5,9]]: 64 + 36 + 9 + 0 = <b>109</b></li>
+  <li>(1,0) [[2,3],[9,8]]: 49 + 25 + 1 + 1 = <b>76</b></li>
+  <li>(2,0) [[3,4],[8,7]]: 36 + 16 + 0 + 4 = <b>56</b></li>
+  <li>(0,1) [[5,9],[2,8]]: 16 + 1 + 36 + 1 = <b>54</b></li>
+  <li>(1,1) [[9,8],[8,9]]: 0 + 0 + 0 + 0 = <b>0</b></li>
+  <li>(2,1) [[8,7],[9,6]]: 1 + 1 + 1 + 9 = <b>12</b></li>
+  <li>(0,2) [[2,8],[0,1]]: 49 + 0 + 64 + 64 = <b>177</b></li>
+  <li>(1,2) [[8,9],[1,2]]: 1 + 1 + 49 + 49 = <b>100</b></li>
+  <li>(2,2) [[9,6],[2,3]]: 0 + 4 + 36 + 36 = <b>76</b></li>
+</ol>
+<p><b>Sonuç:</b> Harita [[109,76,56],[54,0,12],[177,100,76]]; <code>minMaxLoc</code> → minLoc = (1, 1). TM_CCOEFF_NORMED'de aynı konum 1.0 verir (OpenCV ile doğrulandı).</p>
+<div class="tip">⚠️ <b>Sık hata:</b> SQDIFF'te <b>max_loc</b> kullanmak. SQDIFF yöntemlerinde en iyi eşleşme minimumdur. Ayrıca <code>minMaxLoc</code> konumu (x, y) döndürür, (satır, sütun) değil.</div>
+</div>
+
+<div class="ex-box">
+<h4>Örnek 3 (orta) — Kontur alanı ve kutu</h4>
+<p><b>Soru:</b> Siyah 200×300 görüntüye <code>cv2.rectangle(img, (20,30), (80,90), 255, -1)</code> ile dolu kare çizildi. Kontur alanı ve boundingRect?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Kare x = 20..80 ve y = 30..90 piksellerini (uçlar dahil) kaplar → 61×61 piksel = 3 721 piksel.</li>
+  <li><code>boundingRect</code> piksel sayısına bakar: (20, 30, 61, 61).</li>
+  <li><code>contourArea</code> ise köşe noktalarından oluşan <b>poligonun</b> alanıdır: köşeler (20,30)…(80,90) → 60×60 = <b>3 600</b>.</li>
+  <li>approxPolyDP köşe sayısı 4 → "dörtgen".</li>
+</ol>
+<p><b>Sonuç:</b> alan 3 600, kutu (20, 30, 61, 61) (doğrulandı). Aynı görüntüdeki r = 40 dolu daire için alan ≈ 4 912 (π·40² ≈ 5 027'ye yakın).</p>
+<div class="tip">💡 <b>İpucu:</b> contourArea piksel sayısından biraz küçüktür; piksel sayısı gerekiyorsa maskeyi doldurup <code>cv2.countNonZero</code> kullan.</div>
+</div>
+
+<div class="ex-box">
+<h4>Örnek 4 (orta) — NMS adım adım</h4>
+<p><b>Soru:</b> Kutular: K1 = (10,10,100,100) skor 0.90, K2 = (15,12,100,100) skor 0.75, K3 = (200,50,80,80) skor 0.80. NMS eşiği 0.4. Hangileri kalır?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Skora göre sırala: K1 (0.90), K3 (0.80), K2 (0.75).</li>
+  <li>K1'i seç (x 10–110, y 10–110).</li>
+  <li>IoU(K1, K3): K3 x 200–280. Kesişim genişliği = min(110, 280) − max(10, 200) = 110 − 200 = −90 → 0. IoU = 0 → K3 kalır.</li>
+  <li>IoU(K1, K2): K2 x 15–115, y 12–112. Genişlik = min(110,115) − max(10,15) = 110 − 15 = 95; yükseklik = min(110,112) − max(10,12) = 110 − 12 = 98. Kesişim = 95·98 = 9 310; birleşim = 10 000 + 10 000 − 9 310 = 10 690; IoU = 9 310 / 10 690 ≈ 0.871 &gt; 0.4 → K2 silinir.</li>
+  <li>Kalan K3'ü seç; başka kutu yok.</li>
+</ol>
+<p><b>Sonuç:</b> K1 ve K3 (indeks 0 ve 2). <code>cv2.dnn.NMSBoxes(boxes, scores, 0.5, 0.4)</code> → [0, 2] (doğrulandı).</p>
+<div class="tip">💡 <b>İpucu:</b> NMS eşiğini çok düşük seçersen yan yana duran iki gerçek nesneden biri silinebilir.</div>
+</div>
+
+<div class="ex-box">
+<h4>Örnek 5 (zor) — Haar'da kaç ölçek taranır?</h4>
+<p><b>Soru:</b> Kaskadın eğitim penceresi 24×24, görüntünün kısa kenarı 480 piksel, scaleFactor = 1.1. En fazla kaç ölçekte tarama yapılır? scaleFactor 1.3 olursa?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Pencere boyutu her adımda 1.1 ile çarpılır: 24·1.1<sup>n</sup> ≤ 480 → 1.1<sup>n</sup> ≤ 480/24 = 20 → n ≤ ln 20 / ln 1.1 = 2.996/0.0953 ≈ 31.4.</li>
+  <li>n = 0…31 → <b>32 ölçek</b>.</li>
+  <li>1.3 için: n ≤ ln 20 / ln 1.3 = 2.996/0.262 ≈ 11.4 → <b>12 ölçek</b>.</li>
+</ol>
+<p><b>Sonuç:</b> 32 vs 12 ölçek: scaleFactor 1.3 yaklaşık 2.7 kat daha az ölçek tarar (hızlı), ama ara boyuttaki yüzleri kaçırma riski artar.</p>
+<div class="tip">💡 <b>İpucu:</b> Gerçek zamanlı uygulamada önce görüntüyü küçültmek ve <code>minSize</code> vermek, scaleFactor'ı büyütmekten genelde daha iyi sonuç verir.</div>
+</div>
+
+<div class="ex-box">
+<h4>Örnek 6 (orta) — Precision ve recall</h4>
+<p><b>Soru:</b> Test görüntülerinde 12 gerçek yüz var. Dedektör 10 kutu döndürdü; bunların 8'i bir gerçek yüzle IoU ≥ 0.5 eşleşiyor. Kesinlik (precision) ve duyarlılık (recall) nedir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Doğru pozitif (TP) = 8; yanlış pozitif (FP) = 10 − 8 = 2; kaçırılan (FN) = 12 − 8 = 4.</li>
+  <li>Precision = TP / (TP + FP) = 8/10 = <b>0.80</b> → "bulduklarımın ne kadarı doğru?"</li>
+  <li>Recall = TP / (TP + FN) = 8/12 ≈ <b>0.667</b> → "gerçek yüzlerin ne kadarını buldum?"</li>
+</ol>
+<p><b>Sonuç:</b> P = 0.80, R ≈ 0.67. Güven eşiğini düşürmek genelde recall'u artırır, precision'ı düşürür; ikisinin dengesi farklı eşiklerde çizilen precision–recall eğrisiyle incelenir ve bu eğrinin altındaki alan, tespit yarışmalarında kullanılan AP (average precision) ölçütünün temelidir.</p>
+<div class="tip">⚠️ <b>Sık hata:</b> Yalnızca "doğruluk" (accuracy) raporlamak. Tespitte "nesne yok" denen pencere sayısı sınırsız olduğundan doğruluk anlamsızdır; precision ve recall birlikte verilmelidir.</div>
+</div>
+
+<h3>⚠️ Kavram Yanılgıları</h3>
+<ul>
+  <li><b>"Yüksek güven skoru = doğru tespit."</b> Skor, modelin kendi eğitim verisine göre ne kadar emin olduğudur; eğitimde hiç görmediği ortamlarda (gece, farklı kamera açısı) model yanlış ama emin olabilir.</li>
+  <li><b>"Şablon eşleme bir nesne türünü bulur."</b> Yalnızca o <i>belirli</i> görüntüyü bulur; başka bir kediyi, hatta aynı kedinin başka pozunu bulmaz. Tür düzeyinde tespit için öğrenen yöntemler (Haar, HOG+SVM, CNN) gerekir.</li>
+  <li><b>NMS'i unutmak:</b> Kayan pencere ve CNN dedektörleri aynı nesne için birbirine çok yakın onlarca kutu üretir; NMS uygulanmazsa bir kişi 15 kişi olarak sayılır.</li>
+</ul>
+<p><b>🌍 Gerçek dünya:</b> Kameralarda yüze odaklanma, sürücü destek sistemlerinde yaya/araç tespiti, fabrikada eksik parça kontrolü (çoğu zaman şablon eşleme yeter), raf doluluk analizi, tıbbi lezyon tespiti.</p>
+
+<h3>📝 Alıştırmalar</h3>
+<ol>
+  <li>(0,0,50,50) ile (10,0,50,50) kutularının IoU'su?
+    <details><summary>Cevabı göster</summary>Kesişim 40×50 = 2 000; birleşim 2 500+2 500−2 000 = 3 000; IoU ≈ 0.667.</details></li>
+  <li>640×480 görüntüde 64×48 şablonla matchTemplate sonuç haritasının şekli?
+    <details><summary>Cevabı göster</summary>(480−48+1, 640−64+1) = (433, 577).</details></li>
+  <li>Haar cascade çok fazla yanlış yüz buluyor. Hangi parametreyi nasıl değiştirirsiniz?
+    <details><summary>Cevabı göster</summary>minNeighbors'ı artırın (ör. 5 → 8), minSize verin.</details></li>
+  <li>Masadaki paraları sayan bir program yazın.
+    <details><summary>Cevabı göster</summary>Gri → blur → Otsu (INV) → morfolojik açma → findContours (RETR_EXTERNAL) → alan filtresi → len(konturlar). Paralar değiyorsa watershed (Ders 18) veya HoughCircles.</details></li>
+  <li>Şablon eşleme yerine ne zaman feature matching tercih edilir?
+    <details><summary>Cevabı göster</summary>Nesne farklı ölçek, dönme veya perspektifte göründüğünde.</details></li>
+</ol>
+
+<div class="summary-box">
+<b>📌 Özet</b>
+<ul>
+  <li>Tespit = kutu + sınıf + skor. Basit sahnelerde kontur, sabit görünüşlü nesnelerde template matching yeterlidir.</li>
+  <li>TM_SQDIFF'te minimum, TM_CCOEFF_NORMED'de maksimum en iyi eşleşmedir.</li>
+  <li>Haar (yüz) ve HOG (yaya) klasik, hızlı yöntemlerdir; <code>detectMultiScale</code> ile çok ölçekli tarama yapar.</li>
+  <li>Modern tespit: <code>cv2.dnn</code> ile YOLO/SSD; çıktılara NMS uygulanır.</li>
+  <li>Başarı IoU ile ölçülür (genelde ≥ 0.5 doğru kabul edilir).</li>
+</ul>
+</div>
+
+<div class="lesson-nav">
+  <a href="/blog/imageprocessing/img_fourier/index.html">← 15. Frekans Analizi (Fourier)</a>
+  <a href="/blog/imageprocessing/">Ders Ana Sayfası</a>
+  <a href="/blog/imageprocessing/img_video/index.html">17. Video İşleme →</a>
+</div>
+
+      </div></article></div></div>
+    <footer class="fixed-bottom">© Copyright 2025 Evrim Ersin Kangal.</footer>
+  </body>
+</html>

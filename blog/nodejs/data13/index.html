@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PostgreSQL + Prisma — Node.js Backend Geliştirme | Evrim Ersin Kangal</title>
+<meta name="description" content="Tip güvenli ORM: şema, migration, ilişkiler, transaction ve raw SQL">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+<link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🐘</text></svg>">
+<link rel="stylesheet" href="/assets/css/main.css">
+<link rel="canonical" href="https://kangal.github.io/blog/nodejs/data13/">
+<style>body{font-family:Arial,sans-serif;margin:40px}.container,.post-content{text-align:justify}pre{background:#f4f7fb;color:#003566;overflow-x:auto;font-size:14px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;max-width:820px;padding:12px;border-radius:4px;display:block;margin:10px 0;border-left:4px solid #1B5E20}table{border-collapse:collapse;margin:14px 0;width:100%;max-width:820px}table th,table td{border:1px solid #d8dde6;padding:8px 12px;text-align:left}table th{background:#E8F5E9;color:#1B5E20}table tr:nth-child(even) td{background:#fafbfd}h2{color:#1B5E20;border-bottom:2px solid #E8F5E9;padding-bottom:6px;margin-top:28px}h3{color:#FB8C00;margin-top:22px}.post-title{color:#1B5E20}code{background:#E8F5E9;color:#1B5E20;padding:1px 5px;border-radius:3px;font-family:"Courier New",monospace}pre code{background:none;color:inherit;padding:0}.tip-box{background:#FFFDE7;border-left:4px solid #FFC107;padding:12px 16px;margin:14px 0;border-radius:4px}
+.goal-box{background:#E8F5E9;border-left:4px solid #43A047;padding:12px 18px;margin:14px 0;border-radius:4px}.goal-box ul{margin:6px 0 0}
+.intuition{background:#E3F2FD;border-left:4px solid #1E88E5;padding:12px 16px;margin:14px 0;border-radius:4px}
+.warn-box{background:#FFEBEE;border-left:4px solid #E53935;padding:12px 16px;margin:14px 0;border-radius:4px}
+.example{border:1px solid #d8dde6;border-radius:8px;padding:14px 18px;margin:18px 0;background:#fff}.example h3{margin-top:0}.example .lbl{font-weight:bold;color:#1B5E20}
+.example .result{background:#F1F8E9;padding:8px 12px;border-radius:4px;margin:8px 0}.example .pitfall{background:#FFF8E1;padding:8px 12px;border-radius:4px;margin:8px 0}
+details{background:#fafbfd;border:1px solid #d8dde6;border-radius:6px;padding:8px 12px;margin:8px 0 14px}details summary{cursor:pointer;color:#1B5E20;font-weight:bold}
+.summary-box{background:linear-gradient(135deg,#E8F5E9 0%,#F1F8E9 100%);border-left:5px solid #43A047;border-radius:10px;padding:16px 20px;margin:28px 0}
+.lesson-nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:28px 0 70px}.lesson-nav a{display:inline-block;padding:8px 14px;border:1px solid #43A047;border-radius:6px;color:#1B5E20;text-decoration:none}.lesson-nav a:hover{background:#E8F5E9}
+svg text{font-family:Arial,sans-serif}
+@media (max-width:600px){body{margin:16px}}</style></head>
+<body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+<div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">13. PostgreSQL + Prisma</h2></header><article class="post-content"><div class="container">
+
+<p style="text-align:center;color:#555;font-style:italic;">Tip güvenli ORM: şema, migration, ilişkiler, transaction ve raw SQL</p>
+
+<div class="goal-box"><b>🎯 Bu derste öğreneceklerin</b>
+<ul>
+<li>İlişkisel veritabanı (PostgreSQL) ve <b>ORM</b> kavramlarını,</li>
+<li>Prisma şema dosyasıyla model ve ilişki (1-N, N-N) tanımlamayı,</li>
+<li><code>prisma migrate dev</code> / <code>deploy</code> ile <b>migration</b> yönetimini,</li>
+<li>CRUD, filtreleme, <code>include</code>/<code>select</code>, sayfalama ve <b>N+1 problemini</b>,</li>
+<li><b>Transaction</b>'ları ve güvenli raw SQL (<code>$queryRaw</code>) kullanımını.</li>
+</ul></div>
+
+<h2>1. Sezgi: Tercüman</h2>
+<div class="intuition">
+<p>Veritabanı SQL konuşur, uygulaman JavaScript. <b>ORM</b> (<i>Object-Relational Mapper</i>) arada tercümanlık yapar: tablolar sınıflara/nesnelere, satırlar JS nesnelerine, sorgular metot çağrılarına karşılık gelir. <code>prisma.user.findMany({ where: { age: { gte: 18 } } })</code> yazarsın, Prisma bunu <code>SELECT … FROM "User" WHERE age &gt;= 18</code>'e çevirir.</p>
+<p><b>Neden Prisma?</b> Şema tek dosyadadır (<code>schema.prisma</code>), bundan <b>tip güvenli</b> bir istemci üretilir: TypeScript'te yanlış alan adı yazarsan kod derlenmez; JS'de bile editör otomatik tamamlama sunar. <b>PostgreSQL</b> ise açık kaynaklı, güçlü, ACID garantili ilişkisel veritabanıdır.</p>
+<p><b>ACID</b>: Atomicity (işlem ya tamamen olur ya hiç), Consistency (kısıtlar korunur), Isolation (eşzamanlı işlemler birbirini bozmaz), Durability (onaylanan veri kaybolmaz).</p>
+</div>
+
+<h2>2. Kurulum</h2>
+<pre># PostgreSQL'i Docker ile başlat
+docker run --name pg -e POSTGRES_PASSWORD=secret -p 5432:5432 -d postgres:16
+
+npm install -D prisma
+npm install @prisma/client
+npx prisma init          # prisma/schema.prisma ve .env oluşturur
+
+# .env  (.gitignore'a ekle; "secret" parolası yalnızca yerel geliştirme içindir)
+DATABASE_URL="postgresql://postgres:secret@localhost:5432/blog?schema=public"</pre>
+<p><b>Sürüm notu:</b> Bu derste klasik <code>prisma-client-js</code> üreticisi kullanılıyor. Prisma'nın yeni sürümlerinde <code>prisma-client</code> üreticisi (zorunlu <code>output</code> yolu) ve sürücü adaptörleri gibi değişiklikler var; sorgu API'si (<code>findMany</code>, <code>include</code>, <code>$transaction</code>…) aynı kalır. Kurulumda kendi sürümünün dokümanına bak.</p>
+
+<h2>3. Şema: Modeller ve İlişkiler</h2>
+<pre>// prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  name      String?                        // ? = NULL olabilir
+  role      Role     @default(USER)
+  posts     Post[]                         // 1-N: bir kullanıcının çok yazısı
+  createdAt DateTime @default(now())
+}
+
+model Post {
+  id         Int        @id @default(autoincrement())
+  title      String
+  content    String?
+  published  Boolean    @default(false)
+  author     User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  authorId   Int                              // foreign key (yabancı anahtar)
+  categories Category[]                       // N-N (Prisma ara tabloyu kendisi yönetir)
+  @@index([authorId])
+}
+
+model Category {
+  id    Int    @id @default(autoincrement())
+  name  String @unique
+  posts Post[]
+}
+
+enum Role { USER ADMIN }</pre>
+<ul>
+<li><b>Foreign key</b> (yabancı anahtar): Bir tablodaki sütunun başka tablonun birincil anahtarına işaret etmesi (<code>Post.authorId → User.id</code>). Veritabanı, var olmayan bir kullanıcıya yazı bağlanmasını engeller.</li>
+<li><code>onDelete: Cascade</code>: Kullanıcı silinince yazıları da silinir.</li>
+<li><code>@@index</code>: Bu sütuna göre aramayı hızlandıran indeks.</li>
+</ul>
+
+<h2>4. Migration</h2>
+<p><b>Migration</b>, veritabanı şemasındaki bir değişikliği (tablo ekle, sütun ekle) SQL dosyası olarak kaydeden, sürüm kontrolüne giren ve her ortamda aynı sırayla uygulanan adımdır. Şema için "git commit" gibidir.</p>
+<table>
+<tr><th>Komut</th><th>Ne yapar?</th><th>Nerede?</th></tr>
+<tr><td><code>npx prisma migrate dev --name init</code></td><td>Şema farkından yeni SQL migration üretir, uygular, istemciyi yeniden üretir</td><td>Geliştirme</td></tr>
+<tr><td><code>npx prisma migrate deploy</code></td><td>Bekleyen migration'ları yalnızca uygular (yeni üretmez)</td><td>Production / CI</td></tr>
+<tr><td><code>npx prisma generate</code></td><td>Prisma Client'ı şemadan yeniden üretir</td><td>Her şema değişikliğinden sonra</td></tr>
+<tr><td><code>npx prisma studio</code></td><td>Tarayıcıda veri görüntüleme arayüzü</td><td>Geliştirme</td></tr>
+<tr><td><code>npx prisma migrate reset</code></td><td>Veritabanını siler, tüm migration'ları baştan uygular</td><td>Yalnızca geliştirme!</td></tr>
+</table>
+
+<h2>5. Prisma Client ile CRUD</h2>
+<pre>// db.js — uygulama boyunca TEK örnek (modül önbelleği sayesinde singleton)
+const { PrismaClient } = require('@prisma/client');
+const prisma = new PrismaClient();
+module.exports = prisma;
+
+// Create
+const user = await prisma.user.create({
+  data: { email: 'ayse@ornek.com', name: 'Ayşe',
+          posts: { create: [{ title: 'İlk yazı' }] } },   // iç içe oluşturma
+});
+
+// Read
+const one  = await prisma.user.findUnique({ where: { email: 'ayse@ornek.com' } });
+const list = await prisma.post.findMany({
+  where: { published: true, title: { contains: 'node', mode: 'insensitive' } },
+  orderBy: { id: 'desc' },
+  skip: 20, take: 10,                       // offset sayfalama
+  include: { author: { select: { id: true, name: true } } },   // ilişkiyi getir
+});
+
+// Update
+await prisma.post.update({ where: { id: 5 }, data: { published: true } });
+await prisma.post.updateMany({ where: { authorId: 3 }, data: { published: false } });
+
+// Delete
+await prisma.post.delete({ where: { id: 5 } });
+
+// Sayma ve gruplama
+const count = await prisma.post.count({ where: { published: true } });</pre>
+<table>
+<tr><th>Filtre</th><th>Anlamı</th></tr>
+<tr><td><code>{ age: { gte: 18, lt: 65 } }</code></td><td>18 ≤ age &lt; 65</td></tr>
+<tr><td><code>{ id: { in: [1, 2, 3] } }</code></td><td>id ∈ {1,2,3}</td></tr>
+<tr><td><code>{ OR: [{ a: 1 }, { b: 2 }] }</code></td><td>a = 1 VEYA b = 2</td></tr>
+<tr><td><code>{ posts: { some: { published: true } } }</code></td><td>En az bir yayınlanmış yazısı olan kullanıcılar</td></tr>
+</table>
+<p><code>include</code> ilişkili kayıtları ekler; <code>select</code> yalnızca istenen alanları döndürür (ikisi aynı seviyede birlikte kullanılamaz).</p>
+
+<h2>6. Transaction'lar</h2>
+<p><b>Transaction</b>, birden fazla sorgunun tek bir bölünmez birim olarak çalışmasıdır: hepsi başarılı olursa kaydedilir (commit), biri başarısız olursa hepsi geri alınır (rollback).</p>
+<pre>// 1) Dizi (sequential) transaction: bağımsız sorgular
+const [post, total] = await prisma.$transaction([
+  prisma.post.create({ data: { title: 'X', authorId: 1 } }),
+  prisma.post.count(),
+]);
+
+// 2) Interactive transaction: ara sonuçlara göre karar ver
+await prisma.$transaction(async (tx) =&gt; {
+  const from = await tx.account.update({
+    where: { id: fromId }, data: { balance: { decrement: amount } },
+  });
+  if (from.balance &lt; 0) throw new Error('Yetersiz bakiye');   // → ROLLBACK
+  await tx.account.update({
+    where: { id: toId }, data: { balance: { increment: amount } },
+  });
+});</pre>
+
+<h2>7. Raw SQL Kaçışı</h2>
+<p>ORM her sorguyu ifade edemez (karmaşık raporlar, pencere fonksiyonları). Prisma iki yol sunar:</p>
+<pre>// ✅ Güvenli: tagged template — değişkenler PARAMETRE olarak gönderilir ($1, $2)
+const rows = await prisma.$queryRaw`
+  SELECT "authorId", COUNT(*)::int AS total
+  FROM "Post" WHERE "createdAt" &gt; ${since}
+  GROUP BY "authorId" ORDER BY total DESC LIMIT ${limit}`;
+
+// ❌ Tehlikeli: string birleştirme ile $queryRawUnsafe
+await prisma.$queryRawUnsafe(`SELECT * FROM "User" WHERE email = '${email}'`);  // SQL injection!</pre>
+
+<h2>✍️ Çözümlü Örnekler</h2>
+<p><i>Not: Bu sayfadaki Prisma kodları veritabanı gerektirdiği için burada çalıştırılmadı; API çağrıları Prisma dokümantasyonuna göre dikkatle kontrol edildi. Sayısal hesaplar elle doğrulandı.</i></p>
+
+<div class="example">
+<h3>Örnek 1 (kolay) — Şema okuma</h3>
+<p><span class="lbl">Soru:</span> Yukarıdaki şemaya göre: (a) Bir yazının yazarı olmadan yazı oluşturulabilir mi? (b) Aynı e-postayla iki kullanıcı olabilir mi? (c) Kullanıcı 3 silinince yazılarına ne olur? (d) <code>name</code> verilmeden kullanıcı oluşturulabilir mi?</p>
+<p><span class="lbl">Çözüm:</span></p>
+<ol>
+<li>(a) Hayır: <code>authorId Int</code> zorunlu (<code>?</code> yok) ve foreign key bir <code>User</code>'a işaret etmeli.</li>
+<li>(b) Hayır: <code>@unique</code> → veritabanında UNIQUE kısıtı; ikinci kayıt <code>P2002</code> hatası verir.</li>
+<li>(c) <code>onDelete: Cascade</code> → yazıları da silinir.</li>
+<li>(d) Evet: <code>String?</code> isteğe bağlı, değeri <code>null</code> olur.</li>
+</ol>
+<div class="pitfall"><b>Sık hata:</b> Şemayı değiştirip <code>migrate dev</code> çalıştırmamak: kod yeni alanı bekler, veritabanında sütun yoktur → çalışma anında "column does not exist" hatası.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 2 (orta) — Sorgu yazma ve SQL karşılığı</h3>
+<p><span class="lbl">Soru:</span> "Yayınlanmış, başlığında 'node' geçen yazıların 3. sayfasını (sayfa başı 10), en yeniden eskiye, yazar adıyla birlikte" getirin.</p>
+<p><span class="lbl">Çözüm:</span> skip = (3 − 1) × 10 = <b>20</b>, take = 10.</p>
+<pre>const page = 3, limit = 10;
+const posts = await prisma.post.findMany({
+  where: { published: true, title: { contains: 'node', mode: 'insensitive' } },
+  orderBy: { id: 'desc' },
+  skip: (page - 1) * limit,
+  take: limit,
+  include: { author: { select: { name: true } } },
+});</pre>
+<p>Kabaca üretilen SQL (Prisma ilişkiyi ayrı bir sorgu veya JOIN ile getirir):</p>
+<pre>SELECT * FROM "Post"
+WHERE published = true AND title ILIKE '%node%'
+ORDER BY id DESC LIMIT 10 OFFSET 20;
+SELECT id, name FROM "User" WHERE id IN (...);   -- bulunan yazıların yazarları</pre>
+<div class="result"><b>Sonuç:</b> 21.–30. kayıtlar, her biri <code>author: { name }</code> alanıyla.</div>
+<div class="pitfall"><b>İpucu:</b> <code>mode: 'insensitive'</code> PostgreSQL'de büyük/küçük harf duyarsız arama (<code>ILIKE</code>) sağlar. <code>%node%</code> araması B-tree indeksi kullanamaz; büyük tablolarda full-text search düşünülmeli.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 3 (orta) — N+1 problemi</h3>
+<p><span class="lbl">Soru:</span> 50 kullanıcıyı ve her birinin yazılarını listelemek için aşağıdaki kod kaç sorgu atar? Her sorgu ağ gidiş-dönüşüyle 2 ms sürüyorsa toplam süre?</p>
+<pre>const users = await prisma.user.findMany({ take: 50 });       // 1 sorgu
+for (const u of users) {
+  u.posts = await prisma.post.findMany({ where: { authorId: u.id } });  // her kullanıcı için 1 sorgu
+}</pre>
+<p><span class="lbl">Çözüm:</span></p>
+<ol>
+<li>Sorgu sayısı = 1 (kullanıcılar) + N (her kullanıcı için) = 1 + 50 = <b>51</b>. Adı buradan gelir: "N+1".</li>
+<li>Süre ≈ 51 × 2 ms = <b>102 ms</b> (sıralı <code>await</code>).</li>
+<li>Çözüm: <code>include</code> ile Prisma yazıları tek bir <code>WHERE "authorId" IN (…)</code> sorgusuyla (sürüme/stratejiye göre JOIN ile de olabilir) getirir → <b>2 sorgu</b> ≈ 4 ms.</li>
+</ol>
+<pre>const users = await prisma.user.findMany({ take: 50, include: { posts: true } });</pre>
+<div class="result"><b>Sonuç:</b> 51 sorgu / ~102 ms → 2 sorgu / ~4 ms (≈ 25 kat hızlanma).</div>
+<div class="pitfall"><b>Sık hata:</b> N+1, küçük test verisinde fark edilmez; 10 000 kullanıcıda sayfa saniyeler sürer. Prisma'da <code>log: ['query']</code> seçeneğiyle atılan sorguları görebilirsin: <code>new PrismaClient({ log: ['query'] })</code>.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 4 (zor) — Para transferi transaction'ı</h3>
+<p><span class="lbl">Soru:</span> A hesabında 100 TL, B'de 50 TL var. A'dan B'ye 150 TL transfer denenirse (Bölüm 6'daki interactive transaction ile) son bakiyeler ne olur? Transaction kullanılmasaydı?</p>
+<p><span class="lbl">Çözüm:</span></p>
+<ol>
+<li>Transaction içinde: A = 100 − 150 = −50 olarak güncellenir (henüz commit edilmedi).</li>
+<li><code>from.balance &lt; 0</code> → <code>throw</code> → Prisma ROLLBACK yapar; A'daki değişiklik geri alınır. B hiç güncellenmez.</li>
+<li>Transaction olmasaydı ve kontrol ilk güncellemeden sonra yapılsaydı: A = −50 kalırdı; ya da ikinci güncelleme ağ hatasıyla düşerse para "kaybolurdu" (A azaldı, B artmadı).</li>
+</ol>
+<div class="result"><b>Sonuç:</b> Transaction ile A = 100, B = 50 (değişiklik yok) ve istemciye "Yetersiz bakiye" hatası (→ 400/409). Başarılı bir 30 TL transferde: A = 70, B = 80; toplam (150) korunur.</div>
+<div class="pitfall"><b>İpucu:</b> Veritabanı seviyesinde ek güvence için <code>CHECK (balance &gt;= 0)</code> kısıtı eklenebilir. Interactive transaction'ı kısa tut: içinde HTTP isteği gibi yavaş işler yapma (varsayılan zaman aşımı 5 sn).</div>
+</div>
+
+<div class="example">
+<h3>Örnek 5 (orta) — Unique ihlalini 409'a çevirmek</h3>
+<p><span class="lbl">Soru:</span> Kayıt endpoint'inde aynı e-posta ikinci kez gelince 500 yerine 409 dönün.</p>
+<pre>const { Prisma } = require('@prisma/client');
+
+app.post('/users', async (req, res, next) =&gt; {
+  try {
+    const user = await prisma.user.create({ data: { email: req.body.email, name: req.body.name } });
+    res.status(201).json(user);
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError &amp;&amp; err.code === 'P2002') {
+      return res.status(409).json({ error: { code: 'CONFLICT', message: 'Bu e-posta zaten kayıtlı',
+                                               fields: err.meta?.target } });
+    }
+    next(err);
+  }
+});</pre>
+<p><span class="lbl">Çözüm:</span> Prisma bilinen veritabanı hatalarını <code>PrismaClientKnownRequestError</code> olarak, bir <code>code</code> ile fırlatır: <code>P2002</code> = unique kısıt ihlali, <code>P2025</code> = güncellenecek/silinecek kayıt bulunamadı (→ 404), <code>P2003</code> = foreign key ihlali.</p>
+<div class="result"><b>Sonuç:</b> İkinci istek → <code>409 {"error":{"code":"CONFLICT","message":"Bu e-posta zaten kayıtlı",…}}</code></div>
+<div class="pitfall"><b>Sık hata:</b> Önce <code>findUnique</code> ile kontrol edip sonra <code>create</code> etmek yeterli sanılır; iki eşzamanlı istek ikisi de "yok" görüp yarışabilir (race condition). Asıl garanti veritabanının UNIQUE kısıtıdır; hatayı yakalamak doğru yöntemdir.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 6 (orta) — <code>$queryRaw</code> neden güvenli?</h3>
+<p><span class="lbl">Soru:</span> <code>email = "x' OR '1'='1"</code> girdisi iki raw sorgu biçiminde neye dönüşür?</p>
+<p><span class="lbl">Çözüm:</span></p>
+<ol>
+<li><code>$queryRawUnsafe</code> + string birleştirme: <code>SELECT * FROM "User" WHERE email = 'x' OR '1'='1'</code> → koşul her satır için doğru → <b>tüm kullanıcılar</b> döner (SQL injection).</li>
+<li><code>$queryRaw`… WHERE email = ${email}`</code>: Prisma sorguyu <code>WHERE email = $1</code> olarak, değeri ayrı parametre olarak gönderir. Veritabanı girdiyi her zaman <b>veri</b> olarak ele alır; kod olarak yorumlamaz → eşleşen kullanıcı yok, <b>boş dizi</b>.</li>
+</ol>
+<div class="result"><b>Sonuç:</b> Unsafe: tüm tablo sızar; tagged template: <code>[]</code>.</div>
+<div class="pitfall"><b>Dikkat:</b> Tablo/sütun adları parametre olamaz. Dinamik sıralama sütunu gerekiyorsa beyaz listeden seç (Ders 9) ve <code>Prisma.raw()</code>'u yalnızca o doğrulanmış değerle kullan.</div>
+</div>
+
+<h2>📝 Alıştırmalar</h2>
+<ol>
+<li><p><code>Comment</code> modeli ekleyin: her yorum bir yazıya ve bir kullanıcıya aittir, metin zorunlu, oluşturulma tarihi otomatik.</p>
+<details><summary>Cevabı göster</summary><pre>model Comment {
+  id        Int      @id @default(autoincrement())
+  text      String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  postId    Int
+  author    User     @relation(fields: [authorId], references: [id])
+  authorId  Int
+  createdAt DateTime @default(now())
+}
+// Post modeline: comments Comment[]   User modeline: comments Comment[]</pre><p>Ardından <code>npx prisma migrate dev --name add_comments</code>.</p></details></li>
+<li><p>En az bir yayınlanmış yazısı olan kullanıcıların yalnızca <code>id</code> ve <code>email</code>'ini getiren sorguyu yazın.</p>
+<details><summary>Cevabı göster</summary><pre>await prisma.user.findMany({
+  where: { posts: { some: { published: true } } },
+  select: { id: true, email: true },
+});</pre></details></li>
+<li><p>Geliştirmede <code>migrate dev</code>, production'da neden <code>migrate deploy</code> kullanılır?</p>
+<details><summary>Cevabı göster</summary><p><code>migrate dev</code> şema farkından yeni migration üretebilir, gerekirse veritabanını sıfırlamayı önerebilir ve etkileşimlidir; production'da veri kaybı riski taşır. <code>migrate deploy</code> yalnızca sürüm kontrolündeki, önceden test edilmiş migration'ları sırayla uygular.</p></details></li>
+<li><p>200 sipariş, her birinin müşterisi ayrı sorguyla çekiliyor (sorgu başı 3 ms). Toplam sorgu sayısı ve süre? <code>include</code> ile?</p>
+<details><summary>Cevabı göster</summary><p>1 + 200 = 201 sorgu ≈ 603 ms. <code>include: { customer: true }</code> ile 2 sorgu ≈ 6 ms.</p></details></li>
+</ol>
+
+<div class="summary-box"><b>📌 Özet</b>
+<ul>
+<li>Prisma: <code>schema.prisma</code> → migration (SQL) + tip güvenli Prisma Client.</li>
+<li>İlişkiler: <code>@relation(fields, references)</code> ile foreign key; <code>Post[]</code> ile ters taraf.</li>
+<li>Geliştirme <code>migrate dev</code>, production <code>migrate deploy</code>.</li>
+<li><code>findMany({ where, orderBy, skip, take, include/select })</code>; N+1'den <code>include</code> ile kaçın.</li>
+<li>Birlikte olması gereken yazmalar <code>$transaction</code> içinde; hata → rollback.</li>
+<li>Raw SQL'de yalnızca <code>$queryRaw`…${değer}`</code>; <code>P2002</code> → 409, <code>P2025</code> → 404.</li>
+</ul></div>
+
+<div class="lesson-nav"><a href="/blog/nodejs/data12/index.html">← 12. MongoDB + Mongoose</a><a href="/blog/nodejs/index.html">📚 Ders ana sayfası</a><a href="/blog/nodejs/data14/index.html">14. Redis — Caching ve Rate Limit →</a></div>
+
+</div></article></div></div>
+<footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+</body></html>

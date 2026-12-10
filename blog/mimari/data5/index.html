@@ -1,0 +1,537 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+  <!-- Head -->
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>Bilgisayar Mimarisi - 5. ISA — Komut Seti Mimarisi</title>
+
+    <meta name="keywords" content="bilgisayar mimarisi, computer architecture, MIPS, RISC-V, cache, pipeline, assembly" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/css/mdb.min.css" integrity="sha256-jpjYvU3G3N6nrrBwXJoVEYI/0zw8htfFnhT9ljN3JJw=" crossorigin="anonymous" />
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css" integrity="sha256-mUZM63G8m73Mcidfrv5E+Y61y7a12O5mW4ezU3bxqW4=" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/academicons@1.9.1/css/academicons.min.css" integrity="sha256-i1+4qU2G2860dGGIOJscdC30s9beBXjFfzjWLjBRsBg=" crossorigin="anonymous">
+    <link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Roboto+Slab:100,300,400,500,700|Material+Icons">
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jwarby/jekyll-pygments-themes@master/github.css" media="none" id="highlight_theme_light" />
+
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📜</text></svg>">
+
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="canonical" href="https://kangal.github.io/blog/mimari/data5/">
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jwarby/jekyll-pygments-themes@master/native.css" media="none" id="highlight_theme_dark" />
+
+    <script src="/assets/js/theme.js"></script>
+    <script src="/assets/js/dark_mode.js"></script>
+    <style>
+      .post-content { line-height: 1.65; }
+      .post-content h3 { margin-top: 2.2rem; margin-bottom: 0.6rem; color: #0D47A1; border-bottom: 2px solid #E3F2FD; padding-bottom: 6px; }
+      .post-content h4 { margin-top: 1.4rem; margin-bottom: 0.4rem; color: #1565C0; }
+      .post-content p { margin: 0.6rem 0; }
+      .post-content ul, .post-content ol { margin: 0.5rem 0 1rem; padding-left: 1.4rem; }
+      .post-content li { margin: 0.25rem 0; }
+
+      table { width:100%; border-collapse:collapse; margin:14px 0 20px; font-size:0.95rem; }
+      th, td { border:1px solid #E0E6EE; padding:10px 12px; text-align:left; vertical-align:top; }
+      th { background-color:#E3F2FD; color:#0D47A1; font-weight:700; }
+      tr:nth-child(even) td { background-color:#FAFBFD; }
+
+      code { background-color:#ECEFF1; color:#37474F; padding:2px 6px; border-radius:4px; font-family:"Courier New", monospace; font-size:0.92em; }
+
+      pre { background-color:#F5F7FA; color:#1A237E; overflow-x:auto; font-size:13.5px; line-height:1.55; font-family:"Courier New", monospace; text-align:left; white-space:pre; padding:14px 16px; border-radius:8px; border-left:4px solid #0D47A1; display:block; margin:12px 0; max-width:100%; }
+      pre code { background:transparent; color:inherit; padding:0; }
+
+      .viz-card { background:#fff; border:1px solid #E0E6EE; border-radius:12px; padding:18px; margin:22px auto; max-width:860px; box-shadow:0 4px 14px rgba(13,71,161,0.08); }
+      .viz-title { font-size:0.98rem; font-weight:700; color:#0D47A1; margin:0 0 6px; text-align:center; }
+      .viz-caption { font-size:0.85rem; color:#546E7A; text-align:center; margin-top:10px; font-style:italic; line-height:1.5; }
+      .viz-svg { display:block; width:100%; height:auto; max-width:100%; }
+
+      .ozet-kutu { background:linear-gradient(135deg,#E3F2FD,#ECEFF1); border-left:5px solid #0D47A1; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .ozet-kutu b { color:#0D47A1; }
+
+      details.uzun-kod { background:#FAFBFD; border:1px dashed #90A4AE; border-radius:6px; padding:8px 12px; margin:8px 0; }
+      details.uzun-kod > summary { cursor:pointer; color:#546E7A; font-style:italic; font-size:0.9rem; }
+
+      .compare-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px; margin:14px 0; }
+      .compare-cell { padding:14px 16px; border-radius:10px; font-size:0.92rem; }
+      .compare-cell b { font-size:1.02rem; display:block; margin-bottom:4px; }
+      .compare-cell small { display:block; margin-top:4px; color:#37474F; }
+
+      .quiz-box { background: linear-gradient(135deg,#FFFDE7,#F3E5F5); border:2px solid #6A1B9A; border-radius:12px; padding:18px 20px; margin:20px auto; max-width:880px; }
+      .quiz-box h3.quiz-title { color:#4A148C; margin:0 0 8px; font-size:1.05rem; border:none; padding:0; }
+      .quiz-box .quiz-intro { color:#546E7A; font-size:0.9rem; font-style:italic; margin-bottom:14px; }
+      .quiz-q { background:#fff; border:1px solid #CE93D8; border-radius:8px; padding:12px 14px; margin:10px 0; }
+      .quiz-q .q-text { font-weight:600; color:#4A148C; margin-bottom:8px; font-size:0.96rem; }
+      .quiz-q .q-opts { display:flex; flex-direction:column; gap:6px; }
+      .quiz-q .q-opt { text-align:left; background:#F3E5F5; border:1px solid #CE93D8; border-radius:6px; padding:8px 12px; cursor:pointer; font-size:0.92rem; color:#37474F; transition:all 0.15s; }
+      .quiz-q .q-opt:hover:not(:disabled) { background:#E1BEE7; border-color:#6A1B9A; }
+      .quiz-q .q-opt.correct { background:#C8E6C9; border-color:#2E7D32; color:#1B5E20; font-weight:600; }
+      .quiz-q .q-opt.wrong { background:#FFCDD2; border-color:#C62828; color:#B71C1C; }
+      .quiz-q .q-opt:disabled { cursor:default; }
+      .quiz-q .q-feedback { margin-top:8px; font-size:0.88rem; padding:8px 10px; border-radius:6px; display:none; }
+      .quiz-q .q-feedback.show { display:block; }
+      .quiz-q .q-feedback.ok { background:#E8F5E9; color:#1B5E20; border-left:3px solid #2E7D32; }
+      .quiz-q .q-feedback.no { background:#FFEBEE; color:#B71C1C; border-left:3px solid #C62828; }
+      .quiz-result { margin-top:14px; padding:12px 16px; background:#fff; border:2px dashed #6A1B9A; border-radius:8px; text-align:center; display:none; }
+      .quiz-result.show { display:block; }
+      .quiz-result .r-score { font-size:1.4rem; font-weight:800; color:#4A148C; }
+      .quiz-result .r-badge { display:inline-block; padding:4px 12px; border-radius:20px; font-size:0.85rem; font-weight:700; margin:6px 4px; }
+      .quiz-result .r-reset { margin-top:10px; background:#6A1B9A; color:#fff; border:none; padding:8px 16px; border-radius:6px; cursor:pointer; font-size:0.9rem; }
+      .quiz-result .r-reset:hover { background:#4A148C; }
+
+      .under-hood { background:linear-gradient(135deg,#263238,#37474F); color:#ECEFF1; border-radius:12px; padding:18px 22px; margin:22px auto; max-width:880px; border-left:6px solid #FFC107; }
+      .under-hood h4 { color:#FFC107; margin:0 0 10px; font-size:1.05rem; border:none; padding:0; }
+      .under-hood p, .under-hood li { color:#ECEFF1; font-size:0.93rem; line-height:1.65; }
+      .under-hood code { background:rgba(255,255,255,0.1); color:#FFE082; padding:1px 6px; border-radius:3px; }
+      .under-hood .uh-tag { display:inline-block; background:#FFC107; color:#263238; padding:2px 8px; border-radius:10px; font-size:0.75rem; font-weight:800; letter-spacing:0.5px; margin-bottom:6px; }
+
+      .anti-pattern { background:#FFEBEE; border-left:5px solid #C62828; padding:14px 18px; margin:16px 0; border-radius:6px; }
+      .anti-pattern h4 { color:#B71C1C; margin:0 0 8px; font-size:0.98rem; border:none; padding:0; }
+      .anti-pattern p { font-size:0.92rem; color:#37474F; margin:4px 0; }
+      .anti-pattern .bad { background:#fff; padding:8px 10px; border-left:3px solid #C62828; border-radius:4px; font-family:"Courier New",monospace; font-size:0.85rem; color:#B71C1C; margin:6px 0; white-space:pre; overflow-x:auto; }
+      .anti-pattern .good { background:#fff; padding:8px 10px; border-left:3px solid #2E7D32; border-radius:4px; font-family:"Courier New",monospace; font-size:0.85rem; color:#1B5E20; margin:6px 0; white-space:pre; overflow-x:auto; }
+      .sezgi-kutu { background:#F1F8E9; border-left:5px solid #558B2F; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .sezgi-kutu b:first-child { color:#33691E; }
+      .cozum-ornek { background:#fff; border:1px solid #C5CAE9; border-left:5px solid #2E7D32; border-radius:8px; padding:12px 16px; margin:16px 0; }
+      .cozum-ornek .co-baslik { font-weight:700; color:#1B5E20; margin-bottom:6px; font-size:1.0rem; }
+      .cozum-ornek .co-sonuc { background:#E8F5E9; padding:6px 10px; border-radius:4px; }
+      .cozum-ornek .co-ipucu { background:#FFF8E1; padding:6px 10px; border-radius:4px; font-size:0.92rem; }
+      .ders-nav { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin:28px 0 10px; padding-top:12px; border-top:2px solid #E3F2FD; font-size:0.95rem; }
+    </style>
+  </head>
+
+  <body class="fixed-top-nav ">
+    <header>
+      <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top">
+        <div class="container">
+          <a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a>
+          <button class="navbar-toggler collapsed ml-auto" type="button" data-toggle="collapse" data-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="sr-only">Toggle navigation</span>
+            <span class="icon-bar top-bar"></span>
+            <span class="icon-bar middle-bar"></span>
+            <span class="icon-bar bottom-bar"></span>
+          </button>
+          <div class="collapse navbar-collapse text-right" id="navbarNav">
+            <ul class="navbar-nav ml-auto flex-nowrap">
+              <li class="nav-item "><a class="nav-link" href="/">about</a></li>
+              <li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li>
+              <li class="nav-item "><a class="nav-link" href="/projects/">projects</a></li>
+              <div class="toggle-container">
+                <a id="light-toggle"><i class="fas fa-moon"></i><i class="fas fa-sun"></i></a>
+              </div>
+            </ul>
+          </div>
+        </div>
+      </nav>
+    </header>
+    <div class="container mt-5">
+      <div class="post">
+      <header class="post-header">
+        <h2 class="post-title">5. ISA — Komut Seti Mimarisi</h2>
+      </header>
+        <article class="post-content" style="text-align:justify">
+          <div class="container">
+<div class="viz-card">
+  <div class="viz-title">📜 Şekil 1 — ISA Aileleri</div>
+  <svg class="viz-svg" viewBox="0 0 640 230" xmlns="http://www.w3.org/2000/svg">
+    <g transform="translate(15,30)">
+      <rect width="195" height="180" rx="10" fill="#FFEBEE" stroke="#C62828"/>
+      <rect width="195" height="28" fill="#C62828"/>
+      <text x="97" y="19" font-size="12" font-weight="800" fill="#fff" text-anchor="middle">x86 / x86-64 (Intel/AMD)</text>
+      <g font-size="10" fill="#B71C1C">
+        <text x="10" y="50">• CISC — 1000+ komut</text>
+        <text x="10" y="68">• Değişken uzunluk (1-15 byte)</text>
+        <text x="10" y="86">• 16 general register</text>
+        <text x="10" y="104">• Her yerde: PC, sunucu</text>
+        <text x="10" y="135" font-weight="700">MOV RAX, [RBX+8]</text>
+        <text x="10" y="151">ADD RAX, 42</text>
+        <text x="10" y="167">JNZ label</text>
+      </g>
+    </g>
+    <g transform="translate(220,30)">
+      <rect width="195" height="180" rx="10" fill="#E3F2FD" stroke="#1976D2"/>
+      <rect width="195" height="28" fill="#1976D2"/>
+      <text x="97" y="19" font-size="12" font-weight="800" fill="#fff" text-anchor="middle">ARM (Apple, mobile)</text>
+      <g font-size="10" fill="#0D47A1">
+        <text x="10" y="50">• RISC — ~50 ana komut</text>
+        <text x="10" y="68">• Sabit 32-bit (ARM64)</text>
+        <text x="10" y="86">• 31 general register</text>
+        <text x="10" y="104">• Az güç: telefon, M1/M2/M3</text>
+        <text x="10" y="135" font-weight="700">LDR x0, [x1, #8]</text>
+        <text x="10" y="151">ADD x0, x0, #42</text>
+        <text x="10" y="167">CBNZ x0, label</text>
+      </g>
+    </g>
+    <g transform="translate(425,30)">
+      <rect width="200" height="180" rx="10" fill="#E8F5E9" stroke="#2E7D32"/>
+      <rect width="200" height="28" fill="#2E7D32"/>
+      <text x="100" y="19" font-size="12" font-weight="800" fill="#fff" text-anchor="middle">RISC-V (açık kaynak)</text>
+      <g font-size="10" fill="#1B5E20">
+        <text x="10" y="50">• RISC — 47 temel komut</text>
+        <text x="10" y="68">• Modüler + genişletilebilir</text>
+        <text x="10" y="86">• 32 register (x0-x31)</text>
+        <text x="10" y="104">• Lisanssız: akademi + IoT</text>
+        <text x="10" y="135" font-weight="700">LW x5, 8(x6)</text>
+        <text x="10" y="151">ADDI x5, x5, 42</text>
+        <text x="10" y="167">BNE x5, x0, label</text>
+      </g>
+    </g>
+  </svg>
+  <div class="viz-caption">3 büyük ISA ailesi. x86 masaüstü/sunucu, ARM mobil/Apple, RISC-V eğitim/embedded. Farklı "doğal dil" ama aynı işi yaparlar.</div>
+</div>
+
+<p>ISA (Instruction Set Architecture) = <b>yazılımın donanımla konuştuğu dil</b>. Derleyici kodunu ISA'ya çevirir, CPU ISA'yı çalıştırır. ISA değişirse tüm ekosistem değişir.</p>
+
+<div class="sezgi-kutu"><b>🧭 Sezgi — Neden önemli?</b> ISA, donanım ile yazılım arasındaki <b>sözleşmedir</b>: derleyici "bu komutlar ve bu kurallar var" diye kod üretir, işlemci de o kurallara uyacağını garanti eder. Terimler: <b>register</b> = CPU içindeki çok hızlı, küçük depolama hücresi; <b>opcode</b> = komutun türünü belirten bit alanı; <b>immediate</b> = komutun içine gömülü sabit sayı; <b>addressing mode</b> = bir operandın (değerin) nereden alınacağını tarif eden kural; <b>endianness</b> = çok byte'lı bir sayının byte'larının bellekte hangi sırayla dizildiği.</div>
+
+<h3>1. ISA'nın Tanımladığı Şey</h3>
+
+<ul>
+  <li><b>Register set</b> — kaç register, ne genişlikte (x86: 16×64-bit, RISC-V: 32×64-bit)</li>
+  <li><b>Komutlar</b> — ADD, SUB, LOAD, STORE, JUMP...</li>
+  <li><b>Adresleme modları</b> — <code>MOV [RBX+RCX*4+8]</code> gibi</li>
+  <li><b>Veri tipleri</b> — int 8/16/32/64, float 32/64</li>
+  <li><b>Bellek modeli</b> — endianness, bellek tutarlılık (memory consistency) kuralları</li>
+  <li><b>Ayrıcalık seviyeleri</b> — user / kernel / hypervisor</li>
+</ul>
+
+<p>Bu listedeki maddelerin ortak noktası, hepsinin <b>programcının (veya derleyicinin) görebildiği</b> şeyler olmasıdır. Bir kodun doğru çalışması için hangi register'ın var olduğunu, bir komutun hangi bitlerle kodlandığını ya da bir sayının bellekte hangi byte sırasıyla durduğunu bilmek gerekir; bunlar ISA'nın parçasıdır. Buna karşılık pipeline'ın kaç aşamalı olduğu, cache'in boyutu veya dallanma tahmincisinin nasıl çalıştığı <b>mikromimari</b> (microarchitecture) kararlarıdır: programın sonucunu değiştirmez, yalnızca hızını değiştirir.</p>
+
+<p>Bir benzetme: ISA, bir arabanın <b>sürücüye sunduğu arayüz</b> gibidir — direksiyon, gaz, fren pedalı her arabada aynı yerde ve aynı anlamdadır. Motorun benzinli mi elektrikli mi olduğu (mikromimari) sürücünün nasıl sürdüğünü değiştirmez, sadece performansı ve tüketimi değiştirir. Bu ayrım sayesinde 20 yıl önce derlenmiş bir program yeni bir işlemcide de çalışabilir.</p>
+
+<p><b>Ayrıcalık seviyeleri</b> (privilege levels) neden ISA'da? Çünkü işletim sistemi, sıradan programların bazı komutları (ör. sayfa tablosu adresini değiştirmek, kesmeleri kapatmak) çalıştırmasını engellemek zorundadır. Bu engeli yazılım tek başına koyamaz; CPU'nun "şu an user moddayım, bu komutu çalıştırmayacağım, istisna üreteceğim" diyebilmesi gerekir. RISC-V'da bu seviyeler M (machine), S (supervisor) ve U (user) olarak adlandırılır; kullanıcı programı çekirdekten bir hizmet isteyeceğinde <code>ECALL</code> ile kontrollü biçimde üst seviyeye geçer.</p>
+
+<p class="co-ipucu">⚠️ <b>Dikkat:</b> "Aynı ISA = aynı performans" değildir. Aynı x86-64 programı iki farklı işlemcide aynı sonucu verir, ama birinde iki kat hızlı çalışabilir; fark mikromimaridedir.</p>
+
+<p>Şimdi ISA'nın neleri tanımladığını gördüğümüze göre, bu tanımın en somut hâline — bir komutun 32 bit içinde nasıl kodlandığına — bakalım.</p>
+
+<h3>2. RISC-V Komut Formatı</h3>
+
+<pre>
+R-type (register-register):
+  ┌──────┬──────┬──────┬────────┬──────┬────────┐
+  │funct7│ rs2  │ rs1  │funct3  │ rd   │opcode  │
+  │  7   │  5   │  5   │  3     │  5   │   7    │ = 32 bit
+  └──────┴──────┴──────┴────────┴──────┴────────┘
+
+Örnek: ADD x5, x6, x7   → rd=5, rs1=6, rs2=7, funct3=000, opcode=0110011
+       0000000 00111 00110 000 00101 0110011
+</pre>
+
+<p>Alanların anlamı tek tek şöyledir: <b>opcode</b> (7 bit) komutun genel sınıfını ve formatını söyler (ör. <code>0110011</code> = register-register aritmetik). <b>rd</b> (destination register, 5 bit) sonucun yazılacağı register'ın numarasıdır; 5 bit, 2<sup>5</sup> = 32 register'dan birini seçmeye yeter. <b>rs1</b> ve <b>rs2</b> (source register) iki kaynak operandın register numaralarıdır. <b>funct3</b> ve <b>funct7</b> ise aynı opcode altındaki komutları birbirinden ayırır: ADD ve SUB aynı opcode'u ve funct3 = 000'ı paylaşır, yalnızca funct7 farklıdır (0000000 / 0100000). Yukarıdaki bitleri onaltılıya çevirirsek ADD x5, x6, x7 = <code>0x007302B3</code> elde edilir.</p>
+
+<p>RISC-V'da 6 temel format vardır. Tasarımın en zekice yanı, <b>rs1, rs2 ve rd alanlarının her formatta aynı bit konumunda</b> durmasıdır. Böylece donanım, komutun hangi formatta olduğunu çözmeyi beklemeden register dosyasını okumaya başlayabilir; bu da decode aşamasını kısaltır.</p>
+
+<table>
+  <tr><th>Format</th><th>Alanlar (soldan sağa, bit sayısı)</th><th>Örnek komutlar</th></tr>
+  <tr><td><b>R</b></td><td>funct7(7) · rs2(5) · rs1(5) · funct3(3) · rd(5) · opcode(7)</td><td>ADD, SUB, AND, SLL</td></tr>
+  <tr><td><b>I</b></td><td>imm[11:0](12) · rs1 · funct3 · rd · opcode</td><td>ADDI, LW, JALR</td></tr>
+  <tr><td><b>S</b></td><td>imm[11:5](7) · rs2 · rs1 · funct3 · imm[4:0](5) · opcode</td><td>SW, SB</td></tr>
+  <tr><td><b>B</b></td><td>S'ye benzer; immediate bitleri karışık sırada, bit 0 hep 0</td><td>BEQ, BNE, BLT</td></tr>
+  <tr><td><b>U</b></td><td>imm[31:12](20) · rd · opcode</td><td>LUI, AUIPC</td></tr>
+  <tr><td><b>J</b></td><td>imm(20, karışık sırada) · rd · opcode</td><td>JAL</td></tr>
+</table>
+
+<p class="co-ipucu">⚠️ <b>Dikkat:</b> S-type'ta rd alanı yoktur, çünkü store komutu bir register'a sonuç yazmaz; o 5 bitlik yer immediate'ın alt kısmına verilmiştir. "Her komutta rd vardır" varsayımı yanlıştır.</p>
+
+<h3>3. Addressing Modes</h3>
+
+<div class="compare-grid">
+  <div class="compare-cell" style="background:#E3F2FD;border:1px solid #1976D2;">
+    <b>Immediate</b>
+    <small><code>ADDI x5, x5, 42</code></small>
+    <small>Sabit değer komutta</small>
+  </div>
+  <div class="compare-cell" style="background:#E8F5E9;border:1px solid #2E7D32;">
+    <b>Register</b>
+    <small><code>ADD x5, x6, x7</code></small>
+    <small>Registerlar arası</small>
+  </div>
+  <div class="compare-cell" style="background:#FFF3E0;border:1px solid #E65100;">
+    <b>Base + Offset</b>
+    <small><code>LW x5, 8(x6)</code></small>
+    <small>Array/struct erişim</small>
+  </div>
+  <div class="compare-cell" style="background:#F3E5F5;border:1px solid #6A1B9A;">
+    <b>PC-relative</b>
+    <small><code>BEQ x5, x6, label</code></small>
+    <small>Branch hedef PC'ye göre</small>
+  </div>
+</div>
+
+<p>Adresleme modu, bir komutun operandını <b>nereden bulacağını</b> anlatan kuraldır. Bellek kullanan modlarda CPU önce bir <b>etkin adres</b> (effective address) hesaplar, sonra o adrese gider. Base + offset modunda formül basittir: <code>etkin adres = rs1 + işaret genişletilmiş offset</code>. Burada <i>base</i> (taban) bir register'daki başlangıç adresi, <i>offset</i> ise komutun içine gömülü sabit uzaklıktır.</p>
+
+<p><b>Mini-örnek:</b> <code>int A[10]</code> dizisinin başlangıç adresi x6 = 0x1000 olsun. Her <code>int</code> 4 byte olduğundan A[3]'ün adresi 0x1000 + 3 × 4 = 0x100C'dir. Derleyici bunu <code>LW x5, 12(x6)</code> olarak yazar. Struct alanlarına erişim de aynı fikirdir: taban = struct'ın adresi, offset = alanın struct başından uzaklığı.</p>
+
+<p><b>PC-relative</b> modda hedef adres, komutun kendi adresine (PC) göre verilir: <code>hedef = PC + offset</code>. Bunun yararı, program bellekte nereye yüklenirse yüklensin dalların doğru çalışmasıdır (position-independent code). Tıpkı "yolun sonundan iki sokak sağa" tarifinin şehrin neresinde olursanız olun işe yaraması gibi.</p>
+
+<p>x86, <code>[RBX+RCX*4+8]</code> gibi taban + indeks × ölçek + offset biçiminde çok zengin modlar sunar; RISC-V ise yalnızca base + offset sunar ve geri kalanını birkaç ayrı komutla (ör. <code>SLLI</code> ile çarpma, <code>ADD</code> ile toplama) yaptırır. Bu, RISC felsefesinin özüdür: az ama hızlı çözülen mod.</p>
+
+<h3>4. Temel Komut Kategorileri</h3>
+
+<pre>
+// Arithmetic
+ADD, SUB, MUL, DIV, AND, OR, XOR, SLL (shift)
+
+// Data transfer
+LW (load word), SW (store word)
+LUI (load upper imm — bellek erişimi yapmaz, register'ın üst 20 bitine sabit yazar)
+
+// Control flow
+BEQ (branch if equal), JAL (jump and link), JALR
+
+// System
+ECALL (syscall), EBREAK (debugger)
+</pre>
+
+<p>Bu listede dikkat çeken bir şey var: aritmetik komutlar yalnızca register'larla çalışır, belleğe yalnızca <code>LW</code>/<code>SW</code> gibi komutlar dokunur. Buna <b>load-store mimarisi</b> denir ve RISC ISA'ların ayırt edici özelliğidir. x86'da ise tek bir komut hem bellekten okuyup hem toplayıp hem de geri yazabilir. Aynı işi ("bellekteki sayıya x7'yi ekle") iki dünyada karşılaştıralım:</p>
+
+<pre>
+x86 (CISC, 1 komut):     ADD [RBX], EAX
+RISC-V (load-store, 3):  LW  x5, 0(x6)     # bellekten oku
+                         ADD x5, x5, x7    # register'da topla
+                         SW  x5, 0(x6)     # belleğe geri yaz
+</pre>
+
+<p>RISC-V daha çok komut yazıyor gibi görünse de her komut tek ve basit bir iş yaptığı için pipeline'a kolayca girer. Modern x86 işlemciler de zaten içeride tek CISC komutunu benzer mikro-op'lara böler (aşağıdaki "Under the Hood" kutusuna bakın).</p>
+
+<p><b>Control flow</b> grubunda <code>JAL</code> (jump and link) özel bir role sahiptir: atlamadan önce bir sonraki komutun adresini (PC + 4) bir register'a — genelde <code>ra</code> = x1 — kaydeder. Fonksiyon bitince <code>JALR x0, 0(ra)</code> bu adrese geri döner. Yani "link", geri dönüş adresini hatırlamak demektir.</p>
+
+<p><b>Neden x0 hep sıfır?</b> RISC-V'da <code>x0</code>'a yazılan her şey yok sayılır, okunduğunda daima 0 gelir. Bir register'ı "harcamak" ilk bakışta israf gibi görünür, ama bu sayede birçok kullanışlı işlem yeni komut eklemeden elde edilir. Assembler'ın sunduğu <b>pseudo-komutlar</b> (sahte komutlar) aslında gerçek komutların x0 ile yazılmış hâlleridir:</p>
+<pre>
+MV   x5, x6      →  ADDI x5, x6, 0      # kopyala
+LI   x5, 42      →  ADDI x5, x0, 42     # küçük sabit yükle
+NOP              →  ADDI x0, x0, 0      # hiçbir şey yapma
+J    label       →  JAL  x0, label      # dön adresini kaydetmeden atla
+BEQZ x5, label   →  BEQ  x5, x0, label  # sıfırsa dallan
+</pre>
+<p>Bu yaklaşım ISA'yı küçük tutar, dolayısıyla çözme donanımını da basitleştirir; RISC felsefesinin "az ama birleştirilebilir parça" ilkesinin güzel bir örneğidir.</p>
+
+<h3>5. Little vs Big Endian</h3>
+
+<pre>
+0x12345678 sayısı bellekte nasıl saklanır?
+
+Little Endian (x86, ARM default, RISC-V):
+  Address: 0  1  2  3
+  Byte:   78 56 34 12   ← en az anlamlı byte önde
+
+Big Endian (ağ protokolleri, bazı eski sistemler):
+  Address: 0  1  2  3
+  Byte:   12 34 56 78   ← en anlamlı byte önde
+
+Network byte order = Big Endian. Intel CPU → little.
+Soket programlamada: htonl(), ntohl()
+</pre>
+
+<p>Endianness yalnızca <b>birden fazla byte'tan oluşan</b> bir değer belleğe yazılıp okunurken önem kazanır. Aynı makinede yazıp aynı makinede okuduğunuz sürece fark etmezsiniz; sorun, veri <b>makineler arasında</b> (ağ, dosya formatı) taşındığında ortaya çıkar. Little-endian bir PC 0x12345678'i <code>78 56 34 12</code> olarak gönderir; big-endian bekleyen karşı taraf bunu 0x78563412 diye okur. Bu yüzden ağ protokolleri tek bir sırayı (big-endian) standart kabul eder ve <code>htonl()</code> ("host to network, long") gönderirken, <code>ntohl()</code> alırken dönüşümü yapar. Big-endian bir makinede bu fonksiyonlar hiçbir şey yapmaz; little-endian'da byte'ları ters çevirir.</p>
+
+<p>Akılda tutmanın kolay yolu: <i>little-endian = "küçük uç önce"</i>, yani en düşük adreste en az anlamlı (küçük) byte durur. Little-endian'ın pratik avantajı, bir sayıyı daha dar bir tipte okumanın adresi değiştirmemesidir: 0x00000042'yi 32 bit ya da 8 bit okuyun, ikisi de aynı adresten başlar ve 0x42 verir.</p>
+
+<p class="co-ipucu">⚠️ <b>Dikkat:</b> Endianness byte'ların sırasını değiştirir, bir byte'ın <b>içindeki bitlerin</b> sırasını değil. 0x12 hem little hem big-endian'da 0001 0010 olarak saklanır; "78 56 34 12" yerine "87 65 43 21" yazmak sık yapılan bir hatadır.</p>
+
+<div class="ozet-kutu"><b>💡 Özet:</b> ISA = CPU'nun API'si. x86 (CISC, masaüstü), ARM (RISC, mobil), RISC-V (açık, eğitim). Komut = opcode + operandlar. Little-endian hâkim. Addressing modes bellek erişimini esnek yapar.</div>
+
+<div class="under-hood">
+  <div class="uh-tag">UNDER THE HOOD</div>
+  <h4>RISC-V neden akademinin sevdiği ISA?</h4>
+  <p><b>RISC-V (2010, UC Berkeley)</b> patentsiz, modüler, yeni-nesil açık ISA. x86 Intel'in, ARM Arm Ltd'in — royalty öderler. RISC-V kullanmak ücretsiz. Kendi çipini tasarlamak isteyen ülke ve şirketler (Türkiye'de TÜBİTAK BİLGEM'in ÇAKIL çekirdeği gibi) RISC-V'u tercih ediyor. Nvidia (GPU içi kontrol çekirdekleri), Western Digital (SweRV), Alibaba (XuanTie), Google gibi şirketler RISC-V çekirdekleri kullanıyor. Akademik açıdan basit, modern ve tam dokümante; UC Berkeley'de Krste Asanović, Andrew Waterman, Yunsup Lee ve RISC'in öncülerinden David Patterson'ın (2017 Turing ödülü, John Hennessy ile birlikte) ekibinden çıktı.</p>
+  <p><b>ISA vs mikromimari:</b> Aynı ISA, farklı mikromimari. Intel Core i9 ve AMD Ryzen ikisi de x86 koşturur ama içte tamamen farklı pipeline, cache, branch predictor kullanır. ISA stabil (1978'deki 8086 için yazılmış kod bugün hâlâ çalışabilir), mikromimari 2 yılda değişir.</p>
+  <p><b>Mikro-op dönüşümü:</b> Modern x86 CPU'lar CISC komutu içeride <b>RISC-benzeri mikro-op'lara</b> çevirir. MOV [RBX+8], RAX → 2 mikro-op: (1) adres hesapla, (2) belleğe yaz. Bu yüzden x86 "ince CISC kabuğu + RISC kalp" diyebiliriz.</p>
+</div>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+<p>RISC-V I-type formatı: <code>imm[11:0] | rs1 | funct3 | rd | opcode</code> (12 + 5 + 3 + 5 + 7 = 32 bit). ADDI için opcode = <code>0010011</code>, funct3 = <code>000</code>.</p>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 1 (Orta) — ADDI x5, x6, −3'ü makine koduna çevir</div>
+  <ol>
+    <li>imm = −3 → 12-bit 2'ye tümleyen: 3 = 0000 0000 0011 → tersle 1111 1111 1100 → +1 → <code>1111 1111 1101</code> (0xFFD).</li>
+    <li>rs1 = x6 = <code>00110</code>, funct3 = <code>000</code>, rd = x5 = <code>00101</code>, opcode = <code>0010011</code>.</li>
+    <li>Birleştir: <code>111111111101 00110 000 00101 0010011</code></li>
+    <li>4'lü grupla: 1111 1111 1101 0011 0000 0010 1001 0011 → <code>0xFFD30293</code>.</li>
+  </ol>
+  <p class="co-sonuc"><b>Sonuç:</b> <code>0xFFD30293</code> (Python ile bit kaydırarak doğrulandı).</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Alanları ters sırayla yazmak. RISC-V'da opcode <b>en sağda</b> (bit 6–0), immediate en solda bulunur.</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 2 (Orta) — Makine kodunu çöz (decode)</div>
+  <p><b>Soru:</b> <code>0x40A30233</code> hangi komuttur?</p>
+<pre>
+0x40A30233 = 0100 0000 1010 0011 0000 0010 0011 0011
+
+funct7 = 0100000   rs2 = 01010 (x10)   rs1 = 00110 (x6)
+funct3 = 000       rd  = 00100 (x4)    opcode = 0110011 (R-type)
+</pre>
+  <p>opcode 0110011 → R-type; funct3 = 000 ve funct7 = 0100000 → <b>SUB</b> (funct7 = 0000000 olsaydı ADD olurdu).</p>
+  <p class="co-sonuc"><b>Sonuç:</b> <code>SUB x4, x6, x10</code> → x4 = x6 − x10.</p>
+  <p class="co-ipucu"><b>💡 İpucu:</b> Çözerken her zaman önce opcode'a (son 7 bit) bak; format (R/I/S/B/U/J) belli olunca diğer alanların yeri de belli olur.</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 3 (Zor) — 32-bit sabit yükleme: LUI + ADDI tuzağı</div>
+  <p><b>Soru:</b> x5'e (a) <code>0x12345678</code>, (b) <code>0x12345FFF</code> yükle.</p>
+  <ol>
+    <li><b>LUI rd, imm20</b>: rd = imm20 &lt;&lt; 12 (üst 20 biti doldurur, alt 12 bit 0). <b>ADDI</b> ise 12-bit immediate'ı <i>işaret genişleterek</i> ekler.</li>
+    <li>(a) Alt 12 bit = 0x678 &lt; 0x800 (pozitif) → <code>LUI x5, 0x12345</code> ; <code>ADDI x5, x5, 0x678</code> → 0x12345000 + 0x678 = 0x12345678 ✓.</li>
+    <li>(b) Alt 12 bit = 0xFFF → ADDI bunu −1 olarak yorumlar! Bu yüzden üst kısmı 1 artırırız: <code>LUI x5, 0x12346</code> ; <code>ADDI x5, x5, -1</code> → 0x12346000 − 1 = 0x12345FFF ✓.</li>
+  </ol>
+  <p class="co-sonuc"><b>Sonuç:</b> Alt 12 bitin bit 11'i 1 ise LUI değerine 1 eklenir: üst = (değer + 0x800) &gt;&gt; 12.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> (b)'de <code>LUI 0x12345</code> + <code>ADDI 0xFFF</code> yazmak → sonuç 0x12344FFF olur. Assembler'daki <code>li</code> pseudo-komutu bu düzeltmeyi otomatik yapar.</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 4 (Orta) — Endianness ve işaret genişletme</div>
+  <p><b>Soru:</b> Little-endian RISC-V'da <code>SW</code> ile 0x1000 adresine <code>0xDEADBEEF</code> yazıldı. Ardından x6 = 0x1000 iken <code>LB x7, 1(x6)</code> (adres 0x1001'den 1 byte, işaretli) ve <code>LBU x7, 1(x6)</code> (işaretsiz) çalıştırılırsa x7 ne olur?</p>
+<pre>
+Adres : 0x1000 0x1001 0x1002 0x1003
+Byte  :   EF     BE     AD     DE      ← en az anlamlı byte en düşük adreste
+</pre>
+  <ol>
+    <li>0x1001'deki byte = 0xBE = 1011 1110 (MSB = 1).</li>
+    <li>LB işaret genişletir: 0xFFFFFFBE = −66.</li>
+    <li>LBU sıfırla genişletir: 0x000000BE = 190.</li>
+  </ol>
+  <p class="co-sonuc"><b>Sonuç:</b> LB → −66 (0xFFFFFFBE); LBU → 190.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Big-endian düşünüp 0x1001'de 0xAD aramak. Bir de: <code>char</code> verisini işaretsiz okumak gerekirken LB kullanmak (Latin-1 karakterler negatif çıkar).</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 5 (Orta) — Branch menzili</div>
+  <p><b>Soru:</b> RISC-V B-type komutlarında offset 13 bitlik işaretli bir sayıdır ve en düşük biti her zaman 0'dır (komutlar en az 2 byte hizalı). Bir BEQ en fazla ne kadar uzağa atlayabilir?</p>
+  <ol>
+    <li>13-bit işaretli aralık: −2<sup>12</sup> … 2<sup>12</sup> − 1 = −4096 … 4095.</li>
+    <li>En düşük bit 0 olmak zorunda → en büyük çift sayı 4094.</li>
+  </ol>
+  <p class="co-sonuc"><b>Sonuç:</b> PC'ye göre −4096 … +4094 byte (≈ ±4 KiB, yani ≈ ±1024 adet 32-bit komut).</p>
+  <p class="co-ipucu"><b>💡 İpucu:</b> Daha uzak hedefler için assembler dalı tersine çevirip bir <code>JAL</code> (±1 MiB) ile atlar.</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 6 (Orta) — S-type: SW x5, 8(x6)'yı kodla</div>
+  <p><b>Soru:</b> <code>SW x5, 8(x6)</code> komutunun 32 bitlik makine kodunu bul. (SW için opcode = <code>0100011</code>, funct3 = <code>010</code>.)</p>
+  <ol>
+    <li>Store komutunda <b>rs1</b> taban adres (x6 = <code>00110</code>), <b>rs2</b> belleğe yazılacak değerdir (x5 = <code>00101</code>). rd alanı yoktur.</li>
+    <li>imm = 8 → 12 bit: <code>0000000 01000</code>. S-type'ta immediate ikiye bölünür: imm[11:5] = <code>0000000</code> (en solda), imm[4:0] = <code>01000</code> (rd'nin normalde durduğu yerde).</li>
+    <li>Sırayla birleştir: imm[11:5] · rs2 · rs1 · funct3 · imm[4:0] · opcode<br><code>0000000 00101 00110 010 01000 0100011</code></li>
+    <li>4'lü grupla: 0000 0000 0101 0011 0010 0100 0010 0011 → <code>0x00532423</code>.</li>
+  </ol>
+  <p class="co-sonuc"><b>Sonuç:</b> <code>0x00532423</code> (Python ile bit kaydırarak doğrulandı).</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Store'da değeri tutan register'ı rd sanıp 11–7. bitlere yazmak. Store bir register'a yazmaz; o bitler immediate'ın alt 5 bitidir. Ayrıca yazımda <code>SW rs2, imm(rs1)</code> sırası, kodlamadaki alan sırasıyla aynı değildir.</p>
+</div>
+
+<p><b>Sahada ISA:</b> ISA'lar tek parça değil, modüler olarak da tanımlanabilir. RISC-V'da temel tamsayı kümesi <b>I</b>'nın üstüne harf harf uzantılar eklenir: <b>M</b> (çarpma/bölme), <b>A</b> (atomik işlemler), <b>F</b>/<b>D</b> (32/64-bit kayan nokta), <b>C</b> (16-bit sıkıştırılmış komutlar). Linux çalıştırabilen tipik bir çekirdek "RV64GC" gibi bir adla anılır (G, IMAFD ve birkaç yardımcı uzantının kısaltmasıdır). Küçük bir sensör denetleyicisi ise yalnızca RV32I ile yetinip silikondan ve enerjiden tasarruf edebilir. Sunucu dünyasında da ISA çeşitliliği artıyor: büyük bulut sağlayıcıları x86'nın yanında ARM tabanlı sunucu işlemcileri de sunuyor. Bu yüzden derleyiciler, konteyner imajları ve kütüphaneler artık genellikle birden fazla ISA için derlenir.</p>
+
+<h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
+<ul>
+  <li><b>Pseudo-komutu gerçek komut sanmak:</b> <code>MV</code>, <code>LI</code>, <code>J</code>, <code>NOP</code> makine kodunda ayrı birer opcode değildir; assembler onları gerçek komutlara çevirir.</li>
+  <li><b>Immediate'ın işaretsiz olduğunu varsaymak:</b> I-type immediate işaret genişletilir; <code>ADDI x5, x0, 0xFFF</code> x5'e 4095 değil −1 yazar.</li>
+  <li><b>Offset'i eleman sayısı sanmak:</b> <code>LW x5, 12(x6)</code>'daki 12 <i>byte</i>'tır; 4 byte'lık int dizisinde bu A[3]'e karşılık gelir, A[12]'ye değil.</li>
+  <li><b>Branch offset'ini mutlak adres sanmak:</b> B-type ve J-type komutlardaki sayı, hedefin PC'ye göre uzaklığıdır.</li>
+</ul>
+
+<h3>🎓 Ders Sonu Alıştırmaları</h3>
+<ol>
+  <li><b>ISA Farkı:</b> x86 ve ARM'ın temel farkı?
+    <details><summary><b>Cevabı göster</b></summary>x86 = CISC (karmaşık, değişken uzunluk), ARM = RISC (basit, sabit uzunluk).</details>
+  </li>
+  <li><b>Register Sayısı:</b> RISC-V'da genel amaçlı kaç register var?
+    <details><summary><b>Cevabı göster</b></summary>32 (x0-x31). x0 sabit 0'dır.</details>
+  </li>
+  <li><b>RISC-V Komut:</b> ADD x5, x6, x7 ne yapar?
+    <details><summary><b>Cevabı göster</b></summary>x5 = x6 + x7.</details>
+  </li>
+  <li><b>Base+Offset:</b> LW x5, 12(x6) ne yapar?
+    <details><summary><b>Cevabı göster</b></summary>x5 = MEM[x6 + 12]. Array[3] için tipik.</details>
+  </li>
+  <li><b>Endianness:</b> 0x1234 little-endian'da byte sırası?
+    <details><summary><b>Cevabı göster</b></summary>34 12 (en az anlamlı önde).</details>
+  </li>
+  <li><b>Immediate Limit:</b> RISC-V'da I-type komutta immediate 12-bit. Max değer?
+    <details><summary><b>Cevabı göster</b></summary>2^11 - 1 = 2047 (signed). Daha büyük için LUI + ADDI.</details>
+  </li>
+  <li><b>CISC Avantaj:</b> Aynı işlevi yapan CISC komutu RISC'ten daha mı hızlı?
+    <details><summary><b>Cevabı göster</b></summary>Genelde hayır. RISC komut daha hızlı decode + pipeline edilir; birkaç RISC komutu = 1 CISC komutu hızında.</details>
+  </li>
+  <li><b>Ayrıcalık:</b> User mode ve kernel mode neden ayrı?
+    <details><summary><b>Cevabı göster</b></summary>Güvenlik. User mode OS belleğine yazamaz, donanıma doğrudan erişemez — syscall ile kernel'e geçer.</details>
+  </li>
+</ol>
+
+
+<div class="ders-nav"><a href="/blog/mimari/data4/">← 4. Boolean Cebir</a><a href="/blog/mimari/">📚 Ders ana sayfası</a><a href="/blog/mimari/data6/">6. Assembly →</a></div>
+          </div>
+        </article>
+      </div>
+    </div>
+    <footer class="fixed-bottom">
+      <div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div>
+    </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js" integrity="sha256-/xUj+3OJU5yExlq6GSYGSHk7tPXikynS7ogEvDej/m4=" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.2/dist/umd/popper.min.js" integrity="sha256-l/1pMF/+J4TThfgARS6KwWrk/egwuVvhRzfLAMQ6Ds4=" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js" integrity="sha256-SyTu6CwrfOhaznYZPoolVw2rxoY7lKYKQvqbtqN93HI=" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/js/mdb.min.js" integrity="sha256-NdbiivsvWt7VYCt6hYNT3h/th9vSTL4EDWeGs5SN3DA=" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/masonry-layout@4.2.2/dist/masonry.pkgd.min.js" integrity="sha256-Nn1q/fx0H7SNLZMQ5Hw5JLaTRZp0yILA/FRexe19VdI=" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/imagesloaded@4/imagesloaded.pkgd.min.js"></script>
+  <script defer src="/assets/js/masonry.js" type="text/javascript"></script>
+  <script src="https://cdn.jsdelivr.net/npm/medium-zoom@1.0.6/dist/medium-zoom.min.js" integrity="sha256-EdPgYcPk/IIrw7FYeuJQexva49pVRZNmt3LculEr7zM=" crossorigin="anonymous"></script>
+  <script src="/assets/js/zoom.js"></script>
+  <script src="/assets/js/common.js"></script>
+  <script type="text/javascript">window.MathJax = { tex: { tags: 'ams' } };</script>
+  <script defer type="text/javascript" id="MathJax-script" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.0/es5/tex-mml-chtml.js"></script>
+
+<script>
+(function() {
+  function initQuiz(box) {
+    var dataEl = box.querySelector('script.quiz-data');
+    if (!dataEl) return;
+    var data; try { data = JSON.parse(dataEl.textContent); } catch(e) { return; }
+    var body = box.querySelector('.quiz-body'); if (!body) return;
+    body.innerHTML = ''; var answered = 0, correct = 0, total = data.questions.length;
+    data.questions.forEach(function(q, qi) {
+      var qEl = document.createElement('div'); qEl.className = 'quiz-q';
+      qEl.innerHTML = '<div class="q-text">' + (qi+1) + '. ' + q.q + '</div><div class="q-opts"></div><div class="q-feedback"></div>';
+      var optsEl = qEl.querySelector('.q-opts'); var fbEl = qEl.querySelector('.q-feedback');
+      q.opts.forEach(function(opt, oi) {
+        var btn = document.createElement('button'); btn.className = 'q-opt'; btn.type = 'button';
+        btn.textContent = String.fromCharCode(65+oi) + ') ' + opt;
+        btn.addEventListener('click', function() {
+          if (qEl.dataset.answered) return; qEl.dataset.answered = '1'; answered++;
+          var isRight = (oi === q.correct);
+          if (isRight) { btn.classList.add('correct'); correct++; }
+          else { btn.classList.add('wrong'); var r = optsEl.children[q.correct]; if (r) r.classList.add('correct'); }
+          Array.prototype.forEach.call(optsEl.children, function(b) { b.disabled = true; });
+          fbEl.className = 'q-feedback show ' + (isRight ? 'ok' : 'no');
+          fbEl.textContent = (isRight ? '✓ Dogru! ' : '✗ Yanlis. ') + (q.explain || '');
+          if (answered === total) showResult();
+        });
+        optsEl.appendChild(btn);
+      });
+      body.appendChild(qEl);
+    });
+    var resultEl = box.querySelector('.quiz-result');
+    if (!resultEl) { resultEl = document.createElement('div'); resultEl.className = 'quiz-result'; box.appendChild(resultEl); }
+    else { resultEl.className = 'quiz-result'; resultEl.innerHTML = ''; }
+    function showResult() {
+      var pct = Math.round(100*correct/total); var badge, msg;
+      if (pct >= 80) { badge = 'background:#43A047;color:#fff'; msg = 'Basarili!'; }
+      else if (pct >= 60) { badge = 'background:#FB8C00;color:#fff'; msg = 'Iyi.'; }
+      else { badge = 'background:#E53935;color:#fff'; msg = 'Tekrar oku.'; }
+      resultEl.innerHTML = '<div class="r-score">Skor: ' + correct + ' / ' + total + ' (' + pct + '%)</div><div class="r-badge" style="' + badge + '">' + msg + '</div><br><button class="r-reset" type="button">Tekrar Dene</button>';
+      resultEl.classList.add('show');
+      resultEl.querySelector('.r-reset').addEventListener('click', function() { initQuiz(box); });
+    }
+  }
+  document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.quiz-box').forEach(initQuiz);
+  });
+})();
+</script>
+  </body>
+</html>

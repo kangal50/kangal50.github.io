@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Protected Routes ve Lazy Loading | React</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+<link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔒</text></svg>">
+<link rel="stylesheet" href="/assets/css/main.css">
+<style>body{font-family:Arial,sans-serif;margin:40px}.container,.post-content{text-align:justify}pre{background:#f4f7fb;color:#003566;overflow-x:auto;font-size:14px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;max-width:820px;padding:12px;border-radius:4px;display:block;margin:10px 0;border-left:4px solid #0277BD}table{border-collapse:collapse;margin:14px 0;width:100%;max-width:820px}table th,table td{border:1px solid #d8dde6;padding:8px 12px;text-align:left}table th{background:#E1F5FE;color:#0277BD}table tr:nth-child(even) td{background:#fafbfd}h2{color:#0277BD;border-bottom:2px solid #E1F5FE;padding-bottom:6px;margin-top:28px}h3{color:#FB8C00;margin-top:22px}.post-title{color:#0277BD}code{background:#E1F5FE;color:#0277BD;padding:1px 5px;border-radius:3px;font-family:"Courier New",monospace}pre code{background:none;color:inherit;padding:0}.tip-box{background:#FFFDE7;border-left:4px solid #FFC107;padding:12px 16px;margin:14px 0;border-radius:4px}.visual{background:linear-gradient(135deg,#F0F9FF,#E1F5FE);border:1px solid #B3E5FC;border-radius:8px;padding:18px;margin:18px 0;text-align:center;max-width:820px}.visual svg{max-width:100%;height:auto}.visual-cap{font-size:0.85rem;color:#555;margin-top:10px;font-style:italic}body{padding-bottom:70px}.info-box{background:#E1F5FE;border-left:4px solid #0277BD;padding:12px 16px;margin:14px 0;border-radius:4px;max-width:820px}.warn-box{background:#FFF3E0;border-left:4px solid #FB8C00;padding:12px 16px;margin:14px 0;border-radius:4px;max-width:820px}.ex-box{background:#F6FBF6;border:1px solid #C8E6C9;border-left:4px solid #2E7D32;border-radius:6px;padding:12px 16px;margin:18px 0;max-width:820px}.ex-box h3{margin-top:4px;color:#2E7D32;font-size:1.05rem}.ex-box .lbl{font-weight:bold;color:#2E7D32}.ex-box .hata{background:#FFF8E1;border-left:3px solid #FFA000;padding:6px 10px;margin-top:8px;border-radius:3px}.sum-box{background:#EDE7F6;border-left:4px solid #5E35B1;padding:12px 16px;margin:18px 0;border-radius:4px;max-width:820px}details{background:#fafbfd;border:1px solid #d8dde6;border-radius:4px;padding:8px 12px;margin:8px 0;max-width:820px}summary{cursor:pointer;color:#0277BD;font-weight:bold}.lesson-nav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;max-width:820px;margin:20px 0}.lesson-nav a{background:#E1F5FE;color:#0277BD;padding:8px 14px;border-radius:4px;text-decoration:none}</style></head>
+<body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+<div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">13. Protected Routes ve Lazy Loading</h2></header><article class="post-content"><div class="container">
+
+<p style="text-align:center;color:#555;font-style:italic;">Auth guard, role-based access ve code splitting ile performance</p>
+
+<div class="info-box"><b>💡 Sezgi / Neden önemli?</b> İki ayrı sorunu çözüyoruz. (1) <b>Kapıda görevli:</b> bazı sayfalara yalnızca giriş yapmış ya da belirli rolü olan kullanıcılar girebilmeli; girmeyenleri giriş sayfasına yönlendirip, giriş sonrası geldikleri yere geri götürmeliyiz. (2) <b>Gerektiğinde indir:</b> kullanıcı ana sayfaya geldiğinde yönetim paneli kodunu indirmesine gerek yok; her sayfanın kodunu ancak o sayfaya gidildiğinde indirmek ilk açılışı hızlandırır.</div>
+
+<div class="tip-box"><b>🎯 Hedefler:</b> RequireAuth/RequireRole sarmalayıcı yazmak; <code>Navigate</code>, <code>replace</code> ve <code>state.from</code> ile doğru yönlendirme yapmak; <code>lazy</code> + <code>Suspense</code> ile route bazlı code splitting uygulamak; chunk boyutlarının ilk yüklemeye etkisini hesaplamak; Error Boundary ile chunk yükleme hatalarını yakalamak.</div>
+
+
+<h2>1. RequireAuth Wrapper</h2>
+<pre>import { Navigate, useLocation } from 'react-router-dom';
+import { useAuth } from './auth';
+
+function RequireAuth({ children }) {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+  if (loading) return &lt;Spinner /&gt;;
+  if (!user) return &lt;Navigate to="/login" state={{ from: location }} replace /&gt;;
+  return children;
+}
+
+// Route'ları sar
+&lt;Route path="/dashboard" element={&lt;RequireAuth&gt;&lt;Dashboard /&gt;&lt;/RequireAuth&gt;} /&gt;
+&lt;Route path="/profile"   element={&lt;RequireAuth&gt;&lt;Profile /&gt;&lt;/RequireAuth&gt;} /&gt;</pre>
+
+<div class="visual">
+<svg viewBox="0 0 720 230" xmlns="http://www.w3.org/2000/svg">
+  <rect x="280" y="20" width="160" height="36" rx="6" fill="#fff" stroke="#0277BD" stroke-width="2"/>
+  <text x="360" y="44" text-anchor="middle" font-size="12" font-weight="bold" fill="#0277BD">Kullanıcı /dashboard'a gider</text>
+
+  <line x1="360" y1="60" x2="360" y2="85" stroke="#0277BD" stroke-width="2" marker-end="url(#a13)"/>
+
+  <rect x="240" y="90" width="240" height="40" rx="6" fill="#FFF3E0" stroke="#FB8C00" stroke-width="2"/>
+  <text x="360" y="105" text-anchor="middle" font-size="12" font-weight="bold" fill="#FB8C00">&lt;RequireAuth&gt; guard</text>
+  <text x="360" y="122" text-anchor="middle" font-size="11">useAuth() → user var mı?</text>
+
+  <line x1="280" y1="135" x2="160" y2="170" stroke="#1B5E20" stroke-width="2" marker-end="url(#a13g)"/>
+  <text x="200" y="150" font-size="11" fill="#1B5E20" font-weight="bold">user var ✓</text>
+
+  <line x1="440" y1="135" x2="560" y2="170" stroke="#c62828" stroke-width="2" marker-end="url(#a13r)"/>
+  <text x="510" y="150" font-size="11" fill="#c62828" font-weight="bold">user yok ✗</text>
+
+  <rect x="60" y="175" width="200" height="40" rx="6" fill="#E8F5E9" stroke="#1B5E20"/>
+  <text x="160" y="195" text-anchor="middle" font-size="12" font-weight="bold" fill="#1B5E20">Dashboard render</text>
+  <text x="160" y="210" text-anchor="middle" font-size="10" fill="#666">korumalı içerik</text>
+
+  <rect x="460" y="175" width="220" height="40" rx="6" fill="#FFEBEE" stroke="#c62828"/>
+  <text x="570" y="195" text-anchor="middle" font-size="12" font-weight="bold" fill="#c62828">&lt;Navigate to="/login"/&gt;</text>
+  <text x="570" y="210" text-anchor="middle" font-size="10" fill="#666">state.from = /dashboard</text>
+
+  <defs>
+    <marker id="a13" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><polygon points="0 0,10 3,0 6" fill="#0277BD"/></marker>
+    <marker id="a13g" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><polygon points="0 0,10 3,0 6" fill="#1B5E20"/></marker>
+    <marker id="a13r" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><polygon points="0 0,10 3,0 6" fill="#c62828"/></marker>
+  </defs>
+</svg>
+<div class="visual-cap">Auth guard: route'a girilmeden önce kontrol. Reddedilirse login'e yönlendirir, state.from ile geri dönüş URL'i saklanır.</div>
+</div>
+
+<h2>2. Login Sonrası Geri Dönüş</h2>
+<pre>import { useNavigate, useLocation } from 'react-router-dom';
+import { useAuth } from './auth';
+
+function Login() {
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const from = location.state?.from?.pathname || '/dashboard';
+
+  const onSubmit = async (data) =&gt; {
+    await login(data);
+    navigate(from, { replace: true });   // geldiği sayfaya geri dön
+  };
+}</pre>
+
+<h2>3. Role-Based Access</h2>
+<pre>function RequireRole({ role, children }) {
+  const { user, loading } = useAuth();
+  if (loading) return &lt;Spinner /&gt;;              // oturum henüz bilinmiyor
+  if (!user) return &lt;Navigate to="/login" replace /&gt;;
+  if (user.role !== role) return &lt;Navigate to="/403" /&gt;;
+  return children;
+}
+
+&lt;Route path="/admin" element={&lt;RequireRole role="admin"&gt;&lt;AdminPanel /&gt;&lt;/RequireRole&gt;} /&gt;</pre>
+
+<div class="warn-box"><b>Güvenlik notu:</b> Bu guard'lar yalnızca <b>kullanıcı deneyimi</b> içindir. Tarayıcıdaki JavaScript kullanıcının elindedir; DevTools ile <code>user.role</code> değiştirilebilir veya API doğrudan çağrılabilir. Asıl yetki kontrolü her istekte <b>sunucuda</b> yapılmalıdır; istemci tarafı guard yalnızca yetkisiz kullanıcıya boş/yanlış sayfa göstermemeyi sağlar.</div>
+<h2>4. React.lazy + Suspense — Code Splitting</h2>
+<p><b>Terimler:</b> <b>Bundle</b>, derleyicinin (Vite/Webpack) tüm modülleri birleştirip ürettiği JS dosyasıdır. <b>Code splitting</b>, bu dosyayı ihtiyaç anında indirilen küçük parçalara (<b>chunk</b>) bölmektir. <code>import('./x')</code> şeklindeki <b>dinamik import</b> bir Promise döndürür ve derleyiciye "burayı ayrı chunk yap" sinyali verir. <code>lazy</code>, bu Promise'ten bir component üretir; <code>Suspense</code> ise chunk inene kadar <code>fallback</code>'i gösterir.</p>
+<pre>import { lazy, Suspense } from 'react';
+
+const Dashboard = lazy(() =&gt; import('./pages/Dashboard'));
+const Profile   = lazy(() =&gt; import('./pages/Profile'));
+const Admin     = lazy(() =&gt; import('./pages/Admin'));
+
+function App() {
+  return (
+    &lt;Suspense fallback={&lt;Spinner /&gt;}&gt;
+      &lt;Routes&gt;
+        &lt;Route path="/dashboard" element={&lt;Dashboard /&gt;} /&gt;
+        &lt;Route path="/profile"   element={&lt;Profile /&gt;} /&gt;
+        &lt;Route path="/admin"     element={&lt;Admin /&gt;} /&gt;
+      &lt;/Routes&gt;
+    &lt;/Suspense&gt;
+  );
+}</pre>
+
+<p>Webpack/Vite her <code>lazy</code> import'u <b>ayrı chunk</b>'a böler → ilk yüklenecek bundle küçük → hızlı.</p>
+
+<div class="visual">
+<svg viewBox="0 0 720 230" xmlns="http://www.w3.org/2000/svg">
+  <text x="180" y="20" text-anchor="middle" font-size="13" font-weight="bold" fill="#c62828">Code splitting YOK</text>
+  <rect x="30" y="35" width="300" height="170" rx="8" fill="#FFEBEE" stroke="#c62828" stroke-width="1.5"/>
+
+  <rect x="50" y="55" width="260" height="120" rx="6" fill="#FF8A80" stroke="#c62828" stroke-width="2"/>
+  <text x="180" y="80" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">main.js — 2.4 MB</text>
+  <text x="180" y="105" text-anchor="middle" font-size="11" fill="#fff">Home + Dashboard + Admin +</text>
+  <text x="180" y="125" text-anchor="middle" font-size="11" fill="#fff">Profile + Reports + Settings</text>
+  <text x="180" y="145" text-anchor="middle" font-size="11" fill="#fff">+ Editor + Charts + ...</text>
+
+  <text x="180" y="195" text-anchor="middle" font-size="11" fill="#c62828" font-weight="bold">İlk yükleme: 4.2s • Tüm sayfalar paketlendi</text>
+
+  <text x="540" y="20" text-anchor="middle" font-size="13" font-weight="bold" fill="#1B5E20">React.lazy ile splitting</text>
+  <rect x="390" y="35" width="300" height="170" rx="8" fill="#E8F5E9" stroke="#1B5E20" stroke-width="1.5"/>
+
+  <rect x="410" y="50" width="260" height="22" rx="3" fill="#A5D6A7" stroke="#1B5E20"/>
+  <text x="540" y="65" text-anchor="middle" font-size="11" fill="#1B5E20" font-weight="bold">main.js — 320 KB (Home + router)</text>
+
+  <rect x="410" y="78" width="260" height="20" rx="3" fill="#fff" stroke="#1B5E20" stroke-dasharray="3 2"/>
+  <text x="540" y="92" text-anchor="middle" font-size="10" fill="#666">Dashboard.chunk — 280 KB (lazy)</text>
+
+  <rect x="410" y="103" width="260" height="20" rx="3" fill="#fff" stroke="#1B5E20" stroke-dasharray="3 2"/>
+  <text x="540" y="117" text-anchor="middle" font-size="10" fill="#666">Admin.chunk — 410 KB (lazy)</text>
+
+  <rect x="410" y="128" width="260" height="20" rx="3" fill="#fff" stroke="#1B5E20" stroke-dasharray="3 2"/>
+  <text x="540" y="142" text-anchor="middle" font-size="10" fill="#666">Editor.chunk — 620 KB (lazy)</text>
+
+  <rect x="410" y="153" width="260" height="20" rx="3" fill="#fff" stroke="#1B5E20" stroke-dasharray="3 2"/>
+  <text x="540" y="167" text-anchor="middle" font-size="10" fill="#666">Reports.chunk — 380 KB (lazy)</text>
+
+  <text x="540" y="195" text-anchor="middle" font-size="11" fill="#1B5E20" font-weight="bold">İlk yükleme: 0.6s • Diğer chunk'lar talep edilince</text>
+</svg>
+<div class="visual-cap">Lazy chunk'lar sadece kullanıcı o sayfaya girince indirilir → ilk yüklenme dramatik şekilde azalır.</div>
+</div>
+
+<h2>5. Route-Bazlı Code Splitting</h2>
+<pre>// lazy() modül seviyesinde çağrılır; route'a component değil ELEMENT (&lt;Home /&gt;) verilir
+const Home  = lazy(() =&gt; import('./pages/Home'));
+const About = lazy(() =&gt; import('./pages/About'));
+
+const routes = [
+  { path: '/',      element: &lt;Home /&gt; },
+  { path: '/about', element: &lt;About /&gt; },
+];
+
+function AppRoutes() {
+  return useRoutes(routes);          // react-router-dom
+}
+
+&lt;Suspense fallback={&lt;Spinner /&gt;}&gt;
+  &lt;AppRoutes /&gt;
+&lt;/Suspense&gt;</pre>
+
+<h2>6. Prefetch — Hover'da İndir</h2>
+<pre>// Yükleyici fonksiyonu bir kez tanımla; hem lazy hem prefetch aynı import'u kullanır
+const loadDashboard = () =&gt; import('./pages/Dashboard');
+const Dashboard = lazy(loadDashboard);
+
+function PrefetchLink({ to, prefetch, children }) {
+  return &lt;Link to={to} onMouseEnter={() =&gt; prefetch?.()}&gt;{children}&lt;/Link&gt;;
+}
+
+&lt;PrefetchLink to="/dashboard" prefetch={loadDashboard}&gt;Panel&lt;/PrefetchLink&gt;
+// Fare üstüne gelince chunk indirilir; tıklanınca modül önbellekte olduğu için anında açılır.</pre>
+
+<p><b>Dikkat:</b> <code>import(prefetch)</code> gibi değişken yollu bir dinamik import'u derleyici derleme anında çözümleyemez, hangi dosyanın chunk yapılacağını bilemez. Import yolu her zaman sabit bir string olmalıdır. Ayrıca bileşen adı react-router'ın kendi <code>NavLink</code>'iyle çakışıyordu; <code>webpackPrefetch</code> yorumu da yalnızca Webpack'te anlamlıdır, Vite'ta etkisizdir.</p>
+<h2>7. Bundle Analiz</h2>
+<pre>npm install -D rollup-plugin-visualizer
+
+// vite.config.js
+import { visualizer } from 'rollup-plugin-visualizer';
+export default { plugins: [visualizer({ open: true })] };
+
+npm run build   # stats.html üretilir ve tarayıcıda açılır — chunk boyutları görsel</pre>
+
+<h2>8. Error Boundary (Suspense ile)</h2>
+<pre>import React from 'react';
+
+class ErrorBoundary extends React.Component {
+  state = { hasError: false };
+  static getDerivedStateFromError() { return { hasError: true }; }
+  componentDidCatch(err, info) { console.error(err, info); }
+  render() {
+    return this.state.hasError ? &lt;ErrorFallback /&gt; : this.props.children;
+  }
+}
+
+&lt;ErrorBoundary&gt;
+  &lt;Suspense fallback={&lt;Spinner /&gt;}&gt;
+    &lt;Routes&gt;...&lt;/Routes&gt;
+  &lt;/Suspense&gt;
+&lt;/ErrorBoundary&gt;</pre>
+
+<h2>9. Anahtar Kavramlar</h2>
+<table><tr><th>Kavram</th><th>Anlam</th></tr>
+<tr><td>Protected route</td><td>Auth/role kontrolü ile route'u koru</td></tr>
+<tr><td>Navigate component</td><td>Render sırasında redirect</td></tr>
+<tr><td>React.lazy</td><td>Component'i dinamik import et</td></tr>
+<tr><td>Suspense</td><td>Lazy'lerin yükleneceği async sınır</td></tr>
+<tr><td>Code splitting</td><td>Bundle'ı route/feature bazlı parçala</td></tr>
+<tr><td>Error boundary</td><td>Render hatalarını yakalayan class component</td></tr>
+</table>
+
+<h2>✍️ Çözümlü Örnekler</h2>
+
+<div class="ex-box">
+<h3>Örnek 1 (kolay) — Neden <code>replace</code>?</h3>
+<p><span class="lbl">Soru:</span> Oturum açmamış kullanıcı <code>/dashboard</code>'a gidiyor, guard onu <code>/login</code>'e gönderiyor. <code>replace</code> kullanılmasaydı tarayıcı geçmişi (history) nasıl olurdu ve "Geri" tuşu ne yapardı?</p>
+<p><span class="lbl">Adım adım çözüm:</span></p>
+<ol>
+<li><code>replace</code> yok: geçmiş <code>[/home, /dashboard, /login]</code>. Geri → <code>/dashboard</code> → guard yine <code>/login</code>'e iter → kullanıcı geri çıkamaz (döngü hissi).</li>
+<li><code>replace</code> var: <code>/dashboard</code> kaydı <code>/login</code> ile <b>değiştirilir</b> → <code>[/home, /login]</code>. Geri → <code>/home</code>.</li>
+<li>Giriş sonrası <code>navigate(from, { replace: true })</code> da <code>/login</code>'i geçmişten siler → <code>[/home, /dashboard]</code>.</li>
+</ol>
+<p><span class="lbl">Sonuç:</span> İki <code>replace</code> ile geçmiş temiz kalır; "Geri" tuşu kullanıcıyı login sayfasına geri götürmez.</p>
+<div class="hata"><b>Sık hata:</b> Yönlendirmeyi <code>useEffect</code> içinde <code>navigate</code> ile yapmak: sayfa bir an korumalı içerikle render olur, sonra yönlenir. Render sırasında <code>&lt;Navigate /&gt;</code> döndürmek bu "titremeyi" engeller.</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 2 (orta) — Query string kaybolmasın</h3>
+<p><span class="lbl">Soru:</span> Kullanıcı <code>/dashboard?tab=2</code> adresine gitti, login'e yönlendirildi, giriş yaptı. Sayfadaki <code>Login</code> kodu onu nereye götürür? Nasıl düzeltilir?</p>
+<p><span class="lbl">Adım adım çözüm:</span> (1) Guard <code>state={{ from: location }}</code> ile tüm location nesnesini taşır: <code>{ pathname: '/dashboard', search: '?tab=2', hash: '' }</code>. (2) Login yalnızca <code>from.pathname</code> kullanıyor → <code>/dashboard</code>. <code>?tab=2</code> kaybolur.</p>
+<pre>const from = location.state?.from;
+const hedef = from ? from.pathname + from.search + from.hash : '/dashboard';
+navigate(hedef, { replace: true });</pre>
+<p><span class="lbl">Sonuç:</span> Düzeltilmiş kod kullanıcıyı <code>/dashboard?tab=2</code>'ye döndürür.</p>
+<div class="hata"><b>İpucu:</b> <code>navigate</code>, location nesnesini doğrudan da kabul eder: <code>navigate(from ?? '/dashboard', { replace: true })</code>. Sayfa yenilenirse <code>location.state</code> korunur ama yeni sekmede yoktur; bu yüzden her zaman bir varsayılan ver.</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 3 (orta) — Birden fazla role izin vermek</h3>
+<p><span class="lbl">Soru:</span> <code>/editor</code> sayfasına hem <code>admin</code> hem <code>editor</code> girebilsin. <code>RequireRole</code>'ü genelleştir. <code>user.role</code> sırasıyla <code>'editor'</code>, <code>'user'</code> ve giriş yapılmamış (<code>null</code>) iken sonuçlar?</p>
+<pre>function RequireRole({ allowed, children }) {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+  if (loading) return &lt;Spinner /&gt;;
+  if (!user) return &lt;Navigate to="/login" state={{ from: location }} replace /&gt;;
+  if (!allowed.includes(user.role)) return &lt;Navigate to="/403" replace /&gt;;
+  return children;
+}
+
+&lt;Route path="/editor" element={
+  &lt;RequireRole allowed={['admin', 'editor']}&gt;&lt;Editor /&gt;&lt;/RequireRole&gt;
+} /&gt;</pre>
+<p><span class="lbl">Sonuç:</span> <code>'editor'</code> → listede → <b>Editor</b> açılır. <code>'user'</code> → listede değil → <b>/403</b>. <code>null</code> → <b>/login</b> (401 ≈ "kimsin?", 403 ≈ "kim olduğunu biliyorum ama yetkin yok").</p>
+<div class="hata"><b>Sık hata:</b> <code>loading</code> kontrolünü atlamak: sayfa yenilenince oturum bilgisi henüz gelmediği için <code>user</code> bir an <code>null</code>'dır ve giriş yapmış kullanıcı da login'e atılır.</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 4 (orta) — Code splitting kazancını hesaplamak</h3>
+<p><span class="lbl">Soru:</span> Bölünmemiş bundle 900 KB. İçinde Dashboard 300 KB, Admin 250 KB, Profile 100 KB yer tutuyor. Üçü <code>lazy</code> yapılırsa ilk yükleme kaç KB olur, yüzde kaç azalır? 2 Mbit/s bağlantıda indirme süreleri?</p>
+<p><span class="lbl">Adım adım çözüm:</span></p>
+<ol>
+<li>Ayrılan: 300 + 250 + 100 = 650 KB. İlk bundle: 900 − 650 = <b>250 KB</b>.</li>
+<li>Azalma: 650 / 900 = 0,722 → <b>%72</b>.</li>
+<li>2 Mbit/s = 2 000 000 / 8 = 250 000 bayt/s ≈ 250 KB/s. Önce: 900 / 250 = <b>3,6 s</b>; sonra: 250 / 250 = <b>1,0 s</b>.</li>
+</ol>
+<p><span class="lbl">Sonuç:</span> İlk açılış ≈ 2,6 saniye kısalır. Dashboard'a gidince ek 300 KB (1,2 s) indirilir — prefetch ile bu süre kullanıcı fareyi linke götürürken harcanır.</p>
+<div class="hata"><b>İpucu:</b> Gerçek sayılar gzip/brotli sonrası daha küçüktür ve ortak kütüphaneler (ör. bir grafik kütüphanesi) ayrı "vendor" chunk'larına düşebilir. Ölçmek için Bundle Analiz bölümündeki visualizer'ı kullan; küçük sayfaları (5 KB) bölmek ekstra istek maliyeti yüzünden genelde kazandırmaz.</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 5 (zor) — Named export, Suspense konumu ve chunk hatası</h3>
+<p><span class="lbl">Soru:</span> (a) <code>pages/Reports.jsx</code> yalnızca <code>export function Reports()</code> (named export) içeriyor; <code>lazy(() =&gt; import('./pages/Reports'))</code> neden hata verir? (b) Tek bir üst düzey Suspense varken sayfa geçişinde neden menü de kayboluyor? (c) Yeni sürüm yayınlanınca eski sekmedeki kullanıcı "Failed to fetch dynamically imported module" hatası alıyor; bu nasıl yakalanır?</p>
+<p><span class="lbl">Adım adım çözüm:</span></p>
+<pre>// (a) lazy, { default: Component } biçiminde bir modül bekler
+const Reports = lazy(() =&gt;
+  import('./pages/Reports').then(m =&gt; ({ default: m.Reports }))
+);
+
+// (b) Suspense'i layout'un İÇİNE, yalnızca değişen bölgenin etrafına koy
+function Layout() {
+  return (
+    &lt;&gt;
+      &lt;Navbar /&gt;                                  {/* hiç kaybolmaz */}
+      &lt;Suspense fallback={&lt;Spinner /&gt;}&gt;
+        &lt;Outlet /&gt;                                {/* sadece içerik bekler */}
+      &lt;/Suspense&gt;
+    &lt;/&gt;
+  );
+}
+
+// (c) Chunk yükleme hatası render sırasında fırlatılır → Error Boundary yakalar
+//     (fallback prop'u alan bir sürüm; ör. react-error-boundary paketi)
+&lt;ErrorBoundary fallback={&lt;p&gt;Yeni sürüm var, sayfayı yenileyin.&lt;/p&gt;}&gt;
+  &lt;Suspense fallback={&lt;Spinner /&gt;}&gt;&lt;Outlet /&gt;&lt;/Suspense&gt;
+&lt;/ErrorBoundary&gt;</pre>
+<p><span class="lbl">Sonuç:</span> (a) <code>m.default</code> <code>undefined</code> olduğu için React "Element type is invalid" hatası verir; <code>.then</code> ile default'a eşlemek çözer. (b) Suspense, bekleyen bir alt bileşen bulunca <b>kendi altındaki her şeyi</b> fallback ile değiştirir; sınırı daraltmak menüyü korur. (c) Error Boundary + kullanıcıya yenileme önerisi.</p>
+<div class="hata"><b>Sık hata:</b> <code>lazy(...)</code>'yi component gövdesinde çağırmak: her render'da <b>yeni</b> bir component tipi oluşur, React eskisini söküp yenisini kurar → state kaybolur, sürekli spinner görünür. <code>lazy</code> her zaman modülün en üst seviyesinde tanımlanır.</div>
+</div>
+
+<h2>📝 Alıştırmalar</h2>
+<ol>
+<li>Giriş yapmış kullanıcı <code>/login</code>'e girerse <code>/dashboard</code>'a yönlendiren <code>RequireGuest</code> bileşenini yaz.
+<details><summary>Cevabı göster</summary><code>function RequireGuest({ children }) { const { user, loading } = useAuth(); if (loading) return &lt;Spinner /&gt;; return user ? &lt;Navigate to="/dashboard" replace /&gt; : children; }</code></details></li>
+<li>İstemci tarafı guard'lar neden tek başına güvenlik sağlamaz?
+<details><summary>Cevabı göster</summary>Kod kullanıcının tarayıcısında çalışır ve değiştirilebilir; ayrıca API uç noktaları React'i hiç kullanmadan çağrılabilir. Veriyi koruyan, sunucunun her istekte token/rol kontrolüdür.</details></li>
+<li>Bundle 1200 KB; Admin (400 KB) ve Charts (200 KB) lazy yapılıyor. İlk yükleme ve yüzde azalma?
+<details><summary>Cevabı göster</summary>1200 − 600 = 600 KB; azalma 600/1200 = %50.</details></li>
+</ol>
+
+<div class="sum-box"><b>📌 Özet</b>
+<ul>
+<li>Guard = render sırasında koşul + <code>&lt;Navigate replace state={{ from }} /&gt;</code>; yüklenme durumunu (loading) unutma.</li>
+<li>Giriş sonrası <code>from</code>'un pathname + search + hash'ine geri dön.</li>
+<li>İstemci guard'ı UX'tir; yetki sunucuda kontrol edilir.</li>
+<li><code>lazy</code> modül seviyesinde, sabit yollu <code>import()</code> ile; named export için <code>.then(m =&gt; ({ default: m.X }))</code>.</li>
+<li>Suspense sınırını küçük tut; chunk hataları için Error Boundary ekle.</li>
+</ul></div>
+
+<div class="tip-box"><b>📌 Sonraki:</b> <a href="/blog/react/data14/">Context API ile Global State</a></div>
+<div class="lesson-nav"><a href="/blog/react/data12/">⬅ Önceki: React Router v6</a><a href="/blog/react/">🏠 Ders ana sayfası</a><a href="/blog/react/data14/">Sonraki: Context API ile Global State ➡</a></div>
+
+</div></article></div></div>
+<footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+</body></html>

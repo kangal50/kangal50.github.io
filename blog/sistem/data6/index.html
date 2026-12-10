@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>6. Zararlı Yazılımlar — Sistem Güvenliği | Evrim Ersin Kangal</title>
+    <meta name="keywords" content="sistem guvenligi, system security, kernel, hardening, malware, selinux, tpm" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/css/mdb.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/academicons@1.9.1/css/academicons.min.css">
+    <link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Roboto+Slab:100,300,400,500,700">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔒</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="canonical" href="https://kangal.github.io/blog/sistem/data6/">
+    <script src="/assets/js/theme.js"></script>
+    <script src="/assets/js/dark_mode.js"></script>
+    <style>
+      .post-content { line-height: 1.65; }
+      .post-content h3 { margin-top: 2.2rem; margin-bottom: 0.6rem; color: #311B92; border-bottom: 2px solid #EDE7F6; padding-bottom: 6px; }
+      .post-content h4 { margin-top: 1.4rem; margin-bottom: 0.4rem; color: #5E35B1; }
+      .post-content p { margin: 0.6rem 0; }
+      .post-content ul, .post-content ol { margin: 0.5rem 0 1rem; padding-left: 1.4rem; }
+      table { width:100%; border-collapse:collapse; margin:14px 0 20px; font-size:0.95rem; }
+      th, td { border:1px solid #E0E6EE; padding:10px 12px; text-align:left; vertical-align:top; }
+      th { background-color:#EDE7F6; color:#311B92; font-weight:700; }
+      tr:nth-child(even) td { background-color:#FAFBFD; }
+      code { background-color:#FFF3E0; color:#BF360C; padding:2px 6px; border-radius:4px; font-family:"Courier New", monospace; font-size:0.92em; }
+      pre { background-color:#F5F7FA; color:#1A0544; overflow-x:auto; font-size:13.5px; line-height:1.55; font-family:"Courier New", monospace; text-align:left; white-space:pre; padding:14px 16px; border-radius:8px; border-left:4px solid #311B92; display:block; margin:12px 0; max-width:100%; }
+      pre code { background:transparent; color:inherit; padding:0; }
+      .viz-card { background:#fff; border:1px solid #E0E6EE; border-radius:12px; padding:18px; margin:22px auto; max-width:860px; box-shadow:0 4px 14px rgba(49,27,146,0.1); }
+      .viz-title { font-size:0.98rem; font-weight:700; color:#311B92; margin:0 0 6px; text-align:center; }
+      .viz-caption { font-size:0.85rem; color:#546E7A; text-align:center; margin-top:10px; font-style:italic; line-height:1.5; }
+      .viz-svg { display:block; width:100%; height:auto; max-width:100%; }
+      .ozet-kutu { background:linear-gradient(135deg,#EDE7F6,#FFF3E0); border-left:5px solid #311B92; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .ozet-kutu b { color:#1A0544; }
+      .compare-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px; margin:14px 0; }
+      .compare-cell { padding:14px 16px; border-radius:10px; font-size:0.92rem; }
+      .compare-cell b { font-size:1.02rem; display:block; margin-bottom:4px; }
+      .quiz-box { background: linear-gradient(135deg,#FFFDE7,#F3E5F5); border:2px solid #6A1B9A; border-radius:12px; padding:18px 20px; margin:20px auto; max-width:880px; }
+      .quiz-box h3.quiz-title { color:#4A148C; margin:0 0 8px; font-size:1.05rem; border:none; padding:0; }
+      .quiz-box .quiz-intro { color:#546E7A; font-size:0.9rem; font-style:italic; margin-bottom:14px; }
+      .quiz-q { background:#fff; border:1px solid #CE93D8; border-radius:8px; padding:12px 14px; margin:10px 0; }
+      .quiz-q .q-text { font-weight:600; color:#4A148C; margin-bottom:8px; font-size:0.96rem; }
+      .quiz-q .q-opts { display:flex; flex-direction:column; gap:6px; }
+      .quiz-q .q-opt { text-align:left; background:#F3E5F5; border:1px solid #CE93D8; border-radius:6px; padding:8px 12px; cursor:pointer; font-size:0.92rem; color:#37474F; transition:all 0.15s; }
+      .quiz-q .q-opt:hover:not(:disabled) { background:#E1BEE7; border-color:#6A1B9A; }
+      .quiz-q .q-opt.correct { background:#C8E6C9; border-color:#2E7D32; color:#1B5E20; font-weight:600; }
+      .quiz-q .q-opt.wrong { background:#FFCDD2; border-color:#C62828; color:#B71C1C; }
+      .quiz-q .q-opt:disabled { cursor:default; }
+      .quiz-q .q-explain { margin-top:8px; font-size:0.88rem; color:#37474F; background:#F5F5F5; padding:8px 10px; border-radius:6px; display:none; border-left:3px solid #6A1B9A; }
+      .quiz-q .q-explain.show { display:block; }
+      .quiz-score { margin-top:14px; font-weight:700; color:#4A148C; text-align:center; padding:10px; background:#fff; border-radius:8px; }
+      .quiz-reset { background:#6A1B9A; color:#fff; border:none; padding:6px 14px; border-radius:6px; font-size:0.88rem; cursor:pointer; margin-top:8px; }
+      .uh-box { background:linear-gradient(135deg,#E8EAF6,#D1C4E9); border-left:5px solid #311B92; padding:14px 18px; margin:20px 0; border-radius:8px; }
+      .uh-box .uh-title { color:#1A0544; font-weight:700; margin-bottom:8px; font-size:1rem; }
+      .antipattern { background:linear-gradient(135deg,#FFEBEE,#FFCDD2); border-left:5px solid #C62828; padding:12px 16px; margin:14px 0; border-radius:6px; font-size:0.93rem; }
+      .antipattern b { color:#B71C1C; }
+      .exercise-box { background:linear-gradient(135deg,#FFF9C4,#FFECB3); border-left:5px solid #F57F17; border-radius:8px; padding:14px 18px; margin:20px auto; max-width:880px; }
+      .exercise-box h3.ex-title { color:#E65100; margin:0 0 10px; font-size:1.05rem; border:none; padding:0; }
+      .exercise-box ol { margin:8px 0 0 0; padding-left:1.4rem; }
+      .exercise-box li { margin:8px 0; font-size:0.94rem; color:#37474F; }
+      .exercise-box details { margin-top:6px; background:#FFFDE7; padding:6px 10px; border-radius:6px; font-size:0.88rem; }
+      .exercise-box details summary { cursor:pointer; color:#E65100; font-weight:600; }
+      .hedef-kutu { background:#E8F5E9; border-left:5px solid #2E7D32; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .hedef-kutu b { color:#1B5E20; }
+      .ornek { background:#fff; border:1px solid #D1C4E9; border-left:5px solid #5E35B1; border-radius:8px; padding:12px 16px; margin:16px 0; }
+      .ornek .ornek-baslik { font-weight:700; color:#311B92; margin-bottom:6px; }
+      .ornek .sonuc { background:#E8F5E9; border-radius:6px; padding:6px 10px; margin:8px 0; }
+      .ornek .ipucu { background:#FFF8E1; border-radius:6px; padding:6px 10px; margin:8px 0; font-size:0.92rem; }
+      .ders-nav { display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; margin:26px 0 10px; padding-top:12px; border-top:2px solid #EDE7F6; font-size:0.95rem; }
+    </style>
+  </head>
+  <body class="fixed-top-nav ">
+    <header>
+      <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top">
+        <div class="container">
+          <a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a>
+          <button class="navbar-toggler collapsed ml-auto" type="button" data-toggle="collapse" data-target="#navbarNav"><span class="icon-bar top-bar"></span><span class="icon-bar middle-bar"></span><span class="icon-bar bottom-bar"></span></button>
+          <div class="collapse navbar-collapse text-right" id="navbarNav">
+            <ul class="navbar-nav ml-auto flex-nowrap">
+              <li class="nav-item "><a class="nav-link" href="/">about</a></li>
+              <li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li>
+              <li class="nav-item "><a class="nav-link" href="/projects/">projects</a></li>
+              <div class="toggle-container"><a id="light-toggle"><i class="fas fa-moon"></i><i class="fas fa-sun"></i></a></div>
+            </ul>
+          </div>
+        </div>
+      </nav>
+    </header>
+    <div class="container mt-5">
+      <div class="post">
+        <header class="post-header">
+          <h2 class="post-title">6. Zararlı Yazılımlar — Taksonomi, Ransomware, YARA, EDR</h2>
+          <p class="post-description"><a href="/blog/sistem/">← Sistem Güvenliği Müfredatı</a></p>
+        </header>
+        <article class="post-content" style="text-align:justify">
+          <div class="container">
+<div class="hedef-kutu"><b>🎯 Bu derste:</b>
+<ul>
+  <li>Zararlı yazılım (malware) ailelerini yayılma yöntemi ve amacına göre sınıflandırabilmek,</li>
+  <li>Ransomware yaşam döngüsünü ve her aşamadaki savunma/tespit fırsatını tanıyabilmek,</li>
+  <li>Statik ve dinamik analiz farkını, YARA kurallarının ve EDR'ın ne yaptığını açıklayabilmek,</li>
+  <li>Rootkit ve UEFI bootkit'lerin neden en zor tespit edilen tür olduğunu ve karşı önlemleri bilmek.</li>
+</ul></div>
+
+<p style="font-size:0.9rem;color:#546E7A">⚖️ Bu ders <b>savunma ve tespit</b> odaklıdır. Zararlı kod örneği verilmez; yalnızca davranışlar, izler (IoC) ve bunları yakalayan kurallar incelenir. Gerçek örneklerle çalışmak yalnızca izole analiz ortamında (ağı kesik VM) ve kurum izniyle yapılmalıdır.</p>
+
+<h3>💡 Sezgi — Zararlı yazılım bir "iş modeli"dir</h3>
+<p><b>Zararlı yazılım</b> (malware), sahibinin isteği dışında sisteme zarar veren, veri çalan veya sistemi başkası adına kullanan yazılımdır. Bugün malware'in büyük kısmı hobi değil, organize bir iş modelidir: biri ilk erişimi satar (initial access broker), biri ransomware'i kiralar (RaaS — Ransomware as a Service), biri fidyeyi tahsil eder. Savunmacı için iyi haber şu: saldırı tek bir adım değil bir <b>zincir</b>dir ve zincirin her halkası bir tespit fırsatıdır.</p>
+<div class="ornek"><div class="ornek-baslik">Örnek — Kiralık ransomware: zincirin üç tespit fırsatı</div>
+<p><b>Durum:</b> Bir kurumun ağına, ilk erişim satıcısından (initial access broker) satın alınmış bir VPN hesabıyla giriliyor. Girişi yapan kişi, fidye yazılımını bir RaaS operatöründen kiralamış bir saldırgandır; tahsilatı ise üçüncü bir taraf yapar.</p>
+<p>Savunma açısından zincirde üç ayrı fırsat vardır: kimlik bilgisinin sıra dışı bir coğrafyadan kullanılması (ilk erişim), yeni bir yönetici hesabının oluşturulması (kalıcılık) ve büyük miktarda veri çıkışı (sızdırma). Bu üç olaydan birini yakalamak, son halka olan şifrelemeyi çoğu zaman engeller.</p>
+<div class="sonuc"><b>Sonuç:</b> Fidye yazılımı zincirin son adımıdır; önceki adımlar günler sürebilir ve her biri ayrı bir günlük kaydı bırakır. Tespit, yalnızca şifreleme anına değil zincirin başına odaklanmalıdır.</div></div>
+<div class="ornek"><div class="ornek-baslik">Örnek — Günlük hayat benzetmesi: apartman soygunu</div>
+<p><b>Durum:</b> Bir apartmanda kapıyı bir anahtarcı açar, bir kişi içeri girip eşyaları toplar, bir başkası çalınan eşyayı satar. Her aşama tek başına olağan görünebilir, ama her birinin izi (kapı çizgisi, kamera kaydı, satış ilanı) bir yakalama fırsatıdır.</p>
+<p>Zararlı yazılım zincirinde de durum aynıdır: şüpheli bir e-posta eki, beklenmedik bir süreç, yeni bir zamanlanmış görev ve dış bir adrese giden bağlantı birer iz bırakır.</p>
+<div class="sonuc"><b>Sonuç:</b> Zincir modeli, tek bir "kötü dosya" aramak yerine davranış dizisine bakmanın neden gerekli olduğunu gösterir.</div></div>
+
+<h3>🧬 Malware Taksonomisi</h3>
+<p>Sınıflandırma iki eksende yapılır: <b>nasıl yayılır</b> (yayılma vektörü) ve <b>ne yapar</b> (yük / payload). Gerçek örnekler genellikle birden fazla sınıfa girer.</p>
+<table>
+  <tr><th>Tür</th><th>Tanım</th><th>Ayırt edici özellik</th><th>Tipik tespit izi</th></tr>
+  <tr><td><b>Virüs</b></td><td>Başka bir dosyaya kendini ekleyerek çoğalan kod</td><td>Çalışması için taşıyıcı dosyanın çalıştırılması gerekir</td><td>Değişmiş binary hash'leri</td></tr>
+  <tr><td><b>Worm (solucan)</b></td><td>Ağ üzerinden kendi kendine yayılan program</td><td>Kullanıcı etkileşimi gerekmez (ör. WannaCry, SMB açığı)</td><td>Ani, çok sayıda dışa doğru bağlantı</td></tr>
+  <tr><td><b>Trojan (truva atı)</b></td><td>Faydalı görünüp gizli zararlı işlev taşıyan yazılım</td><td>Kendisi yayılmaz; kullanıcı kurar</td><td>İmzasız/beklenmedik yayıncı, şüpheli kalıcılık</td></tr>
+  <tr><td><b>Rootkit</b></td><td>Varlığını (süreç, dosya, bağlantı) gizleyen yazılım</td><td>Kernel veya firmware seviyesinde çalışabilir</td><td>Farklı kaynaklardan alınan listeler arası tutarsızlık</td></tr>
+  <tr><td><b>Ransomware</b></td><td>Verileri şifreleyip fidye isteyen yazılım</td><td>Çoğu zaman önce veriyi dışarı çıkarır (çift şantaj)</td><td>Kısa sürede çok sayıda dosyanın yeniden yazılması, yüksek entropi</td></tr>
+  <tr><td><b>Spyware / Infostealer</b></td><td>Kimlik bilgisi, çerez, tuş vuruşu toplayan yazılım</td><td>Sessiz; uzun süre fark edilmeyebilir</td><td>Tarayıcı profil dosyalarına erişim</td></tr>
+  <tr><td><b>Botnet ajanı</b></td><td>Uzaktan komuta-kontrol (C2) sunucusundan emir alan bot</td><td>DDoS, spam, kripto madenciliği için kullanılır</td><td>Düzenli aralıklı "beacon" trafiği</td></tr>
+</table>
+<div class="ornek"><div class="ornek-baslik">Örnek — Makro virüsü: taşıyıcı dosya neden önemli?</div>
+<p><b>Durum:</b> Bir ofis belgesi (ör. makro içeren bir Word dosyası) e-postayla gelir. Kullanıcı belgeyi açıp makroları etkinleştirirse, makro belgeyi açan başka dosyalara kendi kopyasını ekler.</p>
+<p>Bu davranış virüsün tanımıdır: kod başka bir dosyanın içine girer ve o dosya açıldığında çoğalır. Aynı kod, kullanıcı etkileşimi olmadan ağ üzerinden başka makinelere yayılsaydı worm sınıfına girerdi.</p>
+<div class="sonuc"><b>Sonuç:</b> Sınıflandırmada "kendini nasıl çoğaltır" sorusu ayırt edicidir: taşıyıcı dosya yoluyla çoğalıyorsa virüs, ağ üzerinden kendiliğinden yayılıyorsa worm. Makro otomatik çalıştırmasını kapatmak bu yolu büyük ölçüde keser.</div></div>
+<div class="ornek"><div class="ornek-baslik">Örnek — Botnet ajanının tespit izi: düzenli beacon</div>
+<p><b>Durum:</b> Bir proxy günlüğünde tek bir makineden her 60 saniyede bir, neredeyse aynı boyutta ve aynı dış adrese giden istekler görülüyor. Kullanıcı o saatlerde tarayıcıda hiçbir şey yapmıyor.</p>
+<p>Düzenli aralıklı, insan etkisi taşımayan bu trafik "beacon" olarak adlandırılır ve komuta-kontrol (C2) kanalının tipik izidir. Tespit için aralık (periyodiklik), hedef adresin itibarı ve istek boyutunun dağılımı birlikte incelenir.</p>
+<div class="sonuc"><b>Sonuç:</b> Tek bir istek zararsız görünebilir; ama zaman desenindeki düzenlilik bir botnet ajanına işaret edebilir. Şüpheli makine ağdan izole edilir ve yerel süreç ile zamanlanmış görevler incelenir.</div>
+<div class="ipucu"><b>Sık hata:</b> Düzenli trafiği yalnızca "güncelleme servisi" diye yok saymak. Meşru güncelleme servisleri de düzenli çalışır; ayırt etmek için hedef adres, imza ve süreç bilgisi karşılaştırılır.</div></div>
+
+<h3>🔁 Ransomware Yaşam Döngüsü ve Savunma Noktaları</h3>
+<div class="viz-card">
+  <div class="viz-title">⛓️ Saldırı Zinciri — Her Aşama Bir Tespit Fırsatı</div>
+  <svg class="viz-svg" viewBox="0 0 660 250" xmlns="http://www.w3.org/2000/svg">
+    <g font-size="11" text-anchor="middle">
+      <rect x="10" y="40" width="95" height="60" rx="8" fill="#FFEBEE" stroke="#C62828"/><text x="57" y="65" font-weight="700" fill="#B71C1C">1. İlk erişim</text><text x="57" y="82" fill="#B71C1C" font-size="9">phishing, açık RDP</text>
+      <rect x="117" y="40" width="95" height="60" rx="8" fill="#FFEBEE" stroke="#C62828"/><text x="164" y="65" font-weight="700" fill="#B71C1C">2. Çalıştırma</text><text x="164" y="82" fill="#B71C1C" font-size="9">makro, betik</text>
+      <rect x="224" y="40" width="95" height="60" rx="8" fill="#FFEBEE" stroke="#C62828"/><text x="271" y="65" font-weight="700" fill="#B71C1C">3. Kalıcılık</text><text x="271" y="82" fill="#B71C1C" font-size="9">servis, cron, Run</text>
+      <rect x="331" y="40" width="95" height="60" rx="8" fill="#FFEBEE" stroke="#C62828"/><text x="378" y="65" font-weight="700" fill="#B71C1C">4. Yanal hareket</text><text x="378" y="82" fill="#B71C1C" font-size="9">çalınan parolalar</text>
+      <rect x="438" y="40" width="95" height="60" rx="8" fill="#FFEBEE" stroke="#C62828"/><text x="485" y="65" font-weight="700" fill="#B71C1C">5. Sızdırma</text><text x="485" y="82" fill="#B71C1C" font-size="9">veriyi dışarı al</text>
+      <rect x="545" y="40" width="105" height="60" rx="8" fill="#C62828"/><text x="597" y="65" font-weight="700" fill="#fff">6. Şifreleme</text><text x="597" y="82" fill="#fff" font-size="9">yedekleri sil + şifrele</text>
+      <rect x="10" y="140" width="95" height="70" rx="8" fill="#E8F5E9" stroke="#2E7D32"/><text x="57" y="162" fill="#1B5E20" font-size="9">MFA, e-posta</text><text x="57" y="176" fill="#1B5E20" font-size="9">filtresi, RDP</text><text x="57" y="190" fill="#1B5E20" font-size="9">kapatma</text>
+      <rect x="117" y="140" width="95" height="70" rx="8" fill="#E8F5E9" stroke="#2E7D32"/><text x="164" y="162" fill="#1B5E20" font-size="9">makro engeli,</text><text x="164" y="176" fill="#1B5E20" font-size="9">uygulama izin</text><text x="164" y="190" fill="#1B5E20" font-size="9">listesi</text>
+      <rect x="224" y="140" width="95" height="70" rx="8" fill="#E8F5E9" stroke="#2E7D32"/><text x="271" y="162" fill="#1B5E20" font-size="9">yeni servis /</text><text x="271" y="176" fill="#1B5E20" font-size="9">cron izleme</text><text x="271" y="190" fill="#1B5E20" font-size="9">(auditd)</text>
+      <rect x="331" y="140" width="95" height="70" rx="8" fill="#E8F5E9" stroke="#2E7D32"/><text x="378" y="162" fill="#1B5E20" font-size="9">ağ segmentasyonu,</text><text x="378" y="176" fill="#1B5E20" font-size="9">least privilege,</text><text x="378" y="190" fill="#1B5E20" font-size="9">LAPS</text>
+      <rect x="438" y="140" width="95" height="70" rx="8" fill="#E8F5E9" stroke="#2E7D32"/><text x="485" y="162" fill="#1B5E20" font-size="9">çıkış trafiği</text><text x="485" y="176" fill="#1B5E20" font-size="9">izleme, DLP</text>
+      <rect x="545" y="140" width="105" height="70" rx="8" fill="#2E7D32"/><text x="597" y="162" fill="#fff" font-size="9">çevrimdışı/değişmez</text><text x="597" y="176" fill="#fff" font-size="9">yedek, EDR</text><text x="597" y="190" fill="#fff" font-size="9">davranış engeli</text>
+    </g>
+    <g stroke="#311B92" stroke-width="2"><line x1="105" y1="70" x2="117" y2="70"/><line x1="212" y1="70" x2="224" y2="70"/><line x1="319" y1="70" x2="331" y2="70"/><line x1="426" y1="70" x2="438" y2="70"/><line x1="533" y1="70" x2="545" y2="70"/></g>
+    <text x="330" y="28" font-size="12" font-weight="700" fill="#B71C1C" text-anchor="middle">Saldırgan adımları</text>
+    <text x="330" y="235" font-size="12" font-weight="700" fill="#1B5E20" text-anchor="middle">Savunma / tespit kontrolleri</text>
+  </svg>
+  <div class="viz-caption">Şifreleme zincirin <i>son</i> halkasıdır. Saldırganlar çoğu zaman günlerce içeride kalır (dwell time); erken halkalarda yakalamak, şifrelemeden sonra kurtarmaktan çok daha ucuzdur.</div>
+</div>
+
+<h4>3-2-1(-1-0) yedekleme kuralı</h4>
+<p>Ransomware'e karşı son savunma hattı yedektir: <b>3</b> kopya, <b>2</b> farklı ortam, <b>1</b> kopya başka lokasyonda; modern ekler: <b>1</b> kopya çevrimdışı veya değişmez (immutable — belirli süre silinemez/değiştirilemez), <b>0</b> hata (geri yükleme düzenli test edilir). Yedekleme sunucusu da etki alanına (domain) bağlı aynı parolayla yönetiliyorsa saldırgan onu da siler — yedek altyapısı ayrı kimlik bilgileriyle izole edilmelidir.</p>
+<p>İki metrik önemlidir: <b>RPO</b> (Recovery Point Objective — kabul edilebilir en fazla veri kaybı süresi) ve <b>RTO</b> (Recovery Time Objective — sistemin yeniden ayağa kalkması için kabul edilebilir en uzun süre).</p>
+<div class="ornek"><div class="ornek-baslik">Örnek — 3-2-1 kuralını küçük bir ofiste uygulamak</div>
+<p><b>Durum:</b> Yirmi kişilik bir ofisin proje dosyaları sunucudaki bir diskte duruyor. Kural şöyle uygulanabilir:</p>
+<ol>
+  <li><b>3 kopya:</b> sunucudaki asıl veri, aynı binada harici disk ve uzak konumda bulut yedeği.</li>
+  <li><b>2 ortam:</b> yerel disk ile bulut (farklı teknoloji ya da sağlayıcı).</li>
+  <li><b>1 kopya uzakta:</b> bulut yedeği farklı bir bölgede tutulur.</li>
+  <li><b>1 değişmez/çevrimdışı kopya:</b> haftalık harici disk yedek işi bittikten sonra çıkarılıp kilitli bir dolapta saklanır; bulut tarafında da yedeklerin belirli süre silinmesini engelleyen bir kilit (object lock / retention) açılır.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> Ransomware sunucudaki asıl veriyi şifrelese bile çevrimdışı ve değişmez kopyalar sağlam kalır. Bu kopyalar, ana sistemin yönetici hesabından ayrı kimlik bilgileriyle yönetilmelidir.</div></div>
+<div class="ornek"><div class="ornek-baslik">Örnek — Geri yükleme testiyle RTO ölçmek</div>
+<p><b>Durum:</b> Ekip, en son yedekten 200 GB'lık bir dosya sunucusunu test makinesine geri yükler. Süreç 3 saat 20 dakika sürer ve rastgele seçilen dosyaların açılabildiği kontrol edilir.</p>
+<p>Bu süre, ölçülmüş bir alt sınırdır. Gerçek bir kesintide ağ, DNS ve bağımlı servislerin hazırlanması süreyi uzatabilir. Test sonucu yazılı olarak kaydedilir ve RTO hedefiyle karşılaştırılır.</p>
+<div class="sonuc"><b>Sonuç:</b> Ölçülen süre hedeften uzunsa ya yedekleme altyapısı güçlendirilir ya da hedef gerçekçi biçimde yeniden tanımlanır. Test edilmemiş bir yedek, RTO hakkında hiçbir şey söylemez.</div>
+<div class="ipucu"><b>Sık hata:</b> Yedek işinin "başarılı" yazmasını geri yükleme yeterliliği sanmak. Başarı mesajı yalnız yazma işlemini gösterir; geri yüklenebilirliği ayrıca kanıtlamak gerekir.</div></div>
+
+<h3>🔍 Analiz Yöntemleri</h3>
+<div class="compare-grid">
+  <div class="compare-cell" style="background:#E3F2FD"><b>🧊 Statik analiz</b>Dosyayı çalıştırmadan incelemek: hash (SHA-256), <code>file</code>, <code>strings</code>, PE/ELF başlıkları, içe aktarılan fonksiyonlar, <b>entropi</b>. Hızlı ve güvenli; ama paketlenmiş (packed) / şifrelenmiş örneklerde sınırlı.</div>
+  <div class="compare-cell" style="background:#FFF3E0"><b>🔥 Dinamik analiz</b>Dosyayı izole bir <b>sandbox</b>'ta çalıştırıp davranışını gözlemek: açılan dosyalar, oluşturulan süreçler, ağ bağlantıları, kalıcılık. Gerçek davranışı gösterir; ama sanal makineyi algılayıp "uslu" duran örnekler olabilir.</div>
+</div>
+<p><b>Entropi</b>, bir veri bloğundaki "rastgelelik" ölçüsüdür. Bayt başına Shannon entropisi <code>H = −Σ pᵢ·log₂(pᵢ)</code> formülüyle hesaplanır ve 0 ile 8 bit arasındadır. Düz metin tipik olarak 3,5–5 bit, sıkıştırılmış veya şifrelenmiş veri ise 8'e çok yakındır. Bir dizindeki dosyaların entropisi aniden 8'e yaklaşıyorsa bu, ransomware şifrelemesinin güçlü bir göstergesidir.</p>
+<div class="ornek"><div class="ornek-baslik">Örnek — Statik bakış: file ve strings ile ilk değerlendirme</div>
+<p><b>Durum:</b> Elinde adı şüpheli bir ikili dosya var. Çalıştırmadan önce, izole bir analiz makinesinde şu temel komutlarla ilk fikir edinilir:</p>
+<pre><code>file supheli.bin                  # tür ve mimari (ör. ELF 64-bit veya PE32+)
+sha256sum supheli.bin             # bilinen zararlı hash listeleriyle karşılaştırmak için
+strings -n 8 supheli.bin | less   # en az 8 karakterlik okunabilir metin: URL, dosya yolu, komut adları</code></pre>
+<p>Çıktıda yalnızca anlamsız karakterler ve çok yüksek entropi görülürse dosya paketlenmiş (packed) olabilir; bu durumda dinamik analiz ya da paketleyici tespiti gerekir.</p>
+<div class="sonuc"><b>Sonuç:</b> Üç komut, dosyayı çalıştırmadan türünü, kimliğini ve olası iz bırakan dizgilerini ortaya çıkarır. Okunabilir bir URL ya da yol bulunursa bu, bir YARA kuralı veya ağ engeli için girdi olabilir.</div></div>
+<div class="ornek"><div class="ornek-baslik">Örnek — Dinamik analiz: dosyanın bıraktığı izleri gözlemlemek</div>
+<p><b>Durum:</b> Statik bulgular yetersiz. Ağı kesik, anlık görüntü (snapshot) alınmış bir izole VM içinde, şüpheli dosyanın açtığı dosyaları ve bağlantıları izlemek için sistem çağrılarını kaydedersin:</p>
+<pre><code>strace -f -e trace=openat,connect,execve -o iz.txt ./supheli_ornek   # yalnızca izole VM'de
+grep -E 'connect|execve' iz.txt</code></pre>
+<p>Beklenen izler: <code>execve</code> satırlarında yeni süreçlerin başlatılması, <code>connect</code> satırlarında dış adreslere bağlantı denemeleri, <code>openat</code> satırlarında belirli dizinlere yazma girişimleri. Bu kayıtlar, EDR'a verilecek davranış kuralı için somut bir kaynak olur.</p>
+<div class="sonuc"><b>Sonuç:</b> Dinamik analiz dosyanın gerçekte ne yaptığını gösterir; statik analiz ise ne yapabileceğine dair ipucu verir. İkisi birlikte kullanıldığında kanıt güçlenir.</div>
+<div class="ipucu"><b>Sık hata:</b> Analizi ağa bağlı gerçek makinede yapmak. Dış bağlantıyı gözlemek için bile ortam yalıtılmış ve kayıt altına alınmış olmalıdır.</div></div>
+
+<h3>🧾 YARA — Desen Tabanlı Tespit Kuralları</h3>
+<p><b>YARA</b>, dosya veya bellek içeriğinde metin/bayt desenleri arayan bir kural dilidir; "malware analistlerinin grep'i" olarak bilinir. Kural üç bölümden oluşur: <code>meta</code> (açıklama), <code>strings</code> (aranacak desenler) ve <code>condition</code> (eşleşme mantığı).</p>
+<pre><code>rule Ransom_Note_Generic
+{
+    meta:
+        description = "Genel fidye notu ve golge kopya silme izleri (egitim amacli)"
+        author      = "Sistem Guvenligi dersi"
+    strings:
+        $n1 = "YOUR FILES HAVE BEEN ENCRYPTED" ascii wide nocase
+        $n2 = "bitcoin" ascii wide nocase
+        $n3 = ".onion" ascii wide nocase
+        $c1 = "vssadmin delete shadows" ascii wide nocase
+    condition:
+        filesize &lt; 5MB and ( 2 of ($n*) or $c1 )
+}</code></pre>
+<pre><code># Kullanım (yalnızca tarama — dosyaya dokunmaz)
+yara -r ransom.yar /home          # dizini özyinelemeli tara
+yara -s ransom.yar ornek.txt      # hangi string eşleşti göster</code></pre>
+<p><code>nocase</code> büyük/küçük harf duyarsız, <code>wide</code> UTF-16 (Windows'ta yaygın) karşılığını da arar. <code>2 of ($n*)</code>, adı <code>$n</code> ile başlayan stringlerden en az ikisinin eşleşmesi demektir — tek bir genel kelime ("bitcoin") yanlış alarm (false positive) üretir, kombinasyon kuralı daha isabetli yapar.</p>
+<div class="ornek"><div class="ornek-baslik">Örnek — Kuralı temiz dosyalarda sınamak</div>
+<p><b>Durum:</b> <code>Ransom_Note_Generic</code> kuralını bir sunucuya dağıtmadan önce, bilinen temiz dizinlerde yanlış alarm üretip üretmediğini denersin.</p>
+<pre><code>yara -r ransom.yar /usr/share/doc         # temiz belgeler dizini
+yara -r ransom.yar /home/ortak/raporlar   # kurumun iş dosyaları</code></pre>
+<p>Eşleşme olursa her satır <code>kural_adı dosya_yolu</code> biçiminde yazılır. Hiçbir satır çıkmıyorsa kural bu dizinlerde eşleşme üretmemiştir.</p>
+<div class="sonuc"><b>Sonuç:</b> Temiz dizinlerde çıkan her eşleşme kuralın gevşek olduğunu gösterir; kural daraltılmadan canlı ortama alınmamalıdır. Hiç eşleşme çıkmaması ise kuralın doğru çalıştığını kanıtlamaz; bilinen örneklerle ayrıca denenmelidir.</div></div>
+
+<h3>🛡️ EDR ve Antivirüs</h3>
+<p>Klasik <b>antivirüs</b> ağırlıklı olarak imza (bilinen dosya hash'i / desen) ile çalışır. <b>EDR</b> (Endpoint Detection and Response — uç nokta tespit ve müdahale) ise sürekli telemetri toplar (süreç ağacı, komut satırları, ağ, dosya olayları), <b>davranış</b> kurallarıyla tespit yapar ve müdahale imkânı verir (süreci öldürme, makineyi ağdan izole etme). Linux'ta benzer telemetri <code>auditd</code>, eBPF tabanlı <b>Falco</b> veya osquery ile toplanabilir (7. ve 9. dersler).</p>
+
+<p><b>Neden hash imzası tek başına yetmez?</b> SHA-256 gibi kriptografik hash fonksiyonları <b>çığ etkisi</b> (avalanche effect) gösterir: girdideki tek bir bit değişince çıktının yaklaşık yarısı değişir. Bu, bütünlük denetimi için mükemmel bir özelliktir, ama tespit için bir zaaftır. Saldırgan zararlının sonuna tek bir anlamsız bayt eklese ya da her kurbana yeniden paketlenmiş bir kopya gönderse (<b>polimorfizm</b>), hash tamamen değişir ve "bilinen kötü hash" listesi işe yaramaz. Savunmacılar bu yüzden katmanlı ilerler: <b>bulanık hash</b> (fuzzy hashing, ör. ssdeep) "bu dosya bilinen bir örneğe yüzde kaç benziyor?" sorusunu cevaplar; YARA dosyanın değişmeyen parçalarını (dizeler, kod kalıpları) arar; EDR ise dosyaya değil, <i>davranışa</i> bakar. Kod nasıl değişirse değişsin, bir ransomware'in sonunda yüzlerce dosyayı yeniden yazması gerekir.</p>
+<pre><code># Falco tarzı davranış kuralı fikri (tespit): web sunucusu kullanıcısı kabuk başlatırsa uyar
+- rule: Web sunucusundan kabuk
+  condition: spawned_process and user.name = "www-data" and proc.name in (bash, sh, dash)
+  output: "www-data kabuk acti (komut=%proc.cmdline ebeveyn=%proc.pname)"
+  priority: WARNING</code></pre>
+<div class="ornek"><div class="ornek-baslik">Örnek — Hash değişimi: imza tabanlı tespitin sınırı</div>
+<p><b>Durum:</b> Bir dosyanın sonuna tek bir anlamsız bayt eklendiğini düşün. SHA-256 değeri tamamen değişir ve "bilinen kötü hash" listesi bu kopyayı tanımaz.</p>
+<pre><code>echo -n "merhaba" | sha256sum
+echo -n "merhabb" | sha256sum    # tek harf farkı: çıktının neredeyse tamamı değişir</code></pre>
+<p>İki çıktıyı karşılaştırdığında karakterlerin büyük çoğunluğunun farklı olduğunu, iki hash arasında gözle fark edilir bir benzerlik bulunmadığını görürsün. Bu çığ etkisi bütünlük denetimi için istenen bir özelliktir, ama imza tabanlı tespit için bir zayıflıktır.</p>
+<div class="sonuc"><b>Sonuç:</b> Hash ile tespit yalnızca bilinen bir kopyayı yakalar. Aynı zararlının yeni bir kopyası, davranışı değişmediği sürece EDR'ın davranış kuralıyla yakalanabilir.</div></div>
+<div class="ornek"><div class="ornek-baslik">Örnek — Süreç ağacındaki şüpheli ilişki</div>
+<p><b>Durum:</b> EDR telemetrisinde bir belge işleyicisinin (ör. <code>winword.exe</code>) hemen ardından bir komut yorumlayıcının (<code>powershell.exe</code>) başlatıldığı, sonra dış bir adrese bağlantı kurulduğu görülüyor. Kullanıcı belgede hiçbir şey yapmadığını söylüyor.</p>
+<p>Belge uygulamasının normalde kabuk başlatmaması nedeniyle bu ilişki davranış kuralı olarak işaretlenir. Kural dosyanın adına değil davranışa bağlıdır; bu yüzden yeni çıkan bir örnekte de işe yarar.</p>
+<div class="sonuc"><b>Sonuç:</b> Süreç ağacı (ebeveyn → çocuk) ve ağ olayı birlikte değerlendirildiğinde, dosyanın adı değişse bile tespit sürer. Analist süreç ağacını açarak olay zincirini hızlıca inceleyebilir.</div>
+<div class="ipucu"><b>Sık hata:</b> Her uyarıyı tek başına zararlı kabul etmek. Bazı yönetici betikleri de aynı ilişkiyi üretir; istisnalar kurum bazında ve gerekçeli tanımlanmalıdır.</div></div>
+
+<h3>🕳️ Rootkit ve UEFI Bootkit</h3>
+<p><b>Rootkit</b>, işletim sisteminin kendisini yalan söyletir: <code>ps</code> veya <code>ls</code> çıktısından kendi süreç/dosyalarını çıkarır. Seviyeleri:</p>
+<ul>
+  <li><b>Kullanıcı modu:</b> <code>LD_PRELOAD</code> ile kütüphane fonksiyonlarını kancalar. Tespit: <code>/etc/ld.so.preload</code> dosyasının varlığı, paket hash doğrulaması (<code>rpm -Va</code>, <code>debsums</code>).</li>
+  <li><b>Kernel modu:</b> zararlı kernel modülü syscall tablosunu veya kernel veri yapılarını değiştirir. Önlem: modül imza zorunluluğu, <code>kernel.modules_disabled=1</code>, kernel lockdown modu.</li>
+  <li><b>Bootkit / UEFI:</b> işletim sisteminden <i>önce</i> çalışır (bootloader veya firmware'de). OS yeniden kurulsa bile kalabilir. Önlem: <b>Secure Boot</b>, TPM ile measured boot (8. ders), firmware güncellemeleri ve firmware yazma korumaları.</li>
+</ul>
+<p><b>Çapraz görünüm</b> (cross-view) tespiti: aynı bilgiyi iki farklı yoldan al ve karşılaştır. Örneğin <code>/proc</code> dizinindeki PID'ler ile <code>ps</code> çıktısı farklıysa biri yalan söylüyor demektir. En güvenilir yöntem, şüpheli sistemi kapatıp diski <i>temiz</i> bir sistemden incelemektir (offline analiz).</p>
+<div class="viz-card">
+  <div class="viz-title">🕳️ Rootkit Katmanları ve Tespit Kaynakları</div>
+  <svg class="viz-svg" viewBox="0 0 660 320" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="okRk" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#311B92"/></marker></defs>
+    <text x="220" y="22" font-size="12" font-weight="700" fill="#311B92" text-anchor="middle">Katman</text>
+    <text x="530" y="22" font-size="12" font-weight="700" fill="#1B5E20" text-anchor="middle">Tespit / önlem kaynağı</text>
+    <line x1="45" y1="40" x2="45" y2="298" stroke="#311B92" stroke-width="2" marker-end="url(#okRk)"/>
+    <text transform="translate(26,169) rotate(-90)" font-size="11" fill="#311B92" text-anchor="middle">aşağı indikçe tespit zorlaşır</text>
+    <rect x="70" y="35" width="300" height="55" rx="8" fill="#E3F2FD" stroke="#1565C0" stroke-width="2"/>
+    <text x="220" y="58" font-size="12" font-weight="700" fill="#0D47A1" text-anchor="middle">Uygulama</text>
+    <text x="220" y="75" font-size="11" fill="#0D47A1" text-anchor="middle">ps, ls, top</text>
+    <rect x="70" y="105" width="300" height="55" rx="8" fill="#E8F5E9" stroke="#2E7D32" stroke-width="2"/>
+    <text x="220" y="128" font-size="12" font-weight="700" fill="#1B5E20" text-anchor="middle">Kütüphane</text>
+    <text x="220" y="145" font-size="11" fill="#1B5E20" text-anchor="middle">libc, LD_PRELOAD kancası</text>
+    <rect x="70" y="175" width="300" height="55" rx="8" fill="#FFF3E0" stroke="#E65100" stroke-width="2"/>
+    <text x="220" y="198" font-size="12" font-weight="700" fill="#BF360C" text-anchor="middle">Kernel</text>
+    <text x="220" y="215" font-size="11" fill="#BF360C" text-anchor="middle">syscall tablosu, kernel modülü</text>
+    <rect x="70" y="245" width="300" height="55" rx="8" fill="#FFEBEE" stroke="#C62828" stroke-width="2"/>
+    <text x="220" y="268" font-size="12" font-weight="700" fill="#B71C1C" text-anchor="middle">Önyükleyici / UEFI firmware</text>
+    <text x="220" y="285" font-size="11" fill="#B71C1C" text-anchor="middle">bootkit; işletim sisteminden önce çalışır</text>
+    <g stroke="#311B92" stroke-width="1.5" marker-end="url(#okRk)">
+      <line x1="370" y1="62" x2="408" y2="62"/><line x1="370" y1="132" x2="408" y2="132"/><line x1="370" y1="202" x2="408" y2="202"/><line x1="370" y1="272" x2="408" y2="272"/>
+    </g>
+    <g fill="#E8F5E9" stroke="#2E7D32" stroke-width="2">
+      <rect x="410" y="35" width="240" height="55" rx="8"/><rect x="410" y="105" width="240" height="55" rx="8"/><rect x="410" y="175" width="240" height="55" rx="8"/><rect x="410" y="245" width="240" height="55" rx="8"/>
+    </g>
+    <g font-size="11" fill="#1B5E20" text-anchor="middle">
+      <text x="530" y="59">Paket hash doğrulaması</text><text x="530" y="76">çapraz görünüm (/proc ↔ ps)</text>
+      <text x="530" y="136">/etc/ld.so.preload denetimi</text>
+      <text x="530" y="206">Modül imzası, kernel lockdown</text>
+      <text x="530" y="276">Secure Boot, TPM PCR değerleri</text>
+    </g>
+  </svg>
+  <div class="viz-caption">Rootkit ne kadar alt katmanda çalışırsa üstteki araçların çıktısına o kadar az güvenilir. Her katmanın kendine uygun bir tespit veya önlem kaynağı vardır.</div>
+</div>
+<div class="ornek"><div class="ornek-baslik">Örnek — Kernel katmanı için önlem durumu</div>
+<pre><code>cat /proc/sys/kernel/modules_disabled    # 1: yeniden başlatmaya kadar yeni kernel modülü yüklenemez
+cat /sys/kernel/security/lockdown        # örnek çıktı: none [integrity] confidentiality (köşeli parantez seçili kipi gösterir)</code></pre>
+<div class="sonuc"><b>Sonuç:</b> <code>modules_disabled</code> değeri 1 ise kernel modül yoluyla kötü amaçlı kod eklenemez. Lockdown kipi <code>integrity</code> veya <code>confidentiality</code> ise root bile çekirdeğe doğrudan yazamaz. Bu ayarların açık olduğu, kurulum belgesiyle karşılaştırılarak doğrulanmalıdır.</div></div>
+<div class="ornek"><div class="ornek-baslik">Örnek — Secure Boot durumunu doğrulamak</div>
+<pre><code>mokutil --sb-state          # beklenen çıktı: SecureBoot enabled</code></pre>
+<p>Secure Boot kapalıysa imzasız bir önyükleyiciyi engelleyen bir katman yoktur. Bu durumda TPM'deki ölçüm değerleri (PCR) de beklenen referansla karşılaştırılmadan bir anlam taşımaz.</p>
+<div class="sonuc"><b>Sonuç:</b> Secure Boot açık olsa bile firmware güncel değilse bilinen açıklar kalabilir; bu yüzden firmware güncellemeleri ayrıca takip edilmelidir.</div>
+<div class="ipucu"><b>Sık hata:</b> Secure Boot'un açık olmasını "firmware temiz" diye yorumlamak. Secure Boot yalnızca imzalı bileşenleri doğrular; imzalı ama açıklı bir bileşen yine risk taşır.</div></div>
+
+<div class="antipattern"><b>❌ Anti-Pattern: "Antivirüs var, yedeğe gerek yok."</b> İmza tabanlı koruma yeni (zero-day) veya paketlenmiş örnekleri kaçırabilir. Aynı ağdaki, sürekli bağlı bir NAS "yedek" değildir; ransomware onu da şifreler. Savunma katmanlı olmalı: önleme + tespit + kurtarma.</div>
+
+<h3>🌍 Sahadan İki Vaka: WannaCry ve NotPetya</h3>
+<p><b>WannaCry</b> (Mayıs 2017), taksonomideki iki ekseni birleştirdiği için öğreticidir: yükü ransomware'di, yayılması ise bir <b>worm</b> gibiydi. Windows'un SMBv1 protokolündeki bir açığı (EternalBlue, MS17-010) kullanarak kullanıcı etkileşimi olmadan ağdaki diğer makinelere atladı ve dünya çapında çok sayıda kurumu, aralarında hastanelerin de bulunduğu sistemleri etkiledi. İşin can sıkıcı yanı, açığın yamasının saldırıdan yaklaşık iki ay önce yayımlanmış olmasıydı. Bir ay sonra görülen <b>NotPetya</b> ise kendini fidye yazılımı gibi gösteriyordu, ama verileri geri döndürülebilir biçimde şifrelemek yerine fiilen yok ediyordu (<b>wiper</b>). Fidyeyi ödeyenler de dosyalarını geri alamadı.</p>
+<p>Bu iki vakadan çıkan dersler doğrudan bu dersteki kontrollere karşılık gelir: yamaları zamanında uygulamak (11. ders), SMBv1 gibi eski protokolleri kapatmak, ağı bölümlere ayırarak worm'un yatay hareketini sınırlamak ve çevrimdışı/değişmez yedek tutmak.</p>
+<div class="ornek"><div class="ornek-baslik">Örnek — SMBv1 kapalı mı? (Windows, yönetici PowerShell)</div>
+<pre><code>Get-SmbServerConfiguration | Select-Object EnableSMB1Protocol
+# beklenen değer: False</code></pre>
+<p>WannaCry'ın yayılmasında kullanılan eski protokol, yönetilen ortamlarda kapatılarak bu yol kapatılır. Kapatma değişikliği tüm istemcileri ve eski uygulamaları da etkileyebileceği için önce envanter çıkarılır.</p>
+<div class="sonuc"><b>Sonuç:</b> <code>False</code> çıktısı, sunucu tarafında SMBv1'in devre dışı olduğunu gösterir. Bu tek başına yeterli değildir; yamaların uygulandığı ayrıca kontrol edilmelidir.</div></div>
+<div class="ornek"><div class="ornek-baslik">Örnek — Ağ segmentasyonuyla yatay hareketi sınırlamak</div>
+<p><b>Durum:</b> Bir ofiste kullanıcı, yazıcı ve muhasebe ağları ayrı VLAN'lardadır. Güvenlik duvarı kuralı şudur: kullanıcı VLAN'ından yalnızca dosya sunucusunun SMB portuna (445) ve yazıcıya izin verilir; kullanıcılar arasında 445 trafiği reddedilir.</p>
+<p>Bu kural, bir worm ilk makineye girse bile yayılmasını bir segmentle sınırlar. Kuralın işe yaradığı, sınır dışı denemelerin günlüğe düştüğü test edilerek doğrulanır.</p>
+<div class="sonuc"><b>Sonuç:</b> Segmentasyon, saldırının yalnızca ele geçirilen makinede kalmasını sağlar. Kural kümesi ne kadar dar tutulursa yatay hareket o kadar zorlaşır.</div></div>
+
+<h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
+<ul>
+  <li><b>"Linux'ta zararlı yazılım olmaz":</b> Sunucu dünyasında Linux'u hedef alan kripto madenciler, botnet'ler (ör. IoT cihazlarına yayılanlar) ve ransomware sürümleri yaygındır; masaüstündeki görece azlık, sunucular için bir güvence değildir.</li>
+  <li><b>"Fidyeyi ödersek veriler geri gelir":</b> Hiçbir garantisi yoktur (NotPetya örneği); ayrıca çift şantajda çalınan veri zaten saldırganın elindedir.</li>
+  <li><b>"Sandbox'ta temiz çıktıysa güvenlidir":</b> Birçok zararlı sanal ortamı ya da analiz araçlarını algılayıp hiçbir şey yapmaz veya saatlerce bekleyerek (gecikmeli yük) analiz süresini atlatır.</li>
+  <li><b>"Yedek almak yeter":</b> Yedek, saldırganın erişebileceği bir yerdeyse o da şifrelenir; düzenli geri yükleme testi yapılmamış yedek de çoğu zaman beklendiği gibi çalışmaz.</li>
+  <li><b>Hash'i değişmeyen dosyayı temiz saymak:</b> Paket bütünlük kontrolü sistem dosyalarını doğrular, ama bellekte çalışan ya da hiç diske yazılmayan (fileless) zararlıları görmez.</li>
+</ul>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 1 (Kolay) — Sınıflandırma</div>
+<p><b>Soru:</b> Bir program "ücretsiz PDF dönüştürücü" olarak indiriliyor; kurulunca tarayıcıdaki kayıtlı parolaları bir sunucuya gönderiyor ve kendini başka makinelere kopyalamıyor. Hangi sınıflara girer?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Faydalı görünüp gizli işlev taşıyor, kullanıcı kendisi kuruyor → <b>Trojan</b> (yayılma vektörü).</li>
+  <li>Kimlik bilgisi topluyor → <b>Spyware / infostealer</b> (yük).</li>
+  <li>Kendi kendine yayılmıyor → worm değil; başka dosyaya eklenmiyor → virüs değil.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> Trojan biçiminde dağıtılan bir infostealer.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Her zararlıya "virüs" demek. Virüs özel olarak başka dosyaya eklenerek çoğalan türdür.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 2 (Kolay) — RPO ile veri kaybı</div>
+<p><b>Soru:</b> Bir dosya sunucusunun yedeği her gece 02:00'de alınıyor. Ransomware çarşamba 17:00'de dosyaları şifreliyor ve yedekler sağlam. En fazla kaç saatlik veri kaybedilir? RPO'yu 1 saate indirmek için ne yapılabilir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Son sağlam yedek: çarşamba 02:00.</li>
+  <li>Kayıp penceresi: 02:00 → 17:00 = <b>15 saat</b>.</li>
+  <li>RPO = 1 saat için saatlik artımlı yedek veya dosya sistemi anlık görüntüsü (snapshot; ör. ZFS/Btrfs) gerekir; anlık görüntüler salt-okunur ve saldırganın erişemeyeceği bir yerde tutulmalıdır.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> 15 saat veri kaybı; saatlik, değişmez snapshot ile RPO ≤ 1 saat yapılabilir.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Saldırganın içeride günlerce kaldığını unutmak: şifreleme öncesi yedekler de bozulmuş olabilir. Bu yüzden yedekler <i>birden fazla nesil</i> (ör. 30 gün) saklanır.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 3 (Orta) — Entropi hesabı</div>
+<p><b>Soru:</b> (a) <code>AAAABBBB</code> ve (b) <code>AAAABBCD</code> baytlarının Shannon entropisini hesapla. (c) Düz Türkçe metin ve 1 MB rastgele veri için tipik değerler nedir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>(a) p(A)=4/8=0,5, p(B)=0,5. H = −(0,5·log₂0,5 + 0,5·log₂0,5) = −(0,5·(−1)·2) = <b>1,0 bit/bayt</b>.</li>
+  <li>(b) p(A)=0,5, p(B)=0,25, p(C)=p(D)=0,125. H = 0,5·1 + 0,25·2 + 2·(0,125·3) = 0,5 + 0,5 + 0,75 = <b>1,75 bit/bayt</b>.</li>
+  <li>(c) Python ile ölçüldü: tekrarlı düz metin örneği ≈ <b>3,96</b>; <code>os.urandom</code> ile üretilen 1 MB veri ≈ <b>7,9998</b>.</li>
+</ol>
+<pre><code>import math, collections, os
+def H(b):
+    c = collections.Counter(b); n = len(b)
+    return -sum(v/n * math.log2(v/n) for v in c.values())
+print(H(b"AAAABBBB"))            # 1.0
+print(H(b"AAAABBCD"))            # 1.75
+print(round(H(os.urandom(1&lt;&lt;20)), 4))  # ~7.9998</code></pre>
+<div class="sonuc"><b>Sonuç:</b> 1,0 ve 1,75 bit; metin ≈ 4, şifreli/rastgele veri ≈ 8.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Yüksek entropiyi tek başına "zararlı" saymak. ZIP, JPEG, MP4 dosyaları da ≈ 8'dir. Asıl sinyal <i>değişim</i>dir: düşük entropili <code>.docx</code>/<code>.txt</code> dosyalarının kısa sürede yüksek entropiliye dönüşmesi.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 4 (Orta) — YARA kuralını değerlendirme</div>
+<p><b>Soru:</b> Yukarıdaki <code>Ransom_Note_Generic</code> kuralı şu üç dosyada eşleşir mi? (1) <code>not.txt</code>: "Oops! YOUR FILES HAVE BEEN ENCRYPTED. Pay 0.1 Bitcoin to xyz.onion" (2) <code>rapor.txt</code>: "Bitcoin fiyatları bu hafta düştü." (3) <code>temizle.bat</code>: "vssadmin delete shadows /all /quiet"</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>(1) $n1 ✓, $n2 ✓ (nocase: "Bitcoin"), $n3 ✓ → 3 of $n ≥ 2 → <b>eşleşir</b>.</li>
+  <li>(2) Yalnızca $n2 ✓ → 1 &lt; 2, $c1 yok → <b>eşleşmez</b> (iyi: haber metni yanlış alarm üretmedi).</li>
+  <li>(3) $c1 ✓ → <code>or $c1</code> sağlanır → <b>eşleşir</b>.</li>
+  <li>Doğrulama: Ortamda <code>yara</code> kurulu olmadığından aynı mantık küçük bir Python betiğiyle test edildi; sonuçlar: not.txt=True, rapor.txt=False, temizle.bat=True.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> 1 ve 3 eşleşir, 2 eşleşmez.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> (3) gibi bir dosya bir yöneticinin meşru bakım betiği de olabilir. Bir YARA eşleşmesi "kanıt" değil "inceleme tetikleyicisi"dir; kuralları önce temiz dosya kümesinde (goodware) test ederek yanlış alarm oranını ölç.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 5 (Zor) — Kullanıcı modu rootkit şüphesini doğrulama</div>
+<p><b>Soru:</b> Bir sunucuda CPU sürekli %100, ama <code>top</code> hiçbir süreç göstermiyor. Rootkit şüphesini hangi adımlarla, sistemi bozmadan doğrularsın?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li><b>Çapraz görünüm:</b> <code>ls /proc | grep -E '^[0-9]+$' | sort -n</code> ile kernel'in gördüğü PID'leri al; <code>ps -e -o pid=</code> çıktısıyla karşılaştır. <code>/proc</code>'ta olup <code>ps</code>'te olmayan PID gizlenmiş süreçtir.</li>
+  <li><b>Önyükleme kancası kontrolü:</b> <code>cat /etc/ld.so.preload</code> — normal sistemde bu dosya genellikle yoktur. Varsa içindeki <code>.so</code> yolu kullanıcı modu rootkit'in klasik izidir.</li>
+  <li><b>Statik binary ile bak:</b> kancalanmış libc'den etkilenmeyen, statik derlenmiş bir araçla (ör. busybox) listeyi tekrar al.</li>
+  <li><b>Paket bütünlüğü:</b> <code>rpm -Va</code> veya <code>debsums -c</code> ile sistem binary'lerinin paket hash'lerine uyup uymadığını kontrol et.</li>
+  <li><b>Kanıt koruma:</b> bulguları kaydet, mümkünse bellek imajı al, makineyi ağdan izole et; kesin temizlik için güvenilir medyadan yeniden kurulum.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> /proc ↔ ps tutarsızlığı + <code>/etc/ld.so.preload</code> varlığı, kullanıcı modu rootkit'i güçlü biçimde gösterir.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Bulaşmış sistemi "temizledim" diye kullanmaya devam etmek. Rootkit seviyesinde ele geçirilmiş bir sistemin hiçbir aracına güvenilemez; yeniden kurulum ve tüm parolaların/anahtarların değiştirilmesi gerekir.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 6 (Zor) — Ransomware davranış eşiği</div>
+<p><b>Soru:</b> Bir EDR kuralı "tek bir süreç 60 saniyede 200'den fazla farklı dosyayı yeniden yazarsa ve yazılan dosyaların ortalama entropisi &gt; 7,5 ise süreci askıya al" diyor. Bir şifreleyici saniyede 25 dosya işliyor. Kaç saniyede tetiklenir ve o ana kadar kaç dosya kaybedilir? Bu kural bir yedekleme yazılımını neden yanlış yakalayabilir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Eşik "200'den fazla" → 201. dosyada tetiklenir. 201 / 25 = 8,04 → yaklaşık <b>9. saniyede</b> (8 saniyede 200 dosya, eşik henüz aşılmamış).</li>
+  <li>Tetiklenene kadar şifrelenen dosya ≈ <b>201</b>. Bu dosyalar shadow kopya / snapshot'tan geri yüklenir; geri kalan binlerce dosya korunur.</li>
+  <li>Yedekleme/sıkıştırma yazılımları da çok sayıda yüksek entropili dosya yazar → yanlış alarm. Çözüm: imzalı ve bilinen yedekleme süreçlerini (yol + imza ile) istisna listesine almak; ayrıca "orijinal dosyanın üzerine yazma + uzantı değiştirme" gibi ek sinyaller kullanmak.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> ≈ 9 saniye, ≈ 201 dosya kaybı; istisna listesi ve çoklu sinyal ile yanlış alarm azaltılır.</div>
+<div class="ipucu"><b>💡 İpucu:</b> Tespit kurallarında her zaman <b>duyarlılık ↔ yanlış alarm</b> dengesi vardır. Eşiği düşürmek kaybı azaltır ama operasyonu yorar.</div></div>
+<script type="application/json" class="quiz-data">{"title":"Kendini Sına: Zararlı Yazılımlar","intro":"Malware türleri, ransomware zinciri, YARA, EDR ve rootkit üzerine kısa sorular. Bir şık seçtiğinde doğru cevap ve açıklama hemen görünür.","questions":[{"q":"Kendi kendine ağ üzerinden yayılan ve kullanıcı etkileşimi gerektirmeyen zararlı tür hangisidir?","opts":["Trojan","Worm (solucan)","Spyware","Rootkit"],"a":1,"explain":"Worm bağımsız bir program olarak ağdaki diğer makinelere kendi kendine yayılır. Trojan ise kullanıcının kendisinin kurmasına dayanır."},{"q":"Ransomware zincirinde şifrelemeden önce yakalanabilecek bir aşama hangisidir?","opts":["Yalnızca şifrelemenin bitişi","Fidye notunun yazılması","Kalıcılık (servis, cron, Run) kurulumu","Yedeklerin çevrimdışı alınması"],"a":2,"explain":"Saldırı bir zincirdir; kalıcılık, yanal hareket ve sızdırma aşamalarında izleme yapılabilir. Şifreleme zincirin son halkasıdır."},{"q":"Bir dizindeki dosyaların entropisi aniden 8'e yaklaşırsa bu neyin güçlü göstergesidir?","opts":["Düz metin dosyalarının normal olduğunun","Ransomware şifrelemesinin","Kullanıcı parolası değişiminin","Yedeklerin sıkı tutulduğunun"],"a":1,"explain":"Ani yüksek entropi değişimi ransomware şifrelemesine işaret eder. Yine de ZIP veya JPEG dosyaları da yüksek entropilidir; asıl sinyal değişimdir."},{"q":"Hash imzası tek başına neden yetersiz kalır?","opts":["Hash fonksiyonları çok yavaştır","Hash'ler bellekte saklanamaz","Hash'ler yalnızca Windows'ta çalışır","Polimorfizm ile küçük değişiklikler hash'i tamamen değiştirir"],"a":3,"explain":"Çığ etkisi nedeniyle tek bir bit değişince hash tamamen değişir. Bilinen kötü hash listesi yeni varyantları yakalayamaz; bu yüzden YARA ve davranış analizi kullanılır."},{"q":"Bootkit gibi firmware seviyesindeki tehditlere karşı hangi önlem doğrudan uygundur?","opts":["Secure Boot ve TPM ile measured boot","Sadece antivirüs taraması","Yalnızca dosya yedeklemesi","Kullanıcı parolasını sık değiştirmek"],"a":0,"explain":"Bootkit işletim sisteminden önce çalışır. Secure Boot imzasız önyükleme bileşenini reddeder, TPM measured boot ise değişikliği PCR değerlerinde görünür kılar."}]}</script>
+
+<div class="exercise-box"><h3 class="ex-title">📝 Ders Sonu Alıştırmaları</h3><ol>
+<li>Virüs ile worm arasındaki temel fark nedir?<details><summary>Cevabı göster</summary>Virüs başka bir dosyaya eklenir ve o dosya çalıştırıldığında yayılır; worm bağımsız bir programdır ve ağ üzerinden kullanıcı etkileşimi olmadan kendi kendine yayılır.</details></li>
+<li>"Çift şantaj" (double extortion) nedir ve hangi CIA özelliklerini etkiler?<details><summary>Cevabı göster</summary>Veri hem şifrelenir hem de önceden dışarı çıkarılıp yayımlanmakla tehdit edilir. Erişilebilirlik (şifreleme) + gizlilik (sızdırma) etkilenir; yedek tek başına gizlilik zararını çözmez.</details></li>
+<li>3-2-1 kuralını açıkla; ransomware çağında neden "1 değişmez/çevrimdışı kopya" eklendi?<details><summary>Cevabı göster</summary>3 kopya, 2 farklı ortam, 1 uzak kopya. Ransomware ağdan erişilebilen ve yönetici parolasıyla silinebilen yedekleri de hedef aldığı için en az bir kopyanın değiştirilemez veya ağdan kopuk olması gerekir.</details></li>
+<li>Statik analizin paketlenmiş (packed) örneklerde zayıf kalmasının sebebi nedir?<details><summary>Cevabı göster</summary>Asıl kod sıkıştırılmış/şifrelenmiştir; strings ve import tablosu anlamlı bilgi vermez, yalnızca yüksek entropi görülür. Kod ancak çalışma anında açılır — bu yüzden dinamik analiz gerekir.</details></li>
+<li><code>p = (0,25; 0,25; 0,25; 0,25)</code> olan 4 sembollü bir verinin entropisi kaç bittir?<details><summary>Cevabı göster</summary>H = 4 · 0,25 · log₂4 = 4 · 0,25 · 2 = 2 bit/sembol.</details></li>
+<li>YARA kuralında tek bir genel kelime yerine "N of" koşulu kullanmanın faydası nedir?<details><summary>Cevabı göster</summary>Yanlış alarmı azaltır: tek kelime meşru belgelerde de geçebilir, birden çok bağımsız göstergenin birlikte bulunması zararlı olma olasılığını artırır.</details></li>
+<li>UEFI bootkit'e karşı neden işletim sistemi yeniden kurulumu yetmeyebilir? Hangi kontrol yardımcı olur?<details><summary>Cevabı göster</summary>Bootkit firmware'de veya ESP/bootloader'da yaşar; diskteki OS silinse de kalır. Secure Boot (imzasız bootloader'ı reddeder), TPM measured boot (değişikliği PCR'da görünür kılar) ve firmware güncelleme/yazma koruması yardımcı olur.</details></li>
+<li>Linux'ta <code>/etc/ld.so.preload</code> dosyası neden izlenmelidir? Bunu auditd ile nasıl izlersin?<details><summary>Cevabı göster</summary>Bu dosyaya yazılan kütüphane tüm dinamik programlara yüklenir — kullanıcı modu rootkit'in klasik yöntemidir. İzleme: <code>auditctl -w /etc/ld.so.preload -p wa -k preload</code>.</details></li>
+</ol></div>
+
+<div class="ozet-kutu"><b>📌 Özet:</b> Malware yayılma (virüs, worm, trojan) ve yük (ransomware, spyware, botnet, rootkit) eksenlerinde sınıflandırılır. Ransomware bir zincirdir; ilk erişim, kalıcılık ve yanal hareket aşamaları şifrelemeden önce yakalanabilir. Son savunma 3-2-1 + değişmez, test edilmiş yedektir (RPO/RTO). Statik analiz (hash, strings, entropi) hızlı, dinamik analiz davranışı gösterir. YARA desen tabanlı, EDR davranış tabanlı tespit yapar. Rootkit'ler çapraz görünüm ve offline analizle, bootkit'ler Secure Boot + TPM ile ele alınır.</div>
+
+<div class="ders-nav"><a href="/blog/sistem/data5/">← 5. Bellek Güvenliği</a><a href="/blog/sistem/">📚 Ders ana sayfası</a><a href="/blog/sistem/data7/">7. Kernel Güvenliği ve LSM →</a></div>
+          </div>
+        </article>
+      </div>
+    </div>
+    <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.2/dist/umd/popper.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/js/mdb.min.js"></script>
+  <script>
+  (function(){
+    var raw=document.querySelectorAll('script[type="application/json"].quiz-data');
+    raw.forEach(function(n){
+      var data; try{data=JSON.parse(n.textContent);}catch(e){return;}
+      var box=document.createElement('div'); box.className='quiz-box';
+      box.innerHTML='<h3 class="quiz-title">🎯 '+data.title+'</h3><p class="quiz-intro">'+data.intro+'</p>';
+      var qwrap=document.createElement('div');
+      data.questions.forEach(function(q,qi){
+        var qd=document.createElement('div'); qd.className='quiz-q';
+        qd.innerHTML='<div class="q-text">'+(qi+1)+'. '+q.q+'</div>';
+        var opts=document.createElement('div'); opts.className='q-opts';
+        q.opts.forEach(function(o,oi){
+          var b=document.createElement('button'); b.className='q-opt'; b.type='button'; b.textContent=o;
+          b.onclick=function(){
+            var btns=opts.querySelectorAll('.q-opt');
+            btns.forEach(function(x){x.disabled=true;});
+            if(oi===q.a){b.classList.add('correct');}else{b.classList.add('wrong'); btns[q.a].classList.add('correct');}
+            var ex=qd.querySelector('.q-explain'); if(ex){ex.classList.add('show');}
+            update();
+          };
+          opts.appendChild(b);
+        });
+        qd.appendChild(opts);
+        if(q.explain){var ex=document.createElement('div'); ex.className='q-explain'; ex.innerHTML='<b>💡 Açıklama:</b> '+q.explain; qd.appendChild(ex);}
+        qwrap.appendChild(qd);
+      });
+      box.appendChild(qwrap);
+      var sc=document.createElement('div'); sc.className='quiz-score'; sc.textContent='Soruları yanıtla — anında sonuç!'; box.appendChild(sc);
+      var rb=document.createElement('button'); rb.className='quiz-reset'; rb.textContent='🔄 Tekrar Dene';
+      rb.onclick=function(){
+        box.querySelectorAll('.q-opt').forEach(function(b){b.disabled=false; b.classList.remove('correct','wrong');});
+        box.querySelectorAll('.q-explain').forEach(function(e){e.classList.remove('show');});
+        sc.textContent='Soruları yanıtla — anında sonuç!';
+      };
+      box.appendChild(rb);
+      function update(){
+        var total=data.questions.length, done=0, ok=0;
+        box.querySelectorAll('.quiz-q').forEach(function(q){
+          var c=q.querySelector('.q-opt.correct'), w=q.querySelector('.q-opt.wrong');
+          if(c||w){done++;} if(c&&!w){ok++;}
+        });
+        if(done===total){sc.innerHTML='🎉 Skor: <b>'+ok+'/'+total+'</b> ('+Math.round(ok/total*100)+'%)';}
+      }
+      n.parentNode.replaceChild(box, n);
+    });
+  })();
+  </script>
+  </body>
+</html>

@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Express Temelleri — Node.js Backend Geliştirme | Evrim Ersin Kangal</title>
+<meta name="description" content="İlk sunucu, ilk endpoint&#x27;ler, klasör yapısı ve hot reload">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+<link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚀</text></svg>">
+<link rel="stylesheet" href="/assets/css/main.css">
+<link rel="canonical" href="https://kangal.github.io/blog/nodejs/data5/">
+<style>body{font-family:Arial,sans-serif;margin:40px}.container,.post-content{text-align:justify}pre{background:#f4f7fb;color:#003566;overflow-x:auto;font-size:14px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;max-width:820px;padding:12px;border-radius:4px;display:block;margin:10px 0;border-left:4px solid #1B5E20}table{border-collapse:collapse;margin:14px 0;width:100%;max-width:820px}table th,table td{border:1px solid #d8dde6;padding:8px 12px;text-align:left}table th{background:#E8F5E9;color:#1B5E20}table tr:nth-child(even) td{background:#fafbfd}h2{color:#1B5E20;border-bottom:2px solid #E8F5E9;padding-bottom:6px;margin-top:28px}h3{color:#FB8C00;margin-top:22px}.post-title{color:#1B5E20}code{background:#E8F5E9;color:#1B5E20;padding:1px 5px;border-radius:3px;font-family:"Courier New",monospace}pre code{background:none;color:inherit;padding:0}.tip-box{background:#FFFDE7;border-left:4px solid #FFC107;padding:12px 16px;margin:14px 0;border-radius:4px}
+.goal-box{background:#E8F5E9;border-left:4px solid #43A047;padding:12px 18px;margin:14px 0;border-radius:4px}.goal-box ul{margin:6px 0 0}
+.intuition{background:#E3F2FD;border-left:4px solid #1E88E5;padding:12px 16px;margin:14px 0;border-radius:4px}
+.warn-box{background:#FFEBEE;border-left:4px solid #E53935;padding:12px 16px;margin:14px 0;border-radius:4px}
+.example{border:1px solid #d8dde6;border-radius:8px;padding:14px 18px;margin:18px 0;background:#fff}.example h3{margin-top:0}.example .lbl{font-weight:bold;color:#1B5E20}
+.example .result{background:#F1F8E9;padding:8px 12px;border-radius:4px;margin:8px 0}.example .pitfall{background:#FFF8E1;padding:8px 12px;border-radius:4px;margin:8px 0}
+details{background:#fafbfd;border:1px solid #d8dde6;border-radius:6px;padding:8px 12px;margin:8px 0 14px}details summary{cursor:pointer;color:#1B5E20;font-weight:bold}
+.summary-box{background:linear-gradient(135deg,#E8F5E9 0%,#F1F8E9 100%);border-left:5px solid #43A047;border-radius:10px;padding:16px 20px;margin:28px 0}
+.lesson-nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:28px 0 70px}.lesson-nav a{display:inline-block;padding:8px 14px;border:1px solid #43A047;border-radius:6px;color:#1B5E20;text-decoration:none}.lesson-nav a:hover{background:#E8F5E9}
+svg text{font-family:Arial,sans-serif}
+@media (max-width:600px){body{margin:16px}}</style></head>
+<body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+<div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">5. Express Temelleri</h2></header><article class="post-content"><div class="container">
+
+<p style="text-align:center;color:#555;font-style:italic;">İlk sunucu, ilk endpoint'ler, klasör yapısı ve hot reload</p>
+
+<div class="goal-box"><b>🎯 Bu derste öğreneceklerin</b>
+<ul>
+<li>Express'in ne olduğunu ve çıplak <code>http</code> modülüne göre ne kazandırdığını,</li>
+<li>Bir Express projesini sıfırdan kurmayı, <code>app.listen</code> ile bir porta bağlamayı,</li>
+<li><code>app.get / post / put / delete</code> ile ilk endpoint'leri yazmayı, <code>req</code> ve <code>res</code> nesnelerini,</li>
+<li>Bellek içi (in-memory) bir CRUD API kurmayı,</li>
+<li><code>nodemon</code> / <code>node --watch</code> ile otomatik yeniden başlatmayı ve temiz bir klasör yapısını.</li>
+</ul></div>
+
+<h2>1. Sezgi: Express Neden Var?</h2>
+<div class="intuition">
+<p>Node'un yerleşik <code>http</code> modülü ile de sunucu yazılabilir, ama her şeyi elle yapman gerekir: URL'yi parçalamak, HTTP metoduna göre <code>if/else</code> yazmak, gövdeyi (body) parça parça okuyup JSON'a çevirmek, header'ları ayarlamak…</p>
+<pre>// Yalnızca http modülü ile
+const http = require('http');
+http.createServer((req, res) =&gt; {
+  if (req.method === 'GET' &amp;&amp; req.url === '/') {
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Merhaba');
+  } else {
+    res.writeHead(404); res.end();
+  }
+}).listen(3000);</pre>
+<p><b>Express</b>, bu tekrar eden işleri üstlenen <b>minimalist bir web framework'üdür</b>: yönlendirme (<b>routing</b> — hangi URL+metot hangi fonksiyona gidecek), <b>middleware</b> zinciri (her istekten önce/sonra çalışan ara fonksiyonlar) ve <code>res.json()</code>, <code>res.status()</code> gibi kolaylık metotları sağlar. "Minimalist" demek: veritabanı, doğrulama, kimlik doğrulama gibi konuları sana bırakır; bunları paketlerle eklersin.</p>
+</div>
+
+<h2>2. Kurulum</h2>
+<pre>mkdir my-api &amp;&amp; cd my-api
+npm init -y                 # package.json oluşturur
+npm install express         # güncel ana sürüm: Express 5
+npm install -D nodemon      # yalnızca geliştirme bağımlılığı</pre>
+<p><b>Not:</b> Express 5 (2024 sonu) artık varsayılan sürümdür. Express 4 ile farklarının çoğu bu derste görünmez; önemli olanlar: <code>async</code> handler'larda reddedilen Promise'leri otomatik olarak hata middleware'ine iletir, yol (path) sözdiziminde <code>*</code> yerine isimli joker (<code>/*splat</code>) kullanılır ve Node 18+ gerekir.</p>
+
+<h2>3. İlk Sunucu</h2>
+<pre>// src/index.js
+const express = require('express');
+const app = express();                 // uygulama nesnesi
+
+app.get('/', (req, res) =&gt; {           // GET / isteğine cevap
+  res.send('Merhaba Dünya');
+});
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () =&gt; {
+  console.log(`Sunucu http://localhost:${PORT} adresinde çalışıyor`);
+});</pre>
+<ul>
+<li><code>express()</code>: Bir uygulama örneği oluşturur.</li>
+<li><code>app.get(path, handler)</code>: <b>Route</b> tanımlar. <b>Handler</b>, istek geldiğinde çağrılan <code>(req, res) =&gt; {}</code> fonksiyonudur.</li>
+<li><code>app.listen(port, cb)</code>: İçeride <code>http.createServer(app).listen(port)</code> yapar ve bir <code>http.Server</code> döndürür. <b>Port</b>, aynı makinedeki farklı programları ayırt eden 0–65535 arası bir numaradır; 1024 altı portlar genelde yönetici yetkisi ister.</li>
+<li><code>process.env.PORT</code>: Barındırma platformları (Render, Heroku, Docker) portu ortam değişkeniyle verir; sabit yazmak yerine bunu oku.</li>
+</ul>
+
+<h3><code>req</code> ve <code>res</code> nesneleri</h3>
+<table>
+<tr><th>İfade</th><th>Anlamı</th><th>Örnek değer (<code>GET /users/42?sort=name</code>)</th></tr>
+<tr><td><code>req.method</code></td><td>HTTP metodu</td><td><code>'GET'</code></td></tr>
+<tr><td><code>req.path</code></td><td>Yol</td><td><code>'/users/42'</code></td></tr>
+<tr><td><code>req.params</code></td><td>Yol parametreleri (<code>/users/:id</code>)</td><td><code>{ id: '42' }</code></td></tr>
+<tr><td><code>req.query</code></td><td>Sorgu dizesi (query string)</td><td><code>{ sort: 'name' }</code></td></tr>
+<tr><td><code>req.body</code></td><td>Gövde (body parser middleware gerekir)</td><td><code>undefined</code> (GET)</td></tr>
+<tr><td><code>req.get('User-Agent')</code></td><td>Header okuma</td><td><code>'curl/8.4.0'</code></td></tr>
+</table>
+<table>
+<tr><th>Metot</th><th>Ne yapar?</th></tr>
+<tr><td><code>res.send(x)</code></td><td>String → <code>text/html</code>, nesne → JSON, Buffer → binary olarak gönderir.</td></tr>
+<tr><td><code>res.json(obj)</code></td><td><code>Content-Type: application/json</code> ile JSON gönderir.</td></tr>
+<tr><td><code>res.status(code)</code></td><td>Durum kodunu ayarlar; zincirlenebilir: <code>res.status(201).json(x)</code>.</td></tr>
+<tr><td><code>res.sendStatus(code)</code></td><td>Kodu ayarlar ve standart metnini gövde olarak gönderir (<code>404 → "Not Found"</code>).</td></tr>
+<tr><td><code>res.end()</code></td><td>Gövdesiz cevabı bitirir (ör. <code>204</code>).</td></tr>
+<tr><td><code>res.set(name, value)</code></td><td>Header ayarlar.</td></tr>
+</table>
+<div class="warn-box"><b>⚠️ Kural:</b> Her istek için <b>tam olarak bir kez</b> cevap gönder. İki kez <code>res.send</code> çağırırsan <code>ERR_HTTP_HEADERS_SENT</code> hatası alırsın. Bunu önlemenin pratik yolu: <code>return res.status(404).json(...)</code>.</div>
+
+<h2>4. HTTP Metotları ile Route'lar</h2>
+<pre>app.get('/api/items', handler);        // listele / oku
+app.post('/api/items', handler);       // oluştur
+app.put('/api/items/:id', handler);    // tamamen güncelle
+app.patch('/api/items/:id', handler);  // kısmen güncelle
+app.delete('/api/items/:id', handler); // sil
+app.all('/api/ping', handler);         // tüm metotlar</pre>
+<p>POST/PUT ile gelen JSON gövdesini okumak için <b>body parser</b> middleware'i gerekir: <code>app.use(express.json())</code>. Bu satır olmadan <code>req.body</code> <code>undefined</code> olur.</p>
+
+<h2>5. Hot Reload: <code>nodemon</code> ve <code>node --watch</code></h2>
+<p>Her kod değişikliğinden sonra sunucuyu elle durdurup başlatmak yorucudur. <b>Hot reload</b> (otomatik yeniden başlatma) dosyaları izler ve değişince süreci yeniden başlatır.</p>
+<pre>// package.json
+"scripts": {
+  "start": "node src/index.js",
+  "dev": "nodemon src/index.js",
+  "dev:native": "node --watch src/index.js"
+}</pre>
+<p><code>npm run dev</code> ile başlat. Node 18.11+ ile gelen <code>--watch</code> bayrağı ek paket gerektirmez; nodemon ise daha fazla ayar (izlenecek uzantılar, gecikme) sunar.</p>
+
+<h2>6. Önerilen Klasör Yapısı</h2>
+<pre>my-api/
+├── package.json
+├── .env                  # PORT, DB_URL gibi gizli ayarlar (git'e ekleme!)
+├── .gitignore            # node_modules, .env
+└── src/
+    ├── index.js          # sunucuyu başlatır (app.listen)
+    ├── app.js            # express() + middleware + route bağlama
+    ├── routes/           # URL → controller eşlemesi
+    │   └── todos.routes.js
+    ├── controllers/      # req/res işleyen fonksiyonlar
+    │   └── todos.controller.js
+    ├── services/         # iş mantığı, veritabanı erişimi
+    └── middlewares/      # auth, error handler…</pre>
+<p><b>Neden <code>app.js</code> ve <code>index.js</code> ayrı?</b> Testlerde (Ders 20, Supertest) uygulamayı portu açmadan içe aktarmak isteriz: <code>module.exports = app</code>, port açma işi yalnızca <code>index.js</code>'te.</p>
+
+<h2>✍️ Çözümlü Örnekler</h2>
+<p>Aşağıdaki kodlar Express 5.x ve Node.js ile gerçekten çalıştırılmış, cevaplar Node'un <code>fetch</code>'i ile alınmıştır.</p>
+
+<div class="example">
+<h3>Örnek 1 (kolay) — <code>send</code> mi, <code>json</code> mı?</h3>
+<p><span class="lbl">Soru:</span> Aşağıdaki iki endpoint'e istek atıldığında <code>Content-Type</code> header'ları ne olur?</p>
+<pre>app.get('/', (req, res) =&gt; res.send('Merhaba Dünya'));
+app.get('/api/health', (req, res) =&gt; res.json({ status: 'ok' }));</pre>
+<p><span class="lbl">Çözüm:</span> <code>res.send</code> string aldığında içeriği HTML kabul eder; <code>res.json</code> nesneyi <code>JSON.stringify</code> ile çevirip JSON tipini ayarlar. Express her ikisine de <code>charset=utf-8</code> ekler (Türkçe karakterler bu yüzden doğru görünür).</p>
+<div class="result"><b>Sonuç:</b><br><code>GET /</code> → <code>200</code>, <code>text/html; charset=utf-8</code>, gövde <code>Merhaba Dünya</code><br><code>GET /api/health</code> → <code>200</code>, <code>application/json; charset=utf-8</code>, gövde <code>{"status":"ok"}</code></div>
+<div class="pitfall"><b>İpucu:</b> API yazarken her zaman <code>res.json</code> kullan; istemci (frontend, mobil) tipi buna göre ayrıştırır.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 2 (orta) — Bellek içi Todo CRUD API</h3>
+<p><span class="lbl">Soru:</span> Veritabanı olmadan, bir dizi üzerinde çalışan listele/oku/oluştur/güncelle/sil endpoint'lerini yazın ve doğru durum kodlarını döndürün.</p>
+<pre>const express = require('express');
+const app = express();
+app.use(express.json());                       // JSON body'yi req.body'ye koyar
+
+let todos = [{ id: 1, title: 'Node öğren', done: false }];
+let nextId = 2;
+
+app.get('/api/todos', (req, res) =&gt; res.json(todos));
+
+app.get('/api/todos/:id', (req, res) =&gt; {
+  const todo = todos.find(t =&gt; t.id === Number(req.params.id));
+  if (!todo) return res.status(404).json({ error: 'Bulunamadı' });
+  res.json(todo);
+});
+
+app.post('/api/todos', (req, res) =&gt; {
+  const { title } = req.body;
+  if (!title) return res.status(400).json({ error: 'title zorunlu' });
+  const todo = { id: nextId++, title, done: false };
+  todos.push(todo);
+  res.status(201).json(todo);                  // 201 Created
+});
+
+app.put('/api/todos/:id', (req, res) =&gt; {
+  const todo = todos.find(t =&gt; t.id === Number(req.params.id));
+  if (!todo) return res.status(404).json({ error: 'Bulunamadı' });
+  todo.title = req.body.title ?? todo.title;
+  todo.done = req.body.done ?? todo.done;
+  res.json(todo);
+});
+
+app.delete('/api/todos/:id', (req, res) =&gt; {
+  const before = todos.length;
+  todos = todos.filter(t =&gt; t.id !== Number(req.params.id));
+  if (todos.length === before) return res.status(404).json({ error: 'Bulunamadı' });
+  res.status(204).end();                       // 204 No Content
+});
+
+app.listen(3000);</pre>
+<p><span class="lbl">Adım adım test (curl ile):</span></p>
+<pre>curl -X POST localhost:3000/api/todos -H "Content-Type: application/json" -d '{"title":"Express öğren"}'
+# 201 {"id":2,"title":"Express öğren","done":false}
+
+curl -X POST localhost:3000/api/todos -H "Content-Type: application/json" -d '{}'
+# 400 {"error":"title zorunlu"}
+
+curl -X PUT localhost:3000/api/todos/1 -H "Content-Type: application/json" -d '{"done":true}'
+# 200 {"id":1,"title":"Node öğren","done":true}
+
+curl -X DELETE localhost:3000/api/todos/1      # 204 (gövde yok)
+curl -X DELETE localhost:3000/api/todos/1      # 404 {"error":"Bulunamadı"}
+curl localhost:3000/api/todos                  # 200 [{"id":2,"title":"Express öğren","done":false}]</pre>
+<div class="result"><b>Sonuç:</b> Durum kodları: oluşturma 201, başarılı okuma/güncelleme 200, silme 204, eksik alan 400, olmayan kayıt 404.</div>
+<div class="pitfall"><b>Sık hatalar:</b> (1) <code>req.params.id</code> her zaman <b>string</b>dir; <code>t.id === req.params.id</code> (sayı === string) hiçbir zaman eşleşmez → <code>Number()</code> ile çevir. (2) <code>done: false</code> gönderilince <code>req.body.done || todo.done</code> yazarsan <code>false</code> yanlış (falsy) sayılır ve güncelleme olmaz; <code>??</code> yalnızca <code>null/undefined</code>'da varsayılana düşer. (3) Veriler bellekte tutulduğu için sunucu yeniden başlayınca kaybolur.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 3 (orta) — Route sırası</h3>
+<p><span class="lbl">Soru:</span> <code>GET /users/me</code> isteği hangi cevabı alır?</p>
+<pre>app.get('/users/:id', (req, res) =&gt; res.send(`Kullanıcı #${req.params.id}`));
+app.get('/users/me',  (req, res) =&gt; res.send('Benim profilim'));</pre>
+<p><span class="lbl">Çözüm:</span> Express route'ları <b>tanımlandıkları sırayla</b> dener ve ilk eşleşen cevap verir. <code>/users/:id</code> kalıbı <code>me</code>'yi de bir <code>id</code> olarak yakalar (<code>req.params.id = 'me'</code>).</p>
+<div class="result"><b>Sonuç:</b> <code>Kullanıcı #me</code> — ikinci route hiç çalışmaz. Çözüm: sabit yolu (<code>/users/me</code>) dinamik yoldan (<code>/users/:id</code>) <b>önce</b> tanımla.</div>
+<div class="pitfall"><b>İpucu:</b> Genel kural: "özelden genele" sırala; en sona da bir 404 yakalayıcı koy (Ders 7).</div>
+</div>
+
+<div class="example">
+<h3>Örnek 4 (orta) — <code>req.body</code> neden <code>undefined</code>?</h3>
+<p><span class="lbl">Soru:</span> Aşağıdaki sunucuya JSON gönderildiğinde neden 500 hatası dönüyor?</p>
+<pre>const app = express();
+// app.use(express.json());   ← unutulmuş
+app.post('/x', (req, res) =&gt; {
+  const { title } = req.body;
+  res.send(title);
+});</pre>
+<p><span class="lbl">Çözüm:</span></p>
+<ol>
+<li>HTTP gövdesi bir byte akışıdır (stream); Express onu kendiliğinden okumaz.</li>
+<li><code>express.json()</code> middleware'i yoksa <code>req.body</code> <code>undefined</code> kalır.</li>
+<li><code>const { title } = undefined</code> → <code>TypeError: Cannot destructure property 'title' of 'req.body' as it is undefined.</code> → Express bunu yakalar ve 500 döner.</li>
+</ol>
+<div class="result"><b>Sonuç:</b> <code>app.use(express.json())</code> satırını route'lardan <b>önce</b> ekle. Ölçülen: middleware yokken <code>500</code>, eklendikten sonra <code>200</code>.</div>
+<div class="pitfall"><b>Dikkat:</b> <code>express.json()</code> yalnızca <code>Content-Type: application/json</code> olan istekleri ayrıştırır. curl'de <code>-H "Content-Type: application/json"</code> unutulursa middleware olsa bile <code>req.body</code> (Express 5'te) <code>undefined</code> kalır. Form verisi için <code>express.urlencoded({ extended: true })</code> gerekir.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 5 (kolay) — <code>EADDRINUSE</code></h3>
+<p><span class="lbl">Soru:</span> <code>npm run dev</code> çalışırken başka bir terminalde <code>node src/index.js</code> başlatınca <code>Error: listen EADDRINUSE: address already in use :::3000</code> alıyorsun. Ne oldu, nasıl çözülür?</p>
+<p><span class="lbl">Çözüm:</span> Bir portu aynı anda yalnızca bir süreç dinleyebilir. İlk süreç 3000'i tutuyor.</p>
+<pre># Portu tutan süreci bul (macOS/Linux)
+lsof -i :3000
+# Ya o süreci kapat ya da farklı port kullan:
+PORT=3001 node src/index.js
+
+// Kodda hatayı yakalamak:
+const server = app.listen(PORT);
+server.on('error', (err) =&gt; {
+  if (err.code === 'EADDRINUSE') console.error(`${PORT} kullanımda`);
+});</pre>
+<div class="result"><b>Sonuç:</b> Hata kodu <code>EADDRINUSE</code>; aynı uygulamada ikinci kez <code>listen</code> denendiğinde test sırasında da birebir bu kod alındı.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 6 (orta) — Query string tipleri</h3>
+<p><span class="lbl">Soru:</span> <code>GET /search?q=node&amp;page=2</code> için <code>req.query.page + 1</code> ne verir?</p>
+<pre>app.get('/search', (req, res) =&gt; {
+  res.json({ q: req.query.q, page: req.query.page, type: typeof req.query.page });
+});</pre>
+<p><span class="lbl">Çözüm:</span> URL metindir; Express sorgu değerlerini <b>string</b> olarak verir. Cevap: <code>{"q":"node","page":"2","type":"string"}</code>. Dolayısıyla <code>"2" + 1 = "21"</code> (string birleştirme)!</p>
+<div class="result"><b>Sonuç:</b> <code>"21"</code>. Doğrusu: <code>const page = Number(req.query.page) || 1;</code> → <code>3</code>.</div>
+<div class="pitfall"><b>İpucu:</b> Sayıya çevirme ve sınır kontrolünü (sayfa ≥ 1, limit ≤ 100) Ders 10'daki doğrulama kütüphaneleriyle (Zod <code>z.coerce.number()</code>) sistematik hale getireceğiz.</div>
+</div>
+
+<h2>📝 Alıştırmalar</h2>
+<ol>
+<li><p><code>GET /api/time</code> endpoint'i yazın; <code>{ "now": "&lt;ISO tarih&gt;" }</code> döndürsün.</p>
+<details><summary>Cevabı göster</summary><pre>app.get('/api/time', (req, res) =&gt; {
+  res.json({ now: new Date().toISOString() });
+});</pre></details></li>
+<li><p>Örnek 2'deki API'ye <code>GET /api/todos?done=true</code> ile filtreleme ekleyin.</p>
+<details><summary>Cevabı göster</summary><pre>app.get('/api/todos', (req, res) =&gt; {
+  let result = todos;
+  if (req.query.done !== undefined) {
+    const want = req.query.done === 'true';      // string → boolean
+    result = todos.filter(t =&gt; t.done === want);
+  }
+  res.json(result);
+});</pre></details></li>
+<li><p>Aşağıdaki handler'daki hatayı bulun:</p>
+<pre>app.get('/api/todos/:id', (req, res) =&gt; {
+  const todo = todos.find(t =&gt; t.id === Number(req.params.id));
+  if (!todo) res.status(404).json({ error: 'Yok' });
+  res.json({ data: todo });
+});</pre>
+<details><summary>Cevabı göster</summary><p><code>if</code> içinde <code>return</code> yok. Kayıt bulunamayınca önce 404 gönderilir, sonra kod devam eder ve <code>res.json({ data: undefined })</code> ikinci kez cevap göndermeye çalışır → sunucu konsolunda <code>Error [ERR_HTTP_HEADERS_SENT]: Cannot set headers after they are sent to the client</code> (test edildi; istemci ilk 404'ü almıştır). Düzeltme: <code>if (!todo) return res.status(404)...</code></p></details></li>
+<li><p><code>dependencies</code> ve <code>devDependencies</code> açısından <code>express</code> ve <code>nodemon</code> nereye yazılmalı, neden?</p>
+<details><summary>Cevabı göster</summary><p><code>express</code> çalışma zamanında gerekli → <code>dependencies</code>. <code>nodemon</code> yalnızca geliştirirken kullanılır → <code>devDependencies</code> (<code>npm i -D</code>). Production kurulumunda (<code>npm ci --omit=dev</code>) nodemon yüklenmez.</p></details></li>
+</ol>
+
+<div class="summary-box"><b>📌 Özet</b>
+<ul>
+<li>Express, <code>http</code> modülü üzerine routing, middleware ve kolaylık metotları ekleyen minimalist bir framework'tür.</li>
+<li><code>const app = express(); app.METHOD(path, handler); app.listen(PORT)</code> temel iskelettir.</li>
+<li><code>req.params</code>, <code>req.query</code> → her zaman string; <code>req.body</code> için <code>express.json()</code> şart.</li>
+<li>Her isteğe bir kez cevap ver; erken çıkışlarda <code>return res...</code> kullan.</li>
+<li>Route'lar sırayla eşleşir: özel yollar dinamik yollardan önce.</li>
+<li>Geliştirmede <code>nodemon</code> veya <code>node --watch</code>; <code>app.js</code> (uygulama) ile <code>index.js</code>'i (port) ayır.</li>
+</ul></div>
+
+<div class="lesson-nav"><a href="/blog/nodejs/data4/index.html">← 4. Asenkron Programlama</a><a href="/blog/nodejs/index.html">📚 Ders ana sayfası</a><a href="/blog/nodejs/data6/index.html">6. Routing ve Router →</a></div>
+
+</div></article></div></div>
+<footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+</body></html>

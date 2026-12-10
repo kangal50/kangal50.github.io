@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TanStack Query (React Query) | React</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+<link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔁</text></svg>">
+<link rel="stylesheet" href="/assets/css/main.css">
+<style>body{font-family:Arial,sans-serif;margin:40px}.container,.post-content{text-align:justify}pre{background:#f4f7fb;color:#003566;overflow-x:auto;font-size:14px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;max-width:820px;padding:12px;border-radius:4px;display:block;margin:10px 0;border-left:4px solid #0277BD}table{border-collapse:collapse;margin:14px 0;width:100%;max-width:820px}table th,table td{border:1px solid #d8dde6;padding:8px 12px;text-align:left}table th{background:#E1F5FE;color:#0277BD}table tr:nth-child(even) td{background:#fafbfd}h2{color:#0277BD;border-bottom:2px solid #E1F5FE;padding-bottom:6px;margin-top:28px}h3{color:#FB8C00;margin-top:22px}.post-title{color:#0277BD}code{background:#E1F5FE;color:#0277BD;padding:1px 5px;border-radius:3px;font-family:"Courier New",monospace}pre code{background:none;color:inherit;padding:0}.tip-box{background:#FFFDE7;border-left:4px solid #FFC107;padding:12px 16px;margin:14px 0;border-radius:4px}.visual{background:linear-gradient(135deg,#F0F9FF,#E1F5FE);border:1px solid #B3E5FC;border-radius:8px;padding:18px;margin:18px 0;text-align:center;max-width:820px}.visual svg{max-width:100%;height:auto}.visual-cap{font-size:0.85rem;color:#555;margin-top:10px;font-style:italic}</style></head>
+<body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+<div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">18. TanStack Query (React Query)</h2></header><article class="post-content"><div class="container">
+
+<p style="text-align:center;color:#555;font-style:italic;">Server state için altın standart: cache, refetch, mutation, invalidation</p>
+
+<div class="tip-box"><b>💡 Sezgi — Neden önemli?</b> <b>Client state</b> (modal açık mı, seçili sekme) tamamen sizin uygulamanıza aittir. <b>Server state</b> (ürün listesi, kullanıcı profili) ise sunucuda yaşar; sizdeki kopya her an <b>bayatlayabilir</b> (stale), başkası tarafından değiştirilebilir ve getirilmesi zaman alır. TanStack Query, server state için bir <b>önbellek yöneticisidir</b>: her veriyi bir <b>queryKey</b> (cache'teki adresi) ile saklar, aynı anda gelen aynı istekleri birleştirir (<b>deduplication</b>), uygun anlarda arka planda tazeler ve yazma işlemlerinden (<b>mutation</b>) sonra ilgili cache'i geçersiz kılmanızı (<b>invalidation</b>) sağlar. Böylece her component'te loading/error/useEffect kodunu tekrar yazmazsınız.</div>
+
+
+<h2>1. Niye TanStack Query?</h2>
+<p>useState + useEffect ile fetch yapmak küçük projeler için tamam, fakat <b>cache</b>, <b>deduplication</b>, <b>background refetch</b>, <b>optimistic update</b>, <b>pagination</b> gibi ihtiyaçlar çoğaldıkça karmaşıklaşır. TanStack Query bu sorunları çözer ve <b>server state</b>'i client state'ten ayırır.</p>
+
+<h2>2. Kurulum</h2>
+<pre>npm install @tanstack/react-query
+
+// main.jsx
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 60 * 1000,       // 1dk taze say
+      refetchOnWindowFocus: true,
+      retry: 1
+    }
+  }
+});
+
+&lt;QueryClientProvider client={queryClient}&gt;
+  &lt;App /&gt;
+  &lt;ReactQueryDevtools initialIsOpen={false} /&gt;
+&lt;/QueryClientProvider&gt;</pre>
+
+<h2>3. useQuery — Veri Çekme</h2>
+<pre>import { useQuery } from '@tanstack/react-query';
+
+function Users() {
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ['users'],
+    queryFn: async () =&gt; {
+      const r = await fetch('/api/users');
+      if (!r.ok) throw new Error('Network');
+      return r.json();
+    }
+  });
+
+  if (isLoading) return &lt;Spinner /&gt;;
+  if (isError)   return &lt;Err message={error.message} /&gt;;
+  return &lt;List items={data} /&gt;;
+}</pre>
+
+<p><b>queryKey</b> cache anahtarıdır; iki component aynı key ile çağırsa fetch <b>sadece 1 kez</b> olur.</p>
+
+<div class="visual">
+<svg viewBox="0 0 720 240" xmlns="http://www.w3.org/2000/svg">
+  <text x="360" y="20" text-anchor="middle" font-size="13" font-weight="bold" fill="#0277BD">queryKey Deduplication</text>
+
+  <rect x="40" y="40" width="100" height="34" rx="6" fill="#fff" stroke="#0277BD" stroke-width="2"/>
+  <text x="90" y="62" text-anchor="middle" font-size="11">Component A</text>
+  <text x="90" y="90" text-anchor="middle" font-size="10" fill="#666">useQuery(['users'])</text>
+
+  <rect x="160" y="40" width="100" height="34" rx="6" fill="#fff" stroke="#0277BD" stroke-width="2"/>
+  <text x="210" y="62" text-anchor="middle" font-size="11">Component B</text>
+  <text x="210" y="90" text-anchor="middle" font-size="10" fill="#666">useQuery(['users'])</text>
+
+  <rect x="280" y="40" width="100" height="34" rx="6" fill="#fff" stroke="#0277BD" stroke-width="2"/>
+  <text x="330" y="62" text-anchor="middle" font-size="11">Component C</text>
+  <text x="330" y="90" text-anchor="middle" font-size="10" fill="#666">useQuery(['users'])</text>
+
+  <rect x="400" y="40" width="100" height="34" rx="6" fill="#fff" stroke="#0277BD" stroke-width="2"/>
+  <text x="450" y="62" text-anchor="middle" font-size="11">Component D</text>
+  <text x="450" y="90" text-anchor="middle" font-size="10" fill="#666">useQuery(['users'])</text>
+
+  <line x1="90" y1="100" x2="280" y2="120" stroke="#FB8C00" stroke-width="2" marker-end="url(#a18)"/>
+  <line x1="210" y1="100" x2="290" y2="120" stroke="#FB8C00" stroke-width="2" marker-end="url(#a18)"/>
+  <line x1="330" y1="100" x2="300" y2="120" stroke="#FB8C00" stroke-width="2" marker-end="url(#a18)"/>
+  <line x1="450" y1="100" x2="310" y2="120" stroke="#FB8C00" stroke-width="2" marker-end="url(#a18)"/>
+
+  <rect x="160" y="125" width="280" height="60" rx="8" fill="#FFF3E0" stroke="#FB8C00" stroke-width="2"/>
+  <text x="300" y="145" text-anchor="middle" font-size="13" font-weight="bold" fill="#FB8C00">Query Cache</text>
+  <text x="300" y="163" text-anchor="middle" font-size="11" font-family="Courier New">['users'] → {data, status, dataUpdatedAt}</text>
+  <text x="300" y="178" text-anchor="middle" font-size="10" fill="#666">staleTime: 60s, gcTime: 5min</text>
+
+  <line x1="440" y1="155" x2="510" y2="155" stroke="#1B5E20" stroke-width="2" marker-end="url(#a18g)"/>
+
+  <rect x="515" y="135" width="170" height="40" rx="6" fill="#E8F5E9" stroke="#1B5E20"/>
+  <text x="600" y="155" text-anchor="middle" font-size="12" font-weight="bold" fill="#1B5E20">Server</text>
+  <text x="600" y="170" text-anchor="middle" font-size="10" fill="#666">⚡ 1 fetch (4 değil!)</text>
+
+  <text x="360" y="215" text-anchor="middle" font-size="11" fill="#1B5E20">4 component aynı queryKey ile çağırır → cache 1 kez fetch + tüm consumer'lara dağıtır</text>
+  <text x="360" y="230" text-anchor="middle" font-size="10" fill="#666">Window focus, reconnect, manual invalidate ile otomatik refetch</text>
+
+  <defs>
+    <marker id="a18" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><polygon points="0 0,10 3,0 6" fill="#FB8C00"/></marker>
+    <marker id="a18g" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><polygon points="0 0,10 3,0 6" fill="#1B5E20"/></marker>
+  </defs>
+</svg>
+<div class="visual-cap">queryKey cache anahtarıdır. Aynı key ile çağıran tüm component'ler tek fetch'i paylaşır → deduplication.</div>
+</div>
+
+<h2>4. Parametreli Query</h2>
+<pre>function UserDetail({ id }) {
+  const { data } = useQuery({
+    queryKey: ['user', id],
+    queryFn: () =&gt; fetch(`/api/users/${id}`).then(r =&gt; r.json()),
+    enabled: !!id            // id yoksa fetch yapma
+  });
+  return &lt;div&gt;{data?.name}&lt;/div&gt;;
+}</pre>
+
+<h2>5. Önemli Options</h2>
+<table><tr><th>Option</th><th>Default</th><th>Anlam</th></tr>
+<tr><td>staleTime</td><td>0</td><td>Bu süre boyunca veri "taze" sayılır; mount/focus/reconnect otomatik refetch tetiklemez. 0 = veri gelir gelmez bayat sayılır</td></tr>
+<tr><td>gcTime (cacheTime)</td><td>5 dk</td><td>Tüm consumer'lar gittikten sonra cache'te tutma süresi</td></tr>
+<tr><td>refetchOnWindowFocus</td><td>true</td><td>Sekmeye geri dönünce (veri bayatsa) yenile</td></tr>
+<tr><td>refetchOnReconnect</td><td>true</td><td>İnternet geri gelince yenile</td></tr>
+<tr><td>retry</td><td>3</td><td>Başarısız sorgu hata vermeden önce kaç kez <b>yeniden denenir</b> (bekleme: 1 sn, 2 sn, 4 sn… üstel artar, en çok 30 sn)</td></tr>
+<tr><td>enabled</td><td>true</td><td>false ise fetch çalışmaz (conditional)</td></tr>
+<tr><td>select</td><td>—</td><td>Veriyi consumer'a göndermeden önce transform</td></tr>
+</table>
+
+<h2>6. useMutation — Yazma İşlemleri</h2>
+<pre>import { useMutation, useQueryClient } from '@tanstack/react-query';
+
+function NewPost() {
+  const qc = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: (newPost) =&gt;
+      fetch('/api/posts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },   // sunucu JSON olarak parse etsin
+        body: JSON.stringify(newPost)
+      }).then(r =&gt; {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);   // hata onError'a düşsün
+        return r.json();
+      }),
+    onSuccess: () =&gt; {
+      qc.invalidateQueries({ queryKey: ['posts'] });   // listeyi tazele
+    }
+  });
+
+  return (
+    &lt;button
+      disabled={mutation.isPending}
+      onClick={() =&gt; mutation.mutate({ title: 'Selam' })}
+    &gt;
+      {mutation.isPending ? 'Ekleniyor...' : 'Ekle'}
+    &lt;/button&gt;
+  );
+}</pre>
+
+<h2>7. Optimistic Update</h2>
+<pre>const mutation = useMutation({
+  mutationFn: updateTodo,
+  onMutate: async (newTodo) =&gt; {
+    await qc.cancelQueries({ queryKey: ['todos'] });
+    const prev = qc.getQueryData(['todos']);
+    qc.setQueryData(['todos'], (old) =&gt;
+      old?.map(t =&gt; t.id === newTodo.id ? newTodo : t)   // cache boşsa old undefined olabilir
+    );
+    return { prev };       // rollback için
+  },
+  onError: (err, newTodo, ctx) =&gt; qc.setQueryData(['todos'], ctx.prev),
+  onSettled: () =&gt; qc.invalidateQueries({ queryKey: ['todos'] })
+});</pre>
+
+<div class="visual">
+<svg viewBox="0 0 720 230" xmlns="http://www.w3.org/2000/svg">
+  <text x="180" y="20" text-anchor="middle" font-size="13" font-weight="bold" fill="#0277BD">Normal Mutation (yavaş)</text>
+  <rect x="30" y="35" width="300" height="180" rx="8" fill="#FFF3E0" stroke="#FB8C00" stroke-width="1.5"/>
+
+  <rect x="50" y="55" width="260" height="22" rx="3" fill="#fff" stroke="#FB8C00"/>
+  <text x="180" y="71" text-anchor="middle" font-size="11">1. Tıkla → "Ekleniyor..."</text>
+
+  <rect x="50" y="82" width="260" height="22" rx="3" fill="#fff" stroke="#FB8C00"/>
+  <text x="180" y="98" text-anchor="middle" font-size="11">⏳ 800ms ağ bekleyişi</text>
+
+  <rect x="50" y="109" width="260" height="22" rx="3" fill="#fff" stroke="#FB8C00"/>
+  <text x="180" y="125" text-anchor="middle" font-size="11">2. Server cevap verdi ✓</text>
+
+  <rect x="50" y="136" width="260" height="22" rx="3" fill="#fff" stroke="#FB8C00"/>
+  <text x="180" y="152" text-anchor="middle" font-size="11">3. Liste güncellendi</text>
+
+  <text x="180" y="185" text-anchor="middle" font-size="11" fill="#FB8C00" font-weight="bold">Toplam: 800ms hissedilen gecikme</text>
+  <text x="180" y="200" text-anchor="middle" font-size="10" fill="#666">UX: yavaş, donuk</text>
+
+  <text x="540" y="20" text-anchor="middle" font-size="13" font-weight="bold" fill="#1B5E20">Optimistic Update (hızlı)</text>
+  <rect x="390" y="35" width="300" height="180" rx="8" fill="#E8F5E9" stroke="#1B5E20" stroke-width="1.5"/>
+
+  <rect x="410" y="55" width="260" height="22" rx="3" fill="#C8E6C9" stroke="#1B5E20"/>
+  <text x="540" y="71" text-anchor="middle" font-size="11">1. Tıkla → ⚡ LISTEDE GÖRÜNDÜ</text>
+
+  <rect x="410" y="82" width="260" height="22" rx="3" fill="#C8E6C9" stroke="#1B5E20"/>
+  <text x="540" y="98" text-anchor="middle" font-size="11">setQueryData(yeni item ekle)</text>
+
+  <rect x="410" y="109" width="260" height="22" rx="3" fill="#fff" stroke="#1B5E20"/>
+  <text x="540" y="125" text-anchor="middle" font-size="11">⏳ 800ms ağ (arka planda)</text>
+
+  <rect x="410" y="136" width="260" height="22" rx="3" fill="#fff" stroke="#1B5E20"/>
+  <text x="540" y="152" text-anchor="middle" font-size="11">Hata olursa → rollback (ctx.prev)</text>
+
+  <text x="540" y="185" text-anchor="middle" font-size="11" fill="#1B5E20" font-weight="bold">Toplam: 0ms hissedilen gecikme ⚡</text>
+  <text x="540" y="200" text-anchor="middle" font-size="10" fill="#666">UX: native uygulama hissi</text>
+</svg>
+<div class="visual-cap">Optimistic update: UI önce güncellenir, server cevabı arka planda gelir. Hata olursa rollback.</div>
+</div>
+
+<h2>8. Infinite Query (Pagination)</h2>
+<pre>const { data, fetchNextPage, hasNextPage } = useInfiniteQuery({
+  queryKey: ['posts'],
+  queryFn: ({ pageParam }) =&gt;
+    fetch(`/api/posts?page=${pageParam}`).then(r =&gt; r.json()),
+  initialPageParam: 1,                                   // v5'te zorunlu
+  getNextPageParam: (last) =&gt; last.nextPage ?? undefined  // undefined → hasNextPage = false
+});
+
+// data.pages → her sayfa ayrı array
+{data.pages.map(page =&gt; page.items.map(post =&gt; &lt;Post key={post.id} {...post}/&gt;))}
+&lt;button onClick={() =&gt; fetchNextPage()} disabled={!hasNextPage}&gt;Daha&lt;/button&gt;</pre>
+
+<h2>9. Prefetch (Hover'da Sayfa Yükle)</h2>
+<pre>function Link({ id, children }) {
+  const qc = useQueryClient();
+  return (
+    &lt;a
+      href={`/users/${id}`}
+      onMouseEnter={() =&gt; qc.prefetchQuery({
+        queryKey: ['user', id],
+        queryFn: () =&gt; fetch(`/api/users/${id}`).then(r =&gt; r.json())
+      })}
+    &gt;{children}&lt;/a&gt;
+  );
+}</pre>
+
+<h2>10. Dependent Queries</h2>
+<pre>const { data: user } = useQuery({ queryKey: ['user'], queryFn: getUser });
+
+const { data: posts } = useQuery({
+  queryKey: ['posts', user?.id],
+  queryFn: () =&gt; getPostsByUser(user.id),
+  enabled: !!user?.id        // user gelmeden başlama
+});</pre>
+
+<h2>✍️ Çözümlü Örnekler</h2>
+
+<div style="border:1px solid #B3E5FC;border-left:4px solid #0277BD;border-radius:6px;padding:10px 16px;margin:16px 0;max-width:820px">
+<h3>Örnek 1 (kolay) — Aynı key, kaç istek?</h3>
+<p><b>Soru:</b> Sayfada aynı anda mount olan <code>&lt;Header /&gt;</code>, <code>&lt;Sidebar /&gt;</code> ve <code>&lt;Users /&gt;</code> üçü de <code>useQuery({ queryKey: ['users'], queryFn: getUsers })</code> çağırıyor. Ağda kaç istek görülür? <code>&lt;Sidebar /&gt;</code> <code>['users', 'active']</code> kullansaydı?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>İlk çağrı cache'te <code>['users']</code> için bir sorgu başlatır. Diğer ikisi aynı key'i bulur, <b>bekleyen aynı isteğe</b> abone olur (deduplication).</li>
+<li>Sonuç: <b>1 istek</b>, 3 component aynı veriyi alır.</li>
+<li><code>['users', 'active']</code> farklı bir key'dir (key'ler dizinin tamamıyla karşılaştırılır) → ayrı cache girdisi → toplam <b>2 istek</b>.</li>
+</ol>
+<p><b>💡 İpucu:</b> Key, fonksiyonun girdisini tam yansıtmalıdır: queryFn'in kullandığı her değişken (id, filtre, sayfa) key'de olmalı.</p>
+</div>
+
+<div style="border:1px solid #B3E5FC;border-left:4px solid #0277BD;border-radius:6px;padding:10px 16px;margin:16px 0;max-width:820px">
+<h3>Örnek 2 (orta) — staleTime ve gcTime zaman çizelgesi</h3>
+<p><b>Soru:</b> Kurulumdaki gibi <code>staleTime = 60 sn</code>, <code>gcTime = 5 dk</code> (varsayılan). Kullanıcı t=0'da Users sayfasını açıyor (istek 1 sn sürüyor). Sonra başka sayfaya geçiyor ve şu anlarda geri dönüyor: (a) t=30 sn, (b) t=90 sn, (c) son ayrılıştan 6 dk sonra. Her durumda ne olur?</p>
+<p><b>Çözüm:</b> Veri t=1 sn'de gelir; t = 1 + 60 = <b>61 sn</b>'ye kadar taze, sonra bayattır.</p>
+<ol>
+<li>(a) t=30: veri taze → cache'ten <b>anında</b> gösterilir, <b>istek yok</b>.</li>
+<li>(b) t=90: veri bayat ama cache'te → önce eski veri <b>anında</b> gösterilir (spinner yok), arka planda refetch başlar; yeni veri gelince ekran güncellenir. Bu sırada <code>isLoading=false</code>, <code>isFetching=true</code>.</li>
+<li>(c) Sorguyu kullanan son component unmount olduktan sonra gcTime (5 dk) sayacı başlar; 6 dk sonra girdi <b>silinmiştir</b> → sıfırdan yükleme: <code>isLoading=true</code>, spinner görünür.</li>
+</ol>
+<p><b>Sonuç:</b> (a) istek yok, (b) eski veri + arka plan yenileme, (c) tam yükleme.</p>
+<p><b>⚠️ Sık hata:</b> staleTime ile gcTime'ı karıştırmak. staleTime "ne zaman yeniden sormalı?", gcTime "kullanılmayan veriyi ne zaman çöpe atmalı?" sorusunun cevabıdır.</p>
+</div>
+
+<div style="border:1px solid #B3E5FC;border-left:4px solid #0277BD;border-radius:6px;padding:10px 16px;margin:16px 0;max-width:820px">
+<h3>Örnek 3 (orta) — invalidateQueries hangi key'leri etkiler?</h3>
+<p><b>Soru:</b> Cache'te şu key'ler var: <code>['posts']</code>, <code>['posts', 5]</code>, <code>['posts', { page: 2 }]</code>, <code>['post', 5]</code>, <code>['users']</code>. <code>qc.invalidateQueries({ queryKey: ['posts'] })</code> hangilerini geçersiz kılar?</p>
+<p><b>Çözüm:</b> Varsayılan eşleşme <b>önek</b> (prefix) eşleşmesidir: key, verilen dizinin elemanlarıyla <b>başlıyorsa</b> eşleşir.</p>
+<table><tr><th>Key</th><th>Eşleşir mi?</th></tr>
+<tr><td>['posts']</td><td>✔ (birebir)</td></tr>
+<tr><td>['posts', 5]</td><td>✔ (['posts'] ile başlıyor)</td></tr>
+<tr><td>['posts', { page: 2 }]</td><td>✔</td></tr>
+<tr><td>['post', 5]</td><td>✘ ('post' ≠ 'posts')</td></tr>
+<tr><td>['users']</td><td>✘</td></tr>
+</table>
+<p><b>Sonuç:</b> 3 sorgu geçersiz olur; ekranda aktif olanlar hemen yeniden çekilir, aktif olmayanlar bir sonraki kullanımda çekilir. Sadece birebir eşleşme için <code>exact: true</code> ekleyin.</p>
+<p><b>💡 İpucu:</b> Key'leri hiyerarşik tasarlayın (<code>['posts']</code>, <code>['posts', id]</code>, <code>['posts', id, 'comments']</code>); böylece tek invalidation ile bir kaynağın tüm türevleri tazelenir.</p>
+</div>
+
+<div style="border:1px solid #B3E5FC;border-left:4px solid #0277BD;border-radius:6px;padding:10px 16px;margin:16px 0;max-width:820px">
+<h3>Örnek 4 (orta) — Optimistic update başarısız olunca</h3>
+<p><b>Soru:</b> Cache: <code>[{ id: 1, text: 'Ödev', done: false }]</code>. Kullanıcı checkbox'a basıyor → <code>mutate({ id: 1, text: 'Ödev', done: true })</code>. Sunucu 2 sn sonra 500 hatası döndürüyor. 7. bölümdeki kodla ekranda sırayla ne görülür?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li><b>t=0, onMutate:</b> devam eden <code>['todos']</code> sorguları iptal edilir (eski verinin optimistic veriyi ezmemesi için); <code>prev</code> = eski liste saklanır; cache <code>done: true</code> yapılır → checkbox <b>anında</b> işaretli görünür.</li>
+<li><b>t=2, onError:</b> <code>ctx.prev</code> cache'e geri yazılır → checkbox <b>tekrar boş</b> (rollback).</li>
+<li><b>onSettled</b> (başarı da olsa hata da olsa): <code>['todos']</code> geçersiz kılınır → sunucudan gerçek liste çekilir; ekran sunucuyla kesin olarak eşitlenir.</li>
+</ol>
+<p><b>Sonuç:</b> işaretli → (2 sn) → boş. Kullanıcıya bir hata bildirimi (toast) göstermek iyi olur.</p>
+</div>
+
+<div style="border:1px solid #B3E5FC;border-left:4px solid #0277BD;border-radius:6px;padding:10px 16px;margin:16px 0;max-width:820px">
+<h3>Örnek 5 (zor) — Hata ekranı ne zaman görünür? (retry hesabı)</h3>
+<p><b>Soru:</b> Sunucu tamamen kapalı ve her istek anında hata veriyor. (a) Varsayılan ayarlarla (retry = 3), (b) kurulumdaki <code>retry: 1</code> ile kaç istek atılır ve <code>isError</code> yaklaşık kaç saniye sonra <code>true</code> olur?</p>
+<p><b>Çözüm:</b> Varsayılan bekleme fonksiyonu: <code>retryDelay = deneme =&gt; Math.min(1000 * 2 ** deneme, 30000)</code> (deneme 0'dan başlar).</p>
+<ol>
+<li>(a) İlk istek (hata) → 1000·2⁰ = 1 sn bekle → 1. tekrar → 1000·2¹ = 2 sn → 2. tekrar → 1000·2² = 4 sn → 3. tekrar (hata) → artık hata durumu.<br>İstek sayısı: 1 + 3 = <b>4</b>; toplam bekleme: 1 + 2 + 4 = <b>7 sn</b>.</li>
+<li>(b) İlk istek → 1 sn → 1. tekrar (hata) → hata durumu. İstek: <b>2</b>; bekleme: <b>1 sn</b>.</li>
+</ol>
+<p><b>Sonuç:</b> (a) 4 istek, ~7 sn; (b) 2 istek, ~1 sn. Bu süre boyunca <code>isLoading</code> true kalır, spinner döner.</p>
+<p><b>💡 İpucu:</b> 404 gibi tekrar denemenin anlamsız olduğu hatalarda <code>retry: (sayı, hata) =&gt; hata.status !== 404 &amp;&amp; sayı &lt; 3</code> gibi bir fonksiyon kullanabilirsiniz (hatanızın <code>status</code> taşıdığını varsayarak).</p>
+</div>
+
+<h2>📝 Alıştırmalar</h2>
+<ol>
+<li><code>queryFn: () =&gt; fetch(url).then(r =&gt; r.json())</code> sunucu 404 dönerse <code>isError</code> true olur mu?
+<details><summary>Cevabı göster</summary>Hayır. <code>fetch</code> yalnızca ağ hatasında reject eder; 404/500 başarılı bir Promise'tir. <code>if (!r.ok) throw new Error(...)</code> eklemezseniz hata gövdesi "veri" olarak cache'e girer.</details></li>
+<li><code>isLoading</code> ile <code>isFetching</code> farkı nedir?
+<details><summary>Cevabı göster</summary><code>isLoading</code>: cache'te hiç veri yokken yapılan ilk yükleme. <code>isFetching</code>: herhangi bir istek sürüyor (arka plan yenilemeleri dahil). v5'te <code>isLoading = isPending &amp;&amp; isFetching</code>'dir; <code>isPending</code> ise "henüz veri yok" demektir (çevrimdışı beklerken fetch olmasa da true olur). Tam ekran spinner için isLoading, köşede küçük "yenileniyor" göstergesi için isFetching kullanılır.</details></li>
+<li>Bir kullanıcı profilini düzenledikten sonra hangi satırı çağırırsınız?
+<details><summary>Cevabı göster</summary><code>qc.invalidateQueries({ queryKey: ['user', id] })</code> (gerekiyorsa listeler için <code>['users']</code> da). Alternatif: sunucu güncel nesneyi döndürüyorsa <code>qc.setQueryData(['user', id], yeniVeri)</code>.</details></li>
+</ol>
+
+<div class="tip-box"><b>📋 Özet:</b> <code>useQuery</code> = key + fetch fonksiyonu; aynı key aynı cache'i paylaşır. staleTime "taze ne kadar", gcTime "kullanılmayan ne kadar kalsın". Yazmalar <code>useMutation</code> ile yapılır, ardından önek eşleşmeli <code>invalidateQueries</code>. Optimistic update'te onMutate → onError (rollback) → onSettled (yenile) üçlüsünü kullanın.</div>
+
+<div class="tip-box"><b>📌 Sonraki:</b> <a href="/blog/react/data19/">SWR</a></div>
+
+</div></article></div></div>
+<footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+</body></html>

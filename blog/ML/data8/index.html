@@ -1,0 +1,1508 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>Evrim Ersin Kangal</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚔️</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="canonical" href="https://kangal.github.io/blog/ML/data8/">
+    <script>
+      MathJax = { tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$']] }, svg: { fontCache: 'global' } };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 40px; }
+      .container, .post-content { text-align: justify; }
+      pre { background-color: #f4f7fb; color: #003566; overflow-x: auto; font-size: 15px;
+            line-height: 1.5; font-family: "Courier New", monospace; text-align: left;
+            white-space: pre-wrap; min-width: 400px; max-width: 820px; padding: 12px;
+            border-radius: 4px; display: block; margin: 10px 0; border-left: 4px solid #003566; }
+      table { border-collapse: collapse; margin: 14px 0; width: 100%; max-width: 820px; }
+      table th, table td { border: 1px solid #d8dde6; padding: 8px 12px; text-align: left; }
+      table th { background: #e3f2fd; color: #003566; }
+      table tr:nth-child(even) td { background: #fafbfd; }
+      h2 { color: #003566; border-bottom: 2px solid #e3f2fd; padding-bottom: 6px; margin-top: 28px; }
+      h3 { color: #f77f00; margin-top: 22px; }
+      .post-title { color: #003566; }
+      code { background: #e3f2fd; color: #003566; padding: 1px 5px; border-radius: 3px;
+             font-family: "Courier New", monospace; }
+      .info-box { background: #e3f2fd; border-left: 4px solid #003566; padding: 12px 16px;
+                  margin: 14px 0; border-radius: 4px; }
+      .warn-box { background: #fff3e0; border-left: 4px solid #f77f00; padding: 12px 16px;
+                  margin: 14px 0; border-radius: 4px; }
+    </style>
+  </head>
+
+  <body class="fixed-top-nav ">
+    <header>
+      <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top">
+        <div class="container">
+          <a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a>
+          <div class="collapse navbar-collapse text-right" id="navbarNav">
+            <ul class="navbar-nav ml-auto flex-nowrap">
+              <li class="nav-item "><a class="nav-link" href="/">about</a></li>
+              <li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li>
+              <li class="nav-item "><a class="nav-link" href="/projects/">projects</a></li>
+            </ul>
+          </div>
+        </div>
+      </nav>
+    </header>
+    <div class="container mt-5">
+      <div class="post">
+      <header class="post-header">
+        <h2 class="post-title">8. Support Vector Machine — Maximum Margin Sınıflandırıcı</h2>
+      </header>
+        <article class="post-content" style="text-align:justify">
+            <div class="container">
+
+
+<div class="info-box">
+<b>Bu derste ne var? (Sezgi)</b> Support Vector Machine (SVM), iki sınıfı ayıran sonsuz çok doğrudan
+(hyperplane) <b>iki sınıfa da en uzak duranı</b> seçer. "En uzak" demek bir <b>uzaklık</b> hesabı demektir; bu yüzden
+önce lise analitik geometrisini (dik doğrular, nokta–doğru ve paralel doğrular arası uzaklık) hatırlıyoruz,
+sonra aynı formüllerin SVM'deki <b>margin</b> (iki sınıf arasındaki boş şerit) ve <b>destek vektörü</b>
+(margin çizgisine değen, modeli belirleyen nokta) kavramlarına nasıl dönüştüğünü görüyoruz. En sonda
+<b>kernel</b> (çekirdek) ile doğrusal ayrılamayan veriye ve scikit-learn uygulamasına geçiyoruz.
+</div>
+
+<h2>Dik İki Doğru: \(m_1\cdot m_2=-1\) — Orijinden Geçmeyen Hâl</h2>
+
+<p><b>Önerme.</b> \(d_1\) ve \(d_2\) doğruları birbirine <b>dik</b> ise eğimleri için</p>
+
+$$m_1\cdot m_2=-1$$
+
+<p>olur.</p>
+
+<p><b>Kurulum.</b> \(d_1\) ve \(d_2\), \(P(x_0,y_0)\) noktasında kesişsin
+(\(P\) orijinde değil). Kesişimden başlayıp \(x\)'i <b>1 birim</b> artıralım:
+eğim tanımı gereği \(d_1\) üzerinde \(y\), \(m_1\) kadar; \(d_2\) üzerinde \(m_2\) kadar
+değişir. Böylece</p>
+
+$$A=(x_0+1,\ y_0+m_1)\ \in d_1,\qquad B=(x_0+1,\ y_0+m_2)\ \in d_2,$$
+
+<p>ve \(C=(x_0+1,\ y_0)\) ayağı. \(A,B,C\) aynı düşey doğru \(x=x_0+1\) üzerindedir.</p>
+
+<div style="background:#eef4f8; border:1px solid #d6e2ec; border-radius:10px; padding:18px; margin:18px auto; max-width:820px;">
+  <div style="font-size:0.95rem; font-weight:700; color:#003566; text-align:center; margin-bottom:8px;">\(d_1\) ve \(d_2\) doğruları \(P(x_0,y_0)\)'de dik kesişiyor (orijinde değil).</div>
+  <svg viewBox="0 0 600 380" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:auto; display:block;">
+    <defs>
+      <marker id="ax2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#333"/></marker>
+    </defs>
+    <rect width="600" height="380" fill="#eef4f8"/>
+
+    <!-- eksenler (orijin sol altta, P'den ayri) -->
+    <line x1="70" y1="300" x2="400" y2="300" stroke="#333" stroke-width="1.5" marker-end="url(#ax2)"/>
+    <line x1="110" y1="345" x2="110" y2="58" stroke="#333" stroke-width="1.5" marker-end="url(#ax2)"/>
+    <text x="392" y="318" font-size="14" font-style="italic" fill="#333">x</text>
+    <text x="118" y="70" font-size="14" font-style="italic" fill="#333">y</text>
+    <text x="96" y="316" font-size="13" font-style="italic" fill="#333">O</text>
+
+    <!-- P'nin orijinde olmadigini gosteren kilavuz cizgiler -->
+    <line x1="250" y1="215" x2="250" y2="300" stroke="#9bb3c7" stroke-width="1" stroke-dasharray="4,3"/>
+    <line x1="250" y1="215" x2="110" y2="215" stroke="#9bb3c7" stroke-width="1" stroke-dasharray="4,3"/>
+    <text x="232" y="316" font-size="11" fill="#6b8299">x₀</text>
+    <text x="86" y="219" font-size="11" fill="#6b8299">y₀</text>
+
+    <!-- d1 (kirmizi) -->
+    <line x1="173" y1="330" x2="348" y2="68" stroke="#c0392b" stroke-width="2"/>
+    <text x="352" y="62" font-size="14" font-style="italic" fill="#c0392b">m₁</text>
+    <text x="146" y="344" font-size="14" font-style="italic" fill="#c0392b">d₁</text>
+
+    <!-- d2 (kirmizi) -->
+    <line x1="138" y1="140" x2="355" y2="285" stroke="#c0392b" stroke-width="2"/>
+    <text x="108" y="136" font-size="14" font-style="italic" fill="#c0392b">d₂</text>
+    <text x="358" y="300" font-size="14" font-style="italic" fill="#c0392b">m₂</text>
+
+    <!-- x = x0+1 dusey kiris (mavi) -->
+    <line x1="320" y1="110" x2="320" y2="262" stroke="#2e74b5" stroke-width="1.6"/>
+
+    <!-- hipotenusler P->A, P->B -->
+    <line x1="250" y1="215" x2="320" y2="110" stroke="#c0392b" stroke-width="2.5"/>
+    <line x1="250" y1="215" x2="320" y2="262" stroke="#c0392b" stroke-width="2.5"/>
+    <!-- PC tabani -->
+    <line x1="250" y1="215" x2="320" y2="215" stroke="#333" stroke-width="1.4" stroke-dasharray="5,3"/>
+
+    <!-- P'de dik aci kutusu -->
+    <polyline points="258.3,202.5 270.8,210.8 262.5,223.3" fill="none" stroke="#333" stroke-width="1.6"/>
+
+    <!-- noktalar -->
+    <circle cx="250" cy="215" r="5" fill="#1f6f3c"/><text x="200" y="208" font-size="13" font-weight="700" fill="#1f6f3c">P(x₀, y₀)</text>
+    <circle cx="320" cy="110" r="4.5" fill="#c0392b"/><text x="328" y="107" font-size="13" fill="#333">A(x₀+1, y₀+m₁)</text>
+    <circle cx="320" cy="215" r="3.5" fill="#333"/><text x="328" y="231" font-size="13" fill="#333">C(x₀+1, y₀)</text>
+    <circle cx="320" cy="262" r="4.5" fill="#c0392b"/><text x="328" y="277" font-size="13" fill="#333">B(x₀+1, y₀+m₂)</text>
+
+    <!-- olcu etiketleri -->
+    <text x="278" y="208" font-size="13" fill="#333">1</text>
+    <text x="326" y="165" font-size="13" fill="#2e74b5">|m₁|</text>
+    <text x="326" y="245" font-size="13" fill="#2e74b5">|m₂|</text>
+    <text x="196" y="150" font-size="12" fill="#c0392b">&#8730;(1+m₁&#178;)</text>
+    <text x="190" y="258" font-size="12" fill="#c0392b">&#8730;(1+m₂&#178;)</text>
+  </svg>
+</div>
+
+<p><b>Dik kenarlar.</b> \(PCA\) ve \(PCB\) birer dik üçgendir (\(C\)'de dik açı, çünkü
+\(PC\) yatay, \(CA\) ve \(CB\) düşey). \(|PC|=1\), \(|CA|=|m_1|\), \(|CB|=|m_2|\)
+olduğundan:</p>
+
+$$|PA|^2 = 1^2 + m_1^{\,2} = 1 + m_1^{\,2}, \qquad
+  |PB|^2 = 1^2 + m_2^{\,2} = 1 + m_2^{\,2}$$
+
+<p><b>Üçüncü kenar.</b> \(A\) ile \(B\) aynı düşey doğruda; aralarındaki uzaklık \(y\)
+farkı kadardır:</p>
+
+$$|AB|^2 = \big[(y_0+m_1)-(y_0+m_2)\big]^2 = (m_1-m_2)^2 = m_1^{\,2} - 2 m_1 m_2 + m_2^{\,2}$$
+
+<p>Dikkat: \(y_0\) burada birbirini götürdü — yapının yere bağlı olmadığının ilk işareti.</p>
+
+<p><b>Pisagor</b> ( \(P\)'de dik açı, çünkü \(d_1\perp d_2\) ): \(\;|PA|^2+|PB|^2=|AB|^2\).</p>
+
+$$(1 + m_1^{\,2}) + (1 + m_2^{\,2}) = m_1^{\,2} - 2 m_1 m_2 + m_2^{\,2}$$
+
+$$2 = -\,2 m_1 m_2 \quad\Longrightarrow\quad \boxed{\,m_1\cdot m_2 = -1\,}$$
+
+<h3>Örnek — \(y=2x+5\) Doğrusuna Dik Doğru Parçası</h3>
+
+<p>Yukarıdaki kuralı somut bir doğruda kullanalım. <b>\(d_2\) doğru parçasını nasıl
+bulduğumuzu adım adım yazalım.</b></p>
+
+<p><b>Adım 1 — Verilen doğrunun eğimini oku.</b> \(d_1:\ y=2x+5\) doğrusu
+\(y=mx+n\) biçimindedir; \(x\)'in katsayısı eğimdir:</p>
+
+$$m_1 = 2$$
+
+<p><b>Adım 2 — Dik doğrunun eğimini bul.</b> İspatladığımız kurala göre dik iki
+doğru için \(m_1\cdot m_2=-1\). Buradan \(m_2\)'yi yalnız bırakalım:</p>
+
+$$m_1\cdot m_2=-1 \;\Longrightarrow\; m_2=-\frac{1}{m_1}=-\frac{1}{2}
+\qquad(\text{kontrol: } 2\cdot(-\tfrac12)=-1\ \checkmark)$$
+
+<p><b>Adım 3 — \(d_2\)'yi \(y=ax+b\) biçiminde kur.</b> Aradığımız doğruyu genel
+biçimde yazalım:</p>
+
+$$d_2:\ y=ax+b$$
+
+<p>Burada \(a\) eğim, \(b\) ise \(y\)-kesişimi (sabit terim). İki bilinmeyenimiz var:
+\(a\) ve \(b\). Bunları iki koşuldan bulacağız.</p>
+
+<p><b>Adım 4 — \(a\)'yı diklik koşulundan al.</b> \(d_2\)'nin eğimi \(a\), Adım 2'de
+bulduğumuz \(m_2\)'ye eşittir:</p>
+
+$$a=m_2=-\tfrac12 \quad\Longrightarrow\quad d_2:\ y=-\tfrac12 x+b$$
+
+<p><b>Adım 5 — \(b\)'yi iki doğruyu eşitleyerek bul.</b></p>
+
+$$2x+5=-\tfrac12 x + b \;\Longrightarrow\; 2x+\tfrac12 x = b-5
+\;\Longrightarrow\; \tfrac{5}{2}x=b-5 \;\Longrightarrow\; x=\frac{2(b-5)}{5}$$
+
+<p>Kesişimin \(x\)'i \(b\)'ye bağlı çıktı — yani &ldquo;hangi dik doğru&rdquo;
+seçtiğimize bağlı. Kesişimin \(P(-2,1)\) olmasını istediğimiz için \(x=-2\)
+koyalım ve \(b\)'yi çözelim:</p>
+
+$$-2=\frac{2(b-5)}{5} \;\Longrightarrow\; -10=2(b-5) \;\Longrightarrow\;
+-5=b-5 \;\Longrightarrow\; b=0$$
+
+<p><b>Adım 6 — \(a\) ve \(b\)'yi yerine koy.</b> \(a=-\tfrac12\) ve \(b=0\):</p>
+
+$$\boxed{\,d_2:\ y=-\tfrac12 x+0=-\tfrac12 x\,}$$
+
+<p><b>Adım 7 — Doğrula.</b> Eğim \(-\tfrac12\) ✓ (diklik) ve \(P(-2,1)\):
+\(y=-\tfrac12\cdot(-2)=1\) ✓ (noktadan geçiyor). Demek ki \(d_2:\ y=-\tfrac12 x\)
+hem \(d_1\)'e dik, hem de \(P\)'den geçen aradığımız dik doğru parçasıdır.</p>
+
+<div style="background:#fff; border:1px solid #e0e6ee; border-radius:10px; padding:18px; margin:18px auto; max-width:820px;">
+  <div style="font-size:0.95rem; font-weight:700; color:#003566; text-align:center; margin-bottom:6px;">📐 Şekil — \(d_1:\,y=2x+5\) ve Ona Dik \(d_2:\,y=-\tfrac12 x\)</div>
+  <svg viewBox="0 0 600 380" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:auto; display:block;">
+    <defs>
+      <marker id="exg" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#2e7d32"/></marker>
+      <marker id="exb" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#1565c0"/></marker>
+      <marker id="exa" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#888"/></marker>
+    </defs>
+    <rect width="600" height="380" fill="#fafafa"/>
+
+    <!-- izgara -->
+    <g stroke="#e6ecf4" stroke-width="1">
+      <line x1="96" y1="26" x2="96" y2="332"/><line x1="130" y1="26" x2="130" y2="332"/>
+      <line x1="164" y1="26" x2="164" y2="332"/><line x1="198" y1="26" x2="198" y2="332"/>
+      <line x1="232" y1="26" x2="232" y2="332"/><line x1="266" y1="26" x2="266" y2="332"/>
+      <line x1="334" y1="26" x2="334" y2="332"/><line x1="368" y1="26" x2="368" y2="332"/>
+      <line x1="96" y1="26"  x2="368" y2="26"/><line x1="96" y1="60"  x2="368" y2="60"/>
+      <line x1="96" y1="94"  x2="368" y2="94"/><line x1="96" y1="128" x2="368" y2="128"/>
+      <line x1="96" y1="162" x2="368" y2="162"/><line x1="96" y1="196" x2="368" y2="196"/>
+      <line x1="96" y1="264" x2="368" y2="264"/><line x1="96" y1="298" x2="368" y2="298"/>
+      <line x1="96" y1="332" x2="368" y2="332"/>
+    </g>
+
+    <!-- eksenler -->
+    <line x1="80" y1="230" x2="404" y2="230" stroke="#888" stroke-width="1.5" marker-end="url(#exa)"/>
+    <line x1="300" y1="345" x2="300" y2="18" stroke="#888" stroke-width="1.5" marker-end="url(#exa)"/>
+    <text x="396" y="246" font-size="12" fill="#666">x</text>
+    <text x="306" y="30" font-size="12" fill="#666">y</text>
+    <text x="304" y="246" font-size="11" fill="#888">O</text>
+
+    <!-- d1: y=2x+5 -->
+    <line x1="154" y1="352" x2="293" y2="74" stroke="#222" stroke-width="3"/>
+    <text x="296" y="74" font-size="14" font-weight="700" fill="#222">d₁: y=2x+5</text>
+
+    <!-- d2: y=-x/2 (dik dogru parcasi) -->
+    <line x1="130" y1="145" x2="334" y2="247" stroke="#7b1fa2" stroke-width="3"/>
+    <text x="338" y="252" font-size="14" font-weight="700" fill="#7b1fa2">d₂: y=−x/2</text>
+
+    <!-- P kesisim noktasi -->
+    <circle cx="232" cy="196" r="5" fill="#c62828"/>
+    <text x="188" y="190" font-size="13" font-weight="700" fill="#c62828">P(−2, 1)</text>
+
+    <!-- P'de dik aci kutusu -->
+    <polyline points="239.2,181.7 253.5,188.9 246.3,203.2" fill="none" stroke="#c62828" stroke-width="2"/>
+
+    <!-- d1 egim ucgeni: 1 sag, 2 yukari -->
+    <line x1="232" y1="196" x2="266" y2="196" stroke="#2e7d32" stroke-width="1.4" stroke-dasharray="4,3"/>
+    <line x1="266" y1="196" x2="266" y2="128" stroke="#2e7d32" stroke-width="1.4" stroke-dasharray="4,3"/>
+    <line x1="232" y1="196" x2="266" y2="128" stroke="#2e7d32" stroke-width="2.5" marker-end="url(#exg)"/>
+    <text x="240" y="212" font-size="11" fill="#2e7d32">1</text>
+    <text x="270" y="166" font-size="11" fill="#2e7d32">2</text>
+    <text x="250" y="120" font-size="12" font-weight="700" fill="#2e7d32">m₁=2</text>
+
+    <!-- d2 egim ucgeni: 2 sag, 1 asagi -->
+    <line x1="232" y1="196" x2="300" y2="196" stroke="#1565c0" stroke-width="1.4" stroke-dasharray="4,3"/>
+    <line x1="300" y1="196" x2="300" y2="230" stroke="#1565c0" stroke-width="1.4" stroke-dasharray="4,3"/>
+    <line x1="232" y1="196" x2="300" y2="230" stroke="#1565c0" stroke-width="2.5" marker-end="url(#exb)"/>
+    <text x="262" y="190" font-size="11" fill="#1565c0">2</text>
+    <text x="304" y="218" font-size="11" fill="#1565c0">1</text>
+    <text x="306" y="200" font-size="12" font-weight="700" fill="#1565c0">m₂=−½</text>
+
+    <text x="60" y="370" font-size="12" fill="#666">m₁·m₂ = 2·(−½) = −1  →  d₁ ⟂ d₂ (kırmızı kutu P'de 90°). d₂, P(−2,1)'den geçen dik doğru.</text>
+  </svg>
+</div>
+
+<div class="info-box">
+<b>Örnek özeti:</b>
+<ul>
+  <li>Verilen: \(d_1:\ y=2x+5\) \(\Rightarrow m_1=2\)</li>
+  <li>Dik eğim: \(m_2=-\tfrac12\) (çünkü \(m_1 m_2=-1\))</li>
+  <li>\(P(-2,1)\)'den geçen dik doğru: \(d_2:\ y=-\tfrac12 x\)</li>
+  <li>Doğrultu vektörleri: \(d_1\to(1,2)\), \(d_2\to(2,-1)\); \((1,2)\cdot(2,-1)=0\) ✓</li>
+</ul>
+</div>
+
+<h3>Dik Doğru Her Zaman Orijinden mi Geçer? — Kayma (Öteleme) Durumu</h3>
+
+<p>Çok yerinde bir gözlem. Yukarıdaki örnekte \(d_2:\ y=-\tfrac12 x\) çıktı ve bu
+<b>tesadüfen</b> orijinden geçti. Sebebi: dik doğruyu özellikle \(P(-2,1)\)
+noktasından geçirdik ve o nokta için sabit terim \(k=0\) çıktı. Başka bir nokta
+seçseydik orijinden geçmezdi.</p>
+
+<p><b>Asıl kural şu:</b> Diklik <b>yalnızca eğimi</b> sabitler:</p>
+
+$$m_2=-\frac{1}{m_1}=-\frac12\quad(\text{her zaman sabit})$$
+
+<p>Ama doğrunun <b>konumu (kayması)</b> serbesttir. \(d_1\)'e dik tüm doğrular:</p>
+
+$$y=-\tfrac12 x + k,\qquad k\in\mathbb{R}\ \ (\text{herhangi bir sabit})$$
+
+<p>Bunların hepsi birbirine <b>paraleldir</b> (aynı eğim), sadece \(k\) ile yukarı/aşağı
+ötelenir. Yalnızca <b>tek bir tanesi</b> (\(k=0\)) orijinden geçer; diğer sonsuz tanesi
+geçmez. Örneğin \((0,3)\) noktasından geçeni:</p>
+
+$$y=-\tfrac12 x + 3\qquad(\text{orijinden geçmez, } k=3)$$
+
+<p><b>Önemli ayrım.</b> Sabit terim farkı \(k=3\) doğruların <b>düşey</b> kaymasıdır.
+İki paralel doğru arasındaki <b>gerçek (dik) uzaklık</b> ise — şekildeki yeşil parçayı
+<b>her iki doğruya da dik</b> çizdik — daha kısadır:</p>
+
+$$d_\perp=\frac{|\Delta k|}{\sqrt{1+m^2}}=\frac{3}{\sqrt{1+\left(-\tfrac12\right)^2}}
+=\frac{3}{\sqrt{5/4}}=\frac{6}{\sqrt5}\approx 2.68$$
+
+<p>Yani &ldquo;\(y\) yönünde kayma \(=3\)&rdquo; ile &ldquo;doğruların dik uzaklığı
+\(\approx 2.68\)&rdquo; farklı şeylerdir; biri düşey, diğeri doğrulara dik ölçülür.</p>
+
+<div style="background:#fff; border:1px solid #e0e6ee; border-radius:10px; padding:18px; margin:18px auto; max-width:820px;">
+  <div style="font-size:0.95rem; font-weight:700; color:#003566; text-align:center; margin-bottom:6px;">📐 Şekil — \(d_1\)'e Dik İki Doğru: Biri Orijinden Geçer, Biri Kaymalı</div>
+  <svg viewBox="0 0 600 380" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:auto; display:block;">
+    <defs>
+      <marker id="kxa" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#888"/></marker>
+    </defs>
+    <rect width="600" height="380" fill="#fafafa"/>
+
+    <!-- izgara -->
+    <g stroke="#e6ecf4" stroke-width="1">
+      <line x1="130" y1="40" x2="130" y2="332"/><line x1="164" y1="40" x2="164" y2="332"/>
+      <line x1="198" y1="40" x2="198" y2="332"/><line x1="232" y1="40" x2="232" y2="332"/>
+      <line x1="266" y1="40" x2="266" y2="332"/><line x1="334" y1="40" x2="334" y2="332"/>
+      <line x1="368" y1="40" x2="368" y2="332"/><line x1="402" y1="40" x2="402" y2="332"/>
+      <line x1="130" y1="60"  x2="402" y2="60"/><line x1="130" y1="94"  x2="402" y2="94"/>
+      <line x1="130" y1="128" x2="402" y2="128"/><line x1="130" y1="162" x2="402" y2="162"/>
+      <line x1="130" y1="196" x2="402" y2="196"/><line x1="130" y1="264" x2="402" y2="264"/>
+      <line x1="130" y1="298" x2="402" y2="298"/>
+    </g>
+
+    <!-- eksenler -->
+    <line x1="110" y1="230" x2="430" y2="230" stroke="#888" stroke-width="1.5" marker-end="url(#kxa)"/>
+    <line x1="300" y1="345" x2="300" y2="32" stroke="#888" stroke-width="1.5" marker-end="url(#kxa)"/>
+    <text x="422" y="246" font-size="12" fill="#666">x</text>
+    <text x="306" y="44" font-size="12" fill="#666">y</text>
+    <text x="304" y="246" font-size="11" fill="#888">O</text>
+
+    <!-- d1: y=2x+5 -->
+    <line x1="164" y1="332" x2="300" y2="60" stroke="#222" stroke-width="3"/>
+    <text x="246" y="60" font-size="14" font-weight="700" fill="#222">d₁: y=2x+5</text>
+
+    <!-- d2: y=-x/2 (orijinden gecen) -->
+    <line x1="164" y1="162" x2="436" y2="298" stroke="#7b1fa2" stroke-width="2.5"/>
+    <text x="372" y="312" font-size="13" font-weight="700" fill="#7b1fa2">d₂: y=−x/2  (k=0)</text>
+
+    <!-- d2': y=-x/2+3 (kaymali, orijinden gecmez) -->
+    <line x1="164" y1="60" x2="436" y2="196" stroke="#1565c0" stroke-width="2.5" stroke-dasharray="7,4"/>
+    <text x="372" y="186" font-size="13" font-weight="700" fill="#1565c0">d₂′: y=−x/2+3  (k=3)</text>
+
+    <!-- iki paralel dogru arasi DIK uzaklik parcasi (her ikisine de dik) -->
+    <line x1="266" y1="213" x2="306.8" y2="131.4" stroke="#00897b" stroke-width="2.2"/>
+    <!-- d2 ucundaki dik aci -->
+    <polyline points="276.7,218.4 282.1,207.6 271.4,202.3" fill="none" stroke="#00897b" stroke-width="1.5"/>
+    <!-- d2' ucundaki dik aci -->
+    <polyline points="317.5,136.8 312.2,147.5 301.4,142.1" fill="none" stroke="#00897b" stroke-width="1.5"/>
+    <circle cx="266" cy="213" r="3" fill="#00897b"/>
+    <circle cx="306.8" cy="131.4" r="3" fill="#00897b"/>
+    <text x="232" y="158" font-size="13" font-weight="700" fill="#00897b">dik uzaklık</text>
+    <text x="232" y="174" font-size="11" fill="#00897b">= 6/√5 ≈ 2.68</text>
+
+    <!-- kesisim P (d2 ∩ d1) ve dik aci -->
+    <circle cx="232" cy="196" r="4.5" fill="#7b1fa2"/>
+    <polyline points="239.2,181.7 253.5,188.9 246.3,203.2" fill="none" stroke="#c62828" stroke-width="1.8"/>
+
+    <!-- kesisim F2 (d2' ∩ d1) ve dik aci -->
+    <circle cx="272.8" cy="114.4" r="4.5" fill="#1565c0"/>
+    <polyline points="279.96,100.1 294.3,107.25 287.1,121.6" fill="none" stroke="#c62828" stroke-width="1.8"/>
+
+    <!-- O noktasi vurgu: d2 gecer, d2' gecmez -->
+    <circle cx="300" cy="230" r="3.5" fill="#888"/>
+
+    <text x="60" y="366" font-size="12" fill="#666">İkisi de d₁'e dik (eğim −½, paralel). d₂ orijinden geçer; d₂′ k=3 kadar kaymış, geçmez.</text>
+  </svg>
+</div>
+
+<div class="info-box">
+<b>Özet:</b> Diklik eğimi (\(-\tfrac12\)) sabitler, <b>konumu sabitlemez</b>.
+\(d_1\)'e dik sonsuz çok doğru vardır (\(y=-\tfrac12 x+k\)); hepsi paraleldir,
+yalnızca \(k=0\) olan orijinden geçer. Önceki örnekte orijinden geçmesi, seçtiğimiz
+\(P(-2,1)\) noktasının özel bir nokta olmasındandı — kural değil, tesadüf.
+</div>
+
+<h2>Nokta–Doğru Uzaklığı</h2>
+
+<p>Bu sefer formülle başlamayacağız. Önce <b>grafiği kuracağız</b>:
+(1) bir doğru parçası çiz, (2) ona dik bir doğru parçası çiz,
+(3) bu dik doğru üzerindeki bir noktanın, ilk doğruya <b>uzaklığını</b> bul.</p>
+
+<h3>Adım 1 — Doğru parçasını çiz: \(d_1:\ y=3x+5\)</h3>
+
+<p>Doğrumuz \(d_1:\ y=3x+5\), eğimi \(m_1=3\). İki temiz noktayı uç alalım:
+\(x=-2\Rightarrow y=-1\) ve \(x=1\Rightarrow y=8\); yani parça \((-2,-1)\) ile
+\((1,8)\) arasında. Üzerinde özel olarak \(P(0,5)\) noktasını işaretleyelim
+(\(y\)-kesişimi: \(3\cdot0+5=5\)).</p>
+
+<div style="background:#fff; border:1px solid #e0e6ee; border-radius:10px; padding:18px; margin:18px auto; max-width:820px;">
+  <div style="font-size:0.95rem; font-weight:700; color:#003566; text-align:center; margin-bottom:6px;">📐 Şekil (Adım 1) — Doğru parçası \(d_1:\ y=3x+5\)</div>
+  <svg viewBox="0 0 600 380" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:auto; display:block;">
+    <defs>
+      <marker id="s1x" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#888"/></marker>
+    </defs>
+    <rect width="600" height="380" fill="#fafafa"/>
+
+    <!-- izgara -->
+    <g stroke="#e6ecf4" stroke-width="1">
+      <line x1="136" y1="50" x2="136" y2="350"/><line x1="164" y1="50" x2="164" y2="350"/>
+      <line x1="192" y1="50" x2="192" y2="350"/><line x1="248" y1="50" x2="248" y2="350"/>
+      <line x1="276" y1="50" x2="276" y2="350"/><line x1="304" y1="50" x2="304" y2="350"/>
+      <line x1="136" y1="86"  x2="400" y2="86"/><line x1="136" y1="114" x2="400" y2="114"/>
+      <line x1="136" y1="142" x2="400" y2="142"/><line x1="136" y1="198" x2="400" y2="198"/>
+      <line x1="136" y1="226" x2="400" y2="226"/><line x1="136" y1="254" x2="400" y2="254"/>
+      <line x1="136" y1="282" x2="400" y2="282"/>
+    </g>
+
+    <!-- eksenler -->
+    <line x1="120" y1="310" x2="430" y2="310" stroke="#888" stroke-width="1.5" marker-end="url(#s1x)"/>
+    <line x1="220" y1="350" x2="220" y2="48" stroke="#888" stroke-width="1.5" marker-end="url(#s1x)"/>
+    <text x="422" y="326" font-size="12" fill="#666">x</text>
+    <text x="226" y="60" font-size="12" fill="#666">y</text>
+    <text x="206" y="326" font-size="11" fill="#888">O</text>
+
+    <!-- d1: y=3x+5 dogru parcasi -->
+    <line x1="164" y1="338" x2="248" y2="86" stroke="#222" stroke-width="3"/>
+    <text x="252" y="92" font-size="13" font-weight="700" fill="#222">d₁: y=3x+5</text>
+
+    <!-- uc noktalar -->
+    <circle cx="164" cy="338" r="4.5" fill="#222"/><text x="120" y="350" font-size="12" font-weight="700" fill="#222">(−2,−1)</text>
+    <circle cx="248" cy="86" r="4.5" fill="#222"/><text x="254" y="80" font-size="12" font-weight="700" fill="#222">(1,8)</text>
+
+    <!-- P(0,5) -->
+    <circle cx="220" cy="170" r="5" fill="#c62828"/>
+    <text x="176" y="164" font-size="13" font-weight="700" fill="#c62828">P(0,5)</text>
+
+    <text x="60" y="368" font-size="12" fill="#666">Adım 1: yalnızca d₁ doğru parçası. Uçlar (−2,−1) ve (1,8); üzerinde P(0,5).</text>
+  </svg>
+</div>
+
+<h3>Adım 2 — Ona dik doğru parçasını çiz</h3>
+
+<p>Dik doğrunun eğimi, ispatladığımız \(m_1\cdot m_2=-1\) kuralından:</p>
+
+$$m_2=-\frac{1}{m_1}=-\frac13$$
+
+<p>Dik parça \(d_1\)'i \(P(0,5)\)'te kessin. \(d_2:\ y=m_2 x+b\)'de
+\(b\)'yi \(P\)'den bulalım:</p>
+
+$$5=-\tfrac13\cdot 0+b \;\Longrightarrow\; b=5
+\;\Longrightarrow\; \boxed{\,d_2:\ y=-\tfrac13 x+5\,}$$
+
+<div style="background:#fff; border:1px solid #e0e6ee; border-radius:10px; padding:18px; margin:18px auto; max-width:820px;">
+  <div style="font-size:0.95rem; font-weight:700; color:#003566; text-align:center; margin-bottom:6px;">📐 Şekil (Adım 2) — \(d_1\) ve ona dik \(d_2:\ y=-\tfrac13 x+5\)</div>
+  <svg viewBox="0 0 600 380" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:auto; display:block;">
+    <defs>
+      <marker id="s2x" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#888"/></marker>
+    </defs>
+    <rect width="600" height="380" fill="#fafafa"/>
+
+    <!-- izgara -->
+    <g stroke="#e6ecf4" stroke-width="1">
+      <line x1="136" y1="50" x2="136" y2="350"/><line x1="164" y1="50" x2="164" y2="350"/>
+      <line x1="192" y1="50" x2="192" y2="350"/><line x1="248" y1="50" x2="248" y2="350"/>
+      <line x1="276" y1="50" x2="276" y2="350"/><line x1="304" y1="50" x2="304" y2="350"/>
+      <line x1="332" y1="50" x2="332" y2="350"/><line x1="360" y1="50" x2="360" y2="350"/>
+      <line x1="136" y1="86"  x2="400" y2="86"/><line x1="136" y1="114" x2="400" y2="114"/>
+      <line x1="136" y1="142" x2="400" y2="142"/><line x1="136" y1="198" x2="400" y2="198"/>
+      <line x1="136" y1="226" x2="400" y2="226"/><line x1="136" y1="254" x2="400" y2="254"/>
+      <line x1="136" y1="282" x2="400" y2="282"/>
+    </g>
+
+    <!-- eksenler -->
+    <line x1="120" y1="310" x2="430" y2="310" stroke="#888" stroke-width="1.5" marker-end="url(#s2x)"/>
+    <line x1="220" y1="350" x2="220" y2="48" stroke="#888" stroke-width="1.5" marker-end="url(#s2x)"/>
+    <text x="422" y="326" font-size="12" fill="#666">x</text>
+    <text x="226" y="60" font-size="12" fill="#666">y</text>
+    <text x="206" y="326" font-size="11" fill="#888">O</text>
+
+    <!-- d2: y=-x/3+5 dik parca -->
+    <line x1="136" y1="142" x2="388" y2="226" stroke="#7b1fa2" stroke-width="3"/>
+    <circle cx="136" cy="142" r="4" fill="#7b1fa2"/><text x="106" y="136" font-size="12" font-weight="700" fill="#7b1fa2">(−3,6)</text>
+    <circle cx="388" cy="226" r="4" fill="#7b1fa2"/><text x="394" y="230" font-size="12" font-weight="700" fill="#7b1fa2">(6,3)</text>
+    <text x="318" y="246" font-size="13" font-weight="700" fill="#7b1fa2">d₂: y=−x/3+5</text>
+
+    <!-- d1: y=3x+5 dogru parca -->
+    <line x1="164" y1="338" x2="248" y2="86" stroke="#222" stroke-width="3"/>
+    <text x="252" y="92" font-size="13" font-weight="700" fill="#222">d₁: y=3x+5</text>
+
+    <!-- P(0,5) kesisim + dik aci -->
+    <circle cx="220" cy="170" r="5" fill="#c62828"/>
+    <text x="176" y="164" font-size="13" font-weight="700" fill="#c62828">P(0,5)</text>
+    <polyline points="224.4,156.7 237.7,161.2 233.3,174.4" fill="none" stroke="#c62828" stroke-width="1.8"/>
+
+    <text x="60" y="368" font-size="12" fill="#666">Adım 2: mor d₂, d₁'e P(0,5)'te dik (kırmızı kutu 90°). Eğim −1/3.</text>
+  </svg>
+</div>
+
+<h3>Adım 3 — Dik doğru üzerindeki bir noktanın uzaklığı</h3>
+
+<p>\(d_2\) üzerinde, \(P\)'den farklı bir nokta alalım: \(R(3,4)\)
+(kontrol: \(-\tfrac13\cdot3+5=-1+5=4\) ✓, \(R\) gerçekten \(d_2\) üzerinde).
+\(R\)'nin \(d_1\)'e uzaklığını arıyoruz.</p>
+
+<p><b>Püf nokta:</b> \(R\), \(d_1\)'e dik olan \(d_2\) üzerinde ve \(P\) de
+\(d_1\cap d_2\). Demek ki \(R\)'den \(d_1\)'e olan en kısa (dik) yol, doğrudan
+\(\overline{RP}\) parçasının uzunluğudur:</p>
+
+<p><b>Pisagor ile \(\sqrt{10}\).</b> \(\overline{RP}\)'yi bir dik üçgenin
+<b>hipotenüsü</b> gibi düşünelim. \(R(3,4)\)'ten \(P(0,5)\)'e giderken
+<b>yatay</b> olarak \(|3-0|=3\) birim, <b>düşey</b> olarak \(|4-5|=1\) birim
+yer değiştiriyoruz. Köşeyi \(S(0,4)\) alırsak \(RS=3\), \(SP=1\) ve
+\(S\)'de dik açı oluşur. Pisagor:</p>
+
+$$|RP|^2=|RS|^2+|SP|^2=3^2+1^2=9+1=10
+\quad\Longrightarrow\quad |RP|=\sqrt{10}\approx 3.16$$
+
+<div style="background:#fff; border:1px solid #e0e6ee; border-radius:10px; padding:18px; margin:18px auto; max-width:820px;">
+  <div style="font-size:0.95rem; font-weight:700; color:#003566; text-align:center; margin-bottom:6px;">📐 Şekil — Pisagor Üçgeni: \(\sqrt{3^2+1^2}=\sqrt{10}\)</div>
+  <svg viewBox="0 0 600 380" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:auto; display:block;">
+    <defs>
+      <marker id="pyx" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#888"/></marker>
+    </defs>
+    <rect width="600" height="380" fill="#fafafa"/>
+
+    <!-- izgara -->
+    <g stroke="#e6ecf4" stroke-width="1">
+      <line x1="136" y1="50" x2="136" y2="350"/><line x1="164" y1="50" x2="164" y2="350"/>
+      <line x1="192" y1="50" x2="192" y2="350"/><line x1="248" y1="50" x2="248" y2="350"/>
+      <line x1="276" y1="50" x2="276" y2="350"/><line x1="304" y1="50" x2="304" y2="350"/>
+      <line x1="136" y1="86"  x2="400" y2="86"/><line x1="136" y1="114" x2="400" y2="114"/>
+      <line x1="136" y1="142" x2="400" y2="142"/><line x1="136" y1="198" x2="400" y2="198"/>
+      <line x1="136" y1="226" x2="400" y2="226"/><line x1="136" y1="254" x2="400" y2="254"/>
+    </g>
+
+    <!-- eksenler -->
+    <line x1="120" y1="310" x2="430" y2="310" stroke="#888" stroke-width="1.5" marker-end="url(#pyx)"/>
+    <line x1="220" y1="350" x2="220" y2="48" stroke="#888" stroke-width="1.5" marker-end="url(#pyx)"/>
+    <text x="422" y="326" font-size="12" fill="#666">x</text>
+    <text x="226" y="60" font-size="12" fill="#666">y</text>
+    <text x="206" y="326" font-size="11" fill="#888">O</text>
+
+    <!-- baglam: d2 dik dogru parcasi (arkada, soluk) -->
+    <line x1="136" y1="142" x2="388" y2="226" stroke="#7b1fa2" stroke-width="2" opacity="0.45"/>
+    <text x="332" y="244" font-size="12" font-weight="700" fill="#7b1fa2" opacity="0.7">d₂: y=−x/3+5</text>
+
+    <!-- baglam: d1 dogru parcasi (arkada, soluk) -->
+    <line x1="164" y1="338" x2="248" y2="86" stroke="#222" stroke-width="2" opacity="0.45"/>
+    <text x="252" y="92" font-size="12" font-weight="700" fill="#222" opacity="0.7">d₁: y=3x+5</text>
+
+    <!-- yatay kenar RS = 3 -->
+    <line x1="304" y1="198" x2="220" y2="198" stroke="#2e7d32" stroke-width="3"/>
+    <text x="248" y="216" font-size="13" font-weight="700" fill="#2e7d32">RS = 3</text>
+
+    <!-- dusey kenar SP = 1 -->
+    <line x1="220" y1="198" x2="220" y2="170" stroke="#1565c0" stroke-width="3"/>
+    <text x="184" y="188" font-size="13" font-weight="700" fill="#1565c0">SP = 1</text>
+
+    <!-- hipotenus RP = sqrt10 -->
+    <line x1="304" y1="198" x2="220" y2="170" stroke="#c62828" stroke-width="3"/>
+    <text x="250" y="176" font-size="13" font-weight="700" fill="#c62828">RP = √10 ≈ 3.16</text>
+
+    <!-- S'de dik aci -->
+    <polyline points="230,198 230,188 220,188" fill="none" stroke="#333" stroke-width="1.6"/>
+
+    <!-- noktalar -->
+    <circle cx="304" cy="198" r="5" fill="#111"/><text x="310" y="202" font-size="13" font-weight="700" fill="#111">R(3,4)</text>
+    <circle cx="220" cy="170" r="5" fill="#c62828"/><text x="176" y="164" font-size="13" font-weight="700" fill="#c62828">P(0,5)</text>
+    <circle cx="220" cy="198" r="4" fill="#333"/><text x="196" y="214" font-size="12" font-weight="700" fill="#333">S(0,4)</text>
+
+    <text x="60" y="368" font-size="12" fill="#666">Dik üçgen: yatay kenar 3, düşey kenar 1, S'de 90°. Hipotenüs = √(3²+1²) = √10.</text>
+  </svg>
+</div>
+
+
+<h3>Noktanın Doğruya Olan Uzaklığı</h3>
+<div style="background:#fff; border:1px solid #e0e6ee; border-radius:10px; padding:18px; margin:18px auto; max-width:820px;">
+  <div style="font-size:0.95rem; font-weight:700; color:#003566; text-align:center; margin-bottom:6px;">📐 Şekil — Dikey iniş + eğim açısı \(\alpha\) ile dik uzaklık</div>
+  <svg viewBox="0 0 600 380" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:auto; display:block;">
+    <defs>
+      <marker id="trx" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#888"/></marker>
+    </defs>
+    <rect width="600" height="380" fill="#fafafa"/>
+
+    <!-- eksenler -->
+    <line x1="40" y1="340" x2="470" y2="340" stroke="#888" stroke-width="1.5" marker-end="url(#trx)"/>
+    <line x1="90" y1="360" x2="90" y2="30" stroke="#888" stroke-width="1.5" marker-end="url(#trx)"/>
+    <text x="462" y="356" font-size="12" fill="#666">x</text>
+    <text x="74" y="40" font-size="12" fill="#666">y</text>
+    <text x="74" y="356" font-size="11" fill="#888">O</text>
+
+    <!-- dogru Ax+By+C=0 -->
+    <line x1="60" y1="300" x2="470" y2="120" stroke="#222" stroke-width="3"/>
+    <text x="372" y="112" font-size="14" font-weight="700" fill="#222">Ax + By + C = 0</text>
+
+    <!-- yatay referans (V'den) ve alpha yayi -->
+    <line x1="200" y1="217" x2="320" y2="217" stroke="#9bb3c7" stroke-width="1.2" stroke-dasharray="4,3"/>
+    <path d="M 290 217 A 40 40 0 0 0 282 200" fill="none" stroke="#1f6f3c" stroke-width="1.6"/>
+    <text x="296" y="210" font-size="13" font-weight="700" fill="#1f6f3c">α</text>
+
+    <!-- P -->
+    <circle cx="250" cy="60" r="5" fill="#1565c0"/>
+    <text x="206" y="52" font-size="14" font-weight="700" fill="#1565c0">P(x₀, y₀)</text>
+
+    <!-- dikey inis P -> V -->
+    <line x1="250" y1="60" x2="250" y2="217" stroke="#e67e22" stroke-width="2" stroke-dasharray="6,4"/>
+    <text x="256" y="140" font-size="12" font-weight="700" fill="#e67e22">dikey = |Ax₀+By₀+C| / |B|</text>
+    <circle cx="250" cy="217" r="4" fill="#e67e22"/>
+    <text x="256" y="234" font-size="12" font-weight="700" fill="#e67e22">(x₀, y₁)</text>
+
+    <!-- gercek dik inis P -> H -->
+    <line x1="250" y1="60" x2="308" y2="191" stroke="#c62828" stroke-width="2.5"/>
+    <text x="300" y="110" font-size="15" font-weight="700" fill="#c62828">d</text>
+    <circle cx="308" cy="191" r="4.5" fill="#c62828"/>
+    <text x="314" y="190" font-size="12" font-weight="700" fill="#c62828">H</text>
+
+    <!-- H'de dik aci -->
+    <polyline points="295.2,196.6 289.5,183.8 302.3,178.2" fill="none" stroke="#c62828" stroke-width="1.6"/>
+
+    <!-- P'de beta yayi (dikey ile d arasi) -->
+    <path d="M 250 92 A 32 32 0 0 0 264 89" fill="none" stroke="#7b1fa2" stroke-width="1.6"/>
+    <text x="256" y="86" font-size="13" font-weight="700" fill="#7b1fa2">β</text>
+
+    <!-- inset: |A|,|B|,sqrt(A^2+B^2) ucgeni -->
+    <line x1="110" y1="312" x2="170" y2="312" stroke="#1f6f3c" stroke-width="2"/>
+    <line x1="170" y1="312" x2="170" y2="262" stroke="#1f6f3c" stroke-width="2"/>
+    <line x1="110" y1="312" x2="170" y2="262" stroke="#1f6f3c" stroke-width="2"/>
+    <polyline points="160,312 160,302 170,302" fill="none" stroke="#1f6f3c" stroke-width="1.4"/>
+    <text x="132" y="326" font-size="12" fill="#1f6f3c">|B|</text>
+    <text x="174" y="290" font-size="12" fill="#1f6f3c">|A|</text>
+    <text x="108" y="280" font-size="12" fill="#1f6f3c">√(A²+B²)</text>
+    <text x="116" y="308" font-size="12" font-weight="700" fill="#1f6f3c">α</text>
+
+    <text x="40" y="372" font-size="12" fill="#666">Turuncu: kolay dikey uzunluk. Kırmızı: gerçek dik uzaklık d. d = (dikey)·cos α, cos α = |B|/√(A²+B²).</text>
+  </svg>
+</div>
+
+<p>Aynı sonucu, lisans düzeyinde sezgisel bir yolla, <b>açılarla</b>
+ispatlayalım. Fikir basit: \(P\)'den doğruya <b>dikey</b> (y eksenine paralel)
+inip bu kolay uzunluğu bulmak, sonra onu doğrunun <b>eğim açısı</b> ile
+gerçek (dik) uzaklığa çevirmek.</p>
+
+<p><b>Adım 1 — Doğrunun eğim açısı \(\alpha\).</b> \(Ax+By+C=0\) doğrusunu
+\(y\) için çözelim:</p>
+
+$$y=-\frac{A}{B}\,x-\frac{C}{B}\quad\Longrightarrow\quad
+\text{eğim}=\tan\alpha=-\frac{A}{B}$$
+
+<p>Eğim \(=\dfrac{\text{dikey}}{\text{yatay}}\) olduğundan, dik kenarları
+\(|A|\) ve \(|B|\), hipotenüsü \(\sqrt{A^2+B^2}\) olan bir dik üçgen düşünebiliriz.
+Bu üçgenden:</p>
+
+$$\sin\alpha=\frac{|A|}{\sqrt{A^2+B^2}},\qquad
+\cos\alpha=\frac{|B|}{\sqrt{A^2+B^2}}$$
+
+<p><b>Adım 2 — \(P\)'den dikey iniş.</b> \(P(x_0,y_0)\)'dan aynı \(x_0\) ile
+doğruya dikey inelim; doğru üstünde \(x=x_0\) için \(y\) değeri
+\(y_1=-\tfrac{A}{B}x_0-\tfrac{C}{B}\). Dikey parçanın uzunluğu:</p>
+
+$$\big|\,y_0-y_1\,\big|
+=\left|\,y_0+\frac{A x_0+C}{B}\,\right|
+=\frac{|A x_0+B y_0+C|}{|B|}$$
+
+<p><b>Adım 3 — Dikeyden dike geçiş.</b> \(P\)'den doğruya <b>gerçek dik</b>
+iniş, ayağı \(H\) olan \(\overline{PH}=d\) parçasıdır. \(P\), dikey ayak
+\((x_0,y_1)\) ve \(H\) bir dik üçgen oluşturur (\(H\)'de dik açı). Bu üçgende
+dikey parça <b>hipotenüs</b>, \(d\) ise ona komşu diktir; aradaki açı tam
+olarak doğrunun eğim açısı \(\alpha\)'dır. O hâlde:</p>
+
+$$\cos\alpha=\frac{d}{\text{dikey uzunluk}}
+\quad\Longrightarrow\quad
+d=(\text{dikey uzunluk})\cdot\cos\alpha$$
+
+<p><b>Adım 4 — Birleştir.</b> Adım 2 ve Adım 1'i yerine koyalım:</p>
+
+$$d=\frac{|A x_0+B y_0+C|}{|B|}\cdot\frac{|B|}{\sqrt{A^2+B^2}}
+=\boxed{\;\dfrac{|A x_0+B y_0+C|}{\sqrt{A^2+B^2}}\;}$$
+
+<p>\(|B|\)'ler sadeleşti; ispat tamamlanır. \(\blacksquare\)</p>
+
+
+<p><b>Örnekle teyit.</b> \(d_1:\ y=3x+5\) doğrusunu \(Ax+By+C=0\) biçimine getirelim: \(3x-y+5=0\Rightarrow A=3,\ B=-1,\ C=5\). \(R(3,4)\) için:</p>
+
+$$d=\frac{|\,3\cdot3-4+5\,|}{\sqrt{3^2+1}}=\frac{10}{\sqrt{10}}=\sqrt{10}$$
+
+<p>— Pisagor ile bulduğumuz \(\sqrt{10}\) ile birebir aynı; trigonometrik
+ispat da somut örneği doğruluyor.</p>
+
+<h2>Birbirine Paralel İki Doğru Arasındaki Uzaklık</h2>
+
+<p>Paralel iki doğrunun <b>aynı eğimi</b> vardır; sadece sabit terimleri
+farklıdır. Aralarındaki uzaklık, nokta–doğru formülünün doğrudan bir sonucudur.</p>
+
+<p><b>Kurulum.</b> İki doğru paralel olduğundan \(x,y\) katsayıları aynıdır:</p>
+
+$$d_1:\ Ax+By+C_1=0,\qquad d_2:\ Ax+By+C_2=0$$
+
+<p><b>İspat.</b> \(d_1\) üzerinde herhangi bir nokta \(P(x_0,y_0)\) seçelim;
+\(d_1\)'i sağladığı için \(Ax_0+By_0+C_1=0\), yani \(Ax_0+By_0=-C_1\).
+\(P\)'nin \(d_2\)'ye uzaklığını nokta–doğru formülüyle yazalım:</p>
+
+$$d=\frac{|A x_0+B y_0+C_2|}{\sqrt{A^2+B^2}}
+=\frac{|-C_1+C_2|}{\sqrt{A^2+B^2}}
+=\boxed{\;\dfrac{|C_2-C_1|}{\sqrt{A^2+B^2}}\;}$$
+
+<p>Sonuç \(P\) seçiminden bağımsız (paydada \(x_0,y_0\) yok); bu yüzden iki
+doğrunun her yerindeki dik uzaklık aynıdır. \(\blacksquare\)</p>
+
+<p><b>Eğim biçimi.</b> \(y=mx+n_1\) ve \(y=mx+n_2\) için (\(A=m,\ B=-1\)):</p>
+
+$$d=\frac{|\,n_1-n_2\,|}{\sqrt{m^2+1}}$$
+
+<p><b>Sayısal örnek.</b> \(d_1:\ y=3x+5\) ve \(d_2:\ y=3x-2\) (paralel, eğim \(3\));
+\(n_1=5,\ n_2=-2\):</p>
+
+$$d=\frac{|\,5-(-2)\,|}{\sqrt{3^2+1}}=\frac{7}{\sqrt{10}}
+=\frac{7\sqrt{10}}{10}\approx 2.21$$
+
+<div style="background:#fff; border:1px solid #e0e6ee; border-radius:10px; padding:18px; margin:18px auto; max-width:820px;">
+  <div style="font-size:0.95rem; font-weight:700; color:#003566; text-align:center; margin-bottom:6px;">📐 Şekil — Paralel \(d_1:\,y=3x+5\) ve \(d_2:\,y=3x-2\) arası dik uzaklık</div>
+  <svg viewBox="0 0 600 380" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:auto; display:block;">
+    <defs>
+      <marker id="plx" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#888"/></marker>
+    </defs>
+    <rect width="600" height="380" fill="#fafafa"/>
+
+    <!-- izgara -->
+    <g stroke="#e6ecf4" stroke-width="1">
+      <line x1="136" y1="50" x2="136" y2="350"/><line x1="164" y1="50" x2="164" y2="350"/>
+      <line x1="192" y1="50" x2="192" y2="350"/><line x1="248" y1="50" x2="248" y2="350"/>
+      <line x1="276" y1="50" x2="276" y2="350"/><line x1="304" y1="50" x2="304" y2="350"/>
+      <line x1="332" y1="50" x2="332" y2="350"/><line x1="360" y1="50" x2="360" y2="350"/>
+      <line x1="136" y1="86"  x2="400" y2="86"/><line x1="136" y1="114" x2="400" y2="114"/>
+      <line x1="136" y1="142" x2="400" y2="142"/><line x1="136" y1="198" x2="400" y2="198"/>
+      <line x1="136" y1="226" x2="400" y2="226"/><line x1="136" y1="254" x2="400" y2="254"/>
+      <line x1="136" y1="282" x2="400" y2="282"/>
+    </g>
+
+    <!-- eksenler -->
+    <line x1="120" y1="310" x2="430" y2="310" stroke="#888" stroke-width="1.5" marker-end="url(#plx)"/>
+    <line x1="220" y1="350" x2="220" y2="48" stroke="#888" stroke-width="1.5" marker-end="url(#plx)"/>
+    <text x="422" y="326" font-size="12" fill="#666">x</text>
+    <text x="226" y="60" font-size="12" fill="#666">y</text>
+    <text x="206" y="326" font-size="11" fill="#888">O</text>
+
+    <!-- d1: y=3x+5 -->
+    <line x1="164" y1="338" x2="248" y2="86" stroke="#222" stroke-width="3"/>
+    <text x="250" y="92" font-size="13" font-weight="700" fill="#222">d₁: y=3x+5</text>
+
+    <!-- d2: y=3x-2 (paralel) -->
+    <line x1="225.6" y1="349.2" x2="304" y2="114" stroke="#7b1fa2" stroke-width="3"/>
+    <text x="308" y="120" font-size="13" font-weight="700" fill="#7b1fa2">d₂: y=3x−2</text>
+
+    <!-- dik uzaklik parcasi P -> F -->
+    <line x1="192" y1="254" x2="250.8" y2="273.6" stroke="#c62828" stroke-width="2.5"/>
+    <circle cx="192" cy="254" r="4.5" fill="#222"/><text x="150" y="250" font-size="12" font-weight="700" fill="#222">P (d₁'de)</text>
+    <circle cx="250.8" cy="273.6" r="4.5" fill="#7b1fa2"/><text x="256" y="290" font-size="12" font-weight="700" fill="#7b1fa2">F (d₂'de)</text>
+    <text x="150" y="290" font-size="13" font-weight="700" fill="#c62828">d = 7/√10 ≈ 2.21</text>
+
+    <!-- P ve F'de dik aci kutulari -->
+    <polyline points="195.8,242.6 207.2,246.4 203.4,257.8" fill="none" stroke="#c62828" stroke-width="1.5"/>
+    <polyline points="254.6,262.2 243.2,258.4 239.4,269.8" fill="none" stroke="#c62828" stroke-width="1.5"/>
+
+    <text x="60" y="368" font-size="12" fill="#666">İki doğru paralel (eğim 3). Kırmızı parça ikisine de dik; uzunluğu sabit = 7/√10.</text>
+  </svg>
+</div>
+
+<div class="info-box">
+<b>Özet:</b> Paralel \(Ax+By+C_1=0\) ve \(Ax+By+C_2=0\) için uzaklık
+\(=\dfrac{|C_2-C_1|}{\sqrt{A^2+B^2}}\); eğim biçiminde
+\(\dfrac{|n_1-n_2|}{\sqrt{m^2+1}}\). Örnek: \(y=3x+5\) ile \(y=3x-2\) arası
+\(\dfrac{7}{\sqrt{10}}\approx 2.21\).
+</div>
+
+<h2>SVM Analizi</h2>
+
+<div style="background:#fff; border:1px solid #e0e6ee; border-radius:10px; padding:18px; margin:18px auto; max-width:820px;">
+  <div style="font-size:0.95rem; font-weight:700; color:#003566; text-align:center; margin-bottom:6px;">📐 Şekil — SVM: margin sınırları, karar sınırı ve destek vektörleri</div>
+  <svg viewBox="0 0 600 380" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:auto; display:block;">
+    <defs>
+      <marker id="svx" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#888"/></marker>
+      <marker id="svm1" markerWidth="8" markerHeight="8" refX="4" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#c62828"/></marker>
+      <marker id="svm2" markerWidth="8" markerHeight="8" refX="4" refY="3" orient="auto"><path d="M7,0 L0,3 L7,6 Z" fill="#c62828"/></marker>
+    </defs>
+    <rect width="600" height="380" fill="#fafafa"/>
+
+    <!-- izgara -->
+    <g stroke="#e6ecf4" stroke-width="1">
+      <line x1="136" y1="50" x2="136" y2="350"/><line x1="164" y1="50" x2="164" y2="350"/>
+      <line x1="192" y1="50" x2="192" y2="350"/><line x1="248" y1="50" x2="248" y2="350"/>
+      <line x1="276" y1="50" x2="276" y2="350"/><line x1="304" y1="50" x2="304" y2="350"/>
+      <line x1="332" y1="50" x2="332" y2="350"/><line x1="360" y1="50" x2="360" y2="350"/>
+      <line x1="136" y1="86"  x2="400" y2="86"/><line x1="136" y1="114" x2="400" y2="114"/>
+      <line x1="136" y1="142" x2="400" y2="142"/><line x1="136" y1="198" x2="400" y2="198"/>
+      <line x1="136" y1="226" x2="400" y2="226"/><line x1="136" y1="254" x2="400" y2="254"/>
+      <line x1="136" y1="282" x2="400" y2="282"/>
+    </g>
+
+    <!-- eksenler -->
+    <line x1="120" y1="310" x2="430" y2="310" stroke="#888" stroke-width="1.5" marker-end="url(#svx)"/>
+    <line x1="220" y1="350" x2="220" y2="48" stroke="#888" stroke-width="1.5" marker-end="url(#svx)"/>
+    <text x="422" y="326" font-size="12" fill="#666">x</text>
+    <text x="226" y="60" font-size="12" fill="#666">y</text>
+    <text x="206" y="326" font-size="11" fill="#888">O</text>
+
+    <!-- H+ : d1 y=3x+5 -->
+    <line x1="164" y1="338" x2="248" y2="86" stroke="#2e7d32" stroke-width="3"/>
+    <text x="250" y="92" font-size="12" font-weight="700" fill="#2e7d32">H₊: y=3x+5</text>
+
+    <!-- H- : d2 y=3x-2 -->
+    <line x1="225.6" y1="349.2" x2="304" y2="114" stroke="#c62828" stroke-width="3"/>
+    <text x="308" y="120" font-size="12" font-weight="700" fill="#c62828">H₋: y=3x−2</text>
+
+    <!-- karar siniri y=3x+1.5 (kesikli) -->
+    <line x1="200.4" y1="326.8" x2="290" y2="58.2" stroke="#003566" stroke-width="2" stroke-dasharray="7,5"/>
+    <text x="292" y="64" font-size="12" font-weight="700" fill="#003566">karar sınırı: y=3x+1.5</text>
+
+    <!-- margin: cift yonlu ok P1 -> F -->
+    <line x1="192" y1="254" x2="250.8" y2="273.6" stroke="#c62828" stroke-width="2" marker-start="url(#svm2)" marker-end="url(#svm1)"/>
+    <text x="150" y="300" font-size="13" font-weight="700" fill="#c62828">margin = 7/√10 ≈ 2.21</text>
+    <polyline points="195.8,242.6 207.2,246.4 203.4,257.8" fill="none" stroke="#c62828" stroke-width="1.4"/>
+    <polyline points="254.6,262.2 243.2,258.4 239.4,269.8" fill="none" stroke="#c62828" stroke-width="1.4"/>
+
+    <!-- destek vektoru x+ (pozitif), H+ uzerinde -->
+    <circle cx="192" cy="254" r="6" fill="#2e7d32"/>
+    <text x="150" y="246" font-size="12" font-weight="700" fill="#2e7d32">x₊(−1,2)</text>
+
+    <!-- destek vektoru x- (negatif), H- uzerinde -->
+    <rect x="242.5" y="276.5" width="11" height="11" fill="#c62828"/>
+    <text x="258" y="290" font-size="12" font-weight="700" fill="#c62828">x₋(1,1)</text>
+
+    <!-- ekstra veri noktalari (destek vektoru DEGIL, margin disinda) -->
+    <circle cx="164" cy="282" r="6" fill="none" stroke="#2e7d32" stroke-width="2"/>
+    <text x="120" y="278" font-size="12" font-weight="700" fill="#2e7d32">(+) veri (−2,1)</text>
+    <rect x="270.5" y="248.5" width="11" height="11" fill="none" stroke="#c62828" stroke-width="2"/>
+    <text x="286" y="252" font-size="12" font-weight="700" fill="#c62828">(−) veri (2,2)</text>
+
+    <text x="60" y="362" font-size="12" fill="#666">Dolu işaretler: destek vektörleri (sınır üstünde). İçi boş işaretler: margin dışındaki sıradan veri.</text>
+    <text x="60" y="376" font-size="12" fill="#666">Yeşil H₊ / kırmızı H₋ margin sınırları; lacivert kesik = karar sınırı.</text>
+  </svg>
+</div>
+
+
+<p>Şimdi bu iki paralel doğruyu bir <b>Support Vector Machine (SVM)</b>
+gözüyle okuyalım. SVM'de iki paralel doğru, iki sınıfı ayıran
+<b>margin sınırlarıdır</b>:</p>
+
+<ul>
+  <li>\(d_1:\ y=3x+5\) → pozitif sınıf sınırı \(H_+\)</li>
+  <li>\(d_2:\ y=3x-2\) → negatif sınıf sınırı \(H_-\)</li>
+  <li>Tam ortadaki paralel doğru \(y=3x+\tfrac{3}{2}\) → <b>karar sınırı</b>
+  (hyperplane).</li>
+</ul>
+
+<p>Bu sınırların <b>tam üzerinde</b> oturan veri noktalarına
+<b>destek vektörü (support vector)</b> denir; sınıflandırıcıyı yalnızca
+onlar belirler. İki sınıftan birer destek vektörü koyalım:</p>
+
+<ul>
+  <li><b>\(\mathbf{x}_+=(-1,\ 2)\)</b> — pozitif sınıf, \(H_+\) üzerinde
+  (\(3\cdot(-1)+5=2\) ✓).</li>
+  <li><b>\(\mathbf{x}_-=(1,\ 1)\)</b> — negatif sınıf, \(H_-\) üzerinde
+  (\(3\cdot1-2=1\) ✓).</li>
+</ul>
+
+<p><b>Margin (boşluk).</b> İki margin sınırı arasındaki dik uzaklık, bir
+önceki bölümde bulduğumuz değerdir:</p>
+
+$$\text{margin}= \frac{|C_2-C_1|}{\sqrt{A^2+B^2}}
+=\frac{|\,5-(-2)\,|}{\sqrt{3^2+1}}=\frac{7}{\sqrt{10}}\approx 2.21$$
+
+<p>SVM'in amacı tam olarak bu boşluğu (margin'i) <b>en büyük</b> yapan
+doğruları seçmektir; destek vektörleri \(\mathbf{x}_+\) ve \(\mathbf{x}_-\)
+bu sınırları &ldquo;iten&rdquo; noktalardır. Karar sınırı her iki sınıfa da
+eşit uzaklıktadır: \(\dfrac{7}{2\sqrt{10}}\approx 1.11\).</p>
+
+<h3>Her İki Doğruyu \(\mathbf{w}^{\top}\mathbf{x}+b\) Biçiminde Yazmak</h3>
+
+<p>Özellik vektörü \(\mathbf{x}=(x_1,x_2)\) (yani \(x_1=x,\ x_2=y\)). Üç
+paralel doğru da \(3x-y+\text{sabit}=0\) biçiminde; ortak normal yön
+\((3,-1)\)'dir. \(\mathbf{w}=\lambda(3,-1)\) alıp ölçeği, destek vektörlerinde
+\(\mathbf{w}^{\top}\mathbf{x}+b=\pm1\) olacak şekilde sabitleyelim. Karar
+sınırı \(3x-y+\tfrac32=0\) merkez olduğundan:</p>
+
+$$\mathbf{w}^{\top}\mathbf{x}+b=\lambda\Big(3x_1-x_2+\tfrac32\Big)$$
+
+<p>\(H_+\)'da \(3x_1-x_2=-5\) (çünkü \(y=3x+5\)); buranın \(+1\) olmasını
+istiyoruz:</p>
+
+$$\lambda\big(-5+\tfrac32\big)=\lambda\big(-\tfrac72\big)=+1
+\;\Longrightarrow\;\lambda=-\tfrac{2}{7}$$
+
+<p>\(\lambda\big(3x_1-x_2+\tfrac32\big)\)
+ifadesinin parantezini açalım ve \(\mathbf{w}^{\top}\mathbf{x}+b\) ile
+<b>terim terim eşleştirelim</b>:</p>
+
+$$\lambda\Big(3x_1-x_2+\tfrac32\Big)
+=\underbrace{(3\lambda)}_{w_1}x_1
++\underbrace{(-\lambda)}_{w_2}x_2
++\underbrace{\tfrac32\,\lambda}_{b}$$
+
+<p>Görüldüğü gibi \(x_1,x_2\) içeren terimler \(\mathbf{w}\)'yi, <b>sabit
+(değişkensiz) terim</b> ise tam olarak \(b\)'yi verir. Yani:</p>
+
+$$b=\frac{3}{2}\,\lambda$$
+
+<p>\(\lambda=-\tfrac{2}{7}\)'yi yerine koyalım:</p>
+
+$$b=\frac{3}{2}\cdot\Big(-\frac{2}{7}\Big)
+=-\frac{3\cdot 2}{2\cdot 7}
+=-\frac{6}{14}=-\frac{3}{7}$$
+
+<p>Benzer şekilde \(w_1=3\lambda=3\cdot(-\tfrac27)=-\tfrac67\) ve
+\(w_2=-\lambda=-(-\tfrac27)=\tfrac27\). Böylece:</p>
+
+$$\boxed{\;\mathbf{w}=\Big(-\tfrac{6}{7},\ \tfrac{2}{7}\Big),\qquad
+b=-\tfrac{3}{7},\qquad
+\mathbf{w}^{\top}\mathbf{x}+b=-\tfrac{6}{7}x_1+\tfrac{2}{7}x_2-\tfrac{3}{7}\;}$$
+
+<p>Şimdi her iki doğru (ve karar sınırı) bu biçimde:</p>
+
+<table>
+<tr><th>Doğru</th><th>Açık denklem</th><th>\(\mathbf{w}^{\top}\mathbf{x}+b\)</th></tr>
+<tr><td>\(H_+\)</td><td>\(y=3x+5\)</td><td>\(=+1\)</td></tr>
+<tr><td>Karar sınırı</td><td>\(y=3x+\tfrac32\)</td><td>\(=0\)</td></tr>
+<tr><td>\(H_-\)</td><td>\(y=3x-2\)</td><td>\(=-1\)</td></tr>
+</table>
+
+<p><b>Doğrulama — destek vektörleri:</b></p>
+
+$$\mathbf{x}_+=(-1,2):\quad
+-\tfrac{6}{7}(-1)+\tfrac{2}{7}(2)-\tfrac{3}{7}
+=\tfrac{6+4-3}{7}=+1\ \checkmark\quad(H_+\text{ üzerinde})$$
+
+$$\mathbf{x}_-=(1,1):\quad
+-\tfrac{6}{7}(1)+\tfrac{2}{7}(1)-\tfrac{3}{7}
+=\tfrac{-6+2-3}{7}=-1\ \checkmark\quad(H_-\text{ üzerinde})$$
+
+<p>Aradaki fark \(|{+1}-({-1})|=2\) ve \(\lVert\mathbf{w}\rVert=
+\sqrt{(\tfrac67)^2+(\tfrac27)^2}=\tfrac{2\sqrt{10}}{7}\) olduğundan
+margin \(=\dfrac{2}{\lVert\mathbf{w}\rVert}=\dfrac{7}{\sqrt{10}}\approx2.21\)
+— yukarıdaki paralel-doğru hesabıyla birebir aynı.</p>
+
+<h3>Destek Vektörü Kontrol</h3>
+
+<p>Destek vektörü bir <b>formülle üretilmez</b>; bir veri noktasının destek
+vektörü <b>olup olmadığı</b> şu ölçütle <b>sınanır</b>: nokta margin kısıtını
+<b>eşitlikle</b> sağlıyor mu?</p>
+
+$$\mathbf{x}_i \text{ destek vektörüdür}
+\iff y_i\big(\mathbf{w}^{\top}\mathbf{x}_i+b\big)=1
+\iff \big|\mathbf{w}^{\top}\mathbf{x}_i+b\big|=1$$
+
+<p>Yani nokta tam olarak \(H_+\) veya \(H_-\) margin sınırının üstündedir.
+\(y_i(\mathbf{w}^{\top}\mathbf{x}_i+b)>1\) ise nokta marjinin <b>dışında</b>
+kalır → destek vektörü <b>değildir</b>. Ölçütü dört verimizin
+<b>hepsine</b> uygulayalım (\(\mathbf{w}=(-\tfrac67,\tfrac27),\
+b=-\tfrac37\)):</p>
+
+<table>
+<tr><th>Nokta</th><th>\(y_i\)</th><th>\(\mathbf{w}^{\top}\mathbf{x}_i+b\)</th><th>\(y_i(\mathbf{w}^{\top}\mathbf{x}_i+b)\)</th><th>Sonuç</th></tr>
+<tr><td>\((-1,2)\)</td><td>\(+1\)</td><td>\(\tfrac{6+4-3}{7}=+1\)</td><td>\(=1\)</td><td><b>destek vektörü</b> (\(H_+\))</td></tr>
+<tr><td>\((1,1)\)</td><td>\(-1\)</td><td>\(\tfrac{-6+2-3}{7}=-1\)</td><td>\(=1\)</td><td><b>destek vektörü</b> (\(H_-\))</td></tr>
+<tr><td>\((-2,1)\)</td><td>\(+1\)</td><td>\(\tfrac{12+2-3}{7}=\tfrac{11}{7}\)</td><td>\(\tfrac{11}{7}\approx1.57>1\)</td><td>destek vektörü değil</td></tr>
+<tr><td>\((2,2)\)</td><td>\(-1\)</td><td>\(\tfrac{-12+4-3}{7}=-\tfrac{11}{7}\)</td><td>\(\tfrac{11}{7}\approx1.57>1\)</td><td>destek vektörü değil</td></tr>
+</table>
+
+<p>Demek ki destek vektörleri yalnızca \(\mathbf{x}_+=(-1,2)\) ve
+\(\mathbf{x}_-=(1,1)\)'dir; karar sınırına <b>en yakın</b>, margin
+çizgilerine değen noktalardır. (Genel SVM'de bunlar, dual çözümde
+\(\alpha_i>0\) olan örneklerle aynıdır; sınıflandırıcıyı yalnızca onlar
+belirler.)</p>
+
+<h3>Sağlanması Gereken Koşul (Kısıt)</h3>
+
+<p>Etiketler \(y_i\in\{-1,+1\}\). Her örnek doğru tarafta ve margin
+sınırında ya da dışında olmalı. Kanonik biçimde (\(\pm1\)):</p>
+
+$$\mathbf{w}^{\top}\mathbf{x}_i+b\ge +1\ \ (y_i=+1),
+\qquad
+\mathbf{w}^{\top}\mathbf{x}_i+b\le -1\ \ (y_i=-1)$$
+
+<p>Her satırı \(y_i\) ile çarpınca iki koşul tek eşitsizlikte birleşir:</p>
+
+$$\boxed{\;y_i\big(\mathbf{w}^{\top}\mathbf{x}_i+b\big)\ \ge\ 1,
+\qquad i=1,\dots,n\;}$$
+
+<p>Eşitlik (\(=1\)) sağlayan noktalar destek vektörleridir. Örneğimizde
+\(\mathbf{x}_+\) ve \(\mathbf{x}_-\) tam \(=1\) verdi (yukarıda doğrulandı),
+diğer veriler için \(>1\).</p>
+
+
+<h3>Maliyet (Cost) Fonksiyonu</h3>
+
+<p><b>Hard margin (lineer ayrılabilir).</b> Margini en büyük yapmak
+\(\lVert\mathbf{w}\rVert\)'yi en küçük yapmaktır:</p>
+
+$$\min_{\mathbf{w},b}\ \ \frac{1}{2}\lVert\mathbf{w}\rVert^{2}
+\qquad\text{öyle ki}\qquad
+y_i\big(\mathbf{w}^{\top}\mathbf{x}_i+b\big)\ge 1,\ \ \forall i$$
+
+<p><b>Bu ifadeye nasıl ulaştık?</b> Bir önceki bölümde margin'in \(\dfrac{2}{\lVert\mathbf{w}\rVert}\) olduğunu bulduk. Margin'i <b>büyütmek</b>, paydadaki \(\lVert\mathbf{w}\rVert\)'yi <b>küçültmekle</b> aynı şeydir. Neden doğrudan \(\lVert\mathbf{w}\rVert\) değil de \(\tfrac12\lVert\mathbf{w}\rVert^2\)? İki pratik nedeni var: (1) karekök içeren \(\lVert\mathbf{w}\rVert = \sqrt{w_1^2+w_2^2}\) yerine kareyi almak minimumun yerini değiştirmez (pozitif sayılarda büyüklük sırası korunur), ama türevi çok daha temiz yapar; (2) \(\tfrac12\) katsayısı, türev alındığında gelen 2'yi götürür: \(\nabla\big(\tfrac12\lVert\mathbf{w}\rVert^2\big) = \mathbf{w}\). Ortaya çıkan problem, doğrusal kısıtlı bir <b>karesel programlama</b> (quadratic programming) problemidir; dışbükey (convex) olduğu için tek bir global minimumu vardır, yani SVM yerel minimuma takılmaz.</p>
+<p>Örneğimizde \(\lVert\mathbf{w}\rVert^2 = \tfrac{36}{49}+\tfrac{4}{49} = \tfrac{40}{49}\), dolayısıyla amaç fonksiyonunun değeri \(\tfrac12\cdot\tfrac{40}{49} = \tfrac{20}{49} \approx 0.408\)'dir. Bu \((\mathbf{w}, b)\) çifti kısıtları sağlayan geçerli bir çözümdür ve iki paralel doğru fikrini göstermek için seçildi; bu dört nokta için gerçek optimum biraz farklıdır (\(\mathbf{w}\) yönü \(\mathbf{x}_+-\mathbf{x}_-=(-2,1)\) doğrultusunda, \(\tfrac12\lVert\mathbf{w}\rVert^2=0.4\), margin \(\sqrt5\approx2.24\)).</p>
+
+<p><b>Soft margin (gerçek veriler).</b> Veriler çoğu zaman bir doğruyla kusursuz ayrılamaz (gürültü, aykırı
+değer). Bu durumda her örneğe bir <b>gevşeklik değişkeni</b> (slack) \(\xi_i\ge0\) verilir: \(\xi_i\), örneğin
+margin kuralını ne kadar ihlal ettiğidir. Kısıt \(y_i(\mathbf{w}^{\top}\mathbf{x}_i+b)\ge1-\xi_i\) olur ve
+amaç fonksiyonuna ihlallerin toplamı ceza olarak eklenir:</p>
+
+$$\min_{\mathbf{w},b,\xi}\ \frac12\lVert\mathbf{w}\rVert^2+C\sum_{i=1}^{n}\xi_i,\qquad
+\xi_i=\max\big(0,\ 1-y_i(\mathbf{w}^{\top}\mathbf{x}_i+b)\big)\ \ (\text{hinge kaybı})$$
+
+<p>\(C\) iki hedef arasındaki dengeyi kurar: <b>küçük \(C\)</b> → geniş margin, birkaç hataya göz yumulur
+(daha çok düzenlileştirme); <b>büyük \(C\)</b> → hatalar pahalı, margin daralır, ezberleme riski artar.
+\(0<\xi_i\le1\) doğru taraftaki margin ihlali, \(\xi_i>1\) yanlış sınıflandırmadır.</p>
+
+<p><b>Hinge kaybını sayılarla görelim.</b> Yukarıdaki \(\mathbf{w}=(-\tfrac67,\tfrac27)\), \(b=-\tfrac37\) modelini sabit tutup veri setine iki yeni nokta eklediğimizi düşünelim:</p>
+<table>
+<tr><th>Nokta</th><th>\(y_i\)</th><th>\(\mathbf{w}^{\top}\mathbf{x}_i+b\)</th><th>\(y_i(\mathbf{w}^{\top}\mathbf{x}_i+b)\)</th><th>\(\xi_i\)</th><th>Yorum</th></tr>
+<tr><td>\((0,1)\)</td><td>\(-1\)</td><td>\(-\tfrac17\)</td><td>\(\tfrac17\approx0.143\)</td><td>\(\tfrac67\approx0.857\)</td><td>doğru tarafta ama margin'in içinde</td></tr>
+<tr><td>\((0,0)\)</td><td>\(+1\)</td><td>\(-\tfrac37\)</td><td>\(-\tfrac37\approx-0.429\)</td><td>\(\tfrac{10}{7}\approx1.429\)</td><td>yanlış tarafta → hata</td></tr>
+</table>
+<p>Margin'in dışında ve doğru taraftaki noktaların (\(y_i(\cdot)\ge1\)) kaybı sıfırdır; bu yüzden SVM yalnızca sınıra yakın veya yanlış taraftaki noktalara "dikkat eder". Benzetme: otoyolda emniyet şeridinin dışında kalan araçlar ceza almaz; şeride giren az, karşı şeride geçen çok ceza öder.</p>
+<div class="warn-box">⚠️ <b>Dikkat:</b> \(C\) bir "doğruluk" ayarı değildir. Çok büyük \(C\), eğitim hatasını sıfıra yaklaştırırken test başarısını düşürebilir; en iyi değer her zaman çapraz doğrulama ile seçilmelidir.</div>
+
+<h2>Kernel (Çekirdek) Yapısı — Örnek</h2>
+
+<p>Bazı veriler bir <b>doğru</b> ile ayrılamaz. Çözüm: veriyi daha yüksek
+boyutlu bir uzaya <b>taşımak</b> (feature map \(\varphi\)); orada lineer
+ayırıcı bulmak. <b>Kernel hilesi</b>, bu taşımayı açıkça yapmadan iç
+çarpımı doğrudan hesaplamamızı sağlar.</p>
+
+<h3>1) Doğru ile Ayrılamayan Veri (1B)</h3>
+
+<table>
+<tr><th>\(x\)</th><th>Sınıf \(y\)</th></tr>
+<tr><td>\(-3\)</td><td>\(+1\) (dış)</td></tr>
+<tr><td>\(-1\)</td><td>\(-1\) (iç)</td></tr>
+<tr><td>\(+1\)</td><td>\(-1\) (iç)</td></tr>
+<tr><td>\(+3\)</td><td>\(+1\) (dış)</td></tr>
+</table>
+
+<p>Sayı doğrusunda tek bir eşik bunları ayıramaz: iç sınıf (\(-1\)) ortada,
+dış sınıf (\(+1\)) iki uçta. <b>Lineer olarak ayrılamaz.</b></p>
+
+<h3>2) Feature Map \(\varphi(x)=x^2\)</h3>
+
+<p>Her noktayı \(\varphi(x)=x^{2}\) ile bir üst boyuta taşıyalım:</p>
+
+$$\varphi(-3)=9,\quad \varphi(-1)=1,\quad \varphi(1)=1,\quad \varphi(3)=9$$
+
+<p>Yeni eksende iç sınıf \(\varphi=1\)'de, dış sınıf \(\varphi=9\)'da
+toplandı. Artık <b>tek bir eşik</b> ayırıyor — örneğin \(\varphi=5\):</p>
+
+$$g(x)=\varphi(x)-5=x^{2}-5,\qquad
+\hat{y}=\operatorname{sign}\big(x^{2}-5\big)$$
+
+<p>Kontrol: \(x=\pm1\Rightarrow 1-5=-4<0\Rightarrow -1\) ✓;
+\(x=\pm3\Rightarrow 9-5=4>0\Rightarrow +1\) ✓. Girdi uzayında <b>eğri</b>
+(parabol) olan sınır, feature uzayında <b>düz</b> bir çizgidir.</p>
+
+
+<div style="background:#fff; border:1px solid #e0e6ee; border-radius:10px; padding:18px; margin:18px auto; max-width:820px;">
+  <div style="font-size:0.95rem; font-weight:700; color:#003566; text-align:center; margin-bottom:6px;">📐 Şekil — \(\varphi(x)=x^2\) ile lineer ayrılamaz veri ayrılabilir hâle gelir</div>
+  <svg viewBox="0 0 600 380" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:auto; display:block;">
+    <defs>
+      <marker id="kx" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#888"/></marker>
+    </defs>
+    <rect width="600" height="380" fill="#fafafa"/>
+
+    <!-- eksenler: x ekseni svg y=320, x=0 svg 300; phi yukari -->
+    <line x1="110" y1="320" x2="500" y2="320" stroke="#888" stroke-width="1.5" marker-end="url(#kx)"/>
+    <line x1="300" y1="340" x2="300" y2="50" stroke="#888" stroke-width="1.5" marker-end="url(#kx)"/>
+    <text x="492" y="338" font-size="12" fill="#666">x</text>
+    <text x="306" y="60" font-size="12" fill="#666">φ = x²</text>
+
+    <!-- x ekseni etiketleri -->
+    <text x="160" y="338" font-size="11" fill="#666">−3</text>
+    <text x="250" y="338" font-size="11" fill="#666">−1</text>
+    <text x="342" y="338" font-size="11" fill="#666">1</text>
+    <text x="432" y="338" font-size="11" fill="#666">3</text>
+
+    <!-- parabol phi=x^2 (orneklenmis) -->
+    <polyline points="120,231 165,86 210,294 255,294 300,320 345,294 390,294 435,86 480,231"
+              fill="none" stroke="#888" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+    <!-- ayirici cizgi feature uzayinda: phi=5 -> svg y=320-5*26=190 -->
+    <line x1="120" y1="190" x2="480" y2="190" stroke="#003566" stroke-width="2.5" stroke-dasharray="7,4"/>
+    <text x="380" y="184" font-size="12" font-weight="700" fill="#003566">ayırıcı: φ = 5</text>
+
+    <!-- lift cizgileri -->
+    <line x1="165" y1="320" x2="165" y2="86" stroke="#cdd7e3" stroke-width="1" stroke-dasharray="3,3"/>
+    <line x1="255" y1="320" x2="255" y2="294" stroke="#cdd7e3" stroke-width="1" stroke-dasharray="3,3"/>
+    <line x1="345" y1="320" x2="345" y2="294" stroke="#cdd7e3" stroke-width="1" stroke-dasharray="3,3"/>
+    <line x1="435" y1="320" x2="435" y2="86" stroke="#cdd7e3" stroke-width="1" stroke-dasharray="3,3"/>
+
+    <!-- girdi uzayinda noktalar (x ekseninde) -->
+    <circle cx="165" cy="320" r="5" fill="#2e7d32"/>
+    <circle cx="255" cy="320" r="5" fill="#c62828"/>
+    <circle cx="345" cy="320" r="5" fill="#c62828"/>
+    <circle cx="435" cy="320" r="5" fill="#2e7d32"/>
+
+    <!-- feature uzayinda (parabol uzerinde) lifted noktalar -->
+    <circle cx="165" cy="86" r="6" fill="#2e7d32" stroke="#0b3d0b" stroke-width="2"/>
+    <text x="172" y="82" font-size="11" font-weight="700" fill="#2e7d32">(−3,9) +1</text>
+    <circle cx="255" cy="294" r="6" fill="#c62828" stroke="#5a0d0d" stroke-width="2"/>
+    <text x="196" y="284" font-size="11" font-weight="700" fill="#c62828">(−1,1) −1</text>
+    <circle cx="345" cy="294" r="6" fill="#c62828" stroke="#5a0d0d" stroke-width="2"/>
+    <text x="352" y="284" font-size="11" font-weight="700" fill="#c62828">(1,1) −1</text>
+    <circle cx="435" cy="86" r="6" fill="#2e7d32" stroke="#0b3d0b" stroke-width="2"/>
+    <text x="442" y="82" font-size="11" font-weight="700" fill="#2e7d32">(3,9) +1</text>
+
+    <text x="60" y="364" font-size="12" fill="#666">x ekseninde (altta) ayrılamaz; φ=x² ile yukarı taşınınca φ=5 çizgisi ayırır.</text>
+  </svg>
+</div>
+
+<p><b>Kernel hilesi neden işe yarar?</b> SVM'in dual çözümünde veri yalnızca iç çarpımlar \(\varphi(\mathbf{x}_i)^{\top}\varphi(\mathbf{x}_j)\) olarak görünür; noktaların kendisine hiç ihtiyaç duyulmaz. Kernel fonksiyonu \(K(\mathbf{x},\mathbf{z})\), bu iç çarpımı yüksek boyuta gitmeden, doğrudan girdi uzayında hesaplar. 1B örneğimizde \(\varphi(-3)\varphi(1) = 9\cdot1 = 9\) ve \(K(-3,1) = \big((-3)(1)\big)^2 = 9\): sonuçlar aynıdır.</p>
+<p>Fark 2B'de belirginleşir. \(\varphi(\mathbf{x}) = (x_1^2,\ \sqrt2\,x_1x_2,\ x_2^2)\) dönüşümünü alalım ve \(\mathbf{x}=(1,2)\), \(\mathbf{z}=(3,1)\) olsun:</p>
+<ul>
+  <li><b>Uzun yol:</b> \(\varphi(\mathbf{x}) = (1,\ 2\sqrt2,\ 4)\), \(\varphi(\mathbf{z}) = (9,\ 3\sqrt2,\ 1)\) → iç çarpım \(9 + 12 + 4 = 25\).</li>
+  <li><b>Kısa yol:</b> \(\mathbf{x}^{\top}\mathbf{z} = 3 + 2 = 5\) → \(K = 5^2 = 25\).</li>
+</ul>
+<p>Kısa yol 3 boyutlu vektörleri hiç kurmadan aynı sayıyı verdi. Polinom derecesi ve boyut arttıkça \(\varphi\)'nin boyutu patlar (RBF'te sonsuzdur), ama kernel hesabı yine tek bir iç çarpım ve bir üs almaktan ibaret kalır.</p>
+<h3>3) Yaygın Kernel'ler</h3>
+
+<table>
+<tr><th>Kernel</th><th>\(K(\mathbf{x},\mathbf{z})\)</th><th>Not</th></tr>
+<tr><td>Lineer</td><td>\(\mathbf{x}^{\top}\mathbf{z}\)</td><td>feature map yok</td></tr>
+<tr><td>Polinom</td><td>\((\mathbf{x}^{\top}\mathbf{z}+c)^{d}\)</td><td>\(d\). dereceden sınır</td></tr>
+<tr><td>RBF (Gauss)</td><td>\(\exp(-\gamma\lVert\mathbf{x}-\mathbf{z}\rVert^{2})\)</td><td>sonsuz boyutlu \(\varphi\)</td></tr>
+</table>
+
+
+<p><b>RBF kernel'deki \(\gamma\) ne yapar?</b> RBF, iki nokta arasındaki benzerliği uzaklığa göre ölçer: aynı nokta için \(K=1\), uzaklaştıkça 0'a iner. \(\gamma\) bu düşüşün hızını belirler. Uzaklığın karesi \(\lVert\mathbf{x}-\mathbf{z}\rVert^2 = 1\) olan iki nokta için: \(\gamma = 0.1 \Rightarrow K = e^{-0.1} \approx 0.905\) (hâlâ "çok benzer"), \(\gamma = 1 \Rightarrow K \approx 0.368\), \(\gamma = 10 \Rightarrow K \approx 0.000045\) (neredeyse "hiç benzemiyor"). Büyük \(\gamma\) ile her nokta yalnızca çok yakın komşularını etkiler; karar sınırı her eğitim noktasının çevresinde küçük adacıklar oluşturur ve model ezberler. Küçük \(\gamma\) ise sınırı yumuşatır, çok küçük değerde model neredeyse lineer davranır.</p>
+<div class="info-box">
+<b>Kernel özeti:</b> Lineer ayrılamayan veri, \(\varphi(x)=x^2\) ile feature
+uzayında ayrılabilir hâle gelir. Sınır girdi uzayında parabol, feature
+uzayında düz çizgidir (\(x^2=5\)). Kernel \(K(x,z)=(xz)^2\), \(\varphi\)'yi
+açıkça kurmadan iç çarpımı verir; SVM kararı
+\(f(x)=\operatorname{sign}(\sum_i\alpha_i y_i K(x_i,x)+b)\) ile yazılır.
+</div>
+
+<h2>Python ile SVM (scikit-learn)</h2>
+
+<p>Yukarıdaki teoriyi <code>scikit-learn</code> ile çalıştıralım. Önce
+sayfadaki basit veriyi kullanan, sonra her parametreyi açan bir örnek:</p>
+
+<pre>import numpy as np
+from sklearn.svm import SVC
+
+# Veri: 2 ozellik (x1, x2), etiketler +1 / -1
+X = np.array([[3, 3],
+              [5, 3],
+              [1, 1],
+              [1, -1]])
+y = np.array([+1, +1, -1, -1])
+
+# Modeli kur ve egit
+model = SVC(C=1.0, kernel='linear')
+model.fit(X, y)
+
+# Ogrenilen parametreler
+w = model.coef_[0]          # agirlik vektoru  (sadece linear kernel'de var)
+b = model.intercept_[0]     # bias (sapma)
+print("w =", w, " b =", b)
+
+# Destek vektorleri
+print("Destek vektorleri:\n", model.support_vectors_)
+print("Indeksleri:", model.support_)
+print("Dual katsayilar (alpha*y):", model.dual_coef_)
+
+# Margin = 2 / ||w||
+margin = 2.0 / np.linalg.norm(w)
+print("Margin =", margin)
+
+# Tahmin (karar fonksiyonu isareti)
+print(model.predict([[4, 1], [0, 1]]))      # -> [ 1 -1]
+print(model.decision_function([[4, 1]]))    # w.x + b degeri
+
+# Lineer ayrilamayan veride kernel ornegi
+Xk = np.array([[-3], [-1], [1], [3]])
+yk = np.array([+1, -1, -1, +1])
+clf = SVC(kernel='poly', degree=2, coef0=0.0, gamma='scale')
+clf.fit(Xk, yk)
+print(clf.predict([[-3], [0.5]]))           # -> [ 1 -1]</pre>
+<p><b>Çıktı</b> (scikit-learn 1.6 ile çalıştırıldı):</p>
+<pre>w = [0.5 0.5]  b = -2.0
+Destek vektorleri:
+ [[1. 1.]
+ [3. 3.]]
+Indeksleri: [2 0]
+Dual katsayilar (alpha*y): [[-0.25  0.25]]
+Margin = 2.82842712474619
+[ 1 -1]
+[0.5]
+[ 1 -1]</pre>
+<p>Yorum: margin \(=2/\lVert(0.5,0.5)\rVert=2/0.7071=2.83\); bu da \((1,1)\) ile \((3,3)\) arasındaki uzaklığa (\(\sqrt{8}\)) eşittir — iki destek vektörü margin şeridinin iki kenarındadır.</p>
+
+<h3>SVC Parametreleri — Tek Tek</h3>
+
+<table>
+<tr><th>Parametre</th><th>Varsayılan</th><th>Ne işe yarar</th></tr>
+<tr><td><code>C</code></td><td>1.0</td><td>Ceza katsayısı (soft margin). <b>Büyük C</b>: hatalara
+az tolerans, dar margin, ezberlemeye yakın. <b>Küçük C</b>: geniş margin,
+birkaç hata tolere edilir (daha çok regülerizasyon).</td></tr>
+<tr><td><code>kernel</code></td><td>'rbf'</td><td>Çekirdek türü:
+<code>'linear'</code> (\(\mathbf{x}^{\top}\mathbf{z}\)),
+<code>'poly'</code> (\((\gamma\,\mathbf{x}^{\top}\mathbf{z}+c)^{d}\)),
+<code>'rbf'</code> (\(e^{-\gamma\lVert\mathbf{x}-\mathbf{z}\rVert^{2}}\)),
+<code>'sigmoid'</code> veya bir fonksiyon.</td></tr>
+<tr><td><code>degree</code></td><td>3</td><td>Yalnız <code>'poly'</code> için
+polinom derecesi \(d\). Diğer kernel'lerde yok sayılır.</td></tr>
+<tr><td><code>gamma</code></td><td>'scale'</td><td>RBF/poly/sigmoid'de
+\(\gamma\) (bir örneğin etki yarıçapı). <b>Büyük \(\gamma\)</b>: dar etki,
+karmaşık sınır, aşırı öğrenme riski. <code>'scale'</code> =
+\(1/(n_{\text{özellik}}\cdot \mathrm{Var}(X))\), <code>'auto'</code> =
+\(1/n_{\text{özellik}}\).</td></tr>
+<tr><td><code>coef0</code></td><td>0.0</td><td>Poly ve sigmoid'de bağımsız
+terim \(c\) (\((\gamma\mathbf{x}^{\top}\mathbf{z}+c)^d\)). Yüksek
+dereceli ile düşük dereceli terimlerin dengesini ayarlar.</td></tr>
+<tr><td><code>shrinking</code></td><td>True</td><td>Shrinking sezgisel
+optimizasyonu; eğitimi hızlandırır, sonucu değiştirmez.</td></tr>
+<tr><td><code>probability</code></td><td>False</td><td>True ise
+\(\,\)<code>predict_proba</code> için olasılık tahmini (içte
+çapraz-doğrulamalı Platt ölçekleme — eğitimi yavaşlatır).</td></tr>
+<tr><td><code>tol</code></td><td>1e-3</td><td>Durma toleransı; optimizasyon
+bu eşiğin altına inince durur.</td></tr>
+<tr><td><code>cache_size</code></td><td>200</td><td>Kernel matrisi için
+MB cinsinden önbellek; büyük veride artırmak hızlandırır.</td></tr>
+<tr><td><code>class_weight</code></td><td>None</td><td>Sınıf ağırlıkları;
+<code>'balanced'</code> dengesiz veride az sınıfa daha çok ceza verir.</td></tr>
+<tr><td><code>max_iter</code></td><td>-1</td><td>Çözücüde maksimum iterasyon;
+\(-1\) = sınırsız.</td></tr>
+<tr><td><code>decision_function_shape</code></td><td>'ovr'</td><td>Çok sınıfta
+karar biçimi: <code>'ovr'</code> (bire-karşı-hepsi) veya
+<code>'ovo'</code> (bire-bir).</td></tr>
+<tr><td><code>break_ties</code></td><td>False</td><td>True ise <code>'ovr'</code>'de
+eşitlikler karar fonksiyonu değerine göre çözülür (yavaşlatır).</td></tr>
+<tr><td><code>random_state</code></td><td>None</td><td>Olasılık tahmini /
+karıştırma için rastgelelik tohumu (tekrarlanabilirlik).</td></tr>
+</table>
+
+<h3>Eğitilmiş Modelin Öznitelikleri</h3>
+
+<table>
+<tr><th>Öznitelik</th><th>Anlamı</th></tr>
+<tr><td><code>coef_</code></td><td>Ağırlık vektörü \(\mathbf{w}\) (yalnız
+<code>linear</code> kernel).</td></tr>
+<tr><td><code>intercept_</code></td><td>Sapma \(b\).</td></tr>
+<tr><td><code>support_vectors_</code></td><td>Destek vektörü olan örnekler.</td></tr>
+<tr><td><code>support_</code></td><td>Destek vektörlerinin veri içindeki
+indeksleri.</td></tr>
+<tr><td><code>dual_coef_</code></td><td>Destek vektörleri için
+\(\alpha_i y_i\) katsayıları.</td></tr>
+<tr><td><code>n_support_</code></td><td>Her sınıftaki destek vektörü sayısı.</td></tr>
+</table>
+
+<div class="info-box">
+<b>Pratik notlar:</b> Veriyi önce <code>StandardScaler</code> ile ölçekleyin
+(SVM ölçeğe duyarlıdır). <code>C</code> ve <code>gamma</code> için
+<code>GridSearchCV</code> ile çapraz-doğrulama yapın. Büyük veride
+(\(n>10^5\)) <code>LinearSVC</code> veya <code>SGDClassifier</code> daha
+hızlıdır.
+</div>
+
+<h3>Pipeline Örneği (Ölçekleme + SVM + GridSearch)</h3>
+
+<p>Doğru yaklaşım: ölçekleme ve modeli tek bir <code>Pipeline</code>'da
+zincirlemek. Böylece ölçekleyici <b>yalnızca eğitim katlamasına</b> uydurulur
+(veri sızıntısı önlenir) ve hiperparametreler çapraz-doğrulamayla seçilir.</p>
+
+<pre>import numpy as np
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC
+from sklearn.model_selection import GridSearchCV, train_test_split
+from sklearn.datasets import make_classification
+
+# Ornek veri
+X, y = make_classification(n_samples=400, n_features=2, n_redundant=0,
+                           n_clusters_per_class=1, random_state=42)
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25,
+                                          random_state=42)
+
+# 1) Pipeline: once olcekle, sonra SVM
+pipe = Pipeline([
+    ("scaler", StandardScaler()),   # adim adi -> nesne
+    ("svc",    SVC(kernel="rbf")),
+])
+
+# 2) Aranacak hiperparametreler: adim_adi__parametre
+param_grid = {
+    "svc__C":     [0.1, 1, 10, 100],
+    "svc__gamma": ["scale", 0.01, 0.1, 1],
+}
+
+# 3) 5 katlamali capraz-dogrulama ile en iyi kombinasyon
+grid = GridSearchCV(pipe, param_grid, cv=5, scoring="accuracy",
+                    n_jobs=-1)
+grid.fit(X_tr, y_tr)
+
+print("En iyi parametreler:", grid.best_params_)
+print("CV skoru          :", grid.best_score_)
+print("Test skoru        :", grid.score(X_te, y_te))
+
+# En iyi model dogrudan tahmin icin kullanilir (olcekleme otomatik)
+y_pred = grid.predict(X_te)</pre>
+<p><b>Çıktı</b> (scikit-learn 1.6):</p>
+<pre>En iyi parametreler: {'svc__C': 100, 'svc__gamma': 0.1}
+CV skoru          : 0.8833333333333334
+Test skoru        : 0.87</pre>
+
+<table>
+<tr><th>Öğe</th><th>Açıklama</th></tr>
+<tr><td><code>Pipeline([...])</code></td><td>Adımlar
+<code>(ad, nesne)</code> çiftleri; sırayla uygulanır. <code>fit</code>
+zinciri eğitir, <code>predict</code> aynı dönüşümleri test verisine de
+uygular.</td></tr>
+<tr><td><code>StandardScaler()</code></td><td>Her özelliği ortalama 0,
+varyans 1 yapar; SVM ölçeğe duyarlı olduğu için şart.</td></tr>
+<tr><td><code>svc__C</code> / <code>svc__gamma</code></td><td>Çift alt
+çizgi: &ldquo;<code>svc</code> adımının <code>C</code> parametresi&rdquo;.
+GridSearch bu adı kullanır.</td></tr>
+<tr><td><code>cv=5</code></td><td>5 katlamalı çapraz-doğrulama; her
+kombinasyon 5 kez denenir.</td></tr>
+<tr><td><code>scoring</code></td><td>Seçim ölçütü (ör.
+<code>"accuracy"</code>, <code>"f1"</code>, <code>"roc_auc"</code>).</td></tr>
+<tr><td><code>n_jobs=-1</code></td><td>Tüm CPU çekirdeklerini kullan
+(paralel arama).</td></tr>
+<tr><td><code>best_params_</code> / <code>best_estimator_</code></td><td>En
+iyi hiperparametreler ve onlarla eğitilmiş tam pipeline.</td></tr>
+</table>
+
+<div style="background:#fff; border:1px solid #e0e6ee; border-radius:10px; padding:18px; margin:18px auto; max-width:820px;">
+  <div style="font-size:0.95rem; font-weight:700; color:#003566; text-align:center; margin-bottom:6px;">📐 Şekil — Pipeline akışı ve GridSearchCV döngüsü</div>
+  <svg viewBox="0 0 600 380" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:auto; display:block;">
+    <defs>
+      <marker id="pfl" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#003566"/></marker>
+      <marker id="pfo" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#e67e22"/></marker>
+    </defs>
+    <rect width="600" height="380" fill="#fafafa"/>
+
+    <!-- GridSearchCV cercevesi -->
+    <rect x="30" y="28" width="540" height="150" rx="10" fill="none" stroke="#e67e22" stroke-width="2" stroke-dasharray="7,5"/>
+    <text x="44" y="48" font-size="13" font-weight="700" fill="#e67e22">GridSearchCV (cv=5)  —  C, γ ızgarasını dener</text>
+
+    <!-- Pipeline cercevesi -->
+    <rect x="55" y="62" width="490" height="96" rx="10" fill="#eef4f8" stroke="#003566" stroke-width="2"/>
+    <text x="66" y="80" font-size="12" font-weight="700" fill="#003566">Pipeline</text>
+
+    <!-- adim 1: StandardScaler -->
+    <rect x="78" y="92" width="150" height="52" rx="8" fill="#fff" stroke="#2e7d32" stroke-width="2"/>
+    <text x="153" y="114" font-size="13" font-weight="700" fill="#2e7d32" text-anchor="middle">StandardScaler</text>
+    <text x="153" y="132" font-size="11" fill="#2e7d32" text-anchor="middle">ölçekle (μ=0, σ=1)</text>
+
+    <!-- adim 2: SVC -->
+    <rect x="372" y="92" width="150" height="52" rx="8" fill="#fff" stroke="#7b1fa2" stroke-width="2"/>
+    <text x="447" y="114" font-size="13" font-weight="700" fill="#7b1fa2" text-anchor="middle">SVC</text>
+    <text x="447" y="132" font-size="11" fill="#7b1fa2" text-anchor="middle">kernel='rbf', C, γ</text>
+
+    <!-- pipeline ici ok -->
+    <line x1="228" y1="118" x2="372" y2="118" stroke="#003566" stroke-width="2" marker-end="url(#pfl)"/>
+
+    <!-- giris X,y -->
+    <rect x="40" y="220" width="120" height="46" rx="8" fill="#fff" stroke="#555" stroke-width="2"/>
+    <text x="100" y="240" font-size="13" font-weight="700" fill="#333" text-anchor="middle">Eğitim verisi</text>
+    <text x="100" y="257" font-size="11" fill="#555" text-anchor="middle">X, y</text>
+
+    <!-- cikis y_pred -->
+    <rect x="440" y="220" width="120" height="46" rx="8" fill="#fff" stroke="#555" stroke-width="2"/>
+    <text x="500" y="240" font-size="13" font-weight="700" fill="#333" text-anchor="middle">Tahmin</text>
+    <text x="500" y="257" font-size="11" fill="#555" text-anchor="middle">ŷ</text>
+
+    <!-- giris -> pipeline -->
+    <line x1="100" y1="220" x2="100" y2="160" stroke="#003566" stroke-width="2" marker-end="url(#pfl)"/>
+    <!-- pipeline -> cikis -->
+    <line x1="500" y1="160" x2="500" y2="220" stroke="#003566" stroke-width="2" marker-end="url(#pfl)"/>
+
+    <!-- GridSearch -> pipeline (parametre besleme) -->
+    <line x1="300" y1="178" x2="300" y2="62" stroke="#e67e22" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#pfo)"/>
+    <text x="306" y="200" font-size="11" font-weight="700" fill="#e67e22">en iyi C, γ → fit</text>
+
+    <!-- CV dongu oku -->
+    <path d="M 470 300 A 130 40 0 1 1 130 300" fill="none" stroke="#e67e22" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#pfo)"/>
+    <text x="300" y="352" font-size="12" font-weight="700" fill="#e67e22" text-anchor="middle">5 katlama × her (C, γ) kombinasyonu → en iyi seç</text>
+
+    <text x="40" y="304" font-size="12" fill="#666">Ölçekleyici her katlamada YALNIZ eğitim kısmına uydurulur (sızıntı yok).</text>
+  </svg>
+</div>
+
+<div class="info-box">
+<b>Neden Pipeline?</b> Ölçekleyiciyi tüm veriye uydurursanız test bilgisi
+eğitime &ldquo;sızar&rdquo;. Pipeline + <code>GridSearchCV</code> her
+katlamada ölçekleyiciyi yalnızca eğitim kısmına uydurur — dürüst ve
+tekrarlanabilir sonuç verir.
+</div>
+
+
+
+
+
+<h2>✍️ Çözümlü Örnekler</h2>
+<p>Örnekler kolaydan zora sıralıdır. Örnek 2, 3 ve 5'te yukarıdaki Python kodunun öğrendiği model kullanılır: \(\mathbf{w}=(0.5,\,0.5)\), \(b=-2\) (destek vektörleri \((1,1)\) ve \((3,3)\)).</p>
+
+<div class="info-box"><b>Örnek 1 (kolay) — Ağırlıktan margin'e</b><br>
+<b>Soru:</b> Eğitilmiş bir lineer SVM'de \(\mathbf{w}=(3,4)\). Margin genişliği nedir? Karar sınırı ile bir destek vektörü arasındaki uzaklık nedir?</div>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>\(\lVert\mathbf{w}\rVert=\sqrt{3^2+4^2}=\sqrt{25}=5\).</li>
+<li>Margin (iki sınır arası) \(=\dfrac{2}{\lVert\mathbf{w}\rVert}=\dfrac{2}{5}=0.4\).</li>
+<li>Karar sınırından bir destek vektörüne uzaklık bunun yarısı: \(\dfrac{1}{\lVert\mathbf{w}\rVert}=0.2\).</li>
+</ol>
+<p><b>Sonuç:</b> margin \(=0.4\), yarım margin \(=0.2\).</p>
+<div class="warn-box"><b>Sık yapılan hata:</b> Margin'i \(1/\lVert\mathbf{w}\rVert\) sanmak. \(1/\lVert\mathbf{w}\rVert\) yalnızca karar sınırından <b>bir</b> tarafa olan uzaklıktır; iki margin çizgisi arası \(2/\lVert\mathbf{w}\rVert\)'dir.</div>
+
+<div class="info-box"><b>Örnek 2 (kolay) — Yeni noktayı sınıflandır</b><br>
+<b>Soru:</b> \(\mathbf{w}=(0.5,0.5),\ b=-2\) modeli \((4,1)\) ve \((0,1)\) noktalarını hangi sınıfa atar? \((4,1)\) margin'in içinde mi?</div>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>\(f(4,1)=0.5\cdot4+0.5\cdot1-2=2+0.5-2=0.5>0\Rightarrow\hat{y}=+1\).</li>
+<li>\(f(0,1)=0+0.5-2=-1.5<0\Rightarrow\hat{y}=-1\).</li>
+<li>\(|f(4,1)|=0.5<1\): nokta karar sınırı ile \(H_+\) arasında, yani <b>margin içinde</b>. Gerçek etiketi \(+1\) ise \(y f=0.5<1\) olduğundan margin kısıtını ihlal eder.</li>
+</ol>
+<p><b>Sonuç:</b> \([+1,\,-1]\) — kodun <code>predict</code> çıktısıyla aynı; <code>decision_function([[4,1]])</code> \(=0.5\).</p>
+<div class="warn-box"><b>İpucu:</b> <code>decision_function</code> değeri bir olasılık değildir; işareti sınıfı, büyüklüğü (\(\lVert\mathbf{w}\rVert\)'ye bölününce) sınıra uzaklığı verir.</div>
+
+<div class="info-box"><b>Örnek 3 (orta) — Soft margin ve hinge kaybı</b><br>
+<b>Soru:</b> Soft-margin SVM'in amaç fonksiyonu \(J=\tfrac12\lVert\mathbf{w}\rVert^2+C\sum_i\xi_i\), burada \(\xi_i=\max\big(0,\,1-y_i f(\mathbf{x}_i)\big)\) (<b>hinge kaybı</b>, yani margin ihlal miktarı). \(\mathbf{w}=(0.5,0.5),\ b=-2\) için şu üç noktanın \(\xi\) değerlerini ve \(C=1\) ile \(C=10\) için \(J\)'yi bul: \(A=(3,3),\,y=+1\); \(B=(2,3),\,y=+1\); \(D=(4,2),\,y=-1\).</div>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>\(f(A)=1.5+1.5-2=1\Rightarrow y f=1\Rightarrow\xi_A=0\) (tam margin çizgisinde, destek vektörü).</li>
+<li>\(f(B)=1+1.5-2=0.5\Rightarrow y f=0.5\Rightarrow\xi_B=0.5\) (doğru tarafta ama margin içinde).</li>
+<li>\(f(D)=2+1-2=1\Rightarrow y f=-1\Rightarrow\xi_D=2\) (yanlış tarafta: \(\xi>1\) ⇔ yanlış sınıflandırma).</li>
+<li>\(\tfrac12\lVert\mathbf{w}\rVert^2=\tfrac12(0.25+0.25)=0.25\); \(\sum\xi=2.5\).</li>
+<li>\(C=1:\ J=0.25+2.5=2.75\); \(C=10:\ J=0.25+25=25.25\).</li>
+</ol>
+<p><b>Sonuç:</b> Büyük \(C\)'de ihlaller amaç fonksiyonuna çok daha pahalıya gelir; optimizer margin'i daraltıp ihlalleri azaltmaya çalışır.</p>
+<div class="warn-box"><b>Sık yapılan hata:</b> "\(\xi>0\) ise nokta yanlış sınıflandırılmıştır" demek. \(0<\xi\le1\) doğru taraftaki margin ihlalidir; yanlış sınıflandırma \(\xi>1\) demektir.</div>
+
+<div class="info-box"><b>Örnek 4 (orta) — Kernel hilesini elle doğrula</b><br>
+<b>Soru:</b> \(\mathbf{x}=(1,2)\), \(\mathbf{z}=(3,1)\). (a) \(K(\mathbf{x},\mathbf{z})=(\mathbf{x}^\top\mathbf{z})^2\)'yi hesapla. (b) \(\varphi(\mathbf{x})=(x_1^2,\ \sqrt2x_1x_2,\ x_2^2)\) ile \(\varphi(\mathbf{x})^\top\varphi(\mathbf{z})\)'yi açıkça hesaplayıp karşılaştır. (c) \(\gamma=0.5\) ve \(\gamma=0.1\) için RBF kernel değeri, \(\mathbf{x}=(1,2),\ \mathbf{z}=(2,0)\)?</div>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>(a) \(\mathbf{x}^\top\mathbf{z}=1\cdot3+2\cdot1=5\Rightarrow K=25\).</li>
+<li>(b) \(\varphi(\mathbf{x})=(1,\ 2\sqrt2,\ 4)\), \(\varphi(\mathbf{z})=(9,\ 3\sqrt2,\ 1)\). İç çarpım: \(9+2\sqrt2\cdot3\sqrt2+4=9+12+4=25\) ✓.</li>
+<li>(c) \(\lVert\mathbf{x}-\mathbf{z}\rVert^2=(1-2)^2+(2-0)^2=5\). \(\gamma=0.5:\ e^{-2.5}=0.0821\); \(\gamma=0.1:\ e^{-0.5}=0.6065\).</li>
+</ol>
+<p><b>Sonuç:</b> Kernel, 3 boyutlu \(\varphi\)'yi hiç kurmadan aynı 25'i verir. RBF'de büyük \(\gamma\) benzerliği hızla sıfıra çeker (her nokta yalnızca çok yakın komşularını "görür" → karmaşık sınır, overfit riski).</p>
+<div class="warn-box"><b>İpucu:</b> RBF değeri her zaman \((0,1]\) aralığındadır; bir noktanın kendisiyle kernel değeri \(1\)'dir.</div>
+
+<div class="info-box"><b>Örnek 5 (zor) — Dual form ile tahmin</b><br>
+<b>Soru:</b> Kod çıktısına göre destek vektörleri \((1,1)\) ve \((3,3)\), <code>dual_coef_</code> \(=\alpha_i y_i=[-0.25,\ 0.25]\), \(b=-2\). Lineer kernel ile \(f(\mathbf{x})=\sum_i\alpha_iy_iK(\mathbf{x}_i,\mathbf{x})+b\) formülünü kullanarak \((4,1)\) için karar değerini hesapla ve \(\mathbf{w}\)'yi destek vektörlerinden geri elde et.</div>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>\(K((1,1),(4,1))=4+1=5\); \(K((3,3),(4,1))=12+3=15\).</li>
+<li>\(f=-0.25\cdot5+0.25\cdot15-2=-1.25+3.75-2=0.5\) — Örnek 2 ile aynı.</li>
+<li>\(\mathbf{w}=\sum_i\alpha_iy_i\mathbf{x}_i=-0.25(1,1)+0.25(3,3)=(0.5,\ 0.5)\) ✓.</li>
+<li>Kontrol: \(\sum_i\alpha_iy_i=-0.25+0.25=0\) (dual kısıtı sağlanıyor), \(\alpha_1=\alpha_2=0.25\).</li>
+</ol>
+<p><b>Sonuç:</b> \(f(4,1)=0.5\). Tahmin için yalnızca destek vektörleri gerekir; diğer eğitim noktaları silinse model değişmez.</p>
+<div class="warn-box"><b>Sık yapılan hata:</b> <code>dual_coef_</code>'i doğrudan \(\alpha_i\) sanmak. scikit-learn \(\alpha_i y_i\) çarpımını saklar; işaret sınıf etiketinden gelir, \(\alpha_i\) kendisi her zaman \(\ge0\)'dır.</div>
+
+<h2>Sık Yapılan Hatalar ve Kavram Yanılgıları</h2>
+<ul>
+<li><b>Ölçeklemeden SVM eğitmek.</b> Margin bir uzaklıktır; birimi büyük olan özellik (ör. gelir) uzaklığı ve dolayısıyla sınırı tek başına belirler. RBF kernel'de de \(\lVert\mathbf{x}-\mathbf{z}\rVert^2\) aynı sorunu taşır. Bu yüzden yukarıdaki Pipeline'da <code>StandardScaler</code> ilk adımdır.</li>
+<li><b><code>decision_function</code> çıktısını olasılık sanmak.</b> SVM doğrudan olasılık üretmez. <code>SVC(probability=True)</code> ek bir iç çapraz doğrulama ile olasılık kalibre eder; bu eğitimi yavaşlatır ve olasılıkla tahmin edilen sınıf nadiren de olsa <code>predict</code> ile çelişebilir.</li>
+<li><b><code>C</code> ve <code>gamma</code>'yı ayrı ayrı ayarlamak.</b> İkisi birlikte modelin karmaşıklığını belirler (büyük \(C\) ve büyük \(\gamma\) en karmaşık sınırı verir); ızgara araması ikisini birlikte, logaritmik ölçekte taramalıdır.</li>
+<li><b>Çok büyük veride kernel SVM kullanmak.</b> Kernel SVM'in eğitim süresi örnek sayısıyla kabaca karesel ile kübik arasında artar; yüz binlerce örnekte <code>LinearSVC</code> veya <code>SGDClassifier(loss="hinge")</code> gibi lineer alternatifler tercih edilir.</li>
+</ul>
+
+<p><b>Sahada nerede?</b> SVM'ler, derin öğrenme yaygınlaşmadan önce metin sınıflandırmada (spam, duygu analizi; seyrek ve çok boyutlu TF-IDF vektörleriyle lineer SVM), el yazısı rakam ve yüz tanımada ve biyoinformatikte (gen ifadesi verisiyle kanser alt tiplerini ayırma) standart yöntemlerdendi. Bugün de örnek sayısının az, özellik sayısının çok olduğu problemlerde ve iyi bir baseline gerektiğinde sıkça kullanılır.</p>
+
+<div class="info-box">
+<b>📌 Özet</b>
+<ul>
+<li>SVM, iki sınıfı ayıran hiper-düzlemler arasından margin'i (\(2/\lVert\mathbf{w}\rVert\)) en büyük olanı seçer; bu, \(\tfrac12\lVert\mathbf{w}\rVert^2\)'yi \(y_i(\mathbf{w}^\top\mathbf{x}_i+b)\ge1\) kısıtıyla en küçüklemektir.</li>
+<li>Modeli yalnızca destek vektörleri belirler; diğer noktalar silinse sınır değişmez.</li>
+<li>Soft margin: hinge kaybı + \(C\); küçük \(C\) geniş margin, büyük \(C\) dar margin.</li>
+<li>Kernel hilesi, \(\varphi\)'yi kurmadan yüksek boyutlu uzaydaki iç çarpımı hesaplar; RBF'de \(\gamma\) sınırın kıvrımlılığını ayarlar.</li>
+<li>Özellikleri ölçekleyin; \(C\) ve \(\gamma\)'yı çapraz doğrulamayla birlikte seçin.</li>
+</ul>
+</div>
+
+<h2>Alıştırmalar</h2>
+<ol>
+<li>\(\mathbf{w}=(0.5,\,0.5)\), \(b=-2\) modelinin margin genişliğini hesaplayın ve destek vektörleri \((1,1)\) ile \((3,3)\) arasındaki uzaklıkla karşılaştırın.</li>
+<li>Aynı modelde \((2,2)\) noktası için \(f(\mathbf{x})\) nedir? Bu nokta nerededir?</li>
+<li>Bir RBF-SVM eğitimde %100, testte %70 doğruluk veriyor. \(C\) ve \(\gamma\)'yı hangi yönde değiştirmeyi denersiniz?</li>
+</ol>
+<p><b>Kısa cevaplar:</b> (1) \(\lVert\mathbf{w}\rVert=\sqrt{0.5}\approx0.707\), margin \(=2/0.707\approx2.83=\sqrt8\); iki destek vektörü arası uzaklık da \(\sqrt{2^2+2^2}=\sqrt8\) — çünkü bu iki nokta \(\mathbf{w}\) doğrultusunda karşı karşıyadır. (2) \(f=1+1-2=0\): nokta tam karar sınırı üzerindedir. (3) Model ezberliyor; ikisini de <b>küçültmeyi</b> (daha geniş margin, daha yumuşak sınır) deneyin ve çapraz doğrulamayla kontrol edin.</p>
+
+            </div>
+        </article>
+      </div>
+    </div>
+  </body>
+</html>

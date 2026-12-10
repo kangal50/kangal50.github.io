@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>4. Dosya Sistemi Güvenliği — Sistem Güvenliği | Evrim Ersin Kangal</title>
+    <meta name="keywords" content="sistem guvenligi, system security, kernel, hardening, malware, selinux, tpm" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/css/mdb.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/academicons@1.9.1/css/academicons.min.css">
+    <link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Roboto+Slab:100,300,400,500,700">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔒</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="canonical" href="https://kangal.github.io/blog/sistem/data4/">
+    <script src="/assets/js/theme.js"></script>
+    <script src="/assets/js/dark_mode.js"></script>
+    <style>
+      .post-content { line-height: 1.65; }
+      .post-content h3 { margin-top: 2.2rem; margin-bottom: 0.6rem; color: #311B92; border-bottom: 2px solid #EDE7F6; padding-bottom: 6px; }
+      .post-content h4 { margin-top: 1.4rem; margin-bottom: 0.4rem; color: #5E35B1; }
+      .post-content p { margin: 0.6rem 0; }
+      .post-content ul, .post-content ol { margin: 0.5rem 0 1rem; padding-left: 1.4rem; }
+      table { width:100%; border-collapse:collapse; margin:14px 0 20px; font-size:0.95rem; }
+      th, td { border:1px solid #E0E6EE; padding:10px 12px; text-align:left; vertical-align:top; }
+      th { background-color:#EDE7F6; color:#311B92; font-weight:700; }
+      tr:nth-child(even) td { background-color:#FAFBFD; }
+      code { background-color:#FFF3E0; color:#BF360C; padding:2px 6px; border-radius:4px; font-family:"Courier New", monospace; font-size:0.92em; }
+      pre { background-color:#F5F7FA; color:#1A0544; overflow-x:auto; font-size:13.5px; line-height:1.55; font-family:"Courier New", monospace; text-align:left; white-space:pre; padding:14px 16px; border-radius:8px; border-left:4px solid #311B92; display:block; margin:12px 0; max-width:100%; }
+      pre code { background:transparent; color:inherit; padding:0; }
+      .viz-card { background:#fff; border:1px solid #E0E6EE; border-radius:12px; padding:18px; margin:22px auto; max-width:860px; box-shadow:0 4px 14px rgba(49,27,146,0.1); }
+      .viz-title { font-size:0.98rem; font-weight:700; color:#311B92; margin:0 0 6px; text-align:center; }
+      .viz-caption { font-size:0.85rem; color:#546E7A; text-align:center; margin-top:10px; font-style:italic; line-height:1.5; }
+      .viz-svg { display:block; width:100%; height:auto; max-width:100%; }
+      .ozet-kutu { background:linear-gradient(135deg,#EDE7F6,#FFF3E0); border-left:5px solid #311B92; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .ozet-kutu b { color:#1A0544; }
+      .compare-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px; margin:14px 0; }
+      .compare-cell { padding:14px 16px; border-radius:10px; font-size:0.92rem; }
+      .compare-cell b { font-size:1.02rem; display:block; margin-bottom:4px; }
+      .quiz-box { background: linear-gradient(135deg,#FFFDE7,#F3E5F5); border:2px solid #6A1B9A; border-radius:12px; padding:18px 20px; margin:20px auto; max-width:880px; }
+      .quiz-box h3.quiz-title { color:#4A148C; margin:0 0 8px; font-size:1.05rem; border:none; padding:0; }
+      .quiz-box .quiz-intro { color:#546E7A; font-size:0.9rem; font-style:italic; margin-bottom:14px; }
+      .quiz-q { background:#fff; border:1px solid #CE93D8; border-radius:8px; padding:12px 14px; margin:10px 0; }
+      .quiz-q .q-text { font-weight:600; color:#4A148C; margin-bottom:8px; font-size:0.96rem; }
+      .quiz-q .q-opts { display:flex; flex-direction:column; gap:6px; }
+      .quiz-q .q-opt { text-align:left; background:#F3E5F5; border:1px solid #CE93D8; border-radius:6px; padding:8px 12px; cursor:pointer; font-size:0.92rem; color:#37474F; transition:all 0.15s; }
+      .quiz-q .q-opt:hover:not(:disabled) { background:#E1BEE7; border-color:#6A1B9A; }
+      .quiz-q .q-opt.correct { background:#C8E6C9; border-color:#2E7D32; color:#1B5E20; font-weight:600; }
+      .quiz-q .q-opt.wrong { background:#FFCDD2; border-color:#C62828; color:#B71C1C; }
+      .quiz-q .q-opt:disabled { cursor:default; }
+      .quiz-q .q-explain { margin-top:8px; font-size:0.88rem; color:#37474F; background:#F5F5F5; padding:8px 10px; border-radius:6px; display:none; border-left:3px solid #6A1B9A; }
+      .quiz-q .q-explain.show { display:block; }
+      .quiz-score { margin-top:14px; font-weight:700; color:#4A148C; text-align:center; padding:10px; background:#fff; border-radius:8px; }
+      .quiz-reset { background:#6A1B9A; color:#fff; border:none; padding:6px 14px; border-radius:6px; font-size:0.88rem; cursor:pointer; margin-top:8px; }
+      .uh-box { background:linear-gradient(135deg,#E8EAF6,#D1C4E9); border-left:5px solid #311B92; padding:14px 18px; margin:20px 0; border-radius:8px; }
+      .uh-box .uh-title { color:#1A0544; font-weight:700; margin-bottom:8px; font-size:1rem; }
+      .antipattern { background:linear-gradient(135deg,#FFEBEE,#FFCDD2); border-left:5px solid #C62828; padding:12px 16px; margin:14px 0; border-radius:6px; font-size:0.93rem; }
+      .antipattern b { color:#B71C1C; }
+      .exercise-box { background:linear-gradient(135deg,#FFF9C4,#FFECB3); border-left:5px solid #F57F17; border-radius:8px; padding:14px 18px; margin:20px auto; max-width:880px; }
+      .exercise-box h3.ex-title { color:#E65100; margin:0 0 10px; font-size:1.05rem; border:none; padding:0; }
+      .exercise-box ol { margin:8px 0 0 0; padding-left:1.4rem; }
+      .exercise-box li { margin:8px 0; font-size:0.94rem; color:#37474F; }
+      .exercise-box details { margin-top:6px; background:#FFFDE7; padding:6px 10px; border-radius:6px; font-size:0.88rem; }
+      .exercise-box details summary { cursor:pointer; color:#E65100; font-weight:600; }
+      .hedef-kutu { background:#E8F5E9; border-left:5px solid #2E7D32; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .hedef-kutu b { color:#1B5E20; }
+      .ornek { background:#fff; border:1px solid #D1C4E9; border-left:5px solid #5E35B1; border-radius:8px; padding:12px 16px; margin:16px 0; }
+      .ornek .ornek-baslik { font-weight:700; color:#311B92; margin-bottom:6px; }
+      .ornek .sonuc { background:#E8F5E9; border-radius:6px; padding:6px 10px; margin:8px 0; }
+      .ornek .ipucu { background:#FFF8E1; border-radius:6px; padding:6px 10px; margin:8px 0; font-size:0.92rem; }
+      .ders-nav { display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; margin:26px 0 10px; padding-top:12px; border-top:2px solid #EDE7F6; font-size:0.95rem; }
+      .dikkat { background:#FFF8E1; border-left:5px solid #F9A825; padding:10px 14px; margin:12px 0; border-radius:6px; font-size:0.93rem; }
+    </style>
+  </head>
+  <body class="fixed-top-nav ">
+    <header>
+      <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top">
+        <div class="container">
+          <a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a>
+          <button class="navbar-toggler collapsed ml-auto" type="button" data-toggle="collapse" data-target="#navbarNav"><span class="icon-bar top-bar"></span><span class="icon-bar middle-bar"></span><span class="icon-bar bottom-bar"></span></button>
+          <div class="collapse navbar-collapse text-right" id="navbarNav">
+            <ul class="navbar-nav ml-auto flex-nowrap">
+              <li class="nav-item "><a class="nav-link" href="/">about</a></li>
+              <li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li>
+              <li class="nav-item "><a class="nav-link" href="/projects/">projects</a></li>
+              <div class="toggle-container"><a id="light-toggle"><i class="fas fa-moon"></i><i class="fas fa-sun"></i></a></div>
+            </ul>
+          </div>
+        </div>
+      </nav>
+    </header>
+    <div class="container mt-5">
+      <div class="post">
+        <header class="post-header">
+          <h2 class="post-title">4. Dosya Sistemi Güvenliği — ACL, LUKS, fscrypt, dm-verity, IMA</h2>
+          <p class="post-description"><a href="/blog/sistem/">← Sistem Güvenliği Müfredatı</a></p>
+        </header>
+        <article class="post-content" style="text-align:justify">
+          <div class="container">
+<div class="hedef-kutu"><b>🎯 Bu derste:</b>
+<ul>
+<li>Klasik rwx'in yetmediği yerde <b>POSIX ACL</b> (<code>setfacl</code>/<code>getfacl</code>) ve <b>mask</b> kavramını</li>
+<li><b>LUKS</b> ile tam disk şifrelemeyi, AES-XTS kipini ve anahtar yuvalarını (keyslot)</li>
+<li>Dizin bazında şifreleme (<b>fscrypt</b>) ve dosya bazında şifreleme/imza (<b>GPG</b>) farkını</li>
+<li>Bütünlük (integrity) korumasını: <b>dm-verity</b> Merkle ağacı ve <b>IMA</b> ölçümü</li>
+</ul></div>
+
+<p><b>Sezgi:</b> Dosya sistemi güvenliğinin üç farklı sorusu vardır. <b>1) Kim okuyabilir?</b> — çalışan sistemde izinler ve ACL cevap verir. <b>2) Disk çalınırsa ne olur?</b> — izinler artık işe yaramaz, çünkü saldırgan diski başka makineye takar; burada <i>şifreleme</i> devreye girer (gizlilik). <b>3) Biri dosyayı sessizce değiştirirse fark eder miyim?</b> — burada <i>bütünlük</i> mekanizmaları (hash, imza, dm-verity, IMA) gerekir. CIA üçlüsünün (Ders 1) "C" ve "I" harflerini dosya düzeyinde uyguluyoruz.</p>
+
+<div class="viz-card">
+  <div class="viz-title">🗂️ Dosya Sistemi Koruma Katmanları</div>
+  <svg class="viz-svg" viewBox="0 0 660 280" xmlns="http://www.w3.org/2000/svg">
+    <rect x="20" y="20" width="620" height="44" rx="8" fill="#EDE7F6" stroke="#311B92" stroke-width="2"/>
+    <text x="40" y="47" font-size="12" font-weight="700" fill="#311B92">Erişim: rwx + POSIX ACL + MAC</text>
+    <text x="620" y="47" font-size="11" fill="#311B92" text-anchor="end">sistem çalışırken "kim?"</text>
+    <rect x="20" y="74" width="620" height="44" rx="8" fill="#E3F2FD" stroke="#1565C0" stroke-width="2"/>
+    <text x="40" y="101" font-size="12" font-weight="700" fill="#0D47A1">Dosya düzeyi: GPG (şifre + imza)</text>
+    <text x="620" y="101" font-size="11" fill="#0D47A1" text-anchor="end">dosya taşınırken de korunur</text>
+    <rect x="20" y="128" width="620" height="44" rx="8" fill="#E8F5E9" stroke="#2E7D32" stroke-width="2"/>
+    <text x="40" y="155" font-size="12" font-weight="700" fill="#1B5E20">Dizin düzeyi: fscrypt (ext4/f2fs)</text>
+    <text x="620" y="155" font-size="11" fill="#1B5E20" text-anchor="end">kullanıcı başına anahtar</text>
+    <rect x="20" y="182" width="620" height="44" rx="8" fill="#FFF3E0" stroke="#E65100" stroke-width="2"/>
+    <text x="40" y="209" font-size="12" font-weight="700" fill="#BF360C">Blok aygıt: LUKS/dm-crypt (gizlilik) · dm-verity (bütünlük)</text>
+    <text x="620" y="209" font-size="11" fill="#BF360C" text-anchor="end">disk çalınırsa</text>
+    <rect x="20" y="236" width="620" height="34" rx="8" fill="#ECEFF1" stroke="#546E7A" stroke-width="2"/>
+    <text x="330" y="258" font-size="12" font-weight="700" fill="#37474F" text-anchor="middle">Fiziksel disk (SSD / HDD)</text>
+  </svg>
+  <div class="viz-caption">Üst katmanlar sistem açıkken, alt katmanlar sistem kapalıyken veya disk çalındığında koruma sağlar. Katmanlar birbirinin yerini tutmaz, birbirini tamamlar.</div>
+</div>
+
+<h3>📋 POSIX ACL — rwx'in Ötesi</h3>
+<p>Klasik modelde bir dosya için yalnızca <i>bir</i> sahip ve <i>bir</i> grup tanımlanabilir. "Ayşe okusun, Mehmet yazsın, muhasebe grubu sadece okusun" gibi istekler için <b>ACL</b> (Access Control List — erişim listesi) kullanılır: dosyaya kullanıcı/grup bazında ek kayıtlar eklenir.</p>
+<pre><code>setfacl -m u:ayse:r-- rapor.pdf          # ayşe'ye okuma
+setfacl -m g:muhasebe:rw- rapor.pdf      # muhasebe grubuna oku/yaz
+getfacl rapor.pdf
+# file: rapor.pdf
+# owner: mehmet
+# group: mehmet
+user::rw-
+user:ayse:r--
+group::r--
+group:muhasebe:rw-
+mask::rw-          # ← adlandırılmış kayıtların ÜST SINIRI
+other::---
+
+ls -l rapor.pdf    # -rw-rw----+   ("+" = ACL var)
+
+setfacl -d -m g:devops:rwx /srv/proje    # VARSAYILAN ACL: yeni dosyalara miras
+setfacl -x u:ayse rapor.pdf              # kaydı sil
+setfacl -b rapor.pdf                     # tüm ACL'yi kaldır</code></pre>
+<p><b>Mask</b>: adlandırılmış kullanıcılar (<code>user:ayse</code>), adlandırılmış gruplar ve sahip grup için izin verilebilecek <b>en fazla</b> hakkı belirler. Etkin hak = kayıt AND mask. ACL'li dosyada <code>ls -l</code>'deki grup sütunu aslında mask'ı gösterir; bu yüzden <code>chmod g-w</code> ACL'li dosyada mask'ı daraltır.</p>
+<p><b>Mini örnek — mask kaydı nasıl ezer?</b> Mehmet önce <code>setfacl -m u:ayse:rw- rapor.pdf</code> ile Ayşe'ye okuma-yazma veriyor, sonra "gruba yazma kalmasın" diye <code>chmod g-w rapor.pdf</code> çalıştırıyor. ACL'li dosyada bu komut sahip grubu değil <b>mask</b>'ı <code>r--</code> yapar. Ayşe'nin kaydı hâlâ <code>rw-</code> görünür, ama etkin hakkı <code>rw- AND r-- = r--</code> olur. <code>getfacl</code> bunu açıkça gösterir:</p>
+<pre><code>user:ayse:rw-      #effective:r--
+mask::r--</code></pre>
+<div class="dikkat">⚠️ <b>Dikkat:</b> ACL'li dosyalarda <code>ls -l</code> çıktısına güvenerek denetim yapma; grup sütunu gerçek grup iznini değil mask'ı gösterir ve adlandırılmış kayıtlar hiç görünmez. Denetimde <code>getfacl -R</code> kullan ve <code>ls</code> çıktısındaki <code>+</code> işaretini "ayrıca incelenmeli" diye oku. Ayrıca her yedekleme aracı ACL'leri korumaz; <code>tar --acls</code> veya <code>rsync -A</code> gibi seçenekler gerekir.</div>
+
+<h3>🔐 LUKS — Tam Disk Şifreleme</h3>
+<p><b>dm-crypt</b>, Linux çekirdeğinde blok aygıtını şeffaf biçimde şifreleyen katmandır. <b>LUKS</b> (Linux Unified Key Setup) bunun üstüne standart bir başlık (header) formatı ekler: hangi algoritma, hangi anahtar türetme fonksiyonu kullanıldığı ve <b>anahtar yuvaları</b> burada durur.</p>
+<ul>
+<li><b>Ana anahtar (master/volume key)</b>: diski gerçekten şifreleyen rastgele anahtar. Parolan bu değildir.</li>
+<li><b>Keyslot</b>: ana anahtarın, senin parolandan türetilmiş bir anahtarla şifrelenmiş kopyası. LUKS2'de 32 yuva olabilir (parola, kurtarma anahtarı, TPM...). Parola değiştirmek diski yeniden şifrelemez, sadece yuvayı değiştirir.</li>
+<li><b>KDF (Key Derivation Function)</b>: paroladan anahtar türetir. LUKS2 varsayılanı <b>Argon2id</b> — bilerek yavaş ve bellek-yoğundur, kaba kuvvet tahminini pahalılaştırır.</li>
+<li><b>AES-XTS</b>: disk şifrelemeye özel bir kip. Her sektörün numarası "tweak" olarak kullanılır; böylece aynı içerik farklı sektörlerde farklı şifreli metin üretir. XTS iki anahtar kullanır: <code>--key-size 512</code> = 2 × AES-256.</li>
+</ul>
+<p><b>Neden parola doğrudan anahtar değil?</b> Bunu bir kasa gibi düşün: kasanın tek bir gerçek anahtarı (ana anahtar) var; bu anahtarın kopyaları, her biri farklı bir şifreyle kilitlenmiş zarflara (keyslot) konmuş. Ayşe kendi şifresiyle kendi zarfını açar, içinden gerçek anahtarı alır ve kasayı açar. Böylece üç önemli işlem ucuzlaşır: (1) parola değiştirmek yalnızca bir zarfı yenilemektir, terabaytlarca veri yeniden şifrelenmez; (2) birden çok kişi veya yöntem (parola, kurtarma anahtarı, TPM) aynı diski açabilir; (3) ayrılan bir çalışanın erişimini kaldırmak için onun yuvası silinir.</p>
+<div class="viz-card">
+  <div class="viz-title">🔐 LUKS2 Anahtar Yuvaları ve Ana Anahtar</div>
+  <svg class="viz-svg" viewBox="0 0 660 370" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="okLuks" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#311B92"/></marker></defs>
+    <rect x="20" y="15" width="190" height="50" rx="8" fill="#E3F2FD" stroke="#1565C0" stroke-width="2"/>
+    <text x="115" y="37" font-size="12" font-weight="700" fill="#0D47A1" text-anchor="middle">Parola</text>
+    <text x="115" y="54" font-size="11" fill="#0D47A1" text-anchor="middle">KDF: Argon2id</text>
+    <rect x="235" y="15" width="190" height="50" rx="8" fill="#E3F2FD" stroke="#1565C0" stroke-width="2"/>
+    <text x="330" y="37" font-size="12" font-weight="700" fill="#0D47A1" text-anchor="middle">Kurtarma anahtarı</text>
+    <text x="330" y="54" font-size="11" fill="#0D47A1" text-anchor="middle">KDF: Argon2id</text>
+    <rect x="450" y="15" width="190" height="50" rx="8" fill="#E3F2FD" stroke="#1565C0" stroke-width="2"/>
+    <text x="545" y="37" font-size="12" font-weight="700" fill="#0D47A1" text-anchor="middle">TPM</text>
+    <text x="545" y="54" font-size="11" fill="#0D47A1" text-anchor="middle">mühürlü sır</text>
+    <g stroke="#311B92" stroke-width="1.5" marker-end="url(#okLuks)">
+      <line x1="115" y1="65" x2="85" y2="103"/><line x1="330" y1="65" x2="200" y2="103"/><line x1="545" y1="65" x2="315" y2="103"/>
+    </g>
+    <rect x="20" y="95" width="620" height="50" rx="8" fill="#EDE7F6" stroke="#311B92" stroke-width="2"/>
+    <g font-size="11" font-weight="700" fill="#311B92" text-anchor="middle">
+      <rect x="35" y="105" width="100" height="30" rx="5" fill="#D1C4E9" stroke="#311B92"/><text x="85" y="124">Keyslot 0</text>
+      <rect x="150" y="105" width="100" height="30" rx="5" fill="#D1C4E9" stroke="#311B92"/><text x="200" y="124">Keyslot 1</text>
+      <rect x="265" y="105" width="100" height="30" rx="5" fill="#D1C4E9" stroke="#311B92"/><text x="315" y="124">Keyslot 2</text>
+      <text x="430" y="124">· · ·</text>
+      <rect x="495" y="105" width="100" height="30" rx="5" fill="#D1C4E9" stroke="#311B92"/><text x="545" y="124">Keyslot 31</text>
+    </g>
+    <text x="630" y="162" font-size="11" fill="#546E7A" text-anchor="end">LUKS2: en fazla 32 yuva</text>
+    <g stroke="#311B92" stroke-width="1.5" marker-end="url(#okLuks)">
+      <line x1="85" y1="145" x2="240" y2="195"/><line x1="200" y1="145" x2="295" y2="195"/><line x1="315" y1="145" x2="350" y2="195"/>
+    </g>
+    <text x="130" y="185" font-size="11" fill="#311B92">yuva açılınca ana anahtar çıkar</text>
+    <rect x="170" y="195" width="320" height="44" rx="8" fill="#311B92"/>
+    <text x="330" y="222" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">Ana anahtar (512 bit, AES-XTS)</text>
+    <line x1="330" y1="239" x2="330" y2="273" stroke="#311B92" stroke-width="1.5" marker-end="url(#okLuks)"/>
+    <text x="342" y="260" font-size="11" fill="#311B92">okur / yazar</text>
+    <rect x="170" y="275" width="320" height="40" rx="8" fill="#FFF3E0" stroke="#E65100" stroke-width="2"/>
+    <text x="330" y="300" font-size="12" font-weight="700" fill="#BF360C" text-anchor="middle">Şifreli bölüm</text>
+    <rect x="20" y="327" width="620" height="32" rx="8" fill="#E8F5E9" stroke="#2E7D32" stroke-width="2"/>
+    <text x="330" y="347" font-size="11" fill="#1B5E20" text-anchor="middle">Parola değişince yalnız ilgili keyslot değişir; ana anahtar ve şifreli bölüm aynı kalır.</text>
+  </svg>
+  <div class="viz-caption">Her yöntem kendi keyslot'unu açar; hepsi aynı ana anahtara çıkar. Bu yüzden yöntem eklemek veya kaldırmak diski yeniden şifrelemeyi gerektirmez.</div>
+</div>
+<p><b>Argon2id ne kazandırır?</b> Disk açılırken KDF bir kez çalışır ve yaklaşık 1–2 saniye sürecek biçimde ayarlanır. Meşru kullanıcı için bu kabul edilebilir bir bekleme; ama diski çalan saldırgan için her parola tahmini de aynı süreyi ve yüzlerce MB bellek ister. Bellek gereksinimi, saldırganın binlerce GPU çekirdeğinde paralel deneme yapmasını özellikle zorlaştırır.</p>
+<pre><code># DİKKAT: luksFormat diskteki veriyi siler — sadece boş/test diskinde
+sudo cryptsetup luksFormat --type luks2 --cipher aes-xts-plain64 \
+     --key-size 512 --pbkdf argon2id /dev/sdb1
+sudo cryptsetup open /dev/sdb1 guvenli        # → /dev/mapper/guvenli
+sudo mkfs.ext4 /dev/mapper/guvenli
+sudo cryptsetup luksDump /dev/sdb1             # başlık, keyslot, KDF bilgisi
+sudo cryptsetup luksAddKey /dev/sdb1           # kurtarma parolası ekle
+sudo cryptsetup luksHeaderBackup /dev/sdb1 --header-backup-file sdb1-header.img
+sudo cryptsetup close guvenli</code></pre>
+<p><b>Savunma denetimi:</b> <code>luksDump</code> çıktısında her yuvanın <code>PBKDF: argon2id</code> kullandığını ve kullanılmayan yuvaların boş olduğunu doğrula. Eski LUKS1 biçiminden dönüştürülmüş disklerde yuvalar hâlâ PBKDF2 kullanıyor olabilir; <code>cryptsetup luksConvertKey --pbkdf argon2id</code> ile güncellenir. Kişi ayrıldığında <code>cryptsetup luksKillSlot /dev/sdb1 &lt;yuva_no&gt;</code> ile ilgili yuva silinir.</p>
+<div class="antipattern"><b>❌ Anti-Pattern: Başlık yedeği almamak.</b> LUKS başlığı bozulursa (ilk birkaç MB), doğru parolayı bilsen bile veri kurtarılamaz. Başlık yedeğini al — ama onu şifreli diskin <i>dışında</i> ve güvenli bir yerde sakla; başlık yedeği eski parolalarla açılabilir.</div>
+<p><b>Sınırlar:</b> LUKS yalnız <i>kapalı</i> sistemi korur. Disk açıkken (mount edilmişken) çalışan bir saldırgan dosyaları düz metin görür. Ayrıca dm-crypt bütünlük sağlamaz: şifreli bloklar değiştirilirse bu tespit edilmez (LUKS2 + <code>--integrity</code> seçeneği bu açığı kapatmaya yöneliktir).</p>
+
+<p><b>Silmek gerçekten silmek mi?</b> <code>rm</code> yalnızca dosyanın dizin kaydını kaldırır ve bloklarını "boş" olarak işaretler; veri, üzerine yeni bir şey yazılana kadar diskte durur. HDD'lerde dosyanın üzerine rastgele veri yazan <code>shred</code> gibi araçlar işe yarardı. SSD'lerde ise denetleyici, yıpranmayı dengelemek (wear leveling) için yazmaları farklı fiziksel hücrelere yönlendirir. "Üzerine yazdığın" blok aslında başka bir yere yazılır ve eski kopya bir süre erişilemeyen bir hücrede kalabilir. Bu yüzden SSD'de güvenilir yöntem <b>kriptografik silme</b>dir (crypto-erase): disk baştan LUKS ile şifrelenmişse ana anahtarı yok etmek (ör. <code>cryptsetup luksErase</code> ile tüm anahtar yuvalarını silmek) verinin tamamını anında okunamaz hâle getirir. Bir diski elden çıkarmadan önce şifreli olması bu yüzden büyük kolaylıktır.</p>
+
+<h3>📁 fscrypt ve GPG</h3>
+<table>
+  <tr><th></th><th>LUKS</th><th>fscrypt</th><th>GPG</th></tr>
+  <tr><td>Kapsam</td><td>Bütün bölüm</td><td>Seçili dizin</td><td>Tek dosya</td></tr>
+  <tr><td>Anahtar</td><td>Bölüm başına</td><td>Dizin/kullanıcı başına (oturum açınca)</td><td>Alıcının açık anahtarı</td></tr>
+  <tr><td>Dosya adları</td><td>Şifreli</td><td>Şifreli (meta veri boyutu açık)</td><td>Dosya adı açık</td></tr>
+  <tr><td>Taşınabilir mi?</td><td>Hayır (disk dışına çıkınca düz)</td><td>Hayır</td><td>Evet — e-posta, yedek</td></tr>
+  <tr><td>Kullanım</td><td>Dizüstü, sunucu diski</td><td>Çok kullanıcılı sistem, Android</td><td>Yedek, dosya paylaşımı, imza</td></tr>
+</table>
+<pre><code># GPG: açık anahtarla şifrele + kendi anahtarınla imzala
+gpg --encrypt --sign -r yedek@ornek.org yedek.tar.gz    # → yedek.tar.gz.gpg
+gpg --decrypt yedek.tar.gz.gpg > yedek.tar.gz           # imza da doğrulanır
+gpg --detach-sign --armor paket.tar.gz                  # ayrı imza: paket.tar.gz.asc
+gpg --verify paket.tar.gz.asc paket.tar.gz</code></pre>
+<div class="ornek"><div class="ornek-baslik">Örnek — fscrypt ile tek kullanıcının dizinini korumak</div>
+<p><b>Durum:</b> Ali'nin, aynı makinedeki diğer kullanıcılardan gizlemek istediği bir <code>/mnt/veri/ali</code> dizini var. Dosya sistemi ext4 ve bağlı (mount) durumda.</p>
+<pre><code>sudo fscrypt setup /mnt/veri                 # dosya sistemi için fscrypt meta verisini hazırlar (root gerekir)
+sudo fscrypt encrypt /mnt/veri/ali --source=pam_passphrase --user=ali
+fscrypt status /mnt/veri                     # korumalı dizinleri ve kilit durumunu listeler</code></pre>
+<div class="sonuc"><b>Sonuç:</b> Dizin, Ali'nin giriş parolasından türetilen bir anahtarla şifrelenir. Ali oturumu kapatınca anahtar bellekten çıkar ve dizin içeriği okunamaz hâle gelir; diğer kullanıcılar da bu dizini açamaz.</div>
+<div class="ipucu"><b>Sık hata:</b> Dizinde dosya varken şifreleme başlatmak. fscrypt boş bir dizin ister; mevcut veriyi geçici bir yere alıp şifreli dizine sonra geri taşımak gerekir.</div></div>
+<div class="ornek"><div class="ornek-baslik">Örnek — İndirilen paketin imzasını doğrulamak (kargo mührü benzetmesi)</div>
+<p><b>Durum:</b> Bir yazılım paketi (<code>paket.tar.gz</code>) ve yanında yayıncının imza dosyası (<code>paket.tar.gz.asc</code>) indirdin. İmza, kargo kutusundaki mühür gibidir: mühür sağlamsa kutu göndericiden geldi ve yolda açılmadı.</p>
+<pre><code>gpg --import yayinci-anahtari.asc            # yayıncının açık anahtarını içe aktar
+gpg --verify paket.tar.gz.asc paket.tar.gz</code></pre>
+<div class="sonuc"><b>Sonuç:</b> Beklenen çıktıda <code>Good signature from</code> satırı görülür. Bu tek başına yeterli değildir: anahtarın gerçekten yayıncıya ait olduğunu parmak izinden ayrıca doğrulamalısın; GPG "bu anahtar güvenilir olarak işaretlenmemiş" uyarısı verebilir. Paketin tek bir baytı değişse imza geçersiz olur.</div></div>
+
+<h3>🌳 dm-verity — Merkle Ağacıyla Salt-Okunur Bütünlük</h3>
+<p><b>Merkle ağacı</b>: verinin her bloğunun hash'i alınır, bu hash'ler gruplanıp tekrar hash'lenir, en sonunda tek bir <b>kök hash (root hash)</b> kalır. Tek bir bitin değişmesi kök hash'i değiştirir. dm-verity bu ağacı blok aygıtı düzeyinde kullanır: her blok <i>okunduğunda</i> yolu boyunca hash'ler kontrol edilir; uyuşmazsa okuma hata verir. Kök hash imzalı (ör. Secure Boot zincirinin parçası) ise sistem bölümü değiştirilemez. Android, ChromeOS ve immutable Linux dağıtımları bunu kullanır.</p>
+<div class="viz-card">
+  <div class="viz-title">🌳 Merkle Ağacı (basitleştirilmiş, dal sayısı 2)</div>
+  <svg class="viz-svg" viewBox="0 0 640 220" xmlns="http://www.w3.org/2000/svg">
+    <rect x="260" y="15" width="120" height="34" rx="6" fill="#311B92"/><text x="320" y="37" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">Kök hash (imzalı)</text>
+    <rect x="130" y="80" width="120" height="30" rx="6" fill="#D1C4E9" stroke="#311B92"/><text x="190" y="100" font-size="11" fill="#311B92" text-anchor="middle">H(h1‖h2)</text>
+    <rect x="390" y="80" width="120" height="30" rx="6" fill="#D1C4E9" stroke="#311B92"/><text x="450" y="100" font-size="11" fill="#311B92" text-anchor="middle">H(h3‖h4)</text>
+    <g font-size="11" fill="#1B5E20" text-anchor="middle">
+    <rect x="60" y="135" width="90" height="28" rx="6" fill="#C8E6C9" stroke="#2E7D32"/><text x="105" y="154">h1=H(B1)</text>
+    <rect x="200" y="135" width="90" height="28" rx="6" fill="#C8E6C9" stroke="#2E7D32"/><text x="245" y="154">h2=H(B2)</text>
+    <rect x="350" y="135" width="90" height="28" rx="6" fill="#C8E6C9" stroke="#2E7D32"/><text x="395" y="154">h3=H(B3)</text>
+    <rect x="490" y="135" width="90" height="28" rx="6" fill="#C8E6C9" stroke="#2E7D32"/><text x="535" y="154">h4=H(B4)</text></g>
+    <g font-size="11" fill="#BF360C" text-anchor="middle">
+    <rect x="70" y="182" width="70" height="26" fill="#FFE0B2"/><text x="105" y="200">B1</text>
+    <rect x="210" y="182" width="70" height="26" fill="#FFE0B2"/><text x="245" y="200">B2</text>
+    <rect x="360" y="182" width="70" height="26" fill="#FFE0B2"/><text x="395" y="200">B3</text>
+    <rect x="500" y="182" width="70" height="26" fill="#FFE0B2"/><text x="535" y="200">B4</text></g>
+    <g stroke="#311B92" stroke-width="1.5"><line x1="320" y1="49" x2="190" y2="80"/><line x1="320" y1="49" x2="450" y2="80"/>
+    <line x1="190" y1="110" x2="105" y2="135"/><line x1="190" y1="110" x2="245" y2="135"/><line x1="450" y1="110" x2="395" y2="135"/><line x1="450" y1="110" x2="535" y2="135"/></g>
+  </svg>
+  <div class="viz-caption">B3 değişirse h3, onun üstündeki düğüm ve kök hash değişir. Gerçek dm-verity'de bir 4 KiB hash bloğu 128 adet SHA-256 hash taşır (dal sayısı 128).</div>
+</div>
+<p><b>Neden ağaç, düz bir hash listesi değil?</b> Tüm diskin tek bir hash'ini almak, her okumada bütün diski okumayı gerektirirdi. Ağaç yapısında ise bir bloğu doğrulamak için yalnızca o bloğun kökten aşağı inen yolundaki hash'ler gerekir. Mini hesap: 1 GiB'lık bölüm 4 KiB'lık bloklara bölünürse 2<sup>30</sup> / 2<sup>12</sup> = 262.144 blok olur. Dal sayısı 128 ise bu hash'ler 2.048 hash bloğuna, onlar 16 bloğa, onlar da tek bir bloğa sığar: yani herhangi bir veri bloğunu doğrulamak için yalnızca <b>3 hash bloğu</b> okunur (bunlar da önbellekte tutulur). Yaprak düzeyindeki hash'ler 262.144 × 32 bayt = 8 MiB yer kaplar — verinin yaklaşık %0,8'i.</p>
+<div class="dikkat">⚠️ <b>Dikkat:</b> dm-verity'nin bütün güvenliği kök hash'in güvenilir olmasına dayanır. Kök hash, doğrulanan bölümle aynı yerde ve imzasız duruyorsa saldırgan veriyi değiştirip yeni bir ağaç ve yeni bir kök hash üretebilir. Bu yüzden kök hash imzalı çekirdek komut satırında veya imzalı bir önyükleme bileşeninde saklanır.</div>
+<pre><code>sudo veritysetup format /dev/sdc1 /dev/sdc2      # sdc1=veri, sdc2=hash ağacı → Root hash yazdırır
+sudo veritysetup open /dev/sdc1 sistem /dev/sdc2 &lt;root_hash&gt;
+sudo veritysetup status sistem</code></pre>
+
+<h3>📏 IMA — Çalıştırılan Dosyaları Ölçmek</h3>
+<p><b>IMA</b> (Integrity Measurement Architecture), çekirdeğin bir dosyayı çalıştırmadan veya açmadan önce hash'ini alıp bir ölçüm listesine yazmasıdır. Bu ölçümler TPM'e (Ders 8) kaydedilebilir; böylece uzaktaki bir doğrulayıcı makinede hangi dosyaların çalıştığını kanıtlı biçimde görebilir. <b>IMA-appraisal</b> bir adım öteye gider: dosyanın <code>security.ima</code> genişletilmiş özniteliğindeki (xattr) imza/hash doğru değilse erişimi reddeder. <b>EVM</b> ise bu öznitelikleri (sahip, izin, SELinux etiketi) değişikliğe karşı korur.</p>
+<p><b>Ölçüm (measurement) ile değerlendirme (appraisal) farkı</b> bir güvenlik kamerası ile kapı görevlisi farkı gibidir. Ölçüm yalnızca kaydeder: değiştirilmiş bir <code>/usr/bin/sshd</code> çalışır, ama hash'i listeye düşer ve uzaktan doğrulama (remote attestation) sırasında ortaya çıkar — <i>tespit</i> sağlar. Değerlendirme ise kapıda durdurur: hash uyuşmazsa dosya hiç çalıştırılmaz — <i>önleme</i> sağlar. Pratikte önce ölçüm kipiyle başlanır, beklenen hash listesi oluşturulur, yanlış alarmlar ayıklandıktan sonra appraisal'a geçilir; aksi halde tek bir eksik imza sistemi açılmaz hâle getirebilir.</p>
+<div class="viz-card">
+  <div class="viz-title">📏 IMA Akışı: Ölçüm (Tespit) ve Appraisal (Önleme)</div>
+  <svg class="viz-svg" viewBox="0 0 700 320" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="okIma" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#311B92"/></marker></defs>
+    <rect x="10" y="105" width="110" height="64" rx="8" fill="#ECEFF1" stroke="#546E7A" stroke-width="2"/>
+    <text x="65" y="141" font-size="12" font-weight="700" fill="#37474F" text-anchor="middle">execve() / open()</text>
+    <rect x="150" y="105" width="150" height="64" rx="8" fill="#D1C4E9" stroke="#311B92" stroke-width="2"/>
+    <text x="225" y="128" font-size="12" font-weight="700" fill="#311B92" text-anchor="middle">IMA ölçümü</text>
+    <text x="225" y="146" font-size="11" fill="#311B92" text-anchor="middle">dosya SHA-256 hash'i</text>
+    <text x="225" y="161" font-size="11" fill="#311B92" text-anchor="middle">ölçüm listesine kayıt</text>
+    <rect x="345" y="20" width="345" height="50" rx="8" fill="#E3F2FD" stroke="#1565C0" stroke-width="2"/>
+    <text x="517" y="42" font-size="12" font-weight="700" fill="#0D47A1" text-anchor="middle">Ölçüm kipi: kaydet ve çalıştır</text>
+    <text x="517" y="59" font-size="11" fill="#0D47A1" text-anchor="middle">tespit sağlar; çalışmayı engellemez</text>
+    <rect x="345" y="105" width="170" height="64" rx="8" fill="#FFF3E0" stroke="#E65100" stroke-width="2"/>
+    <text x="430" y="125" font-size="12" font-weight="700" fill="#BF360C" text-anchor="middle">Appraisal kipi</text>
+    <text x="430" y="142" font-size="11" fill="#BF360C" text-anchor="middle">security.ima xattr değeri</text>
+    <text x="430" y="157" font-size="11" fill="#BF360C" text-anchor="middle">ile karşılaştır (önleme)</text>
+    <rect x="560" y="95" width="130" height="44" rx="8" fill="#C8E6C9" stroke="#2E7D32" stroke-width="2"/>
+    <text x="625" y="114" font-size="12" font-weight="700" fill="#1B5E20" text-anchor="middle">Eşleşirse</text>
+    <text x="625" y="130" font-size="11" fill="#1B5E20" text-anchor="middle">çalıştır</text>
+    <rect x="560" y="150" width="130" height="50" rx="8" fill="#FFCDD2" stroke="#C62828" stroke-width="2"/>
+    <text x="625" y="171" font-size="12" font-weight="700" fill="#B71C1C" text-anchor="middle">Eşleşmezse: reddet</text>
+    <text x="625" y="188" font-size="11" fill="#B71C1C" text-anchor="middle">(Permission denied)</text>
+    <g stroke="#311B92" stroke-width="1.5" marker-end="url(#okIma)">
+      <line x1="120" y1="137" x2="148" y2="137"/>
+      <line x1="300" y1="118" x2="343" y2="52"/>
+      <line x1="300" y1="145" x2="343" y2="145"/>
+      <line x1="515" y1="125" x2="558" y2="118"/>
+      <line x1="515" y1="150" x2="558" y2="172"/>
+    </g>
+    <line x1="430" y1="169" x2="430" y2="238" stroke="#2E7D32" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#okIma)"/>
+    <rect x="150" y="240" width="540" height="50" rx="8" fill="#E8F5E9" stroke="#2E7D32" stroke-width="2"/>
+    <text x="420" y="262" font-size="12" font-weight="700" fill="#1B5E20" text-anchor="middle">EVM</text>
+    <text x="420" y="279" font-size="11" fill="#1B5E20" text-anchor="middle">sahip, izin ve SELinux etiketini değişikliğe karşı korur</text>
+  </svg>
+  <div class="viz-caption">Ölçüm yalnızca kaydeder ve uzaktan doğrulamada ortaya çıkar; appraisal ise uyuşmayan dosyayı hiç çalıştırmaz. EVM, appraisal'ın dayandığı öznitelikleri korur.</div>
+</div>
+<pre><code># Çekirdek parametresi örneği:  ima_policy=tcb ima_hash=sha256
+sudo head -5 /sys/kernel/security/ima/ascii_runtime_measurements
+# 10 &lt;template-hash&gt; ima-ng sha256:&lt;dosya-hash&gt; /usr/bin/bash
+getfattr -m security.ima -d /usr/bin/bash   # appraisal için saklanan değer</code></pre>
+<div class="ornek"><div class="ornek-baslik">Örnek — Ölçüm listesinde bir sistem ikilisini aramak</div>
+<p><b>Durum:</b> Bir sunucuda <code>sshd</code> ikilisinin beklenmedik biçimde değişip değişmediğini kontrol etmek istiyorsun. Önce ölçüm listesinde o dosyanın kayıtlarını bulursun:</p>
+<pre><code>sudo grep '/usr/sbin/sshd' /sys/kernel/security/ima/ascii_runtime_measurements
+# 10 template-hash ima-ng sha256:HASH /usr/sbin/sshd</code></pre>
+<p>Aynı yol için birden çok satır görürsen, bunlar farklı zamanlarda ölçülmüş farklı sürümleri gösterebilir; güncelleme sonrası bu normaldir. Hash'i güvenilir bir referansla (kurulum anındaki kayıt ya da imzalı paket bilgisi) karşılaştırırsın.</p>
+<div class="sonuc"><b>Sonuç:</b> Hash referansla eşleşirse kayıt beklenen sürümdedir. Eşleşmeyen bir hash, dosyanın değiştiği ya da güncellendiği anlamına gelir ve incelenmelidir. Bu kontrol yalnızca tespit eder; çalıştırmayı engellemez.</div>
+<div class="ipucu"><b>Sık hata:</b> Ölçüm listesinin her açılışta sıfırlandığını unutup geçmiş kayıtları aramak. Liste açılışta yeniden oluşur; geçmiş için listeyi merkezi bir yerde saklamak gerekir.</div></div>
+
+<div class="uh-box">
+  <div class="uh-title">🎓 Altında Ne Var? — Gizlilik ≠ Bütünlük</div>
+  <p>Şifreleme veriyi <i>okunamaz</i> kılar, ama <i>değiştirilemez</i> kılmaz. XTS kipinde bir saldırgan şifreli bir sektörü bozarsa çözülen düz metin rastgele çöpe dönüşür, fakat sistem bunu "hata" olarak algılamaz. Bütünlük için hash/MAC/imza gerekir: dm-verity (salt-okunur bölüm), dm-integrity (yazılabilir bölüm), IMA/EVM (dosya), GPG imzası (taşınan dosya). İyi bir tasarım ikisini birlikte kullanır.</p>
+</div>
+
+<h3>🧷 Bağlama (Mount) Seçenekleri ve Dosya Öznitelikleri</h3>
+<p>ACL ve şifrelemenin yanında, dosya sistemi düzeyinde çok ucuz ama etkili iki kontrol daha vardır. <b>Bağlama seçenekleri</b>, bir bölümün tamamı için geçerli kurallar koyar: <code>nosuid</code> o bölümdeki SUID/SGID bitlerini yok sayar, <code>nodev</code> aygıt dosyalarının yorumlanmasını engeller, <code>noexec</code> doğrudan program çalıştırmayı engeller. Herkesin yazabildiği <code>/tmp</code> ve <code>/dev/shm</code> gibi dizinleri bu seçeneklerle bağlamak, saldırganın oraya bıraktığı bir SUID ikili dosyasını ya da sahte aygıt dosyasını işe yaramaz kılar.</p>
+<pre><code># /etc/fstab satırı örneği
+tmpfs  /tmp  tmpfs  defaults,nosuid,nodev,noexec,size=1G  0 0
+findmnt -no OPTIONS /tmp        # etkin seçenekleri doğrula</code></pre>
+<p><b>Dosya öznitelikleri</b> (ext4 ve benzerlerinde) izin bitlerinden bağımsızdır: <code>chattr +i dosya</code> dosyayı <b>değiştirilemez</b> (immutable) yapar; root bile özniteliği kaldırmadan yazamaz, silemez, yeniden adlandıramaz. <code>chattr +a</code> ise yalnızca <b>sona ekleme</b>ye (append-only) izin verir, bu da log dosyaları için uygundur. <code>lsattr</code> ile görüntülenir. Bunlar saldırganı tamamen durdurmaz, çünkü root özniteliği kaldırabilir. Ama sıradan bir betiğin ya da dikkatsiz bir komutun kritik dosyayı bozmasını engeller ve öznitelik değişikliği auditd ile izlenebilen ayrı bir olaydır.</p>
+<div class="ornek"><div class="ornek-baslik">Örnek — Log dosyasını yalnızca eklemeye açık tutmak</div>
+<p><b>Durum:</b> <code>/var/log/uygulama.log</code> dosyasına uygulama yalnızca yeni satır eklesin; mevcut kayıtlar silinmesin ya da değiştirilmesin.</p>
+<pre><code>sudo chattr +a /var/log/uygulama.log
+echo "yeni kayit" | sudo tee -a /var/log/uygulama.log   # ekleme çalışır
+echo "bozuk" | sudo tee /var/log/uygulama.log           # üzerine yazma reddedilir
+lsattr /var/log/uygulama.log                             # çıktıda "a" bayrağı görünür</code></pre>
+<div class="sonuc"><b>Sonuç:</b> Ekleme başarılı olur; üzerine yazma "Operation not permitted" hatasıyla reddedilir. Root yine <code>chattr -a</code> ile özniteliği kaldırabilir; bu yüzden değişikliğin auditd ile izlenmesi önemlidir.</div></div>
+<div class="ornek"><div class="ornek-baslik">Örnek — noexec bağlamında /tmp üzerinden betik çalıştırmak</div>
+<p><b>Durum:</b> Saldırganın <code>/tmp</code>'e bıraktığı varsayılan bir betiği, <code>noexec</code> seçeneğiyle bağlanmış <code>/tmp</code> üzerinde çalıştırmayı deniyorsun.</p>
+<pre><code>chmod +x /tmp/betik.sh && /tmp/betik.sh     # bash: /tmp/betik.sh: Permission denied
+sh /tmp/betik.sh                            # yorumlayıcı üzerinden okunur ve çalışır</code></pre>
+<div class="sonuc"><b>Sonuç:</b> Doğrudan çalıştırma engellenir, ama <code>sh</code> ile çalıştırma engellenmez. Bu yüzden <code>noexec</code> tek başına yeterli değildir; dosya çalıştırma izni, AppArmor/SELinux kuralları ve izleme ile birlikte düşünülmelidir.</div></div>
+
+<h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
+<ul>
+  <li><b>"Disk şifreli, sunucu güvende":</b> LUKS yalnızca kapalı sistemi ve çalınan diski korur; çalışan sistemdeki bir saldırgan dosyaları düz metin olarak görür.</li>
+  <li><b><code>chmod</code> ile ACL'nin silindiğini sanmak:</b> ACL'li bir dosyada <code>chmod g-w</code> grup bitini değil <i>mask</i>'ı değiştirir; adlandırılmış kayıtlar yerinde kalır. Tamamen kaldırmak için <code>setfacl -b</code> gerekir.</li>
+  <li><b>"Şifreleme bütünlüğü de sağlar":</b> Şifreleme gizlilik sağlar; değişikliği fark etmek için MAC/imza, dm-verity ya da IMA appraisal gerekir.</li>
+  <li><b><code>noexec</code>'i mutlak engel sanmak:</b> <code>noexec</code> doğrudan çalıştırmayı engeller, ama bir betik yorumlayıcıyla çalıştırılabilir (ör. <code>sh /tmp/betik.sh</code>). Tek başına değil, diğer katmanlarla birlikte anlamlıdır.</li>
+  <li><b>Kurtarma yolunu unutmak:</b> Başlık yedeği ve kurtarma parolası olmadan şifreli disk, donanım arızasında sahibine de kapanır; erişilebilirlik (CIA'nın A'sı) da bir güvenlik hedefidir.</li>
+</ul>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 1 (Kolay) — ACL mask ile etkin hak</div>
+<p><b>Soru:</b> <code>getfacl</code> çıktısında <code>user:ayse:rwx</code>, <code>group::r-x</code>, <code>mask::r--</code> var. Ayşe ve dosyanın sahip grubu fiilen hangi haklara sahiptir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Etkin hak = kayıt AND mask.</li>
+<li>Ayşe: <code>rwx</code> AND <code>r--</code> = <code>r--</code>. (<code>getfacl</code> bunu <code>#effective:r--</code> diye gösterir.)</li>
+<li>Sahip grup: <code>r-x</code> AND <code>r--</code> = <code>r--</code>.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> İkisi de yalnız okuyabilir. Ayşe'ye yazma vermek için mask'ı da genişletmek gerekir: <code>setfacl -m m::rwx dosya</code>.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> ACL kaydı ekleyip "neden yazamıyor?" diye şaşırmak. Önce <code>getfacl</code>'daki <code>#effective</code> notlarına bak. Mask, dosyanın sahibini (<code>user::</code>) ve <code>other::</code>'ı etkilemez.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 2 (Orta) — Ekip dizinine kalıcı paylaşım</div>
+<p><b>Soru:</b> <code>/srv/rapor</code> dizininde <code>denetci</code> kullanıcısının, ileride oluşturulacak dosyalar dahil her şeyi <i>okuyabilmesi</i> ama hiçbir şeyi değiştirememesi isteniyor.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Mevcut içerik için (özyinelemeli): <code>setfacl -R -m u:denetci:rX /srv/rapor</code>. Büyük <code>X</code>: sadece dizinlere ve zaten çalıştırılabilir dosyalara x ver — dizine girmek için x gerekir.</li>
+<li>Gelecekteki dosyalar için varsayılan ACL: <code>setfacl -R -d -m u:denetci:rX /srv/rapor</code>.</li>
+<li>Kontrol: yeni bir dosya oluştur, <code>getfacl yeni.txt</code> → <code>user:denetci:r--</code> görünmeli.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> İki komut: biri mevcut (<code>-m</code>), biri varsayılan (<code>-d -m</code>) ACL. Denetçi okur, yazamaz.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Sadece varsayılan ACL koymak — bu var olan dosyalara uygulanmaz. Ya da küçük <code>x</code> kullanıp tüm dosyaları çalıştırılabilir yapmak.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 3 (Orta) — LUKS parolasının gücü</div>
+<p><b>Soru:</b> LUKS parolası 7776 kelimelik Diceware listesinden rastgele seçilmiş 6 kelime. Argon2id ayarları nedeniyle saldırganın toplam (tüm donanımıyla) saniyede 10 000 deneme yapabildiğini varsayalım. Parolanın entropisi ve ortalama kırılma süresi nedir? Ana anahtara (AES-XTS 512 bit) doğrudan saldırmak daha mı kolay?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Olası parola sayısı: 7776<sup>6</sup> ≈ 2,21 × 10<sup>23</sup>. Entropi: log<sub>2</sub>(7776<sup>6</sup>) = 6 × 12,925 ≈ <b>77,5 bit</b>.</li>
+<li>Ortalama deneme = uzayın yarısı ≈ 1,1 × 10<sup>23</sup>.</li>
+<li>Süre: 1,1×10<sup>23</sup> / 10<sup>4</sup> = 1,1×10<sup>19</sup> s ≈ 1,1×10<sup>19</sup> / 3,15×10<sup>7</sup> ≈ <b>3,5 × 10<sup>11</sup> yıl</b>.</li>
+<li>Ana anahtar: XTS'te 512 bit = 2 adet 256 bit anahtar; güvenlik ≈ 256 bit (veri anahtarı). 2<sup>255</sup> deneme, saniyede 10<sup>12</sup> ile bile ≈ 1,8×10<sup>57</sup> yıl.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> ≈77,5 bit; ~350 milyar yıl. Zayıf halka her zaman paroladır, ana anahtar değil — bu yüzden KDF (Argon2id) ve uzun parola önemlidir.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> "512 bit anahtar = 512 bit güvenlik" sanmak. XTS anahtarın yarısını tweak için kullanır. Ayrıca insanın "uydurduğu" parolalar rastgele seçilmediği için hesaplanan entropiden çok daha zayıftır.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 4 (Zor) — dm-verity hash ağacının boyutu</div>
+<p><b>Soru:</b> 1 GiB'lık salt-okunur bir sistem bölümü dm-verity ile korunacak. Blok boyutu 4 KiB, hash SHA-256 (32 bayt). Ağaç kaç seviyedir ve hash aygıtı yaklaşık ne kadar yer kaplar?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Veri blok sayısı: 2<sup>30</sup> / 2<sup>12</sup> = 2<sup>18</sup> = 262 144.</li>
+<li>Bir hash bloğuna sığan hash: 4096 / 32 = 128.</li>
+<li>Seviye 0: ⌈262 144 / 128⌉ = 2048 hash bloğu.</li>
+<li>Seviye 1: ⌈2048 / 128⌉ = 16 blok. Seviye 2: ⌈16 / 128⌉ = 1 blok → bunun hash'i kök hash'tir.</li>
+<li>Toplam: 2048 + 16 + 1 = 2065 blok × 4 KiB = 8260 KiB ≈ <b>8,07 MiB</b> (veri boyutunun ~%0,8'i; superblock hariç).</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> 3 seviye, ≈8 MiB hash. Her blok okumasında en fazla 3 hash bloğu kontrol edilir (önbellekte olanlar tekrar doğrulanmaz). Python ile doğrulandı.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Ağaç boyutunu ikili (dal sayısı 2) ağaç gibi hesaplayıp log<sub>2</sub>(262 144)=18 seviye bulmak. dm-verity'de dal sayısı 128'dir: log<sub>128</sub>(262 144) ≈ 2,57 → 3 seviye.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 5 (Zor) — Basit dosya bütünlüğü izleyicisi (FIM)</div>
+<p><b>Soru:</b> IMA/AIDE'nin temel fikrini (referans hash + karşılaştırma) kavramak için <code>/etc</code> benzeri bir dizinin SHA-256 referansını alıp sonradan değişen, eklenen ve silinen dosyaları raporlayan küçük bir Python betiği yaz.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Dizini dolaş, her dosyanın SHA-256 değerini sözlüğe koy, JSON olarak kaydet (referans/baseline).</li>
+<li>Kontrolde tekrar tara; iki sözlüğün anahtar birleşimi üzerinde karşılaştır.</li>
+</ol>
+<pre><code>import hashlib, json, os, sys
+def tara(kok):
+    sonuc = {}
+    for d, _, dosyalar in os.walk(kok):
+        for ad in sorted(dosyalar):
+            yol = os.path.join(d, ad)
+            with open(yol, 'rb') as f:
+                sonuc[yol] = hashlib.sha256(f.read()).hexdigest()
+    return sonuc
+if sys.argv[1] == 'baz':
+    json.dump(tara(sys.argv[2]), open('baz.json', 'w'), indent=1)
+    print('referans kaydedildi')
+else:
+    eski, yeni = json.load(open('baz.json')), tara(sys.argv[2])
+    for y in sorted(set(eski) | set(yeni)):
+        if y not in yeni: print('SILINDI  ', y)
+        elif y not in eski: print('YENI     ', y)
+        elif eski[y] != yeni[y]: print('DEGISTI  ', y)</code></pre>
+<p>Deneme: <code>python3 fim.py baz etc</code> → sshd_config içinde <code>PermitRootLogin no</code> satırını <code>yes</code> yap, <code>yeni.conf</code> ekle → <code>python3 fim.py kontrol etc</code>:</p>
+<pre><code>DEGISTI   etc/sshd_config
+YENI      etc/yeni.conf</code></pre>
+<div class="sonuc"><b>Sonuç:</b> Tek karakterlik değişiklik bile hash'i tamamen değiştirdiği için yakalanır (çıktı gerçekten çalıştırılarak alındı).</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Referans dosyasını (<code>baz.json</code>) aynı makinede, yazılabilir halde bırakmak — saldırgan dosyayı değiştirip referansı da günceller. Referansı salt-okunur ortamda veya imzalı (GPG) tut. Gerçek sistemlerde AIDE, Tripwire veya IMA kullan.</div></div>
+<script type="application/json" class="quiz-data">{"title":"Kendini Sına: Dosya Sistemi Güvenliği","intro":"ACL, LUKS, dm-verity ve IMA üzerine kısa sorular. Bir şık seçtiğinde doğru cevap ve açıklama hemen görünür.","questions":[{"q":"ACL'li bir dosyada chmod g-w komutu neyi değiştirir?","opts":["Sahip grubun grup bitini ve tüm ACL kayıtlarını siler","Mask kaydını daraltır; adlandırılmış kayıtlar yerinde kalır","Adlandırılmış kullanıcıların kaydını tamamen kaldırır","Dosyanın sahibini değiştirir"],"a":1,"explain":"ACL'li dosyada ls -l grup sütunu mask'ı gösterir; chmod g-w mask'ı değiştirir, kayıtlar yerinde kalır. Tamamen kaldırmak için setfacl -b gerekir."},{"q":"Bir adlandırılmış kullanıcının etkin hakkı nasıl hesaplanır?","opts":["Kayıt OR mask","Sahip izni ile other izninin toplamı","Yalnızca kullanıcı kaydı okunarak","Kayıt AND mask"],"a":3,"explain":"Etkin hak, ACL kaydı ile mask'ın AND işlemiyle bulunur. Mask, izin verilebilecek en fazla hakkı belirleyen üst sınırdır."},{"q":"LUKS parolası değiştirildiğinde neler yenilenir?","opts":["Yalnızca ilgili keyslot yenilenir, veri aynı kalır","Bütün disk yeniden şifrelenir","Ana anahtar yeni parolaya göre değişir","Dosya sistemi yeniden biçimlendirilir"],"a":0,"explain":"Parola ana anahtarın bir keyslot kopyasını açar. Parola değişince yalnızca o keyslot güncellenir; terabaytlarca veri yeniden şifrelenmez."},{"q":"LUKS2 için varsayılan parola türetme fonksiyonu (KDF) hangisidir?","opts":["MD5","SHA-1","Argon2id","CRC32"],"a":2,"explain":"LUKS2 varsayılanı Argon2id'dir. Bilerek yavaş ve bellek yoğun olduğu için parola tahminini pahalılaştırır."},{"q":"dm-verity neyi korur?","opts":["Dosyaların gizliliğini","Salt-okunur bölümün bütünlüğünü, Merkle ağacı ile","Ağ trafiğini","Kullanıcı parolalarını"],"a":1,"explain":"dm-verity okunan her bloğun hash yolunu doğrular ve kök hash imzalıysa bölüm değiştirilemez. Bu bir bütünlük korumasıdır, gizlilik değildir."}]}</script>
+
+<div class="exercise-box"><h3 class="ex-title">📝 Ders Sonu Alıştırmaları</h3><ol>
+<li><code>ls -l</code> çıktısında izinlerin sonundaki <code>+</code> ne anlama gelir?<details><summary>Cevabı göster</summary>Dosyada genişletilmiş POSIX ACL kayıtları vardır; ayrıntı için <code>getfacl</code>.</details></li>
+<li><code>user:ali:rw-</code> ve <code>mask::r-x</code> ise Ali'nin etkin hakkı nedir?<details><summary>Cevabı göster</summary><code>rw-</code> AND <code>r-x</code> = <code>r--</code>.</details></li>
+<li>LUKS parolasını değiştirmek neden diski yeniden şifrelemez?<details><summary>Cevabı göster</summary>Diski ana anahtar şifreler; parola sadece bir keyslot'taki ana anahtar kopyasını açar. Değişen yalnız keyslot'tur.</details></li>
+<li>Açık (mount edilmiş) LUKS diskini, sistemde root yetkisi kazanmış bir saldırgana karşı korur mu?<details><summary>Cevabı göster</summary>Hayır. Açık durumda çekirdek veriyi şeffaf biçimde çözer; LUKS yalnız kapalı/çalınmış diske karşı korur.</details></li>
+<li>fscrypt'in LUKS'a göre avantajı ne olabilir?<details><summary>Cevabı göster</summary>Kullanıcı başına ayrı anahtar: bir kullanıcının dizini o oturum açmadıkça kilitli kalır; sistemin geri kalanı açılabilir.</details></li>
+<li>2 GiB bölüm, 4 KiB blok, SHA-256 için dm-verity seviye-0 hash blok sayısını hesapla.<details><summary>Cevabı göster</summary>2<sup>31</sup>/2<sup>12</sup> = 524 288 blok; /128 = 4096 hash bloğu (sonra 32, sonra 1 → 3 seviye).</details></li>
+<li>dm-crypt ile dm-verity arasındaki farkı CIA terimleriyle açıkla.<details><summary>Cevabı göster</summary>dm-crypt gizlilik (C) sağlar; dm-verity bütünlük (I) sağlar ve salt-okunurdur.</details></li>
+<li>GPG ile bir yedeği hem şifreleyip hem imzalamanın faydası nedir?<details><summary>Cevabı göster</summary>Şifreleme yalnız alıcının okumasını, imza ise yedeğin senden geldiğini ve değiştirilmediğini garanti eder.</details></li>
+</ol></div>
+
+<div class="ozet-kutu"><b>📌 Özet:</b> POSIX ACL kullanıcı/grup bazında ek izin verir; etkin hak = kayıt AND mask, varsayılan ACL (<code>-d</code>) yeni dosyalara miras kalır. LUKS2 blok aygıtını AES-XTS ile şifreler; parola Argon2id ile keyslot'u açar, ana anahtarı değil — başlığı yedekle. fscrypt dizin, GPG dosya düzeyinde şifreler; GPG ayrıca imzalar. Şifreleme bütünlük sağlamaz: dm-verity (Merkle ağacı, imzalı kök hash) salt-okunur bölümleri, IMA/EVM dosyaları ölçer ve doğrular.</div>
+
+<div class="ders-nav"><a href="/blog/sistem/data3/">← 3. Kullanıcı ve İzin Yönetimi</a><a href="/blog/sistem/">📚 Ders ana sayfası</a><a href="/blog/sistem/data5/">5. Bellek Güvenliği →</a></div>
+          </div>
+        </article>
+      </div>
+    </div>
+    <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.2/dist/umd/popper.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/js/mdb.min.js"></script>
+  <script>
+  (function(){
+    var raw=document.querySelectorAll('script[type="application/json"].quiz-data');
+    raw.forEach(function(n){
+      var data; try{data=JSON.parse(n.textContent);}catch(e){return;}
+      var box=document.createElement('div'); box.className='quiz-box';
+      box.innerHTML='<h3 class="quiz-title">🎯 '+data.title+'</h3><p class="quiz-intro">'+data.intro+'</p>';
+      var qwrap=document.createElement('div');
+      data.questions.forEach(function(q,qi){
+        var qd=document.createElement('div'); qd.className='quiz-q';
+        qd.innerHTML='<div class="q-text">'+(qi+1)+'. '+q.q+'</div>';
+        var opts=document.createElement('div'); opts.className='q-opts';
+        q.opts.forEach(function(o,oi){
+          var b=document.createElement('button'); b.className='q-opt'; b.type='button'; b.textContent=o;
+          b.onclick=function(){
+            var btns=opts.querySelectorAll('.q-opt');
+            btns.forEach(function(x){x.disabled=true;});
+            if(oi===q.a){b.classList.add('correct');}else{b.classList.add('wrong'); btns[q.a].classList.add('correct');}
+            var ex=qd.querySelector('.q-explain'); if(ex){ex.classList.add('show');}
+            update();
+          };
+          opts.appendChild(b);
+        });
+        qd.appendChild(opts);
+        if(q.explain){var ex=document.createElement('div'); ex.className='q-explain'; ex.innerHTML='<b>💡 Açıklama:</b> '+q.explain; qd.appendChild(ex);}
+        qwrap.appendChild(qd);
+      });
+      box.appendChild(qwrap);
+      var sc=document.createElement('div'); sc.className='quiz-score'; sc.textContent='Soruları yanıtla — anında sonuç!'; box.appendChild(sc);
+      var rb=document.createElement('button'); rb.className='quiz-reset'; rb.textContent='🔄 Tekrar Dene';
+      rb.onclick=function(){
+        box.querySelectorAll('.q-opt').forEach(function(b){b.disabled=false; b.classList.remove('correct','wrong');});
+        box.querySelectorAll('.q-explain').forEach(function(e){e.classList.remove('show');});
+        sc.textContent='Soruları yanıtla — anında sonuç!';
+      };
+      box.appendChild(rb);
+      function update(){
+        var total=data.questions.length, done=0, ok=0;
+        box.querySelectorAll('.quiz-q').forEach(function(q){
+          var c=q.querySelector('.q-opt.correct'), w=q.querySelector('.q-opt.wrong');
+          if(c||w){done++;} if(c&&!w){ok++;}
+        });
+        if(done===total){sc.innerHTML='🎉 Skor: <b>'+ok+'/'+total+'</b> ('+Math.round(ok/total*100)+'%)';}
+      }
+      n.parentNode.replaceChild(box, n);
+    });
+  })();
+  </script>
+  </body>
+</html>

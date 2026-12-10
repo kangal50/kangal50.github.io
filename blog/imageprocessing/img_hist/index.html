@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>Histogram: Hesaplama, Eşitleme ve CLAHE — Görüntü İşleme | Evrim Ersin Kangal</title>
+    <link rel="canonical" href="https://kangal.github.io/blog/imageprocessing/img_hist/">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🖼️</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <style>body{font-family:Arial,sans-serif;margin:40px}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #ddd;padding:12px;text-align:left}th{background:#f4f4f4;font-weight:bold}code{background:#f3e5f5;color:#6a1b9a;padding:2px 4px;border-radius:4px;font-family:"Courier New",monospace}pre{background:#f4f4f4;color:#000;overflow-x:auto;font-size:16px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;min-width:400px;max-width:800px;padding:10px;border-radius:4px;display:block;margin:10px 0}</style><style>.viz-card{background:#fff;border:1px solid #e0e6ee;border-radius:10px;padding:18px;margin:18px auto;max-width:820px;box-shadow:0 4px 14px rgba(106,27,154,0.10)}.viz-title{font-size:0.95rem;font-weight:700;color:#6a1b9a;margin:0 0 4px;text-align:center}.viz-caption{font-size:0.82rem;color:#666;text-align:center;margin-top:8px;font-style:italic}.viz-svg{display:block;width:100%;height:auto;max-width:100%}</style>
+    <style>.hedef{background:#f3e5f5;border-left:4px solid #6a1b9a;padding:12px 18px;margin:16px 0;border-radius:4px}.sezgi{background:#e3f2fd;border-left:4px solid #0277BD;padding:12px 18px;margin:16px 0;border-radius:4px}.ornek{background:#f1f8e9;border:1px solid #c5e1a5;border-left:4px solid #43A047;padding:12px 18px;margin:16px 0;border-radius:6px}.ornek h4{color:#1B5E20;font-size:1.05rem;margin-top:0}.ipucu{background:#fff8e1;border-left:4px solid #F9A825;padding:8px 14px;margin:10px 0;border-radius:4px;font-size:0.95rem}.ozet{background:#ede7f6;border:2px solid #6a1b9a;padding:14px 20px;margin:22px 0;border-radius:10px}.ders-nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:30px 0 60px;padding-top:14px;border-top:1px solid #ddd}.ders-nav a{color:#6a1b9a;font-weight:600}details.cevap{background:#f8f9fa;border-left:3px solid #43A047;padding:6px 12px;margin:6px 0;border-radius:4px}</style>
+  </head>
+  <body class="fixed-top-nav">
+    <header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+
+    <div class="container mt-5"><div class="post">
+    <header class="post-header"><h2 class="post-title">14. Histogram: Hesaplama, Eşitleme ve CLAHE</h2></header>
+    <article class="post-content" style="text-align:justify"><div class="container">
+<div class="hedef"><b>🎯 Bu derste öğrenecekleriniz</b>
+<ul>
+<li><b>Histogram</b> ve <b>kümülatif histogram (CDF)</b> kavramlarını ve görüntü hakkında ne söylediklerini,</li>
+<li><code>cv2.calcHist</code> ile gri ve renkli histogram hesaplayıp çizmeyi,</li>
+<li>Kontrast germe (min-max normalizasyon) ile <b>histogram eşitleme</b>yi (equalization) ayırt etmeyi,</li>
+<li>Eşitleme formülünü küçük bir görüntüde elle uygulamayı,</li>
+<li>Yerel ve sınırlı eşitleme olan <b>CLAHE</b>'yi ve renkli görüntüde doğru kullanımını.</li>
+</ul></div>
+
+<div class="viz-card">
+  <div class="viz-title">📸 Şekil 1 — Histogram Ne Anlatır?</div>
+  <svg class="viz-svg" viewBox="0 0 600 190" xmlns="http://www.w3.org/2000/svg">
+    <g transform="translate(15,20)">
+      <text x="85" y="0" font-size="11" font-weight="700" fill="#1a2530" text-anchor="middle">Karanlık görüntü</text>
+      <line x1="0" y1="130" x2="170" y2="130" stroke="#1a2530"/>
+      <path d="M0,130 L10,60 L25,30 L40,55 L60,100 L80,122 L170,129" fill="#455A64" fill-opacity="0.6" stroke="#455A64"/>
+      <text x="0" y="145" font-size="9" fill="#666">0</text><text x="160" y="145" font-size="9" fill="#666">255</text>
+    </g>
+    <g transform="translate(215,20)">
+      <text x="85" y="0" font-size="11" font-weight="700" fill="#1a2530" text-anchor="middle">Düşük kontrast</text>
+      <line x1="0" y1="130" x2="170" y2="130" stroke="#1a2530"/>
+      <path d="M0,130 L65,129 L75,60 L85,25 L95,60 L105,129 L170,130" fill="#FBC02D" fill-opacity="0.6" stroke="#F57F17"/>
+      <text x="0" y="145" font-size="9" fill="#666">0</text><text x="160" y="145" font-size="9" fill="#666">255</text>
+    </g>
+    <g transform="translate(415,20)">
+      <text x="85" y="0" font-size="11" font-weight="700" fill="#1a2530" text-anchor="middle">Eşitlenmiş (iyi kontrast)</text>
+      <line x1="0" y1="130" x2="170" y2="130" stroke="#1a2530"/>
+      <path d="M0,130 L0,75 L30,65 L60,72 L90,62 L120,70 L150,66 L170,74 L170,130 Z" fill="#43A047" fill-opacity="0.5" stroke="#1B5E20"/>
+      <text x="0" y="145" font-size="9" fill="#666">0</text><text x="160" y="145" font-size="9" fill="#666">255</text>
+    </g>
+    <text x="300" y="185" font-size="11" fill="#666" text-anchor="middle">yatay eksen: parlaklık (0–255) · dikey eksen: o parlaklıktaki piksel sayısı</text>
+  </svg>
+  <div class="viz-caption">Histogram görüntünün "parlaklık dağılımını" özetler: sola yığılma karanlık, dar tepe düşük kontrast, geniş yayılım iyi kontrast demektir.</div>
+</div>
+
+<div class="sezgi"><b>💡 Sezgi / Neden önemli?</b> Histogram, bir sınıftaki not dağılımı gibidir: herkes 60–70 arası almışsa fark görmek zordur. Eşitleme notları sıralamaya göre yeniden dağıtarak (en düşük 0, en yüksek 100) farkları belirginleştirir; soluk fotoğraflarda, röntgen ve uydu görüntülerinde ayrıntıyı ortaya çıkarır. Histogram ayrıca eşik seçimi (9. ders, Otsu) ve görüntü karşılaştırmada kullanılır.</div>
+
+<h3>1. Histogram Hesaplama — <code>cv2.calcHist</code></h3>
+<p><b>Histogram</b>: her parlaklık değerinin (veya değer aralığının) görüntüde kaç kez geçtiğini sayan tablodur. Her sayma aralığına <b>bin</b> (kutu) denir.</p>
+<pre>
+import cv2
+import numpy as np
+import matplotlib.pyplot as plt
+
+gri = cv2.imread('resim.jpg', cv2.IMREAD_GRAYSCALE)
+
+# calcHist([görüntüler], [kanal], maske, [bin sayısı], [aralık])
+hist = cv2.calcHist([gri], [0], None, [256], [0, 256])
+print(hist.shape)      # (256, 1) (OpenCV 4.x) → her parlaklık için bir sayı
+print(hist.sum())      # = toplam piksel sayısı
+
+plt.plot(hist, color='k')
+plt.xlim([0, 256]); plt.title('Gri histogram'); plt.show()
+
+# NumPy alternatifi
+hist_np, _ = np.histogram(gri.ravel(), bins=256, range=(0, 256))
+</pre>
+<p>Aralık <code>[0, 256]</code> yazılır çünkü üst sınır <b>dahil değildir</b>; <code>[0, 255]</code> yazılırsa 255 değerli pikseller sayılmaz.</p>
+
+<h4>Renkli histogram ve maske</h4>
+<pre>
+img = cv2.imread('resim.jpg')
+for i, renk in enumerate(('b', 'g', 'r')):          # OpenCV kanal sırası BGR
+    h = cv2.calcHist([img], [i], None, [256], [0, 256])
+    plt.plot(h, color=renk)
+plt.show()
+
+# Sadece belirli bir bölgenin histogramı
+maske = np.zeros(img.shape[:2], np.uint8)
+maske[100:300, 100:400] = 255
+h_bolge = cv2.calcHist([img], [0], maske, [256], [0, 256])
+</pre>
+
+<h3>2. Kümülatif Histogram (CDF)</h3>
+<p><b>Kümülatif dağılım fonksiyonu (CDF)</b>: cdf(v) = parlaklığı ≤ v olan piksel sayısı. Her zaman artan bir eğridir; son değeri toplam piksel sayısıdır. Eşitleme bu eğriyi kullanır.</p>
+<pre>
+cdf = hist.cumsum()
+cdf_norm = cdf * hist.max() / cdf.max()     # aynı grafikte görmek için ölçekle
+plt.plot(cdf_norm, 'b'); plt.hist(gri.ravel(), 256, [0, 256], color='r'); plt.show()
+</pre>
+<div style="text-align:center;margin:14px 0"><img src="/blog/imageprocessing/img_hist/noeqhist.jpg" alt="Eşitleme öncesi histogram ve CDF" style="max-width:100%"><div class="viz-caption">Eşitleme öncesi: değerler 140–210 arasına sıkışmış (kırmızı histogram); CDF (mavi) bu dar aralıkta hızla yükseliyor → düşük kontrast.</div></div>
+
+<h3>3. Kontrast Germe (Contrast Stretching)</h3>
+<p>En basit iyileştirme: en küçük değeri 0'a, en büyüğü 255'e doğrusal olarak çekmek: <b>g = (p − min) · 255 / (max − min)</b>. Histogramın <i>şekli</i> korunur, sadece genişler.</p>
+<pre>
+gerilmis = cv2.normalize(gri, None, 0, 255, cv2.NORM_MINMAX)
+</pre>
+<p>Tek bir aykırı piksel (ör. bir parlak nokta = 255) germeyi tamamen etkisiz bırakabilir. Eşitleme bu sorundan etkilenmez.</p>
+
+<h3>4. Histogram Eşitleme — <code>cv2.equalizeHist</code></h3>
+<p><b>Histogram eşitleme</b>, piksel değerlerini CDF'ye göre yeniden eşler; amaç histogramı tüm aralığa olabildiğince <b>düzgün</b> yaymaktır. OpenCV'nin kullandığı formül (N = toplam piksel, cdf<sub>min</sub> = sıfır olmayan en küçük CDF değeri):</p>
+<p style="text-align:center"><b>h(v) = round( (cdf(v) − cdf<sub>min</sub>) / (N − cdf<sub>min</sub>) · 255 )</b></p>
+<pre>
+esit = cv2.equalizeHist(gri)            # sadece 8 bit TEK kanal kabul eder
+cv2.imshow('Once | Sonra', np.hstack((gri, esit)))
+cv2.waitKey(0)
+</pre>
+<div style="text-align:center;margin:14px 0"><img src="/blog/imageprocessing/img_hist/eqhist.jpg" alt="Eşitleme sonrası histogram" style="max-width:100%"><div class="viz-caption">Eşitleme sonrası histogram (grafikteki "cdf" etiketi aslında histogram çubuklarını gösterir): değerler 0–255 aralığına yayılmış. Çubuklar arasındaki boşluklar, aynı girdinin hep aynı çıktıya eşlenmesinden kaynaklanır — eşitleme yeni ton üretmez, mevcutları yeniden dağıtır.</div></div>
+<div style="text-align:center;margin:14px 0"><img src="/blog/imageprocessing/img_hist/eq.png" alt="Eşitleme öncesi ve sonrası görüntü" style="max-width:100%"><div class="viz-caption">Üst: eşitleme öncesi görüntü ve histogramı; alt: eşitleme sonrası. Kümülatif histogram (siyah) eşitlemeden sonra yaklaşık bir doğruya dönüşür. (Kaynak: Wikipedia, "Histogram equalization")</div></div>
+
+<h4>Neden CDF? — Eşitlemenin mantığı</h4>
+<p>CDF'yi N'ye bölersek "rastgele bir pikselin parlaklığı ≤ v olma olasılığı" çıkar. Bir değişkeni kendi CDF'sinden geçirirsek sonuç 0–1 arasında <b>düzgün (uniform)</b> dağılır: en karanlık %10 piksel 0–0,1 aralığına, sonraki %10 0,1–0,2 aralığına düşer, vb. 255 ile çarpmak bu aralığı ekran aralığına taşır.</p>
+<p>Eşleme eğrisinin <b>eğimi</b> histogramla orantılıdır: kalabalık tonlarda CDF dik yükselir, aralarındaki küçük farklar büyür; seyrek tonlar birbirine yaklaşır.</p>
+<p><b>Neden tam düz çıkmaz?</b> Aynı değerli pikseller birlikte aynı yeni değere gider (grup bölünemez) ve farklı ton sayısı artmaz: girişte 4 ton varsa çıkışta en fazla 4 ton olur (Örnek 3). Bu yüzden histogram "dişli" olur; yalnızca CDF'si yaklaşık bir doğruya benzer.</p>
+
+<h3>5. CLAHE — Kontrast Sınırlı Uyarlamalı Eşitleme</h3>
+<p>Global eşitleme tüm görüntüye tek eşleme uygular; bazı bölgelerde gürültüyü büyütür veya parlak yerleri yakar. <b>CLAHE</b> (Contrast Limited Adaptive Histogram Equalization) görüntüyü küçük karolara (tile, ör. 8×8) böler, her karoda ayrı eşitler ve histogram tepelerini <b>clipLimit</b>'te keserek (fazlayı bin'lere dağıtarak) aşırı kontrastı sınırlar; karo sınırları bilinear interpolasyonla yumuşatılır.</p>
+<pre>
+clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+sonuc = clahe.apply(gri)
+
+# Renkli görüntüde DOĞRU yol: sadece parlaklık kanalını eşitle
+img = cv2.imread('resim.jpg')
+lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
+l, a, b = cv2.split(lab)
+l = clahe.apply(l)
+renkli_sonuc = cv2.cvtColor(cv2.merge((l, a, b)), cv2.COLOR_LAB2BGR)
+</pre>
+<table>
+<tr><th>Yöntem</th><th>Ne yapar?</th><th>Ne zaman?</th></tr>
+<tr><td>Kontrast germe</td><td>min–max'ı 0–255'e doğrusal çeker</td><td>Hafif soluk, aykırı değersiz görüntü</td></tr>
+<tr><td><code>equalizeHist</code></td><td>Global CDF eşlemesi</td><td>Tümüyle düşük kontrastlı görüntü</td></tr>
+<tr><td>CLAHE</td><td>Yerel, sınırlı eşitleme</td><td>Gölgeli/karışık aydınlatma, tıbbi görüntü, gece kamerası</td></tr>
+</table>
+
+<div class="ornek">
+<h4>Mini hesap — clipLimit ne yapar? (basitleştirilmiş)</h4>
+<p>Bir karonun 4 bin'lik histogramı [12, 2, 1, 1] (toplam 16), kırpma düzeyi 4 olsun.</p>
+<ol>
+<li>Fazlalık: 12 − 4 = 8 (diğer bin'ler ≤ 4, kesilmez).</li>
+<li>8 fazlalık 4 bin'e eşit dağıtılır: 8/4 = 2 → [4+2, 2+2, 1+2, 1+2] = [6, 4, 3, 3] (toplam 16).</li>
+<li>CDF: kırpmasız 12, 14, 15, 16; kırpmalı 6, 10, 13, 16. İlk bin'in payı 12/16 = 0,75 iken 6/16 = 0,375 olur.</li>
+</ol>
+<p><b>Sonuç:</b> Baskın ton, eşlemede yarı yarıya daha az "uzatılır"; aşırı kontrast ve gürültü büyümesi sınırlanır.</p>
+</div>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+
+<div class="ornek">
+<h4>Örnek 1 — Histogramı okumak (kolay)</h4>
+<p><b>Soru:</b> 4×4 görüntüde değerler: 100 (8 piksel), 110 (4), 120 (2), 200 (2). <code>calcHist</code> ile 256 bin'lik histogramda <code>hist[100]</code> ve <code>hist[110]</code> nedir? 8 bin'lik histogram (<code>[8]</code>, aralık [0,256]) nasıl görünür?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>256 bin: her değer kendi bin'inde → hist[100] = 8, hist[110] = 4. Toplam 16.</li>
+<li>8 bin: bin genişliği 256/8 = 32. Bin 3 = [96, 128) → 100, 110, 120 → 8+4+2 = 14. Bin 6 = [192, 224) → 200 → 2.</li>
+<li>Diğer bin'ler 0.</li>
+</ol>
+<p><b>Sonuç:</b> 8 ve 4; 8 bin: <code>[0,0,0,14,0,0,2,0]</code> (OpenCV ile doğrulandı).</p>
+<div class="ipucu">⚠️ <code>calcHist</code> parametrelerinin hepsi <b>liste</b> içinde verilir: <code>[gri]</code>, <code>[0]</code>, <code>[256]</code>, <code>[0,256]</code>. Köşeli parantezi unutmak en sık hata mesajı kaynağıdır.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 2 — Kontrast germe</h4>
+<p><b>Soru:</b> Bir görüntüdeki en küçük değer 100, en büyük 150. Min-max germe ile 100, 120, 150 değerleri neye dönüşür?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>g = (p − min)·255/(max − min) = (p − 100)·255/50 = (p − 100)·5,1.</li>
+<li>100 → 0·255/50 = 0; 120 → 20·255/50 = 5100/50 = 102; 150 → 50·255/50 = 12750/50 = 255.</li>
+</ol>
+<p><b>Sonuç:</b> 0, 102, 255 (<code>cv2.normalize(..., NORM_MINMAX)</code> ile aynı).</p>
+<div class="ipucu">💡 Aykırı değerlere dayanıklı germe: min/max yerine %1 ve %99 yüzdeliklerini (<code>np.percentile</code>) kullanıp sonucu <code>np.clip</code> ile sınırlayın.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 3 — Eşitlemeyi elle hesaplama (eşit dağılım)</h4>
+<p><b>Soru:</b> 16 piksel: 50, 51, 52, 53 değerlerinden 4'er tane. <code>equalizeHist</code> çıktısı nedir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>CDF: cdf(50) = 4, cdf(51) = 4+4 = 8, cdf(52) = 8+4 = 12, cdf(53) = 12+4 = 16. N = 16, cdf<sub>min</sub> = 4. Payda: 16 − 4 = 12.</li>
+<li>Her düzey için h(v) = (cdf(v) − 4)/12 · 255:</li>
+</ol>
+<table>
+<tr><th>v</th><th>cdf(v)</th><th>cdf(v) − 4</th><th>(cdf − 4)/12 · 255</th><th>h(v)</th></tr>
+<tr><td>50</td><td>4</td><td>0</td><td>0/12·255 = 0</td><td>0</td></tr>
+<tr><td>51</td><td>8</td><td>4</td><td>4/12·255 = 1020/12 = 85</td><td>85</td></tr>
+<tr><td>52</td><td>12</td><td>8</td><td>8/12·255 = 2040/12 = 170</td><td>170</td></tr>
+<tr><td>53</td><td>16</td><td>12</td><td>12/12·255 = 255</td><td>255</td></tr>
+</table>
+<p><b>Sonuç:</b> {50→0, 51→85, 52→170, 53→255}. Neredeyse ayırt edilemeyen 4 ton, tüm aralığa eşit yayıldı.</p>
+<div class="ipucu">⚠️ Gürültü de aynı şekilde büyür: 1 birimlik farklar 85 birim oldu. Düz bölgelerde gürültülü görüntülerde eşitleme "kumlu" bir görünüm verir → CLAHE'nin clipLimit'i bu yüzden vardır.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 4 — Eşitleme (dengesiz dağılım)</h4>
+<p><b>Soru:</b> Örnek 1'deki görüntüye (100×8, 110×4, 120×2, 200×2) eşitleme uygulayın.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>CDF: cdf(100) = 8, cdf(110) = 8+4 = 12, cdf(120) = 12+2 = 14, cdf(200) = 14+2 = 16. cdf<sub>min</sub> = 8, payda = 16 − 8 = 8.</li>
+<li>Her düzey için h(v) = (cdf(v) − 8)/8 · 255:</li>
+</ol>
+<table>
+<tr><th>v</th><th>cdf(v)</th><th>cdf(v) − 8</th><th>(cdf − 8)/8 · 255</th><th>h(v)</th></tr>
+<tr><td>100</td><td>8</td><td>0</td><td>0/8·255 = 0</td><td>0</td></tr>
+<tr><td>110</td><td>12</td><td>4</td><td>4/8·255 = 127,5</td><td>128</td></tr>
+<tr><td>120</td><td>14</td><td>6</td><td>6/8·255 = 191,25</td><td>191</td></tr>
+<tr><td>200</td><td>16</td><td>8</td><td>8/8·255 = 255</td><td>255</td></tr>
+</table>
+<p><b>Sonuç:</b> {0, 128, 191, 255} (OpenCV ile doğrulandı). Dikkat: girdide 120 ile 200 arasında 80 birim fark varken çıktıda 64; 100 ile 110 arasındaki 10 birim ise 128 oldu. Eşitleme mesafeye değil <b>piksel sayısına (sıraya)</b> bakar.</p>
+<div class="ipucu">💡 Bu yüzden eşitleme ölçüm yapılacak (ör. gerçek sıcaklık/yoğunluk değeri taşıyan) görüntülerde kullanılmaz; sadece görselleştirme ve ön işleme içindir.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 5 — Renkli görüntüde eşitleme (zor)</h4>
+<p><b>Soru:</b> Bir öğrenci B, G, R kanallarını ayrı ayrı <code>equalizeHist</code> ile eşitliyor ve yüzler morumsu çıkıyor. Neden? Doğrusu nedir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Her kanalın histogramı farklıdır; her biri farklı bir eşleme fonksiyonu alır.</li>
+<li>Örneğin cilt pikseli (B=120, G=150, R=200): Kanalların CDF'leri farklı olduğundan R'nin yeni değeri düşebilirken B'ninki yükselebilir (ör. R 200 → 170, B 120 → 190; sayılar örnektir) → kanallar arası oran (renk tonu) bozulur.</li>
+<li>Doğrusu: rengi parlaklıktan ayıran bir uzaya geç (LAB'de L, YCrCb'de Y, HSV'de V), <b>yalnızca parlaklık kanalını</b> eşitle, geri dönüştür.</li>
+</ol>
+<p><b>Sonuç:</b> <code>ycc = cv2.cvtColor(img, cv2.COLOR_BGR2YCrCb); ycc[:,:,0] = cv2.equalizeHist(ycc[:,:,0]); out = cv2.cvtColor(ycc, cv2.COLOR_YCrCb2BGR)</code>.</p>
+<div class="ipucu">⚠️ <code>equalizeHist</code>'e 3 kanallı görüntü verirseniz hata alırsınız; tek kanal (uint8) şarttır.</div>
+</div>
+
+<h3>⚠️ Kavram Yanılgıları</h3>
+<ul>
+<li><b>"Aynı histogram = aynı görüntü."</b> Histogram piksellerin <b>nerede</b> olduğunu bilmez: 8×8'lik satranç tahtası ile sol yarısı siyah, sağ yarısı beyaz görüntünün histogramı aynıdır (yarı yarıya 0 ve 255).</li>
+<li><b>"Eşitleme her zaman görüntüyü iyileştirir."</b> İyi pozlanmış veya geniş düz alanlı (gökyüzü, duvar) görüntülerde gürültüyü büyütür ve renkleri yapaylaştırır.</li>
+<li><b>"Sola yığılmış histogram = kötü fotoğraf."</b> Gece sahnesi doğal olarak karanlıktır. Asıl uyarı, histogramın 0 veya 255'te dik bir duvarla kesilmesidir (clipping: ayrıntı kaybı).</li>
+</ul>
+<p><b>Histogram eşleme (matching / specification):</b> Eşitlemenin genelleştirilmesidir: hedef düz histogram değil, başka bir görüntünün histogramıdır; girişin CDF'si hedefin CDF'siyle karşılaştırılıp her ton, hedefte aynı yüzdelik dilimdeki tona eşlenir.</p>
+<p><b>🌍 Gerçek dünya:</b> Kameraların canlı histogramı pozlamayı gösterir; mamografi gibi tıbbi görüntülerde CLAHE ince ayrıntıları ortaya çıkarır; uydu ve termal görüntülerde germe/eşitleme, yüz tanıma ve OCR'de ışık dengeleme için kullanılır.</p>
+
+<h3>Alıştırmalar</h3>
+<ol>
+<li>Bir resmin B, G, R histogramlarını aynı grafikte çizin.
+<details class="cevap"><summary>Cevabı göster</summary>Bölüm 1'deki döngü: <code>for i, c in enumerate('bgr'): plt.plot(cv2.calcHist([img],[i],None,[256],[0,256]), color=c)</code>.</details></li>
+<li>Karanlık bir fotoğrafa <code>equalizeHist</code> ve CLAHE (clipLimit 2 ve 8) uygulayıp karşılaştırın.
+<details class="cevap"><summary>Cevabı göster</summary>equalizeHist en güçlü global değişimi yapar; CLAHE 2 doğal görünür; CLAHE 8 yerel kontrastı çok artırır, gürültü belirginleşir.</details></li>
+<li>3 piksel: 10, 10, 250. Eşitleme sonucunu hesaplayın.
+<details class="cevap"><summary>Cevabı göster</summary>N = 3, cdf(10) = 2, cdf(250) = 3, cdf<sub>min</sub> = 2, payda = 3 − 2 = 1. h(10) = (2−2)/1·255 = 0; h(250) = (3−2)/1·255 = 255.</details></li>
+<li>Görüntünün yalnızca merkezindeki 100×100 bölgenin histogramını maske ile hesaplayın.
+<details class="cevap"><summary>Cevabı göster</summary><code>m = np.zeros((h,w), np.uint8); m[h//2-50:h//2+50, w//2-50:w//2+50] = 255; cv2.calcHist([gri],[0],m,[256],[0,256])</code></details></li>
+<li>İki resmin histogramlarını <code>cv2.compareHist</code> (HISTCMP_CORREL) ile karşılaştırın. 1'e yakın sonuç ne anlama gelir?
+<details class="cevap"><summary>Cevabı göster</summary>Parlaklık dağılımları çok benzer (birinin histogramı diğerinin doğrusal katıysa sonuç tam 1'dir; ör. <code>[1,2,3,4]</code> ve <code>[2,4,6,8]</code> → 1,0). Görüntülerin aynı olduğu anlamına gelmez!</details></li>
+<li>Webcam'den gelen her kareye CLAHE uygulayan döngü yazın.
+<details class="cevap"><summary>Cevabı göster</summary><code>clahe = cv2.createCLAHE(2.0, (8,8))</code> döngü <b>dışında</b> bir kez oluşturulur; döngüde Bölüm 5'teki LAB yöntemi uygulanır.</details></li>
+</ol>
+
+<div class="ozet"><b>📌 Özet</b>
+<ul>
+<li>Histogram = parlaklık başına piksel sayısı; <code>calcHist([img],[k],mask,[bins],[0,256])</code>.</li>
+<li>CDF artan eğri; eşitleme formülü h(v) = round((cdf(v) − cdf<sub>min</sub>)/(N − cdf<sub>min</sub>)·255).</li>
+<li>Germe şekli korur, eşitleme dağılımı yayar (sıraya göre), CLAHE yerel ve sınırlı eşitler.</li>
+<li>Renkli görüntüde yalnızca parlaklık kanalını (L / Y / V) eşitleyin.</li>
+</ul></div>
+
+<div class="ders-nav"><a href="/blog/imageprocessing/img_grad/index.html">← 13. Kenar Bulma</a><a href="/blog/imageprocessing/index.html">📚 Ders Ana Sayfası</a><a href="/blog/imageprocessing/img_fourier/index.html">15. Frekans Analizi (Fourier) →</a></div>
+      </div></article></div></div>
+    <footer class="fixed-bottom">© Copyright 2025 Evrim Ersin Kangal.</footer>
+  </body>
+</html>

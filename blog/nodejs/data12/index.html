@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MongoDB + Mongoose — Node.js Backend Geliştirme | Evrim Ersin Kangal</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+<link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍃</text></svg>">
+<link rel="stylesheet" href="/assets/css/main.css">
+<link rel="canonical" href="https://kangal.github.io/blog/nodejs/data12/">
+<style>body{font-family:Arial,sans-serif;margin:40px}.container,.post-content{text-align:justify}.post{padding-bottom:70px}pre{background:#f4f7fb;color:#003566;overflow-x:auto;font-size:14px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;max-width:820px;padding:12px;border-radius:4px;display:block;margin:10px 0;border-left:4px solid #1B5E20}table{border-collapse:collapse;margin:14px 0;width:100%;max-width:820px}table th,table td{border:1px solid #d8dde6;padding:8px 12px;text-align:left}table th{background:#E8F5E9;color:#1B5E20}table tr:nth-child(even) td{background:#fafbfd}h2{color:#1B5E20;border-bottom:2px solid #E8F5E9;padding-bottom:6px;margin-top:28px}h3{color:#FB8C00;margin-top:22px}.post-title{color:#1B5E20}code{background:#E8F5E9;color:#1B5E20;padding:1px 5px;border-radius:3px;font-family:"Courier New",monospace}pre code{background:none;color:inherit;padding:0}.tip-box{background:#FFFDE7;border-left:4px solid #FFC107;padding:12px 16px;margin:14px 0;border-radius:4px}.goal-box{background:#E3F2FD;border-left:4px solid #1E88E5;padding:12px 16px;margin:14px 0;border-radius:4px}.warn-box{background:#FFEBEE;border-left:4px solid #E53935;padding:12px 16px;margin:14px 0;border-radius:4px}.sum-box{background:#E8F5E9;border:1px solid #A5D6A7;padding:14px 18px;margin:18px 0;border-radius:6px}.ex{border:1px solid #d8dde6;border-left:4px solid #FB8C00;border-radius:6px;padding:12px 16px;margin:16px 0;background:#fffaf3}.ex h3{margin-top:4px}.ex .q{font-weight:bold}.ex .res{background:#E8F5E9;padding:6px 10px;border-radius:4px;margin:8px 0}.ex .hint{color:#8a4b00;font-size:0.95em}details{background:#f7f7f9;border:1px solid #e1e4e8;border-radius:4px;padding:6px 12px;margin:6px 0 12px}details summary{cursor:pointer;color:#1B5E20;font-weight:bold}.navrow{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:24px}</style></head>
+<body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+<div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">12. MongoDB + Mongoose</h2></header><article class="post-content"><div class="container">
+
+<p style="text-align:center;color:#555;font-style:italic;">Doküman veritabanı, şema, CRUD, populate ve aggregation pipeline</p>
+
+<div class="goal-box"><b>🎯 Bu derste öğreneceklerin</b>
+<ul>
+<li>Doküman veritabanı (document database) modelini ilişkisel modelle karşılaştırmak</li>
+<li>Mongoose ile bağlantı, <b>Schema</b> ve <b>Model</b> tanımlamak; şema düzeyinde doğrulama yapmak</li>
+<li>CRUD işlemleri, sorgu operatörleri (<code>$gte</code>, <code>$in</code>…), sıralama ve sayfalama</li>
+<li>İlişkiler: gömme (embedding) vs referans + <code>populate()</code></li>
+<li>Aggregation pipeline (<code>$match</code>, <code>$group</code>, <code>$sort</code>, <code>$lookup</code>) ile rapor üretmek</li>
+</ul></div>
+
+<h2>1. Sezgi: Tablo yerine klasör</h2>
+<p>İlişkisel veritabanında (PostgreSQL) veri, sütunları önceden belirlenmiş <b>tablolara</b> bölünür; bir siparişi göstermek için birkaç tabloyu JOIN ile birleştirirsin. <b>MongoDB</b> ise veriyi <b>doküman</b> (JSON benzeri nesne, diskte BSON — binary JSON) olarak saklar. Bir sipariş, içindeki ürün satırları ve adres ile birlikte <i>tek bir dokümanda</i> durabilir — tıpkı her müşteri dosyasının tüm evraklarıyla birlikte tek klasörde tutulması gibi.</p>
+<table>
+<tr><th>İlişkisel (SQL)</th><th>MongoDB</th></tr>
+<tr><td>Database</td><td>Database</td></tr>
+<tr><td>Table (tablo)</td><td>Collection (koleksiyon)</td></tr>
+<tr><td>Row (satır)</td><td>Document (doküman)</td></tr>
+<tr><td>Column (sütun)</td><td>Field (alan)</td></tr>
+<tr><td>Primary key</td><td><code>_id</code> (varsayılan ObjectId)</td></tr>
+<tr><td>JOIN</td><td>Gömme veya <code>$lookup</code> / <code>populate</code></td></tr>
+</table>
+<p>MongoDB'nin kendisi şemasızdır (aynı koleksiyondaki dokümanlar farklı alanlara sahip olabilir). <b>Mongoose</b>, Node.js için bir <b>ODM</b>'dir (Object Document Mapper): uygulama tarafında şema, doğrulama, varsayılan değer, hook ve ilişki desteği ekler.</p>
+
+<h2>2. Bağlantı</h2>
+<pre>npm install mongoose
+
+// db.js
+const mongoose = require('mongoose');
+
+async function connectDB() {
+  await mongoose.connect(process.env.MONGO_URI);   // mongodb://localhost:27017/blog
+  console.log('MongoDB bağlı');
+}
+mongoose.connection.on('error', err =&gt; console.error('Mongo hatası:', err));
+module.exports = connectDB;
+
+// index.js
+connectDB().then(() =&gt; app.listen(3000));   // önce DB, sonra sunucu</pre>
+
+<h2>3. Schema ve Model</h2>
+<p><b>Schema</b> dokümanın biçimini (alan tipleri, kurallar) tarif eder; <b>Model</b> bu şemaya bağlı, koleksiyon üzerinde sorgu çalıştıran sınıftır. <code>mongoose.model('User', schema)</code> varsayılan olarak <code>users</code> koleksiyonunu kullanır (küçük harf + çoğul).</p>
+<pre>const { Schema, model } = require('mongoose');
+
+const userSchema = new Schema({
+  name:  { type: String, required: [true, 'İsim zorunlu'], trim: true, minlength: 2 },
+  email: { type: String, required: true, unique: true, lowercase: true,
+           match: /^\S+@\S+\.\S+$/ },
+  age:   { type: Number, min: [18, 'En az 18'], max: 120 },
+  role:  { type: String, enum: ['user', 'admin'], default: 'user' },
+  tags:  [String],
+  password: String,
+}, { timestamps: true });            // createdAt, updatedAt otomatik
+
+userSchema.virtual('isAdult').get(function () { return this.age &gt;= 18; });  // DB'de saklanmaz
+
+userSchema.pre('save', async function () {        // kaydetmeden önce çalışan hook
+  if (this.isModified('password')) this.password = await bcrypt.hash(this.password, 12);
+});
+
+const User = model('User', userSchema);</pre>
+<div class="warn-box"><b>⚠️ <code>unique</code> bir doğrulayıcı değildir!</b> <code>unique: true</code> MongoDB'de bir <b>unique index</b> oluşturur. İhlal, Mongoose doğrulamasında değil, veritabanına yazarken <code>E11000 duplicate key</code> hatası (kod 11000) olarak gelir; bunu 409 Conflict'e çevirmelisin.</div>
+
+<h2>4. CRUD</h2>
+<pre>// CREATE
+const ada = await User.create({ name: 'Ada', email: 'ada@ornek.com', age: 30 });
+
+// READ
+await User.find({ role: 'user' });                 // dizi
+await User.findById(id);                           // tek doküman veya null
+await User.findOne({ email: 'ada@ornek.com' });
+await User.find({ age: { $gte: 18, $lt: 30 }, tags: { $in: ['node', 'mongo'] } })
+  .select('name email')        // projeksiyon: sadece bu alanlar
+  .sort({ createdAt: -1 })     // -1 azalan, 1 artan
+  .skip(20).limit(10)          // sayfalama
+  .lean();                     // düz JS nesnesi (daha hızlı, Mongoose metotları yok)
+await User.countDocuments({ role: 'admin' });
+
+// UPDATE
+await User.findByIdAndUpdate(id, { $set: { age: 31 }, $push: { tags: 'redis' } },
+                             { new: true, runValidators: true });
+await User.updateMany({ role: 'user' }, { $inc: { loginCount: 1 } });
+
+// DELETE
+await User.findByIdAndDelete(id);
+await User.deleteMany({ createdAt: { $lt: new Date('2020-01-01') } });</pre>
+<table>
+<tr><th>Operatör</th><th>Anlamı</th><th>Örnek</th></tr>
+<tr><td><code>$eq $ne $gt $gte $lt $lte</code></td><td>Karşılaştırma</td><td><code>{ price: { $lte: 100 } }</code></td></tr>
+<tr><td><code>$in $nin</code></td><td>Listede var/yok</td><td><code>{ status: { $in: ['paid','shipped'] } }</code></td></tr>
+<tr><td><code>$and $or</code></td><td>Mantıksal</td><td><code>{ $or: [{ a: 1 }, { b: 2 }] }</code></td></tr>
+<tr><td><code>$set $unset $inc $push $pull</code></td><td>Güncelleme</td><td><code>{ $inc: { stock: -1 } }</code></td></tr>
+</table>
+<div class="tip-box"><b>💡 İki önemli seçenek:</b> <code>findByIdAndUpdate</code> varsayılan olarak <b>eski</b> dokümanı döndürür (<code>{ new: true }</code> ile yenisi) ve şema doğrulayıcılarını <b>çalıştırmaz</b> (<code>runValidators: true</code> ile çalışır).</div>
+
+<h2>5. İlişkiler: gömme mi referans mı?</h2>
+<table>
+<tr><th></th><th>Gömme (embedding)</th><th>Referans (referencing)</th></tr>
+<tr><td>Yapı</td><td>Alt doküman ana dokümanın içinde</td><td>Ayrı koleksiyonda; <code>ObjectId</code> ile işaret edilir</td></tr>
+<tr><td>Okuma</td><td>Tek sorgu, çok hızlı</td><td>Ek sorgu (<code>populate</code>/<code>$lookup</code>)</td></tr>
+<tr><td>Uygun olduğu durum</td><td>“Birlikte okunan”, sınırlı sayıda alt veri (adres, sipariş satırları)</td><td>Sınırsız büyüyen veya bağımsız güncellenen veri (yorumlar, yazar)</td></tr>
+<tr><td>Sınır</td><td>Doküman en fazla 16 MB</td><td>—</td></tr>
+</table>
+<pre>const postSchema = new Schema({
+  title:    String,
+  author:   { type: Schema.Types.ObjectId, ref: 'User' },   // REFERANS
+  comments: [{ text: String, at: Date }],                   // GÖMME (alt dokümanlar)
+});
+const Post = model('Post', postSchema);
+
+const posts = await Post.find()
+  .populate('author', 'name email')     // author ObjectId → User dokümanı (sadece name, email)
+  .limit(10);
+// posts[0].author.name === 'Ada'</pre>
+<p><code>populate</code> arka planda <b>ikinci bir sorgu</b> atar: önce post'ları çeker, sonra bütün author id'lerini toplayıp tek <code>User.find({ _id: { $in: [...] } })</code> ile getirir.</p>
+
+<h2>6. Aggregation pipeline</h2>
+<p><b>Aggregation pipeline</b>, dokümanların sırayla bir dizi <b>aşamadan</b> (stage) geçtiği bir veri işleme hattıdır; her aşamanın çıktısı bir sonrakinin girdisidir (Unix'teki <code>|</code> gibi).</p>
+<pre>const rapor = await Order.aggregate([
+  { $match: { status: 'paid' } },                       // WHERE
+  { $group: { _id: '$customer',                         // GROUP BY customer
+              toplam: { $sum: '$total' },
+              adet:   { $sum: 1 },
+              ort:    { $avg: '$total' } } },
+  { $sort:  { toplam: -1 } },                           // ORDER BY toplam DESC
+  { $limit: 5 },
+  { $lookup: { from: 'users', localField: '_id',        // JOIN users
+               foreignField: '_id', as: 'musteri' } },
+  { $project: { toplam: 1, adet: 1, ort: 1, ad: { $first: '$musteri.name' } } },
+]);</pre>
+<table>
+<tr><th>Aşama</th><th>SQL karşılığı</th></tr>
+<tr><td><code>$match</code></td><td>WHERE (pipeline'ın başına koy → index kullanır)</td></tr>
+<tr><td><code>$group</code></td><td>GROUP BY + SUM/AVG/COUNT</td></tr>
+<tr><td><code>$sort</code>, <code>$limit</code>, <code>$skip</code></td><td>ORDER BY, LIMIT, OFFSET</td></tr>
+<tr><td><code>$project</code></td><td>SELECT alanları</td></tr>
+<tr><td><code>$lookup</code></td><td>LEFT OUTER JOIN</td></tr>
+<tr><td><code>$unwind</code></td><td>Dizi alanını her eleman için ayrı dokümana açar</td></tr>
+</table>
+
+<h2>7. Index</h2>
+<p><b>Index</b>, bir alanın sıralı bir kopyasını tutarak aramayı tüm koleksiyonu taramaktan (COLLSCAN) kurtarır. 1 milyon dokümanda index'siz arama ~1 000 000 karşılaştırma, B-tree index ile yaklaşık log<sub>2</sub>(10<sup>6</sup>) ≈ 20 adım sürer.</p>
+<pre>userSchema.index({ email: 1 }, { unique: true });    // şemadaki unique: true ile aynı etki; ikisini birden yazma (Duplicate schema index uyarısı)
+orderSchema.index({ customer: 1, createdAt: -1 });   // bileşik index
+// Sorgu planı: await Order.find({ customer: id }).explain('executionStats');</pre>
+
+<h2>✍️ Çözümlü Örnekler</h2>
+
+<div class="ex"><h3>Örnek 1 (kolay) — Şemanın dönüştürdükleri</h3>
+<p class="q">Soru: Bölüm 3'teki şemayla <code>new User({ name: '  Ada ', email: 'ADA@Ornek.COM', age: '30' })</code> oluşturulup <code>validateSync()</code> çağrılıyor. Sonuç ve alan değerleri nedir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li><code>trim: true</code> → name = <code>'Ada'</code>.</li>
+<li><code>lowercase: true</code> → email = <code>'ada@ornek.com'</code>; regex'e uyar.</li>
+<li><code>type: Number</code> → Mongoose <b>cast</b> eder: <code>'30'</code> → <code>30</code> (number); 18–120 arası.</li>
+<li><code>role</code> verilmedi → default <code>'user'</code>; <code>tags</code> dizisi varsayılan <code>[]</code>.</li>
+</ol>
+<p class="res"><b>Sonuç:</b> <code>validateSync()</code> → <code>undefined</code> (hata yok); değerler <code>{"name":"Ada","email":"ada@ornek.com","age":30,"role":"user","tags":[]}</code> (Mongoose 8 ile veritabanısız çalıştırılarak doğrulandı).</p>
+<p class="hint">⚠️ <code>age: 'otuz'</code> verilseydi hata türü <code>CastError</code> olurdu (<code>err.errors.age.name === 'CastError'</code>; sorgularda, ör. <code>findById('abc')</code>, doğrudan <code>CastError</code> fırlar): <i>Cast to Number failed for value "otuz"</i>.</p></div>
+
+<div class="ex"><h3>Örnek 2 (kolay) — Doğrulama hatalarını okumak</h3>
+<p class="q">Soru: <code>{ email: 'yanlis', age: 15, role: 'root' }</code> için hangi alanlarda hata çıkar?</p>
+<p><b>Çözüm:</b> Kural kural kontrol et:</p>
+<ol>
+<li>name yok, <code>required</code> → “İsim zorunlu” (özel mesaj).</li>
+<li>email regex'e uymuyor → “Path `email` is invalid (yanlis).”</li>
+<li>age 15 &lt; 18 → “En az 18”.</li>
+<li>role enum dışında → “`root` is not a valid enum value for path `role`.”</li>
+</ol>
+<p class="res"><b>Sonuç:</b> 4 hata: <code>err.errors</code> anahtarları <code>['name','email','age','role']</code>. Error middleware'de <code>err.name === 'ValidationError'</code> ise 400 dönülür.</p></div>
+
+<div class="ex"><h3>Örnek 3 (orta) — Sayfalama ve toplam sayfa</h3>
+<p class="q">Soru: 1 243 yayınlanmış yazı var. Sayfa başına 20 yazı ile 4. sayfanın sorgusunu yaz; toplam sayfa sayısını hesapla.</p>
+<pre>const page = 4, limit = 20;
+const [items, total] = await Promise.all([
+  Post.find({ published: true }).sort({ createdAt: -1 })
+      .skip((page - 1) * limit).limit(limit).lean(),
+  Post.countDocuments({ published: true }),
+]);
+res.json({ items, page, totalPages: Math.ceil(total / limit), total });</pre>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>skip = (4 − 1) × 20 = <b>60</b> → 61.–80. yazılar.</li>
+<li>totalPages = ⌈1243 / 20⌉ = ⌈62,15⌉ = <b>63</b> (son sayfada 1243 − 62×20 = 3 yazı).</li>
+<li>Liste ve sayım birbirinden bağımsız → <code>Promise.all</code> ile paralel.</li>
+</ol>
+<p class="res"><b>Sonuç:</b> skip 60, limit 20, 63 sayfa.</p>
+<p class="hint">💡 Çok derin sayfalarda (<code>skip(100000)</code>) MongoDB atlanan dokümanları yine de tarar. Büyük veride <b>cursor tabanlı</b> sayfalama tercih edilir: <code>find({ createdAt: { $lt: sonGorulenTarih } }).limit(20)</code>.</p></div>
+
+<div class="ex"><h3>Örnek 4 (orta) — Aggregation'ı elle çalıştırmak</h3>
+<p class="q">Soru: <code>orders</code> koleksiyonunda 5 doküman var. Bölüm 6'daki pipeline'ın ilk üç aşamasının (<code>$match</code> → <code>$group</code> → <code>$sort</code>) çıktısı nedir?</p>
+<pre>{ customer: 'ayse',   total: 120, status: 'paid' }
+{ customer: 'mehmet', total:  80, status: 'paid' }
+{ customer: 'ayse',   total: 200, status: 'paid' }
+{ customer: 'can',    total:  50, status: 'cancelled' }
+{ customer: 'mehmet', total:  40, status: 'paid' }</pre>
+<p><b>Çözüm:</b></p>
+<ol>
+<li><code>$match status='paid'</code>: can'ın iptal siparişi elenir → 4 doküman.</li>
+<li><code>$group</code> customer'a göre:
+ ayse: toplam 120 + 200 = 320, adet 2, ort 160;
+ mehmet: toplam 80 + 40 = 120, adet 2, ort 60.</li>
+<li><code>$sort toplam -1</code>: 320 &gt; 120 → ayse önce.</li>
+</ol>
+<pre>[ { _id: 'ayse',   toplam: 320, adet: 2, ort: 160 },
+  { _id: 'mehmet', toplam: 120, adet: 2, ort: 60 } ]</pre>
+<p class="res"><b>Sonuç:</b> 2 grup. can hiç görünmez, çünkü <code>$match</code> grup öncesi çalıştı.</p>
+<p class="hint">⚠️ Sık hata: <code>$sum: 'total'</code> yazmak (dolar işaretsiz). Alan değerine erişmek için <code>'$total'</code> gerekir; dolar işaretsiz string sabit sayılır ve toplama yapılamaz (sonuç 0 olur).</p></div>
+
+<div class="ex"><h3>Örnek 5 (zor) — Model tasarımı ve E11000</h3>
+<p class="q">Soru: Bir blogda her yazının binlerce yorumu olabilir; her yorum yazarıyla gösterilir. (a) Yorumları gömmeli mi, ayrı koleksiyonda mı tutmalı? (b) Aynı e-posta ile ikinci kayıt denendiğinde kullanıcıya 409 nasıl dönülür?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>(a) “Binlerce” ve sürekli büyüyen veri → gömme 16 MB sınırına yaklaşabilir, her yorum eklemede büyük doküman yeniden yazılır. → <b>Ayrı <code>comments</code> koleksiyonu</b>: <code>{ post: ObjectId(ref Post), author: ObjectId(ref User), text, createdAt }</code> + <code>index({ post: 1, createdAt: -1 })</code>. Listeleme: <code>Comment.find({ post: id }).sort({createdAt:-1}).limit(20).populate('author','name')</code>.</li>
+<li>Pratik ara çözüm: post dokümanında yalnızca <code>commentCount</code> ve son 3 yorumu gömülü tutmak (okuma hızı için kontrollü tekrar — <i>denormalizasyon</i>).</li>
+<li>(b) Unique index ihlali MongoDB hatası olarak gelir:</li>
+</ol>
+<pre>app.use((err, req, res, next) =&gt; {
+  if (err.code === 11000) {
+    const alan = Object.keys(err.keyValue)[0];          // 'email'
+    return res.status(409).json({ error: `${alan} zaten kayıtlı` });
+  }
+  if (err.name === 'ValidationError') return res.status(400).json({ error: err.message });
+  if (err.name === 'CastError')       return res.status(400).json({ error: 'Geçersiz id' });
+  next(err);
+});</pre>
+<p class="res"><b>Sonuç:</b> (a) Referans + index (+ isteğe bağlı küçük gömülü özet); (b) <code>err.code === 11000</code> → 409.</p>
+<p class="hint">💡 “Önce <code>findOne</code> ile kontrol et, yoksa ekle” yaklaşımı iki eşzamanlı istekte <b>yarış durumu</b> (race condition) yaratır; asıl garanti unique index'tir.</p></div>
+
+<h2>📝 Alıştırmalar</h2>
+<ol>
+<li><code>ObjectId('507f1f77bcf86cd799439011')</code>'in ilk 4 byte'ı (8 hex hane) neyi kodlar? Bu id ne zaman üretilmiş?
+<details><summary>Cevabı göster</summary>Unix zaman damgası (saniye). 0x507f1f77 = 1 350 508 407 s → <b>2012-10-17 21:13:27 UTC</b> (<code>id.getTimestamp()</code> ile doğrulandı).</details></li>
+<li>Stok düşürürken <code>const p = await Product.findById(id); p.stock -= 1; await p.save();</code> neden riskli? Atomik alternatif?
+<details><summary>Cevabı göster</summary>Oku-değiştir-yaz arasında başka istek araya girebilir (lost update). Atomik: <code>Product.updateOne({ _id: id, stock: { $gt: 0 } }, { $inc: { stock: -1 } })</code>; <code>modifiedCount === 0</code> ise stok yok.</details></li>
+<li>Her kategorideki ürün sayısını ve ortalama fiyatı veren pipeline'ı yaz.
+<details><summary>Cevabı göster</summary><code>Product.aggregate([{ $group: { _id: '$category', adet: { $sum: 1 }, ortFiyat: { $avg: '$price' } } }, { $sort: { adet: -1 } }])</code></details></li>
+<li><code>.lean()</code> ne zaman kullanılmamalı?
+<details><summary>Cevabı göster</summary>Dönen nesne üzerinde <code>save()</code>, virtual, getter veya doküman metodu kullanacaksan. lean düz nesne döndürür; salt-okunur listelerde hız ve bellek kazancı sağlar.</details></li>
+</ol>
+
+<div class="sum-box"><b>📌 Özet</b>
+<ul>
+<li>MongoDB: koleksiyon + BSON doküman; Mongoose: şema, cast, doğrulama, hook, populate.</li>
+<li><code>unique</code> bir index'tir → hata kodu 11000 → 409. Güncellemede <code>new: true, runValidators: true</code>.</li>
+<li>Birlikte okunan ve sınırlı veri gömülür; büyüyen/bağımsız veri referanslanır.</li>
+<li>Aggregation: <code>$match</code> (önce) → <code>$group</code> → <code>$sort</code> → <code>$lookup</code> → <code>$project</code>.</li>
+<li>Sık sorgulanan alanlara index; derin sayfalamada cursor tabanlı yöntem.</li>
+</ul></div>
+
+
+<div class="tip-box navrow"><a href="/blog/nodejs/data11/index.html">← 11. Error Handling ve Logging</a><a href="/blog/nodejs/">📚 Ders ana sayfası</a><a href="/blog/nodejs/data13/index.html">13. PostgreSQL + Prisma →</a></div>
+
+</div></article></div></div>
+<footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+</body></html>

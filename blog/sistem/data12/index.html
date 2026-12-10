@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>12. Proje — Linux Sunucu Denetimi — Sistem Güvenliği | Evrim Ersin Kangal</title>
+    <meta name="keywords" content="sistem guvenligi, system security, kernel, hardening, malware, selinux, tpm" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/css/mdb.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/academicons@1.9.1/css/academicons.min.css">
+    <link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Roboto+Slab:100,300,400,500,700">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔒</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="canonical" href="https://kangal.github.io/blog/sistem/data12/">
+    <script src="/assets/js/theme.js"></script>
+    <script src="/assets/js/dark_mode.js"></script>
+    <style>
+      .post-content { line-height: 1.65; }
+      .post-content h3 { margin-top: 2.2rem; margin-bottom: 0.6rem; color: #311B92; border-bottom: 2px solid #EDE7F6; padding-bottom: 6px; }
+      .post-content h4 { margin-top: 1.4rem; margin-bottom: 0.4rem; color: #5E35B1; }
+      .post-content p { margin: 0.6rem 0; }
+      .post-content ul, .post-content ol { margin: 0.5rem 0 1rem; padding-left: 1.4rem; }
+      table { width:100%; border-collapse:collapse; margin:14px 0 20px; font-size:0.95rem; }
+      th, td { border:1px solid #E0E6EE; padding:10px 12px; text-align:left; vertical-align:top; }
+      th { background-color:#EDE7F6; color:#311B92; font-weight:700; }
+      tr:nth-child(even) td { background-color:#FAFBFD; }
+      code { background-color:#FFF3E0; color:#BF360C; padding:2px 6px; border-radius:4px; font-family:"Courier New", monospace; font-size:0.92em; }
+      pre { background-color:#F5F7FA; color:#1A0544; overflow-x:auto; font-size:13.5px; line-height:1.55; font-family:"Courier New", monospace; text-align:left; white-space:pre; padding:14px 16px; border-radius:8px; border-left:4px solid #311B92; display:block; margin:12px 0; max-width:100%; }
+      pre code { background:transparent; color:inherit; padding:0; }
+      .viz-card { background:#fff; border:1px solid #E0E6EE; border-radius:12px; padding:18px; margin:22px auto; max-width:860px; box-shadow:0 4px 14px rgba(49,27,146,0.1); }
+      .viz-title { font-size:0.98rem; font-weight:700; color:#311B92; margin:0 0 6px; text-align:center; }
+      .viz-caption { font-size:0.85rem; color:#546E7A; text-align:center; margin-top:10px; font-style:italic; line-height:1.5; }
+      .viz-svg { display:block; width:100%; height:auto; max-width:100%; }
+      .ozet-kutu { background:linear-gradient(135deg,#EDE7F6,#FFF3E0); border-left:5px solid #311B92; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .ozet-kutu b { color:#1A0544; }
+      .compare-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px; margin:14px 0; }
+      .compare-cell { padding:14px 16px; border-radius:10px; font-size:0.92rem; }
+      .compare-cell b { font-size:1.02rem; display:block; margin-bottom:4px; }
+      .quiz-box { background: linear-gradient(135deg,#FFFDE7,#F3E5F5); border:2px solid #6A1B9A; border-radius:12px; padding:18px 20px; margin:20px auto; max-width:880px; }
+      .quiz-box h3.quiz-title { color:#4A148C; margin:0 0 8px; font-size:1.05rem; border:none; padding:0; }
+      .quiz-box .quiz-intro { color:#546E7A; font-size:0.9rem; font-style:italic; margin-bottom:14px; }
+      .quiz-q { background:#fff; border:1px solid #CE93D8; border-radius:8px; padding:12px 14px; margin:10px 0; }
+      .quiz-q .q-text { font-weight:600; color:#4A148C; margin-bottom:8px; font-size:0.96rem; }
+      .quiz-q .q-opts { display:flex; flex-direction:column; gap:6px; }
+      .quiz-q .q-opt { text-align:left; background:#F3E5F5; border:1px solid #CE93D8; border-radius:6px; padding:8px 12px; cursor:pointer; font-size:0.92rem; color:#37474F; transition:all 0.15s; }
+      .quiz-q .q-opt:hover:not(:disabled) { background:#E1BEE7; border-color:#6A1B9A; }
+      .quiz-q .q-opt.correct { background:#C8E6C9; border-color:#2E7D32; color:#1B5E20; font-weight:600; }
+      .quiz-q .q-opt.wrong { background:#FFCDD2; border-color:#C62828; color:#B71C1C; }
+      .quiz-q .q-opt:disabled { cursor:default; }
+      .quiz-q .q-explain { margin-top:8px; font-size:0.88rem; color:#37474F; background:#F5F5F5; padding:8px 10px; border-radius:6px; display:none; border-left:3px solid #6A1B9A; }
+      .quiz-q .q-explain.show { display:block; }
+      .quiz-score { margin-top:14px; font-weight:700; color:#4A148C; text-align:center; padding:10px; background:#fff; border-radius:8px; }
+      .quiz-reset { background:#6A1B9A; color:#fff; border:none; padding:6px 14px; border-radius:6px; font-size:0.88rem; cursor:pointer; margin-top:8px; }
+      .uh-box { background:linear-gradient(135deg,#E8EAF6,#D1C4E9); border-left:5px solid #311B92; padding:14px 18px; margin:20px 0; border-radius:8px; }
+      .uh-box .uh-title { color:#1A0544; font-weight:700; margin-bottom:8px; font-size:1rem; }
+      .antipattern { background:linear-gradient(135deg,#FFEBEE,#FFCDD2); border-left:5px solid #C62828; padding:12px 16px; margin:14px 0; border-radius:6px; font-size:0.93rem; }
+      .antipattern b { color:#B71C1C; }
+      .exercise-box { background:linear-gradient(135deg,#FFF9C4,#FFECB3); border-left:5px solid #F57F17; border-radius:8px; padding:14px 18px; margin:20px auto; max-width:880px; }
+      .exercise-box h3.ex-title { color:#E65100; margin:0 0 10px; font-size:1.05rem; border:none; padding:0; }
+      .exercise-box ol { margin:8px 0 0 0; padding-left:1.4rem; }
+      .exercise-box li { margin:8px 0; font-size:0.94rem; color:#37474F; }
+      .exercise-box details { margin-top:6px; background:#FFFDE7; padding:6px 10px; border-radius:6px; font-size:0.88rem; }
+      .exercise-box details summary { cursor:pointer; color:#E65100; font-weight:600; }
+      .hedef-kutu { background:#E8F5E9; border-left:5px solid #2E7D32; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .hedef-kutu b { color:#1B5E20; }
+      .ornek { background:#fff; border:1px solid #D1C4E9; border-left:5px solid #5E35B1; border-radius:8px; padding:12px 16px; margin:16px 0; }
+      .ornek .ornek-baslik { font-weight:700; color:#311B92; margin-bottom:6px; }
+      .ornek .sonuc { background:#E8F5E9; border-radius:6px; padding:6px 10px; margin:8px 0; }
+      .ornek .ipucu { background:#FFF8E1; border-radius:6px; padding:6px 10px; margin:8px 0; font-size:0.92rem; }
+      .ders-nav { display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; margin:26px 0 10px; padding-top:12px; border-top:2px solid #EDE7F6; font-size:0.95rem; }
+    </style>
+  </head>
+  <body class="fixed-top-nav ">
+    <header>
+      <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top">
+        <div class="container">
+          <a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a>
+          <button class="navbar-toggler collapsed ml-auto" type="button" data-toggle="collapse" data-target="#navbarNav"><span class="icon-bar top-bar"></span><span class="icon-bar middle-bar"></span><span class="icon-bar bottom-bar"></span></button>
+          <div class="collapse navbar-collapse text-right" id="navbarNav">
+            <ul class="navbar-nav ml-auto flex-nowrap">
+              <li class="nav-item "><a class="nav-link" href="/">about</a></li>
+              <li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li>
+              <li class="nav-item "><a class="nav-link" href="/projects/">projects</a></li>
+              <div class="toggle-container"><a id="light-toggle"><i class="fas fa-moon"></i><i class="fas fa-sun"></i></a></div>
+            </ul>
+          </div>
+        </div>
+      </nav>
+    </header>
+    <div class="container mt-5">
+      <div class="post">
+        <header class="post-header">
+          <h2 class="post-title">12. Proje — Linux Sunucu Güvenlik Denetimi</h2>
+          <p class="post-description"><a href="/blog/sistem/">← Sistem Güvenliği Müfredatı</a></p>
+        </header>
+        <article class="post-content" style="text-align:justify">
+          <div class="container">
+<div class="hedef-kutu"><b>🎯 Bu projede:</b>
+<ul>
+  <li>Kendine ait (veya yazılı izinli) bir Linux sunucuyu uçtan uca, 7 aşamalı bir metodolojiyle denetleyeceksin,</li>
+  <li>Varlık envanteri ve tehdit modeli çıkarıp bulguları <b>risk = olasılık × etki</b> ile önceliklendireceksin,</li>
+  <li>Lynis + OpenSCAP ile önce/sonra ölçümü yapacak, düzeltmeleri idempotent bir Ansible playbook'uyla uygulayacaksın,</li>
+  <li>Kanıtlarla desteklenmiş profesyonel bir denetim raporu (PDF) ve GitHub deposu teslim edeceksin.</li>
+</ul></div>
+
+<p style="font-size:0.9rem;color:#546E7A">⚖️ <b>Kapsam kuralı:</b> Denetim yalnızca sana ait bir VM'de (VirtualBox, Multipass, bulut deneme hesabı) veya sistem sahibinin <b>yazılı izniyle</b> yapılır. Proje savunma odaklıdır: amaç açık bulmak ve kapatmaktır, istismar etmek değil.</p>
+
+<h3>💡 Sezgi — Denetim bir hikâye anlatır</h3>
+<p>Önceki 11 derste tek tek mekanizmaları öğrendin. Gerçek hayatta ise bir yönetici sana "Bu sunucu ne kadar güvenli, neyi önce düzeltelim?" diye sorar. <b>Güvenlik denetimi</b> (security audit), bir sistemin mevcut durumunu bir referansa (CIS Benchmark, kurum politikası) göre sistematik olarak ölçme, farkları riskine göre sıralama ve düzeltme planı sunma işidir. İyi bir denetim raporu şu hikâyeyi anlatır: <i>Neyi inceledik → Neler bulduk → Hangisi ne kadar tehlikeli → Ne yaptık → Şimdi durum ne → Bundan sonra nasıl izleyeceğiz.</i></p>
+<div class="ornek"><div class="ornek-baslik">Benzetme — Periyodik araç muayenesi</div>
+<p>Bir araç muayenesi arızaları tek tek listeler, her arızayı tehlikesine göre sıralar ve tamir planı çıkarır. Muayene raporu "araç iyi" demez; "fren balatası aşınmış, hemen değişmeli; far ayarı 30 gün içinde yapılmalı" gibi kanıtlı ve önceliklendirilmiş bir liste verir. Güvenlik denetimi de aynı mantıkla çalışır.</p></div>
+<div class="ornek"><div class="ornek-baslik">Örnek — Hikâye cümlesi: zayıf ve güçlü bulgu</div>
+<p><b>Zayıf:</b> "Sunucuda birkaç güvenlik sorunu var."</p>
+<p><b>Güçlü:</b> "web01 üzerinde root girişine parolayla izin veriliyor (ilgili CIS maddesi; kanıt: <code>sshd -T</code> çıktısı, 20 Kasım). Olasılık 4, etki 5, risk 20. Öneri: anahtar tabanlı giriş ve AllowGroups ile erişimi sınırlamak."</p>
+<div class="sonuc"><b>Sonuç:</b> İyi bir bulgu cümlesi ne, neden, kanıt, risk ve öneri bilgisini tek seferde taşır.</div></div>
+
+<div class="viz-card">
+  <div class="viz-title">🗺️ 7 Aşamalı Denetim Metodolojisi</div>
+  <svg class="viz-svg" viewBox="0 0 660 230" xmlns="http://www.w3.org/2000/svg">
+    <g font-size="11" text-anchor="middle">
+      <rect x="5" y="60" width="86" height="70" rx="8" fill="#311B92"/><text x="48" y="88" fill="#fff" font-weight="700">1. Keşif</text><text x="48" y="106" fill="#fff" font-size="9">envanter</text>
+      <rect x="99" y="60" width="86" height="70" rx="8" fill="#4527A0"/><text x="142" y="88" fill="#fff" font-weight="700">2. Tehdit</text><text x="142" y="106" fill="#fff" font-size="9">STRIDE</text>
+      <rect x="193" y="60" width="86" height="70" rx="8" fill="#512DA8"/><text x="236" y="88" fill="#fff" font-weight="700">3. Denetim</text><text x="236" y="106" fill="#fff" font-size="9">Lynis, oscap</text>
+      <rect x="287" y="60" width="86" height="70" rx="8" fill="#5E35B1"/><text x="330" y="88" fill="#fff" font-weight="700">4. Gap</text><text x="330" y="106" fill="#fff" font-size="9">risk skoru</text>
+      <rect x="381" y="60" width="86" height="70" rx="8" fill="#2E7D32"/><text x="424" y="88" fill="#fff" font-weight="700">5. Düzeltme</text><text x="424" y="106" fill="#fff" font-size="9">Ansible</text>
+      <rect x="475" y="60" width="86" height="70" rx="8" fill="#388E3C"/><text x="518" y="88" fill="#fff" font-weight="700">6. İzleme</text><text x="518" y="106" fill="#fff" font-size="9">auditd, SIEM</text>
+      <rect x="569" y="60" width="86" height="70" rx="8" fill="#E65100"/><text x="612" y="88" fill="#fff" font-weight="700">7. Rapor</text><text x="612" y="106" fill="#fff" font-size="9">PDF + kanıt</text>
+    </g>
+    <g stroke="#311B92" stroke-width="2"><line x1="91" y1="95" x2="99" y2="95"/><line x1="185" y1="95" x2="193" y2="95"/><line x1="279" y1="95" x2="287" y2="95"/><line x1="373" y1="95" x2="381" y2="95"/><line x1="467" y1="95" x2="475" y2="95"/><line x1="561" y1="95" x2="569" y2="95"/></g>
+    <path d="M424 130 Q424 190 330 190 Q236 190 236 130" fill="none" stroke="#E65100" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="330" y="212" font-size="11" fill="#BF360C" text-anchor="middle">Düzeltmeden sonra tekrar tara (5 → 3): önce/sonra karşılaştırması raporun kanıtıdır</text>
+    <text x="330" y="40" font-size="12" font-weight="700" fill="#311B92" text-anchor="middle">Ders bağlantıları: 1 → aşama 2 · 3,4,7 → aşama 3 · 9 → aşama 6 · 11 → aşama 5</text>
+  </svg>
+  <div class="viz-caption">Aşamalar sıralıdır ama döngüseldir: düzeltme sonrası yeniden ölçüm yapılmadan "düzelttim" denmez.</div>
+</div>
+
+<h3>1️⃣ Keşif (Discovery) — Varlık Envanteri</h3>
+<p><b>Varlık envanteri</b> (asset inventory), sistemde neyin bulunduğunun listesidir: donanım/OS, açık portlar, servisler, kullanıcılar, kritik veri. Bilmediğin şeyi koruyamazsın.</p>
+<pre><code># Yalnızca okuma yapan keşif komutları — çıktıları kanit/01-kesif/ altına kaydet
+hostnamectl; uname -r; cat /etc/os-release
+ss -tulpn                                   # dinleyen portlar ve süreçler
+systemctl list-units --type=service --state=running
+getent passwd | awk -F: '$3&gt;=1000 || $3==0 {print $1,$3,$7}'   # insan kullanıcılar + root
+getent group sudo wheel
+find / -xdev -perm -4000 -type f 2&gt;/dev/null   # SUID dosyaları (3. ders)
+apt list --upgradable 2&gt;/dev/null | wc -l   # (RHEL: dnf check-update)
+lsblk -f; df -h; mount | grep -E ' /(tmp|var|home) '</code></pre>
+<table>
+  <tr><th>Varlık</th><th>Tür</th><th>Sahip</th><th>Kritiklik (1–5)</th><th>Not</th></tr>
+  <tr><td>web01 (Ubuntu 22.04)</td><td>Sunucu</td><td>Öğrenci</td><td>4</td><td>nginx + PHP-FPM, internete açık 80/443</td></tr>
+  <tr><td>MariaDB veritabanı</td><td>Veri</td><td>Öğrenci</td><td>5</td><td>Kullanıcı kayıtları (kişisel veri)</td></tr>
+  <tr><td>SSH (22/tcp)</td><td>Yönetim arayüzü</td><td>Öğrenci</td><td>5</td><td>Tek yönetim kapısı</td></tr>
+  <tr><td>/srv/yedek</td><td>Yedek</td><td>Öğrenci</td><td>4</td><td>Gece DB dump'ı</td></tr>
+</table>
+
+<h3>2️⃣ Tehdit Modeli</h3>
+<p>1. dersteki <b>STRIDE</b>'ı her varlığa uygula ve <b>güven sınırlarını</b> (internet ↔ nginx, nginx ↔ PHP, PHP ↔ DB, yönetici ↔ SSH) çiz. Her tehdit için "hangi kontrol bunu önler/tespit eder?" sütununu doldur; boş kalan satırlar denetimde öncelikli bakılacak yerlerdir. Saldırgan profillerini de yaz: internetten otomatik tarayıcılar, parolası sızmış bir kullanıcı, ele geçirilmiş bir web uygulaması.</p>
+<div class="ornek"><div class="ornek-baslik">Örnek — PHP ↔ DB güven sınırı için STRIDE</div>
+<table>
+  <tr><th>STRIDE</th><th>Bu sınırdaki tehdit</th><th>Kontrol</th></tr>
+  <tr><td>S (Spoofing)</td><td>Başka bir sürecin PHP uygulamasını taklit etmesi</td><td>DB'ye ayrı ve sınırlı yetkili bir kullanıcı</td></tr>
+  <tr><td>T (Tampering)</td><td>Sorgunun değiştirilmesi (SQL enjeksiyonu)</td><td>Hazırlanmış sorgular (prepared statements)</td></tr>
+  <tr><td>I (Information disclosure)</td><td>Kullanıcı kayıtlarının sızması</td><td>DB yalnızca yerel ağdan erişilebilir; kişisel veriler şifreli tutulur</td></tr>
+  <tr><td>D (Denial of service)</td><td>Pahalı sorgularla veritabanının kilitlenmesi</td><td>Sorgu zaman aşımı ve bağlantı limitleri</td></tr>
+</table>
+<p>Bu tablo tek bir sınır için dört satır örneğidir. Denetimde boş kalan hücreler, öncelikli olarak bakılacak yerleri gösterir.</p></div>
+<div class="ornek"><div class="ornek-baslik">Örnek — Yönetici ↔ SSH güven sınırı</div>
+<p>Yöneticinin dizüstü bilgisayarından 22/tcp'ye gelen bağlantı bir güven sınırıdır. Spoofing'e karşı anahtar tabanlı kimlik doğrulama, Information disclosure'a karşı yalnızca yönetim ağından erişim (<code>ip saddr 10.10.0.0/24</code>), Denial of service'e karşı ise <code>MaxStartups</code> ve fail2ban gibi hız sınırları kontrol olarak yazılır.</p></div>
+
+<h3>3️⃣ Denetim (Audit) — Ölçüm</h3>
+<pre><code># Lynis: genel bakış + hardening index
+sudo lynis audit system --quiet --report-file kanit/03-denetim/lynis-once.dat
+grep -E '^hardening_index|^warning\[\]' kanit/03-denetim/lynis-once.dat
+
+# OpenSCAP: CIS Level 1 Server profili ile resmi pass/fail raporu
+sudo oscap xccdf eval \
+  --profile xccdf_org.ssgproject.content_profile_cis_level1_server \
+  --results kanit/03-denetim/oscap-once.xml --report kanit/03-denetim/oscap-once.html \
+  /usr/share/xml/scap/ssg/content/ssg-ubuntu2204-ds.xml
+
+# Manuel kontroller (araçların göremediği bağlam)
+sudo sshd -T | grep -E 'permitrootlogin|passwordauthentication'
+sudo auditctl -l; sudo nft list ruleset; sysctl kernel.randomize_va_space</code></pre>
+<p>Araç çıktısı ham veridir; her bulguyu <b>manuel olarak doğrula</b> (yanlış pozitifleri ele) ve kanıtını (komut + çıktı + tarih) sakla.</p>
+<div class="ornek"><div class="ornek-baslik">Örnek — Ham Lynis çıktısını yorumlamak</div>
+<pre><code>grep -E '^hardening_index|^warning\[\]' kanit/03-denetim/lynis-once.dat
+# (örnek çıktı; değerler sisteme göre değişir)
+# hardening_index=58
+# warning[]=TEST-KODU|Aciklama metni|...</code></pre>
+<p>Hardening index 58 bir başlangıç noktasıdır. Uyarılar ise doğrulanmadan rapora alınmaz: her <code>warning[]</code> satırı için <code>sshd -T</code> gibi bağımsız bir komutla durum kontrol edilir. Doğrulanan uyarı "bulgu", doğrulanamayan uyarı ise "yanlış pozitif adayı" olarak not edilir.</p>
+<div class="sonuc"><b>Sonuç:</b> Araç çıktısı bir hipotezdir; bağımsız komutun çıktısı kanıttır.</div></div>
+
+<h3>4️⃣ Gap Analizi ve Risk Skoru</h3>
+<p><b>Gap analizi</b> (boşluk analizi), mevcut durum ile hedef durum (CIS profili, politika) arasındaki farkların listesidir. Her fark bir <b>bulgu</b>dur ve 1–5 ölçeğinde <b>olasılık</b> (bu zayıflığın istismar edilme ihtimali) ve <b>etki</b> (istismar edilirse zarar) ile puanlanır:</p>
+<table>
+  <tr><th>Risk = O × E</th><th>Seviye</th><th>Hedef düzeltme süresi</th></tr>
+  <tr><td>15–25</td><td style="color:#B71C1C"><b>Kritik / Yüksek</b></td><td>Hemen / 7 gün içinde</td></tr>
+  <tr><td>8–14</td><td style="color:#E65100"><b>Orta</b></td><td>30 gün</td></tr>
+  <tr><td>1–7</td><td style="color:#2E7D32"><b>Düşük</b></td><td>Planlı bakımda / risk kabulü</td></tr>
+</table>
+
+<p><b>Neden çarpım?</b> Risk, "kötü bir şeyin olma ihtimali" ile "olursa ne kadar kötü olacağı"nın birleşimidir. Toplama yerine çarpma kullanılır, çünkü iki faktörden biri çok küçükse risk de küçük kalmalıdır: hiç istismar edilemeyecek (O = 1) ama etkisi büyük (E = 5) bir bulgu 5 puan alır ve "Düşük" kalır. Toplamada ise 6 puanla diğerlerine yaklaşırdı. Yine de bu ölçek <b>sıralı</b> (ordinal) bir ölçektir: 20 puanlık bir risk, 10 puanlıktan "tam iki kat" tehlikeli demek değildir, yalnızca daha önce ele alınması gerektiğini gösterir.</p>
+<p><b>Her bulgu düzeltilmek zorunda değildir.</b> Risk yönetiminde dört seçenek vardır: <b>azaltmak</b> (kontrol eklemek, ör. SSH'ı kısıtlamak), <b>kaçınmak</b> (riskli hizmeti tamamen kaldırmak), <b>aktarmak</b> (ör. sigorta ya da yönetilen bir hizmete devretmek) ve <b>kabul etmek</b> (gerekçesi ve onaylayan kişiyle belgelemek). Düzeltmeden sonra geriye kalan riske <b>artık risk</b> (residual risk) denir. Raporda her bulgu için hem başlangıç hem artık risk puanını göstermek, yapılan işin etkisini açıkça ortaya koyar. Örneğin BULGU-01 için O × E = 4 × 5 = 20 iken, anahtar tabanlı giriş ve <code>AllowGroups</code> sonrası O = 1'e düşer ve artık risk 1 × 5 = 5 olur.</p>
+
+<h3>5️⃣ Düzeltme (Remediation) — Ansible Playbook İskeleti</h3>
+<p>Düzeltmeler elle değil, sürüm kontrollü ve <b>idempotent</b> (11. ders) bir playbook ile yapılır; böylece aynı iş başka sunucuda tekrarlanabilir ve git geçmişi değişikliklerin kanıtı olur.</p>
+<pre><code>proje/
+├── envanter.ini
+├── site.yml
+├── group_vars/all.yml          # ssh_izinli_ag, yonetici_grubu ...
+└── roles/
+    ├── ssh/      tasks/main.yml  handlers/main.yml
+    ├── sysctl/   tasks/main.yml
+    ├── firewall/ tasks/main.yml  templates/nftables.conf.j2
+    ├── auditd/   tasks/main.yml  files/50-guvenlik.rules
+    └── paketler/ tasks/main.yml  # unattended-upgrades, gereksiz paket kaldırma</code></pre>
+<pre><code># site.yml
+- name: web01 sertlestirme
+  hosts: web
+  become: true
+  roles:
+    - paketler
+    - ssh
+    - sysctl
+    - firewall
+    - auditd
+
+# roles/auditd/tasks/main.yml
+- name: auditd kur
+  ansible.builtin.package:
+    name: auditd
+    state: present
+- name: Guvenlik kurallarini yerlestir
+  ansible.builtin.copy:
+    src: 50-guvenlik.rules
+    dest: /etc/audit/rules.d/50-guvenlik.rules
+    owner: root
+    group: root
+    mode: "0640"
+  notify: auditd kurallarini yukle</code></pre>
+<pre><code>ansible-playbook -i envanter.ini site.yml --check --diff | tee kanit/05-duzeltme/check.txt
+ansible-playbook -i envanter.ini site.yml               | tee kanit/05-duzeltme/uygula.txt
+ansible-playbook -i envanter.ini site.yml               | tee kanit/05-duzeltme/idempotent.txt  # changed=0</code></pre>
+
+<h3>6️⃣ İzleme (Monitoring)</h3>
+<p>Düzeltilen durum kalıcı olmalıdır. 9. dersteki gibi auditd kuralları (kimlik dosyaları, sudoers, sshd_config, modül yükleme), logların uzak sunucuya iletimi ve en az iki alarm (brute-force + başarılı giriş korelasyonu, sudoers değişikliği) kur. Ayrıca haftalık zamanlanmış Lynis/OpenSCAP taraması ile <b>drift</b> (yapılandırma sapması) takibi yap.</p>
+<div class="ornek"><div class="ornek-baslik">Örnek — Yapılandırma dosyaları için auditd kuralları</div>
+<pre><code># /etc/audit/rules.d/50-guvenlik.rules (özet)
+-w /etc/ssh/sshd_config -p wa -k sshd_degisim
+-w /etc/sudoers -p wa -k sudoers_degisim
+-w /etc/sudoers.d/ -p wa -k sudoers_degisim
+
+# Aşağıdakiler dosya içeriği değil, kabukta çalıştırılan komutlardır:
+sudo augenrules --load
+sudo ausearch -k sshd_degisim -i | tail -n 5</code></pre>
+<p><code>-w</code> bir dosya ya da dizini izler, <code>-p wa</code> yazma ve öznitelik değişikliklerini, <code>-k</code> ise aramada kullanılacak bir etiketi belirtir. Kural yüklendikten sonra dosya değiştirildiğinde kayıt <code>ausearch</code> ile görülebilir.</p></div>
+<div class="ornek"><div class="ornek-baslik">Örnek — Haftalık drift taraması (cron)</div>
+<pre><code># crontab -e  (root)   — /var/log/lynis dizininin var olduğu varsayılır
+# lynis'in yolu dağıtıma göre değişir (/usr/bin veya /usr/sbin); kendi sisteminde `command -v lynis` ile bak
+0 3 * * 0 /usr/bin/lynis audit system --quiet --report-file /var/log/lynis/haftalik-$(date +\%F).dat</code></pre>
+<p>Her pazar 03:00'te tarama yapılır ve tarih damgalı bir rapor üretilir. Önceki raporla karşılaştırmak (ör. <code>diff</code>) hangi bulgunun yeniden açıldığını gösterir. Crontab içinde <code>%</code> işareti <code>\%</code> olarak kaçırılmalıdır.</p></div>
+
+<h3>7️⃣ Rapor — Şablon ve Kanıt</h3>
+<table>
+  <tr><th>Bölüm</th><th>İçerik</th></tr>
+  <tr><td>1. Yönetici özeti</td><td>1 sayfa, teknik olmayan dil: genel risk durumu, en kritik 3 bulgu, önce/sonra skorları</td></tr>
+  <tr><td>2. Kapsam ve yöntem</td><td>Hangi sistem, hangi tarih, hangi referans (CIS L1), hangi araçlar, kapsam dışı olanlar</td></tr>
+  <tr><td>3. Varlık envanteri + tehdit modeli</td><td>Tablolar ve veri akış diyagramı</td></tr>
+  <tr><td>4. Bulgular</td><td>Her bulgu: ID, başlık, açıklama, kanıt, O/E/risk, ilgili CIS maddesi / ATT&amp;CK tekniği, öneri</td></tr>
+  <tr><td>5. Düzeltmeler</td><td>Uygulanan değişiklik, playbook rolü, doğrulama kanıtı</td></tr>
+  <tr><td>6. Kalan risk ve istisnalar</td><td>Düzeltilmeyen bulgular, gerekçe, risk kabulü</td></tr>
+  <tr><td>7. İzleme planı + ekler</td><td>auditd kuralları, alarm örnekleri, ham araç çıktıları</td></tr>
+</table>
+<pre><code>BULGU-01  Root ile parola tabanlı SSH girişi açık
+Kanıt   : 2026-11-20 14:02  `sshd -T` → permitrootlogin yes, passwordauthentication yes
+Referans: CIS Ubuntu 22.04 – SSH root login / password auth maddeleri ; ATT&amp;CK T1110, T1078
+Risk    : Olasılık 4 × Etki 5 = 20 (Kritik)
+Öneri   : PermitRootLogin no, PasswordAuthentication no, AllowGroups sshusers
+Durum   : Düzeltildi (roles/ssh) — 2026-11-21 doğrulama: `sshd -T` → no / no</code></pre>
+
+<p><b>Yönetici özeti nasıl yazılır?</b> Raporun ilk sayfasını teknik olmayan biri okuyacaktır. Komut çıktısı değil, iş diliyle yazılmış üç bilgi beklenir: durum, en büyük risk ve istenen karar. Örnek: <i>"web01 sunucusunda 12 bulgu tespit edildi; 2'si kritikti ve düzeltildi. Kalan en yüksek risk, yedeklerin aynı sunucuda tutulmasıdır (fidye yazılımı durumunda yedekler de kaybolur). Ayrı bir yedek deposu için bütçe onayı gerekmektedir."</i> Teknik ayrıntılar ve kanıtlar ise eklere konur.</p>
+
+<h3>⚠️ Projede Sık Yapılan Hatalar</h3>
+<ul>
+  <li><b>Önce düzeltip sonra ölçmek:</b> "Önce" durumunun kanıtı alınmazsa iyileşme gösterilemez. Denetime başlamadan VM'in anlık görüntüsünü (snapshot) almak hem kanıt hem geri dönüş yolu sağlar.</li>
+  <li><b>Kanıtları zaman damgasız kaydetmek:</b> Tarihi ve komutu belli olmayan bir ekran görüntüsü, bulgunun ne zaman ve nasıl doğrulandığını göstermez.</li>
+  <li><b>Araç çıktısını rapor diye sunmak:</b> Lynis/OpenSCAP çıktısı ham veridir; doğrulanmamış bulgular yanlış pozitifler içerir (Örnek 4).</li>
+  <li><b>Kapsamı aşmak:</b> Yalnızca sana ait ve yazılı izin verilen sistemler denetlenir; aynı ağdaki başka makineleri taramak etik ve hukuki sorun yaratır.</li>
+  <li><b>Araç ve profil sürümünü yazmamak:</b> Aynı taramanın tekrarlanabilmesi için Lynis/OpenSCAP sürümü ve kullanılan profil adı rapora eklenmelidir.</li>
+</ul>
+
+<h3>🏆 Değerlendirme Rubriği (100 puan)</h3>
+<table>
+  <tr><th>Kriter</th><th>Ağırlık</th><th>Tam puan için</th></tr>
+  <tr><td>Kapsam + varlık envanteri</td><td>10</td><td>Tüm servis/port/kullanıcılar listelenmiş, kritiklik gerekçeli</td></tr>
+  <tr><td>Tehdit modeli</td><td>15</td><td>DFD + güven sınırları + her varlık için STRIDE</td></tr>
+  <tr><td>Denetim kalitesi</td><td>20</td><td>Lynis + OpenSCAP + manuel doğrulama, yanlış pozitifler ayıklanmış</td></tr>
+  <tr><td>Gap analizi + risk</td><td>15</td><td>Tutarlı O×E puanlama, önceliklendirme mantıklı</td></tr>
+  <tr><td>Düzeltme (Ansible)</td><td>20</td><td>Rol yapısı, idempotent (ikinci çalıştırma changed=0), --check kanıtı</td></tr>
+  <tr><td>İzleme</td><td>10</td><td>auditd kuralları + en az 2 test edilmiş alarm</td></tr>
+  <tr><td>Rapor</td><td>10</td><td>Yönetici özeti, kanıtlar, kalan risk, okunabilirlik</td></tr>
+</table>
+
+<div class="antipattern"><b>❌ Anti-Pattern: "Lynis skoru 90 oldu, sunucu güvenli."</b> Skor bir göstergedir, hedef değil. Skoru yükseltmek için işe yaramayan ama puan getiren ayarlar yapıp kritik bir bulguyu (ör. internete açık yönetim paneli) atlamak mümkündür. Rapor riski anlatmalı; skor yalnızca önce/sonra kanıtıdır.</div>
+
+<h3>✍️ Çözümlü Örnekler — Bulgu → Risk → Düzeltme → Doğrulama</h3>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 1 (Kolay) — Bulguları önceliklendir</div>
+<p><b>Soru:</b> Denetimde şu bulgular çıktı (O, E): (a) Root + parola ile SSH açık (4, 5) (b) OpenSSL güvenlik yaması eksik (3, 5) (c) auditd kurulu değil (3, 3) (d) <code>/srv/yedek</code> herkese yazılabilir (2, 4) (e) NTP senkronu yok (2, 2). Risk skorlarını hesapla ve sırala.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>(a) 4 × 5 = <b>20</b> → Kritik. (b) 3 × 5 = <b>15</b> → Yüksek.</li>
+  <li>(c) 3 × 3 = <b>9</b> → Orta. (d) 2 × 4 = <b>8</b> → Orta.</li>
+  <li>(e) 2 × 2 = <b>4</b> → Düşük.</li>
+  <li>Sıra: a (20) → b (15) → c (9) → d (8) → e (4).</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> Önce SSH (hemen), sonra yama (7 gün), ardından auditd ve yedek izinleri (30 gün), NTP planlı bakımda.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Düşük skorlu bulguları "önemsiz" saymak. NTP'nin olmaması tek başına düşük risktir, ama log zaman damgalarını bozarak (c)'deki denetim çabasını zayıflatır. Bulgular arasındaki bağımlılığı raporda belirt.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 2 (Orta) — SSH bulgusunun tam yaşam döngüsü</div>
+<p><b>Soru:</b> BULGU-01'i (root + parola SSH) kendini kilitlemeden düzelt ve doğrulamasını kanıtla.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li><b>Hazırlık:</b> Yönetici kullanıcıyı oluştur, <code>sshusers</code> ve <code>sudo</code> gruplarına ekle, açık anahtarını <code>authorized_keys</code>'e koy; <i>yeni bir terminalde</i> anahtarla girişi ve <code>sudo -v</code>'yi test et.</li>
+  <li><b>Düzeltme:</b> <code>roles/ssh</code> görevini (lineinfile + <code>validate: sshd -t -f %s</code>) önce <code>--check --diff</code> ile çalıştır, sonra uygula. Handler <code>reload</code> yapar, mevcut oturum düşmez.</li>
+  <li><b>Doğrulama 1 (yapılandırma):</b> <code>sshd -T | grep -E 'permitrootlogin|passwordauthentication'</code> → <code>permitrootlogin no</code>, <code>passwordauthentication no</code>.</li>
+  <li><b>Doğrulama 2 (davranış):</b> başka bir makineden <code>ssh -o PubkeyAuthentication=no kullanici@web01</code> → "Permission denied (publickey)". Parola sorulmaması kanıttır.</li>
+  <li><b>Doğrulama 3 (idempotent):</b> playbook'u tekrar çalıştır → ssh rolünde <code>changed=0</code>.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> Bulgu "Düzeltildi" durumuna geçer; kanıt = üç komut çıktısı + tarih + playbook commit hash'i.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Yalnızca dosyayı düzenleyip servisi yeniden yüklemeyi veya sonucu test etmeyi unutmak. "Dosyada no yazıyor" kanıt değildir; çalışan servisin davranışı kanıttır.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 3 (Orta) — Önce/sonra uyum karşılaştırması</div>
+<p><b>Soru:</b> OpenSCAP: 230 kural, 28 notapplicable. Önce 121 pass; düzeltme sonrası 176 pass. Lynis hardening index 58 → 81. Raporun yönetici özeti için iyileşmeyi hesapla.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Uygulanabilir kural = 230 − 28 = 202.</li>
+  <li>Önce: 121 / 202 = <b>%59,9</b>. Sonra: 176 / 202 = <b>%87,1</b>. Artış: 27,2 yüzde puanı.</li>
+  <li>Kalan başarısız kural: 202 − 176 = <b>26</b> → her biri için ya düzeltme planı ya gerekçeli istisna yazılmalı.</li>
+  <li>Lynis: 81 − 58 = <b>+23</b> puan.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> CIS L1 uyumu %59,9 → %87,1; Lynis 58 → 81; 26 açık kural raporun "kalan risk" bölümünde ele alınır.</div>
+<div class="ipucu"><b>💡 İpucu:</b> Yönetici özetinde yüzdelerin yanına <i>en kritik kalan bulguyu</i> da yaz. "%87" tek başına "neredeyse tamam" izlenimi verir; açık kalan bir kritik bulgu bu izlenimi doğru biçimde düzeltir.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 4 (Orta) — Yanlış pozitif mi?</div>
+<p><b>Soru:</b> OpenSCAP "Ensure /tmp is a separate partition" kuralını <i>fail</i> veriyor. Oysa sunucuda <code>systemd</code> tmp.mount ile <code>/tmp</code> tmpfs olarak bağlı ve <code>findmnt /tmp</code> çıktısı <code>tmpfs rw,nosuid,nodev,noexec</code> gösteriyor. Ne yaparsın?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Kuralın <b>amacını</b> oku: /tmp'nin kök dosya sisteminden ayrı olması (disk doldurma, sert bağ saldırıları) ve <code>nodev,nosuid,noexec</code> ile bağlanması.</li>
+  <li>Kanıt topla: <code>findmnt -no SOURCE,FSTYPE,OPTIONS /tmp</code> → tmpfs ve üç seçenek mevcut. Amaç fiilen karşılanmış.</li>
+  <li>Aracın neden fail verdiğini araştır (ör. kontrol yalnızca <code>/etc/fstab</code> satırına bakıyor olabilir).</li>
+  <li>Raporda: "Yanlış pozitif — eşdeğer kontrol mevcut (tmp.mount)" notu + kanıt; skor tablosunda istisna olarak işaretle.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> Bulgu "eşdeğer kontrolle karşılandı" olarak belgelenir; sistemde değişiklik gerekmez.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Aracı memnun etmek için gereksiz değişiklik yapmak (ör. diski yeniden bölümlemek) veya kanıtsız "yanlış pozitif" demek. Her iki yön de denetimde eksi puandır.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 5 (Zor) — İzleme ile düzeltmeyi kalıcı kılmak</div>
+<p><b>Soru:</b> BULGU-04 (<code>/srv/yedek</code> herkese yazılabilir, 777) düzeltildi: <code>chown backup:backup</code>, <code>chmod 750</code>. Bu durumun sonradan sessizce bozulmasını nasıl tespit edersin? Bir rubrik puanı açısından neler kanıtlanmalı?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li><b>Önleme (Ansible):</b> <code>ansible.builtin.file: path=/srv/yedek owner=backup group=backup mode="0750" state=directory</code> görevini playbook'a ekle; her çalıştırmada durum zorlanır (drift düzeltilir).</li>
+  <li><b>Tespit (auditd):</b> <code>-a always,exit -F arch=b64 -S chmod,fchmod,fchmodat,chown,fchown,fchownat -F dir=/srv/yedek -k yedek_izin</code> → izin değişikliği olduğu anda kayıt.</li>
+  <li><b>Alarm:</b> SIEM'de <code>key=yedek_izin</code> olaylarında, Ansible çalışma penceresi dışındaysa alarm.</li>
+  <li><b>Test:</b> Test amacıyla <code>sudo chmod 777 /srv/yedek</code> yap → <code>ausearch -k yedek_izin -i</code> ile kaydı gör, alarmın geldiğini ekran görüntüsüyle kanıtla → Ansible'ı çalıştır, <code>changed=1</code> ile düzeltildiğini gör.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> Önleme (Ansible) + tespit (auditd) + alarm (SIEM) + test kanıtı → rubrikte "İzleme" kriterinin tam puanı.</div>
+<div class="ipucu"><b>💡 İpucu:</b> Test ettiğin alarm, test etmediğin on alarmdan değerlidir. Rapora "alarm tetiklendi mi?" testinin tarihini ve çıktısını ekle.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 6 (Kolay) — Rubrik puanı</div>
+<p><b>Soru:</b> Bir öğrencinin kriter puanları: envanter 9/10, tehdit modeli 10/15, denetim 18/20, gap 12/15, düzeltme 14/20, izleme 6/10, rapor 9/10. Toplam puan nedir ve en çok puan nerede kaybedilmiş?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Toplam: 9 + 10 + 18 + 12 + 14 + 6 + 9 = <b>78/100</b>.</li>
+  <li>Kayıplar: envanter 1, tehdit 5, denetim 2, gap 3, düzeltme 6, izleme 4, rapor 1.</li>
+  <li>En büyük kayıp <b>düzeltme (−6)</b>, ardından tehdit modeli (−5).</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> 78/100; iyileştirme önceliği Ansible rollerinin idempotent kanıtı ve DFD/STRIDE tablosu.</div>
+<div class="ipucu"><b>💡 İpucu:</b> Teslimden önce rubriği bir öz-değerlendirme listesi olarak kullan.</div></div>
+
+<div class="exercise-box"><h3 class="ex-title">📝 Proje Kontrol Soruları</h3><ol>
+<li>Denetime başlamadan önce yazılı olarak netleştirilmesi gereken iki şey nedir?<details><summary>Cevabı göster</summary>Kapsam (hangi sistemler, hangi tarihler, neler kapsam dışı) ve yetki/izin (sistem sahibinin yazılı onayı). Ayrıca acil durumda iletişim kişisi.</details></li>
+<li>Olasılık 3, etki 4 olan bulgunun risk skoru ve seviyesi nedir?<details><summary>Cevabı göster</summary>12 → Orta (8–14), 30 gün içinde düzeltme.</details></li>
+<li>Bir bulgu kaydında hangi alanlar mutlaka bulunmalıdır?<details><summary>Cevabı göster</summary>ID, başlık, açıklama, kanıt (komut + çıktı + tarih), olasılık/etki/risk, referans (CIS/ATT&amp;CK), öneri, durum (açık/düzeltildi/istisna).</details></li>
+<li>Playbook'un idempotent olduğunu nasıl kanıtlarsın?<details><summary>Cevabı göster</summary>Uygulamadan sonra aynı playbook'u tekrar çalıştırıp çıktıda <code>changed=0</code> olduğunu gösteren logu kanıt klasörüne koyarak.</details></li>
+<li>300 kural, 40 notapplicable, 221 pass. Uyum yüzdesi?<details><summary>Cevabı göster</summary>221 / 260 = %85,0.</details></li>
+<li>Yönetici özeti ile teknik bulgular bölümünün hedef kitlesi nasıl farklıdır?<details><summary>Cevabı göster</summary>Yönetici özeti karar vericiler içindir: iş riski, öncelik, bütçe/zaman; teknik jargon yok. Teknik bölüm sistem yöneticileri içindir: komutlar, yapılandırma, tekrar üretilebilir adımlar.</details></li>
+<li>"Risk kabulü" nedir ve raporda nasıl belgelenir?<details><summary>Cevabı göster</summary>Bir bulgunun bilinçli olarak düzeltilmemesi kararıdır (maliyet, iş gereği). Gerekçe, kalan risk skoru, telafi edici kontrol, kararı veren kişi ve yeniden değerlendirme tarihiyle yazılır.</details></li>
+</ol></div>
+<script type="application/json" class="quiz-data">{"title":"Kendini Sına: Linux Sunucu Denetimi","intro":"Denetim metodolojisi, risk skoru ve raporlama üzerine kısa sorular. Bir şık seçtiğinde doğru cevap ve açıklama hemen görünür.","questions":[{"q":"Bulgu risk skoru hangi formülle hesaplanır?","opts":["Olasılık + etki","Olasılık × etki","Olasılık / etki","Olasılık − etki"],"a":1,"explain":"Risk = olasılık × etki. Çarpım, iki faktörden biri çok küçükse riskin de küçük kalmasını sağlar."},{"q":"Yönetici özeti kime yöneliktir?","opts":["Sistem yöneticilerine, komut ayrıntısıyla","Yalnızca denetçilere","Yalnızca geliştiricilere","Teknik olmayan karar vericilere"],"a":3,"explain":"Yönetici özeti iş riski, en kritik bulgular ve istenen kararı teknik jargon olmadan anlatır; teknik ayrıntılar eklere konur."},{"q":"Araç bir bulguyu fail veriyor, ama amacı eşdeğer bir kontrolle karşılanmış. Ne yapılır?","opts":["Sistem hemen değiştirilir","Bulgu rapordan silinir","Kanıtla birlikte yanlış pozitif ya da eşdeğer kontrol olarak belgelenir","Denetim durdurulur"],"a":2,"explain":"Gereksiz değişiklik yapmak da kanıtsız yanlış pozitif ilan etmek de denetimde eksi puandır. Karar kanıta dayanmalıdır."},{"q":"Bir playbook'un idempotent olduğu nasıl kanıtlanır?","opts":["İkinci çalıştırmanın çıktısında changed=0 görülerek","Dosya boyutuna bakılarak","Playbook'un uzunluğuyla","Yalnızca bir ekran görüntüsüyle"],"a":0,"explain":"Aynı playbook tekrar çalıştırıldığında hiçbir değişiklik yapılmadığını gösteren log, idempotentliğin kanıtıdır."},{"q":"Denetime başlamadan önce yazılı olarak neyin netleştirilmesi gerekir?","opts":["Yalnızca bir yedek alınması","Kapsam ve sistem sahibinin yazılı izni","Sistemin en yeni sürüme yükseltilmesi","Ağ taramasının yapılması"],"a":1,"explain":"Kapsam (hangi sistemler, hangi tarihler) ve yazılı izin olmadan denetim yapılmaz; izinsiz tarama etik ve hukuki sorun yaratır."}]}</script>
+
+<div class="ozet-kutu"><b>📌 Özet:</b> Denetim 7 aşamadır: keşif (envanter) → tehdit modeli (STRIDE, güven sınırları) → ölçüm (Lynis, OpenSCAP, manuel doğrulama) → gap analizi (risk = O × E, önceliklendirme) → idempotent Ansible ile düzeltme → auditd/SIEM ile izleme → kanıtlı rapor. Her bulgu kanıt, risk, referans, öneri ve durumla kaydedilir; düzeltme ancak yeniden ölçümle "kapandı" sayılır. Teslim: GitHub deposu (playbook + kanıt klasörü) + PDF rapor.</div>
+
+<div class="ders-nav"><a href="/blog/sistem/data11/">← 11. Sistem Sertleştirme</a><a href="/blog/sistem/">📚 Ders ana sayfası</a><span></span></div>
+          </div>
+        </article>
+      </div>
+    </div>
+    <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.2/dist/umd/popper.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/js/mdb.min.js"></script>
+  <script>
+  (function(){
+    var raw=document.querySelectorAll('script[type="application/json"].quiz-data');
+    raw.forEach(function(n){
+      var data; try{data=JSON.parse(n.textContent);}catch(e){return;}
+      var box=document.createElement('div'); box.className='quiz-box';
+      box.innerHTML='<h3 class="quiz-title">🎯 '+data.title+'</h3><p class="quiz-intro">'+data.intro+'</p>';
+      var qwrap=document.createElement('div');
+      data.questions.forEach(function(q,qi){
+        var qd=document.createElement('div'); qd.className='quiz-q';
+        qd.innerHTML='<div class="q-text">'+(qi+1)+'. '+q.q+'</div>';
+        var opts=document.createElement('div'); opts.className='q-opts';
+        q.opts.forEach(function(o,oi){
+          var b=document.createElement('button'); b.className='q-opt'; b.type='button'; b.textContent=o;
+          b.onclick=function(){
+            var btns=opts.querySelectorAll('.q-opt');
+            btns.forEach(function(x){x.disabled=true;});
+            if(oi===q.a){b.classList.add('correct');}else{b.classList.add('wrong'); btns[q.a].classList.add('correct');}
+            var ex=qd.querySelector('.q-explain'); if(ex){ex.classList.add('show');}
+            update();
+          };
+          opts.appendChild(b);
+        });
+        qd.appendChild(opts);
+        if(q.explain){var ex=document.createElement('div'); ex.className='q-explain'; ex.innerHTML='<b>💡 Açıklama:</b> '+q.explain; qd.appendChild(ex);}
+        qwrap.appendChild(qd);
+      });
+      box.appendChild(qwrap);
+      var sc=document.createElement('div'); sc.className='quiz-score'; sc.textContent='Soruları yanıtla — anında sonuç!'; box.appendChild(sc);
+      var rb=document.createElement('button'); rb.className='quiz-reset'; rb.textContent='🔄 Tekrar Dene';
+      rb.onclick=function(){
+        box.querySelectorAll('.q-opt').forEach(function(b){b.disabled=false; b.classList.remove('correct','wrong');});
+        box.querySelectorAll('.q-explain').forEach(function(e){e.classList.remove('show');});
+        sc.textContent='Soruları yanıtla — anında sonuç!';
+      };
+      box.appendChild(rb);
+      function update(){
+        var total=data.questions.length, done=0, ok=0;
+        box.querySelectorAll('.quiz-q').forEach(function(q){
+          var c=q.querySelector('.q-opt.correct'), w=q.querySelector('.q-opt.wrong');
+          if(c||w){done++;} if(c&&!w){ok++;}
+        });
+        if(done===total){sc.innerHTML='🎉 Skor: <b>'+ok+'/'+total+'</b> ('+Math.round(ok/total*100)+'%)';}
+      }
+      n.parentNode.replaceChild(box, n);
+    });
+  })();
+  </script>
+  </body>
+</html>

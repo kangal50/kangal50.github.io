@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CI/CD ve Monitoring — Node.js Backend Geliştirme | Evrim Ersin Kangal</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+<link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📈</text></svg>">
+<link rel="stylesheet" href="/assets/css/main.css">
+<link rel="canonical" href="https://kangal.github.io/blog/nodejs/data22/">
+<style>body{font-family:Arial,sans-serif;margin:40px}.container,.post-content{text-align:justify}.post{padding-bottom:70px}pre{background:#f4f7fb;color:#003566;overflow-x:auto;font-size:14px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;max-width:820px;padding:12px;border-radius:4px;display:block;margin:10px 0;border-left:4px solid #1B5E20}table{border-collapse:collapse;margin:14px 0;width:100%;max-width:820px}table th,table td{border:1px solid #d8dde6;padding:8px 12px;text-align:left}table th{background:#E8F5E9;color:#1B5E20}table tr:nth-child(even) td{background:#fafbfd}h2{color:#1B5E20;border-bottom:2px solid #E8F5E9;padding-bottom:6px;margin-top:28px}h3{color:#FB8C00;margin-top:22px}.post-title{color:#1B5E20}code{background:#E8F5E9;color:#1B5E20;padding:1px 5px;border-radius:3px;font-family:"Courier New",monospace}pre code{background:none;color:inherit;padding:0}.tip-box{background:#FFFDE7;border-left:4px solid #FFC107;padding:12px 16px;margin:14px 0;border-radius:4px}.goal-box{background:#E3F2FD;border-left:4px solid #1E88E5;padding:12px 16px;margin:14px 0;border-radius:4px}.warn-box{background:#FFEBEE;border-left:4px solid #E53935;padding:12px 16px;margin:14px 0;border-radius:4px}.sum-box{background:#E8F5E9;border:1px solid #A5D6A7;padding:14px 18px;margin:18px 0;border-radius:6px}.ex{border:1px solid #d8dde6;border-left:4px solid #FB8C00;border-radius:6px;padding:12px 16px;margin:16px 0;background:#fffaf3}.ex h3{margin-top:4px}.ex .q{font-weight:bold}.ex .res{background:#E8F5E9;padding:6px 10px;border-radius:4px;margin:8px 0}.ex .hint{color:#8a4b00;font-size:0.95em}details{background:#f7f7f9;border:1px solid #e1e4e8;border-radius:4px;padding:6px 12px;margin:6px 0 12px}details summary{cursor:pointer;color:#1B5E20;font-weight:bold}.navrow{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:24px}</style></head>
+<body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+<div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">22. CI/CD ve Monitoring</h2></header><article class="post-content"><div class="container">
+
+<p style="text-align:center;color:#555;font-style:italic;">GitHub Actions ile otomatik test/deploy, PM2 cluster, Prometheus + Grafana</p>
+
+<div class="goal-box"><b>🎯 Bu derste öğreneceklerin</b>
+<ul>
+<li><b>CI</b> (Continuous Integration) ve <b>CD</b> (Continuous Delivery/Deployment) kavramlarını ayırt etmek</li>
+<li>GitHub Actions workflow YAML'ının yapısını (trigger, job, step, matrix, secrets) okuyup yazmak</li>
+<li>PM2 ile Node.js'i <b>cluster</b> modunda, sıfır kesintiyle (zero-downtime reload) çalıştırmak</li>
+<li><code>prom-client</code> ile metrik üretmek; Prometheus + Grafana ile izlemek</li>
+<li>Latency yüzdelikleri (p50/p95/p99), hata oranı, SLA/SLO hesaplarını yapmak</li>
+</ul></div>
+
+<h2>1. Sezgi: Fabrika bandı ve gösterge paneli</h2>
+<p>Bir otomobil fabrikasında her parça banda girince otomatik olarak ölçülür (CI), testten geçen araç otomatik olarak galeriye gönderilir (CD), galerideki araçların da sürekli hız, yakıt, arıza göstergeleri izlenir (monitoring). Yazılımda da hedef aynıdır: <b>her commit otomatik test edilsin, güvenle canlıya çıksın, canlıdaki sağlık durumu sürekli görünsün.</b></p>
+<table>
+<tr><th>Kavram</th><th>Tanım</th></tr>
+<tr><td><b>CI</b></td><td>Her push/PR'da kodun otomatik derlenmesi, lint'lenmesi ve test edilmesi. Hatalar dakikalar içinde yakalanır.</td></tr>
+<tr><td><b>Continuous Delivery</b></td><td>Testten geçen her sürüm canlıya çıkmaya <i>hazırdır</i>; son adım bir onay düğmesidir.</td></tr>
+<tr><td><b>Continuous Deployment</b></td><td>Onay da yoktur; testten geçen her commit otomatik canlıya çıkar.</td></tr>
+<tr><td><b>Monitoring</b></td><td>Canlı sistemin metriklerini (gecikme, hata oranı, CPU, bellek) toplayıp görselleştirme ve alarm üretme.</td></tr>
+</table>
+
+<h2>2. GitHub Actions temelleri</h2>
+<p>Workflow'lar <code>.github/workflows/*.yml</code> dosyalarında tanımlanır. Hiyerarşi: <b>workflow</b> → bir veya daha çok <b>job</b> (her biri ayrı sanal makinede, varsayılan olarak <b>paralel</b>) → sırayla çalışan <b>step</b>'ler. Bir step ya bir kabuk komutudur (<code>run</code>) ya da hazır bir <b>action</b>'dır (<code>uses</code>).</p>
+<pre># .github/workflows/ci.yml
+name: CI
+
+on:                                   # tetikleyiciler
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22, 24]            # 3 ayrı job üretir (desteklenen LTS sürümleri)
+    services:                         # testler için geçici veritabanı
+      mongo:
+        image: mongo:7
+        ports: ['27017:27017']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm                   # ~/.npm önbelleği → daha hızlı kurulum
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test -- --coverage
+        env:
+          MONGO_URI: mongodb://localhost:27017/test
+          JWT_SECRET: test-secret</pre>
+
+<h3>CD: Docker imajı oluştur ve deploy et</h3>
+<pre>  deploy:
+    needs: test                        # test job'ı(ları) başarılı olmadan başlamaz
+    if: github.ref == 'refs/heads/main' &amp;&amp; github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: production            # korumalı ortam (onay kuralı eklenebilir)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USER }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          push: true
+          tags: kullanici/blog-api:${{ github.sha }}
+      - name: Sunucuda güncelle
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.PROD_HOST }}
+          username: deploy
+          key: ${{ secrets.PROD_SSH_KEY }}
+          script: |
+            docker pull kullanici/blog-api:${{ github.sha }}
+            IMAGE_TAG=${{ github.sha }} docker compose up -d api   # compose dosyasında image: kullanici/blog-api:${IMAGE_TAG}</pre>
+<ul>
+<li><b>Secrets</b>: Repo ayarlarında saklanan şifreli değişkenler; loglarda <code>***</code> olarak maskelenir. Şifre/anahtar asla YAML'a düz yazılmaz.</li>
+<li><code>needs</code>: Job'lar arası bağımlılık (varsayılan paralellik yerine sıra).</li>
+<li>İmajı <code>${{ github.sha }}</code> (commit hash) ile etiketlemek, her sürümün izlenebilir ve geri alınabilir olmasını sağlar.</li>
+</ul>
+
+<h2>3. PM2: süreç yöneticisi</h2>
+<p>Node.js tek thread'de çalışır; 8 çekirdekli bir sunucuda tek süreç yalnızca 1 çekirdeği kullanır. <b>PM2</b>, uygulamayı birden çok süreçte (<b>cluster mode</b>, Node'un <code>cluster</code> modülü üzerine) çalıştırır, çöken süreci yeniden başlatır, logları toplar.</p>
+<pre>npm i -g pm2
+pm2 start src/server.js -i max --name api   # çekirdek sayısı kadar süreç
+pm2 list                                    # durum tablosu
+pm2 logs api                                # loglar
+pm2 monit                                   # canlı CPU/bellek
+pm2 reload api                              # süreçleri teker teker yenile → kesinti yok
+pm2 startup &amp;&amp; pm2 save                     # sunucu yeniden açılınca otomatik başlat</pre>
+<pre>// ecosystem.config.js
+module.exports = {
+  apps: [{
+    name: 'api',
+    script: 'src/server.js',
+    instances: 'max',            // veya sayı: 4
+    exec_mode: 'cluster',
+    max_memory_restart: '500M',  // bellek sızıntısına karşı
+    kill_timeout: 10000,         // SIGKILL'den önce bekleme (varsayılan 1600 ms; graceful shutdown için artır)
+    env_production: { NODE_ENV: 'production', PORT: 3000 },
+  }],
+};
+// pm2 start ecosystem.config.js --env production</pre>
+<div class="warn-box"><b>⚠️ Cluster'da durum paylaşılmaz:</b> Her süreç ayrı belleğe sahiptir. Bellek içi session, rate-limit sayacı veya Socket.io odaları süreçler arası görünmez → Redis kullan (Ders 14, 18). Docker/Kubernetes ortamında genelde konteyner başına tek süreç çalıştırılır, ölçekleme konteyner sayısıyla yapılır.</div>
+
+<h3>Graceful shutdown</h3>
+<pre>process.on('SIGTERM', () =&gt; {          // Docker SIGTERM gönderir; PM2 varsayılan olarak SIGINT gönderir → aynı işlevi process.on('SIGINT', ...) ile de bağla
+  server.close(async () =&gt; {           // yeni bağlantı alma, açıktakileri bitir
+    await mongoose.connection.close();
+    process.exit(0);
+  });
+  setTimeout(() =&gt; process.exit(1), 10000).unref();   // 10 s içinde bitmezse zorla
+});</pre>
+
+<h2>4. Monitoring: Prometheus + Grafana</h2>
+<p><b>Prometheus</b>, hedeflerin <code>/metrics</code> uç noktasını belirli aralıklarla (ör. 15 s) çeken (<b>pull</b> modeli) ve zaman serisi olarak saklayan bir izleme sistemidir. <b>Grafana</b> bu verilerden panolar (dashboard) çizer. Node tarafında <code>prom-client</code> metrikleri üretir.</p>
+<table>
+<tr><th>Metrik tipi</th><th>Davranış</th><th>Örnek</th></tr>
+<tr><td><b>Counter</b></td><td>Sadece artar (yeniden başlayınca sıfırlanır)</td><td><code>http_requests_total</code></td></tr>
+<tr><td><b>Gauge</b></td><td>Artar/azalır, anlık değer</td><td>Aktif bağlantı, kuyruk uzunluğu</td></tr>
+<tr><td><b>Histogram</b></td><td>Değerleri önceden belirlenmiş kovalara (bucket) sayar</td><td>İstek süresi dağılımı</td></tr>
+<tr><td><b>Summary</b></td><td>Yüzdelikleri istemcide hesaplar</td><td>(Toplanamadığı için genelde histogram tercih edilir)</td></tr>
+</table>
+<pre>npm install prom-client
+
+const client = require('prom-client');
+client.collectDefaultMetrics();       // CPU, bellek, event loop lag, GC...
+
+const httpDuration = new client.Histogram({
+  name: 'http_request_duration_seconds',
+  help: 'HTTP istek süresi',
+  labelNames: ['method', 'route', 'status'],
+  buckets: [0.05, 0.1, 0.3, 1],
+});
+
+app.use((req, res, next) =&gt; {
+  const end = httpDuration.startTimer();
+  res.on('finish', () =&gt; {
+    end({ method: req.method, route: req.route?.path ?? 'unknown', status: res.statusCode });
+  });
+  next();
+});
+
+app.get('/metrics', async (req, res) =&gt; {
+  res.set('Content-Type', client.register.contentType);
+  res.end(await client.register.metrics());
+});</pre>
+<pre># prometheus.yml
+scrape_configs:
+  - job_name: blog-api
+    scrape_interval: 15s
+    static_configs:
+      - targets: ['api:3000']</pre>
+<h3>PromQL ile sık sorgular</h3>
+<pre># Saniyedeki istek sayısı (son 5 dk ortalaması)
+sum(rate(http_request_duration_seconds_count[5m]))
+
+# 5xx hata oranı
+sum(rate(http_request_duration_seconds_count{status=~"5.."}[5m]))
+  / sum(rate(http_request_duration_seconds_count[5m]))
+
+# p95 gecikme
+histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m])))</pre>
+<div class="tip-box"><b>💡 Etiket (label) kardinalitesi:</b> <code>route</code> etiketine <code>req.originalUrl</code> (<code>/users/1</code>, <code>/users/2</code>, …) yazarsan her kullanıcı için ayrı zaman serisi oluşur ve Prometheus şişer. Şablonu (<code>/users/:id</code>) kullan.</div>
+
+<h3>Ne izlenmeli? (RED + USE)</h3>
+<ul>
+<li><b>RED</b> (servisler için): <b>R</b>ate (istek/s), <b>E</b>rrors (hata oranı), <b>D</b>uration (gecikme yüzdelikleri).</li>
+<li><b>USE</b> (kaynaklar için): <b>U</b>tilization (kullanım), <b>S</b>aturation (doygunluk, ör. kuyruk), <b>E</b>rrors.</li>
+<li>Node'a özgü: <b>event loop lag</b> (bloklayan kod göstergesi), heap kullanımı, GC süreleri.</li>
+<li><b>Alarm</b>: Grafana/Alertmanager ile “5 dk boyunca hata oranı &gt; %1” gibi kurallar; Slack/e-posta bildirimi.</li>
+</ul>
+
+<h2>✍️ Çözümlü Örnekler</h2>
+
+<div class="ex"><h3>Örnek 1 (kolay) — Matrix kaç job üretir?</h3>
+<p class="q">Soru: <code>matrix: { node: [18, 20, 22], os: [ubuntu-latest, windows-latest] }</code> tanımlı bir test job'ı ve ona <code>needs</code> ile bağlı tek bir deploy job'ı var. Bir push'ta toplam kaç job çalışır? Biri başarısız olursa ne olur?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Matrix, değerlerin <b>kartezyen çarpımını</b> alır: 3 × 2 = <b>6</b> test job'u (paralel).</li>
+<li>Deploy job'ı 1 tane: toplam <b>7</b> job.</li>
+<li>Varsayılan <code>fail-fast: true</code>: matrix'teki bir job başarısız olunca devam eden diğer matrix job'ları iptal edilir; <code>needs</code> koşulu sağlanmadığı için deploy <b>atlanır</b> (skipped).</li>
+</ol>
+<p class="res"><b>Sonuç:</b> 6 + 1 = 7 job; tek bir test hatası deploy'u durdurur — CI'ın asıl amacı budur.</p></div>
+
+<div class="ex"><h3>Örnek 2 (kolay) — SLA'dan izin verilen kesinti</h3>
+<p class="q">Soru: Bir API için %99,9 ve %99,99 kullanılabilirlik (availability) hedefleri konuluyor. 30 günlük bir ayda ve 1 yılda izin verilen toplam kesinti nedir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>30 gün = 30 × 24 × 60 = 43 200 dakika.</li>
+<li>%99,9 → izin verilen kesinti oranı 0,001 → 43 200 × 0,001 = <b>43,2 dakika/ay</b>.</li>
+<li>%99,99 → 43 200 × 0,0001 = <b>4,32 dakika/ay</b>.</li>
+<li>Yıllık %99,9: 365 × 24 × 60 × 0,001 = 525,6 dk ≈ <b>8,76 saat</b>.</li>
+</ol>
+<p class="res"><b>Sonuç:</b> 43,2 dk/ay ve 4,32 dk/ay. Bu kalan paya <b>error budget</b> (hata bütçesi) denir: bütçe bitmişse yeni riskli deploy'lar durdurulur.</p>
+<p class="hint">💡 Terimler: <b>SLI</b> ölçülen gösterge (başarılı istek oranı), <b>SLO</b> iç hedef (%99,9), <b>SLA</b> müşteriyle yapılan, ihlalinde yaptırımı olan sözleşme.</p></div>
+
+<div class="ex"><h3>Örnek 3 (orta) — Histogram çıktısını okumak ve yüzdelik tahmini</h3>
+<p class="q">Soru: 10 isteğin süreleri (saniye): 0.02, 0.04, 0.07, 0.08, 0.09, 0.12, 0.2, 0.25, 0.5, 1.4. Kovalar <code>[0.05, 0.1, 0.3, 1]</code>. (a) <code>/metrics</code> çıktısı nedir? (b) Prometheus'un <code>histogram_quantile</code> ile tahmin ettiği p50 ve p90 nedir, gerçek değerlerle karşılaştır.</p>
+<p><b>Çözüm (a) — kümülatif sayım:</b> Her kova “≤ sınır” olan istekleri sayar.</p>
+<ol>
+<li>≤0.05: 0.02, 0.04 → 2</li>
+<li>≤0.1: +0.07, 0.08, 0.09 → 5</li>
+<li>≤0.3: +0.12, 0.2, 0.25 → 8</li>
+<li>≤1: +0.5 → 9; +Inf: +1.4 → 10. Toplam süre (sum) = 2.77 s.</li>
+</ol>
+<pre>http_request_duration_seconds_bucket{le="0.05",...} 2
+http_request_duration_seconds_bucket{le="0.1",...} 5
+http_request_duration_seconds_bucket{le="0.3",...} 8
+http_request_duration_seconds_bucket{le="1",...} 9
+http_request_duration_seconds_bucket{le="+Inf",...} 10
+http_request_duration_seconds_sum{...} 2.77
+http_request_duration_seconds_count{...} 10</pre>
+<p><b>Çözüm (b) — kova içinde doğrusal interpolasyon:</b> tahmin = alt_sınır + (üst − alt) × (sıra − önceki_kümülatif) / kovadaki_sayı</p>
+<ol>
+<li>p50: sıra = 0,5 × 10 = 5 → (0.05, 0.1] kovası (önceki 2, kovada 3): 0.05 + 0.05 × (5 − 2)/3 = <b>0.10 s</b>. Gerçek medyan (0.09 + 0.12)/2 = 0.105 s → yakın.</li>
+<li>p90: sıra = 9 → (0.3, 1] kovası (önceki 8, kovada 1): 0.3 + 0.7 × (9 − 8)/1 = <b>1.0 s</b>. Gerçek 9. değer 0.5 s → tahmin <b>2 kat sapmış</b>.</li>
+<li>Ortalama = 2.77 / 10 = 0.277 s — ama tek bir 1.4 s'lik istek ortalamayı şişiriyor; bu yüzden yüzdelik izlenir.</li>
+</ol>
+<p class="res"><b>Sonuç:</b> (a) Yukarıdaki çıktı prom-client ile birebir üretildi. (b) p50 ≈ 0.10 s, p90 ≈ 1.0 s (tahmin). Kovalar SLO sınırının etrafında sık seçilmelidir (ör. 0.3, 0.5, 0.75, 1).</p></div>
+
+<div class="ex"><h3>Örnek 4 (orta) — Hata oranı alarmı</h3>
+<p class="q">Soru: Son 5 dakikada 12 000 istek geldi, 30'u 5xx döndü. Alarm kuralı “hata oranı %1'i 5 dk aşarsa”. Alarm çalar mı? Kaç hata olsaydı çalardı?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Hata oranı = 30 / 12 000 = 0,0025 = <b>%0,25</b> &lt; %1 → alarm <b>çalmaz</b>.</li>
+<li>Eşik: 12 000 × 0,01 = 120 → 120'den fazla 5xx (≥121) olsaydı çalardı.</li>
+<li>PromQL kuralı:</li>
+</ol>
+<pre>- alert: YuksekHataOrani
+  expr: |
+    sum(rate(http_request_duration_seconds_count{status=~"5.."}[5m]))
+      / sum(rate(http_request_duration_seconds_count[5m])) &gt; 0.01
+  for: 5m
+  labels: { severity: critical }</pre>
+<p class="res"><b>Sonuç:</b> %0,25, alarm yok; eşik 120 hata.</p>
+<p class="hint">⚠️ Mutlak sayıyla (“30 hata”) değil <b>oranla</b> alarm kur; trafik 10 kat artınca mutlak eşikler gereksiz alarm üretir.</p></div>
+
+<div class="ex"><h3>Örnek 5 (zor) — PM2 cluster kapasite hesabı ve sıfır kesinti</h3>
+<p class="q">Soru: Tek bir Node süreci, CPU'ya bağlı bir endpoint'te ortalama 20 ms CPU harcıyor. 4 çekirdekli sunucuda (a) tek süreç ve (b) <code>pm2 start -i max</code> ile teorik maksimum istek/s nedir? (c) <code>pm2 restart</code> ile <code>pm2 reload</code> farkı nedir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>(a) Tek thread saniyede 1000 ms / 20 ms = <b>50 istek/s</b> işleyebilir (CPU-bound işte asenkronluk yardımcı olmaz).</li>
+<li>(b) <code>-i max</code> → 4 süreç, her biri bir çekirdekte: 4 × 50 = <b>200 istek/s</b> (teorik üst sınır; işletim sistemi, GC ve ana süreç payı nedeniyle pratikte biraz daha az).</li>
+<li>(c) <code>restart</code>: Tüm süreçleri aynı anda öldürüp başlatır → kısa bir an hiç süreç yoktur → bağlantı hataları. <code>reload</code>: Süreçleri <b>teker teker</b> yeniler; yenisi hazır olunca eskisine SIGINT/SIGTERM gönderir → her an en az 3 süreç cevap verir → <b>zero-downtime</b>.</li>
+<li>Reload'un sorunsuz olması için uygulamanın graceful shutdown yapması (açık istekleri bitirmesi) gerekir.</li>
+</ol>
+<p class="res"><b>Sonuç:</b> 50 → 200 istek/s; deploy'da <code>pm2 reload</code> kullan.</p>
+<p class="hint">💡 Aynı formül I/O-bound işte geçerli değildir: 20 ms'nin 19 ms'si veritabanı beklemesiyse tek süreç bile yüzlerce eşzamanlı isteği idare eder (Ders 1, 4).</p></div>
+
+<h2>📝 Alıştırmalar</h2>
+<ol>
+<li>Workflow'un sadece <code>src/</code> altındaki dosyalar değişince çalışmasını nasıl sağlarsın?
+<details><summary>Cevabı göster</summary><code>on: push: paths: ['src/**', 'package*.json']</code>. Belge değişikliklerinde CI dakikası harcanmaz.</details></li>
+<li>Her gece 03:00 UTC'de bağımlılık güvenlik taraması çalıştırmak için tetikleyici?
+<details><summary>Cevabı göster</summary><code>on: schedule: - cron: '0 3 * * *'</code> (dakika saat gün ay haftanın-günü; GitHub Actions'ta saat UTC'dir).</details></li>
+<li><code>http_requests_total</code> neden Counter, <code>active_connections</code> neden Gauge?
+<details><summary>Cevabı göster</summary>Toplam istek sayısı yalnızca artar (hız <code>rate()</code> ile türetilir). Aktif bağlantı sayısı artıp azalabilen anlık bir değerdir.</details></li>
+<li>Event loop lag metriği aniden 500 ms'ye çıktı. Olası sebep?
+<details><summary>Cevabı göster</summary>Ana thread'i bloklayan senkron iş: büyük <code>JSON.parse</code>, senkron <code>fs</code>, ağır regex, bcrypt'in senkron sürümü, büyük döngü. Profil al (<code>--cpu-prof</code>), işi worker thread'e veya kuyruğa taşı.</details></li>
+</ol>
+
+<div class="sum-box"><b>📌 Özet</b>
+<ul>
+<li>CI: her push'ta <code>npm ci</code> + lint + test; CD: testten geçen sürümü (commit sha etiketli imaj) otomatik/onaylı canlıya çıkar.</li>
+<li>GitHub Actions: <code>on</code> → <code>jobs</code> (paralel, <code>needs</code> ile sıralı) → <code>steps</code>; matrix kartezyen çarpım; sırlar <code>secrets</code>'ta.</li>
+<li>PM2: <code>-i max</code> cluster, <code>reload</code> ile sıfır kesinti, graceful shutdown; durum Redis'te.</li>
+<li>Prometheus pull + prom-client (Counter/Gauge/Histogram) + Grafana; RED metrikleri, düşük kardinaliteli etiketler.</li>
+<li>Ortalama değil yüzdelik (p95/p99) izle; SLO → error budget; oran tabanlı alarm.</li>
+</ul></div>
+
+
+<div class="tip-box navrow"><a href="/blog/nodejs/data21/index.html">← 21. Docker ve Deployment</a><a href="/blog/nodejs/">📚 Ders ana sayfası</a><span></span></div>
+
+</div></article></div></div>
+<footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+</body></html>

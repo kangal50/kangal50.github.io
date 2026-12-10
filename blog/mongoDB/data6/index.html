@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>İndeksleme — MongoDB | Evrim Ersin Kangal</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍃</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="canonical" href="https://kangal.github.io/blog/mongoDB/data6/">
+    <style>
+      body { font-family: Arial, sans-serif; margin: 40px; }
+      table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+      th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+      th { background-color: #f4f4f4; font-weight: bold; }
+      td { background-color: #fff; }
+      code { background-color: #e8f5e9; color: #2e7d32; padding: 2px 4px; border-radius: 4px; font-family: "Courier New", monospace; }
+      pre { background-color: #f4f4f4; color: #000; overflow-x: auto; font-size: 16px; line-height: 1.5; font-family: "Courier New", monospace; text-align: left; white-space: pre-wrap; min-width: 400px; max-width: 800px; padding: 10px; border-radius: 4px; display: block; margin: 10px 0; }
+    .viz-card { background:#fff; border:1px solid #e0e6ee; border-radius:10px; padding:18px; margin:18px auto; max-width:820px; box-shadow:0 4px 14px rgba(77,179,61,0.10); }
+      .viz-title { font-size:0.95rem; font-weight:700; color:#2e7d32; margin:0 0 4px; text-align:center; }
+      .viz-caption { font-size:0.82rem; color:#666; text-align:center; margin-top:8px; font-style:italic; }
+      .viz-svg { display:block; width:100%; height:auto; max-width:100%; }
+  /* ex-cozumlu */
+.ex-section{margin:28px 0}
+.ex-card{border:1px solid #c8e6c9;border-left:5px solid #2e7d32;border-radius:10px;padding:12px 16px;margin:16px 0;background:#fff}
+.ex-card h4{color:#2e7d32;font-size:1.05rem;margin:0 0 6px}
+.ex-lvl{display:inline-block;font-size:.75rem;padding:1px 8px;border-radius:10px;background:#e8f5e9;color:#1b5e20;margin-left:6px}
+.ex-res{background:#e3f2fd;border-radius:6px;padding:6px 10px;margin:8px 0}
+.ex-tip{background:#fff8e1;border-left:4px solid #f9a825;border-radius:6px;padding:6px 10px;margin:8px 0}
+.intu-box{background:#f1f8e9;border:1px dashed #7cb342;border-radius:8px;padding:10px 14px;margin:14px 0}
+.study-box{background:#e3f2fd;border:1px solid #90caf9;border-radius:10px;padding:12px 16px;margin:16px 0}
+.lesson-nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:30px 0 10px}
+.lesson-nav a{display:inline-block;padding:6px 14px;border:1px solid #2e7d32;border-radius:20px;color:#2e7d32;text-decoration:none}
+</style>
+  </head>
+  <body class="fixed-top-nav">
+    <header>
+      <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top">
+        <div class="container">
+          <a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a>
+          <div class="collapse navbar-collapse text-right" id="navbarNav">
+            <ul class="navbar-nav ml-auto flex-nowrap">
+              <li class="nav-item"><a class="nav-link" href="/">about</a></li>
+              <li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li>
+              <li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li>
+            </ul>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <div class="container mt-5">
+      <div class="post">
+      <header class="post-header">
+        <h2 class="post-title">6. İndeksleme (Indexing)</h2>
+      </header>
+        <article class="post-content" style="text-align:justify">
+            <div class="container">
+
+<div class="viz-card">
+  <div class="viz-title">🌳 Şekil 1 — Index Olmadan vs B-Tree ile Arama</div>
+  <svg class="viz-svg" viewBox="0 0 600 280" xmlns="http://www.w3.org/2000/svg">
+    <rect x="15" y="40" width="270" height="220" rx="10" fill="#c62828" fill-opacity="0.08" stroke="#c62828"/>
+    <text x="150" y="62" font-size="12" font-weight="700" fill="#c62828" text-anchor="middle">Index YOK — COLLSCAN</text>
+    <text x="150" y="78" font-size="9" fill="#666" text-anchor="middle">Tüm dökümanları tara</text>
+    <g>
+      <rect x="35" y="95" width="230" height="20" fill="#c62828" fill-opacity="0.20" stroke="#c62828"/>
+      <text x="42" y="109" font-size="9" font-family="monospace" fill="#444">doc 1: name=Ali  ✗</text>
+      <rect x="35" y="115" width="230" height="20" fill="#c62828" fill-opacity="0.20" stroke="#c62828"/>
+      <text x="42" y="129" font-size="9" font-family="monospace" fill="#444">doc 2: name=Veli ✗</text>
+      <rect x="35" y="135" width="230" height="20" fill="#2e7d32" fill-opacity="0.30" stroke="#2e7d32"/>
+      <text x="42" y="149" font-size="9" font-family="monospace" fill="#1b5e20" font-weight="700">doc 3: name=Ayşe ✓</text>
+      <rect x="35" y="155" width="230" height="20" fill="#c62828" fill-opacity="0.20" stroke="#c62828"/>
+      <text x="42" y="169" font-size="9" font-family="monospace" fill="#444">doc 4: name=Can  ✗</text>
+      <rect x="35" y="175" width="230" height="20" fill="#c62828" fill-opacity="0.20" stroke="#c62828"/>
+      <text x="42" y="189" font-size="9" font-family="monospace" fill="#444">... (1.000.000 doc)</text>
+    </g>
+    <text x="150" y="220" font-size="11" fill="#c62828" text-anchor="middle" font-weight="800">O(N) — yavaş!</text>
+    <text x="150" y="240" font-size="9" fill="#666" text-anchor="middle">1M doc → 1M karşılaştırma</text>
+
+    <rect x="305" y="40" width="280" height="220" rx="10" fill="#2e7d32" fill-opacity="0.08" stroke="#2e7d32"/>
+    <text x="445" y="62" font-size="12" font-weight="700" fill="#2e7d32" text-anchor="middle">Index VAR — IXSCAN (B-Tree)</text>
+    <text x="445" y="78" font-size="9" fill="#666" text-anchor="middle">Sıralı ağaç içinde gez</text>
+
+    <g>
+      <rect x="410" y="95" width="70" height="22" fill="#2e7d32" fill-opacity="0.40" stroke="#2e7d32" rx="3"/>
+      <text x="445" y="110" font-size="9" font-family="monospace" fill="white" text-anchor="middle" font-weight="700">[Ayşe | M]</text>
+
+      <rect x="335" y="140" width="70" height="22" fill="#2e7d32" fill-opacity="0.30" stroke="#2e7d32" rx="3"/>
+      <text x="370" y="155" font-size="9" font-family="monospace" fill="#1b5e20" text-anchor="middle">[Ali|Aslı]</text>
+      <line x1="430" y1="118" x2="370" y2="140" stroke="#2e7d32"/>
+
+      <rect x="495" y="140" width="70" height="22" fill="#2e7d32" fill-opacity="0.30" stroke="#2e7d32" rx="3"/>
+      <text x="530" y="155" font-size="9" font-family="monospace" fill="#1b5e20" text-anchor="middle">[Veli|Zara]</text>
+      <line x1="465" y1="118" x2="530" y2="140" stroke="#2e7d32"/>
+
+      <g font-size="8" font-family="monospace" fill="#444">
+        <text x="320" y="183">Ali</text>
+        <text x="358" y="183">Aslı</text>
+        <text x="392" y="183">Ayşe ✓</text>
+      </g>
+
+      <line x1="445" y1="170" x2="430" y2="180" stroke="#2e7d32" stroke-dasharray="2,2"/>
+      <text x="430" y="200" font-size="9" font-weight="700" fill="#2e7d32" text-anchor="middle">→ doc adresi</text>
+      <text x="430" y="215" font-size="9" font-family="monospace" fill="#666" text-anchor="middle">offset: 0xA34F</text>
+    </g>
+    <text x="445" y="240" font-size="11" fill="#2e7d32" text-anchor="middle" font-weight="800">O(log N) — çok hızlı</text>
+
+    <text x="300" y="22" font-size="14" font-weight="700" fill="#1a2530" text-anchor="middle">Index hızı 100×–10000× artırır</text>
+  </svg>
+  <div class="viz-caption">İndekssiz tarama tüm dokümanları okur (O(N)). B-Tree indeksi sıralı yapısında log N adımda hedefe varır. createIndex({field:1}) ile oluşturulur.</div>
+</div>
+<h3>Giriş — Neden Index?</h3>
+Bir MongoDB koleksiyonunda 1 milyon kayıt olduğunu düşünün. Bir kullanıcıyı email ile arıyorsunuz. Index olmazsa MongoDB <b>1 milyon dökümanı tek tek tarar</b> (collection scan). Index ile bu işlem milisaniyelere düşer.
+<p></p>
+İndeks bir kitabın "indeks sayfası" gibidir — aradığınız kelime hangi sayfada olduğunu hızlıca bulmanızı sağlar.
+<div class="intu-box"><b>💡 Sezgi / Neden önemli?</b> <b>İndeks</b>, bir alanın değerlerini <b>sıralı</b> biçimde ve her değerin hangi dokümanda olduğunu gösteren işaretçilerle tutan ayrı bir veri yapısıdır (MongoDB'de <b>B-ağacı</b> / B-tree — her düğümü çok sayıda sıralı anahtar tutan dengeli arama ağacı). İndekssiz aramada her doküman okunur: buna <b>koleksiyon taraması</b> (COLLSCAN) denir ve maliyeti doküman sayısıyla doğru orantılıdır (O(N)). İndeksle arama ağaçta yukarıdan aşağı inerek yapılır (IXSCAN) ve maliyeti yaklaşık O(log N)'dir. Bedeli: her ekleme/güncellemede indeksin de güncellenmesi ve ek disk/RAM kullanımıdır. MongoDB her koleksiyonda <code>_id</code> alanı için otomatik bir tekil indeks oluşturur.</div>
+
+<div class="viz-card">
+  <div class="viz-title">🗃️ Şekil 2 — MongoDB Index Türleri</div>
+  <svg class="viz-svg" viewBox="0 0 600 280" xmlns="http://www.w3.org/2000/svg">
+    <g>
+      <rect x="15" y="40" width="180" height="100" rx="8" fill="#2e7d32" fill-opacity="0.12" stroke="#2e7d32"/>
+      <text x="105" y="60" font-size="11" font-weight="700" fill="#2e7d32" text-anchor="middle">Single Field</text>
+      <text x="105" y="80" font-size="9" font-family="monospace" fill="#666" text-anchor="middle">{ name: 1 }</text>
+      <text x="105" y="100" font-size="8" fill="#444" text-anchor="middle">Tek alanda sıralı</text>
+      <text x="105" y="118" font-size="8" fill="#444" text-anchor="middle">eşitlik / range</text>
+      <text x="105" y="132" font-size="8" fill="#1b5e20" text-anchor="middle" font-style="italic">en yaygın</text>
+    </g>
+
+    <g>
+      <rect x="210" y="40" width="180" height="100" rx="8" fill="#0277BD" fill-opacity="0.12" stroke="#0277BD"/>
+      <text x="300" y="60" font-size="11" font-weight="700" fill="#0277BD" text-anchor="middle">Compound</text>
+      <text x="300" y="80" font-size="9" font-family="monospace" fill="#666" text-anchor="middle">{ city:1, age:-1 }</text>
+      <text x="300" y="100" font-size="8" fill="#444" text-anchor="middle">Çoklu alan</text>
+      <text x="300" y="118" font-size="8" fill="#444" text-anchor="middle">prefix kuralı geçerli</text>
+      <text x="300" y="132" font-size="8" fill="#01579B" text-anchor="middle" font-style="italic">sıralama önemli</text>
+    </g>
+
+    <g>
+      <rect x="405" y="40" width="180" height="100" rx="8" fill="#ef6c00" fill-opacity="0.12" stroke="#ef6c00"/>
+      <text x="495" y="60" font-size="11" font-weight="700" fill="#ef6c00" text-anchor="middle">Unique</text>
+      <text x="495" y="80" font-size="9" font-family="monospace" fill="#666" text-anchor="middle">{email:1},{unique:true}</text>
+      <text x="495" y="100" font-size="8" fill="#444" text-anchor="middle">Tekillik garanti</text>
+      <text x="495" y="118" font-size="8" fill="#444" text-anchor="middle">duplicate → hata</text>
+      <text x="495" y="132" font-size="8" fill="#bf360c" text-anchor="middle" font-style="italic">PRIMARY KEY benzeri</text>
+    </g>
+
+    <g>
+      <rect x="15" y="155" width="180" height="100" rx="8" fill="#6a1b9a" fill-opacity="0.12" stroke="#6a1b9a"/>
+      <text x="105" y="175" font-size="11" font-weight="700" fill="#6a1b9a" text-anchor="middle">Text</text>
+      <text x="105" y="195" font-size="9" font-family="monospace" fill="#666" text-anchor="middle">{ desc: "text" }</text>
+      <text x="105" y="215" font-size="8" fill="#444" text-anchor="middle">Tam metin arama</text>
+      <text x="105" y="233" font-size="8" fill="#444" text-anchor="middle">$text + $search</text>
+      <text x="105" y="247" font-size="8" fill="#4a148c" text-anchor="middle" font-style="italic">stemming, skor</text>
+    </g>
+
+    <g>
+      <rect x="210" y="155" width="180" height="100" rx="8" fill="#c62828" fill-opacity="0.12" stroke="#c62828"/>
+      <text x="300" y="175" font-size="11" font-weight="700" fill="#c62828" text-anchor="middle">TTL</text>
+      <text x="300" y="195" font-size="9" font-family="monospace" fill="#666" text-anchor="middle">{expiresAfterSeconds:3600}</text>
+      <text x="300" y="215" font-size="8" fill="#444" text-anchor="middle">Otomatik silme</text>
+      <text x="300" y="233" font-size="8" fill="#444" text-anchor="middle">session, log, cache</text>
+      <text x="300" y="247" font-size="8" fill="#b71c1c" text-anchor="middle" font-style="italic">tek tarihte alanda</text>
+    </g>
+
+    <g>
+      <rect x="405" y="155" width="180" height="100" rx="8" fill="#00897b" fill-opacity="0.12" stroke="#00897b"/>
+      <text x="495" y="175" font-size="11" font-weight="700" fill="#00897b" text-anchor="middle">Geospatial</text>
+      <text x="495" y="195" font-size="9" font-family="monospace" fill="#666" text-anchor="middle">{ loc: "2dsphere" }</text>
+      <text x="495" y="215" font-size="8" fill="#444" text-anchor="middle">Konum sorguları</text>
+      <text x="495" y="233" font-size="8" fill="#444" text-anchor="middle">$near, $geoWithin</text>
+      <text x="495" y="247" font-size="8" fill="#004d40" text-anchor="middle" font-style="italic">harita, Yemeksepeti tarz</text>
+    </g>
+
+    <text x="300" y="22" font-size="14" font-weight="700" fill="#1a2530" text-anchor="middle">6 Index Türü — Her Senaryoya Bir Çözüm</text>
+  </svg>
+  <div class="viz-caption">MongoDB sadece B-Tree değil; metin arama (text), zaman aşımı (TTL), konum (2dsphere), tekillik (unique), bileşik anahtar (compound) için özel index'ler sunar.</div>
+</div>
+<h3>1. Tek Alanlı (Single Field) Index</h3>
+<pre>
+// Email alanına index ekle (1 = artan, -1 = azalan)
+db.kullanicilar.createIndex({ email: 1 })
+
+// Tüm indeksleri listele
+db.kullanicilar.getIndexes()
+
+// Bir indeksi sil
+db.kullanicilar.dropIndex({ email: 1 })   // tanımıyla sil
+// veya (ikisinden biri yeterli) adıyla sil:
+db.kullanicilar.dropIndex("email_1")
+// Not: Tek alanlı indekste 1 / -1 yönü fark etmez; MongoDB indeksi iki yönde de gezebilir.
+</pre>
+<div class="ex-card"><h4>Örnek 1 <span class="ex-lvl">Kolay</span> — Sipariş numarasıyla hızlı arama</h4>
+<p><b>Soru:</b> <code>siparisler</code> koleksiyonunda 2 000 000 sipariş var. Müşteri "S-1042" numaralı siparişini sorguladığında, indeks yoksa MongoDB ne yapar; indeks eklenince ne değişir?</p>
+<pre>
+// İndeks yokken: aynı sorgunun explain() planı COLLSCAN olur (tüm belgeler taranır)
+db.siparisler.createIndex({ siparisNo: 1 })
+
+// İndeks eklendikten sonra:
+db.siparisler.find({ siparisNo: "S-1042" }).explain("executionStats")
+// winningPlan: FETCH, altında inputStage: IXSCAN
+// totalKeysExamined: 1, totalDocsExamined: 1 (siparisNo benzersizse)
+</pre>
+<div class="ex-res"><b>Beklenen:</b> Tek belge döner. Koleksiyon 2 milyon belge olsa da incelenen belge sayısı 1 kalır.</div>
+<div class="ex-tip"><b>Benzetme:</b> Kütüphanede kitabın rafını bilmek ile bütün rafları tek tek gezmek arasındaki fark gibidir. Sipariş numarası indeksi "raf etiketi" işlevi görür.</div>
+</div>
+
+<div class="ex-card"><h4>Örnek 2 <span class="ex-lvl">Orta</span> — Sıralamayı indeksle yapmak</h4>
+<p><b>Soru:</b> En ucuz 3 ürünü listelemek istiyoruz: <code>db.urunler.find().sort({ fiyat: 1 }).limit(3)</code>. Bu sorgu için fiyat alanına indeks gerekir mi?</p>
+<pre>
+// İndeks yokken: plan içinde SORT aşaması görünür (bellekte sıralama)
+db.urunler.find().sort({ fiyat: 1 }).limit(3).explain("executionStats")
+
+db.urunler.createIndex({ fiyat: 1 })
+
+// İndeks varken: ayrı SORT aşaması yoktur; belgeler zaten fiyat sırasında okunur
+db.urunler.find().sort({ fiyat: 1 }).limit(3).explain("executionStats")
+</pre>
+<div class="ex-res"><b>Sonuç:</b> Sıralama indeks sırasına dayandığında belgeler zaten fiyat sırasında okunur; MongoDB ilk üç belgeyi bulunca durabilir, tüm koleksiyonu sıralamaz.</div>
+<div class="ex-tip"><b>İpucu:</b> Sorgu alanı ile sıralama alanı birlikte kullanılıyorsa bileşik indeks gerekir. Örneğin <code>find({ kategori: "tv" }).sort({ fiyat: 1 })</code> için <code>{ kategori: 1, fiyat: 1 }</code> indeksi uygundur (ESR kuralında önce Eşitlik, sonra Sıralama).</div>
+</div>
+
+<h3>2. Compound (Birleşik) Index</h3>
+Birden fazla alana göre sorgular için.
+<pre>
+// ad ve yas birlikte indexlenir
+db.kullanicilar.createIndex({ ad: 1, yas: -1 })
+
+// Bu sorgular hızlı çalışır:
+db.kullanicilar.find({ ad: "Ali" })
+db.kullanicilar.find({ ad: "Ali", yas: { $gt: 18 } })
+
+// Ama bu indeksi verimli KULLANAMAZ (soldaki 'ad' alanı sorguda yok):
+db.kullanicilar.find({ yas: { $gt: 18 } })
+</pre>
+<b>Kural:</b> Compound index'te alan sırası önemlidir. Bir sorgu indeksi ancak indeksin <b>soldan başlayan bir önekini</b> (prefix) kullanıyorsa verimli kullanabilir (left-prefix rule): <code>{ad:1, yas:-1}</code> indeksi <code>{ad}</code> ve <code>{ad, yas}</code> sorgularına yarar, yalnız <code>{yas}</code> sorgusuna yaramaz. Alan sırası seçerken pratik kural <b>ESR</b>'dir: önce Eşitlik (Equality), sonra Sıralama (Sort), en son Aralık (Range) alanları.
+<div class="viz-card">
+  <div class="viz-title">📚 Şekil 3 — { ad: 1, yas: -1 } bileşik indeksinin sıralı yapısı</div>
+  <svg class="viz-svg" viewBox="0 0 600 260" xmlns="http://www.w3.org/2000/svg">
+    <text x="300" y="22" font-size="14" font-weight="700" fill="#1a2530" text-anchor="middle">İndeks girdileri önce ad'a, sonra yas'a göre sıralıdır</text>
+
+    <rect x="20" y="40" width="280" height="24" fill="#2e7d32"/>
+    <text x="90" y="57" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">ad (artan)</text>
+    <text x="230" y="57" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">yas (azalan)</text>
+
+    <rect x="20" y="64" width="280" height="26" fill="#e3f2fd" stroke="#bbdefb"/>
+    <text x="90" y="82" font-size="12" fill="#333" text-anchor="middle">Ali</text>
+    <text x="230" y="82" font-size="12" fill="#333" text-anchor="middle">25</text>
+    <rect x="20" y="90" width="280" height="26" fill="#e3f2fd" stroke="#bbdefb"/>
+    <text x="90" y="108" font-size="12" fill="#333" text-anchor="middle">Ali</text>
+    <text x="230" y="108" font-size="12" fill="#333" text-anchor="middle">18</text>
+    <rect x="20" y="116" width="280" height="26" fill="#fff3e0" stroke="#ffe0b2"/>
+    <text x="90" y="134" font-size="12" fill="#333" text-anchor="middle">Ayşe</text>
+    <text x="230" y="134" font-size="12" fill="#333" text-anchor="middle">30</text>
+    <rect x="20" y="142" width="280" height="26" fill="#fff3e0" stroke="#ffe0b2"/>
+    <text x="90" y="160" font-size="12" fill="#333" text-anchor="middle">Ayşe</text>
+    <text x="230" y="160" font-size="12" fill="#333" text-anchor="middle">20</text>
+    <rect x="20" y="168" width="280" height="26" fill="#e8f5e9" stroke="#c8e6c9"/>
+    <text x="90" y="186" font-size="12" fill="#333" text-anchor="middle">Can</text>
+    <text x="230" y="186" font-size="12" fill="#333" text-anchor="middle">17</text>
+
+    <rect x="20" y="64" width="280" height="52" fill="none" stroke="#0277BD" stroke-width="3"/>
+
+    <text x="160" y="216" font-size="11" fill="#444" text-anchor="middle">önce ad (artan), her adın içinde</text>
+    <text x="160" y="232" font-size="11" fill="#444" text-anchor="middle">yas (azalan) sıralıdır</text>
+
+    <rect x="330" y="46" width="260" height="84" rx="8" fill="#e3f2fd" stroke="#0277BD"/>
+    <text x="460" y="68" font-size="12" font-weight="700" font-family="monospace" fill="#01579B" text-anchor="middle">find({ ad: "Ali" })</text>
+    <text x="460" y="90" font-size="11" fill="#333" text-anchor="middle">Tek bir bloğu okur (mavi çerçeve)</text>
+    <text x="460" y="108" font-size="11" fill="#1b5e20" font-weight="700" text-anchor="middle">✓ soldaki önek kullanılır</text>
+    <line x1="328" y1="90" x2="308" y2="90" stroke="#0277BD" stroke-width="2"/>
+    <polygon points="304,90 311,85 311,95" fill="#0277BD"/>
+
+    <rect x="330" y="150" width="260" height="96" rx="8" fill="#ffebee" stroke="#c62828"/>
+    <text x="460" y="172" font-size="12" font-weight="700" font-family="monospace" fill="#b71c1c" text-anchor="middle">find({ yas: 18 })</text>
+    <text x="460" y="194" font-size="11" fill="#333" text-anchor="middle">yas değerleri bloklara dağılmıştır;</text>
+    <text x="460" y="210" font-size="11" fill="#333" text-anchor="middle">soldaki ad öneki sorguda yok</text>
+    <text x="460" y="230" font-size="11" fill="#b71c1c" font-weight="700" text-anchor="middle">✗ indeks verimli kullanılamaz</text>
+  </svg>
+  <div class="viz-caption">Sorgu indeksin soldaki önekiyle başlıyorsa yalnızca ilgili bloğa gidilir; önek atlanırsa değerler farklı bloklara dağıldığı için indeksten verim alınamaz.</div>
+</div>
+
+<h3>3. Unique Index (Tekil Index)</h3>
+Aynı değerin iki kez girilmesini engeller.
+<div class="ex-card"><h4>Örnek 1 <span class="ex-lvl">Kolay</span> — Aynı e-posta ikinci kez girilirse</h4>
+<p><b>Soru:</b> Üyelik sisteminde iki kullanıcı aynı e-posta ile kayıt olmaya çalışırsa ne olur? Python tarafında hatayı nasıl yakalarız?</p>
+<pre>
+from pymongo import MongoClient
+from pymongo.errors import DuplicateKeyError
+
+db = MongoClient("mongodb://localhost:27017/")["magaza"]
+kullanicilar = db["kullanicilar"]
+kullanicilar.delete_many({})
+kullanicilar.create_index([("email", 1)], unique=True)
+
+kullanicilar.insert_one({"email": "ali@x.com", "ad": "Ali"})
+try:
+    kullanicilar.insert_one({"email": "ali@x.com", "ad": "Ali (ikinci kayıt)"})
+except DuplicateKeyError as e:
+    print("Hata kodu:", e.code)
+</pre>
+<div class="ex-res"><b>Beklenen çıktı:</b> <code>Hata kodu: 11000</code> — ikinci kayıt yazılmaz.</div>
+<div class="ex-tip"><b>Benzetme:</b> Bir sınıfta her okul numarası tek olmalıdır; aynı numara iki kez kaydedilmez. Unique indeks bu kuralı veritabanının kendisine uygulatır.</div>
+</div>
+
+<div class="ex-card"><h4>Örnek 2 <span class="ex-lvl">Orta</span> — Tuzak: alan hiç yoksa unique ne yapar?</h4>
+<p><b>Soru:</b> <code>telefon</code> alanı unique indekslenmiş. Telefonu olmayan iki kullanıcı eklenirse ne olur?</p>
+<pre>
+uyeler = db["uyeler"]       # önceki örnekteki email indeksinden ayrı, yeni bir koleksiyon
+uyeler.drop()
+uyeler.create_index([("telefon", 1)], unique=True)
+
+uyeler.insert_one({"ad": "Ayşe"})     # telefon alanı yok
+uyeler.insert_one({"ad": "Burak"})    # telefon alanı yok → hata
+</pre>
+<div class="ex-res"><b>Beklenen:</b> İkinci <code>insert_one</code> <code>DuplicateKeyError</code> (E11000) verir. Eksik alan indekste <code>null</code> olarak tutulur ve unique indekste iki belgede <code>null</code> değeri bulunamaz.</div>
+<div class="ex-tip"><b>Çözüm:</b> Kısıtı yalnızca alanı olan belgelere uygulamak için kısmi indeks kullanın: <code>create_index([("telefon", 1)], unique=True, partialFilterExpression={"telefon": {"$exists": True}})</code>.</div>
+</div>
+<pre>
+db.kullanicilar.createIndex({ email: 1 }, { unique: true })
+
+// İki kez aynı email girilmeye çalışılırsa:
+// E11000 duplicate key error
+</pre>
+
+<h3>4. Text Index (Metin Arama)</h3>
+<p>Bir koleksiyonda en fazla <b>bir</b> text index olabilir; birden çok alan aynı text index'e eklenir.</p>
+<div class="ex-card"><h4>Örnek 1 <span class="ex-lvl">Kolay</span> — Başlık ve içerikte kelime arama</h4>
+<p><b>Soru:</b> <code>makaleler</code> koleksiyonunda başlığında veya içeriğinde "python" geçen yazıların başlıklarını listeleyin.</p>
+<pre>
+db.makaleler.createIndex({ baslik: "text", icerik: "text" })
+
+db.makaleler.find(
+  { $text: { $search: "python" } },
+  { _id: 0, baslik: 1 }
+)
+</pre>
+<div class="ex-res"><b>Beklenen:</b> Metin indeksi iki alanı birlikte taradığı için, "python" kelimesi başlıkta ya da içerikte geçen belgeler gelir.</div>
+<div class="ex-tip"><b>İpucu:</b> <code>$text</code> sorgusu, indekslenmiş alanlara bakar. İndeks yoksa sorgu hata verir; önce <code>createIndex</code> ile metin indeksi oluşturulmalıdır.</div>
+</div>
+
+<div class="ex-card"><h4>Örnek 2 <span class="ex-lvl">Orta</span> — Kelime hariç tutma ve alaka skoru</h4>
+<p><b>Soru:</b> Makaleler arasında "MongoDB" geçen ama "SQL" geçmeyen yazıları, en alakalıdan başlayarak listeleyin.</p>
+<pre>
+db.makaleler.find(
+  { $text: { $search: "MongoDB -SQL" } },
+  { baslik: 1, skor: { $meta: "textScore" } }
+).sort({ skor: { $meta: "textScore" } })
+</pre>
+<div class="ex-res"><b>Beklenen:</b> Koleksiyonda yalnızca "MongoDB ile başlangıç" ve "SQL ve MongoDB karşılaştırması" başlıklı iki yazı varsa, ilki gelir; ikincisi içinde "SQL" geçtiği için hariç tutulur.</div>
+<div class="ex-tip"><b>Dikkat:</b> Hariç tutma yalnızca <code>$search</code> metninde, kelimenin önüne eksi işareti konarak yapılır (<code>"-SQL"</code>). <code>$text</code> içinde <code>$not</code> kullanılamaz.</div>
+</div>
+<pre>
+db.makaleler.createIndex({ baslik: "text", icerik: "text" })
+
+// Metin arama
+db.makaleler.find({ $text: { $search: "MongoDB" } })
+
+// Sıralama (relevance score)
+db.makaleler.find(
+  { $text: { $search: "MongoDB veritabanı" } },
+  { score: { $meta: "textScore" } }
+).sort({ score: { $meta: "textScore" } })
+</pre>
+
+<h3>5. TTL (Time-To-Live) Index</h3>
+Belirli süre sonra otomatik silinen kayıtlar (oturum, OTP, log).
+<div class="ex-card"><h4>Örnek 1 <span class="ex-lvl">Kolay</span> — OTP kodu 5 dakika geçerli</h4>
+<p><b>Soru:</b> Doğrulama kodu (OTP) kaydı 5 dakika sonra otomatik silinsin.</p>
+<pre>
+db.otp_kodlari.createIndex({ olusturma: 1 }, { expireAfterSeconds: 300 })
+
+db.otp_kodlari.insertOne({
+  telefon: "+90 555 000 00 00",
+  kod: "483921",
+  olusturma: new Date()
+})
+</pre>
+<div class="ex-res"><b>Beklenen:</b> Kayıt en erken 5 dakika sonra silinmeye uygun olur. Gerçek silme TTL görevi çalıştığında olur; bu yüzden tam saniyesinde değil, birkaç saniye ile bir dakika arasında silinir.</div>
+<div class="ex-tip"><b>Dikkat:</b> TTL alanı <code>Date</code> tipinde olmalıdır. <code>olusturma</code> alanına metin ("2026-01-01") yazılırsa kayıt silinmez.</div>
+</div>
+
+<div class="ex-card"><h4>Örnek 2 <span class="ex-lvl">Orta</span> — İki kayıttan hangisi silinir?</h4>
+<p><b>Soru:</b> Sepet kayıtları son güncellemeden 1 saat (3600 sn) sonra silinsin. Biri 2 saat önce, diğeri şimdi güncellenmiş iki kayıttan hangisi kalır?</p>
+<pre>
+from datetime import datetime, timedelta, timezone
+from pymongo import MongoClient
+
+db = MongoClient("mongodb://localhost:27017/")["magaza"]
+sepetler = db["sepetler"]
+sepetler.delete_many({})
+sepetler.create_index([("son_guncelleme", 1)], expireAfterSeconds=3600)
+
+simdi = datetime.now(timezone.utc)
+sepetler.insert_many([
+    {"kullanici": "Ali",    "son_guncelleme": simdi - timedelta(hours=2)},
+    {"kullanici": "Zeynep", "son_guncelleme": simdi}
+])
+</pre>
+<div class="ex-res"><b>Beklenen:</b> TTL görevi çalıştığında yalnızca Zeynep'in sepeti kalır; Ali'nin sepeti silinir.</div>
+<div class="ex-tip"><b>Dikkat:</b> pymongo, saat dilimi bilgisi olmayan datetime değerlerini UTC kabul eder. Saat dilimi bilgisi olan UTC değeri kullanmak bu karışıklığı önler.</div>
+</div>
+<pre>
+// 60 saniye sonra dökümanı sil
+db.oturumlar.createIndex({ olusturmaTarihi: 1 }, { expireAfterSeconds: 60 })
+
+db.oturumlar.insertOne({
+  kullanici: "Ali",
+  olusturmaTarihi: new Date()
+})
+// ~60 saniye sonra otomatik silinir. TTL alanı Date tipinde olmalıdır.
+// Silme işini arka planda her 60 saniyede bir çalışan TTL görevi yapar,
+// bu yüzden silme anında değil, birkaç saniye–1 dakika gecikmeyle gerçekleşebilir.
+</pre>
+<div class="viz-card">
+  <div class="viz-title">⏱️ Şekil 4 — TTL indeksi: kaydın silinme zaman çizgisi (expireAfterSeconds: 300)</div>
+  <svg class="viz-svg" viewBox="0 0 600 250" xmlns="http://www.w3.org/2000/svg">
+    <rect x="10" y="20" width="200" height="54" rx="6" fill="#e8f5e9" stroke="#2e7d32"/>
+    <text x="110" y="42" font-size="12" font-weight="700" fill="#2e7d32" text-anchor="middle">OTP kaydı eklenir</text>
+    <text x="110" y="60" font-size="11" font-family="monospace" fill="#333" text-anchor="middle">olusturma = 10:00</text>
+
+    <rect x="255" y="20" width="210" height="54" rx="6" fill="#fff3e0" stroke="#ef6c00"/>
+    <text x="360" y="42" font-size="12" font-weight="700" fill="#bf360c" text-anchor="middle">300 sn dolar</text>
+    <text x="360" y="60" font-size="11" fill="#333" text-anchor="middle">kayıt silinmeye uygun olur</text>
+
+    <line x1="40" y1="120" x2="560" y2="120" stroke="#555" stroke-width="3"/>
+    <polygon points="566,120 556,114 556,126" fill="#555"/>
+
+    <rect x="360" y="108" width="60" height="24" fill="#c62828" fill-opacity="0.18" stroke="#c62828" stroke-dasharray="4,3"/>
+    <line x1="360" y1="90" x2="420" y2="90" stroke="#c62828" stroke-width="2" stroke-dasharray="4,3"/>
+    <line x1="360" y1="85" x2="360" y2="95" stroke="#c62828" stroke-width="2"/>
+    <line x1="420" y1="85" x2="420" y2="95" stroke="#c62828" stroke-width="2"/>
+    <text x="428" y="94" font-size="11" font-weight="700" fill="#b71c1c">silme anı belirsiz</text>
+
+    <line x1="110" y1="74" x2="60" y2="112" stroke="#2e7d32" stroke-width="1.5"/>
+    <line x1="360" y1="74" x2="360" y2="112" stroke="#ef6c00" stroke-width="1.5"/>
+
+    <circle cx="60" cy="120" r="7" fill="#2e7d32"/>
+    <circle cx="360" cy="120" r="7" fill="#ef6c00"/>
+    <circle cx="420" cy="120" r="7" fill="#c62828"/>
+
+    <text x="60" y="150" font-size="12" font-weight="700" fill="#333" text-anchor="middle">10:00</text>
+    <text x="360" y="150" font-size="12" font-weight="700" fill="#333" text-anchor="middle">10:05</text>
+    <text x="420" y="150" font-size="12" font-weight="700" fill="#333" text-anchor="middle">10:06</text>
+
+    <line x1="390" y1="172" x2="390" y2="136" stroke="#c62828" stroke-width="1.5"/>
+    <rect x="250" y="172" width="320" height="56" rx="6" fill="#ffebee" stroke="#c62828"/>
+    <text x="410" y="194" font-size="12" font-weight="700" fill="#b71c1c" text-anchor="middle">TTL görevi (yaklaşık 60 sn'de bir çalışır)</text>
+    <text x="410" y="212" font-size="11" fill="#333" text-anchor="middle">10:05 ile 10:06 arasında bir turda kaydı siler</text>
+  </svg>
+  <div class="viz-caption">Kayıt süre dolar dolmaz değil, arka planda çalışan TTL görevinin bir sonraki turunda silinir; bu yüzden silme anı kesin değildir.</div>
+</div>
+
+<h3>6. Geospatial Index (Konum)</h3>
+Harita uygulamaları için.
+<div class="ex-card"><h4>Örnek 1 <span class="ex-lvl">Kolay</span> — Bir noktaya en yakın 2 yer</h4>
+<p><b>Soru:</b> Kullanıcı (28.9770, 41.0230) noktasındadır. Yerler koleksiyonundaki en yakın 2 yeri listeleyin.</p>
+<pre>
+db.yerler.createIndex({ konum: "2dsphere" })
+db.yerler.insertMany([
+  { ad: "Galata Kulesi",       konum: { type: "Point", coordinates: [28.9742, 41.0256] } },
+  { ad: "Sultanahmet Meydanı", konum: { type: "Point", coordinates: [28.9784, 41.0082] } },
+  { ad: "Kadıköy Moda",        konum: { type: "Point", coordinates: [29.0255, 40.9833] } }
+])
+
+db.yerler.find({
+  konum: { $near: { $geometry: { type: "Point", coordinates: [28.9770, 41.0230] } } }
+}, { ad: 1, _id: 0 }).limit(2)
+</pre>
+<div class="ex-res"><b>Beklenen:</b> Galata Kulesi (yaklaşık 373 m), sonra Sultanahmet Meydanı (yaklaşık 1,65 km). Kadıköy Moda (yaklaşık 6 km) limitin dışında kalır.</div>
+<div class="ex-tip"><b>İpucu:</b> <code>$near</code> sonuçları uzaklığa göre kendiliğinden sıralar. <code>$maxDistance</code> verilmezse tüm yerler gelir; <code>.limit()</code> ile sayı sınırlanır.</div>
+</div>
+
+<div class="ex-card"><h4>Örnek 2 <span class="ex-lvl">Orta</span> — 2 km yarıçap içinde kalanlar</h4>
+<p><b>Soru:</b> Aynı noktadan 2 km yarıçap içindeki yerleri bulun. <code>$centerSphere</code> yarıçapı radyan cinsinden ister: km / 6378.1.</p>
+<pre>
+db.yerler.find(
+  { konum: { $geoWithin: { $centerSphere: [[28.9770, 41.0230], 2 / 6378.1] } } },
+  { ad: 1, _id: 0 }
+)
+</pre>
+<div class="ex-res"><b>Beklenen:</b> Galata Kulesi ve Sultanahmet Meydanı gelir; Kadıköy Moda gelmez. Sonuçların sırası garanti edilmez.</div>
+<div class="ex-tip"><b>Fark:</b> <code>$near</code> sonuçları uzaklığa göre sıralı döner; <code>$geoWithin</code> ise yalnızca alanın içinde olup olmadığına bakar.</div>
+</div>
+<div class="viz-card">
+  <div class="viz-title">🗺️ Şekil 5 — Kullanıcı noktası, 2 km yarıçap ve yakındaki yerler</div>
+  <svg class="viz-svg" viewBox="0 0 600 315" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="190" cy="155" r="140" fill="#2e7d32" fill-opacity="0.08" stroke="#2e7d32" stroke-width="2" stroke-dasharray="6,4"/>
+    <text x="292" y="52" font-size="11" font-weight="700" fill="#2e7d32">r = 2 km</text>
+
+    <circle cx="190" cy="155" r="7" fill="#0277BD"/>
+    <text x="202" y="150" font-size="11" font-weight="700" fill="#01579B">Kullanıcı</text>
+    <text x="202" y="164" font-size="11" fill="#444">28.9770, 41.0230</text>
+
+    <circle cx="173" cy="135" r="6" fill="#2e7d32"/>
+    <line x1="152" y1="126" x2="168" y2="133" stroke="#555"/>
+    <text x="150" y="116" font-size="11" font-weight="700" fill="#1b5e20" text-anchor="end">Galata Kulesi</text>
+    <text x="150" y="130" font-size="11" fill="#444" text-anchor="end">373 m</text>
+
+    <circle cx="198" cy="270" r="6" fill="#2e7d32"/>
+    <line x1="140" y1="286" x2="192" y2="274" stroke="#555"/>
+    <text x="138" y="288" font-size="11" font-weight="700" fill="#1b5e20" text-anchor="end">Sultanahmet Meydanı</text>
+    <text x="138" y="302" font-size="11" fill="#444" text-anchor="end">1,65 km</text>
+
+    <circle cx="330" cy="285" r="6" fill="#c62828"/>
+    <text x="342" y="289" font-size="11" font-weight="700" fill="#b71c1c">Kadıköy Moda ≈ 6 km</text>
+    <text x="342" y="303" font-size="11" fill="#444">(daire dışı, ölçek dışı)</text>
+
+    <rect x="395" y="40" width="195" height="80" rx="8" fill="#e8f5e9" stroke="#2e7d32"/>
+    <text x="492" y="62" font-size="12" font-weight="700" fill="#2e7d32" text-anchor="middle">$near + limit(2)</text>
+    <text x="492" y="82" font-size="11" fill="#333" text-anchor="middle">en yakın iki yer:</text>
+    <text x="492" y="100" font-size="11" fill="#333" text-anchor="middle">Galata, Sultanahmet</text>
+    <line x1="395" y1="85" x2="190" y2="132" stroke="#2e7d32" stroke-width="2"/>
+    <polygon points="181,134 191.6,135.7 189.9,127.9" fill="#2e7d32"/>
+    <line x1="400" y1="120" x2="212" y2="259.5" stroke="#2e7d32" stroke-width="2"/>
+    <polygon points="204,265.5 214.4,262.7 209.6,256.3" fill="#2e7d32"/>
+
+    <rect x="395" y="170" width="195" height="84" rx="8" fill="#e3f2fd" stroke="#0277BD"/>
+    <text x="492" y="192" font-size="12" font-weight="700" fill="#0277BD" text-anchor="middle">$geoWithin</text>
+    <text x="492" y="212" font-size="11" fill="#333" text-anchor="middle">$centerSphere: 2 / 6378.1</text>
+    <text x="492" y="230" font-size="11" fill="#333" text-anchor="middle">daire içindekileri getirir</text>
+  </svg>
+  <div class="viz-caption">Yeşil noktalar 2 km yarıçapın içindedir. $near sonuçları uzaklığa göre sıralar; limit(2) en yakın iki yeri alır. Kadıköy Moda ölçek dışı gösterilmiştir.</div>
+</div>
+<pre>
+db.yerler.createIndex({ konum: "2dsphere" })
+
+db.yerler.insertOne({
+  ad: "Galata Kulesi",
+  konum: { type: "Point", coordinates: [28.9742, 41.0256] }   // DİKKAT: [boylam, enlem] sırası!
+})
+
+// Yakındaki yerleri bul (1 km içinde, en yakından uzağa sıralı)
+db.yerler.find({
+  konum: {
+    $near: {
+      $geometry: { type: "Point", coordinates: [28.9770, 41.0230] },  // Şişhane civarı
+      $maxDistance: 1000      // metre
+    }
+  }
+})
+// Galata Kulesi bu noktaya ≈ 373 m uzaklıkta olduğu için sonuçta gelir.
+// (Sultanahmet [28.9784, 41.0082] noktası kuleye ≈ 1,97 km uzakta; 1000 m sınırıyla gelmezdi.)
+</pre>
+
+<details style="background:#f8f9fa;border-left:4px solid #2e7d32;padding:12px 16px;margin:14px 0;border-radius:4px;">
+  <summary style="font-weight:600;color:#2e7d32;cursor:pointer;">📝 Mini Sorular — Index Türleri</summary>
+  <ol style="margin-top:10px;">
+    <li>Email alanına unique index nasıl eklenir?
+      <details><summary>İpucu</summary><code>db.col.createIndex({ email: 1 }, { unique: true })</code></details>
+    </li>
+    <li>Compound index'te left-prefix kuralı nedir?
+      <details><summary>İpucu</summary>İlk alandan başlayarak soldaki alanlar sorguda olmalı.</details>
+    </li>
+    <li>TTL index ne için kullanılır?
+      <details><summary>İpucu</summary>Belirli süre sonra otomatik silinen kayıtlar (oturum, OTP).</details>
+    </li>
+    <li>Bir koleksiyonun tüm indekslerini nasıl listelersiniz?
+      <details><summary>İpucu</summary><code>db.col.getIndexes()</code></details>
+    </li>
+    <li>Konum tabanlı index için hangi tip kullanılır?
+      <details><summary>İpucu</summary><code>"2dsphere"</code></details>
+    </li>
+  </ol>
+</details>
+
+<h3>7. explain() — Sorgu Analizi</h3>
+Bir sorgunun ne kadar verimli çalıştığını görmek için.
+<pre>
+db.kullanicilar.find({ email: "ali@x.com" }).explain("executionStats")
+</pre>
+Önemli alanlar:
+<ul>
+  <li><b>winningPlan.stage:</b> COLLSCAN (yavaş, tüm tarama) veya IXSCAN (hızlı, index kullanımı)</li>
+  <li><b>executionTimeMillis:</b> Sorgu süresi</li>
+  <li><b>totalDocsExamined:</b> Kaç döküman incelendi</li>
+  <li><b>totalKeysExamined:</b> Kaç index girişi tarandı</li>
+</ul>
+<div class="ex-card"><h4>Örnek 1 <span class="ex-lvl">Kolay</span> — İndeks öncesi ve sonrası plan</h4>
+<p><b>Soru:</b> <code>kullanicilar</code> koleksiyonunda email ile arama, indeks eklenmeden önce ve sonra hangi planı kullanır?</p>
+<pre>
+db.kullanicilar.find({ email: "ali@x.com" }).explain("executionStats")
+// İndeks yok → winningPlan.stage: "COLLSCAN"
+// totalDocsExamined: koleksiyondaki belge sayısına yakın
+
+db.kullanicilar.createIndex({ email: 1 })
+
+db.kullanicilar.find({ email: "ali@x.com" }).explain("executionStats")
+// İndeks var → winningPlan: FETCH, altında inputStage: "IXSCAN"
+// totalKeysExamined: 1, totalDocsExamined: 1 (email benzersizse)
+</pre>
+<div class="ex-res"><b>Sonuç:</b> İncelenen belge sayısı, koleksiyon büyüklüğünden 1'e düşer. Bu, indeksin etkisini ölçmenin en net yoludur.</div>
+<div class="ex-tip"><b>Not:</b> Planın kök aşaması her zaman doğrudan IXSCAN olmaz; FETCH altında IXSCAN görmek normal bir indeks kullanımıdır.</div>
+</div>
+
+<div class="ex-card"><h4>Örnek 2 <span class="ex-lvl">Orta</span> — SORT aşaması: indeks eksikliğinin işareti</h4>
+<p><b>Soru:</b> <code>urunler</code> koleksiyonunda fiyata göre azalan sıralama yapılıyor. Planda hangi aşama indeks eksikliğine işaret eder?</p>
+<pre>
+db.urunler.find().sort({ fiyat: -1 }).explain("executionStats")
+// İndeks yok → winningPlan içinde "SORT" aşaması (belgeler sıralanır)
+
+db.urunler.createIndex({ fiyat: -1 })
+
+db.urunler.find().sort({ fiyat: -1 }).explain("executionStats")
+// İndeks var → "SORT" aşaması kaybolur; sıralama indeks üzerinden gelir
+</pre>
+<div class="ex-res"><b>Sonuç:</b> Planda beklenmeyen bir <code>SORT</code> aşaması görürseniz sıralama alanı için indeks eklemeyi değerlendirin. Büyük veride bu aşama bellek sınırına takılabilir.</div>
+<div class="ex-tip"><b>Dikkat:</b> Her indeks yazma işlemlerini yavaşlatır; yalnızca sık çalışan sorgular için ekleyin. Tek alanlı indeks iki yönde de gezilebildiği için aynı koleksiyonda <code>{ fiyat: 1 }</code> indeksi zaten varsa, ikinci bir <code>{ fiyat: -1 }</code> indeksine gerek yoktur.</div>
+</div>
+
+<h3>📊 Index Avantajları ve Dezavantajları</h3>
+<table>
+  <tr><th>✅ Avantajlar</th><th>❌ Dezavantajlar</th></tr>
+  <tr><td>Sorgular çok hızlanır</td><td>Disk alanı kullanır</td></tr>
+  <tr><td>Sıralama hızlanır</td><td>Insert/Update/Delete yavaşlar</td></tr>
+  <tr><td>Unique kontrolü sağlar</td><td>Yanlış index hiç işe yaramaz</td></tr>
+</table>
+
+<h3>Sorular</h3>
+<ol>
+  <li><b>Index Oluştur:</b> Bir <code>urunler</code> koleksiyonunda <code>kategori</code> alanına index ekleyin.
+    <details><summary>İpucu</summary><code>db.urunler.createIndex({ kategori: 1 })</code></details>
+  </li>
+  <li><b>Compound Index:</b> <code>kategori</code> ve <code>fiyat</code> için birleşik index oluşturun.
+    <details><summary>İpucu</summary><code>db.urunler.createIndex({ kategori: 1, fiyat: -1 })</code></details>
+  </li>
+  <li><b>Unique:</b> Email alanı tekrar etmesin.
+    <details><summary>İpucu</summary><code>{ unique: true }</code> opsiyonu ekleyin.</details>
+  </li>
+  <li><b>Text Search:</b> Bir blog yazılarında başlık ve içerikte arama yapın.
+    <details><summary>İpucu</summary><code>db.col.createIndex({ baslik: "text", icerik: "text" })</code></details>
+  </li>
+  <li><b>TTL:</b> 1 saat sonra otomatik silinen oturum kayıtları için index yapın.
+    <details><summary>İpucu</summary><code>{ expireAfterSeconds: 3600 }</code></details>
+  </li>
+  <li><b>Konum:</b> Yakındaki restoranları bulan sorgu yazın.
+    <details><summary>İpucu</summary><code>2dsphere</code> + <code>$near</code> + <code>$maxDistance</code></details>
+  </li>
+  <li><b>explain:</b> Bir sorgunun index kullanıp kullanmadığını kontrol edin.
+    <details><summary>İpucu</summary><code>.explain("executionStats")</code> + winningPlan.stage'i kontrol et.</details>
+  </li>
+  <li><b>Index Sil:</b> Eski bir indeksi silin.
+    <details><summary>İpucu</summary><code>db.col.dropIndex("alan_1")</code></details>
+  </li>
+</ol>
+
+            </div>
+        <section class="ex-section" id="cozumlu-ornekler">
+<h2>✍️ Çözümlü Örnekler</h2>
+
+<div class="ex-card"><h4>Örnek 1 <span class="ex-lvl">Kolay</span> — İndeksli ve indekssiz arama maliyeti</h4>
+<p><b>Soru:</b> 1 000 000 dokümanlık koleksiyonda email ile tek kayıt aranıyor. İndekssiz ve sıralı (ikili arama mantığıyla çalışan) bir indeksle en kötü durumda kaç karşılaştırma gerekir?</p>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>İndekssiz (COLLSCAN): her doküman kontrol edilir → en kötü <b>1 000 000</b> doküman.</li>
+<li>Sıralı yapıda her adım arama alanını yarıya indirir: log<sub>2</sub>(1 000 000) ≈ 19,93 → <b>20</b> karşılaştırma.</li>
+<li>B-ağacında bir düğümde yüzlerce anahtar olduğu için ağaç sadece 3–4 seviye derinliğindedir; disk/RAM erişim sayısı daha da azdır.</li>
+</ol>
+<div class="ex-res"><b>Sonuç:</b> ≈ 1 000 000'a karşı ≈ 20 karşılaştırma: yaklaşık 50 000 kat daha az iş.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Küçük koleksiyonlarda (birkaç yüz doküman) fark hissedilmez; indeksin değeri veri büyüdükçe ortaya çıkar.</div>
+</div>
+
+<div class="ex-card"><h4>Örnek 2 <span class="ex-lvl">Orta</span> — Left-prefix kuralı</h4>
+<p><b>Soru:</b> <code>urunler</code> koleksiyonunda <code>{kategori: 1, marka: 1, fiyat: 1}</code> indeksi var. Aşağıdaki sorgulardan hangileri bu indeksi verimli kullanır? (a) <code>{kategori: "tv"}</code> (b) <code>{kategori: "tv", marka: "LG"}</code> (c) <code>{marka: "LG"}</code> (d) <code>{kategori: "tv", fiyat: {$lt: 20000}}</code> (e) <code>{marka: "LG", fiyat: {$lt: 20000}}</code></p>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>Önekler: <code>{kategori}</code>, <code>{kategori, marka}</code>, <code>{kategori, marka, fiyat}</code>.</li>
+<li>(a) önek ✅ (b) önek ✅ (c) kategori yok ❌ (e) kategori yok ❌.</li>
+<li>(d) kategori var ama marka atlanmış: indeks <code>kategori</code> kısmı için kullanılır, <code>fiyat</code> koşulu ise o aralıktaki anahtarlar taranarak süzülür → <b>kısmen</b> verimli.</li>
+</ol>
+<div class="ex-res"><b>Sonuç:</b> (a), (b) tam; (d) kısmen; (c), (e) kullanamaz (koleksiyon taraması veya başka indeks).</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Sorgudaki alanların <em>yazılış sırası</em> önemli değildir; önemli olan indeksteki alan sırasıdır. <code>{marka: "LG", kategori: "tv"}</code> da (b) gibi indeksi kullanır.</div>
+</div>
+
+<div class="ex-card"><h4>Örnek 3 <span class="ex-lvl">Orta</span> — explain() çıktısını yorumlama</h4>
+<p><b>Soru:</b> Bir sorgu için <code>explain("executionStats")</code> şunu veriyor: <code>stage: "COLLSCAN"</code>, <code>nReturned: 12</code>, <code>totalDocsExamined: 480000</code>, <code>executionTimeMillis: 410</code>. Sorun nedir ve nasıl düzeltilir?</p>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>Verimlilik oranı = incelenen / dönen = 480 000 / 12 = <b>40 000</b>. İdeal değer 1'e yakın olmalıdır.</li>
+<li><code>COLLSCAN</code> → uygun indeks yok. Sorgunun filtre alanlarına (ESR sırasıyla) indeks eklenir.</li>
+<li>İndeks sonrası beklenen: <code>IXSCAN</code>, <code>totalKeysExamined ≈ 12</code>, <code>totalDocsExamined ≈ 12</code>, süre birkaç ms.</li>
+</ol>
+<div class="ex-res"><b>Sonuç:</b> Eksik indeks; oran 40 000:1. Filtre alanlarına indeks eklenmeli.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> <code>explain()</code> parametresiz çağrılırsa sadece plan döner (<code>queryPlanner</code>); süre ve sayaçları görmek için <code>"executionStats"</code> verin.</div>
+</div>
+
+<div class="ex-card"><h4>Örnek 4 <span class="ex-lvl">Orta</span> — TTL ne zaman siler?</h4>
+<p><b>Soru:</b> <code>createIndex({olusturmaTarihi: 1}, {expireAfterSeconds: 3600})</code> indeksi var. Bir oturum 10:15:00'te oluşturuldu. En erken ne zaman silinebilir? Oturumun <code>olusturmaTarihi</code> alanı metin olarak <code>"2024-05-01 10:15"</code> girilseydi ne olurdu?</p>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>Son kullanma = alan değeri + 3600 s = 10:15:00 + 1 saat = <b>11:15:00</b>.</li>
+<li>TTL görevi 60 saniyede bir çalıştığından silme 11:15:00 ile yaklaşık 11:16:00 arasında olur (yoğun sistemde biraz daha geç).</li>
+<li>Alan Date değil de metin olursa TTL o dokümanı <b>hiç silmez</b>.</li>
+</ol>
+<div class="ex-res"><b>Sonuç:</b> En erken 11:15:00; metin tarih → hiç silinmez.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Her dokümanın farklı bir anda silinmesi için <code>expireAfterSeconds: 0</code> verip alana doğrudan son kullanma tarihini (<code>sonKullanma</code>) yazabilirsiniz.</div>
+</div>
+
+<div class="ex-card"><h4>Örnek 5 <span class="ex-lvl">Zor</span> — Sorgu + sıralama için indeks tasarımı</h4>
+<p><b>Soru:</b> En sık sorgu: <code>db.siparisler.find({durum: "hazirlaniyor", tutar: {$gt: 500}}).sort({tarih: -1})</code>. Hangi bileşik indeksi önerirsiniz?</p>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>ESR kuralı: <b>E</b>şitlik alanı → <code>durum</code>; <b>S</b>ıralama alanı → <code>tarih</code>; <b>R</b>ange (aralık) alanı → <code>tutar</code>.</li>
+<li>Önerilen indeks: <code>db.siparisler.createIndex({durum: 1, tarih: -1, tutar: 1})</code>.</li>
+<li>Neden aralık sona? <code>tutar</code> ortada olsaydı, aralıktaki her tutar değeri için ayrı bir tarih sırası oluşur ve MongoDB sonuçları bellekte yeniden sıralamak zorunda kalırdı (<code>SORT</code> aşaması). ESR ile sonuçlar indeksten zaten sıralı gelir.</li>
+</ol>
+<div class="ex-res"><b>Sonuç:</b> <code>{durum: 1, tarih: -1, tutar: 1}</code>; explain'de bellek içi <code>SORT</code> aşaması görülmez.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Bellek içi sıralama 100 MB'ı aşarsa sorgu hata verebilir (veya diske taşar); büyük koleksiyonlarda sıralama alanını indekse koymak bu yüzden önemlidir.</div>
+</div>
+
+<div class="study-box"><b>📌 Özet:</b> İndeks = sıralı B-ağacı; COLLSCAN O(N), IXSCAN ≈ O(log N). Türler: tek alan, bileşik (left-prefix, ESR), unique, text (koleksiyon başına bir), TTL (Date alanı), 2dsphere ([boylam, enlem]). Doğrulamak için <code>explain("executionStats")</code>: incelenen/dönen oranı 1'e yakın olmalı. Her indeks yazmaları yavaşlatır; yalnızca gerçekten kullanılan sorgular için oluşturun.</div>
+</section>
+
+<div class="lesson-nav"><a href="/blog/mongoDB/data5/index.html">← 5. Veri Modelleme</a><a href="/blog/mongoDB/index.html">🏠 MongoDB Ders Ana Sayfası</a><a href="/blog/mongoDB/data7/index.html">7. Veri Doğrulama →</a></div>
+</article>
+      </div>
+    </div>
+    <footer class="fixed-bottom">
+      <div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div>
+    </footer>
+  </body>
+</html>

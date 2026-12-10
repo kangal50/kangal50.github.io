@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>11. Sistem Sertleştirme — Sistem Güvenliği | Evrim Ersin Kangal</title>
+    <meta name="keywords" content="sistem guvenligi, system security, kernel, hardening, malware, selinux, tpm" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/css/mdb.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/academicons@1.9.1/css/academicons.min.css">
+    <link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Roboto+Slab:100,300,400,500,700">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔒</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="canonical" href="https://kangal.github.io/blog/sistem/data11/">
+    <script src="/assets/js/theme.js"></script>
+    <script src="/assets/js/dark_mode.js"></script>
+    <style>
+      .post-content { line-height: 1.65; }
+      .post-content h3 { margin-top: 2.2rem; margin-bottom: 0.6rem; color: #311B92; border-bottom: 2px solid #EDE7F6; padding-bottom: 6px; }
+      .post-content h4 { margin-top: 1.4rem; margin-bottom: 0.4rem; color: #5E35B1; }
+      .post-content p { margin: 0.6rem 0; }
+      .post-content ul, .post-content ol { margin: 0.5rem 0 1rem; padding-left: 1.4rem; }
+      table { width:100%; border-collapse:collapse; margin:14px 0 20px; font-size:0.95rem; }
+      th, td { border:1px solid #E0E6EE; padding:10px 12px; text-align:left; vertical-align:top; }
+      th { background-color:#EDE7F6; color:#311B92; font-weight:700; }
+      tr:nth-child(even) td { background-color:#FAFBFD; }
+      code { background-color:#FFF3E0; color:#BF360C; padding:2px 6px; border-radius:4px; font-family:"Courier New", monospace; font-size:0.92em; }
+      pre { background-color:#F5F7FA; color:#1A0544; overflow-x:auto; font-size:13.5px; line-height:1.55; font-family:"Courier New", monospace; text-align:left; white-space:pre; padding:14px 16px; border-radius:8px; border-left:4px solid #311B92; display:block; margin:12px 0; max-width:100%; }
+      pre code { background:transparent; color:inherit; padding:0; }
+      .viz-card { background:#fff; border:1px solid #E0E6EE; border-radius:12px; padding:18px; margin:22px auto; max-width:860px; box-shadow:0 4px 14px rgba(49,27,146,0.1); }
+      .viz-title { font-size:0.98rem; font-weight:700; color:#311B92; margin:0 0 6px; text-align:center; }
+      .viz-caption { font-size:0.85rem; color:#546E7A; text-align:center; margin-top:10px; font-style:italic; line-height:1.5; }
+      .viz-svg { display:block; width:100%; height:auto; max-width:100%; }
+      .ozet-kutu { background:linear-gradient(135deg,#EDE7F6,#FFF3E0); border-left:5px solid #311B92; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .ozet-kutu b { color:#1A0544; }
+      .compare-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px; margin:14px 0; }
+      .compare-cell { padding:14px 16px; border-radius:10px; font-size:0.92rem; }
+      .compare-cell b { font-size:1.02rem; display:block; margin-bottom:4px; }
+      .quiz-box { background: linear-gradient(135deg,#FFFDE7,#F3E5F5); border:2px solid #6A1B9A; border-radius:12px; padding:18px 20px; margin:20px auto; max-width:880px; }
+      .quiz-box h3.quiz-title { color:#4A148C; margin:0 0 8px; font-size:1.05rem; border:none; padding:0; }
+      .quiz-box .quiz-intro { color:#546E7A; font-size:0.9rem; font-style:italic; margin-bottom:14px; }
+      .quiz-q { background:#fff; border:1px solid #CE93D8; border-radius:8px; padding:12px 14px; margin:10px 0; }
+      .quiz-q .q-text { font-weight:600; color:#4A148C; margin-bottom:8px; font-size:0.96rem; }
+      .quiz-q .q-opts { display:flex; flex-direction:column; gap:6px; }
+      .quiz-q .q-opt { text-align:left; background:#F3E5F5; border:1px solid #CE93D8; border-radius:6px; padding:8px 12px; cursor:pointer; font-size:0.92rem; color:#37474F; transition:all 0.15s; }
+      .quiz-q .q-opt:hover:not(:disabled) { background:#E1BEE7; border-color:#6A1B9A; }
+      .quiz-q .q-opt.correct { background:#C8E6C9; border-color:#2E7D32; color:#1B5E20; font-weight:600; }
+      .quiz-q .q-opt.wrong { background:#FFCDD2; border-color:#C62828; color:#B71C1C; }
+      .quiz-q .q-opt:disabled { cursor:default; }
+      .quiz-q .q-explain { margin-top:8px; font-size:0.88rem; color:#37474F; background:#F5F5F5; padding:8px 10px; border-radius:6px; display:none; border-left:3px solid #6A1B9A; }
+      .quiz-q .q-explain.show { display:block; }
+      .quiz-score { margin-top:14px; font-weight:700; color:#4A148C; text-align:center; padding:10px; background:#fff; border-radius:8px; }
+      .quiz-reset { background:#6A1B9A; color:#fff; border:none; padding:6px 14px; border-radius:6px; font-size:0.88rem; cursor:pointer; margin-top:8px; }
+      .uh-box { background:linear-gradient(135deg,#E8EAF6,#D1C4E9); border-left:5px solid #311B92; padding:14px 18px; margin:20px 0; border-radius:8px; }
+      .uh-box .uh-title { color:#1A0544; font-weight:700; margin-bottom:8px; font-size:1rem; }
+      .antipattern { background:linear-gradient(135deg,#FFEBEE,#FFCDD2); border-left:5px solid #C62828; padding:12px 16px; margin:14px 0; border-radius:6px; font-size:0.93rem; }
+      .antipattern b { color:#B71C1C; }
+      .exercise-box { background:linear-gradient(135deg,#FFF9C4,#FFECB3); border-left:5px solid #F57F17; border-radius:8px; padding:14px 18px; margin:20px auto; max-width:880px; }
+      .exercise-box h3.ex-title { color:#E65100; margin:0 0 10px; font-size:1.05rem; border:none; padding:0; }
+      .exercise-box ol { margin:8px 0 0 0; padding-left:1.4rem; }
+      .exercise-box li { margin:8px 0; font-size:0.94rem; color:#37474F; }
+      .exercise-box details { margin-top:6px; background:#FFFDE7; padding:6px 10px; border-radius:6px; font-size:0.88rem; }
+      .exercise-box details summary { cursor:pointer; color:#E65100; font-weight:600; }
+      .hedef-kutu { background:#E8F5E9; border-left:5px solid #2E7D32; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .hedef-kutu b { color:#1B5E20; }
+      .ornek { background:#fff; border:1px solid #D1C4E9; border-left:5px solid #5E35B1; border-radius:8px; padding:12px 16px; margin:16px 0; }
+      .ornek .ornek-baslik { font-weight:700; color:#311B92; margin-bottom:6px; }
+      .ornek .sonuc { background:#E8F5E9; border-radius:6px; padding:6px 10px; margin:8px 0; }
+      .ornek .ipucu { background:#FFF8E1; border-radius:6px; padding:6px 10px; margin:8px 0; font-size:0.92rem; }
+      .ders-nav { display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; margin:26px 0 10px; padding-top:12px; border-top:2px solid #EDE7F6; font-size:0.95rem; }
+    </style>
+  </head>
+  <body class="fixed-top-nav ">
+    <header>
+      <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top">
+        <div class="container">
+          <a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a>
+          <button class="navbar-toggler collapsed ml-auto" type="button" data-toggle="collapse" data-target="#navbarNav"><span class="icon-bar top-bar"></span><span class="icon-bar middle-bar"></span><span class="icon-bar bottom-bar"></span></button>
+          <div class="collapse navbar-collapse text-right" id="navbarNav">
+            <ul class="navbar-nav ml-auto flex-nowrap">
+              <li class="nav-item "><a class="nav-link" href="/">about</a></li>
+              <li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li>
+              <li class="nav-item "><a class="nav-link" href="/projects/">projects</a></li>
+              <div class="toggle-container"><a id="light-toggle"><i class="fas fa-moon"></i><i class="fas fa-sun"></i></a></div>
+            </ul>
+          </div>
+        </div>
+      </nav>
+    </header>
+    <div class="container mt-5">
+      <div class="post">
+        <header class="post-header">
+          <h2 class="post-title">11. Sistem Sertleştirme — CIS, SSH, sysctl, Lynis, Ansible</h2>
+          <p class="post-description"><a href="/blog/sistem/">← Sistem Güvenliği Müfredatı</a></p>
+        </header>
+        <article class="post-content" style="text-align:justify">
+          <div class="container">
+<div class="hedef-kutu"><b>🎯 Bu derste:</b>
+<ul>
+  <li>Sertleştirme (hardening) kavramını ve CIS Benchmark / STIG gibi referans kılavuzların rolünü açıklayabilmek,</li>
+  <li>SSH, kernel (sysctl) ve firewall (nftables/ufw) için temel sertleştirme ayarlarını yapabilmek,</li>
+  <li>Lynis ve OpenSCAP ile denetim yapıp çıktıyı yorumlayabilmek, uyum yüzdesi hesaplayabilmek,</li>
+  <li>Ansible ile idempotent sertleştirme, immutable altyapı ve compliance-as-code fikirlerini kavramak.</li>
+</ul></div>
+
+<h3>💡 Sezgi — Saldırı yüzeyini küçültmek</h3>
+<p><b>Sertleştirme</b> (hardening), bir sistemin varsayılan kurulumunu güvenlik açısından sıkılaştırma işidir: gereksiz servisleri kapatmak, güvensiz varsayılanları değiştirmek, yetkileri daraltmak ve izlemeyi açmak. Dağıtımlar "her ortamda çalışsın" diye <i>kullanışlılık</i> odaklı varsayılanlarla gelir; sunucu ise yalnızca tek bir işi yapmalıdır. Saldırganın kullanabileceği tüm giriş noktalarının toplamına <b>saldırı yüzeyi</b> (attack surface) denir; sertleştirmenin amacı bu yüzeyi küçültmektir.</p>
+<p><b>Neden önemli?</b> Gerçek olayların büyük kısmı egzotik sıfırıncı gün açıklarından değil; açık bırakılmış root SSH girişi, yamalanmamış paket, herkese açık yönetim paneli gibi <i>yapılandırma hatalarından</i> kaynaklanır. Bu hatalar ucuz ve tekrarlanabilir şekilde kapatılabilir.</p>
+<div class="ornek"><div class="ornek-baslik">Benzetme — Evin kapıları</div>
+<p>Ön kapısını çelik kilitle kilitleyip arka pencereyi bir yıldır açık bırakan birini düşün. Güvenlik, en zayıf noktanın güvenliği kadardır. Sunucuda da durum aynıdır: en kolay bulunan açık kapı (ör. parolayla giriş yapılabilen root hesabı), iyi ayarlanmış bir güvenlik duvarını anlamsız kılabilir.</p></div>
+<div class="viz-card">
+  <div class="viz-title">🔁 Sertleştirme Döngüsü — Bir Kez Değil, Sürekli</div>
+  <svg class="viz-svg" viewBox="0 0 640 250" xmlns="http://www.w3.org/2000/svg">
+    <g font-size="12" text-anchor="middle">
+      <rect x="20" y="90" width="120" height="60" rx="10" fill="#311B92"/><text x="80" y="115" fill="#fff" font-weight="700">1. Referans</text><text x="80" y="133" fill="#fff" font-size="10">CIS / STIG seç</text>
+      <rect x="175" y="90" width="120" height="60" rx="10" fill="#5E35B1"/><text x="235" y="115" fill="#fff" font-weight="700">2. Tara</text><text x="235" y="133" fill="#fff" font-size="10">Lynis / OpenSCAP</text>
+      <rect x="330" y="90" width="120" height="60" rx="10" fill="#7E57C2"/><text x="390" y="115" fill="#fff" font-weight="700">3. Düzelt</text><text x="390" y="133" fill="#fff" font-size="10">Ansible playbook</text>
+      <rect x="485" y="90" width="130" height="60" rx="10" fill="#2E7D32"/><text x="550" y="115" fill="#fff" font-weight="700">4. Doğrula</text><text x="550" y="133" fill="#fff" font-size="10">tekrar tara + test</text>
+    </g>
+    <g stroke="#311B92" stroke-width="2"><line x1="140" y1="120" x2="175" y2="120"/><line x1="295" y1="120" x2="330" y2="120"/><line x1="450" y1="120" x2="485" y2="120"/></g>
+    <path d="M550 150 Q550 215 320 215 Q90 215 80 150" fill="none" stroke="#E65100" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="320" y="235" font-size="11" fill="#BF360C" text-anchor="middle">5. İzle: yapılandırma sapması (drift) olursa döngü yeniden başlar</text>
+    <text x="320" y="50" font-size="12" font-weight="700" fill="#311B92" text-anchor="middle">Kod olarak saklanan kurallar → Git → otomatik uygulama (compliance-as-code)</text>
+  </svg>
+  <div class="viz-caption">Sertleştirme tek seferlik bir "kurulum sonrası işlem" değildir; elle yapılan değişiklikler zamanla kuralları bozar (drift). Bu yüzden ölçüm ve düzeltme otomatikleştirilir.</div>
+</div>
+
+<h3>📘 Referans Kılavuzlar: CIS Benchmark ve STIG</h3>
+<table>
+  <tr><th></th><th>CIS Benchmark</th><th>DISA STIG</th></tr>
+  <tr><td>Hazırlayan</td><td>Center for Internet Security (topluluk uzlaşısı)</td><td>ABD Savunma Bakanlığı (DISA)</td></tr>
+  <tr><td>Yapı</td><td>Level 1 (az kesinti, temel) / Level 2 (derin savunma, daha kısıtlayıcı)</td><td>CAT I (kritik) / CAT II (orta) / CAT III (düşük)</td></tr>
+  <tr><td>Kapsam</td><td>OS, bulut, veritabanı, Docker, Kubernetes…</td><td>Devlet/askeri sistemler, çok daha katı</td></tr>
+  <tr><td>Biçim</td><td>PDF + otomatik içerik (SCAP/OVAL)</td><td>XCCDF (SCAP) dosyaları</td></tr>
+</table>
+<p>Her kural genellikle şu bilgileri taşır: <i>açıklama, gerekçe (rationale), denetim komutu (audit), düzeltme (remediation), etki (impact)</i>. Örnek CIS kuralı: "5.2.x Ensure SSH root login is disabled — <code>sshd -T | grep permitrootlogin</code> çıktısı <code>no</code> olmalı." Kurallar körü körüne uygulanmaz: her sapma (exception) gerekçesiyle belgelenir.</p>
+<div class="ornek"><div class="ornek-baslik">Örnek — Bir kuralı kendi sunucunda doğrulamak</div>
+<p>Kural: "Ensure permissions on /etc/passwd are configured" (dosya izni 644, sahibi root olmalı). Denetim komutu yalnızca okuma yapar:</p>
+<pre><code>stat -c '%a %U:%G %n' /etc/passwd
+# 644 root:root /etc/passwd</code></pre>
+<p>Çıktı kuralla uyumluysa madde <b>PASS</b> olur. Örneğin <code>666</code> görülürse bulgu açılır ve düzeltme önerisi <code>chmod 644 /etc/passwd</code> olur. Denetim sırasında sistemde değişiklik yapılmaz; düzeltme ayrı bir adımdır.</p></div>
+<div class="ornek"><div class="ornek-baslik">Örnek — Belgelenmiş istisna (exception)</div>
+<pre><code>ISTISNA-03  Kural : USB depolama sürücüsünün devre dışı bırakılması (ilgili CIS maddesi)
+Gerekçe     : Sunucuda yedek alımı için USB disk kullanılıyor (iş gereği)
+Telafi      : USB yalnızca yönetici oturumunda takılır; auditd ile izlenir
+Kalan risk  : Düşük (O=2, E=3, risk=6)
+Onaylayan   : Sistem yöneticisi, 2026-10-01 · Yeniden gözden geçirme: 2027-01-01</code></pre>
+<div class="sonuc"><b>Sonuç:</b> İstisna bulguyu gizlemek için değil, kararı ve kalan riski görünür kılmak için yazılır.</div></div>
+
+<h3>🧹 İlk Adım: Saldırı Yüzeyini Ölç ve Yamala</h3>
+<p>Herhangi bir ayarı sıkılaştırmadan önce sistemde <i>ne çalıştığını</i> bilmek gerekir; bilmediğin bir servisi sertleştiremezsin. İki komut başlangıç için yeterlidir:</p>
+<pre><code>sudo ss -tulpn                                        # dinleyen TCP/UDP portları ve sahibi süreçler
+systemctl list-unit-files --type=service --state=enabled  # açılışta başlayan servisler</code></pre>
+<p>Her satır için "Bu servis gerçekten gerekli mi? Herkese mi açık olmalı, yoksa yalnızca <code>127.0.0.1</code>'e mi?" diye sorulur. Gereksiz servisi kapatmak, onu sertleştirmekten her zaman daha güvenlidir: çalışmayan kodun açığı istismar edilemez.</p>
+<div class="ornek"><div class="ornek-baslik">Örnek — Gereksiz ya da fazla açık bir port</div>
+<pre><code>sudo ss -tulpn | grep LISTEN
+# (örnek çıktı; sütunlar sürüme göre değişebilir)
+# tcp LISTEN 0 128 0.0.0.0:3306 0.0.0.0:* users:(("mysqld",pid=812,fd=23))</code></pre>
+<p>Çıktıda MariaDB'nin 3306 portunu tüm arayüzlerde (0.0.0.0) dinlediği görülüyor. Veritabanı yalnızca aynı sunucudaki uygulamadan gerekiyorsa <code>bind-address = 127.0.0.1</code> ile yalnızca yerel arayüze bağlanmalıdır; böylece saldırı yüzeyi bir kapı kadar küçülür.</p>
+<div class="sonuc"><b>Sonuç:</b> Port, süreç ve bağlanma adresi üçlüsü, hangi servisin dışarıya açık olduğunu gösterir.</div></div>
+<p>İkinci temel adım <b>yama yönetimi</b>dir (patch management). Debian/Ubuntu'da <code>unattended-upgrades</code> güvenlik güncellemelerini otomatik kurabilir. Kernel ve temel kütüphane (ör. glibc, OpenSSL) güncellemeleri ise ancak yeniden başlatma veya servisin yeniden başlatılmasıyla etkin olur; <code>/var/run/reboot-required</code> dosyası ve <code>needrestart</code> aracı bunu gösterir. Hangi açığın önce kapatılacağına karar verirken yalnızca CVSS puanına bakmak yetmez. Açığın <b>gerçekte istismar edilip edilmediği</b> çok daha güçlü bir sinyaldir; ABD siber güvenlik ajansı CISA'nın yayımladığı "Known Exploited Vulnerabilities" (KEV) kataloğu bu amaçla kullanılır.</p>
+
+<h3>🔐 SSH Sertleştirme</h3>
+<p>SSH, Linux sunucunun ön kapısıdır. <code>/etc/ssh/sshd_config</code> (veya <code>/etc/ssh/sshd_config.d/*.conf</code>) içinde önerilen temel ayarlar:</p>
+<pre><code># /etc/ssh/sshd_config.d/10-hardening.conf
+PermitRootLogin no               # root doğrudan giriş yapamaz; sudo kullanılır
+PasswordAuthentication no        # yalnızca anahtar → parola kaba kuvvet (brute force) etkisiz
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+MaxAuthTries 3                   # bağlantı başına deneme sayısı
+LoginGraceTime 30
+X11Forwarding no                 # gereksiz kanal
+AllowTcpForwarding no            # tünel ihtiyacı yoksa kapat
+ClientAliveInterval 300          # boşta kalan oturumu yokla
+ClientAliveCountMax 2
+AllowGroups sshusers             # yalnızca bu grup giriş yapabilir
+LogLevel VERBOSE                 # hangi anahtarla girildiğini loglar</code></pre>
+<pre><code># Etkin (derlenmiş) yapılandırmayı gör ve sözdizimini test et
+sudo sshd -t &amp;&amp; echo "sözdizimi OK"
+sudo sshd -T | grep -E 'permitrootlogin|passwordauthentication|maxauthtries'
+sudo systemctl reload ssh        # mevcut oturumu KAPATMADAN yeniden yükle</code></pre>
+<p><b>Önemli ayrıntı:</b> sshd bir anahtar için <b>ilk</b> gördüğü değeri kullanır. <code>sshd_config.d/</code> dosyaları ana dosyanın başındaki <code>Include</code> satırıyla önce okunduğu için oradaki ayarlar, ana dosyada daha aşağıda yazanları geçersiz kılar. Bu yüzden denetimi dosyayı okuyarak değil, <code>sshd -T</code> çıktısıyla yapmak en güvenilir yoldur.</p>
+
+<h3>🧠 Kernel Sertleştirme (sysctl)</h3>
+<p><b>sysctl</b>, çalışan kernel'in parametrelerini <code>/proc/sys</code> üzerinden okuyup yazan arayüzdür. Kalıcı ayarlar <code>/etc/sysctl.d/*.conf</code> dosyalarına yazılır.</p>
+<table>
+  <tr><th>Parametre</th><th>Önerilen</th><th>Ne işe yarar</th></tr>
+  <tr><td><code>kernel.randomize_va_space</code></td><td>2</td><td>Tam ASLR (5. ders)</td></tr>
+  <tr><td><code>kernel.kptr_restrict</code></td><td>2</td><td>Kernel adreslerini <code>/proc</code>'ta gizler</td></tr>
+  <tr><td><code>kernel.dmesg_restrict</code></td><td>1</td><td>dmesg'i yalnızca yetkili kullanıcıya açar</td></tr>
+  <tr><td><code>kernel.yama.ptrace_scope</code></td><td>1</td><td>Süreçler yalnızca kendi çocuklarını ptrace edebilir</td></tr>
+  <tr><td><code>fs.suid_dumpable</code></td><td>0</td><td>SUID programların bellek dökümü (core dump) alınmaz</td></tr>
+  <tr><td><code>fs.protected_symlinks / hardlinks</code></td><td>1</td><td>/tmp'deki sembolik bağ yarışlarını engeller</td></tr>
+  <tr><td><code>net.ipv4.ip_forward</code></td><td>0</td><td>Router değilse paket yönlendirmesi kapalı</td></tr>
+  <tr><td><code>net.ipv4.conf.all.accept_redirects</code></td><td>0</td><td>ICMP redirect ile rota değiştirmeyi engeller</td></tr>
+  <tr><td><code>net.ipv4.conf.all.rp_filter</code></td><td>1</td><td>Sahte kaynak IP'li (spoofed) paketleri düşürür</td></tr>
+  <tr><td><code>net.ipv4.tcp_syncookies</code></td><td>1</td><td>SYN flood'a karşı dayanıklılık</td></tr>
+</table>
+<pre><code>sudo tee /etc/sysctl.d/60-hardening.conf &gt;/dev/null &lt;&lt;'EOF'
+kernel.kptr_restrict = 2
+kernel.dmesg_restrict = 1
+fs.suid_dumpable = 0
+net.ipv4.conf.all.accept_redirects = 0
+net.ipv4.conf.all.rp_filter = 1
+EOF
+sudo sysctl --system          # tüm dosyaları yeniden yükle
+sysctl kernel.kptr_restrict   # doğrula → kernel.kptr_restrict = 2</code></pre>
+<div class="ornek"><div class="ornek-baslik">Örnek — Kalıcı dosya ile çalışan değeri karşılaştırmak</div>
+<pre><code>cat /etc/sysctl.d/60-hardening.conf          # kalıcı dosya
+sysctl fs.suid_dumpable                      # çalışan değer
+# fs.suid_dumpable = 0
+cat /proc/sys/fs/suid_dumpable               # aynı değer, /proc üzerinden
+# 0</code></pre>
+<p>Dosya ile çalışan değer farklıysa (ör. dosyada 0 yazarken çıktı 2 ise) ayar yeniden yüklenmemiştir ya da başka bir dosya aynı anahtarı sonradan ezmiştir. <code>sudo sysctl --system</code> ile yeniden yükleyip kontrolü tekrarla.</p>
+<div class="sonuc"><b>Sonuç:</b> Kalıcı yapılandırma ile çalışan değer ayrı ayrı doğrulanmalıdır.</div></div>
+
+<h3>🧱 Firewall: nftables ve ufw</h3>
+<p><b>nftables</b>, modern Linux'un paket filtreleme çerçevesidir (iptables'ın halefi). <b>ufw</b> (Uncomplicated Firewall), Ubuntu'da bunun üzerine kurulu basit bir ön yüzdür. Temel ilke: <b>gelen trafikte varsayılan reddet</b> (fail-safe default), yalnızca gerekenleri aç.</p>
+<pre><code># /etc/nftables.conf — yalnızca SSH (yönetim ağından) ve HTTPS
+table inet filter {
+  chain input {
+    type filter hook input priority 0; policy drop;
+    ct state established,related accept      # kurulmuş bağlantıların dönüşü
+    ct state invalid drop
+    iif "lo" accept
+    ip saddr 10.10.0.0/24 tcp dport 22 accept # SSH yalnızca yönetim ağından
+    tcp dport 443 accept
+    icmp type echo-request limit rate 5/second accept
+  }
+  chain forward { type filter hook forward priority 0; policy drop; }
+  chain output  { type filter hook output priority 0; policy accept; }
+}</code></pre>
+<pre><code># ufw ile aynı fikir
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow from 10.10.0.0/24 to any port 22 proto tcp
+sudo ufw allow 443/tcp
+sudo ufw enable &amp;&amp; sudo ufw status verbose</code></pre>
+
+<h3>🔎 Denetim Araçları: Lynis ve OpenSCAP</h3>
+<div class="compare-grid">
+  <div class="compare-cell" style="background:#E3F2FD"><b>Lynis</b>Ajan gerektirmeyen kabuk betiği tabanlı denetim aracı. Yüzlerce test çalıştırır, <i>uyarı</i> (warning) ve <i>öneri</i> (suggestion) üretir, 0–100 arası <b>Hardening index</b> verir. Hızlı genel bakış için idealdir.<br><code>sudo lynis audit system</code><br>Rapor: <code>/var/log/lynis-report.dat</code></div>
+  <div class="compare-cell" style="background:#FFF3E0"><b>OpenSCAP</b><b style="font-size:0.85rem;display:inline">SCAP</b> (Security Content Automation Protocol) standardını uygular. Makine tarafından okunabilir <b>XCCDF</b> (kural listesi) ve <b>OVAL</b> (kontrol mantığı) içeriğiyle CIS/STIG profiline göre <i>pass/fail</i> raporu ve hatta düzeltme betiği üretir.<br><code>oscap xccdf eval --profile ... --report r.html ssg-*.xml</code></div>
+</div>
+<pre><code># OpenSCAP: Ubuntu 22.04 için CIS Level 1 Server profiliyle tarama (içerik: SCAP Security Guide)
+oscap info ssg-ubuntu2204-ds.xml | grep -i profile          # profil adlarını listele
+sudo oscap xccdf eval \
+  --profile xccdf_org.ssgproject.content_profile_cis_level1_server \
+  --results sonuc.xml --report rapor.html \
+  ssg-ubuntu2204-ds.xml
+# Lynis: yalnızca uyarıları ve indeksi çek
+sudo lynis audit system --quiet
+sudo grep -E '^(warning|hardening_index)' /var/log/lynis-report.dat</code></pre>
+<p><b>Uyum yüzdesi</b> (compliance score) basitçe <code>geçen kural / uygulanabilir kural × 100</code> olarak hesaplanır. "Uygulanamaz" (notapplicable) kurallar paydadan çıkarılır. Kurallar önem derecesine göre ağırlıklandırılırsa <b>ağırlıklı skor</b> elde edilir; OpenSCAP raporu her ikisini de gösterir.</p>
+
+<h3>🤖 Ansible ile İdempotent Sertleştirme</h3>
+<p><b>Ansible</b>, SSH üzerinden çalışan ve ajan gerektirmeyen bir yapılandırma yönetim aracıdır. <b>İdempotent</b> (eş güçlü) olmak, aynı işlemin bir kez ya da yüz kez çalıştırılmasının aynı sonucu vermesi demektir: playbook ikinci kez çalıştığında zaten doğru olan ayar için "changed" değil "ok" raporlanır. Bu, elle yazılmış <code>echo ... &gt;&gt; dosya</code> betiklerinin (her çalıştırmada satır ekleyen) tam tersidir.</p>
+<pre><code># hardening.yml
+- name: Temel Linux sertlestirme
+  hosts: sunucular
+  become: true
+  tasks:
+    - name: SSH ayarlarini uygula
+      ansible.builtin.lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^#?\s*{{ item.key }}\s'
+        line: '{{ item.key }} {{ item.value }}'
+        validate: '/usr/sbin/sshd -t -f %s'
+      loop:
+        - { key: PermitRootLogin, value: 'no' }
+        - { key: PasswordAuthentication, value: 'no' }
+        - { key: X11Forwarding, value: 'no' }
+        - { key: MaxAuthTries, value: '3' }
+      notify: ssh yeniden yukle
+
+    - name: Kernel parametreleri
+      ansible.posix.sysctl:
+        name: '{{ item.name }}'
+        value: '{{ item.value }}'
+        sysctl_file: /etc/sysctl.d/60-hardening.conf
+        reload: true
+      loop:
+        - { name: kernel.kptr_restrict, value: '2' }
+        - { name: fs.suid_dumpable, value: '0' }
+
+    - name: Gereksiz servisleri kaldir
+      ansible.builtin.package:
+        name: [telnetd, rsh-server]
+        state: absent
+
+  handlers:
+    - name: ssh yeniden yukle
+      ansible.builtin.service:
+        name: ssh
+        state: reloaded</code></pre>
+<pre><code>ansible-playbook -i envanter.ini hardening.yml --check --diff   # önce kuru çalıştırma: ne değişecek?
+ansible-playbook -i envanter.ini hardening.yml                  # uygula
+ansible-playbook -i envanter.ini hardening.yml                  # tekrar: changed=0 olmalı (idempotent)</code></pre>
+<p><code>validate</code> satırı, değişiklik dosyaya yazılmadan önce <code>sshd -t</code> ile test edilmesini sağlar; hatalı bir ayar sunucuyu erişilemez kılmaz. <code>--check --diff</code> ise değişiklikleri uygulamadan gösterir.</p>
+
+<h3>🧊 Immutable Altyapı, GitOps ve Compliance-as-Code</h3>
+<ul>
+  <li><b>Immutable (değişmez) altyapı:</b> çalışan sunucuya SSH ile girip yama yapılmaz; yeni, sertleştirilmiş bir imaj (ör. Packer ile üretilmiş) hazırlanır, eski sunucu yenisiyle <i>değiştirilir</i>. Drift oluşmaz, her sunucu bilinen bir imajdan gelir. Kök dosya sistemi salt-okunur bile olabilir (Fedora CoreOS, Flatcar, Bottlerocket).</li>
+  <li><b>GitOps:</b> sistemin istenen durumu Git deposunda tutulur; değişiklik yalnızca kod incelemesinden (pull request) geçen commit ile yapılır, otomasyon sistemi depoyla eşitler. Git geçmişi aynı zamanda <b>denetim izi</b>dir (kim, ne zaman, neden).</li>
+  <li><b>Compliance-as-code:</b> uyum kuralları da kod olarak yazılır ve CI hattında test edilir (ör. OpenSCAP içeriği, InSpec, Ansible <code>--check</code>). Yeni imaj, uyum skoru eşiğin altındaysa yayına alınmaz.</li>
+</ul>
+
+<div class="antipattern"><b>❌ Anti-Pattern: Uzak sunucuda firewall/SSH ayarını test etmeden uygulamak.</b> <code>policy drop</code> kuralını SSH izni eklenmeden yüklemek veya <code>AllowGroups</code>'a kendi kullanıcını eklemeyi unutmak seni sunucudan kilitler. Doğrusu: ikinci bir oturumu açık tut, <code>sshd -t</code> ile doğrula, firewall için zamanlı geri alma (ör. <code>nft</code> öncesi 5 dakikalık <code>at</code> görevi) kur, önce test VM'de dene.</div>
+<div class="ornek"><div class="ornek-baslik">Örnek — Git tabanlı değişiklik ve değişmez imaj</div>
+<pre><code># 1) Sertleştirme kuralları Git'te; değişiklik pull request ile gelir
+git log --oneline -- roles/ssh/tasks/main.yml
+# (örnek çıktı; commit numaraları ve mesajlar temsilidir)
+# 7c1e204 ssh: MaxAuthTries 3 olarak sabitlendi
+# a91b0f2 ssh: X11Forwarding kapatıldı
+# 2) Yeni sertleştirilmiş imaj üretilir ve uyum taraması geçerse yayına alınır
+packer build web-imaj.pkr.hcl
+# 3) Eski sunucu yenisiyle değiştirilir; çalışan sunucuya SSH ile yama yapılmaz</code></pre>
+<p>Bu akışta denetim kanıtı Git geçmişidir: hangi değişiklik, kim tarafından ve hangi incelemeden geçerek yapıldı sorusu commit kaydıyla yanıtlanır.</p>
+<div class="sonuc"><b>Sonuç:</b> Değişiklik kodla yapılır, drift oluşmaz ve her sürüm denetlenebilir.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Benzetme — Fabrika hattında arızalı parça</div>
+<p>Fabrikada arızalı bir parça hatta tamir edilmeye çalışılmaz; parça çıkarılır, yenisi takılır ve arızalı olan atölyede incelenir. Değişmez sunucu da böyledir: bozulan sunucuda elle düzeltme yapmak yerine doğru imajdan yeni bir sunucu açılır ve eskisi kapatılır.</p></div>
+
+<div class="uh-box"><div class="uh-title">🎓 Altında Ne Var? — Sertleştirme ↔ Kullanılabilirlik dengesi</div>
+<p>CIS Level 2 veya STIG'in tüm kuralları her ortama uygun değildir: örneğin USB depolamayı kapatmak bir sunucuda sorun değildir ama bir geliştirici dizüstünde iş akışını bozar. Saltzer &amp; Schroeder'in <i>psychological acceptability</i> ilkesi burada devreye girer. Profesyonel yaklaşım: profil seç → uygulanamayan veya iş gereği sapma olan kuralları <b>gerekçesiyle</b> istisna listesine yaz → kalan kuralları otomatikleştir. Belgelenmemiş istisna, denetimde "bulgu" sayılır.</p></div>
+
+<h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
+<ul>
+  <li><b>"Benchmark'ın %100'ünü uygulamak = en güvenli":</b> Ortama uymayan kurallar servisleri bozar ve ekipleri istisnalarla uğraştırır. Tehdit modeline göre seçilmiş ve belgelenmiş sapmalar daha sağlıklıdır.</li>
+  <li><b>Yapılandırmayı değiştirip yeniden yüklememek:</b> <code>sshd_config</code> veya sysctl dosyası düzenlendiği hâlde servis yeniden yüklenmemişse eski ayarlar çalışmaya devam eder; denetimde <code>sshd -T</code> ve <code>sysctl</code> ile <i>etkin</i> değer kontrol edilmelidir.</li>
+  <li><b>Port değiştirmeyi güvenlik önlemi saymak:</b> SSH'ı 2222'ye taşımak otomatik taramaların gürültüsünü azaltır, ama hedefli bir saldırganı durdurmaz. Asıl önlem anahtar tabanlı kimlik doğrulama ve erişim kısıtlamasıdır.</li>
+  <li><b>Firewall'u yalnızca içe doğru düşünmek:</b> Çıkış (egress) trafiğini kısıtlamak, ele geçirilen bir sunucunun dışarıya veri sızdırmasını veya komuta sunucusuna bağlanmasını zorlaştırır.</li>
+  <li><b>Tek seferlik sertleştirme:</b> Elle yapılan değişiklikler zamanla kayar (configuration drift); kodla tanımlanmış ve düzenli taranan yapılandırma gerekir.</li>
+</ul>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 1 (Kolay) — Uyum yüzdesi</div>
+<p><b>Soru:</b> Bir OpenSCAP taraması 200 kural raporluyor: 142 pass, 38 fail, 20 notapplicable. Uyum yüzdesi nedir? 38 hatanın 18'i düzeltilirse ne olur?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Uygulanabilir kural = 200 − 20 = <b>180</b> (notapplicable paydadan çıkar).</li>
+  <li>Uyum = 142 / 180 × 100 = <b>%78,9</b>.</li>
+  <li>18 düzeltme sonrası: (142 + 18) / 180 × 100 = 160 / 180 × 100 = <b>%88,9</b>.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> %78,9 → %88,9.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> 142/200 = %71 hesaplamak. Uygulanamaz kuralları paydaya katmak skoru haksız biçimde düşürür.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 2 (Orta) — sshd_config denetleyici betik</div>
+<p><b>Soru:</b> Aşağıdaki <code>sshd_config</code> dosyasını CIS'e benzer 6 kurala göre denetleyen küçük bir Python betiği yaz ve uyum oranını bul.</p>
+<pre><code>Port 22
+PermitRootLogin yes
+PasswordAuthentication yes
+PubkeyAuthentication yes
+X11Forwarding yes
+MaxAuthTries 6
+#ClientAliveInterval 300</code></pre>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Yorumları (<code>#</code> sonrası) at, her satırı anahtar–değer olarak oku. sshd ilk değeri kullandığı için <code>setdefault</code> ile ilk görüleni sakla.</li>
+  <li>Dosyada olmayan anahtar için sshd'nin <b>varsayılanını</b> kullan (ör. ClientAliveInterval varsayılanı 0, yani kapalı).</li>
+  <li>Sayısal kurallarda eşitlik değil eşik karşılaştır (MaxAuthTries ≤ 4).</li>
+</ol>
+<pre><code>import sys
+# (anahtar, beklenen, sshd varsayılanı)
+KURALLAR = [("permitrootlogin", "no", "prohibit-password"),
+            ("passwordauthentication", "no", "yes"),
+            ("x11forwarding", "no", "no"),
+            ("maxauthtries", "4", "6"),
+            ("pubkeyauthentication", "yes", "yes"),
+            ("clientaliveinterval", "300", "0")]
+def oku(yol):
+    ayar = {}
+    for satir in open(yol, encoding="utf-8"):
+        satir = satir.split("#", 1)[0].strip()
+        if not satir: continue
+        k, _, v = satir.partition(" ")
+        ayar.setdefault(k.lower(), v.strip().lower())   # sshd ilk değeri kullanır
+    return ayar
+ayar = oku(sys.argv[1]); gecen = 0
+for k, beklenen, vars in KURALLAR:
+    gercek = ayar.get(k, vars)
+    if k == "maxauthtries":          ok = int(gercek) &lt;= int(beklenen)
+    elif k == "clientaliveinterval": ok = 0 &lt; int(gercek) &lt;= int(beklenen)
+    else:                            ok = gercek == beklenen
+    gecen += ok
+    print(f"[{'PASS' if ok else 'FAIL'}] {k} = {gercek} (beklenen: {beklenen})")
+print(f"Uyum: {gecen}/{len(KURALLAR)} = %{100*gecen/len(KURALLAR):.1f}")</code></pre>
+<pre><code>$ python3 sshd_denetle.py sshd_config.ornek
+[FAIL] permitrootlogin = yes (beklenen: no)
+[FAIL] passwordauthentication = yes (beklenen: no)
+[FAIL] x11forwarding = yes (beklenen: no)
+[FAIL] maxauthtries = 6 (beklenen: 4)
+[PASS] pubkeyauthentication = yes (beklenen: yes)
+[FAIL] clientaliveinterval = 0 (beklenen: 300)
+Uyum: 1/6 = %16.7</code></pre>
+<div class="sonuc"><b>Sonuç:</b> 1/6 = %16,7. Sertleştirilmiş dosyayla (PermitRootLogin no, PasswordAuthentication no, X11Forwarding no, MaxAuthTries 3, ClientAliveInterval 300) aynı betik <code>Uyum: 6/6 = %100.0</code> verdi.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Satırı yorumlu (<code>#ClientAliveInterval 300</code>) olduğu halde "ayarlı" saymak, veya olmayan anahtar için varsayılanı hesaba katmamak. Gerçek sistemde Include edilen dosyalar da olduğu için üretimde <code>sshd -T</code> çıktısını denetle.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 3 (Orta) — Ağırlıklı uyum skoru</div>
+<p><b>Soru:</b> Kurallar önem derecesine göre ağırlıklandırılıyor: yüksek = 3, orta = 2, düşük = 1. Sistemde 10 yüksek (6 geçti), 20 orta (16 geçti), 30 düşük (27 geçti) kural var. Basit ve ağırlıklı skoru hesapla; farkı yorumla.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Basit skor: (6 + 16 + 27) / 60 = 49 / 60 = <b>%81,7</b>.</li>
+  <li>Toplam ağırlık: 10·3 + 20·2 + 30·1 = 30 + 40 + 30 = 100.</li>
+  <li>Geçen ağırlık: 6·3 + 16·2 + 27·1 = 18 + 32 + 27 = 77.</li>
+  <li>Ağırlıklı skor: 77 / 100 = <b>%77,0</b>.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> Basit %81,7, ağırlıklı %77,0. Ağırlıklı skor daha düşük çünkü başarısızlıklar orantısız biçimde yüksek önemli kurallarda (4/10 yüksek kural başarısız).</div>
+<div class="ipucu"><b>💡 İpucu:</b> Önceliklendirmede skora değil, kalan <b>yüksek</b> bulgulara bak. Bu 4 yüksek kuralı düzeltmek ağırlıklı skoru 12 puan (%89) artırır; 3 düşük kuralı düzeltmek yalnızca 3 puan.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 4 (Orta) — İdempotent mi?</div>
+<p><b>Soru:</b> Aşağıdaki iki yaklaşım sunucuya 3 kez uygulanırsa <code>/etc/sysctl.d/60-hardening.conf</code> dosyasında ne olur? (A) <code>echo "fs.suid_dumpable = 0" &gt;&gt; /etc/sysctl.d/60-hardening.conf</code> (B) Yukarıdaki <code>ansible.posix.sysctl</code> görevi.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>(A) <code>&gt;&gt;</code> her çalıştırmada sona ekler → dosyada <b>3 özdeş satır</b> olur. Zararsız görünse de zamanla çelişen değerler birikir ve hangisinin etkin olduğu belirsizleşir.</li>
+  <li>(B) Modül önce mevcut değeri okur; ilk çalıştırmada yoksa yazar (<code>changed</code>), 2. ve 3. çalıştırmada değer zaten 0 olduğu için hiçbir şey yapmaz (<code>ok</code>). Dosyada <b>tek satır</b> kalır.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> A idempotent değil (3 satır), B idempotent (1 satır, 2. çalıştırmada changed=0).</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Ansible'da her şeyi <code>shell:</code> / <code>command:</code> modülüyle yazmak. Bu modüller durum kontrolü yapmaz ve her seferinde "changed" döner; mümkünse amaca özel modül (lineinfile, sysctl, package, service) kullan.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 5 (Zor) — Firewall kural sırası</div>
+<p><b>Soru:</b> Bir öğrenci şu input zincirini yazmış: <code>policy drop; tcp dport 22 drop; ip saddr 10.10.0.0/24 tcp dport 22 accept; ct state established,related accept</code>. Yönetim ağındaki 10.10.0.5 SSH bağlanabilir mi? Kurulu bir HTTPS bağlantısının dönüş paketleri ne olur? Düzelt.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>nftables kuralları <b>yukarıdan aşağı</b> değerlendirilir; ilk son verici karar (accept/drop) kazanır.</li>
+  <li>10.10.0.5 → port 22 paketi ilk olarak <code>tcp dport 22 drop</code> ile eşleşir → <b>düşer</b>. Altındaki accept kuralına hiç ulaşılmaz.</li>
+  <li>Bu sunucunun <i>giden</i> bağlantıları (ör. apt güncellemesi) için gelen dönüş paketleri port 22 değil; <code>ct state established</code> kuralına ulaşır ve kabul edilir. Ancak bu kural en sonda olduğu için her paket önce tüm kurallardan geçer (verimsiz).</li>
+  <li>Düzeltilmiş sıra: <code>ct state established,related accept</code> → <code>ct state invalid drop</code> → <code>iif lo accept</code> → <code>ip saddr 10.10.0.0/24 tcp dport 22 accept</code> → (gerisi policy drop ile zaten düşer; ayrıca <code>tcp dport 22 drop</code> gereksiz).</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> Yönetim ağı SSH yapamaz (yanlış sıra). Önce established, sonra özel izinler; genel red politikaya bırakılır.</div>
+<div class="ipucu"><b>💡 İpucu:</b> Yeni kuralı yüklemeden önce <code>nft -c -f /etc/nftables.conf</code> ile sözdizimini kontrol et ve kural setini bir test VM'de dene.</div></div>
+
+<div class="exercise-box"><h3 class="ex-title">📝 Ders Sonu Alıştırmaları</h3><ol>
+<li>CIS Level 1 ile Level 2 arasındaki fark nedir?<details><summary>Cevabı göster</summary>Level 1: iş akışını çok etkilemeyen, her sisteme önerilen temel ayarlar. Level 2: derinlemesine savunma için daha kısıtlayıcı, işlevselliği etkileyebilecek ayarlar (yüksek güvenlik ortamları).</details></li>
+<li><code>PasswordAuthentication no</code> hangi saldırı sınıfını etkisizleştirir? Öncesinde ne yapılmalıdır?<details><summary>Cevabı göster</summary>Parola tahmini / kaba kuvvet ve credential stuffing. Önce tüm yöneticilerin açık anahtarları <code>authorized_keys</code>'e eklenmeli ve anahtarla giriş ikinci bir oturumda test edilmelidir.</details></li>
+<li><code>kernel.kptr_restrict=2</code> ve <code>fs.suid_dumpable=0</code> ne işe yarar?<details><summary>Cevabı göster</summary>kptr_restrict: kernel adreslerini /proc/kallsyms vb. yerlerde gizler, KASLR'ı atlatmayı zorlaştırır. suid_dumpable=0: SUID programlar çöktüğünde içinde gizli bilgi olabilecek bellek dökümü yazılmaz.</details></li>
+<li>Bir taramada 250 kural var: 30 notapplicable, 176 pass. Uyum yüzdesi nedir?<details><summary>Cevabı göster</summary>Uygulanabilir = 220; 176/220 = %80,0.</details></li>
+<li>Lynis ile OpenSCAP'in kullanım amacındaki farkı açıkla.<details><summary>Cevabı göster</summary>Lynis hızlı, geniş kapsamlı genel denetim ve öneri listesi + hardening index sağlar. OpenSCAP belirli bir standart profile (CIS/STIG) göre makine okunabilir pass/fail raporu ve düzeltme içeriği üretir; resmi uyum kanıtı için uygundur.</details></li>
+<li>"İdempotent" kavramını bir Ansible örneğiyle açıkla.<details><summary>Cevabı göster</summary>Aynı playbook tekrar çalıştırıldığında sistem zaten istenen durumdaysa hiçbir değişiklik yapılmaz (changed=0). Örn. <code>package: name=telnetd state=absent</code> paket yoksa bir şey yapmaz.</details></li>
+<li>Immutable altyapı drift sorununu nasıl çözer?<details><summary>Cevabı göster</summary>Çalışan sunucular elle değiştirilmez; her değişiklik yeni bir imajla yapılır ve sunucu değiştirilir. Böylece tüm sunucular sürümlenmiş, test edilmiş bilinen bir imajla birebir aynıdır.</details></li>
+<li>Uzak bir sunucuda SSH sertleştirmesi yaparken kendini kilitlememek için üç önlem yaz.<details><summary>Cevabı göster</summary>(1) İkinci bir oturumu açık tut. (2) <code>sshd -t</code> / Ansible <code>validate</code> ile sözdizimini test et ve <code>reload</code> kullan. (3) Konsol erişimi (IPMI/bulut konsolu) veya zamanlı geri alma hazırla; önce test VM'de dene.</details></li>
+</ol></div>
+<script type="application/json" class="quiz-data">{"title":"Kendini Sına: Sistem Sertleştirme","intro":"Sertleştirme, denetim ve otomasyon üzerine kısa sorular. Bir şık seçtiğinde doğru cevap ve açıklama hemen görünür.","questions":[{"q":"Sistem sertleştirmenin temel amacı nedir?","opts":["Kullanıcı deneyimini artırmak","Saldırı yüzeyini küçültmek","Yazılım lisans maliyetini artırmak","Sistem loglarını silmek"],"a":1,"explain":"Sertleştirme, gereksiz servisleri kapatarak, güvensiz varsayılanları değiştirerek ve yetkileri daraltarak saldırı yüzeyini küçültür."},{"q":"sshd -T komutu neyi gösterir?","opts":["Derlenmiş ve etkin yapılandırmayı","Dosyadaki ham satırları","Yalnızca hata mesajlarını","Kullanıcı parolalarını"],"a":0,"explain":"Include edilen dosyalar ve öncelik kuralları dahil edilmiş etkin değerleri gösterir; bu yüzden denetim için dosyayı okumaktan daha güvenilirdir."},{"q":"Bir taramada 180 uygulanabilir kuraldan 150'si geçiyor. Uyum yüzdesi nedir?","opts":["%83,3","%75","%85","%90"],"a":0,"explain":"150 / 180 × 100 = %83,3. Uygulanamaz kurallar paydadan çıkarılır."},{"q":"İdempotent bir playbook ikinci kez çalıştırıldığında ne raporlanır?","opts":["changed=1","failed=1","skipped olarak tüm görevler","changed=0"],"a":3,"explain":"Sistem zaten istenen durumdaysa hiçbir değişiklik yapılmaz ve changed=0 görülür."},{"q":"nftables kurallarında sıra neden önemlidir?","opts":["Kurallar rastgele değerlendirilir","Sıra önemsizdir","Kurallar yukarıdan aşağı değerlendirilir ve ilk eşleşen son karar uygulanır","Yalnızca drop kuralları sıralanır"],"a":2,"explain":"Bir paket ilk eşleşen kuralda kabul ya da reddedilir; izin veren kural, önce gelen bir drop kuralının arkasında kalırsa işe yaramaz."}]}</script>
+
+<div class="ozet-kutu"><b>📌 Özet:</b> Sertleştirme saldırı yüzeyini küçültür ve bir döngüdür: referans (CIS/STIG) → tara (Lynis, OpenSCAP) → düzelt (Ansible) → doğrula → izle. SSH'ta root ve parola girişini kapat, denetimi <code>sshd -T</code> ile yap; sysctl ile ASLR, kptr/dmesg kısıtı, ağ korumalarını aç; firewall'da varsayılan reddet ve kural sırasına dikkat et. Uyum = geçen / uygulanabilir; ağırlıklı skor kritik bulguları öne çıkarır. İdempotent otomasyon, immutable imajlar ve Git tabanlı compliance-as-code drift'i önler ve denetim izi bırakır.</div>
+
+<div class="ders-nav"><a href="/blog/sistem/data10/">← 10. Sandboxing ve Konteynerler</a><a href="/blog/sistem/">📚 Ders ana sayfası</a><a href="/blog/sistem/data12/">12. Proje — Linux Sunucu Denetimi →</a></div>
+          </div>
+        </article>
+      </div>
+    </div>
+    <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.2/dist/umd/popper.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/js/mdb.min.js"></script>
+  <script>
+  (function(){
+    var raw=document.querySelectorAll('script[type="application/json"].quiz-data');
+    raw.forEach(function(n){
+      var data; try{data=JSON.parse(n.textContent);}catch(e){return;}
+      var box=document.createElement('div'); box.className='quiz-box';
+      box.innerHTML='<h3 class="quiz-title">🎯 '+data.title+'</h3><p class="quiz-intro">'+data.intro+'</p>';
+      var qwrap=document.createElement('div');
+      data.questions.forEach(function(q,qi){
+        var qd=document.createElement('div'); qd.className='quiz-q';
+        qd.innerHTML='<div class="q-text">'+(qi+1)+'. '+q.q+'</div>';
+        var opts=document.createElement('div'); opts.className='q-opts';
+        q.opts.forEach(function(o,oi){
+          var b=document.createElement('button'); b.className='q-opt'; b.type='button'; b.textContent=o;
+          b.onclick=function(){
+            var btns=opts.querySelectorAll('.q-opt');
+            btns.forEach(function(x){x.disabled=true;});
+            if(oi===q.a){b.classList.add('correct');}else{b.classList.add('wrong'); btns[q.a].classList.add('correct');}
+            var ex=qd.querySelector('.q-explain'); if(ex){ex.classList.add('show');}
+            update();
+          };
+          opts.appendChild(b);
+        });
+        qd.appendChild(opts);
+        if(q.explain){var ex=document.createElement('div'); ex.className='q-explain'; ex.innerHTML='<b>💡 Açıklama:</b> '+q.explain; qd.appendChild(ex);}
+        qwrap.appendChild(qd);
+      });
+      box.appendChild(qwrap);
+      var sc=document.createElement('div'); sc.className='quiz-score'; sc.textContent='Soruları yanıtla — anında sonuç!'; box.appendChild(sc);
+      var rb=document.createElement('button'); rb.className='quiz-reset'; rb.textContent='🔄 Tekrar Dene';
+      rb.onclick=function(){
+        box.querySelectorAll('.q-opt').forEach(function(b){b.disabled=false; b.classList.remove('correct','wrong');});
+        box.querySelectorAll('.q-explain').forEach(function(e){e.classList.remove('show');});
+        sc.textContent='Soruları yanıtla — anında sonuç!';
+      };
+      box.appendChild(rb);
+      function update(){
+        var total=data.questions.length, done=0, ok=0;
+        box.querySelectorAll('.quiz-q').forEach(function(q){
+          var c=q.querySelector('.q-opt.correct'), w=q.querySelector('.q-opt.wrong');
+          if(c||w){done++;} if(c&&!w){ok++;}
+        });
+        if(done===total){sc.innerHTML='🎉 Skor: <b>'+ok+'/'+total+'</b> ('+Math.round(ok/total*100)+'%)';}
+      }
+      n.parentNode.replaceChild(box, n);
+    });
+  })();
+  </script>
+  </body>
+</html>

@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>ArUco / AR — Görüntü İşleme | Evrim Ersin Kangal</title>
+    <link rel="canonical" href="https://kangal.github.io/blog/imageprocessing/img_aruco/">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🖼️</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <style>body{font-family:Arial,sans-serif;margin:40px}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #ddd;padding:12px;text-align:left}th{background:#f4f4f4;font-weight:bold}code{background:#f3e5f5;color:#6a1b9a;padding:2px 4px;border-radius:4px;font-family:"Courier New",monospace}pre{background:#f4f4f4;color:#000;overflow-x:auto;font-size:16px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;min-width:400px;max-width:800px;padding:10px;border-radius:4px;display:block;margin:10px 0}</style><style>.viz-card{background:#fff;border:1px solid #e0e6ee;border-radius:10px;padding:18px;margin:18px auto;max-width:820px;box-shadow:0 4px 14px rgba(106,27,154,0.10)}.viz-title{font-size:0.95rem;font-weight:700;color:#6a1b9a;margin:0 0 4px;text-align:center}.viz-caption{font-size:0.82rem;color:#666;text-align:center;margin-top:8px;font-style:italic}.viz-svg{display:block;width:100%;height:auto;max-width:100%}</style>
+    <style>.goal-box,.intuition-box,.summary-box,.study-box{border-radius:8px;padding:14px 18px;margin:18px 0}.goal-box{background:#f3e5f5;border-left:5px solid #6a1b9a}.intuition-box{background:#e3f2fd;border-left:5px solid #0277BD}.summary-box{background:#e8f5e9;border-left:5px solid #43A047}.ex-box{border:1px solid #e0e6ee;border-left:5px solid #F57F17;border-radius:8px;padding:12px 18px;margin:16px 0;background:#fffdf7}.ex-box h4{margin-top:0;color:#E65100;font-size:1.05rem}.ex-box .tip{background:#fff3e0;border-radius:6px;padding:8px 12px;margin-top:8px;font-size:0.95rem}.lesson-nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:30px 0 60px}.lesson-nav a{padding:8px 14px;border:1px solid #6a1b9a;border-radius:6px;color:#6a1b9a;text-decoration:none}@media (max-width:600px){body{margin:12px}pre{min-width:0}}.ipucu{background:#fff8e1;border-left:4px solid #F9A825;padding:8px 14px;margin:10px 0;border-radius:4px;font-size:0.95rem}</style>
+  </head>
+  <body class="fixed-top-nav">
+    <header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+
+    <div class="container mt-5"><div class="post">
+    <header class="post-header"><h2 class="post-title">25. ArUco / AR</h2></header>
+    <article class="post-content" style="text-align:justify"><div class="container">
+
+<div class="goal-box">
+<b>🎯 Bu derste öğreneceklerin</b>
+<ul>
+  <li>ArUco işaretçisi (marker) nedir, sözlük (dictionary) kavramı</li>
+  <li>OpenCV ≥ 4.7 API'siyle marker üretme (<code>generateImageMarker</code>) ve tespit (<code>ArucoDetector</code>)</li>
+  <li>Pinhole kamera modeli ve kamera matrisi; <code>solvePnP</code> ile poz (pose) tahmini</li>
+  <li>Artırılmış gerçeklik (AR): marker üzerine görüntü/eksen yerleştirmek</li>
+</ul>
+</div>
+
+<div class="viz-card">
+  <div class="viz-title">🔳 Şekil 1 — 4×4 ArUco Marker'ın Yapısı</div>
+  <svg class="viz-svg" viewBox="0 0 600 220" xmlns="http://www.w3.org/2000/svg">
+    <g transform="translate(40,20)">
+      <rect width="180" height="180" fill="#000"/>
+      <g fill="#fff">
+        <rect x="30" y="30" width="30" height="30"/><rect x="90" y="30" width="30" height="30"/>
+        <rect x="60" y="60" width="30" height="30"/><rect x="120" y="60" width="30" height="30"/>
+        <rect x="30" y="90" width="30" height="30"/><rect x="60" y="90" width="30" height="30"/>
+        <rect x="120" y="120" width="30" height="30"/><rect x="90" y="120" width="30" height="30"/>
+      </g>
+      <rect x="30" y="30" width="120" height="120" fill="none" stroke="#E53935" stroke-width="2" stroke-dasharray="5,3"/>
+    </g>
+    <g font-size="12" transform="translate(260,40)">
+      <text x="0" y="10" font-weight="700" fill="#6a1b9a">DICT_4X4_50</text>
+      <text x="0" y="35">• Siyah çerçeve: 1 hücre kalınlık (tespit için)</text>
+      <text x="0" y="58">• İç kısım (kırmızı): 4×4 = 16 bit → kimlik (ID)</text>
+      <text x="0" y="81">• Toplam ızgara: 6×6 hücre</text>
+      <text x="0" y="104">• Sözlükte 50 farklı ID (0–49)</text>
+      <text x="0" y="127">• Desenler birbirinden olabildiğince farklı seçilir</text>
+      <text x="0" y="150">  → dönme ve hatalara dayanıklı</text>
+    </g>
+  </svg>
+  <div class="viz-caption">Şekildeki bit deseni örnek amaçlıdır; gerçek desenler sözlükte tanımlıdır.</div>
+</div>
+
+<div class="intuition-box">
+<b>💡 Sezgi</b><br>
+Siyah-beyaz, kare, kimlikli bir işareti bulmak kolaydır: dört köşesi kesin bulunur, iç deseninden ID okunur. Marker'ın gerçek boyutunu (ör. 5 cm) ve K'yı bilirsek köşelerden marker'ın kameraya göre <b>konumunu ve yönünü</b> (pozunu) hesaplarız; o noktaya sanal nesne çizmek = artırılmış gerçeklik.
+</div>
+
+<h3>1. Sözlük ve Marker Üretme</h3>
+<p><b>Sözlük (dictionary)</b>, kullanılabilecek tüm marker desenlerinin listesidir. Adın biçimi:<code>DICT_&lt;bit&gt;X&lt;bit&gt;_&lt;adet&gt;</code>. Bit sayısı arttıkça desenler birbirinden daha farklı olur (hata düzeltme gücü artar) ama her hücre küçülür ve uzaktan okumak zorlaşır.</p>
+<p>Desenlerin farklılığı <b>Hamming uzaklığı</b> ile ölçülür: iki bit dizisinde farklı bit sayısı. <code>1011</code> ile <code>1001</code> arası uzaklık 1'dir (üçüncü bit). 4×4 iç bölgede 2<sup>16</sup> = 65 536 olası desen vardır; <code>DICT_4X4_50</code> bunlardan birbirine (ve döndürülmüş hâllerine) en uzak 50 tanesini seçer. Böylece bir iki bit yanlış okunsa bile desen en yakın geçerli ID'ye düzeltilir.</p>
+<p>Sözlük boyutu (<code>_50</code>, <code>_100</code>, <code>_250</code>, <code>_1000</code>) da tercihtir: gereğinden fazla ID, desenler arası uzaklığı küçültüp yanlış tespit riskini artırır. Etraftaki beyaz boşluk (<b>quiet zone</b>) gereklidir; yoksa siyah çerçeve arka plandan ayrılamaz.</p>
+<pre>
+import cv2
+import numpy as np
+
+sozluk = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
+marker = cv2.aruco.generateImageMarker(sozluk, 7, 200)   # ID=7, 200×200 piksel
+cv2.imwrite('marker_7.png', marker)
+
+# Yazdırırken etrafında beyaz boşluk (quiet zone) bırak:
+kenarli = cv2.copyMakeBorder(marker, 40, 40, 40, 40, cv2.BORDER_CONSTANT, value=255)
+</pre>
+
+<h3>2. Marker Tespiti</h3>
+<pre>
+img = cv2.imread('sahne.jpg')
+gri = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+
+parametreler = cv2.aruco.DetectorParameters()
+dedektor = cv2.aruco.ArucoDetector(sozluk, parametreler)
+koseler, idler, reddedilenler = dedektor.detectMarkers(gri)
+
+if idler is not None:
+    cv2.aruco.drawDetectedMarkers(img, koseler, idler)
+    for k, i in zip(koseler, idler.flatten()):
+        print('ID', i, 'köşeler:', k.reshape(4, 2))   # sol-üst, sağ-üst, sağ-alt, sol-alt
+</pre>
+<p><code>detectMarkers</code> adımları: (1) uyarlamalı eşikleme, (2) dört köşeli, dışbükey, yeterince büyük konturlar = <b>aday</b>, (3) adayı perspektif dönüşümle düz kareye açma, (4) hücreleri okuyup dört dönme için sözlükte arama. Karşılığı bulunmayan adaylar <code>reddedilenler</code>'e düşer; tespit başarısızsa bu listeyi çizdirmek sorunun yerini gösterir.</p>
+<div class="ipucu">⚠️ <b>Dikkat:</b> Köşeler her zaman marker'ın <i>kendi</i> sol-üst köşesinden başlar, görüntünün sol-üstünden değil. Marker ters çevrilmişse ilk köşe görüntüde sağ-altta görünebilir; poz hesabı bu sıraya dayandığı için köşeleri kendin yeniden sıralama.</div>
+<table>
+  <tr><th>OpenCV &lt; 4.7 (eski)</th><th>OpenCV ≥ 4.7 (yeni)</th></tr>
+  <tr><td><code>cv2.aruco.Dictionary_get(...)</code></td><td><code>cv2.aruco.getPredefinedDictionary(...)</code></td></tr>
+  <tr><td><code>cv2.aruco.drawMarker(...)</code></td><td><code>cv2.aruco.generateImageMarker(...)</code></td></tr>
+  <tr><td><code>cv2.aruco.DetectorParameters_create()</code></td><td><code>cv2.aruco.DetectorParameters()</code></td></tr>
+  <tr><td><code>cv2.aruco.detectMarkers(gri, sozluk, parameters=p)</code></td><td><code>cv2.aruco.ArucoDetector(sozluk, p).detectMarkers(gri)</code></td></tr>
+  <tr><td><code>estimatePoseSingleMarkers(...)</code></td><td>Kaldırıldı → <code>cv2.solvePnP</code></td></tr>
+</table>
+<p>İnternetteki eski örnekler <code>AttributeError</code> veriyorsa sebep genellikle bu API değişikliğidir.</p>
+
+<h3>3. Pinhole Kamera Modeli</h3>
+<p>Kameraya göre (X, Y, Z) konumundaki 3B nokta, görüntüde şu piksele düşer:</p>
+<p style="text-align:center"><b>u = f<sub>x</sub>·X/Z + c<sub>x</sub> &nbsp;&nbsp;&nbsp; v = f<sub>y</sub>·Y/Z + c<sub>y</sub></b></p>
+<ul>
+  <li><b>f<sub>x</sub>, f<sub>y</sub></b>: piksel cinsinden odak uzaklığı; <b>(c<sub>x</sub>, c<sub>y</sub>)</b>: ana nokta (genelde görüntü merkezi).</li>
+  <li>Bunlar <b>kamera matrisi</b> K = [[f<sub>x</sub>, 0, c<sub>x</sub>], [0, f<sub>y</sub>, c<sub>y</sub>], [0, 0, 1]] içinde toplanır; lens bozulması da <b>distorsiyon katsayıları</b> (dist) ile ifade edilir. İkisi de kamera kalibrasyonu (Ders 24) ile bulunur.</li>
+</ul>
+<p><b>Formül nereden geliyor?</b> Optik merkezden Z uzaklıktaki, eksenden X yana kaymış nokta ile izdüşümü <b>benzer üçgenler</b> oluşturur: x / f = X / Z → x = f·X/Z. Piksel boyutuna bölünce f<sub>x</sub>·X/Z olur; görüntü koordinatları sol-üstten başladığından (c<sub>x</sub>, c<sub>y</sub>) eklenir.</p>
+<p><b>Mini örnek:</b> f<sub>x</sub> = f<sub>y</sub> = 800, (c<sub>x</sub>, c<sub>y</sub>) = (320, 240); nokta Z = 1 m, X = 0,1 m, Y = 0,05 m. u = 800·0,1/1 + 320 = 80 + 320 = <b>400</b>; v = 800·0,05/1 + 240 = 40 + 240 = <b>280</b>. Z = 2 m'de u = 800·0,1/2 + 320 = 40 + 320 = 360: merkeze uzaklık yarıya iner. Tersi: 5 cm'lik marker 0,5 m'de 800·0,05/0,5 = 40/0,5 = 80 piksel görünür; boyutu bilinen nesneden uzaklık geri hesaplanır (poz tahmininin temel fikri).</p>
+
+<h3>4. Poz Tahmini — <code>solvePnP</code></h3>
+<p><b>Poz</b> = dönme (rvec, Rodrigues vektörü) + öteleme (tvec, metre cinsinden). Marker'ın 3B köşe koordinatlarını (kendi merkezinde, z = 0 düzleminde) ve görüntüdeki 2B köşeleri veririz:</p>
+<pre>
+K = np.array([[800, 0, 320], [0, 800, 240], [0, 0, 1]], dtype=float)   # kalibrasyondan
+dist = np.zeros(5)
+L = 0.05                                   # marker kenarı: 5 cm
+obj = np.array([[-L/2,  L/2, 0], [ L/2,  L/2, 0],
+                [ L/2, -L/2, 0], [-L/2, -L/2, 0]], dtype=np.float32)   # detectMarkers köşe sırası ile aynı
+
+for k in koseler:
+    ok, rvec, tvec = cv2.solvePnP(obj, k.reshape(4, 2), K, dist,
+                                  flags=cv2.SOLVEPNP_IPPE_SQUARE)
+    cv2.drawFrameAxes(img, K, dist, rvec, tvec, 0.03)    # 3 cm'lik X(kırmızı) Y(yeşil) Z(mavi) eksen
+    print('Uzaklık (m):', float(np.linalg.norm(tvec)))
+</pre>
+<p><b>PnP</b>: n tane 3B noktanın kendi koordinatları ve görüntüdeki 2B yerleri biliniyorsa kamera nesneye göre nerede, nereye bakıyor? Bilinmeyen 6 sayı (3 dönme + 3 öteleme); her nokta 2 denklem verir, en az 3 nokta gerekir; 4 köşe 8 denklem sağlar. <code>SOLVEPNP_IPPE_SQUARE</code> kare için hazırlanmış hızlı, kararlı bir çözücüdür.</p>
+<p><b>rvec</b> bir Rodrigues vektörüdür: yönü dönme ekseni, normu radyan cinsinden açıdır; rvec = (0, 0, 1,5708) "Z etrafında π/2 = 90° dön" demektir. Matris için <code>R, _ = cv2.Rodrigues(rvec)</code>. <b>tvec</b> marker merkezinin kamera koordinatlarındaki yeridir: tvec[2] derinlik, normu düz uzaklıktır.</p>
+<div class="ipucu">⚠️ <b>Dikkat:</b> Marker küçük görünüyorsa ve kameraya neredeyse dik duruyorsa iki farklı poz aynı görüntüyü verebilir (eksenler "zıplar"). Bu bir hata değil, düzlemsel hedefin doğal belirsizliğidir; marker'ı büyütmek, eğik açıdan bakmak veya birden çok marker kullanmak sorunu azaltır.</div>
+<p>Şimdi marker'ın kameraya göre nerede olduğunu bildiğimize göre, son adımda bu bilgiyi kullanarak görüntünün üzerine sanal içerik yerleştirebiliriz.</p>
+
+<h3>5. AR Overlay — Marker Üzerine Görüntü</h3>
+<pre>
+resim = cv2.imread('logo.jpg')
+h, w = resim.shape[:2]
+kaynak = np.float32([[0, 0], [w-1, 0], [w-1, h-1], [0, h-1]])
+hedef  = koseler[0].reshape(4, 2).astype(np.float32)
+H = cv2.getPerspectiveTransform(kaynak, hedef)
+bukuk = cv2.warpPerspective(resim, H, (img.shape[1], img.shape[0]))
+
+maske = np.zeros(img.shape[:2], np.uint8)
+cv2.fillConvexPoly(maske, hedef.astype(np.int32), 255)
+img[maske == 255] = bukuk[maske == 255]
+</pre>
+<p><b>H</b> bir <b>homografidir</b>: düzlemden düzleme 3×3 matris; ölçek serbest olduğundan 8 bilinmeyeni vardır, her nokta çifti 2 denklem verdiği için 4 köşe yeter. Logonun köşeleri marker köşelerine eşlenince logo marker'la aynı perspektifle eğilir; maske yalnızca marker dörtgenindeki pikselleri sahneye kopyalar.</p>
+<p>Homografi yalnızca <b>düz</b> içerik içindir; yükselen bir küp için 3B noktalar <code>cv2.projectPoints</code> ile rvec, tvec ve K kullanılarak izdüşürülür. Düz resim: homografi; 3B nesne: poz.</p>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+
+<div class="ex-box">
+<h4>Örnek 1 (kolay) — Marker kaç bit, kaç hücre?</h4>
+<p><b>Soru:</b> DICT_4X4_50 marker'ı 200×200 piksel üretiliyor. Kaç veri biti vardır, bir hücre kaç piksel olur? Teorik olarak kaç farklı desen mümkündür?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>İç ızgara 4×4 = <b>16 bit</b>.</li>
+  <li>Çerçeve dahil 4 + 2 = 6 hücre → 200 / 6 = 33.33 → <b>≈ 33 piksel</b> / hücre (6·33 = 198 px; 2 px artar, 192 = 6·32 seçilseydi tam oturur).</li>
+  <li>2<sup>16</sup> = 65 536 desen mümkündür; sözlük birbirine ve döndürülmüş hâllerine benzeyenleri atıp 50 tanesini kullanır.</li>
+</ol>
+<p><b>Sonuç:</b> 16 bit, ≈33 px/hücre, sözlükte 50 ID. (OpenCV: <code>sozluk.markerSize = 4</code>, <code>maxCorrectionBits = 1</code>.)</p>
+<div class="tip">💡 <b>İpucu:</b> Boyutu 6'nın katı (ör. 192, 240) seçersen hücreler tam piksele oturur ve baskı daha keskin olur.</div>
+</div>
+
+<div class="ex-box">
+<h4>Örnek 2 (kolay) — Pinhole projeksiyonu</h4>
+<p><b>Soru:</b> f<sub>x</sub> = f<sub>y</sub> = 800, (c<sub>x</sub>, c<sub>y</sub>) = (320, 240). Kameraya göre (0.1, −0.05, 2.0) m'deki nokta hangi piksele düşer?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Formül: u = f<sub>x</sub>·X/Z + c<sub>x</sub>, v = f<sub>y</sub>·Y/Z + c<sub>y</sub>.</li>
+  <li>u = 800·0.1/2 + 320 = 80/2 + 320 = 40 + 320 = <b>360</b></li>
+  <li>v = 800·(−0.05)/2 + 240 = −40/2 + 240 = −20 + 240 = <b>220</b></li>
+</ol>
+<p><b>Sonuç:</b> (360, 220) — merkezin biraz sağı ve yukarısı (Y negatif = yukarı).</p>
+<div class="tip">⚠️ <b>Sık hata:</b> Z'ye bölmeyi unutmak. Uzaklık iki katına çıkınca nesnenin görüntüdeki boyutu yarıya iner; bunu sağlayan Z'ye bölmedir.</div>
+</div>
+
+<div class="ex-box">
+<h4>Örnek 3 (orta) — Marker'dan uzaklık tahmini</h4>
+<p><b>Soru:</b> 5 cm'lik marker, kameraya dik durumda görüntüde 200 piksel genişliğinde görünüyor, f = 800 px. Uzaklık?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Projeksiyondan: l = f·L/Z → Z = f·L/l.</li>
+  <li>Z = 800 · 0.05 / 200 = 40 / 200 = <b>0.20 m</b>.</li>
+  <li>Piksel başına metre: s = L/l = 0.05 / 200 = 0.00025 m/px (0.25 mm/px); kontrol: Z = f·s = 800 · 0.00025 = 0.20 m.</li>
+  <li>Sentetik görüntüde köşeler x: 200…399 → köşeler arası l = 399 − 200 = 199 px. Z = 40 / 199 ≈ 0.201 m; s = 0.05 / 199 ≈ 0.0002513 m/px.</li>
+  <li>Marker merkezi: ((200+399)/2, (100+299)/2) = (299.5, 199.5). X = (u − c<sub>x</sub>)·s = (299.5 − 320)·0.0002513 = −20.5·0.0002513 ≈ −0.0052 m; Y = (199.5 − 240)·0.0002513 = −40.5·0.0002513 ≈ −0.0102 m.</li>
+</ol>
+<p><b>Sonuç:</b> 20 cm. Aynı senaryo sentetik görüntüde çalıştırıldı: tespit edilen köşeler (200,100)…(399,299), <code>solvePnP</code> tvec ≈ (−0.005, −0.010, 0.201): elle bulunan (−0.0052; −0.0102; 0.201) ile uyumlu (marker kameraya dik varsayımıyla).</p>
+<div class="tip">⚠️ <b>Sık hata:</b> <code>obj</code> noktalarını piksel cinsinden vermek. tvec, obj ile aynı birimde çıkar: marker kenarını metre girersen sonuç metre olur.</div>
+</div>
+
+<div class="ex-box">
+<h4>Örnek 4 (orta) — Üret, yerleştir, tespit et</h4>
+<p><b>Soru:</b> ID=7 marker'ı üretip 640×480 beyaz bir tuvale (x=200, y=100) konumuna yapıştır ve tespit et. Hangi ID ve köşeler bulunur?</p>
+<pre>
+sozluk = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
+mk = cv2.aruco.generateImageMarker(sozluk, 7, 200)
+tuval = np.full((480, 640), 255, np.uint8)
+tuval[100:300, 200:400] = mk
+det = cv2.aruco.ArucoDetector(sozluk, cv2.aruco.DetectorParameters())
+koseler, idler, _ = det.detectMarkers(tuval)
+print(idler.ravel(), koseler[0].reshape(-1, 2))
+</pre>
+<p><b>Çözüm / Sonuç:</b> ID [7]; köşeler (200,100), (399,100), (399,299), (200,299) — saat yönünde, sol üstten başlayarak (çalıştırılarak doğrulandı).</p>
+<div class="tip">⚠️ <b>Sık hata:</b> Marker'ı görüntünün tam kenarına koymak. Siyah çerçevenin etrafında beyaz boşluk yoksa marker tespit edilmez.</div>
+</div>
+
+<div class="ex-box">
+<h4>Örnek 5 (zor) — AR'da kaç piksel boyanır?</h4>
+<p><b>Soru:</b> Örnek 4'teki marker üzerine 100×100 kırmızı bir resim <code>getPerspectiveTransform</code> + <code>warpPerspective</code> ile yerleştirildi. Yaklaşık kaç piksel boyanır?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Hedef dörtgen x: 200–399, y: 100–299 → kenarlar 399 − 200 + 1 = 200 piksel (uçlar dahil).</li>
+  <li>Alan ≈ 200 × 200 = 40 000 piksel; kenar pikselleri interpolasyonla kısmen dahil olur (202 × 202 = 40 804).</li>
+</ol>
+<p><b>Sonuç:</b> Kod çalıştırıldığında 40 804 piksel (≈ 202×202) boyandı; beklenen ≈ 40 000'e çok yakın.</p>
+<div class="tip">💡 <b>İpucu:</b> Kenarlarda siyah halka kalıyorsa maskeyi <code>fillConvexPoly</code> ile oluşturup yalnızca maskenin içini kopyala (yukarıdaki kod).</div>
+</div>
+
+<h3>⚠️ Sık Yapılan Hatalar</h3>
+<ul>
+  <li><b>Baskı ölçeğini kontrol etmemek:</b> Yazıcı "sayfaya sığdır" ile marker'ı 5 cm yerine 4,6 cm basarsa tvec de aynı oranda yanlış çıkar: Z = f·L/l'de L çarpandır, 5/4,6 = 1,087 → %8,7 fazla. Basılan marker'ı cetvelle ölçüp gerçek L'yi girin.</li>
+  <li><b>Parlak kâğıt ve yansıma:</b> Işık yansıyan beyaz hücreler veya parlayan siyah hücreler bit okumasını bozar; mat kâğıt kullanın.</li>
+  <li><b>Marker'ı bükülmüş yüzeye yapıştırmak:</b> Model marker'ın tam düz olduğunu varsayar; kıvrılmış bir kâğıt köşelerin yerini ve dolayısıyla pozu bozar.</li>
+  <li><b>Hareket bulanıklığı:</b> Hızlı hareket eden kamerada köşeler bulanıklaşır, tespit kopar veya poz titrer. Kısa pozlama süresi ve iyi ışık gerekir; ardışık karelerin pozunu yumuşatmak (filtrelemek) de titremeyi azaltır.</li>
+</ul>
+
+<h3>🌍 Gerçek Dünyada ArUco</h3>
+<p>Depo robotları ve dron iniş noktaları, robot kolu kamera kalibrasyonu (hand-eye), film/oyunda sanal nesne ekleme, laboratuvarda hareket ölçümü ve ChArUco ile kamera kalibrasyonu (Ders 24). Avantajı hız ve ID taşımasıdır; dezavantajı ortama önceden marker koymaktır. Marker'sız AR doğal özellik noktalarını (Ders 19) kullanır.</p>
+
+<h3>📝 Alıştırmalar</h3>
+<ol>
+  <li>DICT_6X6_250 marker'ı kaç bit taşır, çerçeveyle kaç×kaç hücredir?
+    <details><summary>Cevabı göster</summary>36 bit; 8×8 hücre.</details></li>
+  <li>Marker görüntüde 100 px görünüyor (L = 5 cm, f = 800). Uzaklık?
+    <details><summary>Cevabı göster</summary>Z = 800·0.05/100 = 0.4 m.</details></li>
+  <li>Eski bir koddaki <code>cv2.aruco.Dictionary_get</code> hata veriyor. Ne yaparsınız?
+    <details><summary>Cevabı göster</summary><code>cv2.aruco.getPredefinedDictionary</code> kullanın; tespit için <code>ArucoDetector</code>'a geçin.</details></li>
+  <li>Webcam'den gelen her karede marker'ları bulup ID'lerini yazdıran bir döngü yazın.
+    <details><summary>Cevabı göster</summary><code>VideoCapture(0)</code> → her karede gri → <code>dedektor.detectMarkers</code> → <code>drawDetectedMarkers</code> → imshow; ESC ile çık.</details></li>
+  <li>Pozun doğru çıkması için neden kamera kalibrasyonu gerekir?
+    <details><summary>Cevabı göster</summary>solvePnP, K (odak, merkez) ve dist (lens bozulması) ile 3B→2B ilişkiyi kurar; yanlış K yanlış uzaklık/açı verir.</details></li>
+</ol>
+
+<div class="summary-box">
+<b>📌 Özet</b>
+<ul>
+  <li>ArUco = siyah çerçeveli, ikili desenli kare marker; sözlük, desen kümesini belirler.</li>
+  <li>Yeni API: <code>getPredefinedDictionary</code>, <code>generateImageMarker</code>, <code>ArucoDetector.detectMarkers</code>.</li>
+  <li>Pinhole: u = f·X/Z + c; uzaklık Z ≈ f·L/l.</li>
+  <li>Poz: <code>solvePnP</code> (+ <code>drawFrameAxes</code>); AR overlay: homografi + warpPerspective + maske.</li>
+</ul>
+</div>
+
+<div class="lesson-nav">
+  <a href="/blog/imageprocessing/img_calib/index.html">← 24. Kamera Kalibrasyonu</a>
+  <a href="/blog/imageprocessing/">Ders Ana Sayfası</a>
+  <a href="/blog/imageprocessing/img_inpaint/index.html">26. Image Inpainting →</a>
+</div>
+
+      </div></article></div></div>
+    <footer class="fixed-bottom">© Copyright 2025 Evrim Ersin Kangal.</footer>
+  </body>
+</html>

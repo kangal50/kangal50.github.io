@@ -1,0 +1,502 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+  <!-- Head -->
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>Bilgisayar Mimarisi - 10. Virtual Memory — MMU, Paging, TLB</title>
+
+    <meta name="keywords" content="bilgisayar mimarisi, computer architecture, MIPS, RISC-V, cache, pipeline, assembly" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/css/mdb.min.css" integrity="sha256-jpjYvU3G3N6nrrBwXJoVEYI/0zw8htfFnhT9ljN3JJw=" crossorigin="anonymous" />
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css" integrity="sha256-mUZM63G8m73Mcidfrv5E+Y61y7a12O5mW4ezU3bxqW4=" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/academicons@1.9.1/css/academicons.min.css" integrity="sha256-i1+4qU2G2860dGGIOJscdC30s9beBXjFfzjWLjBRsBg=" crossorigin="anonymous">
+    <link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Roboto+Slab:100,300,400,500,700|Material+Icons">
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jwarby/jekyll-pygments-themes@master/github.css" media="none" id="highlight_theme_light" />
+
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🗺️</text></svg>">
+
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="canonical" href="https://kangal.github.io/blog/mimari/data10/">
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jwarby/jekyll-pygments-themes@master/native.css" media="none" id="highlight_theme_dark" />
+
+    <script src="/assets/js/theme.js"></script>
+    <script src="/assets/js/dark_mode.js"></script>
+    <style>
+      .post-content { line-height: 1.65; }
+      .post-content h3 { margin-top: 2.2rem; margin-bottom: 0.6rem; color: #0D47A1; border-bottom: 2px solid #E3F2FD; padding-bottom: 6px; }
+      .post-content h4 { margin-top: 1.4rem; margin-bottom: 0.4rem; color: #1565C0; }
+      .post-content p { margin: 0.6rem 0; }
+      .post-content ul, .post-content ol { margin: 0.5rem 0 1rem; padding-left: 1.4rem; }
+      .post-content li { margin: 0.25rem 0; }
+
+      table { width:100%; border-collapse:collapse; margin:14px 0 20px; font-size:0.95rem; }
+      th, td { border:1px solid #E0E6EE; padding:10px 12px; text-align:left; vertical-align:top; }
+      th { background-color:#E3F2FD; color:#0D47A1; font-weight:700; }
+      tr:nth-child(even) td { background-color:#FAFBFD; }
+
+      code { background-color:#ECEFF1; color:#37474F; padding:2px 6px; border-radius:4px; font-family:"Courier New", monospace; font-size:0.92em; }
+
+      pre { background-color:#F5F7FA; color:#1A237E; overflow-x:auto; font-size:13.5px; line-height:1.55; font-family:"Courier New", monospace; text-align:left; white-space:pre; padding:14px 16px; border-radius:8px; border-left:4px solid #0D47A1; display:block; margin:12px 0; max-width:100%; }
+      pre code { background:transparent; color:inherit; padding:0; }
+
+      .viz-card { background:#fff; border:1px solid #E0E6EE; border-radius:12px; padding:18px; margin:22px auto; max-width:860px; box-shadow:0 4px 14px rgba(13,71,161,0.08); }
+      .viz-title { font-size:0.98rem; font-weight:700; color:#0D47A1; margin:0 0 6px; text-align:center; }
+      .viz-caption { font-size:0.85rem; color:#546E7A; text-align:center; margin-top:10px; font-style:italic; line-height:1.5; }
+      .viz-svg { display:block; width:100%; height:auto; max-width:100%; }
+
+      .ozet-kutu { background:linear-gradient(135deg,#E3F2FD,#ECEFF1); border-left:5px solid #0D47A1; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .ozet-kutu b { color:#0D47A1; }
+
+      details.uzun-kod { background:#FAFBFD; border:1px dashed #90A4AE; border-radius:6px; padding:8px 12px; margin:8px 0; }
+      details.uzun-kod > summary { cursor:pointer; color:#546E7A; font-style:italic; font-size:0.9rem; }
+
+      .compare-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px; margin:14px 0; }
+      .compare-cell { padding:14px 16px; border-radius:10px; font-size:0.92rem; }
+      .compare-cell b { font-size:1.02rem; display:block; margin-bottom:4px; }
+      .compare-cell small { display:block; margin-top:4px; color:#37474F; }
+
+      .quiz-box { background: linear-gradient(135deg,#FFFDE7,#F3E5F5); border:2px solid #6A1B9A; border-radius:12px; padding:18px 20px; margin:20px auto; max-width:880px; }
+      .quiz-box h3.quiz-title { color:#4A148C; margin:0 0 8px; font-size:1.05rem; border:none; padding:0; }
+      .quiz-box .quiz-intro { color:#546E7A; font-size:0.9rem; font-style:italic; margin-bottom:14px; }
+      .quiz-q { background:#fff; border:1px solid #CE93D8; border-radius:8px; padding:12px 14px; margin:10px 0; }
+      .quiz-q .q-text { font-weight:600; color:#4A148C; margin-bottom:8px; font-size:0.96rem; }
+      .quiz-q .q-opts { display:flex; flex-direction:column; gap:6px; }
+      .quiz-q .q-opt { text-align:left; background:#F3E5F5; border:1px solid #CE93D8; border-radius:6px; padding:8px 12px; cursor:pointer; font-size:0.92rem; color:#37474F; transition:all 0.15s; }
+      .quiz-q .q-opt:hover:not(:disabled) { background:#E1BEE7; border-color:#6A1B9A; }
+      .quiz-q .q-opt.correct { background:#C8E6C9; border-color:#2E7D32; color:#1B5E20; font-weight:600; }
+      .quiz-q .q-opt.wrong { background:#FFCDD2; border-color:#C62828; color:#B71C1C; }
+      .quiz-q .q-opt:disabled { cursor:default; }
+      .quiz-q .q-feedback { margin-top:8px; font-size:0.88rem; padding:8px 10px; border-radius:6px; display:none; }
+      .quiz-q .q-feedback.show { display:block; }
+      .quiz-q .q-feedback.ok { background:#E8F5E9; color:#1B5E20; border-left:3px solid #2E7D32; }
+      .quiz-q .q-feedback.no { background:#FFEBEE; color:#B71C1C; border-left:3px solid #C62828; }
+      .quiz-result { margin-top:14px; padding:12px 16px; background:#fff; border:2px dashed #6A1B9A; border-radius:8px; text-align:center; display:none; }
+      .quiz-result.show { display:block; }
+      .quiz-result .r-score { font-size:1.4rem; font-weight:800; color:#4A148C; }
+      .quiz-result .r-badge { display:inline-block; padding:4px 12px; border-radius:20px; font-size:0.85rem; font-weight:700; margin:6px 4px; }
+      .quiz-result .r-reset { margin-top:10px; background:#6A1B9A; color:#fff; border:none; padding:8px 16px; border-radius:6px; cursor:pointer; font-size:0.9rem; }
+      .quiz-result .r-reset:hover { background:#4A148C; }
+
+      .under-hood { background:linear-gradient(135deg,#263238,#37474F); color:#ECEFF1; border-radius:12px; padding:18px 22px; margin:22px auto; max-width:880px; border-left:6px solid #FFC107; }
+      .under-hood h4 { color:#FFC107; margin:0 0 10px; font-size:1.05rem; border:none; padding:0; }
+      .under-hood p, .under-hood li { color:#ECEFF1; font-size:0.93rem; line-height:1.65; }
+      .under-hood code { background:rgba(255,255,255,0.1); color:#FFE082; padding:1px 6px; border-radius:3px; }
+      .under-hood .uh-tag { display:inline-block; background:#FFC107; color:#263238; padding:2px 8px; border-radius:10px; font-size:0.75rem; font-weight:800; letter-spacing:0.5px; margin-bottom:6px; }
+
+      .anti-pattern { background:#FFEBEE; border-left:5px solid #C62828; padding:14px 18px; margin:16px 0; border-radius:6px; }
+      .anti-pattern h4 { color:#B71C1C; margin:0 0 8px; font-size:0.98rem; border:none; padding:0; }
+      .anti-pattern p { font-size:0.92rem; color:#37474F; margin:4px 0; }
+      .anti-pattern .bad { background:#fff; padding:8px 10px; border-left:3px solid #C62828; border-radius:4px; font-family:"Courier New",monospace; font-size:0.85rem; color:#B71C1C; margin:6px 0; white-space:pre; overflow-x:auto; }
+      .anti-pattern .good { background:#fff; padding:8px 10px; border-left:3px solid #2E7D32; border-radius:4px; font-family:"Courier New",monospace; font-size:0.85rem; color:#1B5E20; margin:6px 0; white-space:pre; overflow-x:auto; }
+      .sezgi-kutu { background:#F1F8E9; border-left:5px solid #558B2F; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .sezgi-kutu b:first-child { color:#33691E; }
+      .cozum-ornek { background:#fff; border:1px solid #C5CAE9; border-left:5px solid #2E7D32; border-radius:8px; padding:12px 16px; margin:16px 0; }
+      .cozum-ornek .co-baslik { font-weight:700; color:#1B5E20; margin-bottom:6px; font-size:1.0rem; }
+      .cozum-ornek .co-sonuc { background:#E8F5E9; padding:6px 10px; border-radius:4px; }
+      .cozum-ornek .co-ipucu { background:#FFF8E1; padding:6px 10px; border-radius:4px; font-size:0.92rem; }
+      .dikkat-not { background:#FFF8E1; border-left:4px solid #F9A825; padding:8px 12px; border-radius:4px; font-size:0.93rem; }
+      .ders-nav { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin:28px 0 10px; padding-top:12px; border-top:2px solid #E3F2FD; font-size:0.95rem; }
+    </style>
+  </head>
+
+  <body class="fixed-top-nav ">
+    <header>
+      <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top">
+        <div class="container">
+          <a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a>
+          <button class="navbar-toggler collapsed ml-auto" type="button" data-toggle="collapse" data-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="sr-only">Toggle navigation</span>
+            <span class="icon-bar top-bar"></span>
+            <span class="icon-bar middle-bar"></span>
+            <span class="icon-bar bottom-bar"></span>
+          </button>
+          <div class="collapse navbar-collapse text-right" id="navbarNav">
+            <ul class="navbar-nav ml-auto flex-nowrap">
+              <li class="nav-item "><a class="nav-link" href="/">about</a></li>
+              <li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li>
+              <li class="nav-item "><a class="nav-link" href="/projects/">projects</a></li>
+              <div class="toggle-container">
+                <a id="light-toggle"><i class="fas fa-moon"></i><i class="fas fa-sun"></i></a>
+              </div>
+            </ul>
+          </div>
+        </div>
+      </nav>
+    </header>
+    <div class="container mt-5">
+      <div class="post">
+      <header class="post-header">
+        <h2 class="post-title">10. Virtual Memory — MMU, Paging, TLB</h2>
+      </header>
+        <article class="post-content" style="text-align:justify">
+          <div class="container">
+<div class="viz-card">
+  <div class="viz-title">🗺️ Şekil 1 — Virtual to Physical Translation</div>
+  <svg class="viz-svg" viewBox="0 0 640 260" xmlns="http://www.w3.org/2000/svg">
+    <text x="320" y="22" font-size="13" font-weight="800" fill="#0D47A1" text-anchor="middle">Her process kendi bellek adresi — MMU çevirir</text>
+
+    <g transform="translate(20,45)">
+      <rect width="180" height="200" rx="10" fill="#E3F2FD" stroke="#1976D2"/>
+      <text x="90" y="22" font-size="12" font-weight="800" fill="#0D47A1" text-anchor="middle">Virtual Address Space</text>
+      <text x="90" y="38" font-size="9" fill="#546E7A" text-anchor="middle">(process bakar, ne görür)</text>
+      <g font-size="10" font-family="monospace" fill="#0D47A1">
+        <text x="15" y="65">0xFFFF: Stack</text>
+        <text x="15" y="85">...   (boş)</text>
+        <text x="15" y="105">0x8000: Heap (malloc)</text>
+        <text x="15" y="125">0x4000: Data</text>
+        <text x="15" y="145">0x1000: Code</text>
+        <text x="15" y="165">0x0000: (null — crash)</text>
+      </g>
+      <text x="90" y="190" font-size="10" fill="#1976D2" font-style="italic" text-anchor="middle">her process: kendi 2^48 byte</text>
+    </g>
+
+    <g transform="translate(230,100)">
+      <rect width="140" height="80" rx="10" fill="#263238"/>
+      <text x="70" y="25" font-size="13" font-weight="800" fill="#FFC107" text-anchor="middle">MMU</text>
+      <text x="70" y="45" font-size="9" fill="#ECEFF1" text-anchor="middle">Memory Mgmt Unit</text>
+      <text x="70" y="62" font-size="9" fill="#ECEFF1" text-anchor="middle">Page Table + TLB</text>
+    </g>
+    <line x1="200" y1="140" x2="230" y2="140" stroke="#455A64" stroke-width="2"/>
+    <polygon points="230,140 223,136 223,144" fill="#455A64"/>
+
+    <line x1="370" y1="140" x2="400" y2="140" stroke="#455A64" stroke-width="2"/>
+    <polygon points="400,140 393,136 393,144" fill="#455A64"/>
+
+    <g transform="translate(400,45)">
+      <rect width="220" height="200" rx="10" fill="#E8F5E9" stroke="#2E7D32"/>
+      <text x="110" y="22" font-size="12" font-weight="800" fill="#1B5E20" text-anchor="middle">Physical RAM</text>
+      <text x="110" y="38" font-size="9" fill="#546E7A" text-anchor="middle">(gerçek hafıza)</text>
+      <g font-size="10" font-family="monospace" fill="#1B5E20">
+        <text x="15" y="65">0x00000: Kernel</text>
+        <text x="15" y="85">0x10000: Process A - page 0</text>
+        <text x="15" y="105">0x20000: Process B - page 3</text>
+        <text x="15" y="125">0x30000: Process A - page 1</text>
+        <text x="15" y="145">0x40000: (free)</text>
+        <text x="15" y="165">0x50000: Process A - page 2</text>
+      </g>
+      <text x="110" y="190" font-size="10" fill="#2E7D32" font-style="italic" text-anchor="middle">tüm process'ler parçalar halinde</text>
+    </g>
+  </svg>
+  <div class="viz-caption">Virtual memory = her process "ben 256 TB bellekte yaşıyorum" zanneder. MMU her erişimi fiziksel adrese çevirir. İzolasyon + güvenlik + fazla-taahhüt.</div>
+</div>
+
+<p>Her process kendi bellek adresini görür (virtual). CPU'nun <b>MMU</b>'su bunu fiziksel RAM adresine çevirir. İzolasyon, güvenlik, swap — hepsi buradan.</p>
+
+<div class="sezgi-kutu"><b>🧭 Sezgi — Neden önemli?</b> Bir otelde her misafirin oda kartında "Oda 101" yazar; resepsiyon hangi misafirin 101'inin binadaki hangi gerçek odaya denk geldiğini bilir. Programlar da hep aynı "sanal" adresleri kullanır, işletim sistemi + MMU bunları farklı fiziksel adreslere eşler. Terimler: <b>virtual address (VA)</b> = programın gördüğü adres; <b>physical address (PA)</b> = RAM üzerindeki gerçek adres; <b>page</b> = sanal bellekte sabit boyutlu blok, <b>frame</b> = fiziksel bellekte aynı boyutlu karşılığı; <b>VPN / PFN</b> = sanal sayfa numarası / fiziksel frame numarası; <b>page table</b> = VPN → PFN eşlemesini tutan, her process'e ait tablo.</div>
+
+<h3>1. Paging — Bellek Sayfaları</h3>
+
+<pre>
+Sayfa (page) boyutu: tipik 4 KB
+64-bit virtual adres: 48 bit kullanılır (256 TB)
+
+Virtual addr = [VPN: page number | OFFSET: 12 bit]
+
+48-bit VA'da VPN 36 bit + offset 12 bit.
+Örnek: VA 0x12345 → offset = alt 12 bit = 0x345, VPN = 0x12
+         → MMU: VPN 0x12 → physical page 0x7A
+         → Physical: (0x7A &lt;&lt; 12) | 0x345 = 0x7A345
+</pre>
+<p><b>Neden 12 bit offset?</b> Sayfa 4 KB = 4096 = 2<sup>12</sup> byte olduğundan, sayfa içindeki her byte'ı numaralamak için 12 bit gerekir. Çevirinin en önemli özelliği şudur: <b>offset hiç değişmez</b>. Sanal sayfa, fiziksel bir frame'e bütün olarak taşındığı için sayfanın 0x345. byte'ı, frame'in de 0x345. byte'ıdır. MMU yalnızca üst kısmı — VPN'i — PFN'e çevirir ve offset'i olduğu gibi yanına ekler. 48 bitlik sanal adreste 48 − 12 = 36 bit VPN kalır; 2<sup>48</sup> byte = 256 TB adres alanı eder.</p>
+<p>Bir kitabın "sayfa numarası + satır numarası" ile adreslendiğini düşün: kitabın baskısı değişince sayfa numaraları kayabilir (VPN → PFN), ama bir satırın sayfa içindeki yeri (offset) aynı kalır.</p>
+<p class="dikkat-not">⚠️ <b>Dikkat:</b> Tek seviyeli bir page table bu adres alanında 2<sup>36</sup> giriş ister; giriş başına 8 byte ile her process için 512 GB tablo eder — açıkça imkânsız. Aşağıdaki çok seviyeli yapının sebebi budur.</p>
+
+<h3>2. Page Table</h3>
+
+<pre>
+Process'in page table'ı:
+┌────────────┬────────────┬──────┬──────┐
+│ VPN        │ PFN        │ Valid│ Dirty│
+├────────────┼────────────┼──────┼──────┤
+│ 0x00001    │ 0x0002F    │  1   │  0   │
+│ 0x00002    │ 0x0010A    │  1   │  1   │
+│ 0x00003    │ —          │  0   │  —   │  ← swap'ta
+└────────────┴────────────┴──────┴──────┘
+
+48-bit VA → multi-level page table (4 seviye)
+Her çeviri (TLB miss'te) 4 ek bellek okuması → YAVAŞ!
+</pre>
+<p><b>Page table girişi (PTE) neler içerir?</b> PFN'in yanında birkaç kontrol biti bulunur: <b>valid/present</b> (sayfa şu an RAM'de mi), <b>dirty</b> (sayfa yazıldı mı — yazıldıysa diske atılmadan önce kaydedilmeli), <b>accessed</b> (son zamanlarda kullanıldı mı — OS hangi sayfayı diske atacağına karar verirken kullanır) ve <b>izin bitleri</b> (okuma/yazma/çalıştırma, kullanıcı/çekirdek). İzinler sayesinde ör. kod sayfasına yazma ya da çekirdek belleğine kullanıcı programından erişme MMU tarafından donanımda engellenir.</p>
+<p><b>Çok seviyeli tablo nasıl çalışır?</b> x86-64'te 36 bitlik VPN dört parçaya bölünür: 9 + 9 + 9 + 9 bit. Her parça bir tablo içinde 2<sup>9</sup> = 512 girişten birini seçer; giriş 8 byte olduğundan her tablo 512 × 8 = 4 KB, yani tam bir sayfa eder. En üst tablonun fiziksel adresini özel bir register (x86'da <code>CR3</code>) tutar. MMU birinci seviyeden ikinciyi, ondan üçüncüyü, ondan dördüncüyü bulur; dördüncü seviyedeki giriş PFN'i verir. Kazanç şuradadır: process'in kullanmadığı devasa boş bölgeler için alt tablolar hiç oluşturulmaz, üst seviyedeki giriş "geçersiz" bırakılır. Tipik bir program birkaç MB'lık tabloyla yetinir.</p>
+<div class="viz-card">
+  <div class="viz-title">🪜 Şekil 2 — 4 seviyeli page table walk (x86-64, 4 KB sayfa)</div>
+  <svg class="viz-svg" viewBox="0 0 640 170" xmlns="http://www.w3.org/2000/svg">
+    <g font-size="11" font-weight="700" text-anchor="middle">
+      <rect x="20" y="20" width="110" height="34" fill="#E3F2FD" stroke="#1976D2"/><text x="75" y="42" fill="#0D47A1">L4: 9 bit</text>
+      <rect x="130" y="20" width="110" height="34" fill="#E3F2FD" stroke="#1976D2"/><text x="185" y="42" fill="#0D47A1">L3: 9 bit</text>
+      <rect x="240" y="20" width="110" height="34" fill="#E3F2FD" stroke="#1976D2"/><text x="295" y="42" fill="#0D47A1">L2: 9 bit</text>
+      <rect x="350" y="20" width="110" height="34" fill="#E3F2FD" stroke="#1976D2"/><text x="405" y="42" fill="#0D47A1">L1: 9 bit</text>
+      <rect x="460" y="20" width="160" height="34" fill="#E8F5E9" stroke="#2E7D32"/><text x="540" y="42" fill="#1B5E20">OFFSET: 12 bit</text>
+    </g>
+    <g font-size="10" text-anchor="middle" fill="#37474F">
+      <rect x="20" y="100" width="90" height="40" rx="6" fill="#FFF3E0" stroke="#E65100"/><text x="65" y="118">Tablo 1</text><text x="65" y="132">(CR3'ten)</text>
+      <rect x="130" y="100" width="90" height="40" rx="6" fill="#FFF3E0" stroke="#E65100"/><text x="175" y="124">Tablo 2</text>
+      <rect x="240" y="100" width="90" height="40" rx="6" fill="#FFF3E0" stroke="#E65100"/><text x="285" y="124">Tablo 3</text>
+      <rect x="350" y="100" width="90" height="40" rx="6" fill="#FFF3E0" stroke="#E65100"/><text x="395" y="124">Tablo 4</text>
+      <rect x="470" y="100" width="150" height="40" rx="6" fill="#E8F5E9" stroke="#2E7D32"/><text x="545" y="118">PA = PFN | OFFSET</text><text x="545" y="132">(fiziksel adres)</text>
+    </g>
+    <g stroke="#455A64" stroke-width="1.5">
+      <line x1="75" y1="54" x2="65" y2="100"/><line x1="185" y1="54" x2="175" y2="100"/><line x1="295" y1="54" x2="285" y2="100"/><line x1="405" y1="54" x2="395" y2="100"/><line x1="540" y1="54" x2="545" y2="100"/>
+      <line x1="110" y1="120" x2="130" y2="120"/><line x1="220" y1="120" x2="240" y2="120"/><line x1="330" y1="120" x2="350" y2="120"/><line x1="440" y1="120" x2="470" y2="120"/>
+    </g>
+    <text x="320" y="162" font-size="10" fill="#546E7A" text-anchor="middle" font-style="italic">Her tablo 512 giriş × 8 B = 4 KB; her ok bir bellek okuması demek</text>
+  </svg>
+  <div class="viz-caption">Sanal adresin her 9 bitlik parçası bir seviyedeki tabloda indeks olur; son seviye PFN'i verir, offset aynen eklenir.</div>
+</div>
+
+<h3>3. TLB — Translation Lookaside Buffer</h3>
+
+<pre>
+MMU içinde cache: VPN → PFN mapping'in son 64-128 girişi
+TLB hit: 1 cycle
+TLB miss: page table walk (4 bellek) = 100+ cycle
+
+Modern CPU:
+• ITLB (instruction) 64 entry
+• DTLB (data) 64 entry
+• L2 TLB (shared) 1024+ entry
+</pre>
+<p>TLB, page table'ın <b>cache'idir</b>: aynı locality ilkesiyle çalışır. Bir sayfaya ait çeviri bir kez bulununca, o sayfadaki 4096 byte'ın hepsine yapılan sonraki erişimler aynı TLB girişini kullanır. Bu yüzden küçük bir TLB bile yüksek hit oranı verir. <b>TLB reach</b> (TLB kapsamı) = giriş sayısı × sayfa boyutu; 64 girişlik bir DTLB ve 4 KB sayfayla 64 × 4 KB = 256 KB'lık bir çalışma alanı TLB miss olmadan dolaşılabilir.</p>
+<p><b>Mini örnek:</b> TLB hit oranı %98, TLB erişimi 1 cycle, bir page table walk 4 bellek okuması × 100 cycle = 400 cycle olsun. Ortalama çeviri maliyeti = 0,98 × 1 + 0,02 × (1 + 400) = 0,98 + 8,02 = <b>9 cycle</b>. Hit oranındaki %2'lik kayıp bile ortalamayı 1'den 9'a çıkarıyor; gerçek işlemciler bu yüzden page table girişlerini de normal veri cache'lerinde tutar ve walk'u hızlandıran özel cache'ler kullanır.</p>
+<p class="dikkat-not">⚠️ <b>Dikkat:</b> İki process aynı VPN'i farklı PFN'lere eşleyebildiği için, process değişiminde (context switch) TLB ya boşaltılmalı ya da girişler process kimliğiyle (ASID; x86'da PCID) etiketlenmelidir. Aksi hâlde yeni process eski process'in fiziksel sayfalarına erişirdi.</p>
+
+<h3>4. Page Fault</h3>
+
+<pre>
+CPU erişmek ister: virtual addr 0x7F000
+Page table: valid = 0 (bellekte değil!)
+
+→ Page Fault exception → OS'a atla
+   OS: adres bu process'e ait geçerli bir bölgede mi?
+       Evet → sayfayı diskten (swap/dosya) oku ya da yeni boş frame ver,
+              page table'ı güncelle, komutu yeniden çalıştır
+       Hayır (ya da izin yok, ör. read-only'ye yazma) → SIGSEGV — program crash
+
+Swap: Az kullanılan sayfalar diske yazılır (pagefile)
+</pre>
+<p>Page fault'un çoğu zaman bir <b>hata olmadığını</b> anlamak önemlidir; OS'un bilerek kullandığı bir mekanizmadır. <b>Demand paging</b> (talep üzerine sayfalama) sayesinde bir program başlatıldığında hiçbir sayfası RAM'e yüklenmez; her sayfa ilk dokunulduğunda fault ile getirilir. Hiç kullanılmayan kod hiç yüklenmemiş olur. Fault'lar ikiye ayrılır: <b>minor fault</b> — sayfa zaten RAM'dedir (ör. başka bir process'le paylaşılan kütüphane ya da yeni sıfırlanmış boş frame), OS yalnızca PTE'yi doldurur, mikrosaniyeler sürer; <b>major fault</b> — sayfa diskten okunmalıdır, milisaniyeler sürer, yani milyonlarca cycle.</p>
+<p>RAM, process'lerin aktif kullandığı sayfalara (çalışma kümesi, <i>working set</i>) yetmediğinde OS sürekli sayfa atıp geri getirmeye başlar; CPU zamanının çoğu diski beklemekle geçer. Buna <b>thrashing</b> denir: sistem "kilitlenmiş gibi" yavaşlar. Çözüm daha fazla RAM ya da aynı anda daha az process çalıştırmaktır.</p>
+
+<p><b>Hangi sayfa atılacak?</b> RAM doluyken yeni bir sayfa getirilmesi gerekiyorsa OS bir <b>kurban</b> (victim) sayfa seçer. Bu, Ders 9'daki cache replacement sorusunun aynısıdır, ama ölçek farklıdır: yanlış seçimin bedeli birkaç düzine cycle değil, milisaniyeler süren bir disk erişimidir. Bu yüzden OS daha akıllı (ve yazılımla çalışan) algoritmalar kullanabilir. Sayfa tablosundaki <b>accessed</b> (erişildi) biti burada işe yarar: <b>Clock</b> (ikinci şans) algoritması sayfaları bir saat kadranı gibi dolaşır; biti 1 olanın bitini sıfırlayıp ona bir şans daha verir, biti 0 olanı atar. Böylece LRU'ya pahalı bir sıralama tutmadan yaklaşılır. Atılacak sayfa dirty ise önce diske yazılmalıdır; temiz bir sayfayı atmak bu yüzden daha ucuzdur.</p>
+
+<h3>5. Process İzolasyonu</h3>
+
+<pre>
+Process A virtual 0x1000 → Physical 0x10000
+Process B virtual 0x1000 → Physical 0x20000
+
+İki farklı process aynı VA'yı kullanabilir ama farklı PA.
+Biri diğerinin belleğine erişemez (güvenlik).
+
+Shared memory: aynı PA'ya iki VPN haritalanır (IPC için).
+</pre>
+
+<p><b>Sahada sanal bellek:</b> Bu mekanizma günlük kullandığın yazılımların içinde sürekli çalışır. Modern tarayıcılar sekmeleri ayrı process'lerde çalıştırır; kötü niyetli bir sayfadaki kod, başka bir sekmenin belleğine ulaşmaya çalıştığında ilk engel page table izolasyonudur. Bir programı başlattığında dosyanın tamamı RAM'e okunmaz: çalıştırılabilir dosya belleğe <i>eşlenir</i> (memory-mapped) ve yalnızca dokunulan sayfalar page fault ile diskten getirilir. Linux varsayılan olarak fiziksel RAM'den fazlasının "söz verilmesine" (overcommit) izin verir, çünkü ayrılan belleğin hepsi genellikle kullanılmaz. Söz tutulamayacak duruma gelince çekirdekteki <b>OOM killer</b> (Out-Of-Memory) bir process'i sonlandırarak belleği geri alır.</p>
+
+<div class="ozet-kutu"><b>💡 Özet:</b> Virtual memory = her process ayrı bellek illüzyonu. Page table VA→PA mapping. TLB hızlandırır. Page fault disk'ten getirir (swap). Process izolasyonu = güvenlik.</div>
+
+<div class="under-hood">
+  <div class="uh-tag">UNDER THE HOOD</div>
+  <h4>Huge Pages + ASLR + Copy-on-Write</h4>
+  <p><b>Huge Pages (2 MB/1 GB):</b> Veritabanı gibi büyük heap'ler için 4 KB sayfa yetmez — milyonlarca TLB entry gerekir. 2 MB page: 1 GB heap için 512 entry. Linux: <code>transparent hugepages</code>; PostgreSQL gibi veritabanları sistemde ayrılmış huge page varsa bunları kullanabilir (<code>huge_pages</code> ayarı).</p>
+  <p><b>ASLR (Address Space Layout Randomization):</b> Her process başlangıcında kod/stack/heap adresleri rastgelelesir. Buffer overflow saldırılarını zorlaştırır — saldırgan sabit adres bilemez. Linux, Windows, macOS hepsi default açık.</p>
+  <p><b>Copy-on-Write (fork):</b> <code>fork()</code> çocuk process oluşturur ama bellek kopyalamaz — aynı fiziksel sayfalar paylaşılır, read-only. Biri yazmaya çalışınca OS o sayfayı kopyalar. Bu olmasaydı her <code>fork</code> GB'larca RAM kopyalardı.</p>
+</div>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 1 (Kolay) — Tek seviyeli page table ne kadar büyük?</div>
+  <p><b>Soru:</b> 32-bit sanal adres, 4 KB sayfa, her page table girdisi (PTE) 4 byte. Bir process'in tek seviyeli page table'ı kaç byte?</p>
+  <ol>
+    <li>OFFSET = log<sub>2</sub>(4096) = 12 bit → VPN = 32 − 12 = 20 bit.</li>
+    <li>Girdi sayısı = 2<sup>20</sup> = 1 048 576.</li>
+    <li>Boyut = 2<sup>20</sup> × 4 B = 4 MB.</li>
+  </ol>
+  <p class="co-sonuc"><b>Sonuç:</b> Process başına 4 MB — 100 process varsa sırf tablolar için 400 MB. Çok seviyeli tablolar bu yüzden var: kullanılmayan bölgeler için alt tablo hiç oluşturulmaz.</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 2 (Kolay) — Adres çevirisi</div>
+  <p><b>Soru:</b> 4 KB sayfalar. Page table'da VPN 0x00403 → PFN 0x1F2 (valid = 1). VA = <code>0x00403A7C</code>'nin PA'sı nedir?</p>
+  <ol>
+    <li>Alt 12 bit (3 hex hane) offset: 0xA7C.</li>
+    <li>Üst 20 bit VPN: 0x00403 → PFN 0x1F2.</li>
+    <li>PA = (PFN &lt;&lt; 12) | offset = 0x1F2000 | 0xA7C = 0x001F2A7C.</li>
+  </ol>
+  <p class="co-sonuc"><b>Sonuç:</b> PA = <code>0x001F2A7C</code>.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Offset'i de çevirmeye çalışmak. Offset sayfa içindeki konumdur, çeviride <b>hiç değişmez</b>; yalnızca sayfa numarası değişir.</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 3 (Orta) — x86-64'te neden 4 seviye ve 9'ar bit?</div>
+  <p><b>Soru:</b> 48-bit VA, 4 KB sayfa, 8 byte PTE. Her seviyedeki tablonun tam 1 sayfaya sığması isteniyor. Kaç seviye gerekir?</p>
+  <ol>
+    <li>Bir sayfaya sığan PTE = 4096 / 8 = 512 = 2<sup>9</sup> → her seviye 9 bit indeksler.</li>
+    <li>VPN = 48 − 12 = 36 bit → 36 / 9 = 4 seviye.</li>
+    <li>Adres düzeni: <code>[9 | 9 | 9 | 9 | 12]</code> (PML4, PDPT, PD, PT, offset).</li>
+  </ol>
+  <p class="co-sonuc"><b>Sonuç:</b> 4 seviye. (57-bit adresleme kullanan yeni işlemciler 5. seviyeyi ekler.)</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 4 (Orta) — TLB ile etkin erişim süresi</div>
+  <p><b>Soru:</b> TLB erişimi 1 ns, bellek erişimi 100 ns, TLB hit oranı %98, miss'te 4 seviyeli page walk (her seviye 1 bellek erişimi; page walk cache yok varsayalım). Ortalama bellek erişim süresi?</p>
+<pre>
+TLB hit : 1 + 100                 = 101 ns
+TLB miss: 1 + 4×100 (walk) + 100  = 501 ns
+EAT = 0,98 × 101 + 0,02 × 501 = 98,98 + 10,02 = 109 ns
+</pre>
+  <p class="co-sonuc"><b>Sonuç:</b> 109 ns — TLB sayesinde çevirinin maliyeti %9'a iniyor. TLB olmasaydı her erişim 500 ns olurdu.</p>
+  <p class="co-ipucu"><b>💡 İpucu:</b> TLB reach = girdi sayısı × sayfa boyutu. 64 girdi × 4 KB = 256 KB; 2 MB'lık huge page ile 64 × 2 MB = 128 MB. Çalışma kümesi TLB reach'ten büyükse TLB miss'ler patlar.</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 5 (Zor) — Page fault'un etkisi</div>
+  <p><b>Soru:</b> Bellek erişimi 100 ns, bir page fault'u diskten karşılamak 8 ms. 100 000 erişimde 1 page fault oluyorsa etkin erişim süresi nedir?</p>
+<pre>
+p = 1 / 100 000 = 0,00001
+EAT = (1 − p) × 100 ns + p × 8 000 000 ns
+    = 99,999 + 80
+    ≈ 180 ns
+</pre>
+  <p class="co-sonuc"><b>Sonuç:</b> ≈ 180 ns → yüz binde bir fault bile sistemi %80 yavaşlatır. Yavaşlamayı %10'un altında tutmak için p &lt; 1,25×10<sup>−6</sup> (≈ 800 000 erişimde 1) olmalı.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> ms ile ns'yi karıştırmak: 8 ms = 8 000 000 ns. Birim çevirmeden hesaplamak sonucu milyon kat saptırır.</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 6 (Orta) — FIFO ve LRU sayfa değiştirme</div>
+  <p><b>Soru:</b> Bir process'e 3 fiziksel frame ayrılmış, başlangıçta hepsi boş. Sayfa erişim dizisi: 7, 0, 1, 2, 0, 3, 0, 4, 2, 3. FIFO ve LRU ile kaç page fault olur?</p>
+<pre>
+Erişim:   7    0    1    2    0    3    0    4    2    3
+FIFO
+ frame'ler: 7   7,0  7,0,1 0,1,2 0,1,2 1,2,3 2,3,0 3,0,4 0,4,2 4,2,3
+ sonuç:    F    F    F    F    H    F    F    F    F    F     → 9 fault
+LRU (en eski kullanılan solda)
+ frame'ler: 7   7,0  7,0,1 0,1,2 1,2,0 2,0,3 2,3,0 3,0,4 0,4,2 4,2,3
+ sonuç:    F    F    F    F    H    F    H    F    F    F     → 8 fault
+</pre>
+  <ol>
+    <li>İlk üç erişim boş frame'leri doldurur (compulsory fault).</li>
+    <li>"3" geldiğinde FIFO en önce <i>gelen</i> sayfayı (0) atar; oysa 0 hemen ardından yeniden kullanılacaktır. LRU ise 0'ın az önce kullanıldığını bildiği için en uzun süredir dokunulmayan 1'i atar.</li>
+    <li>Bu tek fark, LRU'ya bir hit kazandırır.</li>
+  </ol>
+  <p class="co-sonuc"><b>Sonuç:</b> FIFO 9, LRU 8 page fault (Python simülasyonuyla doğrulandı).</p>
+  <p class="co-ipucu"><b>💡 İpucu:</b> FIFO bir sayfanın ne kadar <i>yaşlı</i> olduğuna, LRU ne kadar <i>yakın zamanda kullanıldığına</i> bakar. Temporal locality'den yararlanan LRU'dur. FIFO'nun ilginç bir zaafı da vardır: bazı erişim dizilerinde frame sayısını artırmak fault sayısını <i>artırabilir</i> (Belady anomalisi). LRU'da bu olmaz.</p>
+</div>
+
+<h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
+<ul>
+  <li><b>"Sanal bellek = swap alanı":</b> Sanal bellek bir adres çevirme ve izolasyon mekanizmasıdır; swap bunun yalnızca isteğe bağlı bir parçasıdır. Hiç swap'ı olmayan sistemler de sanal bellek kullanır.</li>
+  <li><b>Her page fault'u hata sanmak:</b> Demand paging ve copy-on-write'ta page fault normal ve beklenen bir olaydır; yalnızca geçersiz erişim SIGSEGV ile sonuçlanır.</li>
+  <li><b>TLB'yi veri cache'i sanmak:</b> TLB veri tutmaz, yalnızca VPN → PFN çevirilerini tutar. TLB hit olsa bile verinin kendisi cache'te olmayabilir.</li>
+  <li><b>Offset'in de çevrildiğini düşünmek:</b> Çeviride yalnızca sayfa numarası değişir; offset aynen korunur.</li>
+  <li><b>Çok seviyeli tablonun her zaman daha az bellek kullandığını sanmak:</b> Adres alanı yoğun kullanılıyorsa ara seviye tablolar ek yük getirir. Kazanç, kullanılmayan bölgeler için alt tabloların hiç oluşturulmamasından gelir.</li>
+</ul>
+
+<h3>🎓 Ders Sonu Alıştırmaları</h3>
+<ol>
+  <li><b>Page Size:</b> Tipik sayfa boyutu?
+    <details><summary><b>Cevabı göster</b></summary>4 KB (yaygın). Huge: 2 MB, 1 GB.</details>
+  </li>
+  <li><b>VA vs PA:</b> Virtual address nedir?
+    <details><summary><b>Cevabı göster</b></summary>Process'in gördüğü adres — gerçek RAM'de değil.</details>
+  </li>
+  <li><b>MMU Rolü:</b> MMU ne yapar?
+    <details><summary><b>Cevabı göster</b></summary>Her bellek erişiminde VA → PA çevirimi. Page table + TLB kullanır.</details>
+  </li>
+  <li><b>TLB:</b> TLB miss ne kadar pahalı?
+    <details><summary><b>Cevabı göster</b></summary>Multi-level page walk: 4 bellek erişimi. ~100+ cycle.</details>
+  </li>
+  <li><b>Page Fault:</b> Page fault'ta OS ne yapar?
+    <details><summary><b>Cevabı göster</b></summary>Adres geçerliyse sayfayı diskten getirir ya da yeni frame ayırır, sonra komutu tekrarlar; geçersiz adres veya izin ihlali ise SIGSEGV.</details>
+  </li>
+  <li><b>Process Isolation:</b> İki process aynı VA'yı kullanabilir mi?
+    <details><summary><b>Cevabı göster</b></summary>Evet — farklı PA'ya haritalanır. İzolasyon.</details>
+  </li>
+  <li><b>Huge Pages:</b> Neden huge page kullanılır?
+    <details><summary><b>Cevabı göster</b></summary>Büyük heap'lerde TLB entries tasarrufu → daha az TLB miss.</details>
+  </li>
+  <li><b>Copy-on-Write:</b> fork() neden çabuk?
+    <details><summary><b>Cevabı göster</b></summary>Bellek kopyalamaz — shared read-only. Yazma anında kopyalar.</details>
+  </li>
+</ol>
+
+
+<div class="ders-nav"><a href="/blog/mimari/data9/">← 9. Cache</a><a href="/blog/mimari/">📚 Ders ana sayfası</a><a href="/blog/mimari/data11/">11. Paralel İşleme →</a></div>
+          </div>
+        </article>
+      </div>
+    </div>
+    <footer class="fixed-bottom">
+      <div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div>
+    </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js" integrity="sha256-/xUj+3OJU5yExlq6GSYGSHk7tPXikynS7ogEvDej/m4=" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.2/dist/umd/popper.min.js" integrity="sha256-l/1pMF/+J4TThfgARS6KwWrk/egwuVvhRzfLAMQ6Ds4=" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js" integrity="sha256-SyTu6CwrfOhaznYZPoolVw2rxoY7lKYKQvqbtqN93HI=" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/js/mdb.min.js" integrity="sha256-NdbiivsvWt7VYCt6hYNT3h/th9vSTL4EDWeGs5SN3DA=" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/masonry-layout@4.2.2/dist/masonry.pkgd.min.js" integrity="sha256-Nn1q/fx0H7SNLZMQ5Hw5JLaTRZp0yILA/FRexe19VdI=" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/imagesloaded@4/imagesloaded.pkgd.min.js"></script>
+  <script defer src="/assets/js/masonry.js" type="text/javascript"></script>
+  <script src="https://cdn.jsdelivr.net/npm/medium-zoom@1.0.6/dist/medium-zoom.min.js" integrity="sha256-EdPgYcPk/IIrw7FYeuJQexva49pVRZNmt3LculEr7zM=" crossorigin="anonymous"></script>
+  <script src="/assets/js/zoom.js"></script>
+  <script src="/assets/js/common.js"></script>
+  <script type="text/javascript">window.MathJax = { tex: { tags: 'ams' } };</script>
+  <script defer type="text/javascript" id="MathJax-script" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.0/es5/tex-mml-chtml.js"></script>
+
+<script>
+(function() {
+  function initQuiz(box) {
+    var dataEl = box.querySelector('script.quiz-data');
+    if (!dataEl) return;
+    var data; try { data = JSON.parse(dataEl.textContent); } catch(e) { return; }
+    var body = box.querySelector('.quiz-body'); if (!body) return;
+    body.innerHTML = ''; var answered = 0, correct = 0, total = data.questions.length;
+    data.questions.forEach(function(q, qi) {
+      var qEl = document.createElement('div'); qEl.className = 'quiz-q';
+      qEl.innerHTML = '<div class="q-text">' + (qi+1) + '. ' + q.q + '</div><div class="q-opts"></div><div class="q-feedback"></div>';
+      var optsEl = qEl.querySelector('.q-opts'); var fbEl = qEl.querySelector('.q-feedback');
+      q.opts.forEach(function(opt, oi) {
+        var btn = document.createElement('button'); btn.className = 'q-opt'; btn.type = 'button';
+        btn.textContent = String.fromCharCode(65+oi) + ') ' + opt;
+        btn.addEventListener('click', function() {
+          if (qEl.dataset.answered) return; qEl.dataset.answered = '1'; answered++;
+          var isRight = (oi === q.correct);
+          if (isRight) { btn.classList.add('correct'); correct++; }
+          else { btn.classList.add('wrong'); var r = optsEl.children[q.correct]; if (r) r.classList.add('correct'); }
+          Array.prototype.forEach.call(optsEl.children, function(b) { b.disabled = true; });
+          fbEl.className = 'q-feedback show ' + (isRight ? 'ok' : 'no');
+          fbEl.textContent = (isRight ? '✓ Dogru! ' : '✗ Yanlis. ') + (q.explain || '');
+          if (answered === total) showResult();
+        });
+        optsEl.appendChild(btn);
+      });
+      body.appendChild(qEl);
+    });
+    var resultEl = box.querySelector('.quiz-result');
+    if (!resultEl) { resultEl = document.createElement('div'); resultEl.className = 'quiz-result'; box.appendChild(resultEl); }
+    else { resultEl.className = 'quiz-result'; resultEl.innerHTML = ''; }
+    function showResult() {
+      var pct = Math.round(100*correct/total); var badge, msg;
+      if (pct >= 80) { badge = 'background:#43A047;color:#fff'; msg = 'Basarili!'; }
+      else if (pct >= 60) { badge = 'background:#FB8C00;color:#fff'; msg = 'Iyi.'; }
+      else { badge = 'background:#E53935;color:#fff'; msg = 'Tekrar oku.'; }
+      resultEl.innerHTML = '<div class="r-score">Skor: ' + correct + ' / ' + total + ' (' + pct + '%)</div><div class="r-badge" style="' + badge + '">' + msg + '</div><br><button class="r-reset" type="button">Tekrar Dene</button>';
+      resultEl.classList.add('show');
+      resultEl.querySelector('.r-reset').addEventListener('click', function() { initQuiz(box); });
+    }
+  }
+  document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.quiz-box').forEach(initQuiz);
+  });
+})();
+</script>
+  </body>
+</html>

@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>C++ Hafta 12 — Coroutines | Evrim Ersin Kangal</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/css/mdb.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Material+Icons">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚛️</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="canonical" href="https://kangal.github.io/blog/cpp/data11/">
+    <script src="/assets/js/theme.js"></script><script src="/assets/js/dark_mode.js"></script>
+    <style>
+      .post-content{line-height:1.65}
+      .post-content h3{margin-top:2rem;color:#00427a;border-bottom:2px solid #E3F2FD;padding-bottom:6px}
+      .post-content h4{margin-top:1.2rem;color:#00599C}
+      table{width:100%;border-collapse:collapse;margin:12px 0;font-size:0.93rem}
+      th,td{border:1px solid #E0E6EE;padding:9px 12px;text-align:left;vertical-align:top}
+      th{background:#E3F2FD;color:#00427a}tr:nth-child(even) td{background:#FAFBFD}
+      code{background:#FCE4EC;color:#AD1457;padding:2px 6px;border-radius:4px;font-family:"Courier New",monospace;font-size:0.92em}
+      pre{background:#F5F7FA;color:#1A237E;overflow-x:auto;font-size:13.5px;line-height:1.55;font-family:"Courier New",monospace;padding:12px 14px;border-radius:8px;border-left:4px solid #00599C;margin:10px 0;white-space:pre}
+      .viz-card{background:#fff;border:1px solid #E0E6EE;border-radius:12px;padding:16px;margin:20px auto;max-width:880px;box-shadow:0 4px 14px rgba(0,66,122,0.06)}
+      .viz-title{font-size:0.98rem;font-weight:700;color:#00427a;margin:0 0 6px;text-align:center}
+      .viz-caption{font-size:0.85rem;color:#546E7A;text-align:center;margin-top:10px;font-style:italic}
+      .viz-svg{display:block;width:100%;height:auto;max-width:100%}
+      .ozet-kutu{background:linear-gradient(135deg,#E3F2FD,#F3E5F5);border-left:5px solid #00599C;padding:12px 16px;margin:14px 0;border-radius:6px;font-size:0.95rem}
+      .ozet-kutu b{color:#00427a}
+      .under-hood{background:linear-gradient(135deg,#263238,#37474F);color:#ECEFF1;border-radius:12px;padding:18px 22px;margin:22px auto;max-width:880px;border-left:6px solid #FFC107}
+      .under-hood h4{color:#FFC107;margin:0 0 10px}
+      .under-hood code{background:rgba(255,255,255,0.1);color:#FFE082;padding:1px 6px;border-radius:3px}
+      .under-hood .uh-tag{display:inline-block;background:#FFC107;color:#263238;padding:2px 8px;border-radius:10px;font-size:0.75rem;font-weight:800;margin-bottom:6px}
+      .anti-pattern{background:#FFEBEE;border-left:5px solid #C62828;padding:14px 18px;margin:16px 0;border-radius:6px}
+      .anti-pattern h4{color:#B71C1C;margin:0 0 8px}
+      .anti-pattern .bad,.anti-pattern .good{background:#fff;padding:8px 10px;border-radius:4px;font-family:"Courier New",monospace;font-size:0.85rem;margin:6px 0;white-space:pre;overflow-x:auto}
+      .anti-pattern .bad{border-left:3px solid #C62828;color:#B71C1C}
+      .anti-pattern .good{border-left:3px solid #2E7D32;color:#1B5E20}
+      .nav-week{display:flex;justify-content:space-between;margin:24px 0;gap:10px}
+      .nav-week a{flex:1;background:#00599C;color:#fff;padding:8px 14px;border-radius:8px;text-decoration:none;text-align:center}
+      .nav-week a:hover{background:#00427a;color:#fff}
+      .quiz-box{background:linear-gradient(135deg,#FFFDE7,#F3E5F5);border:2px solid #6A1B9A;border-radius:12px;padding:18px 20px;margin:20px auto;max-width:880px}
+      .quiz-box h3.quiz-title{color:#4A148C;margin:0 0 8px;font-size:1.05rem;border:none;padding:0}
+      .quiz-q{background:#fff;border:1px solid #CE93D8;border-radius:8px;padding:12px 14px;margin:10px 0}
+      .quiz-q .q-text{font-weight:600;color:#4A148C;margin-bottom:8px}
+      .quiz-q .q-opts{display:flex;flex-direction:column;gap:6px}
+      .quiz-q .q-opt{text-align:left;background:#F3E5F5;border:1px solid #CE93D8;border-radius:6px;padding:8px 12px;cursor:pointer}
+      .quiz-q .q-opt.correct{background:#C8E6C9;border-color:#2E7D32;color:#1B5E20;font-weight:600}
+      .quiz-q .q-opt.wrong{background:#FFCDD2;border-color:#C62828;color:#B71C1C}
+      .quiz-q .q-feedback{margin-top:8px;font-size:0.88rem;padding:8px 10px;border-radius:6px;display:none}
+      .quiz-q .q-feedback.show{display:block}
+      .quiz-q .q-feedback.ok{background:#E8F5E9;color:#1B5E20;border-left:3px solid #2E7D32}
+      .quiz-q .q-feedback.no{background:#FFEBEE;color:#B71C1C;border-left:3px solid #C62828}
+      .quiz-result{margin-top:14px;padding:12px 16px;background:#fff;border:2px dashed #6A1B9A;border-radius:8px;text-align:center;display:none}
+      .quiz-result.show{display:block}
+      .quiz-result .r-score{font-size:1.4rem;font-weight:800;color:#4A148C}
+      .quiz-result .r-reset{margin-top:10px;background:#6A1B9A;color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer}
+    </style>
+  </head>
+  <body class="fixed-top-nav ">
+    <header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><button class="navbar-toggler collapsed ml-auto" type="button" data-toggle="collapse" data-target="#navbarNav"><span class="icon-bar top-bar"></span><span class="icon-bar middle-bar"></span><span class="icon-bar bottom-bar"></span></button><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+
+    <div class="container mt-5">
+      <div class="post">
+        <header class="post-header">
+          <h2 class="post-title">Hafta 12 — Coroutines (C++20)</h2>
+
+<div class="viz-card">
+  <div class="viz-title">🔄 Şekil 1 — Stackful vs Stackless Coroutine</div>
+  <svg class="viz-svg" viewBox="0 0 640 220" xmlns="http://www.w3.org/2000/svg">
+    <g transform="translate(15,15)"><rect width="295" height="195" rx="10" fill="#FFEBEE" stroke="#C62828" stroke-width="2"/><text x="147" y="22" font-size="11" font-weight="800" fill="#B71C1C" text-anchor="middle">Stackful (Fiber, Boost.Coroutine)</text><text x="14" y="46" font-size="9" fill="#37474F">• Her coroutine kendi stack'i</text><text x="14" y="60" font-size="9" fill="#37474F">• Tipik 64KB-1MB</text><text x="14" y="74" font-size="9" fill="#37474F">• Suspend ile stack save/restore</text><text x="14" y="100" font-size="9" font-weight="700" fill="#B71C1C">✓ Her noktadan suspend</text><text x="14" y="114" font-size="9" font-weight="700" fill="#B71C1C">✓ Standart fonksiyon çağrı</text><text x="14" y="138" font-size="9" font-weight="700" fill="#C62828">✗ Bellek pahalı (1000 coro = 1GB)</text><text x="14" y="152" font-size="9" font-weight="700" fill="#C62828">✗ Switch maliyeti yüksek</text><text x="14" y="178" font-size="9" font-style="italic" fill="#37474F">Go goroutines, Lua threads</text></g>
+    <g transform="translate(330,15)"><rect width="295" height="195" rx="10" fill="#E8F5E9" stroke="#2E7D32" stroke-width="2"/><text x="147" y="22" font-size="11" font-weight="800" fill="#1B5E20" text-anchor="middle">Stackless (C++20)</text><text x="14" y="46" font-size="9" fill="#37474F">• Tek frame, heap'te coroutine state</text><text x="14" y="60" font-size="9" fill="#37474F">• Tipik ~50-200 byte</text><text x="14" y="74" font-size="9" fill="#37474F">• co_await noktalarında suspend</text><text x="14" y="100" font-size="9" font-weight="700" fill="#1B5E20">✓ Hafıza ucuz (1M coro = 100MB)</text><text x="14" y="114" font-size="9" font-weight="700" fill="#1B5E20">✓ Inline edilebilir</text><text x="14" y="138" font-size="9" font-weight="700" fill="#2E7D32">✗ Sadece co_await/yield/return'da</text><text x="14" y="152" font-size="9" font-weight="700" fill="#2E7D32">✗ Suspend dolaylı çağrı verirse zor</text><text x="14" y="178" font-size="9" font-style="italic" fill="#37474F">C++20, Rust async, Python asyncio</text></g>
+  </svg>
+  <div class="viz-caption">C++20 stackless model'i tercih etti: bellek-verimli, milyonlarca eşzamanlı görev mümkün. Ama "her noktada suspend" değil — sadece <code>co_await</code>/<code>co_yield</code>/<code>co_return</code>.</div>
+</div>
+        </header>
+        <article class="post-content">
+          <div class="container">
+
+<h3>1. Coroutine Nedir?</h3>
+
+<p>Coroutine, çalışmasını <i>kendi seçtiği bir noktada askıya alıp</i> daha sonra aynı noktadan devam edebilen bir fonksiyondur. C++20'de bir fonksiyon, içinde üç anahtar kelimeden birini içerirse coroutine olur: <code>co_await</code>, <code>co_yield</code>, <code>co_return</code>.</p>
+
+<table>
+  <tr><th>Anahtar</th><th>Anlam</th></tr>
+  <tr><td><code>co_await expr</code></td><td>expr'i bekle; suspend olabilir</td></tr>
+  <tr><td><code>co_yield val</code></td><td>val döndür ve suspend (generator pattern)</td></tr>
+  <tr><td><code>co_return [val]</code></td><td>Coroutine'i sonlandır</td></tr>
+</table>
+
+<div class="ozet-kutu">
+  <b>Sezgi / Neden önemli?</b> Normal bir fonksiyon çağrılır, sonuna kadar çalışır ve yerel değişkenleri yok olur. Coroutine ise kitap okurken araya ayraç koymak gibidir: "buraya kadar geldim" der, kontrolü çağırana geri verir ve yerel değişkenlerini <i>saklar</i>; sonra kaldığı yerden devam eder. Bu sayede (1) değerleri teker teker üreten <b>generator</b>'lar ve (2) beklerken thread'i bloklamayan <b>asenkron</b> kod, düz sıralı kod gibi yazılabilir. C++20 yalnızca <i>dil mekanizmasını</i> verir; generator/task gibi kullanışlı tipleri kütüphane (veya sen) yazar.
+</div>
+
+<h3>2. Coroutine'in Üç Bileşeni</h3>
+
+<ol>
+  <li><b>Promise type</b> — Coroutine'in dönüş tipi içinde aranır, yaşam döngüsünü tanımlar</li>
+  <li><b>Coroutine handle</b> — <code>std::coroutine_handle&lt;Promise&gt;</code> ile dışarıdan kontrol</li>
+  <li><b>Awaitable</b> — <code>co_await</code>'in argümanı; <code>await_ready</code>, <code>await_suspend</code>, <code>await_resume</code> üye fonksiyonları</li>
+</ol>
+<p><b>Promise type</b>, coroutine'in iç "yönetim nesnesi"dir: başta/sonda askıya alınıp alınmayacağını, <code>co_yield</code>/<code>co_return</code> değerlerinin nereye yazılacağını ve exception'ların ne olacağını belirler. <b>Coroutine handle</b> ise askıdaki coroutine'e bir "uzaktan kumanda"dır: <code>resume()</code> devam ettirir, <code>done()</code> bitip bitmediğini söyler, <code>destroy()</code> belleğini serbest bırakır.</p>
+<div class="viz-card">
+  <div class="viz-title">Şekil 2 — Coroutine Yaşam Döngüsü</div>
+  <svg class="viz-svg" viewBox="0 0 640 290" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Coroutine önce oluşur ve initial_suspend ile askıya alınır; resume ile çalışır, co_await veya co_yield ile tekrar askıya girer; co_return veya gövde sonunda final_suspend, ardından done() true olur ve destroy ile yok edilir">
+    <g font-size="10" font-weight="800" text-anchor="middle">
+      <rect x="5" y="40" width="95" height="50" rx="8" fill="#E3F2FD" stroke="#1976D2" stroke-width="2"/><text x="52" y="61" fill="#0D47A1">Oluştu</text><text x="52" y="76" font-size="9" font-weight="400" fill="#37474F">frame heap'te</text>
+      <rect x="155" y="40" width="105" height="50" rx="8" fill="#FFF3E0" stroke="#E65100" stroke-width="2"/><text x="207" y="69" fill="#BF360C">initial_suspend</text>
+      <rect x="305" y="40" width="85" height="50" rx="8" fill="#ECEFF1" stroke="#78909C" stroke-width="2"/><text x="347" y="69" fill="#37474F">Askıda</text>
+      <rect x="305" y="150" width="85" height="50" rx="8" fill="#E8F5E9" stroke="#2E7D32" stroke-width="2"/><text x="347" y="179" fill="#1B5E20">Çalışıyor</text>
+      <rect x="470" y="150" width="105" height="50" rx="8" fill="#FFF3E0" stroke="#E65100" stroke-width="2"/><text x="522" y="179" fill="#BF360C">final_suspend</text>
+      <rect x="470" y="230" width="105" height="50" rx="8" fill="#ECEFF1" stroke="#78909C" stroke-width="2"/><text x="522" y="251" fill="#37474F">Bitti</text><text x="522" y="266" font-size="9" font-weight="400" fill="#37474F">done() = true</text>
+      <rect x="305" y="230" width="85" height="50" rx="8" fill="#F5F5F5" stroke="#B0BEC5" stroke-width="2" stroke-dasharray="5 3"/><text x="347" y="259" fill="#78909C">Yok</text>
+    </g>
+    <g stroke="#37474F" stroke-width="1.5">
+      <line x1="100" y1="65" x2="139" y2="65"/><line x1="260" y1="65" x2="289" y2="65"/>
+      <line x1="332" y1="90" x2="332" y2="142"/><line x1="362" y1="150" x2="362" y2="98"/>
+      <line x1="390" y1="175" x2="454" y2="175"/><line x1="522" y1="200" x2="522" y2="222"/><line x1="470" y1="255" x2="398" y2="255"/>
+    </g>
+    <g fill="#37474F">
+      <polygon points="147,65 138,60 138,70"/><polygon points="297,65 288,60 288,70"/>
+      <polygon points="332,150 327,141 337,141"/><polygon points="362,90 357,99 367,99"/>
+      <polygon points="462,175 453,170 453,180"/><polygon points="522,230 517,221 527,221"/><polygon points="390,255 399,250 399,260"/>
+    </g>
+    <g font-size="9" fill="#37474F">
+      <text x="120" y="58" text-anchor="middle">çağrı</text>
+      <text x="283" y="32" text-anchor="middle">suspend_always</text><line x1="283" y1="35" x2="283" y2="60" stroke="#90A4AE" stroke-dasharray="2 2"/>
+      <text x="326" y="120" text-anchor="end">resume()</text>
+      <text x="368" y="116">co_await /</text><text x="368" y="127">co_yield</text>
+      <text x="422" y="150" text-anchor="middle">co_return /</text><text x="422" y="161" text-anchor="middle">gövde sonu</text>
+      <text x="528" y="215">sonra</text>
+      <text x="434" y="271" text-anchor="middle">destroy()</text>
+    </g>
+  </svg>
+  <div class="viz-caption">Askıda ile Çalışıyor arasında <code>resume()</code> ve <code>co_await</code>/<code>co_yield</code> ile gidip gelinir. Gövde bitince <code>final_suspend</code>'de durulur; frame yalnızca <code>destroy()</code> ile serbest kalır.</div>
+</div>
+
+<pre>
+#include &lt;coroutine&gt;
+#include &lt;exception&gt;
+#include &lt;iostream&gt;
+
+struct Seq {
+    struct promise_type {
+        int current = 0;
+        Seq get_return_object() {
+            return Seq{std::coroutine_handle&lt;promise_type&gt;::from_promise(*this)};
+        }
+        std::suspend_always initial_suspend() noexcept { return {}; }
+        std::suspend_always final_suspend() noexcept { return {}; }
+        std::suspend_always yield_value(int v) { current = v; return {}; }
+        void return_void() {}
+        void unhandled_exception() { std::terminate(); }
+    };
+    std::coroutine_handle&lt;promise_type&gt; h;
+    explicit Seq(std::coroutine_handle&lt;promise_type&gt; handle) : h(handle) {}
+    Seq(const Seq&amp;) = delete;
+    Seq(Seq&amp;&amp; o) noexcept : h(o.h) { o.h = {}; }
+    ~Seq() { if (h) h.destroy(); }
+};
+
+Seq two() {
+    co_yield 1;
+    co_yield 2;
+}
+
+int main() {
+    Seq s = two();
+    auto h = s.h;                                   // dışarıdan kontrol
+    std::cout &lt;&lt; h.done() &lt;&lt; ' ' &lt;&lt; h.promise().current &lt;&lt; '\n';
+    h.resume();                                     // co_yield 1
+    std::cout &lt;&lt; h.promise().current &lt;&lt; '\n';
+    h.resume();                                     // co_yield 2
+    std::cout &lt;&lt; h.promise().current &lt;&lt; '\n';
+    h.resume();                                     // gövde biter
+    std::cout &lt;&lt; h.done() &lt;&lt; '\n';
+}
+</pre>
+<p><b>Çıktı:</b></p>
+<pre>
+0 0
+1
+2
+1
+</pre>
+<p>İlk satırda <code>done()</code> false (0) ve <code>current</code> henüz atanmadığı için 0 görünür. <code>initial_suspend</code> coroutine'i gövdeye girmeden askıya aldığı için ilk <code>resume()</code> çağrısına kadar hiçbir <code>co_yield</code> çalışmaz.</p>
+
+<h3>3. Generator — En Basit Coroutine</h3>
+
+<pre>
+#include &lt;coroutine&gt;
+#include &lt;exception&gt;
+#include &lt;iostream&gt;
+
+template &lt;typename T&gt;
+struct Generator {
+    struct promise_type {
+        T current_value;
+        Generator get_return_object() {
+            return Generator{ std::coroutine_handle&lt;promise_type&gt;::from_promise(*this) };
+        }
+        std::suspend_always initial_suspend() { return {}; }
+        std::suspend_always final_suspend() noexcept { return {}; }
+        std::suspend_always yield_value(T v) {
+            current_value = v;
+            return {};
+        }
+        void return_void() {}
+        void unhandled_exception() { std::terminate(); }
+    };
+    std::coroutine_handle&lt;promise_type&gt; h;
+    Generator(std::coroutine_handle&lt;promise_type&gt; h) : h(h) {}
+    ~Generator() { if (h) h.destroy(); }
+    Generator(const Generator&amp;) = delete;
+    Generator(Generator&amp;&amp; o) noexcept : h(o.h) { o.h = {}; }
+
+    bool next() { h.resume(); return !h.done(); }
+    T value() const { return h.promise().current_value; }
+};
+
+// Kullanım:
+Generator&lt;int&gt; counter(int start, int end) {
+    for (int i = start; i &lt; end; ++i)
+        co_yield i;
+}
+
+int main() {
+    auto gen = counter(0, 5);
+    while (gen.next())
+        std::cout &lt;&lt; gen.value() &lt;&lt; ' ';   // 0 1 2 3 4
+}
+</pre>
+
+<h3>4. <code>std::generator</code> (C++23) — Standart Versiyon</h3>
+
+<pre>
+#include &lt;generator&gt;      // C++23 (GCC 14+ / yeni MSVC; libc++ desteği sürüme bağlı, derleyicini kontrol et)
+#include &lt;ranges&gt;
+#include &lt;tuple&gt;
+
+std::generator&lt;int&gt; fibonacci() {
+    int a = 0, b = 1;
+    while (true) {
+        co_yield a;
+        std::tie(a, b) = std::pair{b, a + b};
+    }
+}
+
+for (auto x : fibonacci() | std::views::take(10))
+    std::cout &lt;&lt; x &lt;&lt; ' ';      // 0 1 1 2 3 5 8 13 21 34
+</pre>
+
+<h3>5. Awaitable Pattern</h3>
+
+<pre>
+struct Awaitable {
+    bool await_ready() const noexcept { return false; }      // suspend mı?
+    void await_suspend(std::coroutine_handle&lt;&gt; h) noexcept {
+        // Suspend olduğunda yapılacak: h'yi scheduler'a gönder, timer başlat, vs.
+        // DİKKAT: h saklanıp bir yerde h.resume() çağrılmazsa coroutine asla devam etmez.
+    }
+    int await_resume() noexcept { return 42; }                // resume sonrası dönüş
+};
+
+Task&lt;int&gt; example() {              // Task: Bölüm 6'daki tip
+    int x = co_await Awaitable{};   // devam ettirildiğinde x == 42
+    co_return x;
+}
+</pre>
+
+<table>
+  <tr><th>Üye</th><th>Anlam</th><th>Dönüş</th></tr>
+  <tr><td><code>await_ready</code></td><td>"Suspend gerekmiyor" sorgusu</td><td>bool — true = suspend etme</td></tr>
+  <tr><td><code>await_suspend</code></td><td>Suspend olduğunda çalışır</td><td>void / bool / handle</td></tr>
+  <tr><td><code>await_resume</code></td><td>Resume sonrası, <code>co_await</code>'in değeri</td><td>T</td></tr>
+</table>
+
+<h3>6. Task — Asenkron Sonuç</h3>
+
+<pre>
+template &lt;typename T&gt;
+struct Task {
+    struct promise_type {
+        T value;
+        Task get_return_object() {
+            return Task{std::coroutine_handle&lt;promise_type&gt;::from_promise(*this)};
+        }
+        std::suspend_never initial_suspend() { return {}; }
+        std::suspend_always final_suspend() noexcept { return {}; }
+        void return_value(T v) { value = std::move(v); }
+        void unhandled_exception() { std::terminate(); }
+    };
+    std::coroutine_handle&lt;promise_type&gt; h;
+    T get() { return h.promise().value; }
+    ~Task() { if (h) h.destroy(); }
+    // Not: Basitlik için kopyalama engellenmedi; bir Task kopyalanırsa iki nesne
+    // aynı handle'ı destroy eder (double free). Gerçek kodda Generator'daki gibi
+    // kopya ctor'u silip move ctor yaz.
+};
+
+Task&lt;int&gt; computeAsync(int x) {
+    // ileride: co_await network_call();
+    co_return x * 2;
+}
+</pre>
+
+<h3>7. Asenkron I/O Örneği</h3>
+
+<pre>
+// Pseudo-code, gerçek ASIO veya cppcoro ile:
+Task&lt;std::string&gt; fetch(URL url) {
+    auto sock = co_await Connect(url);          // bloklamaz, scheduler'a teslim
+    co_await sock.send(HTTP_GET);
+    auto response = co_await sock.recv_all();
+    co_return response;
+}
+
+Task&lt;void&gt; main_async() {
+    auto [a, b, c] = co_await whenAll(
+        fetch("api1.com"),
+        fetch("api2.com"),
+        fetch("api3.com")
+    );                                            // 3 paralel istek, callback yok
+    process(a, b, c);
+}
+</pre>
+
+<p>İç içe callback'lerden ("callback hell") kurtulmanın C++ versiyonu: kod senkron gibi yazılır, ama her <code>co_await</code>'te thread bloklanmaz, başka işe geçer. (JavaScript/C#'taki <code>async/await</code> ile aynı fikir.)</p>
+
+<h3>8. <code>std::suspend_always</code> vs <code>std::suspend_never</code></h3>
+
+<pre>
+// Standart kütüphanedeki tanımların özeti (gerçekte constexpr):
+struct std::suspend_always {
+    bool await_ready() const noexcept { return false; }     // hep suspend
+    void await_suspend(std::coroutine_handle&lt;&gt;) const noexcept {}
+    void await_resume() const noexcept {}
+};
+
+struct std::suspend_never {
+    bool await_ready() const noexcept { return true; }      // hiç suspend etme
+    void await_suspend(std::coroutine_handle&lt;&gt;) const noexcept {}
+    void await_resume() const noexcept {}
+};
+</pre>
+
+<p>Promise'ın <code>initial_suspend</code>/<code>final_suspend</code> dönüşleri genellikle bunlardan biri olur (herhangi bir awaitable olabilir) — coroutine'in başlangıç ve bitiş davranışını belirler.</p>
+
+<div class="anti-pattern">
+  <h4>YAYGIN HATA: Coroutine'e referans parametre geçirmek</h4>
+  <div class="bad">Generator&lt;char&gt; chars(const std::string&amp; s) {   // frame yalnızca REFERANSI saklar
+    for (char c : s) co_yield c;
+}
+auto g = chars(std::string("abc"));   // geçici string bu satırın sonunda ölür
+while (g.next()) std::cout &lt;&lt; g.value();   // ❌ sarkan referans → UB</div>
+  <div class="good">Generator&lt;char&gt; chars(std::string s) {          // ✅ değerle al: kopya frame'de yaşar
+    for (char c : s) co_yield c;
+}</div>
+  <p>Coroutine'in yerel değişkenleri frame'de güvenle yaşar (askıdayken bile). Tehlikeli olan, frame'in <i>dışındaki</i> nesnelere (referans parametreler, yakalanan referanslar) bağlı kalmaktır, çünkü coroutine çağrıyı yapan ifadeden çok daha uzun yaşar.</p>
+</div>
+
+<div class="under-hood">
+  <div class="uh-tag">UNDER THE HOOD</div>
+  <h4>Coroutine state ne içerir?</h4>
+  <p>Compiler bir coroutine fonksiyonunu görünce, fonksiyon gövdesindeki tüm yerel değişkenleri ve "şu an hangi suspend point'teyiz" bilgisini içeren bir <i>coroutine frame</i> üretir. Bu frame default olarak <code>operator new</code> ile heap'te tahsis edilir; ancak compiler bazı koşullarda (kısa ömürlü, escape etmeyen) bunu inline edip stack'e koyabilir — buna <i>HALO</i> (heap allocation elision optimization) denir. Frame'in içinde: promise_type instance'ı, parametre kopyaları, yerel değişkenler ve resume için talimat pointer'ı (suspend index) bulunur. <code>co_await</code> noktasında <code>await_suspend</code> çağrılır; bu fonksiyon <code>true</code> dönerse coroutine gerçekten askıya alınır, <code>false</code> dönerse hemen <code>await_resume</code>'a düşer (suspend yok). Modern derleyiciler bu yapıyı çok agresif optimize eder; iyi yazılmış basit coroutine'ler tipik olarak fonksiyon çağrısından <i>çok az</i> daha pahalıdır.</p>
+</div>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+
+<h4>Örnek 1 (kolay) — Generator'da yürütme sırası</h4>
+<p><b>Soru:</b> Bölüm 3'teki <code>Generator</code> ile, gövdesine yazdırma eklenmiş <code>counter(0, 3)</code> çalıştırılıyor. Çıktı sırası ne olur?</p>
+<pre>
+Generator&lt;int&gt; counter(int s, int e) {
+    std::cout &lt;&lt; "[basla] ";
+    for (int i = s; i &lt; e; ++i) { std::cout &lt;&lt; "[yield " &lt;&lt; i &lt;&lt; "] "; co_yield i; }
+    std::cout &lt;&lt; "[bitti] ";
+}
+auto g = counter(0, 3);  std::cout &lt;&lt; "[olustu] ";
+while (g.next()) std::cout &lt;&lt; g.value() &lt;&lt; " ";
+</pre>
+<p><b>Adım adım çözüm:</b></p>
+<ol>
+  <li><code>initial_suspend</code> → <code>suspend_always</code>: çağrı frame'i oluşturur ama gövdeye girmeden askıya alır. İlk çıktı <code>[olustu]</code>.</li>
+  <li>1. <code>next()</code>: <code>resume</code> → <code>[basla] [yield 0]</code>, <code>co_yield 0</code> askıya alır; <code>done()</code> false → <code>0</code> yazılır.</li>
+  <li>2. ve 3. <code>next()</code>: <code>[yield 1] 1</code>, <code>[yield 2] 2</code>.</li>
+  <li>4. <code>next()</code>: döngü biter, <code>[bitti]</code>, sonra <code>final_suspend</code>'de durur; <code>done()</code> true → döngüden çıkılır.</li>
+</ol>
+<p><b>Sonuç:</b> <code>[olustu] [basla] [yield 0] 0 [yield 1] 1 [yield 2] 2 [bitti]</code></p>
+<div class="ozet-kutu"><b>Sık hata:</b> <code>final_suspend</code>'i <code>suspend_never</code> yapmak: coroutine bittiğinde frame kendiliğinden yok olur, sonra <code>h.done()</code> ve yıkıcıdaki <code>h.destroy()</code> ölü frame'e erişir (UB).</div>
+
+<h4>Örnek 2 (kolay) — Fibonacci generator</h4>
+<p><b>Soru:</b> Bölüm 3'teki <code>Generator</code> ile ilk 10 Fibonacci sayısını üret.</p>
+<pre>
+Generator&lt;long long&gt; fib() {
+    long long a = 0, b = 1;
+    while (true) {                     // sonsuz: tüketici ne kadar isterse
+        co_yield a;
+        a = std::exchange(b, a + b);   // (a, b) ← (b, a + b)   #include &lt;utility&gt;
+    }
+}
+auto f = fib();
+for (int i = 0; i &lt; 10 &amp;&amp; f.next(); ++i) std::cout &lt;&lt; f.value() &lt;&lt; ' ';
+</pre>
+<p><b>Adım adım çözüm:</b> (a, b): (0,1) → yield 0 → (1,1) → yield 1 → (1,2) → yield 1 → (2,3) → 2 → (3,5) → 3 → 5 → 8 → 13 → 21 → 34.</p>
+<p><b>Sonuç:</b> <code>0 1 1 2 3 5 8 13 21 34</code></p>
+<div class="ozet-kutu"><b>İpucu:</b> Sonsuz döngülü generator tamamen güvenlidir — yalnızca istenen kadar ilerletilir; <code>Generator</code> yok olunca askıdaki frame <code>destroy()</code> ile temizlenir. <code>int</code> kullanırsan F<sub>47</sub> = 2.971.215.073 taşar; <code>long long</code> F<sub>92</sub>'yi taşıyabilir; ama bu generator bir sonraki değeri de önceden hesapladığı için F<sub>91</sub>'e kadar güvenlidir.</div>
+
+<h4>Örnek 3 (orta) — Eager Task: gövde ne zaman çalışır?</h4>
+<p><b>Soru:</b> Bölüm 6'daki <code>Task</code> ile: <code>Task&lt;int&gt; computeAsync(int x){ std::cout &lt;&lt; "[govde] "; int y = co_await Ready{}; co_return x*2 + y; }</code> — burada <code>Ready::await_ready()</code> true, <code>await_resume()</code> 42 döndürüyor. <code>std::cout &lt;&lt; "[once] "; auto t = computeAsync(3); std::cout &lt;&lt; "[sonra] " &lt;&lt; t.get();</code> ne yazdırır?</p>
+<p><b>Adım adım çözüm:</b></p>
+<ol>
+  <li><code>[once]</code> yazılır.</li>
+  <li><code>initial_suspend</code> → <code>suspend_never</code>: gövde <i>hemen</i> çalışır → <code>[govde]</code>.</li>
+  <li><code>co_await Ready{}</code>: <code>await_ready()</code> true → askıya alma yok, doğrudan <code>await_resume()</code> → y = 42.</li>
+  <li><code>co_return 3*2 + 42 = 48</code> → <code>return_value(48)</code>; <code>final_suspend</code>'de durur (frame canlı, değer okunabilir).</li>
+  <li>Kontrol çağırana döner: <code>[sonra] 48</code>.</li>
+</ol>
+<p><b>Sonuç:</b> <code>[once] [govde] [sonra] 48</code></p>
+<div class="ozet-kutu"><b>Sık hata:</b> <code>await_ready</code>'nin anlamını ters okumak: <b>true</b> = "sonuç hazır, askıya alma". Bölüm 5'teki <code>Awaitable</code> false döndürür ve <code>await_suspend</code> handle'ı kimseye vermez — o coroutine sonsuza dek askıda kalır.</div>
+
+<h4>Örnek 4 (orta) — Asal sayı generator'ı</h4>
+<p><b>Soru:</b> 2..n arasındaki asalları yield eden generator yaz; <code>n = 30</code> için çıktı?</p>
+<pre>
+Generator&lt;int&gt; primes(int n) {
+    for (int k = 2; k &lt;= n; ++k) {
+        bool p = true;
+        for (int d = 2; d * d &lt;= k; ++d)
+            if (k % d == 0) { p = false; break; }
+        if (p) co_yield k;
+    }
+}
+</pre>
+<p><b>Adım adım çözüm:</b> Her k için √k'ye kadar bölen aranır: 4 (2'ye bölünür), 9 (3), 25 (5) gibi sayılar elenir; bölen bulunmayanlar yield edilir.</p>
+<p><b>Sonuç:</b> <code>2 3 5 7 11 13 17 19 23 29</code></p>
+<div class="ozet-kutu"><b>İpucu:</b> Generator tembel (lazy) çalışır: yalnızca ilk 3 asal istenirse iç döngü 5'ten öteye hiç gitmez.</div>
+
+<h4>Örnek 5 (zor) — Hangi satır UB?</h4>
+<p><b>Soru:</b> <code>Generator&lt;char&gt; chars(const std::string&amp; s)</code> için: (a) <code>std::string w = "hi"; auto g = chars(w);</code> (b) <code>auto g = chars("hi");</code> — hangisi güvenli?</p>
+<p><b>Adım adım çözüm:</b></p>
+<ol>
+  <li>Coroutine parametreleri frame'e kopyalanır; referans parametre için kopyalanan şey <i>referanstır</i>.</li>
+  <li>(a) <code>w</code>, <code>g</code> kullanıldığı sürece yaşıyorsa güvenli.</li>
+  <li>(b) <code>"hi"</code>'dan geçici bir <code>std::string</code> oluşturulur ve tam ifadenin sonunda (<code>;</code>) yok edilir. <code>initial_suspend</code> askıya aldığı için gövde daha hiç çalışmamıştır; ilk <code>next()</code>'te ölü nesneye erişilir → <b>UB</b>.</li>
+</ol>
+<p><b>Sonuç:</b> (a) güvenli, (b) UB. Çözüm: parametreyi değerle al (<code>std::string s</code>).</p>
+<div class="ozet-kutu"><b>Sık hata:</b> "Normal fonksiyonda <code>const&amp;</code> ile geçici almak güvenliydi" diye düşünmek. Normal fonksiyon ifade bitmeden döner; coroutine ise ifadeden sonra da yaşar.</div>
+<div class="quiz-box"><h3 class="quiz-title">🧠 Kendini Sına</h3><div class="quiz-intro">Bu bölümü anladın mı? Aşağıdaki 5 soruyu yanıtla.</div><div class="quiz-body"></div><div class="quiz-result"></div>
+<script type="application/json" class="quiz-data">{"questions":[{"q":"C++20'de bir fonksiyonu coroutine yapan şey nedir?","opts":["Fonksiyon adının <code>async</code> ile başlaması","Gövdesinde <code>co_await</code>, <code>co_yield</code> veya <code>co_return</code> bulunması","Bir thread içinde çalıştırılması","Dönüş tipinin <code>void</code> olması"],"correct":1,"explain":"Bir fonksiyonu coroutine yapan şey bu üç anahtar kelimeden birinin gövdede bulunmasıdır. C++20'de <code>async</code> anahtar kelimesi yoktur."},{"q":"Promise type ne işe yarar?","opts":["Coroutine'in yaşam döngüsünü, suspend davranışını ve değer aktarımını yönetir","Yeni bir thread oluşturur","Açık dosyaları otomatik kapatır","Yalnızca bellek hizalamasını ayarlar"],"correct":0,"explain":"Promise type, coroutine'in iç yönetim nesnesidir: başta ve sonda askıya alınıp alınmayacağını ve <code>co_yield</code>/<code>co_return</code> değerlerinin nereye yazılacağını belirler."},{"q":"<code>await_ready()</code> true döndürürse ne olur?","opts":["Coroutine her zaman askıya alınır","<code>await_suspend</code> hemen iptal edilir","Program sonlanır","Askıya alma yapılmaz; doğrudan <code>await_resume()</code> çağrılır"],"correct":3,"explain":"true, 'sonuç hazır' anlamına gelir. Askıya alma atlanır ve <code>await_resume()</code> hemen çağrılır."},{"q":"Bölüm 3'teki <code>Generator&lt;int&gt;</code> tipiyle <code>Generator&lt;int&gt; g() { co_yield 1; co_yield 2; }</code> tanımlanmış. <code>next()</code> üç kez çağrılırsa kaç kez true döner?","opts":["3","1","2","0"],"correct":2,"explain":"1. ve 2. <code>next()</code> çağrıları sırasıyla yield 1 ve yield 2 noktasında askıya alır, done() false olduğu için true döner. 3. çağrı gövdeyi bitirir; done() true olduğundan false döner."},{"q":"Parametre sarkan referans riskini önlemek için en doğru yaklaşım hangisidir?","opts":["Parametreyi değerle (<code>std::string s</code>) almak","Parametreyi <code>const std::string&amp;</code> ile almak","<code>initial_suspend</code>'i <code>suspend_never</code> yapmak","Generator'ı kopyalanabilir hale getirmek"],"correct":0,"explain":"Değerle alınan parametrenin kopyası frame içinde yaşar. Referans ise frame dışındaki bir nesneye bağlıdır ve çağrı ifadesi bittiğinde sarkabilir."}]}</script></div>
+
+<h3>🎓 Hafta 12 Alıştırmaları</h3>
+<ol>
+  <li>Yukarıdaki Generator'ı kopyala; <code>fib()</code> fibonacci coroutine yaz.
+    <details><summary>Cevabı göster</summary>Örnek 2. İlk 10 değer: 0 1 1 2 3 5 8 13 21 34.</details></li>
+  <li>0'dan N'e kadar asal sayıları yield eden generator.
+    <details><summary>Cevabı göster</summary>Örnek 4. N = 30 → 2 3 5 7 11 13 17 19 23 29.</details></li>
+  <li>İki generator'ı zip eden adapter yaz.
+    <details><summary>Cevabı göster</summary><code>template&lt;class A, class B&gt; Generator&lt;std::pair&lt;A,B&gt;&gt; zip(Generator&lt;A&gt; a, Generator&lt;B&gt; b) { while (a.next() &amp;&amp; b.next()) co_yield {a.value(), b.value()}; }</code> — generator'lar değerle (move) alınır ki frame'de yaşasınlar; biri bitince zip de biter. Çağrı: <code>zip(fib(), primes(30))</code>.</details></li>
+  <li>Awaitable yaz: bir <code>std::chrono::milliseconds</code> bekleyen.
+    <details><summary>Cevabı göster</summary><code>struct Sleep { std::chrono::milliseconds d; bool await_ready() const { return d.count() &lt;= 0; } void await_suspend(std::coroutine_handle&lt;&gt; h) { std::thread([h, d = d]{ std::this_thread::sleep_for(d); h.resume(); }).detach(); } void await_resume() {} };</code> — basit ama her bekleme için thread açar; gerçek sistemde bir timer kuyruğu/event loop kullanılır. Coroutine bu durumda başka thread'de devam eder.</details></li>
+  <li>Task&lt;T&gt; pattern'ı tam yaz; whenAll yardımcı fonksiyonu ekle.
+    <details><summary>Cevabı göster</summary>Tam Task için: lazy başlangıç (<code>suspend_always</code>), Task'ın kendisini awaitable yapmak (<code>await_suspend</code>'de çağıranın handle'ını promise'e "continuation" olarak kaydet), <code>final_suspend</code>'de continuation'ı resume eden bir awaiter, exception'ı <code>std::exception_ptr</code> ile saklamak. <code>whenAll</code>: her alt task bitince atomic bir sayacı azaltır, sıfıra inen son task bekleyen coroutine'i resume eder.</details></li>
+  <li>cppcoro ya da libunifex gibi bir kütüphane indirip incele.
+    <details><summary>Cevabı göster</summary>cppcoro'da <code>task&lt;T&gt;</code>, <code>generator&lt;T&gt;</code>, <code>when_all</code>, <code>sync_wait</code>; libunifex/stdexec'te ise C++26 <code>std::execution</code>'ın sender/receiver modeline bak. Yukarıdaki alıştırmanın "gerçek" çözümlerini orada görebilirsin.</details></li>
+  <li><code>std::generator</code> (C++23) ile aynı şeyleri yeniden yaz, satır farkı.
+    <details><summary>Cevabı göster</summary>~35 satırlık <code>Generator</code> sınıfı tamamen kaybolur; yalnızca coroutine gövdeleri kalır. Ayrıca <code>std::generator</code> bir range'dir: <code>for (int p : primes(30))</code> ve <code>| std::views::take(3)</code> doğrudan çalışır.</details></li>
+  <li>godbolt'ta basit generator'ın asm karşılığını gör — heap alloc var mı?
+    <details><summary>Cevabı göster</summary><code>-O0</code>'da <code>operator new</code> çağrısı görülür (frame heap'te). <code>-O2</code>'de generator aynı fonksiyon içinde oluşturulup tüketiliyorsa Clang çoğu zaman HALO ile <code>new</code>'u kaldırır, hatta tüm döngüyü sabite indirger; generator fonksiyondan döndürülüp dışarı kaçıyorsa heap ayırma kalır.</details></li>
+</ol>
+
+
+<div class="nav-week">
+  <a href="/blog/cpp/data10/index.html">← Hafta 11</a>
+  <a href="/blog/cpp/data12/index.html">Hafta 13: Modules →</a>
+</div>
+
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+    <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.2/dist/umd/popper.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+    <script src="/assets/js/common.js"></script>
+    <script>
+    (function(){function initQuiz(box){var dataEl=box.querySelector('script.quiz-data');if(!dataEl)return;var data;try{data=JSON.parse(dataEl.textContent);}catch(e){return;}var body=box.querySelector('.quiz-body');if(!body)return;body.innerHTML='';var answered=0,correct=0,total=data.questions.length;data.questions.forEach(function(q,qi){var qEl=document.createElement('div');qEl.className='quiz-q';qEl.innerHTML='<div class="q-text">'+(qi+1)+'. '+q.q+'</div><div class="q-opts"></div><div class="q-feedback"></div>';var optsEl=qEl.querySelector('.q-opts');var fbEl=qEl.querySelector('.q-feedback');q.opts.forEach(function(opt,oi){var btn=document.createElement('button');btn.className='q-opt';btn.type='button';btn.innerHTML=String.fromCharCode(65+oi)+') '+opt;btn.addEventListener('click',function(){if(qEl.dataset.answered)return;qEl.dataset.answered='1';answered++;var isRight=(oi===q.correct);if(isRight){btn.classList.add('correct');correct++;}else{btn.classList.add('wrong');var rb=optsEl.children[q.correct];if(rb)rb.classList.add('correct');}Array.prototype.forEach.call(optsEl.children,function(b){b.disabled=true;});fbEl.className='q-feedback show '+(isRight?'ok':'no');fbEl.innerHTML=(isRight?'✓ Doğru. ':'✗ Yanlış. ')+(q.explain||'');if(answered===total)showResult();});optsEl.appendChild(btn);});body.appendChild(qEl);});var resultEl=box.querySelector('.quiz-result');if(!resultEl){resultEl=document.createElement('div');resultEl.className='quiz-result';box.appendChild(resultEl);}function showResult(){var pct=Math.round(100*correct/total);var badge,msg;if(pct>=80){badge='background:#43A047;color:#fff';msg='Başarılı.';}else if(pct>=60){badge='background:#FB8C00;color:#fff';msg='İyi.';}else{badge='background:#E53935;color:#fff';msg='Tekrar oku.';}resultEl.innerHTML='<div class="r-score">Skor: '+correct+' / '+total+' ('+pct+'%)</div><div class="r-badge" style="'+badge+'">'+msg+'</div><br><button class="r-reset" type="button">Tekrar</button>';resultEl.classList.add('show');resultEl.querySelector('.r-reset').addEventListener('click',function(){initQuiz(box);});}}document.addEventListener('DOMContentLoaded',function(){document.querySelectorAll('.quiz-box').forEach(initQuiz);});})();
+    </script>
+  </body>
+</html>

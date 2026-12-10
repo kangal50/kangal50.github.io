@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>Panorama / Stitching — Görüntü İşleme | Evrim Ersin Kangal</title>
+    <link rel="canonical" href="https://kangal.github.io/blog/imageprocessing/img_panorama/">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🖼️</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <style>body{font-family:Arial,sans-serif;margin:40px}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #ddd;padding:12px;text-align:left}th{background:#f4f4f4;font-weight:bold}code{background:#f3e5f5;color:#6a1b9a;padding:2px 4px;border-radius:4px;font-family:"Courier New",monospace}pre{background:#f4f4f4;color:#000;overflow-x:auto;font-size:16px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;min-width:400px;max-width:800px;padding:10px;border-radius:4px;display:block;margin:10px 0}</style><style>.viz-card{background:#fff;border:1px solid #e0e6ee;border-radius:10px;padding:18px;margin:18px auto;max-width:820px;box-shadow:0 4px 14px rgba(106,27,154,0.10)}.viz-title{font-size:0.95rem;font-weight:700;color:#6a1b9a;margin:0 0 4px;text-align:center}.viz-caption{font-size:0.82rem;color:#666;text-align:center;margin-top:8px;font-style:italic}.viz-svg{display:block;width:100%;height:auto;max-width:100%}</style>
+    <style>.goal-box,.intuition-box,.summary-box,.study-box{border-radius:8px;padding:14px 18px;margin:18px 0}.goal-box{background:#f3e5f5;border-left:5px solid #6a1b9a}.intuition-box{background:#e3f2fd;border-left:5px solid #0277BD}.summary-box{background:#e8f5e9;border-left:5px solid #43A047}.ex-box{border:1px solid #e0e6ee;border-left:5px solid #F57F17;border-radius:8px;padding:12px 18px;margin:16px 0;background:#fffdf7}.ex-box h4{margin-top:0;color:#E65100;font-size:1.05rem}.ex-box .tip{background:#fff3e0;border-radius:6px;padding:8px 12px;margin-top:8px;font-size:0.95rem}.lesson-nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:30px 0 60px}.lesson-nav a{padding:8px 14px;border:1px solid #6a1b9a;border-radius:6px;color:#6a1b9a;text-decoration:none}@media (max-width:600px){body{margin:12px}pre{min-width:0}}</style>
+  </head>
+  <body class="fixed-top-nav">
+    <header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+
+    <div class="container mt-5"><div class="post">
+    <header class="post-header"><h2 class="post-title">21. Panorama / Stitching</h2></header>
+    <article class="post-content" style="text-align:justify"><div class="container">
+
+<div class="goal-box">
+<b>🎯 Bu derste öğreneceklerin</b>
+<ul>
+  <li>Panorama birleştirmenin (image stitching) adımları: özellik bul → eşleştir → homografi → bük (warp) → harmanla (blend)</li>
+  <li><code>cv2.Stitcher_create</code> ile tek satırda otomatik panorama ve durum kodları</li>
+  <li>Manuel stitching: ORB/SIFT + oran testi + <code>findHomography</code> (RANSAC) + <code>warpPerspective</code></li>
+  <li>Homografi matrisiyle nokta dönüştürme ve RANSAC iterasyon sayısı hesabı</li>
+</ul>
+</div>
+
+<div class="viz-card">
+  <div class="viz-title">🏞️ Şekil 1 — Stitching Boru Hattı</div>
+  <svg class="viz-svg" viewBox="0 0 600 180" xmlns="http://www.w3.org/2000/svg">
+    <g font-size="11" text-anchor="middle">
+      <rect x="10" y="50" width="90" height="60" rx="8" fill="#E3F2FD" stroke="#0277BD"/><text x="55" y="76">1. Özellik</text><text x="55" y="94" font-size="9" fill="#555">ORB / SIFT</text>
+      <rect x="125" y="50" width="90" height="60" rx="8" fill="#E3F2FD" stroke="#0277BD"/><text x="170" y="76">2. Eşleştir</text><text x="170" y="94" font-size="9" fill="#555">knn + oran testi</text>
+      <rect x="240" y="50" width="90" height="60" rx="8" fill="#F3E5F5" stroke="#6a1b9a"/><text x="285" y="76">3. Homografi</text><text x="285" y="94" font-size="9" fill="#555">RANSAC</text>
+      <rect x="355" y="50" width="90" height="60" rx="8" fill="#FFF3E0" stroke="#F57F17"/><text x="400" y="76">4. Warp</text><text x="400" y="94" font-size="9" fill="#555">warpPerspective</text>
+      <rect x="470" y="50" width="110" height="60" rx="8" fill="#E8F5E9" stroke="#43A047"/><text x="525" y="76">5. Harmanla</text><text x="525" y="94" font-size="9" fill="#555">dikiş gizleme</text>
+      <text x="112" y="85" font-size="16" fill="#888">→</text><text x="227" y="85" font-size="16" fill="#888">→</text><text x="342" y="85" font-size="16" fill="#888">→</text><text x="457" y="85" font-size="16" fill="#888">→</text>
+      <text x="300" y="150" font-size="10" fill="#666">cv2.Stitcher bu adımların hepsini (artı ışık dengeleme ve silindirik izdüşüm) otomatik yapar.</text>
+    </g>
+  </svg>
+  <div class="viz-caption">Ardışık fotoğrafların %20–50 civarında örtüşmesi gerekir; ortak bölgedeki özellikler eşleştirilerek görüntüler hizalanır.</div>
+</div>
+
+<div class="intuition-box">
+<b>💡 Sezgi</b><br>
+Telefonunla panorama çekerken kamerayı yerinde döndürürsün. Ardışık iki karede aynı ağaç, aynı pencere görünür ama farklı konumda ve hafif farklı perspektifte. Bu ortak noktalar bulunursa, ikinci fotoğrafı birinciyle çakışacak şekilde "eğip bükmek" için gereken dönüşüm hesaplanabilir. Kamera yalnızca kendi ekseni etrafında dönüyorsa (veya sahne düzlemse) bu dönüşüm tam olarak bir <b>homografi</b>dir: 3×3'lük bir matris.
+</div>
+
+<h3>1. Otomatik Panorama — <code>cv2.Stitcher</code></h3>
+<pre>
+import cv2
+
+dosyalar = ['p1.jpg', 'p2.jpg', 'p3.jpg']       # soldan sağa sıralı
+goruntuler = [cv2.imread(f) for f in dosyalar]
+
+stitcher = cv2.Stitcher_create(cv2.Stitcher_PANORAMA)   # düz belge/tarama için: cv2.Stitcher_SCANS
+durum, panorama = stitcher.stitch(goruntuler)
+
+if durum == cv2.Stitcher_OK:
+    cv2.imwrite('panorama.jpg', panorama)
+else:
+    print('Hata kodu:', durum)
+</pre>
+<table>
+  <tr><th>Kod</th><th>Sabit</th><th>Anlamı / Çözüm</th></tr>
+  <tr><td>0</td><td><code>Stitcher_OK</code></td><td>Başarılı</td></tr>
+  <tr><td>1</td><td><code>Stitcher_ERR_NEED_MORE_IMGS</code></td><td>Yeterli eşleşme yok: örtüşmeyi artır, dokusuz (beyaz duvar) sahnelerden kaçın</td></tr>
+  <tr><td>2</td><td><code>Stitcher_ERR_HOMOGRAPHY_EST_FAIL</code></td><td>Homografi bulunamadı: daha fazla örtüşme, daha net görüntü</td></tr>
+  <tr><td>3</td><td><code>Stitcher_ERR_CAMERA_PARAMS_ADJUST_FAIL</code></td><td>Kamera parametreleri ayarlanamadı: görüntüleri küçült, farklı mod dene</td></tr>
+</table>
+<p>Büyük fotoğraflarda önce <code>cv2.resize</code> ile küçültmek hem hızı artırır hem de başarı oranını çoğu zaman yükseltir.</p>
+
+<h3>2. Homografi</h3>
+<p><b>Homografi (H)</b>, bir düzlemdeki noktaları başka bir düzleme eşleyen 3×3 matristir. Nokta <b>homojen koordinat</b> ile yazılır: (x, y) → [x, y, 1]ᵀ.</p>
+<pre>
+[x']     [h11 h12 h13] [x]
+[y']  =  [h21 h22 h23] [y]        sonra:  u = x'/w',  v = y'/w'
+[w']     [h31 h32  1 ] [1]
+</pre>
+<p>8 serbest parametre vardır; her nokta eşleşmesi 2 denklem verdiğinden en az <b>4 eşleşme</b> gerekir. Pratikte yüzlerce eşleşme kullanılır ve hatalı eşleşmeler (<b>outlier</b>) RANSAC ile ayıklanır.</p>
+<p><b>Neden 8 parametre?</b> [x', y', w'] ile [2x', 2y', 2w'] aynı (u, v)'yi verir; H'yi sabitle çarpmak dönüşümü değiştirmez. Ölçek serbestliği h33 = 1 ile sabitlenir → 8 bilinmeyen.</p>
+<p><b>Denklemler (DLT):</b> Eşleşme (x, y) → (u, v) için u = (h11·x + h12·y + h13) / (h31·x + h32·y + 1). Paydayı karşıya atınca:</p>
+<p style="text-align:center">u·(h31·x + h32·y + 1) = h11·x + h12·y + h13</p>
+<p>Bu ifade h'lere göre <b>doğrusaldır</b>; v için de benzeri çıkar. 4 eşleşme 8 denklem verir; daha fazlasında en küçük kareler çözülür. Not: 4 noktadan 3'ü doğrusalsa sistem tekildir.</p>
+<p><b>Homografi ne zaman yeterli?</b> (1) Sahne düzlemse (duvar, belge) veya (2) kamera yalnızca <b>optik merkezi</b> etrafında dönüyorsa (H = K·R·K<sup>−1</sup>; derinlik önemsizdir). Kamera yer değiştirirse yakın nesneler uzaktakilerden daha çok kayar (<b>paralaks</b>); tek H sahneyi hizalayamaz, "hayalet" ve kopuk çizgiler oluşur.</p>
+
+<h3>3. RANSAC</h3>
+<p><b>RANSAC (RANdom SAmple Consensus)</b>: Rastgele 4 eşleşme seç → H hesapla → diğer eşleşmelerden kaçının bu H'ye uyduğunu say (hatası eşikten küçük olanlar = <b>inlier</b>) → çok kez tekrarla → en çok inlier toplayan H'yi seç. Gereken iterasyon sayısı:</p>
+<p style="text-align:center"><b>N = log(1 − p) / log(1 − w<sup>s</sup>)</b></p>
+<p>p: başarı olasılığı (ör. 0.99), w: inlier oranı, s: örnek boyutu (homografi için 4).</p>
+<p><b>Türetme:</b> 4 eşleşmenin hepsinin doğru olma olasılığı w<sup>4</sup>; bir denemenin "kirli" olması 1 − w<sup>4</sup>; N denemenin hepsinin kirli olması (1 − w<sup>4</sup>)<sup>N</sup>. Bunun 1 − p'ye eşitlenip logaritma alınmasıyla formül çıkar. w<sup>s</sup> üstel küçüldüğü için s küçük (4) tutulur.</p>
+<p><b>Inlier eşiği</b> (5.0), noktayı H ile dönüştürdükten sonra hedefe olan uzaklıktır (yeniden izdüşüm hatası, piksel). Çok küçük eşik doğruları da eler, çok büyük yanlış H'yi kabul eder; tipik 1–10 piksel.</p>
+
+<h3>4. Manuel Stitching (İki Görüntü)</h3>
+<pre>
+import cv2
+import numpy as np
+
+sol = cv2.imread('sol.jpg')
+sag = cv2.imread('sag.jpg')
+g1 = cv2.cvtColor(sol, cv2.COLOR_BGR2GRAY)
+g2 = cv2.cvtColor(sag, cv2.COLOR_BGR2GRAY)
+
+orb = cv2.ORB_create(2000)                 # SIFT: cv2.SIFT_create() + NORM_L2
+k1, d1 = orb.detectAndCompute(g1, None)
+k2, d2 = orb.detectAndCompute(g2, None)
+
+# Sağ görüntüdeki noktaları (query) sol görüntüdekilerle (train) eşleştir
+bf = cv2.BFMatcher(cv2.NORM_HAMMING)
+eslesmeler = bf.knnMatch(d2, d1, k=2)
+iyi = [m for m, n in eslesmeler if m.distance &lt; 0.75 * n.distance]   # Lowe oran testi
+
+if len(iyi) &gt;= 4:
+    kaynak = np.float32([k2[m.queryIdx].pt for m in iyi]).reshape(-1, 1, 2)
+    hedef  = np.float32([k1[m.trainIdx].pt for m in iyi]).reshape(-1, 1, 2)
+    H, maske = cv2.findHomography(kaynak, hedef, cv2.RANSAC, 5.0)
+    print('inlier:', int(maske.sum()), '/', len(iyi))
+
+    # Sağ görüntüyü sol görüntünün koordinat sistemine bük
+    h, w = sol.shape[:2]
+    pano = cv2.warpPerspective(sag, H, (w + sag.shape[1], h))
+    pano[0:h, 0:w] = sol                   # sol görüntüyü üstüne koy
+    cv2.imwrite('pano_manuel.jpg', pano)
+</pre>
+<p><b>Dikiş (seam):</b> Basit üst üste koymada iki görüntünün pozlama farkı çizgi olarak görünür. Örtüşme bölgesinde ağırlıkları doğrusal azalan bir alfa karışımı (feathering) veya Laplacian piramidi ile harmanlama (Ders 27) dikişi gizler.</p>
+<p><b>Düz panorama geniş açıda neden bozulur?</b> Düzlem izdüşümü merkezden uzaklaştıkça gerer; 180°'ye yakın açı sonsuz genişliğe gider. <code>Stitcher_PANORAMA</code> bu yüzden <b>silindir/küre</b> izdüşümü kullanır; zincirleme hatayı <b>demet ayarlama</b> (bundle adjustment) ile düzeltir.</p>
+
+<h3>⚠️ Sık Yapılan Hatalar</h3>
+<ul>
+  <li><b>Çekerken yürümek / kamerayı vücut etrafında savurmak:</b> Optik merkez yer değiştirir, paralaks oluşur. Telefonu kendi ekseni etrafında döndürmek gerekir.</li>
+  <li><b>Hareketli nesneler:</b> Örtüşme bölgesinde yürüyen biri iki karede farklı yerde olduğu için yarım veya çift görünür.</li>
+  <li><b>Pozlama kilitlenmemişse</b> karelerin parlaklığı farklı olur ve harmanlama yapılsa bile gökyüzünde bant izleri kalabilir; stitcher bunun için pozlama dengeleme (exposure compensation) uygular.</li>
+  <li><b>H'nin yönünü karıştırmak:</b> <code>findHomography(kaynak, hedef)</code> kaynaktan hedefe eşler; ters yön için <code>np.linalg.inv(H)</code> gerekir.</li>
+</ul>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+
+<div class="ex-box">
+<h4>Örnek 1 (kolay) — Öteleme homografisi</h4>
+<p><b>Soru:</b> H = [[1,0,300],[0,1,20],[0,0,1]]. (100, 50) noktası nereye gider?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>x' = 1·100 + 0·50 + 300 = 100 + 0 + 300 = 400.</li>
+  <li>y' = 0·100 + 1·50 + 20 = 0 + 50 + 20 = 70.</li>
+  <li>w' = 0·100 + 0·50 + 1 = 1.</li>
+  <li>u = x'/w' = 400/1 = 400; v = y'/w' = 70/1 = 70.</li>
+</ol>
+<p><b>Sonuç:</b> (400, 70). <code>cv2.perspectiveTransform</code> aynı sonucu verir (doğrulandı). Bu H, sadece 300 px sağa ve 20 px aşağı kaydırmadır.</p>
+<div class="tip">💡 <b>İpucu:</b> Son satırı [0,0,1] olan homografi aslında afin dönüşümdür; perspektif etkisi h31, h32'den gelir.</div>
+</div>
+
+<div class="ex-box">
+<h4>Örnek 2 (orta) — Perspektifli homografi</h4>
+<p><b>Soru:</b> H = [[1.2, 0.1, 50], [0.05, 1.1, 10], [0.001, 0, 1]]. (100, 200) noktası nereye gider?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>x' = 1.2·100 + 0.1·200 + 50 = 120 + 20 + 50 = 190</li>
+  <li>y' = 0.05·100 + 1.1·200 + 10 = 5 + 220 + 10 = 235</li>
+  <li>w' = 0.001·100 + 0·200 + 1 = 0.1 + 0 + 1 = 1.1</li>
+  <li>u = x'/w' = 190/1.1 = 172.727… ≈ 172.73 (sağlama: 172.73·1.1 ≈ 190.0)</li>
+  <li>v = y'/w' = 235/1.1 = 213.636… ≈ 213.64 (sağlama: 213.64·1.1 ≈ 235.0)</li>
+</ol>
+<p><b>Sonuç:</b> (172.73, 213.64).</p>
+<div class="tip">⚠️ <b>Sık hata:</b> w'ye bölmeyi unutmak ve (190, 235) yazmak. Perspektif dönüşümünde bu bölme şarttır.</div>
+</div>
+
+<div class="ex-box">
+<h4>Örnek 3 (orta) — RANSAC kaç iterasyon?</h4>
+<p><b>Soru:</b> Eşleşmelerin %50'si doğru (w = 0.5). %99 olasılıkla en az bir kez tamamen doğru 4'lü seçmek için kaç iterasyon gerekir? w = 0.3 olsa?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>w = 0.5: w<sup>4</sup> = 0.5·0.5·0.5·0.5 = 0.0625; 1 − w<sup>4</sup> = 0.9375; 1 − p = 0.01.</li>
+  <li>N = ln(0.01) / ln(0.9375) = −4.605 / −0.0645 ≈ 71.4 → <b>72</b>.</li>
+  <li>w = 0.3: w<sup>4</sup> = 0.09·0.09 = 0.0081; 1 − w<sup>4</sup> = 0.9919.</li>
+  <li>N = ln(0.01) / ln(0.9919) = −4.605 / −0.00813 ≈ 566.2 → <b>567</b>.</li>
+</ol>
+<p><b>Sonuç:</b> 72 ve 567. Inlier oranı düştükçe gereken deneme sayısı çok hızlı artar; bu yüzden oran testiyle kötü eşleşmeleri önceden elemek önemlidir.</p>
+<div class="tip">💡 <b>İpucu:</b> Formüldeki s (4) yerine afin için 3, temel matris için 7–8 kullanılır.</div>
+</div>
+
+<div class="ex-box">
+<h4>Örnek 4 (orta) — Oran testi kararları</h4>
+<p><b>Soru:</b> knnMatch üç anahtar nokta için (en iyi, ikinci en iyi) mesafeleri verdi: A: (20, 60), B: (40, 45), C: (30, 41). Eşik 0.75 ile hangileri kalır?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Kural: r = d₁/d₂ &lt; 0.75 (veya d₁ &lt; 0.75·d₂).</li>
+  <li>A: r = 20/60 = 0.33; eşik 0.75·60 = 45; 20 &lt; 45 → <b>kalır</b> (belirgin tek eşleşme).</li>
+  <li>B: r = 40/45 = 0.89; eşik 0.75·45 = 33.75; 40 &gt; 33.75 → <b>atılır</b> (iki aday neredeyse eşit; ör. tekrarlayan pencere deseni).</li>
+  <li>C: r = 30/41 = 0.73; eşik 0.75·41 = 30.75; 30 &lt; 30.75 → <b>kalır</b> (sınırda).</li>
+</ol>
+<p><b>Sonuç:</b> A ve C.</p>
+<div class="tip">⚠️ <b>Sık hata:</b> Mutlak mesafe eşiği (ör. distance &lt; 30) kullanmak; bu, desene ve descriptor türüne göre değişir. Oran testi göreli olduğu için daha güvenilirdir.</div>
+</div>
+
+<div class="ex-box">
+<h4>Örnek 5 (zor) — Sentetik panorama testi</h4>
+<p><b>Soru:</b> 300×700'lük bir dokulu görüntüden A = sütun 0–399 ve B = sütun 250–649 kesildi. Manuel stitching ile bulunan H ne olmalı ve sonuç nasıl doğrulanır?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>B'nin (0,0) noktası büyük görüntüde (250, 0)'dır → B'yi A'nın koordinatına taşıyan dönüşüm 250 px sağa öteleme: beklenen H ≈ [[1,0,250],[0,1,0],[0,0,1]].</li>
+  <li>Kodu çalıştırınca: 284 iyi eşleşme, 274 inlier; H ≈ [[1.005, 0.002, 249.8], [0.002, 1.003, −0.27], [0, 0, 1]].</li>
+  <li>Panoramanın ilk 650 sütunu orijinal görüntüyle karşılaştırıldı: ortalama mutlak fark ≈ 1.7 gri seviye (interpolasyon kaynaklı).</li>
+</ol>
+<p><b>Sonuç:</b> H beklenen ötelemeye çok yakın; yöntem doğru çalışıyor.</p>
+<div class="tip">💡 <b>İpucu:</b> Bilinen dönüşümle oluşturulmuş sentetik verilerle test etmek, gerçek fotoğraflarda neyin yanlış gittiğini anlamanın en hızlı yoludur.</div>
+</div>
+
+<h3>📝 Alıştırmalar</h3>
+<ol>
+  <li>Homografi hesaplamak için en az kaç nokta eşleşmesi gerekir? Neden?
+    <details><summary>Cevabı göster</summary>4; H'nin 8 bilinmeyeni var, her eşleşme 2 denklem verir.</details></li>
+  <li>Stitcher 1 hata kodu döndürdü. Ne yaparsınız?
+    <details><summary>Cevabı göster</summary>ERR_NEED_MORE_IMGS: görüntüler yeterince örtüşmüyor veya dokusuz. Örtüşmeyi %30+ yapın, sıralamayı kontrol edin, görüntüleri küçültüp tekrar deneyin.</details></li>
+  <li>w = 0.8 için RANSAC iterasyon sayısı (p = 0.99)?
+    <details><summary>Cevabı göster</summary>0.8⁴ = 0.64·0.64 = 0.4096; 1 − 0.4096 = 0.5904; N = ln 0.01 / ln 0.5904 = −4.605 / −0.527 ≈ 8.7 → 9.</details></li>
+  <li>Panoramanın sağında siyah boş alan kalıyor. Nasıl kırparsınız?
+    <details><summary>Cevabı göster</summary>Gri → eşik (&gt;0) → findContours → en büyük konturun boundingRect'i ile kırp.</details></li>
+  <li>Manuel kodda ORB yerine SIFT kullanırsanız matcher'da ne değişir?
+    <details><summary>Cevabı göster</summary>Descriptor float olduğundan <code>cv2.NORM_L2</code> (veya FLANN KD-tree) kullanılır.</details></li>
+</ol>
+
+<div class="summary-box">
+<b>📌 Özet</b>
+<ul>
+  <li>Stitching = özellik → eşleştirme → homografi (RANSAC) → warp → harmanlama.</li>
+  <li><code>cv2.Stitcher_create().stitch(liste)</code> → (durum, panorama); durum 0 ise başarılı.</li>
+  <li>Homografi 3×3, 8 serbestlik; en az 4 eşleşme; homojen koordinatta w'ye bölmeyi unutma.</li>
+  <li>RANSAC iterasyonu: N = log(1−p)/log(1−w⁴); oran testi inlier oranını artırır.</li>
+</ul>
+</div>
+
+<div class="lesson-nav">
+  <a href="/blog/imageprocessing/img_doc/index.html">← 20. Belge Tarayıcı</a>
+  <a href="/blog/imageprocessing/">Ders Ana Sayfası</a>
+  <a href="/blog/imageprocessing/img_bgsub/index.html">22. Background Subtraction →</a>
+</div>
+
+      </div></article></div></div>
+    <footer class="fixed-bottom">© Copyright 2025 Evrim Ersin Kangal.</footer>
+  </body>
+</html>

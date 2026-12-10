@@ -1,0 +1,483 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+  <!-- Head -->
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>Bilgisayar Mimarisi - 9. Cache Hiyerarşisi</title>
+
+    <meta name="keywords" content="bilgisayar mimarisi, computer architecture, MIPS, RISC-V, cache, pipeline, assembly" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/css/mdb.min.css" integrity="sha256-jpjYvU3G3N6nrrBwXJoVEYI/0zw8htfFnhT9ljN3JJw=" crossorigin="anonymous" />
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css" integrity="sha256-mUZM63G8m73Mcidfrv5E+Y61y7a12O5mW4ezU3bxqW4=" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/academicons@1.9.1/css/academicons.min.css" integrity="sha256-i1+4qU2G2860dGGIOJscdC30s9beBXjFfzjWLjBRsBg=" crossorigin="anonymous">
+    <link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Roboto+Slab:100,300,400,500,700|Material+Icons">
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jwarby/jekyll-pygments-themes@master/github.css" media="none" id="highlight_theme_light" />
+
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏛️</text></svg>">
+
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="canonical" href="https://kangal.github.io/blog/mimari/data9/">
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jwarby/jekyll-pygments-themes@master/native.css" media="none" id="highlight_theme_dark" />
+
+    <script src="/assets/js/theme.js"></script>
+    <script src="/assets/js/dark_mode.js"></script>
+    <style>
+      .post-content { line-height: 1.65; }
+      .post-content h3 { margin-top: 2.2rem; margin-bottom: 0.6rem; color: #0D47A1; border-bottom: 2px solid #E3F2FD; padding-bottom: 6px; }
+      .post-content h4 { margin-top: 1.4rem; margin-bottom: 0.4rem; color: #1565C0; }
+      .post-content p { margin: 0.6rem 0; }
+      .post-content ul, .post-content ol { margin: 0.5rem 0 1rem; padding-left: 1.4rem; }
+      .post-content li { margin: 0.25rem 0; }
+
+      table { width:100%; border-collapse:collapse; margin:14px 0 20px; font-size:0.95rem; }
+      th, td { border:1px solid #E0E6EE; padding:10px 12px; text-align:left; vertical-align:top; }
+      th { background-color:#E3F2FD; color:#0D47A1; font-weight:700; }
+      tr:nth-child(even) td { background-color:#FAFBFD; }
+
+      code { background-color:#ECEFF1; color:#37474F; padding:2px 6px; border-radius:4px; font-family:"Courier New", monospace; font-size:0.92em; }
+
+      pre { background-color:#F5F7FA; color:#1A237E; overflow-x:auto; font-size:13.5px; line-height:1.55; font-family:"Courier New", monospace; text-align:left; white-space:pre; padding:14px 16px; border-radius:8px; border-left:4px solid #0D47A1; display:block; margin:12px 0; max-width:100%; }
+      pre code { background:transparent; color:inherit; padding:0; }
+
+      .viz-card { background:#fff; border:1px solid #E0E6EE; border-radius:12px; padding:18px; margin:22px auto; max-width:860px; box-shadow:0 4px 14px rgba(13,71,161,0.08); }
+      .viz-title { font-size:0.98rem; font-weight:700; color:#0D47A1; margin:0 0 6px; text-align:center; }
+      .viz-caption { font-size:0.85rem; color:#546E7A; text-align:center; margin-top:10px; font-style:italic; line-height:1.5; }
+      .viz-svg { display:block; width:100%; height:auto; max-width:100%; }
+
+      .ozet-kutu { background:linear-gradient(135deg,#E3F2FD,#ECEFF1); border-left:5px solid #0D47A1; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .ozet-kutu b { color:#0D47A1; }
+
+      details.uzun-kod { background:#FAFBFD; border:1px dashed #90A4AE; border-radius:6px; padding:8px 12px; margin:8px 0; }
+      details.uzun-kod > summary { cursor:pointer; color:#546E7A; font-style:italic; font-size:0.9rem; }
+
+      .compare-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px; margin:14px 0; }
+      .compare-cell { padding:14px 16px; border-radius:10px; font-size:0.92rem; }
+      .compare-cell b { font-size:1.02rem; display:block; margin-bottom:4px; }
+      .compare-cell small { display:block; margin-top:4px; color:#37474F; }
+
+      .quiz-box { background: linear-gradient(135deg,#FFFDE7,#F3E5F5); border:2px solid #6A1B9A; border-radius:12px; padding:18px 20px; margin:20px auto; max-width:880px; }
+      .quiz-box h3.quiz-title { color:#4A148C; margin:0 0 8px; font-size:1.05rem; border:none; padding:0; }
+      .quiz-box .quiz-intro { color:#546E7A; font-size:0.9rem; font-style:italic; margin-bottom:14px; }
+      .quiz-q { background:#fff; border:1px solid #CE93D8; border-radius:8px; padding:12px 14px; margin:10px 0; }
+      .quiz-q .q-text { font-weight:600; color:#4A148C; margin-bottom:8px; font-size:0.96rem; }
+      .quiz-q .q-opts { display:flex; flex-direction:column; gap:6px; }
+      .quiz-q .q-opt { text-align:left; background:#F3E5F5; border:1px solid #CE93D8; border-radius:6px; padding:8px 12px; cursor:pointer; font-size:0.92rem; color:#37474F; transition:all 0.15s; }
+      .quiz-q .q-opt:hover:not(:disabled) { background:#E1BEE7; border-color:#6A1B9A; }
+      .quiz-q .q-opt.correct { background:#C8E6C9; border-color:#2E7D32; color:#1B5E20; font-weight:600; }
+      .quiz-q .q-opt.wrong { background:#FFCDD2; border-color:#C62828; color:#B71C1C; }
+      .quiz-q .q-opt:disabled { cursor:default; }
+      .quiz-q .q-feedback { margin-top:8px; font-size:0.88rem; padding:8px 10px; border-radius:6px; display:none; }
+      .quiz-q .q-feedback.show { display:block; }
+      .quiz-q .q-feedback.ok { background:#E8F5E9; color:#1B5E20; border-left:3px solid #2E7D32; }
+      .quiz-q .q-feedback.no { background:#FFEBEE; color:#B71C1C; border-left:3px solid #C62828; }
+      .quiz-result { margin-top:14px; padding:12px 16px; background:#fff; border:2px dashed #6A1B9A; border-radius:8px; text-align:center; display:none; }
+      .quiz-result.show { display:block; }
+      .quiz-result .r-score { font-size:1.4rem; font-weight:800; color:#4A148C; }
+      .quiz-result .r-badge { display:inline-block; padding:4px 12px; border-radius:20px; font-size:0.85rem; font-weight:700; margin:6px 4px; }
+      .quiz-result .r-reset { margin-top:10px; background:#6A1B9A; color:#fff; border:none; padding:8px 16px; border-radius:6px; cursor:pointer; font-size:0.9rem; }
+      .quiz-result .r-reset:hover { background:#4A148C; }
+
+      .under-hood { background:linear-gradient(135deg,#263238,#37474F); color:#ECEFF1; border-radius:12px; padding:18px 22px; margin:22px auto; max-width:880px; border-left:6px solid #FFC107; }
+      .under-hood h4 { color:#FFC107; margin:0 0 10px; font-size:1.05rem; border:none; padding:0; }
+      .under-hood p, .under-hood li { color:#ECEFF1; font-size:0.93rem; line-height:1.65; }
+      .under-hood code { background:rgba(255,255,255,0.1); color:#FFE082; padding:1px 6px; border-radius:3px; }
+      .under-hood .uh-tag { display:inline-block; background:#FFC107; color:#263238; padding:2px 8px; border-radius:10px; font-size:0.75rem; font-weight:800; letter-spacing:0.5px; margin-bottom:6px; }
+
+      .anti-pattern { background:#FFEBEE; border-left:5px solid #C62828; padding:14px 18px; margin:16px 0; border-radius:6px; }
+      .anti-pattern h4 { color:#B71C1C; margin:0 0 8px; font-size:0.98rem; border:none; padding:0; }
+      .anti-pattern p { font-size:0.92rem; color:#37474F; margin:4px 0; }
+      .anti-pattern .bad { background:#fff; padding:8px 10px; border-left:3px solid #C62828; border-radius:4px; font-family:"Courier New",monospace; font-size:0.85rem; color:#B71C1C; margin:6px 0; white-space:pre; overflow-x:auto; }
+      .anti-pattern .good { background:#fff; padding:8px 10px; border-left:3px solid #2E7D32; border-radius:4px; font-family:"Courier New",monospace; font-size:0.85rem; color:#1B5E20; margin:6px 0; white-space:pre; overflow-x:auto; }
+      .sezgi-kutu { background:#F1F8E9; border-left:5px solid #558B2F; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .sezgi-kutu b:first-child { color:#33691E; }
+      .cozum-ornek { background:#fff; border:1px solid #C5CAE9; border-left:5px solid #2E7D32; border-radius:8px; padding:12px 16px; margin:16px 0; }
+      .cozum-ornek .co-baslik { font-weight:700; color:#1B5E20; margin-bottom:6px; font-size:1.0rem; }
+      .cozum-ornek .co-sonuc { background:#E8F5E9; padding:6px 10px; border-radius:4px; }
+      .cozum-ornek .co-ipucu { background:#FFF8E1; padding:6px 10px; border-radius:4px; font-size:0.92rem; }
+      .dikkat-not { background:#FFF8E1; border-left:4px solid #F9A825; padding:8px 12px; border-radius:4px; font-size:0.93rem; }
+      .ders-nav { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin:28px 0 10px; padding-top:12px; border-top:2px solid #E3F2FD; font-size:0.95rem; }
+    </style>
+  </head>
+
+  <body class="fixed-top-nav ">
+    <header>
+      <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top">
+        <div class="container">
+          <a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a>
+          <button class="navbar-toggler collapsed ml-auto" type="button" data-toggle="collapse" data-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="sr-only">Toggle navigation</span>
+            <span class="icon-bar top-bar"></span>
+            <span class="icon-bar middle-bar"></span>
+            <span class="icon-bar bottom-bar"></span>
+          </button>
+          <div class="collapse navbar-collapse text-right" id="navbarNav">
+            <ul class="navbar-nav ml-auto flex-nowrap">
+              <li class="nav-item "><a class="nav-link" href="/">about</a></li>
+              <li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li>
+              <li class="nav-item "><a class="nav-link" href="/projects/">projects</a></li>
+              <div class="toggle-container">
+                <a id="light-toggle"><i class="fas fa-moon"></i><i class="fas fa-sun"></i></a>
+              </div>
+            </ul>
+          </div>
+        </div>
+      </nav>
+    </header>
+    <div class="container mt-5">
+      <div class="post">
+      <header class="post-header">
+        <h2 class="post-title">9. Cache Hiyerarşisi</h2>
+      </header>
+        <article class="post-content" style="text-align:justify">
+          <div class="container">
+<div class="viz-card">
+  <div class="viz-title">🏛️ Şekil 1 — Bellek Hiyerarşisi</div>
+  <svg class="viz-svg" viewBox="0 0 640 280" xmlns="http://www.w3.org/2000/svg">
+    <polygon points="320,30 200,80 440,80" fill="#FFEBEE" stroke="#C62828"/>
+    <text x="320" y="60" font-size="12" font-weight="800" fill="#B71C1C" text-anchor="middle">Register</text>
+    <text x="320" y="74" font-size="9" fill="#C62828" text-anchor="middle">&lt;1 ns · 32 × 8B</text>
+
+    <polygon points="200,80 155,120 485,120 440,80" fill="#FFF3E0" stroke="#E65100"/>
+    <text x="320" y="105" font-size="12" font-weight="800" fill="#BF360C" text-anchor="middle">L1 Cache</text>
+    <text x="320" y="118" font-size="9" fill="#E65100" text-anchor="middle">~1 ns · 32-64 KB</text>
+
+    <polygon points="155,120 120,160 520,160 485,120" fill="#FFFDE7" stroke="#F57F17"/>
+    <text x="320" y="145" font-size="12" font-weight="800" fill="#E65100" text-anchor="middle">L2 Cache</text>
+    <text x="320" y="158" font-size="9" fill="#F57F17" text-anchor="middle">~3-10 ns · 256 KB-1 MB</text>
+
+    <polygon points="120,160 85,200 555,200 520,160" fill="#E8F5E9" stroke="#2E7D32"/>
+    <text x="320" y="185" font-size="12" font-weight="800" fill="#1B5E20" text-anchor="middle">L3 Cache (shared)</text>
+    <text x="320" y="198" font-size="9" fill="#2E7D32" text-anchor="middle">~10-30 ns · 8-64 MB</text>
+
+    <polygon points="85,200 50,240 590,240 555,200" fill="#E3F2FD" stroke="#1976D2"/>
+    <text x="320" y="225" font-size="12" font-weight="800" fill="#0D47A1" text-anchor="middle">RAM (Main Memory)</text>
+    <text x="320" y="238" font-size="9" fill="#1976D2" text-anchor="middle">~100 ns · 8-64 GB</text>
+
+    <polygon points="50,240 15,280 625,280 590,240" fill="#F3E5F5" stroke="#6A1B9A"/>
+    <text x="320" y="265" font-size="12" font-weight="800" fill="#4A148C" text-anchor="middle">Disk (SSD/HDD)</text>
+    <text x="320" y="278" font-size="9" fill="#6A1B9A" text-anchor="middle">~100 µs — 10 ms · TB'larca</text>
+
+    <text x="15" y="155" font-size="10" fill="#455A64" transform="rotate(-90 15 155)" font-weight="700">HIZ ↑</text>
+    <text x="625" y="155" font-size="10" fill="#455A64" transform="rotate(90 625 155)" font-weight="700">BOYUT ↑</text>
+  </svg>
+  <div class="viz-caption">Bellek piramidi: ne kadar hızlıysa o kadar küçük + pahalı. Her seviye alttakinin "kopyası" — locality sayesinde çalışır.</div>
+</div>
+
+<p>CPU 1 ns'de komut işler, RAM 100 ns — 100 kat yavaş. <b>Cache</b> bu boşluğu dolduran, CPU'ya yakın küçük-hızlı hafıza. Modern sistemlerde 3 seviye.</p>
+
+<div class="sezgi-kutu"><b>🧭 Sezgi — Neden önemli?</b> Kütüphanede çalışırken en sık baktığın kitapları masanda tutarsın; masa küçüktür ama raflara gitmekten çok daha hızlıdır. Cache, CPU'nun "masası"dır. Terimler: <b>cache line / block</b> = bellek ile cache arasında taşınan en küçük birim (tipik 64 byte); <b>hit</b> = aranan veri cache'te bulundu, <b>miss</b> = bulunamadı, alt seviyeden getirilmeli; <b>miss rate</b> = miss sayısı / toplam erişim; <b>miss penalty</b> = bir miss'in ek maliyeti (cycle); <b>associativity</b> = bir bloğun cache'te yerleşebileceği aday yer sayısı (direct-mapped = 1, n-way = n).</div>
+
+<p><b>Neden tek bir büyük ve hızlı bellek yapılmıyor?</b> Çünkü hız ve kapasite, kullanılan teknolojiyle birbirine bağlıdır. Cache'ler <b>SRAM</b> (Static RAM) ile yapılır: her bit tipik olarak 6 transistörlük bir hücrede durur, hızlıdır ama çip üzerinde çok yer kaplar ve pahalıdır. Ana bellek <b>DRAM</b> (Dynamic RAM) kullanır: her bit bir transistör ve küçük bir kondansatörde tutulur. DRAM çok daha yoğundur ama daha yavaştır, ayrıca kondansatördeki yük sızdığı için düzenli olarak tazelenmesi (refresh) gerekir. Ayrıca fizik de işin içindedir: bellek ne kadar büyükse sinyalin gideceği kablolar o kadar uzar, erişim o kadar gecikir. Hiyerarşi, "çoğu erişimi küçük ve hızlı belleğe, kapasiteyi ucuz ve büyük belleğe" yaptıran bir mühendislik uzlaşmasıdır.</p>
+
+<h3>1. Locality İlkesi</h3>
+
+<div class="compare-grid">
+  <div class="compare-cell" style="background:#E3F2FD;border:1px solid #1976D2;">
+    <b>⏱️ Temporal Locality</b>
+    <small>Yakın zamanda kullanılan yakında tekrar kullanılır</small>
+    <small>Örn: for döngüsü değişkeni</small>
+  </div>
+  <div class="compare-cell" style="background:#E8F5E9;border:1px solid #2E7D32;">
+    <b>📍 Spatial Locality</b>
+    <small>Bir adrese erişildiyse komşuları da kullanılır</small>
+    <small>Örn: array'i baştan sona tarama</small>
+  </div>
+</div>
+
+<h3>2. Cache Yapısı</h3>
+
+<pre>
+Adres = [TAG | INDEX | OFFSET]
+
+64-bit sistem, 32KB L1, 64-byte cache line, 8-way associative:
+  OFFSET:  6 bit   (64 byte içinde)
+  INDEX:   6 bit   (64 set — 32KB / (64B × 8))
+  TAG:    52 bit   (kalan)
+
+Her set içinde 8 "way" (slot) var → 8-way set associative
+</pre>
+<p><b>Alanlar nereden çıkıyor?</b> Adresin üç parçası, cache'in donanımda veriyi nasıl aradığını anlatır. <b>OFFSET</b>, bir cache line'ın <i>içindeki</i> byte'ı seçer: line 64 = 2<sup>6</sup> byte olduğu için 6 bit yeter. <b>INDEX</b>, adresin hangi <i>set</i>'e (raf gözüne) gideceğini seçer: set sayısı = kapasite / (line boyutu × way sayısı) = 32768 / (64 × 8) = 64 = 2<sup>6</sup> → 6 bit. Geriye kalan bitler <b>TAG</b>'dir: aynı set'e düşebilecek pek çok farklı bellek bloğundan hangisinin şu an orada durduğunu ayırt eden "kimlik etiketi". Genel kural: <code>OFFSET = log<sub>2</sub>(line)</code>, <code>INDEX = log<sub>2</sub>(set sayısı)</code>, <code>TAG = adres genişliği − INDEX − OFFSET</code>.</p>
+<p>Arama şöyle yürür: INDEX ile set seçilir, o set'teki 8 way'in tag'i <i>aynı anda</i> (8 karşılaştırıcıyla paralel) adresin TAG'iyle karşılaştırılır. Eşleşen ve <b>valid bit</b>'i 1 olan bir way varsa hit'tir; OFFSET ile line içinden istenen byte'lar alınır. Valid bit, açılışta cache'in içindeki rastgele çöpün geçerli veri sanılmasını engeller.</p>
+<table>
+  <tr><th>Yerleşim türü</th><th>Bir blok nereye konabilir?</th><th>Artısı</th><th>Eksisi</th></tr>
+  <tr><td><b>Direct-mapped</b> (1-way)</td><td>Tek bir line'a (blok mod line sayısı)</td><td>En basit, en hızlı arama (1 karşılaştırıcı)</td><td>Conflict miss çok</td></tr>
+  <tr><td><b>N-way set associative</b></td><td>Seçilen set'teki N line'dan herhangi birine</td><td>İyi denge; modern L1/L2/L3'ün tercihi</td><td>N karşılaştırıcı + replacement mantığı</td></tr>
+  <tr><td><b>Fully associative</b></td><td>Herhangi bir line'a (INDEX alanı yok)</td><td>Conflict miss yok</td><td>Her line için karşılaştırıcı → yalnızca küçük yapılarda (ör. TLB)</td></tr>
+</table>
+<p class="dikkat-not">⚠️ <b>Dikkat:</b> "Way sayısını artırmak kapasiteyi artırır" yanılgısı yaygındır. Toplam kapasite sabitken way'i ikiye katlamak set sayısını yarıya indirir; INDEX 1 bit kısalır, TAG 1 bit uzar. Kapasite değil, <i>esneklik</i> artar.</p>
+<p>Yapıyı gördüğümüze göre, bir erişimin cache'te bulunup bulunmamasının ne anlama geldiğine bakalım.</p>
+
+<h3>3. Hit vs Miss</h3>
+
+<pre>
+CPU okur: adres 0x4000
+  1. Cache'e bak: TAG eşleşiyor mu?
+     ✓ HIT  → ~1-4 cycle (L1), veriyi al
+     ✗ MISS → bir alt seviyeye git (L2, L3, RAM)
+
+Miss türleri:
+  • Compulsory (soğuk) — ilk erişim
+  • Capacity (sığmıyor) — cache çok küçük
+  • Conflict — aynı index'e çok data düşüyor
+</pre>
+<p>Burada iki süre kavramı önemlidir. <b>Hit time</b> (isabet süresi), veri cache'teyken onu getirmek için geçen süredir (L1'de birkaç cycle). <b>Miss penalty</b> (ıska cezası), veri cache'te yokken alt seviyeden getirmek için <i>ek olarak</i> ödenen süredir; L1 için bu, L2'nin (ya da RAM'in) erişim süresi demektir. Cache tasarımının bütün derdi, miss sayısını ve her miss'in cezasını küçültmektir.</p>
+<p>Miss türlerine "<b>3C</b>" denir ve her birinin ilacı farklıdır. Kütüphane benzetmesiyle: <b>Compulsory</b> miss, bir kitabı ilk kez istediğinde masada olmamasıdır — kaçınılmazdır, ama daha büyük line (bir seferde komşu kitapları da getirmek) ve <i>prefetch</i> (önceden getirme) azaltır. <b>Capacity</b> miss, masanın çalıştığın tüm kitaplara yetmemesidir — tek çare daha büyük cache ya da veriyi parçalara bölerek (blocking/tiling) çalışmaktır. <b>Conflict</b> miss ise masada yer olduğu hâlde iki kitabın "aynı köşeye konmak zorunda" olması yüzünden birbirini itmesidir — associativity'yi artırmak bunu azaltır (aşağıdaki Örnek 2'de 1 hit'ten 3 hit'e çıkışı görebilirsin).</p>
+<p class="dikkat-not">⚠️ <b>Dikkat:</b> Line boyutunu sonsuza kadar büyütmek iyi değildir: sabit kapasitede daha az line olur (conflict artar) ve her miss'te daha çok byte taşındığı için miss penalty büyür.</p>
+
+<h3>4. Replacement Policy</h3>
+
+<pre>
+Cache doldu, yenisi geldi — hangisini at?
+
+• LRU (Least Recently Used) — en uzun süredir kullanılmayan
+• FIFO — ilk giren ilk çıkar
+• Random — rastgele
+• PLRU (Pseudo-LRU) — LRU'nun ucuz yaklaşığı (modern CPU)
+</pre>
+<p><b>LRU nasıl çalışır?</b> Fikir, temporal locality'nin tersinden gelir: uzun süredir dokunulmamış bir line'a yakında da dokunulmayacağını tahmin ederiz. 2-way bir set'te sırayla A, B, A, C bloklarına erişildiğini düşün: A ve B set'i doldurur; A tekrar kullanılınca "en yeni" olur; C gelince en uzun süredir kullanılmayan <b>B</b> atılır. FIFO aynı durumda en önce gelen <b>A</b>'yı atardı — oysa A az önce kullanılmıştı.</p>
+<p>Gerçek LRU'nun sorunu donanım maliyetidir: 8-way bir set'te 8 line'ın tam kullanım sırasını tutmak 8! = 40320 olası sıralama demektir, yani set başına en az 16 bit durum ve her erişimde güncellenmesi gereken karmaşık mantık. <b>Tree-PLRU</b> ise 8 way için 7 bitlik bir ikili ağaç tutar: her düğüm "son erişim sol yarıda mıydı, sağ yarıda mı?" bilgisini saklar ve atılacak line ağacın ters yönünde yürünerek bulunur. Tam doğru olmasa da LRU'ya çok yakın sonuç verir.</p>
+
+<h3>5. Write Policy</h3>
+
+<div class="compare-grid">
+  <div class="compare-cell" style="background:#FFF3E0;border:1px solid #E65100;">
+    <b>Write-Through</b>
+    <small>Cache ve RAM aynı anda yazılır</small>
+    <small>Basit, ama yavaş</small>
+  </div>
+  <div class="compare-cell" style="background:#E8F5E9;border:1px solid #2E7D32;">
+    <b>Write-Back</b>
+    <small>Sadece cache yazılır (dirty bit)</small>
+    <small>Evict'te RAM güncellenir — hızlı</small>
+  </div>
+</div>
+<p><b>Dirty bit</b> (kirli bit), write-back cache'te her line'ın yanında tutulan 1 bittir: line cache'e geldikten sonra en az bir kez yazıldıysa 1 olur. Line atılırken (evict) dirty = 0 ise RAM'deki kopya zaten aynıdır, hiçbir şey yazılmaz; dirty = 1 ise line önce RAM'e geri yazılır. Böylece yalnızca gerçekten değişen line'lar için bellek trafiği oluşur.</p>
+<p>Yazma politikasının ikinci yarısı, <b>yazma miss</b>'inde ne yapılacağıdır. <b>Write-allocate</b>: önce line cache'e getirilir, sonra cache'te yazılır (sonraki yazmalar hit olur; genelde write-back ile birlikte kullanılır). <b>No-write-allocate</b>: veri doğrudan alt seviyeye yazılır, cache'e getirilmez (genelde write-through ile eşleşir). Write-through'nun yavaşlığını gizlemek için araya küçük bir <b>write buffer</b> (yazma tamponu) konur; CPU yazmayı tampona bırakıp devam eder, tampon arka planda RAM'e boşaltır.</p>
+<p class="dikkat-not">⚠️ <b>Dikkat:</b> Write-back'te RAM'deki değer bir süre <i>eski</i> kalabilir. Tek çekirdekte bu sorun değildir; çok çekirdekte ve DMA yapan cihazlarda tutarlılığı aşağıda anlatılan coherence protokolleri sağlar.</p>
+
+<h3>6. Cache-Friendly Kod</h3>
+
+<pre>
+// ❌ Kötü — sütun-major tarama (C row-major bellekte)
+for (int j = 0; j &lt; N; j++)
+  for (int i = 0; i &lt; N; i++)
+    sum += matrix[i][j];
+// N büyükse neredeyse her erişim cache miss — 5-10x yavaş
+
+// ✓ İyi — row-major tarama
+for (int i = 0; i &lt; N; i++)
+  for (int j = 0; j &lt; N; j++)
+    sum += matrix[i][j];
+// Cache line'lar spatial locality ile tam kullanılır
+</pre>
+
+<p>Döngü sırasını değiştirmek her zaman yetmez. Matris çarpımı <code>C = A × B</code>'de bir matris satır satır okunurken diğeri sütun sütun okunur; hangi sırayı seçersen seç biri cache'e kötü davranır. Çözüm <b>bloklama</b> (blocking / tiling) tekniğidir: matrisler, birkaç tanesi aynı anda cache'e sığacak küçük karelere (ör. 32×32) bölünür ve çarpım kare kare yapılır. Bir kare cache'e bir kez getirilir ve atılmadan önce defalarca kullanılır; yani temporal locality yapay olarak yaratılır. Bilimsel hesaplama ve makine öğrenmesi kütüphanelerindeki matris çarpım rutinleri, büyük hızlarını önemli ölçüde bu tür cache'e göre ayarlanmış bloklamaya borçludur.</p>
+
+<div class="ozet-kutu"><b>💡 Özet:</b> Cache = locality. 3 seviye: L1 (1 ns), L2 (5 ns), L3 (20 ns), sonra RAM (100 ns). Miss pahalı. Kodunuz cache-friendly olsun — satır-major, locality dikkat!</div>
+
+<div class="under-hood">
+  <div class="uh-tag">UNDER THE HOOD</div>
+  <h4>AMAT, MESI, ve false sharing</h4>
+  <p><b>AMAT (Average Memory Access Time):</b> Cache performansının ölçüsü. <code>AMAT = hit_time + miss_rate × miss_penalty</code>. L1 hit %95, miss 100 cycle: AMAT = 1 + 0.05×100 = 6 cycle. Cache tasarımı bu formülü minimize eder.</p>
+  <p><b>Multi-core cache coherence:</b> 4 çekirdek, her biri kendi L1'i — aynı adres 4 kopya. Biri yazarsa diğerleri bilmeli. <b>MESI protokolü</b>: her cache line 4 durumda — Modified, Exclusive, Shared, Invalid. Yazma sinyali "invalidate" yayar. Multi-thread kod performans için kritik.</p>
+  <p><b>False sharing:</b> Aynı cache line'da farklı thread'lerin bağımsız değişkenleri olursa — birinin yazısı diğerinin cache'ini invalidate eder. Cache ping-pong. Çözüm: <code>alignas(64)</code> ile cache line başına hizala. Performans 10-50x artabilir.</p>
+</div>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 1 (Orta) — Adresi TAG / INDEX / OFFSET'e ayır</div>
+  <p><b>Soru:</b> 32-bit adres, 16 KB direct-mapped cache, 32 byte'lık line. Alan genişlikleri nedir? <code>0x12345678</code> adresi hangi set'e düşer?</p>
+  <ol>
+    <li>OFFSET = log<sub>2</sub>(32) = 5 bit.</li>
+    <li>Line sayısı = 16 KB / 32 B = 512 → INDEX = log<sub>2</sub>(512) = 9 bit.</li>
+    <li>TAG = 32 − 9 − 5 = 18 bit.</li>
+    <li>OFFSET = 0x12345678 &amp; 0x1F = 0x18 = 24.</li>
+    <li>INDEX = (0x12345678 &gt;&gt; 5) &amp; 0x1FF = 0x0B3 = 179.</li>
+    <li>TAG = 0x12345678 &gt;&gt; 14 = 0x48D1.</li>
+  </ol>
+  <p class="co-sonuc"><b>Sonuç:</b> 18 / 9 / 5 bit; adres 179 numaralı line'a düşer, line içinde 24. byte'tır, tag = 0x48D1.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Set-associative cache'te INDEX'i <i>line</i> sayısından hesaplamak. Doğrusu <i>set</i> sayısıdır: set sayısı = line sayısı / yol (way) sayısı.</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 2 (Orta) — Direct-mapped vs 2-way: hit/miss izi</div>
+  <p><b>Soru:</b> 4 line'lık bir cache, blok adresleri sırasıyla 0, 1, 4, 0, 1, 8, 0. (a) Direct-mapped (line = blok mod 4), (b) 2-way set associative (2 set, set = blok mod 2, LRU) için hit sayısı?</p>
+<pre>
+(a) Direct-mapped
+Blok:   0    1    4    0    1    8    0
+Line:   0    1    0    0    1    0    0
+Sonuç:  M    M    M    M    H    M    M     → 1 hit
+        (0 ile 4 ile 8 aynı line için kavga eder: conflict miss)
+
+(b) 2-way, LRU
+Blok:   0    1    4    0    1    8    0
+Set:    0    1    0    0    1    0    0
+Sonuç:  M    M    M    H    H    M    H     → 3 hit
+        (8 gelince set 0'daki LRU blok 4 atılır, 0 kalır)
+</pre>
+  <p class="co-sonuc"><b>Sonuç:</b> Direct-mapped 1/7, 2-way 3/7 hit (Python simülasyonuyla doğrulandı). Aynı kapasitede associativity conflict miss'leri azaltır.</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 3 (Orta) — İki seviyeli AMAT</div>
+  <p><b>Soru:</b> L1: hit süresi 1 cycle, miss rate %5. L2: hit süresi 10 cycle, yerel (local) miss rate %20. RAM: 100 cycle. AMAT nedir?</p>
+<pre>
+L1'in miss penalty'si = L2'nin AMAT'ı
+  AMAT_L2 = 10 + 0,20 × 100 = 30 cycle
+AMAT = 1 + 0,05 × 30 = 2,5 cycle
+</pre>
+  <p class="co-sonuc"><b>Sonuç:</b> 2,5 cycle. L2 olmasaydı: 1 + 0,05 × 100 = 6 cycle → L2 erişimi 2,4 kat hızlandırdı.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> L2'nin "yerel" miss rate'ini (L2'ye gelen isteklerin %20'si) "global" miss rate ile (tüm erişimlerin 0,05 × 0,20 = %1'i) karıştırmak.</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 4 (Zor) — Satır vs sütun tarama miss oranı</div>
+  <p><b>Soru:</b> <code>int a[1024][1024]</code> (int = 4 B), 32 KB L1, 64 B line. Satır-satır ve sütun-sütun toplamada yaklaşık miss oranı?</p>
+  <ol>
+    <li>Bir line'a 64 / 4 = 16 int sığar.</li>
+    <li><b>Satır-satır:</b> ardışık adresler → her 16 erişimde 1 miss (compulsory) → miss rate ≈ 1/16 = %6,25.</li>
+    <li><b>Sütun-sütun:</b> ardışık erişimler arası 1024 × 4 = 4096 byte → her erişim farklı line. Bir sütun turu 1024 farklı line ister = 1024 × 64 B = 64 KB &gt; 32 KB → bir sonraki sütuna geçildiğinde line'lar çoktan atılmış olur → miss rate ≈ %100.</li>
+  </ol>
+  <p class="co-sonuc"><b>Sonuç:</b> ≈ %6 vs ≈ %100 — aynı algoritma, aynı Big-O, çok farklı süre.</p>
+  <p class="co-ipucu"><b>💡 İpucu:</b> Fortran ve MATLAB sütun-major'dür; orada tersini yapmak gerekir. NumPy'da varsayılan C-sırasıdır (row-major).</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 5 (Kolay) — Write-through vs write-back trafiği</div>
+  <p><b>Soru:</b> Bir döngü aynı cache line'daki bir sayaca 1000 kez yazıyor, sonra line cache'ten atılıyor. Her politikada RAM'e kaç yazma gider?</p>
+  <ol>
+    <li>Write-through: her yazma RAM'e de gider → 1000 yazma.</li>
+    <li>Write-back: yazmalar cache'te kalır, line "dirty" işaretlenir; yalnızca atılırken 1 kez RAM'e yazılır → 1 yazma (tüm line, 64 B).</li>
+  </ol>
+  <p class="co-sonuc"><b>Sonuç:</b> 1000'e karşı 1. Bu yüzden modern cache'lerin çoğu (özellikle L2/L3) write-back'tir.</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 6 (Orta) — Cache miss'lerinin CPI'ya etkisi</div>
+  <p><b>Soru:</b> Bir işlemcinin mükemmel cache ile CPI'si 1. Her komut bir kez komut cache'inden okunuyor; komutların %30'u ayrıca veri cache'ine erişiyor. I-cache miss oranı %2, D-cache miss oranı %5, miss penalty 100 cycle. Gerçek CPI nedir? Mükemmel cache'li işlemci kaç kat hızlı olurdu?</p>
+  <ol>
+    <li>Komut başına I-cache stall'ı = 1 × 0,02 × 100 = 2,0 cycle.</li>
+    <li>Komut başına D-cache stall'ı = 0,30 × 0,05 × 100 = 1,5 cycle.</li>
+    <li>CPI = 1 + 2,0 + 1,5 = 4,5.</li>
+    <li>Oran = 4,5 / 1 = 4,5.</li>
+  </ol>
+  <p class="co-sonuc"><b>Sonuç:</b> CPI = 4,5; işlemci zamanının yaklaşık %78'ini (3,5 / 4,5) bellek beklemekle geçiriyor.</p>
+  <p class="co-ipucu"><b>💡 İpucu:</b> Genel kalıp: <code>CPI = CPI_ideal + (komut başına bellek erişimi × miss oranı × miss penalty)</code>. %2 veya %5 gibi küçük görünen miss oranları, 100 cycle'lık bir cezayla çarpılınca performansı belirleyen etken hâline gelir. Bu yüzden tek bir yüzdelik puanlık miss oranı iyileştirmesi bile büyük kazanç getirebilir.</p>
+</div>
+
+<h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
+<ul>
+  <li><b>Cache'i programcının yönettiğini sanmak:</b> Cache donanım tarafından otomatik ve şeffaf biçimde yönetilir; programcı ancak erişim düzenini değiştirerek onu dolaylı olarak etkiler.</li>
+  <li><b>Cache'in tek tek byte veya değişken tuttuğunu düşünmek:</b> Cache her zaman bütün bir line (ör. 64 byte) getirir ve atar; tek bir <code>int</code> okumak komşu 15 <code>int</code>'i de getirir.</li>
+  <li><b>Miss oranını tek başına değerlendirmek:</b> Önemli olan AMAT ve CPI'dır; daha düşük miss oranı ama çok daha uzun hit süresi olan bir cache toplamda daha yavaş olabilir.</li>
+  <li><b>"Büyük cache her zaman daha iyidir":</b> Büyüyen cache'in hit süresi de uzar; L1'in küçük tutulmasının nedeni budur.</li>
+  <li><b>Yerel ve global miss oranını karıştırmak:</b> L2'nin %20 yerel miss oranı, tüm erişimlerin %20'si demek değildir (Örnek 3).</li>
+</ul>
+
+<h3>🎓 Ders Sonu Alıştırmaları</h3>
+<ol>
+  <li><b>L1 vs RAM:</b> L1 cache RAM'den kaç kat hızlı?
+    <details><summary><b>Cevabı göster</b></summary>~100 kat (1 ns vs 100 ns).</details>
+  </li>
+  <li><b>Spatial:</b> Array baştan sona tararken hangi locality?
+    <details><summary><b>Cevabı göster</b></summary>Spatial — komşu adresler aynı cache line'da.</details>
+  </li>
+  <li><b>Temporal:</b> Bir değişkeni döngüde tekrar tekrar okuma hangi locality?
+    <details><summary><b>Cevabı göster</b></summary>Temporal — aynı adres tekrar tekrar.</details>
+  </li>
+  <li><b>Cache Miss Cost:</b> Bir L1 miss kaç cycle kaybettirir?
+    <details><summary><b>Cevabı göster</b></summary>L2'ye gider: 10 cycle. L3: 30. RAM: 300+ cycle.</details>
+  </li>
+  <li><b>Write-Back:</b> Write-back avantajı?
+    <details><summary><b>Cevabı göster</b></summary>RAM'e sürekli yazmaz — sadece evict'te. Hız + bandwidth tasarrufu.</details>
+  </li>
+  <li><b>LRU:</b> LRU replacement policy ne demek?
+    <details><summary><b>Cevabı göster</b></summary>En uzun süredir kullanılmayan line atılır.</details>
+  </li>
+  <li><b>Cache-Friendly:</b> 2D array'i C'de nasıl tararız?
+    <details><summary><b>Cevabı göster</b></summary>Row-major: for i { for j { a[i][j] } } — cache line tam kullanılır.</details>
+  </li>
+  <li><b>False Sharing:</b> Multi-thread'de false sharing nasıl önlenir?
+    <details><summary><b>Cevabı göster</b></summary>alignas(64) ile her değişkeni cache line başına hizala.</details>
+  </li>
+</ol>
+
+
+<div class="ders-nav"><a href="/blog/mimari/data8/">← 8. Pipelining</a><a href="/blog/mimari/">📚 Ders ana sayfası</a><a href="/blog/mimari/data10/">10. Virtual Memory →</a></div>
+          </div>
+        </article>
+      </div>
+    </div>
+    <footer class="fixed-bottom">
+      <div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div>
+    </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js" integrity="sha256-/xUj+3OJU5yExlq6GSYGSHk7tPXikynS7ogEvDej/m4=" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.2/dist/umd/popper.min.js" integrity="sha256-l/1pMF/+J4TThfgARS6KwWrk/egwuVvhRzfLAMQ6Ds4=" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js" integrity="sha256-SyTu6CwrfOhaznYZPoolVw2rxoY7lKYKQvqbtqN93HI=" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/js/mdb.min.js" integrity="sha256-NdbiivsvWt7VYCt6hYNT3h/th9vSTL4EDWeGs5SN3DA=" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/masonry-layout@4.2.2/dist/masonry.pkgd.min.js" integrity="sha256-Nn1q/fx0H7SNLZMQ5Hw5JLaTRZp0yILA/FRexe19VdI=" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/imagesloaded@4/imagesloaded.pkgd.min.js"></script>
+  <script defer src="/assets/js/masonry.js" type="text/javascript"></script>
+  <script src="https://cdn.jsdelivr.net/npm/medium-zoom@1.0.6/dist/medium-zoom.min.js" integrity="sha256-EdPgYcPk/IIrw7FYeuJQexva49pVRZNmt3LculEr7zM=" crossorigin="anonymous"></script>
+  <script src="/assets/js/zoom.js"></script>
+  <script src="/assets/js/common.js"></script>
+  <script type="text/javascript">window.MathJax = { tex: { tags: 'ams' } };</script>
+  <script defer type="text/javascript" id="MathJax-script" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.0/es5/tex-mml-chtml.js"></script>
+
+<script>
+(function() {
+  function initQuiz(box) {
+    var dataEl = box.querySelector('script.quiz-data');
+    if (!dataEl) return;
+    var data; try { data = JSON.parse(dataEl.textContent); } catch(e) { return; }
+    var body = box.querySelector('.quiz-body'); if (!body) return;
+    body.innerHTML = ''; var answered = 0, correct = 0, total = data.questions.length;
+    data.questions.forEach(function(q, qi) {
+      var qEl = document.createElement('div'); qEl.className = 'quiz-q';
+      qEl.innerHTML = '<div class="q-text">' + (qi+1) + '. ' + q.q + '</div><div class="q-opts"></div><div class="q-feedback"></div>';
+      var optsEl = qEl.querySelector('.q-opts'); var fbEl = qEl.querySelector('.q-feedback');
+      q.opts.forEach(function(opt, oi) {
+        var btn = document.createElement('button'); btn.className = 'q-opt'; btn.type = 'button';
+        btn.textContent = String.fromCharCode(65+oi) + ') ' + opt;
+        btn.addEventListener('click', function() {
+          if (qEl.dataset.answered) return; qEl.dataset.answered = '1'; answered++;
+          var isRight = (oi === q.correct);
+          if (isRight) { btn.classList.add('correct'); correct++; }
+          else { btn.classList.add('wrong'); var r = optsEl.children[q.correct]; if (r) r.classList.add('correct'); }
+          Array.prototype.forEach.call(optsEl.children, function(b) { b.disabled = true; });
+          fbEl.className = 'q-feedback show ' + (isRight ? 'ok' : 'no');
+          fbEl.textContent = (isRight ? '✓ Dogru! ' : '✗ Yanlis. ') + (q.explain || '');
+          if (answered === total) showResult();
+        });
+        optsEl.appendChild(btn);
+      });
+      body.appendChild(qEl);
+    });
+    var resultEl = box.querySelector('.quiz-result');
+    if (!resultEl) { resultEl = document.createElement('div'); resultEl.className = 'quiz-result'; box.appendChild(resultEl); }
+    else { resultEl.className = 'quiz-result'; resultEl.innerHTML = ''; }
+    function showResult() {
+      var pct = Math.round(100*correct/total); var badge, msg;
+      if (pct >= 80) { badge = 'background:#43A047;color:#fff'; msg = 'Basarili!'; }
+      else if (pct >= 60) { badge = 'background:#FB8C00;color:#fff'; msg = 'Iyi.'; }
+      else { badge = 'background:#E53935;color:#fff'; msg = 'Tekrar oku.'; }
+      resultEl.innerHTML = '<div class="r-score">Skor: ' + correct + ' / ' + total + ' (' + pct + '%)</div><div class="r-badge" style="' + badge + '">' + msg + '</div><br><button class="r-reset" type="button">Tekrar Dene</button>';
+      resultEl.classList.add('show');
+      resultEl.querySelector('.r-reset').addEventListener('click', function() { initQuiz(box); });
+    }
+  }
+  document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.quiz-box').forEach(initQuiz);
+  });
+})();
+</script>
+  </body>
+</html>

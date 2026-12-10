@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>Veri Doğrulama — MongoDB | Evrim Ersin Kangal</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍃</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="canonical" href="https://kangal.github.io/blog/mongoDB/data7/">
+    <style>
+      body { font-family: Arial, sans-serif; margin: 40px; }
+      table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+      th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+      th { background-color: #f4f4f4; font-weight: bold; }
+      td { background-color: #fff; }
+      code { background-color: #e8f5e9; color: #2e7d32; padding: 2px 4px; border-radius: 4px; font-family: "Courier New", monospace; }
+      pre { background-color: #f4f4f4; color: #000; overflow-x: auto; font-size: 16px; line-height: 1.5; font-family: "Courier New", monospace; text-align: left; white-space: pre-wrap; min-width: 400px; max-width: 800px; padding: 10px; border-radius: 4px; display: block; margin: 10px 0; }
+    .viz-card { background:#fff; border:1px solid #e0e6ee; border-radius:10px; padding:18px; margin:18px auto; max-width:820px; box-shadow:0 4px 14px rgba(77,179,61,0.10); }
+      .viz-title { font-size:0.95rem; font-weight:700; color:#2e7d32; margin:0 0 4px; text-align:center; }
+      .viz-caption { font-size:0.82rem; color:#666; text-align:center; margin-top:8px; font-style:italic; }
+      .viz-svg { display:block; width:100%; height:auto; max-width:100%; }
+  /* ex-cozumlu */
+.ex-section{margin:28px 0}
+.ex-card{border:1px solid #c8e6c9;border-left:5px solid #2e7d32;border-radius:10px;padding:12px 16px;margin:16px 0;background:#fff}
+.ex-card h4{color:#2e7d32;font-size:1.05rem;margin:0 0 6px}
+.ex-lvl{display:inline-block;font-size:.75rem;padding:1px 8px;border-radius:10px;background:#e8f5e9;color:#1b5e20;margin-left:6px}
+.ex-res{background:#e3f2fd;border-radius:6px;padding:6px 10px;margin:8px 0}
+.ex-tip{background:#fff8e1;border-left:4px solid #f9a825;border-radius:6px;padding:6px 10px;margin:8px 0}
+.intu-box{background:#f1f8e9;border:1px dashed #7cb342;border-radius:8px;padding:10px 14px;margin:14px 0}
+.study-box{background:#e3f2fd;border:1px solid #90caf9;border-radius:10px;padding:12px 16px;margin:16px 0}
+.lesson-nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:30px 0 10px}
+.lesson-nav a{display:inline-block;padding:6px 14px;border:1px solid #2e7d32;border-radius:20px;color:#2e7d32;text-decoration:none}
+</style>
+  </head>
+  <body class="fixed-top-nav">
+    <header>
+      <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top">
+        <div class="container">
+          <a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a>
+          <div class="collapse navbar-collapse text-right" id="navbarNav">
+            <ul class="navbar-nav ml-auto flex-nowrap">
+              <li class="nav-item"><a class="nav-link" href="/">about</a></li>
+              <li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li>
+              <li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li>
+            </ul>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <div class="container mt-5">
+      <div class="post">
+      <header class="post-header">
+        <h2 class="post-title">7. MongoDB'de Veri Doğrulama (Validation)</h2>
+      </header>
+        <article class="post-content" style="text-align:justify">
+            <div class="container">
+
+<div class="viz-card">
+  <div class="viz-title">📌 Şekil 1 — Schema Validation</div>
+  <svg class="viz-svg" viewBox="0 0 600 160" xmlns="http://www.w3.org/2000/svg">
+    <rect x="40" y="40" width="520" height="80" rx="10" fill="#43A047" fill-opacity="0.15" stroke="#43A047" stroke-width="2"/>
+    <text x="300" y="75" font-size="15" fill="#2e7d32" text-anchor="middle" font-weight="700">Schema Validation</text>
+    <text x="300" y="100" font-size="11" fill="#444" text-anchor="middle">MongoDB konsepti — detaylar aşağıdaki anlatımda</text>
+  </svg>
+  <div class="viz-caption">Schema Validation kavramı — pratik kullanım aşağıda.</div>
+</div>
+
+<div class="viz-card">
+  <div class="viz-title">📋 Şekil 1 — JSON Schema Validation Akışı</div>
+  <svg class="viz-svg" viewBox="0 0 600 280" xmlns="http://www.w3.org/2000/svg">
+    <rect x="20" y="60" width="130" height="160" rx="10" fill="#0277BD" fill-opacity="0.15" stroke="#0277BD"/>
+    <text x="85" y="85" font-size="11" font-weight="700" fill="#0277BD" text-anchor="middle">İstemci</text>
+    <text x="85" y="105" font-size="22" text-anchor="middle">📤</text>
+    <g font-size="8" font-family="monospace" fill="#444">
+      <text x="30" y="135">insertOne({</text>
+      <text x="35" y="148">name:"Ali",</text>
+      <text x="35" y="161">age:"yirmi",</text>
+      <text x="35" y="174">email:"x"</text>
+      <text x="30" y="187">})</text>
+    </g>
+    <text x="85" y="208" font-size="9" fill="#666" text-anchor="middle">Bozuk veri</text>
+
+    <line x1="155" y1="140" x2="200" y2="140" stroke="#666" stroke-width="2"/>
+    <polygon points="200,140 194,136 194,144" fill="#666"/>
+
+    <rect x="205" y="60" width="170" height="160" rx="10" fill="#ef6c00" fill-opacity="0.15" stroke="#ef6c00" stroke-width="2"/>
+    <text x="290" y="85" font-size="11" font-weight="700" fill="#ef6c00" text-anchor="middle">VALIDATOR</text>
+    <text x="290" y="103" font-size="20" text-anchor="middle">🛡️</text>
+    <g font-size="8" font-family="monospace" fill="#444">
+      <text x="220" y="125">validator:{</text>
+      <text x="225" y="138">$jsonSchema:{</text>
+      <text x="230" y="151">required:["name"]</text>
+      <text x="230" y="164">age:{bsonType:</text>
+      <text x="240" y="175">"int"}</text>
+      <text x="230" y="188">email:{pattern:".."}</text>
+      <text x="225" y="201">}}</text>
+    </g>
+
+    <g>
+      <line x1="380" y1="100" x2="425" y2="80" stroke="#2e7d32" stroke-width="2"/>
+      <polygon points="425,80 419,79 423,86" fill="#2e7d32"/>
+      <text x="402" y="75" font-size="10" font-weight="700" fill="#2e7d32" text-anchor="middle">✓ geçti</text>
+    </g>
+    <g>
+      <line x1="380" y1="180" x2="425" y2="200" stroke="#c62828" stroke-width="2"/>
+      <polygon points="425,200 419,201 423,194" fill="#c62828"/>
+      <text x="402" y="220" font-size="10" font-weight="700" fill="#c62828" text-anchor="middle">✗ reddet</text>
+    </g>
+
+    <rect x="430" y="40" width="155" height="80" rx="8" fill="#2e7d32" fill-opacity="0.15" stroke="#2e7d32"/>
+    <text x="507" y="60" font-size="11" font-weight="700" fill="#2e7d32" text-anchor="middle">Koleksiyona Yaz</text>
+    <text x="507" y="80" font-size="20" text-anchor="middle">💾</text>
+    <text x="507" y="105" font-size="9" fill="#666" text-anchor="middle">Document saved</text>
+
+    <rect x="430" y="160" width="155" height="80" rx="8" fill="#c62828" fill-opacity="0.15" stroke="#c62828"/>
+    <text x="507" y="180" font-size="11" font-weight="700" fill="#c62828" text-anchor="middle">WriteError</text>
+    <text x="507" y="200" font-size="20" text-anchor="middle">🚫</text>
+    <text x="507" y="225" font-size="8" fill="#444" text-anchor="middle">document failed</text>
+    <text x="507" y="237" font-size="8" fill="#444" text-anchor="middle">validation</text>
+
+    <text x="300" y="35" font-size="13" font-weight="700" fill="#1a2530" text-anchor="middle">Schema kapısı — bozuk veri DB'ye giremez</text>
+    <text x="300" y="265" font-size="9" fill="#666" text-anchor="middle" font-style="italic">collMod ile mevcut koleksiyona da eklenebilir</text>
+  </svg>
+  <div class="viz-caption">Validator, MongoDB içinde çalışan bir 'kapı görevlisi'dir. Her insert/update'te dokümanı schema ile karşılaştırır; uymazsa reddeder.</div>
+</div>
+<h3>Giriş — Neden Veri Doğrulama?</h3>
+MongoDB varsayılan olarak <b>esnek şemalı</b> (flexible schema, halk arasında "schema-less") bir veritabanıdır. Yani aynı koleksiyona farklı yapıda dökümanlar ekleyebilirsiniz. Bu esneklik avantaj olabileceği gibi, kontrolsüz veri girişine de yol açabilir.
+<p></p>
+Veri doğrulama (schema validation), MongoDB'ye <b>"şu kurallara uymayan dökümanları kabul etme"</b> demektir.
+<div class="intu-box"><b>💡 Sezgi / Neden önemli?</b> Uygulama kodundaki bir hata, bir gün <code>yas: "yirmi"</code> veya <code>email</code>'siz bir kullanıcı yazabilir; bu hatalı kayıt aylar sonra raporları bozar. Doğrulama kuralını veritabanının kendisine koymak, hangi program yazarsa yazsın (Python, Node, Compass) aynı kuralın uygulanmasını garanti eder. Kurallar <b>JSON Schema</b> (bir JSON belgesinin hangi alanları, tipleri ve sınırları taşıması gerektiğini tanımlayan standart) ile yazılır; MongoDB bunun <code>$jsonSchema</code> adlı, BSON tiplerini (<code>bsonType</code>) de tanıyan sürümünü kullanır. Kural <b>insert</b> ve <b>update</b> sırasında kontrol edilir; mevcut dokümanlar geriye dönük kontrol edilmez.</div>
+
+<div class="ex-card"><h4>Örnek — Şemasız koleksiyonda karışık tipler <span class="ex-lvl">Kolay</span></h4>
+<p><b>Soru:</b> Hiçbir doğrulama kuralı olmayan <code>kullanicilar</code> koleksiyonuna iki kayıt ekleniyor: birinde <code>yas</code> sayı, diğerinde metin. MongoDB hata verir mi?</p>
+<pre>db.kullanicilar.insertOne({ ad: "Ayşe", yas: 22 })
+db.kullanicilar.insertOne({ ad: "Mehmet", yas: "yirmi iki" })
+// Her iki işlem de acknowledged: true içeren bir sonuç döner</pre>
+<div class="ex-res"><b>Sonuç:</b> İkisi de kabul edilir. Doğrulama kuralı olmadığı için MongoDB tip denetimi yapmaz. Sorun, hatalı kaydın ilerleyen sorgularda ortaya çıkmasıdır.</div>
+<div class="ex-tip"><b>Günlük hayat benzetmesi:</b> Kapısında görevlisi olmayan bir binaya herkes girebilir; kimin ne olduğunu kontrol eden yoktur. Validation, bu kapıdaki görevlidir.</div>
+</div>
+
+<div class="ex-card"><h4>Örnek — Tip karmaşası ortalamayı sessizce bozar <span class="ex-lvl">Orta</span></h4>
+<p><b>Soru:</b> Yukarıdaki iki kayıttan sonra yaş ortalaması <code>$avg</code> ile hesaplanırsa sonuç ne olur?</p>
+<pre>db.kullanicilar.aggregate([
+  { $group: { _id: null, ortalamaYas: { $avg: "$yas" } } }
+])</pre>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li><code>$avg</code> yalnızca sayısal değerleri hesaba katar.</li>
+<li>"yirmi iki" metni sayısal olmadığı için yok sayılır.</li>
+<li>Ortalama yalnızca <code>22</code> değeri üzerinden hesaplanır ve sonuç <code>ortalamaYas: 22</code> olur.</li>
+</ol>
+<div class="ex-res"><b>Sonuç:</b> Sorgu hata vermez, ama sonuç yanlıştır ve kimse fark etmeyebilir. Şema ile tipi baştan kilitlemek bu sessiz hatayı önler.</div>
+</div>
+
+<h3>1. JSON Schema ile Validation</h3>
+<pre>
+db.createCollection("kullanicilar", {
+  validator: {
+    $jsonSchema: {
+      bsonType: "object",
+      required: ["ad", "email", "yas"],
+      properties: {
+        ad: {
+          bsonType: "string",
+          description: "Ad zorunlu ve string olmalı"
+        },
+        email: {
+          bsonType: "string",
+          pattern: "^.+@.+\\..+$",
+          description: "Geçerli email formatı"
+        },
+        yas: {
+          bsonType: "int",
+          minimum: 0,
+          maximum: 150,
+          description: "0-150 arası int"
+        },
+        rol: {
+          enum: ["admin", "user", "guest"],
+          description: "Sadece bu değerler kabul edilir"
+        }
+      }
+    }
+  }
+})
+</pre>
+
+<div class="ex-card"><h4>Örnek — Zorunlu alan eksik <span class="ex-lvl">Kolay</span></h4>
+<p><b>Soru:</b> Yukarıdaki <code>kullanicilar</code> şemasında <code>ad</code>, <code>email</code> ve <code>yas</code> zorunludur. <code>yas</code> alanı olmayan bu kayıt eklenebilir mi?</p>
+<pre>db.kullanicilar.insertOne({ ad: "Ali", email: "ali@x.com" })
+// MongoServerError: Document failed validation</pre>
+<div class="ex-res"><b>Sonuç:</b> Kayıt reddedilir. <code>required</code> listesindeki her alan dokümanda bulunmak zorundadır; eksik olan alan, kuralın ihlali sayılır.</div>
+<div class="ex-tip"><b>Günlük hayat benzetmesi:</b> Bir başvuru formunda "T.C. kimlik no" kutusu zorunlu işaretlenmişse, boş bırakılan form işleme alınmaz.</div>
+</div>
+
+<div class="ex-card"><h4>Örnek — Desen (pattern) kontrolü, PyMongo ile <span class="ex-lvl">Orta</span></h4>
+<p><b>Soru:</b> <code>email</code> alanına <code>"ali@x"</code> yazılırsa (noktadan sonrası yok) ne olur? Uygulama bu hatayı nasıl yakalar?</p>
+<pre>from pymongo import MongoClient
+from pymongo.errors import WriteError
+
+db = MongoClient("mongodb://localhost:27017")["okul"]
+try:
+    db.kullanicilar.insert_one({"ad": "Ali", "email": "ali@x", "yas": 20})
+except WriteError as e:
+    print("Reddedildi, kod:", e.code)</pre>
+<div class="ex-res"><b>Sonuç:</b> <code>"ali@x"</code> <code>^.+@.+\..+$</code> desenine uymaz; çıktı <code>Reddedildi, kod: 121</code> olur.</div>
+<div class="ex-tip"><b>Sık yapılan hata:</b> Desen şemanın içinde bir metin olarak yazıldığı için ters bölü kaçış gerektirir: mongosh/JavaScript metninde <code>"^.+@.+\\..+$"</code> yazılır (yukarıdaki şemada olduğu gibi). Python metninde de aynı şekilde <code>\\.</code> yazılır ya da ham metin (<code>r"^.+@.+\..+$"</code>) kullanılır.</div>
+</div>
+
+<h3>2. Mevcut Koleksiyona Validation Ekleme</h3>
+<pre>
+db.runCommand({
+  collMod: "kullanicilar",
+  validator: {
+    $jsonSchema: {
+      bsonType: "object",
+      required: ["email"],
+      properties: {
+        email: { bsonType: "string", pattern: "^.+@.+$" }
+      }
+    }
+  },
+  validationLevel: "strict",   // strict | moderate
+  validationAction: "error"    // error | warn
+})
+</pre>
+
+<h4>📊 Validation Level &amp; Action</h4>
+<div class="viz-card">
+  <div class="viz-title">validationLevel — hangi işlemde kontrol yapılır?</div>
+  <svg class="viz-svg" viewBox="0 0 640 250" xmlns="http://www.w3.org/2000/svg">
+    <rect x="10" y="10" width="125" height="40" rx="6" fill="#e8eaf0" stroke="#90a4ae"/>
+    <text x="72" y="35" font-size="11" font-weight="700" fill="#1a2530" text-anchor="middle">validationLevel</text>
+    <rect x="145" y="10" width="150" height="40" rx="6" fill="#e3f2fd" stroke="#0277BD"/>
+    <text x="220" y="35" font-size="11" font-weight="700" fill="#0277BD" text-anchor="middle">Insert</text>
+    <rect x="305" y="10" width="160" height="40" rx="6" fill="#e3f2fd" stroke="#0277BD"/>
+    <text x="385" y="28" font-size="11" font-weight="700" fill="#0277BD" text-anchor="middle">Update</text>
+    <text x="385" y="43" font-size="10" fill="#444" text-anchor="middle">(kurala uyan doküman)</text>
+    <rect x="475" y="10" width="155" height="40" rx="6" fill="#e3f2fd" stroke="#0277BD"/>
+    <text x="552" y="28" font-size="11" font-weight="700" fill="#0277BD" text-anchor="middle">Update</text>
+    <text x="552" y="43" font-size="10" fill="#444" text-anchor="middle">(kurala uymayan eski)</text>
+
+    <rect x="10" y="62" width="125" height="80" rx="6" fill="#e8eaf0" stroke="#90a4ae"/>
+    <text x="72" y="107" font-size="13" font-weight="700" fill="#1a2530" text-anchor="middle">strict</text>
+    <rect x="145" y="62" width="150" height="80" rx="6" fill="#e8f5e9" stroke="#2e7d32" stroke-width="2"/>
+    <text x="220" y="97" font-size="11" font-weight="700" fill="#2e7d32" text-anchor="middle">Kontrol et</text>
+    <text x="220" y="115" font-size="10" fill="#444" text-anchor="middle">uymuyorsa reddet</text>
+    <rect x="305" y="62" width="160" height="80" rx="6" fill="#e8f5e9" stroke="#2e7d32" stroke-width="2"/>
+    <text x="385" y="97" font-size="11" font-weight="700" fill="#2e7d32" text-anchor="middle">Kontrol et</text>
+    <text x="385" y="115" font-size="10" fill="#444" text-anchor="middle">uymuyorsa reddet</text>
+    <rect x="475" y="62" width="155" height="80" rx="6" fill="#e8f5e9" stroke="#2e7d32" stroke-width="2"/>
+    <text x="552" y="97" font-size="11" font-weight="700" fill="#2e7d32" text-anchor="middle">Kontrol et</text>
+    <text x="552" y="115" font-size="10" fill="#444" text-anchor="middle">uymuyorsa reddet</text>
+
+    <rect x="10" y="154" width="125" height="80" rx="6" fill="#e8eaf0" stroke="#90a4ae"/>
+    <text x="72" y="199" font-size="13" font-weight="700" fill="#1a2530" text-anchor="middle">moderate</text>
+    <rect x="145" y="154" width="150" height="80" rx="6" fill="#e8f5e9" stroke="#2e7d32" stroke-width="2"/>
+    <text x="220" y="189" font-size="11" font-weight="700" fill="#2e7d32" text-anchor="middle">Kontrol et</text>
+    <text x="220" y="207" font-size="10" fill="#444" text-anchor="middle">uymuyorsa reddet</text>
+    <rect x="305" y="154" width="160" height="80" rx="6" fill="#e8f5e9" stroke="#2e7d32" stroke-width="2"/>
+    <text x="385" y="189" font-size="11" font-weight="700" fill="#2e7d32" text-anchor="middle">Kontrol et</text>
+    <text x="385" y="207" font-size="10" fill="#444" text-anchor="middle">uymuyorsa reddet</text>
+    <rect x="475" y="154" width="155" height="80" rx="6" fill="#fff3e0" stroke="#ef6c00" stroke-width="2"/>
+    <text x="552" y="189" font-size="11" font-weight="700" fill="#ef6c00" text-anchor="middle">Kontrol edilmez</text>
+    <text x="552" y="207" font-size="10" fill="#444" text-anchor="middle">güncelleme kabul</text>
+  </svg>
+  <div class="viz-caption">strict her işlemde kontrol eder. moderate, kural eklenmeden önceki hatalı eski dokümanların güncellenmesine izin verir.</div>
+</div>
+<table>
+  <tr><th>Parametre</th><th>Değer</th><th>Anlamı</th></tr>
+  <tr><td rowspan="2"><b>validationLevel</b></td><td><code>strict</code></td><td>Tüm insert/update'lerde kontrol</td></tr>
+  <tr><td><code>moderate</code></td><td>Insert'ler her zaman kontrol edilir; update'lerde ise yalnızca zaten kurallara uyan dokümanlar kontrol edilir (kural eklenmeden önceki hatalı eski dokümanlar güncellenebilir)</td></tr>
+  <tr><td rowspan="2"><b>validationAction</b></td><td><code>error</code></td><td>Hata fırlatır, işlem reddedilir</td></tr>
+  <tr><td><code>warn</code></td><td>Uyarı verir ama işlemi kabul eder</td></tr>
+</table>
+
+<div class="ex-card"><h4>Örnek — warn modunda kuralı kademeli açmak <span class="ex-lvl">Kolay</span></h4>
+<p><b>Soru:</b> Canlı <code>siparisler</code> koleksiyonuna "tutar sıfırdan büyük olmalı" kuralı eklenecek. Hemen hata vermesini istemiyoruz; önce uyarı izleyeceğiz.</p>
+<pre>db.runCommand({
+  collMod: "siparisler",
+  validator: {
+    $jsonSchema: {
+      bsonType: "object",
+      required: ["tutar"],
+      properties: { tutar: { bsonType: "number", minimum: 0 } }
+    }
+  },
+  validationAction: "warn"
+})
+
+db.siparisler.insertOne({ tutar: -5 })
+// Beklenen: kayıt eklenir (acknowledged: true); sunucu logunda uyarı kaydı oluşur</pre>
+<div class="ex-res"><b>Sonuç:</b> <code>warn</code> modunda ihlal edilen kayıt yine de yazılır. Sunucu logunda yeni uyarı görünmemeye başlayınca <code>validationAction: "error"</code> yapılabilir.</div>
+<div class="ex-tip"><b>Not:</b> Bu örnekteki kural <code>minimum: 0</code> olduğu için sıfır değeri kabul edilir; "kesinlikle sıfırdan büyük" için ayrıca <code>exclusiveMinimum: true</code> gerekir.</div>
+</div>
+
+<div class="ex-card"><h4>Örnek — moderate ile eski hatalı kayıt güncellemesi <span class="ex-lvl">Orta</span></h4>
+<p><b>Soru:</b> Kural eklenmeden önce <code>kullanicilar2</code> içine <code>email: "yok"</code> olan bir kayıt girilmiş. Kural eklendikten sonra bu kaydın yalnızca <code>yas</code> alanı güncellenirse ne olur? <code>moderate</code> ile <code>strict</code> farklı mı davranır?</p>
+<pre>db.kullanicilar2.insertOne({ ad: "Ali", email: "yok" })
+
+db.runCommand({
+  collMod: "kullanicilar2",
+  validator: { $jsonSchema: { bsonType: "object",
+    properties: { email: { bsonType: "string", pattern: "^.+@.+$" } } } },
+  validationLevel: "moderate"
+})
+
+db.kullanicilar2.updateOne({ ad: "Ali" }, { $set: { yas: 30 } })
+// moderate: acknowledged, modifiedCount: 1 (eski kayıt kontrol edilmez)
+// validationLevel: "strict" yapılıp aynı güncelleme tekrarlanırsa: WriteError</pre>
+<div class="ex-res"><b>Sonuç:</b> <code>moderate</code> seviyesinde güncelleme kabul edilir; <code>strict</code> seviyesinde ise dokümanın kuralı hâlâ çiğnediği için reddedilir.</div>
+<div class="ex-tip"><b>Günlük hayat benzetmesi:</b> Yeni trafik kuralı çıktığında eski, kurala aykırı bir araç yalnızca park yeri değiştirirken denetlenir; her hareketinde değil. <code>moderate</code> bu yaklaşımdır.</div>
+</div>
+
+<h3>3. JSON Schema Veri Tipleri</h3>
+<div class="viz-card">
+  <div class="viz-title">Sayısal BSON tipleri — "number" hepsini kapsar</div>
+  <svg class="viz-svg" viewBox="0 0 640 250" xmlns="http://www.w3.org/2000/svg">
+    <rect x="10" y="10" width="620" height="230" rx="12" fill="#e8f5e9" stroke="#2e7d32" stroke-width="2"/>
+    <text x="320" y="36" font-size="14" font-weight="700" fill="#2e7d32" text-anchor="middle">number</text>
+    <text x="320" y="54" font-size="11" fill="#444" text-anchor="middle">tüm sayı tipleri</text>
+
+    <rect x="25" y="75" width="140" height="145" rx="8" fill="#e3f2fd" stroke="#0277BD" stroke-width="2"/>
+    <text x="95" y="102" font-size="13" font-weight="700" fill="#0277BD" text-anchor="middle">int</text>
+    <text x="95" y="124" font-size="11" fill="#444" text-anchor="middle">32 bit tam sayı</text>
+    <text x="95" y="160" font-size="11" fill="#444" text-anchor="middle">Örnek: 5</text>
+    <text x="95" y="180" font-size="10" font-family="monospace" fill="#1a2530" text-anchor="middle">NumberInt(5)</text>
+
+    <rect x="180" y="75" width="140" height="145" rx="8" fill="#e3f2fd" stroke="#0277BD" stroke-width="2"/>
+    <text x="250" y="102" font-size="13" font-weight="700" fill="#0277BD" text-anchor="middle">long</text>
+    <text x="250" y="124" font-size="11" fill="#444" text-anchor="middle">64 bit tam sayı</text>
+    <text x="250" y="160" font-size="11" fill="#444" text-anchor="middle">Örnek: 5</text>
+    <text x="250" y="180" font-size="10" font-family="monospace" fill="#1a2530" text-anchor="middle">NumberLong(5)</text>
+
+    <rect x="335" y="75" width="140" height="145" rx="8" fill="#fff3e0" stroke="#ef6c00" stroke-width="2"/>
+    <text x="405" y="102" font-size="13" font-weight="700" fill="#ef6c00" text-anchor="middle">double</text>
+    <text x="405" y="124" font-size="11" fill="#444" text-anchor="middle">64 bit kayan nokta</text>
+    <text x="405" y="160" font-size="11" fill="#444" text-anchor="middle">Örnek: 5.5</text>
+    <text x="405" y="180" font-size="10" font-family="monospace" fill="#1a2530" text-anchor="middle">5.5</text>
+
+    <rect x="490" y="75" width="130" height="145" rx="8" fill="#fff3e0" stroke="#ef6c00" stroke-width="2"/>
+    <text x="555" y="102" font-size="13" font-weight="700" fill="#ef6c00" text-anchor="middle">decimal</text>
+    <text x="555" y="124" font-size="11" fill="#444" text-anchor="middle">128 bit ondalık</text>
+    <text x="555" y="160" font-size="11" fill="#444" text-anchor="middle">Örnek: 5.5</text>
+    <text x="555" y="180" font-size="10" font-family="monospace" fill="#1a2530" text-anchor="middle">NumberDecimal</text>
+    <text x="555" y="194" font-size="10" font-family="monospace" fill="#1a2530" text-anchor="middle">("5.5")</text>
+  </svg>
+  <div class="viz-caption">bsonType: "int" yalnızca 32 bit tam sayıyı kabul eder; her sayı tipini kabul etmek için "number" kullanılır.</div>
+</div>
+<table>
+  <tr><th>bsonType</th><th>Açıklama</th></tr>
+  <tr><td><code>"string"</code></td><td>Metin</td></tr>
+  <tr><td><code>"int"</code> / <code>"long"</code></td><td>Tam sayı</td></tr>
+  <tr><td><code>"double"</code> / <code>"decimal"</code></td><td>Ondalık sayı</td></tr>
+  <tr><td><code>"number"</code></td><td>Herhangi bir sayı (int, long, double, decimal) — tip karmaşasını önlemek için kullanışlı</td></tr>
+  <tr><td><code>"bool"</code></td><td>Boolean</td></tr>
+  <tr><td><code>"date"</code></td><td>Tarih</td></tr>
+  <tr><td><code>"objectId"</code></td><td>MongoDB ID</td></tr>
+  <tr><td><code>"array"</code></td><td>Dizi</td></tr>
+  <tr><td><code>"object"</code></td><td>İç içe nesne</td></tr>
+  <tr><td><code>"null"</code></td><td>Null değer</td></tr>
+</table>
+
+<div class="ex-card"><h4>Örnek — int ile long farkı (mongosh) <span class="ex-lvl">Orta</span></h4>
+<p><b>Soru:</b> Şema <code>sayi</code> alanı için <code>bsonType: "int"</code> istiyor. Hangi değerler kabul edilir?</p>
+<pre>db.tipTest.drop()
+db.createCollection("tipTest", { validator: { $jsonSchema: {
+  bsonType: "object",
+  properties: { sayi: { bsonType: "int" } }
+}}})
+
+db.tipTest.insertOne({ sayi: NumberInt(5) })    // kabul
+db.tipTest.insertOne({ sayi: NumberLong(5) })   // red: Document failed validation</pre>
+<div class="ex-res"><b>Sonuç:</b> Yalnızca 32 bit <code>NumberInt</code> kabul edilir. 64 bit <code>NumberLong</code> ise <code>int</code> değildir. Kuralı "tüm tam sayılar" olarak yazmak için <code>bsonType: ["int", "long"]</code> veya <code>"number"</code> kullanılır.</div>
+<div class="ex-tip"><b>Sık yapılan hata:</b> Değerin küçük olması tipinin <code>int</code> olduğu anlamına gelmez; kullandığınız sürücü ya da araç sayıyı <code>long</code> veya <code>double</code> olarak gönderebilir. Emin değilseniz şemada <code>"number"</code> kullanın.</div>
+</div>
+
+<div class="ex-card"><h4>Örnek — Opsiyonel alan için birden çok tip <span class="ex-lvl">Kolay</span></h4>
+<p><b>Soru:</b> <code>ikinciAd</code> alanı hem metin hem de <code>null</code> olabilsin; <code>ad</code> ise yalnızca metin olsun.</p>
+<pre>db.createCollection("kisiler", { validator: { $jsonSchema: {
+  bsonType: "object",
+  required: ["ad"],
+  properties: {
+    ad:       { bsonType: "string" },
+    ikinciAd: { bsonType: ["string", "null"] }
+  }
+}}})
+
+db.kisiler.insertOne({ ad: "Ali", ikinciAd: null })   // kabul
+db.kisiler.insertOne({ ad: "Ali", ikinciAd: 5 })      // red</pre>
+<div class="ex-res"><b>Sonuç:</b> <code>bsonType</code> bir dizi alabilir; alan, dizideki tiplerden herhangi biriyse kabul edilir.</div>
+<div class="ex-tip"><b>Günlük hayat benzetmesi:</b> Formdaki "ikinci ad" kutusu boş bırakılabilir. Bu, "boş ya da metin" kuralının karşılığıdır.</div>
+</div>
+
+<h3>4. Karmaşık Schema Örneği</h3>
+<pre>
+db.createCollection("urunler", {
+  validator: {
+    $jsonSchema: {
+      bsonType: "object",
+      required: ["ad", "fiyat", "stok"],
+      properties: {
+        ad: {
+          bsonType: "string",
+          minLength: 2,
+          maxLength: 100
+        },
+        fiyat: {
+          bsonType: "number",     // "double" yazılsaydı mongosh'ta 100 veya 100.0 (Int32 olarak
+                                  // saklanır) reddedilirdi; "number" tüm sayı tiplerini kabul eder
+          minimum: 0,
+          exclusiveMinimum: true  // 0'dan büyük olmalı (0 kabul edilmez)
+        },
+        stok: {
+          bsonType: "int",
+          minimum: 0
+        },
+        kategori: {
+          enum: ["elektronik", "giyim", "gıda", "kitap"]
+        },
+        etiketler: {
+          bsonType: "array",
+          items: { bsonType: "string" },
+          minItems: 1,
+          maxItems: 10
+        },
+        adres: {
+          bsonType: "object",
+          required: ["sehir"],
+          properties: {
+            sehir: { bsonType: "string" },
+            ilce: { bsonType: "string" }
+          }
+        }
+      }
+    }
+  }
+})
+
+// Geçerli döküman
+db.urunler.insertOne({
+  ad: "Klavye",
+  fiyat: 299.99,
+  stok: 10,
+  kategori: "elektronik",
+  etiketler: ["mekanik", "rgb"]
+})
+
+// HATA: kategori geçersiz ("yanlış" enum listesinde yok)
+// → MongoServerError: Document failed validation
+db.urunler.insertOne({
+  ad: "Test",
+  fiyat: 100.0,
+  stok: 5,
+  kategori: "yanlış"
+})
+</pre>
+
+<details style="background:#f8f9fa;border-left:4px solid #2e7d32;padding:12px 16px;margin:14px 0;border-radius:4px;">
+  <summary style="font-weight:600;color:#2e7d32;cursor:pointer;">📝 Mini Sorular — Validation</summary>
+  <ol style="margin-top:10px;">
+    <li>Bir koleksiyonun zorunlu alanları nasıl belirlenir?
+      <details><summary>İpucu</summary><code>required: ["alan1", "alan2"]</code></details>
+    </li>
+    <li>Bir alanın belirli değerlerden biri olmasını nasıl sağlarsınız?
+      <details><summary>İpucu</summary><code>enum: ["a", "b", "c"]</code></details>
+    </li>
+    <li>String alanın min/max uzunluğu nasıl ayarlanır?
+      <details><summary>İpucu</summary><code>minLength</code> ve <code>maxLength</code></details>
+    </li>
+    <li>Sayısal alanın minimum değeri nasıl belirlenir?
+      <details><summary>İpucu</summary><code>minimum: 0</code> (exclusiveMinimum ile sıkı)</details>
+    </li>
+    <li>Email regex doğrulaması için hangi özellik?
+      <details><summary>İpucu</summary><code>pattern: "^.+@.+\\..+$"</code></details>
+    </li>
+    <li>Validation hatası verince işlem reddedilsin için?
+      <details><summary>İpucu</summary><code>validationAction: "error"</code></details>
+    </li>
+  </ol>
+</details>
+
+<div class="ex-card"><h4>Örnek — Birden çok kural aynı anda ihlal edilir <span class="ex-lvl">Orta</span></h4>
+<p><b>Soru:</b> <code>urunler</code> şemasında <code>ad</code> en az 2 karakter ve <code>fiyat</code> sıfırdan büyük olmalı. Aşağıdaki kayıt kaç kuralı çiğner?</p>
+<pre>db.urunler.insertOne({ ad: "A", fiyat: 0, stok: 3, kategori: "kitap" })</pre>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li><code>"A"</code> metni 1 karakterdir; <code>minLength: 2</code> ihlal edilir.</li>
+<li><code>fiyat: 0</code>, <code>exclusiveMinimum: true</code> ile çelişir (0 kabul edilmez).</li>
+<li>İki ihlal de aynı hata içinde raporlanır, sonuç <b>red</b>.</li>
+</ol>
+<div class="ex-res"><b>Sonuç:</b> Kayıt reddedilir. Hata ayrıntısında her iki kuralın da ihlal edildiği görülür.</div>
+</div>
+
+<div class="ex-card"><h4>Örnek — Dizi sınırları ve opsiyonel alan <span class="ex-lvl">Kolay</span></h4>
+<p><b>Soru:</b> <code>etiketler</code> alanı yazılırsa en az 1, en fazla 10 elemanlı olmalı. Şu iki kayıt ne olur?</p>
+<pre>// (a) etiketler alanı hiç yazılmamış
+db.urunler.insertOne({ ad: "Kalem", fiyat: 12.5, stok: 100, kategori: "kitap" })
+
+// (b) etiketler boş dizi
+db.urunler.insertOne({ ad: "Kalem", fiyat: 12.5, stok: 100, kategori: "kitap", etiketler: [] })</pre>
+<div class="ex-res"><b>Sonuç:</b> (a) kabul edilir, çünkü <code>etiketler</code> zorunlu değildir ve kural yalnızca alan varsa denetlenir. (b) reddedilir, çünkü <code>minItems: 1</code> boş diziye izin vermez.</div>
+<div class="ex-tip"><b>Sık yapılan hata:</b> "Opsiyonel" ile "boş olabilir" aynı şey değildir. Alan yazıldığında kuralın tamamı uygulanır.</div>
+</div>
+
+<h3>5. Doğrulama Hatalarını Anlama</h3>
+<pre>
+try {
+  db.urunler.insertOne({ ad: "X", fiyat: -10, stok: 5 });
+  // İki kural ihlal ediliyor: ad 2 karakterden kısa (minLength: 2), fiyat 0'dan büyük değil
+} catch (e) {
+  printjson(e.errInfo.details);
+  // operatorName: "$jsonSchema", schemaRulesNotSatisfied: [ ... hangi alan, hangi kural ... ]
+}
+</pre>
+
+<div class="ex-card"><h4>Örnek — PyMongo ile reddedilen kaydın kuralını okumak <span class="ex-lvl">Orta</span></h4>
+<p><b>Soru:</b> Uygulama, reddedilen bir kaydın hangi kuralı çiğnediğini loglamak istiyor. <code>WriteError</code> içinden bu bilgiyi nasıl alırız?</p>
+<pre>from pymongo import MongoClient
+from pymongo.errors import WriteError
+
+db = MongoClient("mongodb://localhost:27017")["magaza"]
+try:
+    db.urunler.insert_one({"ad": "A", "fiyat": 0, "stok": 3, "kategori": "kitap"})
+except WriteError as e:
+    detay = e.details["errInfo"]["details"]
+    print(detay["operatorName"])   # beklenen: $jsonSchema</pre>
+<div class="ex-res"><b>Sonuç:</b> Ekranda <code>$jsonSchema</code> yazar; bu, hatanın bir şema kuralından geldiğini gösterir. Alan ayrıntısı için <code>schemaRulesNotSatisfied</code> listesine bakılır.</div>
+<div class="ex-tip"><b>İpucu:</b> Hata ayrıntısının biçimi MongoDB sürümüne göre küçük farklılıklar gösterebilir; kodda sabit bir metin yerine anahtar adlarını kullanın.</div>
+</div>
+
+<div class="ex-card"><h4>Örnek — mongosh'ta ihlal edilen kuralları listelemek <span class="ex-lvl">Orta</span></h4>
+<p><b>Soru:</b> Aynı kayıt mongosh'ta eklenirken hangi kuralların çiğnendiğini tek tek yazdırın.</p>
+<pre>try {
+  db.urunler.insertOne({ ad: "A", fiyat: 0, stok: 3, kategori: "kitap" })
+} catch (e) {
+  e.errInfo.details.schemaRulesNotSatisfied.forEach(kural => {
+    printjson(kural)
+  })
+}</pre>
+<div class="ex-res"><b>Sonuç:</b> Her kural için bir nesne yazdırılır. Nesnelerin içinde ihlal edilen alan adları ve kural adları bulunur. Çıktının kesin metni sürüme göre değişebilir; önemli olan yapıyı okuyabilmektir.</div>
+<div class="ex-tip"><b>Günlük hayat benzetmesi:</b> Sınav kağıdında "yanlış" işaretlenen her soru ayrı ayrı gösterilir; sadece "sınav başarısız" yazması yetmez.</div>
+</div>
+
+<h3>Sorular</h3>
+<ol>
+  <li><b>Zorunlu Alan:</b> Kullanıcı koleksiyonunda <code>email</code> ve <code>sifre</code>'yi zorunlu yapın.
+    <details><summary>İpucu</summary><code>required: ["email", "sifre"]</code></details>
+  </li>
+  <li><b>Email Doğrulama:</b> Email alanına regex pattern ekleyin.
+    <details><summary>İpucu</summary><code>pattern: "^.+@.+\\..+$"</code></details>
+  </li>
+  <li><b>Yaş Aralığı:</b> Yaş alanı 0-150 arasında olsun.
+    <details><summary>İpucu</summary><code>minimum: 0, maximum: 150</code></details>
+  </li>
+  <li><b>Enum:</b> Rol alanı sadece "admin", "user", "guest" olsun.
+    <details><summary>İpucu</summary><code>enum: ["admin", "user", "guest"]</code></details>
+  </li>
+  <li><b>Array Doğrulama:</b> Etiketler 1-10 arası string olsun.
+    <details><summary>İpucu</summary><code>bsonType: "array", items: { bsonType: "string" }, minItems: 1, maxItems: 10</code></details>
+  </li>
+  <li><b>İç İçe Nesne:</b> Adres alanında "sehir" zorunlu olsun.
+    <details><summary>İpucu</summary><code>adres: { bsonType: "object", required: ["sehir"], properties: {...} }</code></details>
+  </li>
+  <li><b>Mevcut Koleksiyona Ekle:</b> Var olan bir koleksiyona validation kuralı ekleyin.
+    <details><summary>İpucu</summary><code>db.runCommand({ collMod: "...", validator: {...} })</code></details>
+  </li>
+  <li><b>Warn Modu:</b> Validation'ı warn moduna alın (hatayı reddetmesin, sadece uyarsın).
+    <details><summary>İpucu</summary><code>validationAction: "warn"</code></details>
+  </li>
+</ol>
+
+            </div>
+        <section class="ex-section" id="cozumlu-ornekler">
+<h2>✍️ Çözümlü Örnekler</h2>
+<p>Örnek 1–2, 1. bölümdeki <code>kullanicilar</code> şemasını kullanır: zorunlu <code>ad</code> (string), <code>email</code> (string, desen <code>^.+@.+\..+$</code>), <code>yas</code> (int, 0–150); isteğe bağlı <code>rol</code> ∈ {admin, user, guest}.</p>
+
+<div class="ex-card"><h4>Örnek 1 <span class="ex-lvl">Kolay</span> — Hangi doküman kabul edilir?</h4>
+<p><b>Soru:</b> Aşağıdaki insert'lerden hangileri başarılı olur?<br>
+(a) <code>{ad: "Ali", email: "ali@x.com", yas: 20}</code><br>
+(b) <code>{ad: "Ayşe", email: "ayse@x", yas: 22}</code><br>
+(c) <code>{ad: "Can", email: "can@x.com", yas: 200}</code><br>
+(d) <code>{ad: "Ece", email: "ece@x.com", yas: 30, rol: "editor"}</code><br>
+(e) <code>{ad: "Efe", email: "efe@x.com"}</code></p>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>(a) Tüm zorunlu alanlar var, desen ✅, 0 ≤ 20 ≤ 150 ✅ → <b>kabul</b>.</li>
+<li>(b) <code>"ayse@x"</code>'te @'ten sonra nokta yok → desen ❌ → <b>red</b>.</li>
+<li>(c) 200 &gt; 150 → maximum ❌ → <b>red</b>.</li>
+<li>(d) "editor" enum listesinde yok → <b>red</b>.</li>
+<li>(e) <code>yas</code> zorunlu ama yok → required ❌ → <b>red</b>.</li>
+</ol>
+<div class="ex-res"><b>Sonuç:</b> Yalnızca (a) kabul edilir. (Desen kontrolleri Python <code>re</code> ile doğrulandı.)</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Bu desen çok gevşektir: <code>"ali x@y.co"</code> (boşluklu) da geçer. Desen sadece kaba kontrol içindir; gerçek doğrulama için onay e-postası gerekir.</div>
+</div>
+
+<div class="ex-card"><h4>Örnek 2 <span class="ex-lvl">Orta</span> — int mi double mı? (Python tuzağı)</h4>
+<p><b>Soru:</b> PyMongo ile <code>{"ad": "Ali", "email": "ali@x.com", "yas": 20.0}</code> eklenmek isteniyor. Sonuç ne olur?</p>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>Python'da <code>20.0</code> bir <code>float</code>'tır; PyMongo bunu BSON <b>double</b> olarak gönderir (<code>20</code> ise int32 gider).</li>
+<li>Şema <code>bsonType: "int"</code> istiyor → double ≠ int → <code>WriteError: Document failed validation</code>.</li>
+<li>Çözüm: ya veriyi <code>int(yas)</code> ile dönüştürün, ya da şemada <code>bsonType: ["int", "long"]</code> veya <code>"number"</code> kullanın.</li>
+</ol>
+<pre>from pymongo.errors import WriteError
+try:
+    db.kullanicilar.insert_one({"ad": "Ali", "email": "ali@x.com", "yas": 20.0})
+except WriteError as e:
+    print(e.code)    # 121 = DocumentValidationFailure</pre>
+<div class="ex-res"><b>Sonuç:</b> Ekleme reddedilir (hata kodu 121).</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Formdan veya JSON'dan gelen sayılar çoğu zaman metin ("20") ya da float'tır. Veritabanına yazmadan önce tip dönüşümünü uygulama katmanında yapın.</div>
+</div>
+
+<div class="ex-card"><h4>Örnek 3 <span class="ex-lvl">Orta</span> — Öğrenci koleksiyonu için şema yazma</h4>
+<p><b>Soru:</b> <code>ogrenciler</code> için kural: <code>no</code> 9 haneli rakam dizisi (string), <code>ad</code> zorunlu string, <code>gpa</code> 0.0–4.0 arası sayı, <code>dersler</code> en az 1 elemanlı string dizisi.</p>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>Zorunlular: <code>required: ["no", "ad", "gpa", "dersler"]</code>.</li>
+<li>9 hane: <code>pattern: "^[0-9]{9}$"</code> (başta <code>^</code>, sonda <code>$</code> şart; yoksa 10 haneli de geçer).</li>
+<li>GPA: <code>bsonType: "number", minimum: 0, maximum: 4</code>.</li>
+<li>Dizi: <code>bsonType: "array", minItems: 1, items: {bsonType: "string"}</code>.</li>
+</ol>
+<pre>db.createCollection("ogrenciler", {
+  validator: { $jsonSchema: {
+    bsonType: "object",
+    required: ["no", "ad", "gpa", "dersler"],
+    properties: {
+      no:      { bsonType: "string", pattern: "^[0-9]{9}$" },
+      ad:      { bsonType: "string", minLength: 1 },
+      gpa:     { bsonType: "number", minimum: 0, maximum: 4 },
+      dersler: { bsonType: "array", minItems: 1, items: { bsonType: "string" } }
+    }
+  }}
+})</pre>
+<div class="ex-res"><b>Sonuç:</b> <code>{no: "202401001", ad: "Ali", gpa: 3.2, dersler: ["VT"]}</code> kabul; <code>no: "2024"</code> veya <code>gpa: 4.5</code> veya <code>dersler: []</code> red.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Öğrenci numarası gibi "sayıya benzeyen kimlikleri" string saklayın; başındaki sıfırlar sayı tipinde kaybolur.</div>
+</div>
+
+<div class="ex-card"><h4>Örnek 4 <span class="ex-lvl">Zor</span> — Kurala uymayan eski kayıtları bulma</h4>
+<p><b>Soru:</b> Koleksiyona kural sonradan <code>collMod</code> ile eklendi. Kurala uymayan eski dokümanları nasıl listelersiniz? <code>moderate</code> seviyesi bunlar için ne anlama gelir?</p>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li><code>$jsonSchema</code> sorgu operatörü olarak da kullanılabilir. Uymayanlar için <code>$nor</code> ile tersini alırız.</li>
+<li><code>moderate</code>: bu eski hatalı dokümanlar güncellenirken kural kontrol edilmez; yeni insert'ler ve zaten geçerli olan dokümanların güncellemeleri kontrol edilir.</li>
+</ol>
+<pre>const sema = db.getCollectionInfos({name: "kullanicilar"})[0].options.validator.$jsonSchema
+db.kullanicilar.find({ $nor: [ { $jsonSchema: sema } ] })   // kurala UYMAYANLAR</pre>
+<div class="ex-res"><b>Sonuç:</b> Hatalı eski kayıtlar listelenir; temizlendikten sonra seviye <code>strict</code>'e alınabilir.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Canlı sistemde kuralı önce <code>validationAction: "warn"</code> ile açıp loglardaki uyarıları izlemek, sonra <code>"error"</code>'a geçmek güvenli bir yoldur.</div>
+</div>
+
+<div class="ex-card"><h4>Örnek 5 <span class="ex-lvl">Zor</span> — additionalProperties: false tuzağı</h4>
+<p><b>Soru:</b> Fazladan alan girilmesini engellemek için şemaya <code>additionalProperties: false</code> eklendi ve <code>properties</code> içinde yalnızca <code>ad</code> ve <code>email</code> tanımlı. <code>{ad: "Ali", email: "ali@x.com"}</code> neden reddedilir?</p>
+<p><b>Çözüm (adım adım):</b></p>
+<ol>
+<li>MongoDB her dokümana otomatik <code>_id</code> ekler.</li>
+<li><code>_id</code>, <code>properties</code> listesinde olmadığı için "ek alan" sayılır → doküman reddedilir.</li>
+<li>Düzeltme: <code>properties: { _id: { bsonType: "objectId" }, ad: {...}, email: {...} }</code>.</li>
+</ol>
+<div class="ex-res"><b>Sonuç:</b> <code>_id</code> şemaya eklenince kayıt kabul edilir.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Katı şemalar esnekliği öldürür; <code>additionalProperties: false</code>'u yalnızca yapısı kesin bilinen koleksiyonlarda kullanın.</div>
+</div>
+<p><small>Not: mongomock <code>$jsonSchema</code> doğrulamasını desteklemediği için bu örnekler MongoDB belgelerindeki kurallara göre elle kontrol edilmiştir.</small></p>
+
+<div class="study-box"><b>📌 Özet:</b> Doğrulama <code>createCollection</code> (yeni) veya <code>collMod</code> (mevcut) ile <code>$jsonSchema</code> üzerinden tanımlanır. Temel anahtarlar: <code>required, bsonType, minimum/maximum, minLength/maxLength, pattern, enum, items, minItems/maxItems, additionalProperties</code>. <code>validationLevel</code> (strict/moderate) neyin kontrol edileceğini, <code>validationAction</code> (error/warn) ihlalde ne olacağını belirler. Sayı tiplerine (int/double) dikkat.</div>
+</section>
+
+<div class="lesson-nav"><a href="/blog/mongoDB/data6/index.html">← 6. İndeksleme</a><a href="/blog/mongoDB/index.html">🏠 MongoDB Ders Ana Sayfası</a><a href="/blog/mongoDB/data8/index.html">8. Python Entegrasyonu →</a></div>
+</article>
+      </div>
+    </div>
+    <footer class="fixed-bottom">
+      <div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div>
+    </footer>
+  </body>
+</html>

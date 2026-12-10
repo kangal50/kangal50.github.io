@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>Image Pyramid — Görüntü İşleme | Evrim Ersin Kangal</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🖼️</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <style>body{font-family:Arial,sans-serif;margin:40px}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #ddd;padding:12px;text-align:left}th{background:#f4f4f4;font-weight:bold}code{background:#f3e5f5;color:#6a1b9a;padding:2px 4px;border-radius:4px;font-family:"Courier New",monospace}pre{background:#f4f4f4;color:#000;overflow-x:auto;font-size:16px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;min-width:400px;max-width:800px;padding:10px;border-radius:4px;display:block;margin:10px 0}</style><style>.viz-card{background:#fff;border:1px solid #e0e6ee;border-radius:10px;padding:18px;margin:18px auto;max-width:820px;box-shadow:0 4px 14px rgba(106,27,154,0.10)}.viz-title{font-size:0.95rem;font-weight:700;color:#6a1b9a;margin:0 0 4px;text-align:center}.viz-caption{font-size:0.82rem;color:#666;text-align:center;margin-top:8px;font-style:italic}.viz-svg{display:block;width:100%;height:auto;max-width:100%}</style>
+    <style>.sezgi{background:#e3f2fd;border-left:4px solid #0277BD;padding:12px 18px;margin:16px 0;border-radius:4px}.ornek{background:#f1f8e9;border:1px solid #c5e1a5;border-left:4px solid #43A047;padding:12px 18px;margin:16px 0;border-radius:6px}.ornek h4{color:#1B5E20;font-size:1.05rem;margin-top:0}.ipucu{background:#fff8e1;border-left:4px solid #F9A825;padding:8px 14px;margin:10px 0;border-radius:4px;font-size:0.95rem}.ozet{background:#ede7f6;border:2px solid #6a1b9a;padding:14px 20px;margin:22px 0;border-radius:10px}.ders-nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:30px 0 60px;padding-top:14px;border-top:1px solid #ddd}.ders-nav a{color:#6a1b9a;font-weight:600}details.cevap{background:#f8f9fa;border-left:3px solid #43A047;padding:6px 12px;margin:6px 0;border-radius:4px}</style>
+  </head>
+  <body class="fixed-top-nav">
+    <header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+
+    <div class="container mt-5"><div class="post">
+    <header class="post-header"><h2 class="post-title">27. Image Pyramid (Görüntü Piramidi)</h2></header>
+    <article class="post-content" style="text-align:justify"><div class="container">
+
+<div class="viz-card">
+  <div class="viz-title">📸 Şekil 1 — Görüntü Piramidi</div>
+  <svg class="viz-svg" viewBox="0 0 600 200" xmlns="http://www.w3.org/2000/svg">
+    <rect x="20" y="40" width="240" height="120" rx="8" fill="#0277BD" fill-opacity="0.4" stroke="#0277BD"/>
+    <text x="140" y="100" font-size="13" fill="#003566" text-anchor="middle" font-weight="700">Girdi Görüntü</text>
+    <text x="140" y="120" font-size="10" fill="#444" text-anchor="middle">cv2.imread("input.jpg")</text>
+    <text x="290" y="105" font-size="20" fill="#666">→</text>
+    <text x="290" y="125" font-size="10" fill="#6a1b9a" font-weight="700" text-anchor="middle">Görüntü Piramidi</text>
+    <rect x="320" y="40" width="240" height="120" rx="8" fill="#43A047" fill-opacity="0.4" stroke="#43A047"/>
+    <text x="440" y="100" font-size="13" fill="#1B5E20" text-anchor="middle" font-weight="700">Çıktı / Sonuç</text>
+    <text x="440" y="120" font-size="10" fill="#444" text-anchor="middle">cv2.imwrite("output.jpg", out)</text>
+    <text x="300" y="20" font-size="12" fill="#444" text-anchor="middle">Gaussian / Laplacian pyramid — multi-scale işleme</text>
+    <text x="300" y="190" font-size="10" fill="#666" text-anchor="middle">OpenCV (cv2) Python ile uygulama</text>
+  </svg>
+  <div class="viz-caption">Gaussian / Laplacian pyramid — multi-scale işleme</div>
+</div>
+
+<h3>Giriş</h3>
+Image pyramid, aynı görüntünün <b>farklı çözünürlüklerdeki versiyonlarının kümesidir</b>. Çok ölçekli analiz, image blending, object detection için kullanılır.
+
+<div class="sezgi">
+<b>💡 Sezgi / Neden önemli?</b> 50×50'lik bir şablon, görüntüdeki 200×200'lük nesneyi kaçırır; görüntüyü küçülterek bir seviyede aynı ölçeğe denk getiririz. Kaba seviyede hızlı arayıp ince seviyede düzeltmek (<b>coarse-to-fine</b>) hesabı da hızlandırır.
+<ul style="margin-top:8px">
+<li><b>Seviye (level):</b> Piramidin her katı. Level 0 orijinaldir; her üst seviye genişlik ve yükseklikte yarı boyuttadır (piksel sayısı ¼).</li>
+<li><b>Gaussian piramit:</b> Önce Gauss filtresiyle yumuşat, sonra her iki satır/sütundan birini at. Yumuşatma, küçültmede oluşan <b>örtüşmeyi (aliasing</b> — yüksek frekansların sahte desenlere dönüşmesi) önler.</li>
+<li><b>Laplacian piramit:</b> Her seviyede "Gaussian seviyesi − bir üst seviyenin büyütülmüşü" farkı; yani o ölçekte <i>kaybolan detaylar</i> (kenarlar, doku). Son seviye ile birlikte saklanırsa orijinal görüntü <b>kayıpsız</b> geri kurulabilir.</li>
+</ul>
+</div>
+
+<h4>📊 Görsel: Pyramid Kavramı</h4>
+<div style="background:#fff;border:2px solid #6a1b9a;border-radius:10px;padding:18px;margin:14px 0;text-align:center;">
+  <div style="display:inline-block;font-family:monospace;">
+    <div style="background:#9c27b0;color:#fff;width:300px;padding:6px;">512x512 (Level 0)</div>
+    <div style="background:#ab47bc;color:#fff;width:200px;padding:6px;margin:0 auto;">256x256 (Level 1)</div>
+    <div style="background:#ce93d8;color:#fff;width:120px;padding:6px;margin:0 auto;">128x128 (Level 2)</div>
+    <div style="background:#e1bee7;color:#000;width:60px;padding:6px;margin:0 auto;">64x64</div>
+  </div>
+</div>
+
+<div class="viz-card">
+  <div class="viz-title">🔺 Şekil 2 — Image Pyramid: Multi-Resolution</div>
+  <svg class="viz-svg" viewBox="0 0 600 230" xmlns="http://www.w3.org/2000/svg">
+    <text x="300" y="22" font-size="12" font-weight="700" fill="#1a2530" text-anchor="middle">Aynı görüntünün farklı çözünürlüklerdeki yığını</text>
+
+    <g transform="translate(180,50)">
+      <rect width="240" height="80" fill="#1976D2" stroke="#1a2530"/>
+      <text x="120" y="48" font-size="13" font-weight="700" fill="white" text-anchor="middle">512 × 512 (level 0)</text>
+
+      <rect x="30" y="85" width="180" height="60" fill="#43A047" stroke="#1a2530"/>
+      <text x="120" y="120" font-size="11" font-weight="700" fill="white" text-anchor="middle">256 × 256</text>
+
+      <rect x="60" y="150" width="120" height="40" fill="#FBC02D" stroke="#1a2530"/>
+      <text x="120" y="175" font-size="10" font-weight="700" fill="white" text-anchor="middle">128 × 128</text>
+
+      <rect x="80" y="195" width="80" height="25" fill="#E53935" stroke="#1a2530"/>
+      <text x="120" y="212" font-size="9" font-weight="700" fill="white" text-anchor="middle">64 × 64</text>
+    </g>
+
+    <g transform="translate(20,55)">
+      <text x="60" y="0" font-size="10" font-weight="700" fill="#0277BD" text-anchor="middle">cv2.pyrDown</text>
+      <text x="60" y="20" font-size="8" fill="#666" text-anchor="middle">↓ blur + 1/2</text>
+      <line x1="20" y1="50" x2="20" y2="180" stroke="#0277BD" stroke-width="2"/>
+      <polygon points="20,180 16,170 24,170" fill="#0277BD"/>
+    </g>
+
+    <g transform="translate(490,55)">
+      <text x="50" y="0" font-size="10" font-weight="700" fill="#43A047" text-anchor="middle">cv2.pyrUp</text>
+      <text x="50" y="20" font-size="8" fill="#666" text-anchor="middle">↑ ×2 + blur</text>
+      <line x1="50" y1="180" x2="50" y2="50" stroke="#43A047" stroke-width="2"/>
+      <polygon points="50,50 46,60 54,60" fill="#43A047"/>
+    </g>
+  </svg>
+  <div class="viz-caption">Pyramid görüntüyü farklı çözünürlüklerde tutar. Her seviye yarısı boyutunda. Kullanım: çok ölçekli arama, blending, optical flow, feature detection (SIFT).</div>
+</div>
+
+<h3>1. Gaussian Pyramid (Aşağı Doğru — Küçültme)</h3>
+<pre>
+import cv2
+
+img = cv2.imread('resim.jpg')
+print(f'Level 0: {img.shape}')
+
+# pyrDown: 5x5 Gauss ile yumuşat + her 2. satır/sütunu at
+# Kenar uzunlukları yarıya iner (piksel sayısı 1/4'e)
+level1 = cv2.pyrDown(img)
+print(f'Level 1: {level1.shape}')
+
+level2 = cv2.pyrDown(level1)
+print(f'Level 2: {level2.shape}')
+
+level3 = cv2.pyrDown(level2)
+print(f'Level 3: {level3.shape}')
+
+cv2.imshow('Level 0', img)
+cv2.imshow('Level 1', level1)
+cv2.imshow('Level 2', level2)
+cv2.imshow('Level 3', level3)
+cv2.waitKey(0)
+</pre>
+
+<h3>2. pyrUp ile Büyütme</h3>
+<pre>
+buyutulmus = cv2.pyrUp(level2)
+# Boyut iki katına çıkar ama detay artmaz (bulanık görünür)
+
+# Tek sayılı boyutlarda pyrDown→pyrUp orijinal boyutu vermez!
+# (ör. 101x75 → 51x38 → 102x76). Hedef boyutu açıkça verin:
+h, w = level1.shape[:2]
+geri = cv2.pyrUp(level2, dstsize=(w, h))   # dstsize = (genişlik, yükseklik)
+</pre>
+<p><b>Dikkat:</b> <code>pyrDown</code> ardından <code>pyrUp</code> orijinali <b>geri getirmez</b>; atılan yüksek frekans bilgisi kaybolmuştur. Bu kaybolan bilgiyi saklayan yapı Laplacian piramittir.</p>
+
+<h4>Neden önce bulanıklaştırıyoruz? — Örnekleme ve aliasing</h4>
+<p>Bir deseni temsil etmek için periyot başına <b>en az 2 örnek</b> gerekir (<b>Nyquist kriteri</b>). Periyodu 2 piksel olan siyah-beyaz çizgilerde her ikinci pikseli atarsan yalnızca siyahlar (veya beyazlar) kalır ve desen düz alana dönüşür; periyodu 3 piksel olan desen yarıya indirilince var olmayan, geniş aralıklı sahte bir desene dönüşür. Çözüm: küçültmeden <b>önce</b> ince ayrıntıyı Gauss ile silmek; bilgi kaybolur ama yanlış bilgi oluşmaz (Fourier dersindeki alçak geçiren filtre).</p>
+
+<h4>Laplacian seviyeleri neden "frekans bantları"dır?</h4>
+<p>G<sub>i</sub> belli bir frekansın altındakileri, pyrUp(G<sub>i+1</sub>) yaklaşık yarısı kadar frekansın altındakileri içerir; farkları bu iki sınır <b>arasındaki</b> bandı verir (band-pass). L<sub>0</sub> en ince doku/gürültü, üst seviyeler giderek kaba yapılar, en küçük Gaussian seviyesi genel renk ve aydınlıktır. İki Gauss bulanıklığının farkı (DoG), Laplacian of Gaussian'a (LoG) yakındır; SIFT'in DoG piramidi bu fikre dayanır.</p>
+
+<h3>3. Laplacian Pyramid</h3>
+Gaussian pyramid'in farklarını içerir: L<sub>i</sub> = G<sub>i</sub> − pyrUp(G<sub>i+1</sub>). Image blending ve sıkıştırma için kullanılır.
+<p><b>Önemli düzeltme:</b> Fark değerleri <b>negatif</b> olabilir. Görüntü <code>uint8</code> iken <code>cv2.subtract</code> negatifleri 0'a kırpar ve geri kurulumda hata oluşur (testimizde 32 gri seviyeye kadar sapma). Bu yüzden piramidi <code>float32</code> ile kurun; o zaman geri kurulum hatası 0 olur.</p>
+<pre>
+import cv2
+import numpy as np
+
+img = cv2.imread('resim.jpg').astype(np.float32)   # negatif farklar için float
+N = 5                                               # seviye sayısı
+
+# Gaussian pyramid: gp[0] = orijinal, gp[N] = en küçük
+gp = [img]
+for i in range(N):
+    gp.append(cv2.pyrDown(gp[-1]))
+
+# Laplacian pyramid: lp[0] = en küçük Gaussian, sonra büyükten detaylar
+lp = [gp[N]]
+for i in range(N, 0, -1):
+    h, w = gp[i-1].shape[:2]
+    GE = cv2.pyrUp(gp[i], dstsize=(w, h))   # boyut uyumu garanti
+    lp.append(gp[i-1] - GE)                  # float: negatifler korunur
+
+# Geri kurulum (reconstruction)
+r = lp[0]
+for L in lp[1:]:
+    h, w = L.shape[:2]
+    r = cv2.pyrUp(r, dstsize=(w, h)) + L
+sonuc = np.clip(r, 0, 255).astype(np.uint8)   # orijinalle aynı
+</pre>
+
+<h3>4. Pyramid ile Image Blending</h3>
+İki görüntüyü kusursuzca birleştirmenin en iyi yolu — Laplacian pyramid blending.
+<pre>
+import cv2
+import numpy as np
+
+def gauss_pyr(img, n):
+    gp = [img.astype(np.float32)]
+    for _ in range(n):
+        gp.append(cv2.pyrDown(gp[-1]))
+    return gp
+
+def lap_pyr(gp):
+    n = len(gp) - 1
+    lp = [gp[n]]
+    for i in range(n, 0, -1):
+        h, w = gp[i-1].shape[:2]
+        lp.append(gp[i-1] - cv2.pyrUp(gp[i], dstsize=(w, h)))
+    return lp
+
+# İki görüntü AYNI boyutta olmalı (2^N'nin katı olması idealdir)
+A = cv2.resize(cv2.imread('elma.jpg'), (512, 512))
+B = cv2.resize(cv2.imread('portakal.jpg'), (512, 512))
+N = 5
+
+lpA = lap_pyr(gauss_pyr(A, N))
+lpB = lap_pyr(gauss_pyr(B, N))
+
+# Her seviyede: sol yarısı A, sağ yarısı B
+LS = []
+for la, lb in zip(lpA, lpB):
+    cols = la.shape[1]
+    LS.append(np.hstack((la[:, :cols//2], lb[:, cols//2:])))
+
+# Yeniden inşa
+ls_ = LS[0]
+for L in LS[1:]:
+    h, w = L.shape[:2]
+    ls_ = cv2.pyrUp(ls_, dstsize=(w, h)) + L
+ls_ = np.clip(ls_, 0, 255).astype(np.uint8)
+
+# Karşılaştırma için doğrudan (sert) birleştirme
+sert = np.hstack((A[:, :256], B[:, 256:]))
+cv2.imshow('Sert birlestirme', sert)
+cv2.imshow('Pyramid blending', ls_)
+cv2.waitKey(0)
+cv2.destroyAllWindows()
+</pre>
+<p><b>Neden işe yarıyor?</b> Düşük frekanslar küçük seviyelerde birleştirilir, büyütülünce geniş ve yumuşak geçiş verir; yüksek frekanslar büyük seviyelerde birleştirilir, dikiş keskin kalır ama renk sıçraması görünmez.</p>
+<p>Tek geçiş genişliğinde dar geçiş renk farkını sert çizgi, geniş geçiş ise ince dokularda "hayalet" (ghosting) yapar. Piramit her banda kendi ölçeğine uygun genişlik verir: kaba yapılar geniş, ince yapılar dar bölgede karışır.</p>
+
+<h4>🌍 Gerçek dünyada piramitler</h4>
+<ul>
+<li><b>Optik akış (Lucas–Kanade):</b> Büyük hareketler önce küçük seviyede, birkaç piksellik küçük kaymalar olarak bulunur; sonra her seviyede iyileştirilir (coarse-to-fine).</li>
+<li><b>Harita ve mikroskop görüntüleyiciler:</b> Yakınlaştırdıkça daha ayrıntılı seviyeden karo (tile) yüklenir; dev bir görüntünün tamamı belleğe alınmaz.</li>
+<li><b>Mipmap:</b> 3B oyunlarda uzaktaki dokular önceden küçültülmüş seviyelerden okunur; aliasing ve titreşme önlenir.</li>
+<li><b>Panorama ve HDR:</b> Dikiş gizleme ve pozlama birleştirme (exposure fusion) Laplacian piramidiyle yapılır.</li>
+</ul>
+
+<h4>⚠️ Sık yapılan hatalar</h4>
+<ul>
+<li>pyrUp'ın "kaybolan detayı geri getirdiğini" sanmak; yalnızca enterpolasyon yapar.</li>
+<li>Laplacian seviyelerini görüntülerken negatif değerleri unutmak: göstermek için 128 eklemek veya normalize etmek gerekir; aksi halde neredeyse tamamen siyah görünür.</li>
+<li>Keyfi şekilli bir maskeyle (ör. yüz bölgesi) karıştırırken maskeyi yalnızca en büyük seviyede uygulamak: maskenin de kendi Gaussian piramidi kurulmalı ve her seviyede L = M<sub>i</sub>·LA<sub>i</sub> + (1 − M<sub>i</sub>)·LB<sub>i</sub> kullanılmalıdır. (Yukarıdaki kodda her seviyede sol/sağ yarıyı ayrı ayrı seçmek, düz bir dikey sınır için bunun basit bir karşılığıdır.)</li>
+</ul>
+
+<h3>5. Multi-Scale Object Detection</h3>
+<p>Aşağıdaki üreteç (generator) görüntüyü her adımda <code>scale</code> oranında küçültür. Burada ölçek 2 yerine 1,5 seçildi: daha sık ölçek adımı, nesnenin bir seviyede şablona yakın boyutta yakalanma ihtimalini artırır.</p>
+<pre>
+def goz_at_pyramid(img, scale=1.5, min_size=(30, 30)):
+    yield img
+    while True:
+        w = int(img.shape[1] / scale)
+        img = cv2.resize(img, (w, int(img.shape[0] / scale)))
+        if img.shape[0] &lt; min_size[1] or img.shape[1] &lt; min_size[0]:
+            break
+        yield img
+
+# Her ölçekte template matching
+for scaled in goz_at_pyramid(img):
+    sonuc = cv2.matchTemplate(scaled, template, cv2.TM_CCOEFF_NORMED)
+    _, max_val, _, max_loc = cv2.minMaxLoc(sonuc)
+    # Bulunan konumu orijinal ölçeğe çevirmek için: oran = img.shape[1] / scaled.shape[1]
+</pre>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+
+<div class="ornek">
+<h4>Örnek 1 — Seviye boyutları ve bellek (kolay)</h4>
+<p><b>Soru:</b> 640×480 bir görüntüye art arda 4 kez <code>pyrDown</code> uygulanıyor. Her seviyenin boyutu nedir? Tüm piramit (5 seviye) orijinalin kaç katı piksel tutar?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Her adımda genişlik ve yükseklik yarıya iner: 640×480 → 320×240 → 160×120 → 80×60 → 40×30.</li>
+<li>Piksel sayıları: 640·480 = 307 200; 320·240 = 76 800; 160·120 = 19 200; 80·60 = 4 800; 40·30 = 1 200.</li>
+<li>Toplam: 307 200 + 76 800 = 384 000; + 19 200 = 403 200; + 4 800 = 408 000; + 1 200 = 409 200.</li>
+<li>Oran: 409 200 / 307 200 ≈ 1,332. Genel olarak 1 + ¼ + 1/16 + … → 1/(1 − ¼) = 4/3.</li>
+</ol>
+<p><b>Sonuç:</b> Piramit orijinalin yalnızca ≈ %33 fazlası kadar yer kaplar. (Kodda <code>shape</code> ile doğrulandı: (240, 320, 3), (120, 160, 3) …)</p>
+<div class="ipucu">⚠️ <code>shape</code> (yükseklik, genişlik, kanal) sırasındadır; 640×480 görüntü için <code>(480, 640, 3)</code> yazdırılır.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 2 — Tek sayılı boyut tuzağı</h4>
+<p><b>Soru:</b> 75 (genişlik) × 101 (yükseklik) bir görüntüye <code>pyrDown</code> sonra <code>pyrUp</code> uygulanıyor. Sonuç boyutu nedir? Laplacian farkında neden hata alınır?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li><code>pyrDown</code> çıktı boyutu ⌈n/2⌉ (yani (n+1)//2, tam sayı bölme): genişlik ⌈75/2⌉ = 38, yükseklik ⌈101/2⌉ = 51.</li>
+<li><code>pyrUp</code> varsayılan olarak tam 2 katı alır: 76 × 102.</li>
+<li>76×102 ile 75×101 dizileri çıkarılamaz → OpenCV "sizes do not match" hatası verir.</li>
+</ol>
+<p><b>Sonuç:</b> 76×102. Çözüm: <code>cv2.pyrUp(G1, dstsize=(75, 101))</code>. (venv'de doğrulandı: (51, 38) → (102, 76).)</p>
+<div class="ipucu">💡 <code>cv2.resize</code> ile sonradan uydurmak da çalışır ama <code>dstsize</code> daha temiz ve doğrudur.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 3 — pyrDown'ın Gauss çekirdeği (1-B)</h4>
+<p><b>Soru:</b> <code>pyrDown</code> her yönde 1-B çekirdek <code>[1, 4, 6, 4, 1] / 16</code> kullanır. Satır <code>[0, 0, 0, 0, 160, 160, 160, 160]</code> için indeks 2 ve 4'teki yumuşatılmış değeri hesaplayın.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Ağırlık toplamı: 1 + 4 + 6 + 4 + 1 = 16 → bölme 16'ya.</li>
+<li>İndeks 2 → komşular (0..4): 0,0,0,0,160 → (1·0 + 4·0 + 6·0 + 4·0 + 1·160)/16 = 160/16 = <b>10</b>.</li>
+<li>İndeks 4 → komşular (2..6): 0,0,160,160,160 → (1·0 + 4·0 + 6·160 + 4·160 + 1·160)/16 = (960 + 640 + 160)/16 = 1760/16 = <b>110</b>.</li>
+<li>Uçlar (kenar yansıtmalı, OpenCV varsayılanı): indeks 0 komşuları (yansıyan) 0,0,0,0,0 → <b>0</b>; indeks 6 komşuları (4..8, 8 → 6'ya yansır) 160,160,160,160,160 → 16·160/16 = <b>160</b>.</li>
+<li>Çift indeksler (0, 2, 4, 6) tutulur, tekler atılır → [0, 10, 110, 160]; boyut yarıya iner.</li>
+</ol>
+<p><b>Sonuç:</b> Keskin 0→160 basamağı, küçük seviyede 0 → 10 → 110 → 160 gibi yumuşak bir geçişe dönüşür. Ağırlıkların toplamı 16/16 = 1 olduğu için ortalama parlaklık korunur.</p>
+<div class="ipucu">⚠️ Yumuşatmadan sadece <code>img[::2, ::2]</code> ile küçültmek, ince desenlerde (çizgili gömlek, tuğla duvar) sahte desen (aliasing / moiré) oluşturur.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 4 — uint8 ile Laplacian hatası</h4>
+<p><b>Soru:</b> Bir pikselde G<sub>0</sub> = 100, pyrUp(G<sub>1</sub>) = 130. Laplacian değeri nedir? <code>uint8</code> ve <code>float32</code> ile saklanırsa geri kurulumda piksel ne olur?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Gerçek fark: L = 100 − 130 = <b>−30</b>.</li>
+<li><code>uint8</code> + <code>cv2.subtract</code>: negatif → 0'a kırpılır, L = 0. Geri kurulum: 130 + 0 = <b>130</b> (30 birim hata).</li>
+<li><code>float32</code>: L = −30 saklanır. Geri kurulum: 130 + (−30) = <b>100</b> ✓.</li>
+</ol>
+<p><b>Sonuç:</b> Float ile hata 0; uint8 ile hatalı. Rastgele dokulu 640×480 test görüntüsünde uint8 yöntemi en fazla 32 birim, float yöntemi 0 hata verdi.</p>
+<div class="ipucu">⚠️ NumPy ile <code>uint8 − uint8</code> yaparsanız bu kez kırpma değil <b>taşma</b> olur (100−130 = 226). İkisi de yanlıştır.</div>
+</div>
+
+<div class="ornek">
+<h4>Örnek 5 — Blending için seviye sayısı (zor)</h4>
+<p><b>Soru:</b> 512×512 iki görüntü N = 5 seviyeyle karıştırılıyor. En küçük seviye kaç piksel? Bu seviyedeki 1 piksellik dikiş, orijinal ölçekte yaklaşık kaç piksel genişliğinde bir geçişe yayılır? N = 2 seçilseydi ne olurdu?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>512 / 2<sup>5</sup> = 16 → en küçük seviye 16×16.</li>
+<li>Bu seviyede 1 piksel, orijinalde 2<sup>5</sup> = 32 piksele karşılık gelir; pyrUp'ların Gauss yumuşatması da eklenince renk geçişi onlarca piksele yayılır (kırmızı/mavi düz renklerle yaptığımız denemede geçiş bölgesi ≈ 56 piksel genişliğindeydi).</li>
+<li>N = 2: en küçük seviye 128×128, geçiş yalnızca ≈ 6 piksel (aynı denemede) → renk farkı büyükse dikiş belirgin kalır.</li>
+</ol>
+<p><b>Sonuç:</b> 16×16; geniş, yumuşak geçiş. Seviye sayısı arttıkça düşük frekanslı (renk/aydınlık) geçiş genişler.</p>
+<div class="ipucu">💡 Görüntü kenarlarının 2<sup>N</sup>'e bölünebilir olması (ör. 512 = 2<sup>9</sup>) boyut uyuşmazlığı sorunlarını tamamen ortadan kaldırır.</div>
+</div>
+
+<details style="background:#f8f9fa;border-left:4px solid #6a1b9a;padding:12px 16px;margin:14px 0;border-radius:4px;">
+  <summary style="font-weight:600;color:#6a1b9a;cursor:pointer;">📝 Mini Sorular</summary>
+  <ol style="margin-top:10px;">
+    <li>Image pyramid nedir?
+      <details><summary>İpucu</summary>Aynı görüntünün farklı çözünürlüklerdeki kümesi.</details>
+    </li>
+    <li>pyrDown ne yapar?
+      <details><summary>İpucu</summary>Genişlik ve yüksekliği yarıya indirir (Gaussian filter + downsample).</details>
+    </li>
+    <li>pyrUp ne yapar?
+      <details><summary>İpucu</summary>Boyutu 2 kat büyütür (detay eklemez).</details>
+    </li>
+    <li>Laplacian pyramid neden kullanılır?
+      <details><summary>İpucu</summary>Image blending, sıkıştırma.</details>
+    </li>
+    <li>Multi-scale detection için pyramid neden faydalı?
+      <details><summary>İpucu</summary>Farklı ölçeklerdeki nesneleri bulmak için.</details>
+    </li>
+  </ol>
+</details>
+
+<h3>Sorular</h3>
+<ol>
+  <li><b>Pyramid Oluştur:</b> Bir resmin 5 seviyeli Gaussian pyramid'ini oluşturun.
+    <details><summary>İpucu</summary>5 kez pyrDown</details>
+    <details class="cevap"><summary>Cevabı göster</summary><code>gp = [img]; for _ in range(4): gp.append(cv2.pyrDown(gp[-1]))</code> — level 0 dahil 5 seviye (5 seviye istenirse 4 kez pyrDown; "5 kez" yorumunda 6 seviye olur).</details>
+  </li>
+  <li><b>Boyut Karşılaştır:</b> Her seviyenin boyutunu yazdırın.
+    <details><summary>İpucu</summary>print(level.shape)</details>
+    <details class="cevap"><summary>Cevabı göster</summary><code>for i, g in enumerate(gp): print(i, g.shape)</code>. 640×480 için: (480,640,3), (240,320,3), (120,160,3), (60,80,3), (30,40,3).</details>
+  </li>
+  <li><b>Geri Yapılandır:</b> Küçültülmüş bir resmi pyrUp ile geri büyütün ve kalite kaybını gözleyin.
+    <details><summary>İpucu</summary>pyrDown sonra pyrUp</details>
+    <details class="cevap"><summary>Cevabı göster</summary><code>h, w = img.shape[:2]; geri = cv2.pyrUp(cv2.pyrDown(img), dstsize=(w, h)); fark = cv2.absdiff(img, geri); print(fark.mean())</code> — fark kenarlarda büyüktür; görüntü bulanıklaşmıştır.</details>
+  </li>
+  <li><b>Blending:</b> İki resmi Laplacian pyramid blending ile birleştirin.
+    <details><summary>İpucu</summary>Yukarıdaki tam kodu kullan.</details>
+    <details class="cevap"><summary>Cevabı göster</summary>Bölüm 4'teki float32 kodu; iki görüntüyü önce aynı boyuta (ör. 512×512) getirin ve sonucu <code>np.hstack</code> ile yapılan sert birleştirmeyle karşılaştırın.</details>
+  </li>
+  <li><b>Multi-scale:</b> Bir nesneyi farklı ölçeklerde arayın (template matching).
+    <details><summary>İpucu</summary>Pyramid + matchTemplate döngüsü</details>
+    <details class="cevap"><summary>Cevabı göster</summary>Her ölçekte <code>max_val</code>'ı saklayın, en büyüğünü seçin; konumu <code>oran = img.shape[1] / scaled.shape[1]</code> ile çarpıp orijinal koordinata çevirin. Şablon, ölçeklenmiş görüntüden büyük olduğunda döngüyü durdurun.</details>
+  </li>
+</ol>
+
+<div class="ozet"><b>📌 Özet</b>
+<ul>
+<li>Gaussian piramit: blur + yarıya indirme (<code>pyrDown</code>); piksel sayısı her seviyede ¼, toplam ≈ 4/3 kat.</li>
+<li><code>pyrUp</code> detay geri getirmez; tek sayılı boyutlarda <code>dstsize</code> verin.</li>
+<li>Laplacian piramit = seviyeler arası detay farkı; <b>float32</b> ile kurulursa orijinal kayıpsız geri elde edilir.</li>
+<li>Pyramid blending dikişsiz birleştirme sağlar; çok ölçekli arama farklı boyuttaki nesneleri bulur.</li>
+</ul></div>
+
+<div class="ders-nav"><a href="/blog/imageprocessing/img_inpaint/index.html">← 26. Image Inpainting</a><a href="/blog/imageprocessing/index.html">📚 Ders Ana Sayfası</a><a href="/blog/imageprocessing/img_hdr/index.html">28. HDR Imaging →</a></div>
+
+      </div></article></div></div>
+    <footer class="fixed-bottom">© Copyright 2025 Evrim Ersin Kangal.</footer>
+  </body>
+</html>

@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>GAN ve Diffusion — Makine Öğrenmesi | Evrim Ersin Kangal</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎨</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="canonical" href="https://kangal.github.io/blog/ML/data27/">
+    <script>
+      MathJax = { tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$']] }, svg: { fontCache: 'global' } };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 40px; }
+      .container, .post-content { text-align: justify; }
+      pre { background-color: #f4f7fb; color: #003566; overflow-x: auto; font-size: 15px;
+            line-height: 1.5; font-family: "Courier New", monospace; text-align: left;
+            white-space: pre-wrap; min-width: 400px; max-width: 820px; padding: 12px;
+            border-radius: 4px; display: block; margin: 10px 0; border-left: 4px solid #003566; }
+      table { border-collapse: collapse; margin: 14px 0; width: 100%; max-width: 820px; }
+      table th, table td { border: 1px solid #d8dde6; padding: 8px 12px; text-align: left; }
+      table th { background: #e3f2fd; color: #003566; }
+      table tr:nth-child(even) td { background: #fafbfd; }
+      h2 { color: #003566; border-bottom: 2px solid #e3f2fd; padding-bottom: 6px; margin-top: 28px; }
+      h3 { color: #f77f00; margin-top: 22px; }
+      .post-title { color: #003566; }
+      code { background: #e3f2fd; color: #003566; padding: 1px 5px; border-radius: 3px;
+             font-family: "Courier New", monospace; }
+      .info-box { background: #e3f2fd; border-left: 4px solid #003566; padding: 12px 16px;
+                  margin: 14px 0; border-radius: 4px; }
+      .warn-box { background: #fff3e0; border-left: 4px solid #f77f00; padding: 12px 16px;
+                  margin: 14px 0; border-radius: 4px; }
+    .tip-box { background: #fffde7; border-left: 4px solid #ffba08; padding: 12px 16px; margin: 14px 0; border-radius: 4px; }
+    .ex-card{background:#fff;border:1px solid #e0e6ee;border-left:5px solid #2e7d32;border-radius:8px;padding:14px 18px;margin:16px 0;box-shadow:0 2px 8px rgba(0,0,0,.04)} .ex-card h4{color:#2e7d32;margin-top:0} .ex-card .ex-res{background:#e8f5e9;padding:6px 10px;border-radius:4px} .ex-card .ex-tip{background:#fff3e0;padding:6px 10px;border-radius:4px;margin-top:8px}
+    </style>
+  </head>
+
+  <body class="fixed-top-nav ">
+    <header>
+      <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top">
+        <div class="container">
+          <a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a>
+          <div class="collapse navbar-collapse text-right" id="navbarNav">
+            <ul class="navbar-nav ml-auto flex-nowrap">
+              <li class="nav-item "><a class="nav-link" href="/">about</a></li>
+              <li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li>
+              <li class="nav-item "><a class="nav-link" href="/projects/">projects</a></li>
+            </ul>
+          </div>
+        </div>
+      </nav>
+    </header>
+    <div class="container mt-5">
+      <div class="post">
+      <header class="post-header">
+        <h2 class="post-title">27. GAN ve Diffusion — Üretken Modeller</h2>
+      </header>
+        <article class="post-content" style="text-align:justify">
+            <div class="container">
+
+<div class="info-box">
+<b>Özet:</b> Üretken modeller verinin dağılımı \(p_{\text{data}}(x)\)'i öğrenir ve yeni örnek üretebilir.
+<b>GAN</b> (2014) iki ağ arasında minimax oyunu kurar: Generator sahte örnek üretir, Discriminator
+gerçek/sahte ayırt eder. <b>Diffusion</b> (2020) bir görüntüyü kademeli gürültüyle yok eder, sonra
+tersine giderek temizler — Stable Diffusion ve DALL-E'nin temeli.
+</div>
+
+<div class="tip-box">
+<b>Sezgi — Neden önemli?</b> GAN'ı bir <b>sahteci</b> (generator) ile bir <b>müfettiş</b> (discriminator) arasındaki yarış gibi düşünün:
+müfettiş sahte parayı yakaladıkça sahteci daha iyi kopyalar üretir; sonunda müfettiş gerçekle sahteyi ayıramaz (\(D = 0.5\)).
+Diffusion ise bir fotoğrafın üzerine adım adım kum serpip, sonra bir ağa <b>"her adımda ne kadar kum eklendi?"</b> sorusunu öğretmektir;
+ağ bunu öğrenince saf gürültüden başlayıp kumu adım adım temizleyerek yeni görüntü üretir.
+<b>Terimler:</b> <i>minimax oyun</i> — bir tarafın en aza, diğerinin en çoğa indirmeye çalıştığı amaç; <i>JSD</i> — iki dağılım arasındaki simetrik farklılık ölçüsü;
+<i>ELBO</i> — log-olabilirliğin hesaplanabilir alt sınırı.
+</div>
+
+<h2>Matematiksel İçerikler ve İspatlar</h2>
+
+<h3>(0) Üretken Modelleme Kurulumu</h3>
+
+<p>Gerçek veri dağılımı \(p_{\text{data}}(x)\). Hedef: bu dağılımdan yeni örnek üretebilen
+bir model \(p_g(x)\) öğrenmek. <b>Örnekleme:</b> bir gürültü \(z \sim p_z\) (örn. \(\mathcal{N}(0,I)\))
+ve bir fonksiyon \(G\) ile \(x = G(z)\). Hedef \(p_g \approx p_{\text{data}}\).</p>
+
+<h3>(1) GAN — Minimax Oyun Formülasyonu</h3>
+
+<p>İki ağ:</p>
+<ul>
+  <li><b>Generator \(G(z; \theta_g)\):</b> Gürültüden örnek üretir.</li>
+  <li><b>Discriminator \(D(x; \theta_d)\):</b> Bir örneğin gerçek (\(D=1\)) ya da sahte (\(D=0\)) olma
+      olasılığını verir.</li>
+</ul>
+
+<p>İkisi <b>minimax</b> oyunu oynar:</p>
+
+$$\min_G \max_D \;V(D, G) = \mathbb{E}_{x \sim p_{\text{data}}}[\log D(x)]
++ \mathbb{E}_{z \sim p_z}[\log(1 - D(G(z)))]$$
+
+<p>Discriminator gerçek için \(D \to 1\), sahte için \(D \to 0\) yapmak ister.
+Generator ise sahte için \(D(G(z)) \to 1\) yaparak Discriminator'u kandırmak ister.</p>
+
+<h3>(2) Optimum Discriminator İspatı</h3>
+
+<p><b>İddia:</b> Sabit \(G\) için optimum \(D\):</p>
+
+$$D^*(x) = \frac{p_{\text{data}}(x)}{p_{\text{data}}(x) + p_g(x)}$$
+
+<p><b>İspat:</b> \(V(D, G)\)'yi integral olarak yazalım:</p>
+
+$$V = \int_x \bigl[p_{\text{data}}(x) \log D(x) + p_g(x) \log(1 - D(x))\bigr]\, dx$$
+
+<p>Her \(x\) için integrand'ı \(D(x)\)'e göre maksimize et. \(f(t) = a \log t + b \log(1-t)\),
+\(t \in (0,1)\) maksimumu:</p>
+
+$$\frac{df}{dt} = \frac{a}{t} - \frac{b}{1-t} = 0 \Rightarrow t^* = \frac{a}{a+b}$$
+
+<p>\(a = p_{\text{data}}(x)\), \(b = p_g(x)\) yerine konunca sonuç çıkar. \(\square\)</p>
+
+<h3>(3) Generator'in Global Optimumu — JS-Divergence</h3>
+
+<p>\(D^*\) yerine konunca \(V\):</p>
+
+$$V(D^*, G) = \mathbb{E}_{p_{\text{data}}}\!\left[\log \frac{p_{\text{data}}}{p_{\text{data}} + p_g}\right]
++ \mathbb{E}_{p_g}\!\left[\log \frac{p_g}{p_{\text{data}} + p_g}\right]$$
+
+<p>Bir \(\log 2\) ekleyip çıkararak yeniden düzenle:</p>
+
+$$V(D^*, G) = -\log 4 + 2 \cdot \mathrm{JSD}(p_{\text{data}} \,\|\, p_g)$$
+
+<p>burada JSD = Jensen-Shannon divergence (\(\ge 0\), sıfır \(\iff p_{\text{data}} = p_g\)).</p>
+
+<p><b>Sonuç:</b> Global minimum \(V = -\log 4 \approx -1.386\), <b>tek</b> ve
+\(p_g = p_{\text{data}}\) noktasında elde edilir. Yani GAN matematiksel olarak gerçek dağılımı
+mükemmel öğrenebilir. \(\square\)</p>
+
+<h3>(4) Diffusion — Forward Süreç</h3>
+
+<p>Veriye \(T\) adımda gürültü ekle: \(x_0 \to x_1 \to \ldots \to x_T\). Her adım:</p>
+
+$$q(x_t \mid x_{t-1}) = \mathcal{N}\bigl(x_t;\; \sqrt{1 - \beta_t}\, x_{t-1},\; \beta_t I\bigr)$$
+
+<p>\(\{\beta_t\}\) küçük varyans takvimi. \(T\) büyük olunca \(x_T \approx \mathcal{N}(0, I)\).</p>
+
+<p><b>Kapalı form ispatı:</b> Birden çok adımı birleştirerek doğrudan \(x_0\) üzerinden yazabiliriz.
+\(\alpha_t = 1 - \beta_t\), \(\bar\alpha_t = \prod_{s=1}^{t} \alpha_s\):</p>
+
+$$q(x_t \mid x_0) = \mathcal{N}\bigl(x_t;\; \sqrt{\bar\alpha_t}\, x_0,\; (1 - \bar\alpha_t) I\bigr)$$
+
+<p>Eşdeğer biçim: \(x_t = \sqrt{\bar\alpha_t}\, x_0 + \sqrt{1 - \bar\alpha_t}\, \varepsilon\),
+\(\varepsilon \sim \mathcal{N}(0, I)\). Bu, eğitim için tek-adım örnekleme imkanı verir.</p>
+
+<p><b>Neden böyle? İki adımla adım adım türetme.</b> Reparametrizasyonla her adım
+\(x_t = \sqrt{\alpha_t}\,x_{t-1} + \sqrt{\beta_t}\,\varepsilon_t\) biçiminde yazılır (\(\varepsilon_t\) bağımsız standart normal). İki adımı birleştirelim:</p>
+$$x_2 = \sqrt{\alpha_2}\big(\sqrt{\alpha_1}\,x_0 + \sqrt{\beta_1}\,\varepsilon_1\big) + \sqrt{\beta_2}\,\varepsilon_2
+= \sqrt{\alpha_1\alpha_2}\,x_0 + \underbrace{\sqrt{\alpha_2\beta_1}\,\varepsilon_1 + \sqrt{\beta_2}\,\varepsilon_2}_{\text{iki bağımsız Gauss gürültü}}$$
+<p>Bağımsız Gauss değişkenlerin toplamı yine Gauss'tur ve varyansları toplanır:
+\(\alpha_2\beta_1 + \beta_2 = \alpha_2(1-\alpha_1) + 1 - \alpha_2 = 1 - \alpha_1\alpha_2 = 1 - \bar\alpha_2\). Böylece
+\(x_2 = \sqrt{\bar\alpha_2}\,x_0 + \sqrt{1-\bar\alpha_2}\,\varepsilon\) elde edilir; tümevarımla her \(t\) için aynı yapı sürer.
+(Aşağıdaki sayısal örnekte \(\beta = 0.1\) için \(0.9 \cdot 0.1 + 0.1 = 0.19 = 1 - 0.81\) ✓.)</p>
+<p><b>Neden \(x_{t-1}\) değil de \(\sqrt{1-\beta_t}\,x_{t-1}\)?</b> Eğer \(\operatorname{Var}(x_{t-1}) = 1\) ise
+\(\operatorname{Var}(x_t) = (1-\beta_t)\cdot 1 + \beta_t = 1\) olur. Sinyal kısılırken gürültü eklendiği için toplam varyans sabit kalır
+(<i>variance preserving</i>); sinyal küçüldükçe \(x_t\) sınırsız büyümeden standart normale yaklaşır.</p>
+
+<h3>(5) Reverse Süreç ve Eğitim Kaybı</h3>
+
+<p>Generative model olarak \(p_\theta(x_{t-1} \mid x_t)\) öğrenilir; tersine giderek
+\(x_T \to x_{T-1} \to \ldots \to x_0\). Parametrik form:</p>
+
+$$p_\theta(x_{t-1} \mid x_t) = \mathcal{N}\bigl(x_{t-1};\; \mu_\theta(x_t, t),\; \sigma_t^2 I\bigr)$$
+
+<p>ELBO türetimi sonrasında basitleştirilmiş kayıp (Ho et al. 2020):</p>
+
+$$\mathcal{L}_{\text{simple}}(\theta) = \mathbb{E}_{t, x_0, \varepsilon}
+\bigl[\,\|\varepsilon - \varepsilon_\theta(x_t, t)\|^2\,\bigr]$$
+
+<p>Yani sinir ağı, gürültülü \(x_t\)'ye bakıp eklenen gürültüyü tahmin etmeye çalışır.
+Tahmin edilen gürültü \(x_t\)'den (uygun ölçekle) çıkarılarak \(x_{t-1}\) elde edilir.</p>
+
+<p><b>Eğitimin neden kolay olduğu:</b> Forward süreç rastgele (stochastic) olsa da kapalı form sayesinde
+\(x_0\)'dan \(x_t\)'ye tek adımda atlanabilir → her batch'te rastgele \(t\) seç, \(\varepsilon\) örnekle,
+\(x_t\) hesapla, \(\varepsilon_\theta(x_t, t)\) tahminini optimize et. Tek bir MSE kaybı.</p>
+
+<div class="info-box">
+<b>İspatların özet zinciri:</b>
+(1) GAN: \(\min_G \max_D V(D, G)\) minimax oyunu.
+(2) Optimum \(D^*(x) = p_{\text{data}}/(p_{\text{data}} + p_g)\); \(f = a\log t + b\log(1-t)\)
+türevinden.
+(3) Global min: \(V = -\log 4 + 2 \mathrm{JSD}\); \(p_g = p_{\text{data}}\)'da.
+(4) Diffusion forward: \(q(x_t|x_0) = \mathcal{N}(\sqrt{\bar\alpha_t}\,x_0, (1-\bar\alpha_t)I)\)
+— tek adımda \(x_t\) hesabı.
+(5) Reverse kayıp: \(\|\varepsilon - \varepsilon_\theta(x_t, t)\|^2\); ELBO'dan türetilir.
+</div>
+
+<h2>Önerilen Problem ve Tam Çözüm</h2>
+
+<p><b>Problem:</b> Gerçek dağılım \(p_{\text{data}} = \mathcal{N}(\mu=2, \sigma^2=1)\) (1D Gauss).
+Bir GAN eğit; optimum Discriminator'i çıkar, generator'in başarılı olduğunda
+\(V(D^*, G) = -\log 4\) eşitliğini doğrula. Aynı problemi Diffusion ile çözmek için forward
+süreç parametrelerini hesapla.</p>
+
+<h3>Adım 1 — Gerçek Veri</h3>
+
+<p>4 örneklik veri (1D, basit gösterim için):</p>
+
+<table>
+  <tr><th>i</th><th>\(x_i\) (gerçek)</th></tr>
+  <tr><td>1</td><td>1.0</td></tr>
+  <tr><td>2</td><td>2.0</td></tr>
+  <tr><td>3</td><td>2.5</td></tr>
+  <tr><td>4</td><td>3.5</td></tr>
+</table>
+
+<p>Ortalama \(\bar x = (1 + 2 + 2.5 + 3.5)/4 = 2.25\). Örnek varyansı (\(n-1\) ile):
+\(s^2 = \frac{1.5625 + 0.0625 + 0.0625 + 1.5625}{3} = \frac{3.25}{3} \approx 1.08\). Modelin \(p_{\text{data}} \approx
+\mathcal{N}(2.25, 1.08)\)'i öğrenmesini bekliyoruz. (Gerçek dağılım \(\mathcal{N}(2,1)\) idi; 4 örnekten yapılan tahmin doğal olarak biraz sapar.)</p>
+
+<h3>Adım 2 — GAN Başlangıç</h3>
+
+<p>Generator: \(G(z) = z + c\) (lineer, tek parametre \(c\)). Gürültü \(z \sim \mathcal{N}(0, 1)\).
+Başlangıç \(c = 0\); yani \(G(z) = z\) → \(p_g = \mathcal{N}(0, 1)\).</p>
+
+<p>Discriminator: 1D logistik \(D(x) = \sigma(w x + b)\). Başlangıç \(w = 1, b = 0\).</p>
+
+<h3>Adım 3 — Optimum \(D^*\) Hesaplanması (Sabit \(G\) için)</h3>
+
+<p>\(p_{\text{data}}(x) = \mathcal{N}(2.25, 1.08)\), \(p_g(x) = \mathcal{N}(0, 1)\). (Burada \(\mathcal{N}(\mu, \sigma^2)\) ikinci parametresi <b>varyanstır</b>; yoğunluk \(\frac{1}{\sqrt{2\pi\sigma^2}}e^{-(x-\mu)^2/(2\sigma^2)}\).)
+İspat (2)'den:</p>
+
+$$D^*(x) = \frac{p_{\text{data}}(x)}{p_{\text{data}}(x) + p_g(x)}$$
+
+<p>Tek tek \(x\) noktaları için (yuvarlatılmış):</p>
+
+<table>
+  <tr><th>x</th><th>\(p_{\text{data}}\)</th><th>\(p_g\)</th><th>\(D^*(x)\)</th></tr>
+  <tr><td>−1.0</td><td>0.003</td><td>0.242</td><td>0.012</td></tr>
+  <tr><td>0.0</td><td>0.037</td><td>0.399</td><td>0.085</td></tr>
+  <tr><td>1.0</td><td>0.186</td><td>0.242</td><td>0.435</td></tr>
+  <tr><td>2.0</td><td>0.372</td><td>0.054</td><td>0.873</td></tr>
+  <tr><td>3.0</td><td>0.296</td><td>0.004</td><td>0.985</td></tr>
+  <tr><td>4.0</td><td>0.093</td><td>0.0001</td><td>0.999</td></tr>
+</table>
+
+<p><b>Yorum:</b> \(D^*\) gerçek dağılımın yoğunluk merkezinde (\(\mu=2.25\) civarı) \(\approx 1\),
+generator'in yoğunluk merkezinde (\(\mu=0\)) \(\approx 0\) — beklendiği gibi.</p>
+
+<h3>Adım 4 — Generator Gradyanı ile Güncelleme</h3>
+
+<p>Generator kaybı: \(\mathcal{L}_G = \mathbb{E}_z[\log(1 - D(G(z)))]\). Generator
+parametresi \(c\)'ye göre türev:</p>
+
+$$\frac{\partial \mathcal{L}_G}{\partial c} = \mathbb{E}_z\!\left[
+\frac{-D'(G(z))}{1 - D(G(z))} \cdot 1\right]$$
+
+<p>Pratikte gradyan inişi ile \(c\) artar (çünkü \(\mu_{\text{data}} > 0\)). \(c\) güncellendikçe
+\(p_g\) dağılımı sağa kayar. Eğitim sonunda \(c \to 2.25\), \(p_g \to \mathcal{N}(2.25, 1)\)
+\(\approx p_{\text{data}}\). (Bu generator yalnızca ortalamayı kaydırabildiği için varyansı 1'de kalır; 1.08'i tam yakalamak için
+\(G(z) = a z + c\) gibi ikinci bir parametre gerekir.)</p>
+
+<h3>Adım 5 — Yakınsama Doğrulaması (\(V = -\log 4\))</h3>
+
+<p>Generator yakınsadığında (\(c = 2.25\), varyans hafif sapma kabul) \(p_g \approx p_{\text{data}}\):</p>
+
+$$D^*(x) = \frac{p_{\text{data}}}{p_{\text{data}} + p_g} = \frac{1}{2}$$
+
+$$V(D^*, G^*) = \mathbb{E}_{p_{\text{data}}}[\log 0.5] + \mathbb{E}_{p_g}[\log 0.5]
+= \log 0.5 + \log 0.5 = -2\log 2 = -\log 4 \approx -1.386$$
+
+<p>İspat (3) doğrulandı: <b>\(V^* = -\log 4\)</b>. Discriminator artık gerçek/sahteyi ayırt
+edemiyor (her ikisine 0.5 diyor) → GAN dengeye ulaştı.</p>
+
+<h3>Adım 6 — Diffusion Forward Süreci Aynı Veride</h3>
+
+<p>Aynı 4 örneklik veri. \(T = 3\) adım, sabit \(\beta_t = 0.1\). \(\alpha_t = 0.9\),
+kümülatif \(\bar\alpha_t\):</p>
+
+<table>
+  <tr><th>t</th><th>\(\beta_t\)</th><th>\(\alpha_t\)</th><th>\(\bar\alpha_t\)</th><th>\(\sqrt{\bar\alpha_t}\)</th><th>\(\sqrt{1-\bar\alpha_t}\)</th></tr>
+  <tr><td>1</td><td>0.1</td><td>0.9</td><td>0.900</td><td>0.949</td><td>0.316</td></tr>
+  <tr><td>2</td><td>0.1</td><td>0.9</td><td>0.810</td><td>0.900</td><td>0.436</td></tr>
+  <tr><td>3</td><td>0.1</td><td>0.9</td><td>0.729</td><td>0.854</td><td>0.521</td></tr>
+</table>
+
+<p>Tek tek \(x_0 = 2.0\) örneği için (\(\varepsilon = 1.0\) varsayalım):</p>
+
+$$x_t = \sqrt{\bar\alpha_t}\, x_0 + \sqrt{1 - \bar\alpha_t}\, \varepsilon$$
+
+<table>
+  <tr><th>t</th><th>\(x_t = \sqrt{\bar\alpha_t} \cdot 2.0 + \sqrt{1-\bar\alpha_t} \cdot 1.0\)</th></tr>
+  <tr><td>0</td><td>2.000</td></tr>
+  <tr><td>1</td><td>0.949 · 2 + 0.316 · 1 = <b>2.214</b></td></tr>
+  <tr><td>2</td><td>0.900 · 2 + 0.436 · 1 = <b>2.236</b></td></tr>
+  <tr><td>3</td><td>0.854 · 2 + 0.521 · 1 = <b>2.229</b></td></tr>
+</table>
+
+<p>\(T = 3\) çok küçük; gerçek diffusion'da \(T = 1000\) ve \(\beta\) takvimi ile \(x_T \to
+\mathcal{N}(0, I)\). Burada sadece formül uygulamasını gösterdik.</p>
+
+<h3>Adım 7 — Reverse Kayıp Örneği</h3>
+
+<p>Sinir ağı \(\varepsilon_\theta(x_t, t)\), \(x_t\) ve \(t\)'yi alıp eklenen gürültüyü tahmin
+eder. Yukarıdaki \(x_2 = 2.236\) için modelin tahmin etmesi gereken hedef \(\varepsilon = 1.0\).
+Eğitim kaybı:</p>
+
+$$\mathcal{L} = \|\varepsilon - \varepsilon_\theta(x_t, t)\|^2$$
+
+<p>Tek bir batch elemanı için diyelim ki ağ \(\varepsilon_\theta = 0.9\) tahmin etti:
+\(\mathcal{L} = (1.0 - 0.9)^2 = 0.01\). Gradient descent ile ağ \(\theta\) güncellenir.</p>
+
+<h3>Adım 8 — İki Modelin Karşılaştırması</h3>
+
+<table>
+  <tr><th>Özellik</th><th>GAN</th><th>Diffusion</th></tr>
+  <tr><td>Eğitim hedefi</td><td>\(\min_G \max_D V(D,G)\)</td><td>\(\min_\theta \|\varepsilon - \varepsilon_\theta\|^2\)</td></tr>
+  <tr><td>Eğitim kararlılığı</td><td>İki ağın dengesi hassastır, kararsız</td><td>Tek MSE kaybı, kararlı</td></tr>
+  <tr><td>Örnekleme hızı</td><td>Tek geçiş — hızlı</td><td>\(T\) adım — yavaş</td></tr>
+  <tr><td>Örnek kalitesi</td><td>Keskin ama mode collapse riski</td><td>Çeşitlilik yüksek, tüm modlar</td></tr>
+  <tr><td>Teorik temel</td><td>JS-divergence min</td><td>ELBO + reparametrization</td></tr>
+</table>
+
+<h3>Adım 9 — Çözümün Yorumu</h3>
+
+<ul>
+  <li><b>GAN ispatı sayısal olarak doğrulandı:</b> \(p_g = p_{\text{data}}\) durumunda
+      \(D^* = 0.5\) sabit, \(V^* = -\log 4 = -1.386\).</li>
+  <li><b>Diffusion forward formülü uygulandı:</b> \(x_t = \sqrt{\bar\alpha_t} x_0 +
+      \sqrt{1-\bar\alpha_t} \varepsilon\) ile \(x_0\) sürekli gürültüye doğru kayar.</li>
+  <li><b>İki yaklaşım da \(p_{\text{data}}\)'yı öğrenmeye çalışır</b> ama farklı yollarla:
+      GAN doğrudan dağılımı eşler (min divergence), Diffusion gürültüyü öğrenip tersine yürür.</li>
+  <li><b>Pratikte tercih:</b> Hız öncelikse GAN, kalite/çeşitlilik öncelikse Diffusion
+      (Stable Diffusion, DALL-E 2, Imagen).</li>
+</ul>
+
+<div class="info-box">
+<b>Genel Sonuç:</b> Üretken modelleme iki ana paradigmada gerçekleşir: <b>GAN</b> minimax oyun
+ile \(p_g \to p_{\text{data}}\) sağlar (global optimum \(V^* = -\log 4\)), <b>Diffusion</b>
+gürültü ekle-çıkar yöntemiyle aynı amacı kararlı bir MSE kaybıyla başarır. Her ikisi de modern
+yapay zekanın görsel üretiminin (StyleGAN, Stable Diffusion) matematiksel temelini oluşturur.
+</div>
+
+
+<h3>Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
+<ul>
+  <li><b>"Discriminator kaybı düştükçe GAN iyileşiyor" sanmak.</b> GAN'da iki ağ birbirine karşı oynar; kayıplar tek başına kaliteyi
+  göstermez. Discriminator kaybının sıfıra yaklaşması çoğu zaman <b>kötü</b> haberdir: generator'a anlamlı gradyan gitmiyor demektir.</li>
+  <li><b>Teorideki global optimumun pratikte bulunacağını varsaymak.</b> İspat (3), sonsuz kapasiteli ağlar ve her adımda optimum
+  \(D\) varsayar. Gerçekte iki ağ gradyan adımlarıyla dönüşümlü güncellenir; denge noktasının etrafında salınım veya yakınsamama sık görülür.</li>
+  <li><b>Mode collapse'ı yalnızca "kötü görüntü" sanmak.</b> Mode collapse'ta görüntüler tek tek gayet keskin olabilir; sorun
+  <b>çeşitliliğin</b> kaybolmasıdır. Sezgisel olarak: sahteci yalnızca 100 TL'lik banknotu mükemmel kopyalamayı öğrenip müfettişi
+  kandırıyorsa, 5 ve 20 TL'lik banknotları basmaya hiç gerek duymaz.</li>
+  <li><b>Diffusion ağının görüntüyü "doğrudan" çizdiğini düşünmek.</b> Ağ her adımda yalnızca gürültüyü tahmin eder; görüntü, bu
+  küçük düzeltmelerin yüzlerce adım boyunca birikmesiyle ortaya çıkar.</li>
+</ul>
+
+<h3>Sahada Kullanım ve Değerlendirme</h3>
+<p>Üretken modeller metinden görüntü üretme, görüntü düzenleme ve eksik bölgeleri doldurma (inpainting), düşük çözünürlüklü görüntüyü
+iyileştirme (süper çözünürlük), az veri olan alanlarda sentetik veri ile eğitim setini zenginleştirme ve ses/müzik üretimi gibi
+alanlarda kullanılır. Üretilen görüntülerin kalitesi genellikle <b>FID</b> (Fréchet Inception Distance) ile ölçülür: gerçek ve üretilmiş
+görüntüler önceden eğitilmiş bir ağdan geçirilir, elde edilen öznitelik dağılımlarına birer çok değişkenli Gauss oturtulur ve iki Gauss
+arasındaki uzaklık hesaplanır. Düşük FID daha iyidir ve hem kaliteyi hem çeşitliliği (mode collapse'ı) cezalandırır. Bu teknolojinin
+gerçekçi sahte görüntü ve video (deepfake) üretiminde kötüye kullanılabilmesi, filigran ve tespit yöntemlerini de ayrı bir araştırma
+alanı hâline getirmiştir.</p>
+
+<h2 id="cozumlu-ornekler">✍️ Çözümlü Örnekler</h2>
+
+<div class="ex-card"><h4>Örnek 1 (Kolay) — Optimum discriminator değeri</h4>
+<p><b>Soru:</b> Bir \(x\) noktasında \(p_{\text{data}}(x) = 0.3\), \(p_g(x) = 0.1\). Optimum discriminator bu noktada ne söyler?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>\(D^*(x) = \dfrac{p_{\text{data}}}{p_{\text{data}} + p_g}\) formülünü kullan.</li>
+  <li>\(D^*(x) = 0.3 / (0.3 + 0.1) = 0.75\).</li>
+</ol>
+<p class="ex-res"><b>Sonuç:</b> \(D^*(x) = 0.75\): bu noktadaki bir örneğin %75 olasılıkla gerçek olduğuna karar verir.</p>
+<p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> \(D^*\) bir yoğunluk değil, bir <b>olasılıktır</b> (0–1 arası). Yoğunluklar 1'den büyük olabilir ama oran her zaman [0,1]'dedir.</p></div>
+
+<div class="ex-card"><h4>Örnek 2 (Orta) — Discriminator ve generator kayıpları</h4>
+<p><b>Soru:</b> Bir mini-batch'te gerçek örnek için \(D(x)=0.8\), sahte örnek için \(D(G(z))=0.3\). (a) Discriminator BCE kaybını, (b) generator'ın orijinal (\(\log(1-D)\)) ve non-saturating (\(-\log D\)) kaybını hesaplayın (doğal log).</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>(a) \(\mathcal{L}_D = -[\ln D(x) + \ln(1 - D(G(z)))] = -[\ln 0.8 + \ln 0.7] = 0.2231 + 0.3567 = 0.580\).</li>
+  <li>(b) Orijinal (minimize edilen): \(\ln(1 - 0.3) = -0.357\). Non-saturating: \(-\ln 0.3 = 1.204\).</li>
+  <li>\(D\)'ye göre türevler: \(\frac{d}{dD}\ln(1-D) = -\frac{1}{1-D} = -1.43\); \(\frac{d}{dD}(-\ln D) = -\frac{1}{D} = -3.33\).</li>
+</ol>
+<p class="ex-res"><b>Sonuç:</b> \(\mathcal{L}_D \approx 0.580\); non-saturating kayıp, D sahteyi kolayca yakaladığında (D küçükken; burada D=0.3 için) generator'a ~2.3 kat daha güçlü gradyan verir.</p>
+<p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> Koddaki <code>loss_G = -torch.log(D(x_fake)).mean()</code> non-saturating versiyondur; teorideki \(\min \log(1-D)\) ile aynı optimuma gider ama eğitimin başında gradyan sönmez.</p></div>
+
+<div class="ex-card"><h4>Örnek 3 (Orta) — Ayrık dağılımlarda V(D*, G) ve JSD</h4>
+<p><b>Soru:</b> \(\{a,b,c\}\) üzerinde \(p_{\text{data}} = (0.5, 0.5, 0)\), \(p_g = (0, 0.5, 0.5)\). \(V(D^*, G)\) ve JSD'yi bulun.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>\(D^*(a) = 0.5/0.5 = 1\), \(D^*(b) = 0.5/1 = 0.5\), \(D^*(c) = 0\).</li>
+  <li>\(V = \mathbb{E}_{p_{data}}[\ln D^*] + \mathbb{E}_{p_g}[\ln(1 - D^*)] = 0.5\ln 1 + 0.5\ln 0.5 + 0.5\ln 0.5 + 0.5\ln 1 = -\ln 2 \approx -0.693\).</li>
+  <li>\(V = -\ln 4 + 2\,\mathrm{JSD}\) → \(\mathrm{JSD} = (-0.693 + 1.386)/2 = 0.347 = \tfrac{1}{2}\ln 2\).</li>
+  <li>Kontrol: \(M = (0.25, 0.5, 0.25)\), \(KL(p_{data}\|M) = 0.5\ln 2\), aynısı \(p_g\) için; ortalaması \(0.5\ln 2\) ✓.</li>
+</ol>
+<p class="ex-res"><b>Sonuç:</b> \(V \approx -0.693 > -\ln 4\); JSD \(\approx 0.347\). Dağılımlar örtüşmedikçe JSD sıfıra inmez.</p>
+<p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> Log tabanını karıştırmayın: \(\log_2\) ile JSD en fazla 1, doğal log ile en fazla \(\ln 2 \approx 0.693\) olur.</p></div>
+
+<div class="ex-card"><h4>Örnek 4 (Zor) — Diffusion forward: tek adımda x_t</h4>
+<p><b>Soru:</b> \(\beta_t = 0.02\) sabit, \(t = 50\), \(x_0 = 1.5\), \(\varepsilon = -0.5\). \(x_{50}\)'yi hesaplayın.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>\(\alpha = 1 - 0.02 = 0.98\), \(\bar\alpha_{50} = 0.98^{50} \approx 0.3642\).</li>
+  <li>\(\sqrt{\bar\alpha} \approx 0.6035\), \(\sqrt{1-\bar\alpha} \approx 0.7974\).</li>
+  <li>\(x_{50} = 0.6035 \cdot 1.5 + 0.7974 \cdot (-0.5) = 0.9052 - 0.3987 \approx 0.5065\).</li>
+</ol>
+<p class="ex-res"><b>Sonuç:</b> \(x_{50} \approx 0.507\). 50 adımda sinyalin katsayısı 0.60'a düştü, gürültünün katsayısı 0.80'e çıktı.</p>
+<p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> \(\bar\alpha_t\) bir <b>çarpımdır</b>, toplam değil: \(1 - 50 \cdot 0.02 = 0\) yazmak yanlıştır.</p></div>
+
+<div class="ex-card"><h4>Örnek 5 (Zor) — Tahmin edilen gürültüden x₀ kestirimi</h4>
+<p><b>Soru:</b> Örnek 4'teki \(x_{50} = 0.5065\) için ağ \(\varepsilon_\theta = -0.4\) tahmin etti. (a) Kayıp, (b) \(\hat x_0\) kestirimi nedir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>(a) \(\mathcal{L} = (\varepsilon - \varepsilon_\theta)^2 = (-0.5 + 0.4)^2 = 0.01\).</li>
+  <li>(b) Forward formülü ters çevrilir: \(\hat x_0 = \dfrac{x_t - \sqrt{1-\bar\alpha_t}\,\varepsilon_\theta}{\sqrt{\bar\alpha_t}} = \dfrac{0.5065 + 0.7974 \cdot 0.4}{0.6035} = \dfrac{0.8255}{0.6035} \approx 1.368\).</li>
+</ol>
+<p class="ex-res"><b>Sonuç:</b> Kayıp 0.01; \(\hat x_0 \approx 1.37\) (gerçek 1.5). Gürültü tahminindeki 0.1'lik hata, \(x_0\)'da \(0.1 \cdot 0.797/0.603 \approx 0.13\)'lük hataya dönüştü.</p>
+<p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> Büyük \(t\)'de \(\sqrt{\bar\alpha_t}\) çok küçüktür; bu yüzden \(x_0\)'ı tek adımda geri kestirmek hatayı büyütür — örnekleme adım adım yapılır.</p></div>
+
+<h2>Alıştırmalar</h2>
+<ol>
+  <li>Generator mükemmel olduğunda \(D^*(x)\) kaçtır ve \(V\) ne olur?
+    <details><summary>Cevabı göster</summary>\(D^* = 1/2\) her yerde; \(V = -\log 4 \approx -1.386\).</details></li>
+  <li>Mode collapse nedir?
+    <details><summary>Cevabı göster</summary>Generator'ın veri dağılımının yalnızca birkaç modunu (ör. tek bir rakam tipi) üretmesi; çeşitlilik kaybolur.</details></li>
+  <li>\(\beta_t = 0.1\) sabitken \(\bar\alpha_2\)?
+    <details><summary>Cevabı göster</summary>\(0.9^2 = 0.81\).</details></li>
+  <li>Diffusion örneklemesi neden GAN'dan yavaştır?
+    <details><summary>Cevabı göster</summary>Örnek üretmek için ağ \(T\) kez (ör. 1000) çalıştırılır; GAN tek ileri geçişle üretir.</details></li>
+</ol>
+
+<h2>Python ile Kullanım</h2>
+
+<pre>import torch
+import torch.nn as nn
+
+# ====== Basit GAN (1D Gauss) ======
+G = nn.Sequential(nn.Linear(1, 16), nn.ReLU(), nn.Linear(16, 1))
+D = nn.Sequential(nn.Linear(1, 16), nn.ReLU(), nn.Linear(16, 1), nn.Sigmoid())
+
+opt_G = torch.optim.Adam(G.parameters(), lr=1e-3)
+opt_D = torch.optim.Adam(D.parameters(), lr=1e-3)
+
+real_dist = torch.distributions.Normal(2.0, 1.0)
+batch = 128
+
+for step in range(2000):
+    # Discriminator adımı
+    x_real = real_dist.sample((batch, 1))
+    z = torch.randn(batch, 1)
+    x_fake = G(z).detach()
+    loss_D = -(torch.log(D(x_real)).mean() + torch.log(1 - D(x_fake)).mean())
+    opt_D.zero_grad(); loss_D.backward(); opt_D.step()
+
+    # Generator adımı
+    z = torch.randn(batch, 1)
+    x_fake = G(z)
+    loss_G = -torch.log(D(x_fake)).mean()
+    opt_G.zero_grad(); loss_G.backward(); opt_G.step()
+
+# ====== Diffusion forward (kapalı form) ======
+T = 1000
+betas = torch.linspace(1e-4, 0.02, T)
+alphas = 1.0 - betas
+alpha_bars = torch.cumprod(alphas, dim=0)
+
+def q_xt(x0, t, eps):
+    a_bar = alpha_bars[t]
+    return torch.sqrt(a_bar) * x0 + torch.sqrt(1 - a_bar) * eps
+
+# Eğitim kaybı (loop'ta)
+# x0 = batch, t = rastgele, eps = randn → loss = (eps - eps_theta(xt, t))^2</pre>
+
+<div class="warn-box">
+<b>Pratik notlar:</b>
+<ul>
+  <li>GAN eğitimi <b>kararsız</b> — mode collapse, Nash equilibrium zorlukları. WGAN-GP, StyleGAN
+      bunları çözmek için geliştirildi.</li>
+  <li>Diffusion eğitimi <b>çok daha kararlı</b> ama \(T\)-adımlı örnekleme yavaş; DDIM, DPM-Solver
+      gibi hızlandırıcılar pratiği iyileştirir.</li>
+  <li>Modern alternatifler: <b>Latent Diffusion (Stable Diffusion)</b>, <b>Flow Matching</b>,
+      <b>Consistency Models</b>.</li>
+  <li>Görüntü için UNet mimarisi standart \(\varepsilon_\theta\); metin için cross-attention ile
+      koşullandırma.</li>
+</ul>
+</div>
+
+            </div>
+        </article>
+      </div>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SWR | React</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+<link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌊</text></svg>">
+<link rel="stylesheet" href="/assets/css/main.css">
+<style>body{font-family:Arial,sans-serif;margin:40px}.container,.post-content{text-align:justify}pre{background:#f4f7fb;color:#003566;overflow-x:auto;font-size:14px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;max-width:820px;padding:12px;border-radius:4px;display:block;margin:10px 0;border-left:4px solid #0277BD}table{border-collapse:collapse;margin:14px 0;width:100%;max-width:820px}table th,table td{border:1px solid #d8dde6;padding:8px 12px;text-align:left}table th{background:#E1F5FE;color:#0277BD}table tr:nth-child(even) td{background:#fafbfd}h2{color:#0277BD;border-bottom:2px solid #E1F5FE;padding-bottom:6px;margin-top:28px}h3{color:#FB8C00;margin-top:22px}.post-title{color:#0277BD}code{background:#E1F5FE;color:#0277BD;padding:1px 5px;border-radius:3px;font-family:"Courier New",monospace}pre code{background:none;color:inherit;padding:0}.tip-box{background:#FFFDE7;border-left:4px solid #FFC107;padding:12px 16px;margin:14px 0;border-radius:4px}.visual{background:linear-gradient(135deg,#F0F9FF,#E1F5FE);border:1px solid #B3E5FC;border-radius:8px;padding:18px;margin:18px 0;text-align:center;max-width:820px}.visual svg{max-width:100%;height:auto}.visual-cap{font-size:0.85rem;color:#555;margin-top:10px;font-style:italic}body{padding-bottom:70px}.info-box{background:#E1F5FE;border-left:4px solid #0277BD;padding:12px 16px;margin:14px 0;border-radius:4px;max-width:820px}.warn-box{background:#FFF3E0;border-left:4px solid #FB8C00;padding:12px 16px;margin:14px 0;border-radius:4px;max-width:820px}.ex-box{background:#F6FBF6;border:1px solid #C8E6C9;border-left:4px solid #2E7D32;border-radius:6px;padding:12px 16px;margin:18px 0;max-width:820px}.ex-box h3{margin-top:4px;color:#2E7D32;font-size:1.05rem}.ex-box .lbl{font-weight:bold;color:#2E7D32}.ex-box .hata{background:#FFF8E1;border-left:3px solid #FFA000;padding:6px 10px;margin-top:8px;border-radius:3px}.sum-box{background:#EDE7F6;border-left:4px solid #5E35B1;padding:12px 16px;margin:18px 0;border-radius:4px;max-width:820px}details{background:#fafbfd;border:1px solid #d8dde6;border-radius:4px;padding:8px 12px;margin:8px 0;max-width:820px}summary{cursor:pointer;color:#0277BD;font-weight:bold}.lesson-nav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;max-width:820px;margin:20px 0}.lesson-nav a{background:#E1F5FE;color:#0277BD;padding:8px 14px;border-radius:4px;text-decoration:none}</style></head>
+<body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+<div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">19. SWR</h2></header><article class="post-content"><div class="container">
+
+<p style="text-align:center;color:#555;font-style:italic;">"Stale-While-Revalidate" — Vercel'in minimal data fetching hook'u</p>
+
+<div class="info-box"><b>💡 Sezgi / Neden önemli?</b> Bir haber sitesine tekrar girdiğinde, sayfanın yeni haberler gelene kadar boş kalmasındansa <b>dünkü</b> manşetleri hemen görmek ve birkaç yüz milisaniye sonra güncellenmesini izlemek daha iyidir. SWR'ın adı bu stratejiden gelir: <b>stale</b> (bayat) veriyi göster, <b>while</b> (bu sırada) <b>revalidate</b> et (yeniden doğrula / tazele). SWR bir <b>global cache</b> tutar: key → veri. Aynı key'i isteyen tüm bileşenler aynı veriyi paylaşır; kullanıcı sekmeye dönünce, internet geri gelince veya belirli aralıklarla veri kendiliğinden tazelenir.</div>
+
+<div class="tip-box"><b>🎯 Hedefler:</b> <code>useSWR(key, fetcher)</code> ile veri çekmek; fetcher'ın hata fırlatması gerektiğini bilmek; <code>isLoading</code>/<code>isValidating</code> farkını açıklamak; koşullu ve bağımlı istek yazmak; <code>mutate</code> ile optimistic update yapmak; polling ve sonsuz liste kurmak; SWR ile TanStack Query arasında seçim yapmak.</div>
+
+
+<h2>1. SWR Felsefesi</h2>
+<p><b>Stale-While-Revalidate</b> HTTP cache stratejisinden esinlenmiştir: önce cache'teki "bayat" veriyi göster, arka planda yeni veriyi çek, geldiğinde UI'ı güncelle. Kullanıcı asla boş ekran görmez.</p>
+
+<div class="visual">
+<svg viewBox="0 0 720 230" xmlns="http://www.w3.org/2000/svg">
+  <text x="360" y="20" text-anchor="middle" font-size="13" font-weight="bold" fill="#0277BD">Stale-While-Revalidate Timeline</text>
+
+  <line x1="40" y1="120" x2="680" y2="120" stroke="#0277BD" stroke-width="2"/>
+  <text x="40" y="140" font-size="10" fill="#666">0ms</text>
+  <text x="680" y="140" text-anchor="end" font-size="10" fill="#666">600ms</text>
+
+  <circle cx="80" cy="120" r="8" fill="#FB8C00"/>
+  <text x="80" y="105" text-anchor="middle" font-size="10" fill="#FB8C00">Sayfa açıldı</text>
+  <rect x="55" y="160" width="80" height="40" rx="4" fill="#FFF3E0" stroke="#FB8C00"/>
+  <text x="95" y="178" text-anchor="middle" font-size="10">UI: cache'ten</text>
+  <text x="95" y="192" text-anchor="middle" font-size="10">"bayat veri" ✓</text>
+
+  <circle cx="80" cy="60" r="8" fill="#1B5E20"/>
+  <text x="80" y="50" text-anchor="middle" font-size="10" fill="#1B5E20">Aynı anda</text>
+  <rect x="55" y="20" width="80" height="32" rx="4" fill="#E8F5E9" stroke="#1B5E20"/>
+  <text x="95" y="40" text-anchor="middle" font-size="10">arkada fetch</text>
+
+  <line x1="80" y1="60" x2="500" y2="60" stroke="#1B5E20" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text x="290" y="55" text-anchor="middle" font-size="10" fill="#1B5E20">network roundtrip</text>
+
+  <circle cx="500" cy="60" r="8" fill="#1B5E20"/>
+  <text x="500" y="50" text-anchor="middle" font-size="10" fill="#1B5E20">Yanıt geldi</text>
+
+  <line x1="500" y1="60" x2="500" y2="120" stroke="#1B5E20" stroke-width="1.5" marker-end="url(#a19)"/>
+
+  <circle cx="500" cy="120" r="8" fill="#1B5E20"/>
+  <rect x="460" y="160" width="100" height="40" rx="4" fill="#C8E6C9" stroke="#1B5E20"/>
+  <text x="510" y="178" text-anchor="middle" font-size="10">UI: taze veri</text>
+  <text x="510" y="192" text-anchor="middle" font-size="10">otomatik update</text>
+
+  <text x="360" y="220" text-anchor="middle" font-size="11" fill="#0277BD" font-weight="bold">Kullanıcı asla "yükleniyor..." spinner görmez (cache varsa)</text>
+
+  <defs><marker id="a19" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><polygon points="0 0,10 3,0 6" fill="#1B5E20"/></marker></defs>
+</svg>
+<div class="visual-cap">SWR önce cache'i gösterir, paralel taze veri çeker, geldiğinde sessizce takas eder.</div>
+</div>
+
+<h2>2. Kurulum ve İlk Hook</h2>
+<pre>npm install swr
+
+import useSWR from 'swr';
+
+const fetcher = async (url) =&gt; {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);   // fırlatmazsan 4xx/5xx'te 'error' hiç dolmaz
+  return r.json();
+};
+
+function Profile() {
+  const { data, error, isLoading } = useSWR('/api/user', fetcher);
+
+  if (error)     return &lt;div&gt;Hata!&lt;/div&gt;;
+  if (isLoading) return &lt;div&gt;Yükleniyor…&lt;/div&gt;;
+  return &lt;div&gt;Merhaba {data.name}&lt;/div&gt;;
+}</pre>
+
+<p>İlk argüman <b>key</b>'dir (cache anahtarı); ikinci argüman <b>fetcher</b>, key'i alıp veriyi döndüren herhangi bir async fonksiyondur (fetch, axios, GraphQL...). Aynı key'i aynı anda 100 component kullanırsa istek <b>1 kez</b> yapılır: SWR aynı key için <code>dedupingInterval</code> (varsayılan 2 sn) içindeki tekrar istekleri birleştirir (<b>deduplication</b>) ve sonucu hepsine dağıtır.</p>
+<p><b>İki durum bayrağı:</b> <code>isLoading</code> = "henüz hiç veri yok ve istek sürüyor"; <code>isValidating</code> = "bir istek sürüyor" (elde bayat veri olsa bile). Cache'te veri varken arka planda yenileme yapılıyorsa <code>isLoading</code> false, <code>isValidating</code> true olur.</p>
+
+<h2>3. Global Config</h2>
+<pre>import { SWRConfig } from 'swr';
+
+&lt;SWRConfig value={{
+  fetcher: (url) =&gt; fetch(url).then(r =&gt; {
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);   // 4xx/5xx'te 'error' dolsun
+    return r.json();
+  }),
+  revalidateOnFocus: true,
+  refreshInterval: 0,
+  shouldRetryOnError: true,
+  errorRetryCount: 3
+}}&gt;
+  &lt;App /&gt;
+&lt;/SWRConfig&gt;</pre>
+
+<h2>4. Conditional Fetch</h2>
+<pre>// id varsa fetch yap, yoksa "skip"
+const { data } = useSWR(id ? `/api/user/${id}` : null, fetcher);
+
+// Function key — null dönerse skip
+const { data } = useSWR(() =&gt; user.token ? '/api/dashboard' : null, fetcher);
+// user henüz undefined ise fonksiyon hata fırlatır; SWR bunu "hazır değil" sayar ve istek atmaz</pre>
+
+<h2>5. Mutation (POST/PUT) + Cache Update</h2>
+<pre>import useSWR, { mutate } from 'swr';
+
+async function addTodo(newTodo) {
+  // 1) Optimistic update: cache'i hemen güncelle, şimdilik sunucuya sorma
+  mutate('/api/todos', (curr = []) =&gt; [...curr, newTodo], { revalidate: false });
+  try {
+    // 2) Gerçek istek
+    await fetch('/api/todos', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newTodo),
+    });
+  } finally {
+    // 3) Her durumda sunucudan tazele — istek başarısızsa iyimser kayıt böylece kaybolur
+    mutate('/api/todos');
+  }
+}</pre>
+
+<h2>6. useSWRMutation (Trigger-Bazlı)</h2>
+<pre>import useSWRMutation from 'swr/mutation';
+
+async function sendRequest(url, { arg }) {
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(arg),
+  }).then(r =&gt; r.json());
+}
+
+function AddUser() {
+  const { trigger, isMutating } = useSWRMutation('/api/users', sendRequest);
+  return (
+    &lt;button
+      disabled={isMutating}
+      onClick={async () =&gt; {
+        const result = await trigger({ username: 'ali' });
+        console.log(result);
+      }}
+    &gt;
+      Ekle
+    &lt;/button&gt;
+  );
+}</pre>
+
+<h2>7. Pagination ve Infinite Loading</h2>
+<pre>import useSWRInfinite from 'swr/infinite';
+
+const getKey = (pageIndex, prev) =&gt; {
+  if (prev &amp;&amp; !prev.length) return null;        // bitti
+  return `/api/posts?page=${pageIndex + 1}`;
+};
+
+const { data, size, setSize, isLoading } = useSWRInfinite(getKey, fetcher);
+
+{data?.flat().map(p =&gt; &lt;Post key={p.id} {...p} /&gt;)}
+&lt;button onClick={() =&gt; setSize(size + 1)}&gt;Daha&lt;/button&gt;</pre>
+
+<h2>8. Polling (Real-Time Benzeri)</h2>
+<pre>// Her 3 saniyede bir yenile
+useSWR('/api/notifications', fetcher, { refreshInterval: 3000 });
+
+// Sekme gizliyken de poll yap (varsayılan false: gizli sekmede poll DURUR)
+useSWR('/api/notifications', fetcher, {
+  refreshInterval: 3000,
+  refreshWhenHidden: true
+});</pre>
+
+<div class="visual">
+<svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg">
+  <text x="360" y="20" text-anchor="middle" font-size="13" font-weight="bold" fill="#0277BD">SWR Otomatik Revalidasyon Tetikleyicileri</text>
+
+  <rect x="30" y="40" width="155" height="160" rx="8" fill="#fff" stroke="#0277BD" stroke-width="1.5"/>
+  <text x="107" y="62" text-anchor="middle" font-size="24">👆</text>
+  <text x="107" y="92" text-anchor="middle" font-size="11" font-weight="bold" fill="#0277BD">Mount</text>
+  <text x="107" y="110" text-anchor="middle" font-size="10" fill="#666">Component yüklendi</text>
+  <text x="107" y="130" text-anchor="middle" font-size="11" fill="#1B5E20">→ ilk fetch</text>
+
+  <rect x="195" y="40" width="155" height="160" rx="8" fill="#fff" stroke="#0277BD" stroke-width="1.5"/>
+  <text x="272" y="62" text-anchor="middle" font-size="24">🔍</text>
+  <text x="272" y="92" text-anchor="middle" font-size="11" font-weight="bold" fill="#0277BD">Window Focus</text>
+  <text x="272" y="110" text-anchor="middle" font-size="10" fill="#666">Sekmeye geri dön</text>
+  <text x="272" y="130" text-anchor="middle" font-size="11" fill="#1B5E20">→ otomatik refetch</text>
+
+  <rect x="360" y="40" width="155" height="160" rx="8" fill="#fff" stroke="#0277BD" stroke-width="1.5"/>
+  <text x="437" y="62" text-anchor="middle" font-size="24">🌐</text>
+  <text x="437" y="92" text-anchor="middle" font-size="11" font-weight="bold" fill="#0277BD">Reconnect</text>
+  <text x="437" y="110" text-anchor="middle" font-size="10" fill="#666">İnternet geri geldi</text>
+  <text x="437" y="130" text-anchor="middle" font-size="11" fill="#1B5E20">→ otomatik refetch</text>
+
+  <rect x="525" y="40" width="155" height="160" rx="8" fill="#fff" stroke="#0277BD" stroke-width="1.5"/>
+  <text x="602" y="62" text-anchor="middle" font-size="24">⏰</text>
+  <text x="602" y="92" text-anchor="middle" font-size="11" font-weight="bold" fill="#0277BD">Interval (opsiyon)</text>
+  <text x="602" y="110" text-anchor="middle" font-size="10" fill="#666">refreshInterval: 3000</text>
+  <text x="602" y="130" text-anchor="middle" font-size="11" fill="#1B5E20">→ her 3 sn</text>
+</svg>
+<div class="visual-cap">SWR kullanıcı davranışlarını dinler ve veriyi otomatik tazeler. Manuel refresh butonu gereksiz.</div>
+</div>
+
+<h2>9. SWR vs TanStack Query</h2>
+<table><tr><th></th><th>SWR</th><th>TanStack Query</th></tr>
+<tr><td>Bundle</td><td>~5 KB</td><td>~13 KB</td></tr>
+<tr><td>API yüzeyi</td><td>Çok minimal</td><td>Geniş, opsiyon zengin</td></tr>
+<tr><td>DevTools</td><td>3rd-party</td><td>Resmi, çok güçlü</td></tr>
+<tr><td>Mutation API</td><td>mutate + useSWRMutation</td><td>useMutation (zengin)</td></tr>
+<tr><td>Cache kontrolü</td><td>String key</td><td>Array key (yapısal)</td></tr>
+<tr><td>Backend mantığı</td><td>HTTP cache (stale-while-revalidate)</td><td>Reactive cache invalidation</td></tr>
+<tr><td>Ekosistem</td><td>Vercel/Next.js dünyası</td><td>Framework-agnostic, daha geniş</td></tr>
+</table>
+
+<h2>10. Ne Zaman Hangisini?</h2>
+<ul>
+<li><b>SWR:</b> Next.js projeleri, hızlı setup, minimal API isteyen küçük-orta uygulamalar</li>
+<li><b>TanStack Query:</b> Kompleks cache invalidation, çoklu mutation senaryosu, tip güvenli zengin API</li>
+</ul>
+
+<h2>✍️ Çözümlü Örnekler</h2>
+
+<div class="ex-box">
+<h3>Örnek 1 (kolay) — Durum bayraklarının zaman çizelgesi</h3>
+<p><span class="lbl">Soru:</span> Kullanıcı <code>Profile</code> sayfasını ilk kez açıyor, sonra başka sayfaya gidip 10 saniye sonra geri dönüyor. Her aşamada <code>data</code>, <code>isLoading</code>, <code>isValidating</code> ne olur?</p>
+<table><tr><th>An</th><th>data</th><th>isLoading</th><th>isValidating</th><th>Ekran</th></tr>
+<tr><td>İlk açılış, istek sürüyor</td><td>undefined</td><td>true</td><td>true</td><td>"Yükleniyor…"</td></tr>
+<tr><td>Cevap geldi</td><td>{name:'Ali'}</td><td>false</td><td>false</td><td>Merhaba Ali</td></tr>
+<tr><td>Geri dönüş, yenileme sürüyor</td><td>{name:'Ali'} (cache)</td><td>false</td><td>true</td><td>Merhaba Ali (anında)</td></tr>
+<tr><td>Yeni cevap: {name:'Ali Veli'}</td><td>{name:'Ali Veli'}</td><td>false</td><td>false</td><td>Merhaba Ali Veli</td></tr>
+</table>
+<p><span class="lbl">Sonuç:</span> İkinci ziyarette spinner hiç görünmez; bayat veri hemen gösterilir, taze veri gelince sessizce değiştirilir.</p>
+<div class="hata"><b>Sık hata:</b> Spinner koşulunu <code>isValidating</code> ile yazmak: her arka plan yenilemesinde sayfa spinner'a döner ve SWR'ın asıl faydası kaybolur. Tam sayfa spinner için <code>isLoading</code>, küçük "güncelleniyor" göstergesi için <code>isValidating</code> kullan.</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 2 (kolay) — Fetcher hata fırlatmazsa</h3>
+<p><span class="lbl">Soru:</span> Eski fetcher <code>url =&gt; fetch(url).then(r =&gt; r.json())</code> ile sunucu 500 döndürüp gövdede <code>{ "message": "Sunucu hatası" }</code> gönderiyor. <code>error</code> ve <code>data</code> ne olur, ekranda ne görünür?</p>
+<p><span class="lbl">Adım adım çözüm:</span> (1) fetch 500'de reject etmez. (2) <code>r.json()</code> hata gövdesini başarıyla parse eder. (3) SWR fetcher'ın sonucunu "başarılı veri" sayar.</p>
+<p><span class="lbl">Sonuç:</span> <code>error = undefined</code>, <code>data = { message: 'Sunucu hatası' }</code> → ekranda "Merhaba undefined" yazar (<code>data.name</code> yok). Düzeltilmiş fetcher ile <code>error = Error('HTTP 500')</code> ve "Hata!" görünür; ayrıca SWR hata durumunda otomatik yeniden deneme yapar.</p>
+<div class="hata"><b>İpucu:</b> Hata nesnesine durum kodunu ekle: <code>const e = new Error('HTTP'); e.status = r.status; throw e;</code> — böylece 404'te "Bulunamadı", 401'de "Giriş yapın" gibi farklı mesajlar gösterebilirsin.</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 3 (orta) — Bağımlı (dependent) istek ve custom hook</h3>
+<p><span class="lbl">Soru:</span> Önce oturumdaki kullanıcıyı, sonra onun projelerini çek. İkinci istek, ilki bitmeden gitmemeli. Ayrıca tekrar kullanılabilir bir <code>useUser</code> hook'u yaz.</p>
+<pre>function useUser() {
+  const { data, error, isLoading } = useSWR('/api/me', fetcher);
+  return { user: data, isLoading, isError: !!error };
+}
+
+function Projects() {
+  const { user } = useUser();
+  // user gelene kadar key null → istek yok
+  const { data: projects } = useSWR(user ? `/api/projects?uid=${user.id}` : null, fetcher);
+  if (!projects) return &lt;Spinner /&gt;;
+  return &lt;ul&gt;{projects.map(p =&gt; &lt;li key={p.id}&gt;{p.name}&lt;/li&gt;)}&lt;/ul&gt;;
+}</pre>
+<p><span class="lbl">Adım adım çözüm:</span> (1) İlk render: <code>user = undefined</code> → ikinci key <code>null</code> → SWR bekler. (2) <code>/api/me</code> gelir → yeniden render → key <code>/api/projects?uid=7</code> olur → istek gider. (3) Kullanıcı değişirse key değişir → yeni istek, ayrı cache girdisi.</p>
+<p><span class="lbl">Sonuç:</span> İstekler sırayla gider: <code>/api/me</code> → <code>/api/projects?uid=7</code>. <code>useUser()</code> 10 yerde çağrılsa da <code>/api/me</code> bir kez istenir.</p>
+<div class="hata"><b>Sık hata:</b> Hook'u koşullu çağırmak: <code>if (user) useSWR(...)</code> — Hook kurallarını bozar. Koşulu key'e taşı (<code>null</code>).</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 4 (orta) — Kaç istek atılır?</h3>
+<p><span class="lbl">Soru:</span> Varsayılan ayarlarla (<code>dedupingInterval = 2000 ms</code>): Navbar, Sidebar ve Profile aynı anda <code>useSWR('/api/me')</code> ile mount oluyor; 5 saniye sonra Settings bileşeni aynı key ile mount oluyor. Ayrıca bildirim bileşeni <code>refreshInterval: 3000</code> ile 1 dakika boyunca görünür sekmede açık kalıyor. İstek sayıları?</p>
+<p><span class="lbl">Adım adım çözüm:</span></p>
+<ol>
+<li>Üç bileşen 2 sn içinde aynı key'i istiyor → dedup → <b>1 istek</b>.</li>
+<li>5. saniyede Settings mount: dedup penceresi geçmiş ve veri bayat sayılır → Settings önce cache'i gösterir, arka planda <b>1 yeni istek</b> (revalidate on mount). Cevap gelince 4 bileşen birden güncellenir.</li>
+<li>Polling: 60 sn / 3 sn = <b>20</b> yenileme (+ ilk yükleme isteği).</li>
+</ol>
+<p><span class="lbl">Sonuç:</span> <code>/api/me</code> için 2 istek; bildirimler için yaklaşık 21 istek. Sekme gizlenirse (varsayılan <code>refreshWhenHidden: false</code>) polling durur, sekmeye dönünce focus revalidation ile 1 istek daha atılır.</p>
+<div class="hata"><b>İpucu:</b> Nadiren değişen veriler için (ülke listesi) <code>useSWRImmutable</code> veya <code>revalidateOnFocus: false, revalidateIfStale: false</code> kullanarak gereksiz istekleri kes.</div>
+</div>
+
+<div class="ex-box">
+<h3>Örnek 5 (zor) — Dizi key ile token'lı istek</h3>
+<p><span class="lbl">Soru:</span> Fetcher'ın URL'nin yanında bir token'a da ihtiyacı var. Token değişince cache'in de ayrışması gerekiyor. Nasıl yazılır?</p>
+<pre>const fetchWithToken = ([url, token]) =&gt;
+  fetch(url, { headers: { Authorization: `Bearer ${token}` } })
+    .then(r =&gt; { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
+
+const { data } = useSWR(token ? ['/api/orders', token] : null, fetchWithToken);</pre>
+<p><span class="lbl">Adım adım çözüm:</span> (1) Key bir dizi olabilir; SWR onu kararlı biçimde serileştirip cache anahtarı yapar. (2) SWR 2'de dizi key, fetcher'a <b>tek argüman</b> (dizinin kendisi) olarak verilir → parametrede dizi parçalama. (3) Token değişince key değişir → farklı cache girdisi → kullanıcı A'nın siparişleri kullanıcı B'ye gösterilmez.</p>
+<p><span class="lbl">Sonuç:</span> <code>['/api/orders', 'tokA']</code> ve <code>['/api/orders', 'tokB']</code> iki ayrı cache kaydıdır.</p>
+<div class="hata"><b>Sık hata:</b> Token'ı key'e koymadan fetcher içinde global değişkenden okumak: çıkış yapıp başka hesapla girince eski kullanıcının verisi cache'ten gösterilebilir. Ayrıca SWR 1.x'teki <code>(url, token) =&gt;</code> imzası SWR 2'de değişti.</div>
+</div>
+
+<h2>📝 Alıştırmalar</h2>
+<ol>
+<li>Navbar ve Profile aynı anda <code>useSWR('/api/user', fetcher)</code> çağırıyor. Ağda kaç istek görürsün? Neden?
+<details><summary>Cevabı göster</summary>Bir. Aynı key, dedup aralığı (2 sn) içinde birleştirilir; iki bileşen aynı cache kaydına abone olur.</details></li>
+<li>Key olarak <code>null</code> vermek ne işe yarar?
+<details><summary>Cevabı göster</summary>İsteği geçici olarak devre dışı bırakır (koşullu/bağımlı fetch). Hook yine çağrılır (Hook kuralları korunur), ama fetcher çalışmaz; <code>data</code> <code>undefined</code> kalır.</details></li>
+<li><code>errorRetryCount: 3</code> ile sunucu sürekli 500 döndürüyorsa toplam kaç istek atılır?
+<details><summary>Cevabı göster</summary>1 ilk istek + 3 yeniden deneme = <b>4</b> (SWR denemeler arasında üstel olarak artan süre bekler).</details></li>
+</ol>
+
+<div class="sum-box"><b>📌 Özet</b>
+<ul>
+<li><code>useSWR(key, fetcher)</code>: key = cache anahtarı; fetcher 2xx dışında <b>hata fırlatmalı</b>.</li>
+<li>Önce cache (stale), arka planda tazeleme (revalidate); <code>isLoading</code> ilk yükleme, <code>isValidating</code> her istek.</li>
+<li>Key <code>null</code> → istek yok (koşullu/bağımlı fetch); dizi key → fetcher'a tek argüman.</li>
+<li><code>mutate(key, veri, { revalidate: false })</code> ile optimistic update, ardından <code>mutate(key)</code> ile tazeleme; buton tetiklemeli istekler için <code>useSWRMutation</code>.</li>
+<li>Otomatik: dedup, focus/reconnect revalidation, hata tekrarı; isteğe bağlı: <code>refreshInterval</code>, <code>useSWRInfinite</code>.</li>
+</ul></div>
+
+<div class="tip-box"><b>📌 Sonraki:</b> <a href="/blog/react/data20/">Performance Optimization</a></div>
+<div class="lesson-nav"><a href="/blog/react/data18/">⬅ Önceki: TanStack Query (React Query)</a><a href="/blog/react/">🏠 Ders ana sayfası</a><a href="/blog/react/data20/">Sonraki: Performance Optimization ➡</a></div>
+
+</div></article></div></div>
+<footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+</body></html>

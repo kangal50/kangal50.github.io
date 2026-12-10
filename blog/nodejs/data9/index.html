@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>REST İlkeleri ve URL Tasarımı — Node.js Backend Geliştirme | Evrim Ersin Kangal</title>
+<meta name="description" content="Kaynak odaklı tasarım, HTTP fiilleri, sayfalama ve idempotency">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+<link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧭</text></svg>">
+<link rel="stylesheet" href="/assets/css/main.css">
+<link rel="canonical" href="https://kangal.github.io/blog/nodejs/data9/">
+<style>body{font-family:Arial,sans-serif;margin:40px}.container,.post-content{text-align:justify}pre{background:#f4f7fb;color:#003566;overflow-x:auto;font-size:14px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;max-width:820px;padding:12px;border-radius:4px;display:block;margin:10px 0;border-left:4px solid #1B5E20}table{border-collapse:collapse;margin:14px 0;width:100%;max-width:820px}table th,table td{border:1px solid #d8dde6;padding:8px 12px;text-align:left}table th{background:#E8F5E9;color:#1B5E20}table tr:nth-child(even) td{background:#fafbfd}h2{color:#1B5E20;border-bottom:2px solid #E8F5E9;padding-bottom:6px;margin-top:28px}h3{color:#FB8C00;margin-top:22px}.post-title{color:#1B5E20}code{background:#E8F5E9;color:#1B5E20;padding:1px 5px;border-radius:3px;font-family:"Courier New",monospace}pre code{background:none;color:inherit;padding:0}.tip-box{background:#FFFDE7;border-left:4px solid #FFC107;padding:12px 16px;margin:14px 0;border-radius:4px}
+.goal-box{background:#E8F5E9;border-left:4px solid #43A047;padding:12px 18px;margin:14px 0;border-radius:4px}.goal-box ul{margin:6px 0 0}
+.intuition{background:#E3F2FD;border-left:4px solid #1E88E5;padding:12px 16px;margin:14px 0;border-radius:4px}
+.warn-box{background:#FFEBEE;border-left:4px solid #E53935;padding:12px 16px;margin:14px 0;border-radius:4px}
+.example{border:1px solid #d8dde6;border-radius:8px;padding:14px 18px;margin:18px 0;background:#fff}.example h3{margin-top:0}.example .lbl{font-weight:bold;color:#1B5E20}
+.example .result{background:#F1F8E9;padding:8px 12px;border-radius:4px;margin:8px 0}.example .pitfall{background:#FFF8E1;padding:8px 12px;border-radius:4px;margin:8px 0}
+details{background:#fafbfd;border:1px solid #d8dde6;border-radius:6px;padding:8px 12px;margin:8px 0 14px}details summary{cursor:pointer;color:#1B5E20;font-weight:bold}
+.summary-box{background:linear-gradient(135deg,#E8F5E9 0%,#F1F8E9 100%);border-left:5px solid #43A047;border-radius:10px;padding:16px 20px;margin:28px 0}
+.lesson-nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:28px 0 70px}.lesson-nav a{display:inline-block;padding:8px 14px;border:1px solid #43A047;border-radius:6px;color:#1B5E20;text-decoration:none}.lesson-nav a:hover{background:#E8F5E9}
+svg text{font-family:Arial,sans-serif}
+@media (max-width:600px){body{margin:16px}}</style></head>
+<body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+<div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">9. REST İlkeleri ve URL Tasarımı</h2></header><article class="post-content"><div class="container">
+
+<p style="text-align:center;color:#555;font-style:italic;">Kaynak odaklı tasarım, HTTP fiilleri, sayfalama ve idempotency</p>
+
+<div class="goal-box"><b>🎯 Bu derste öğreneceklerin</b>
+<ul>
+<li>REST'in temel kısıtlarını ve "kaynak (resource) odaklı" düşünmeyi,</li>
+<li>İyi bir URL'nin kurallarını (isim, çoğul, hiyerarşi),</li>
+<li>HTTP fiillerini <b>safe</b> ve <b>idempotent</b> özellikleriyle; doğru durum kodlarını,</li>
+<li>Filtreleme, sıralama, <b>offset</b> ve <b>cursor</b> sayfalama hesabını,</li>
+<li>Versiyonlama ve HATEOAS kavramlarını.</li>
+</ul></div>
+
+<h2>1. Sezgi: Kütüphane Kataloğu</h2>
+<div class="intuition">
+<p>Bir kütüphanede her kitabın bir raf numarası (adres) vardır ve kitaplarla yapabileceğin işlemler sınırlıdır: bak, ekle, değiştir, çıkar. <b>REST</b> (<i>REpresentational State Transfer</i>), web API'lerini bu şekilde düşünmeyi önerir: sistemdeki her şey bir <b>kaynaktır</b> (kullanıcı, sipariş, yorum), her kaynağın bir <b>URL'si</b> vardır ve kaynaklar üzerinde standart <b>HTTP fiilleri</b> (GET, POST, PUT, PATCH, DELETE) ile işlem yapılır.</p>
+<p><b>Neden önemli?</b> Tutarlı bir API'yi dokümana bakmadan tahmin edebilirsin: <code>GET /users/42</code> görünce <code>DELETE /users/42</code>'nin ne yapacağını bilirsin. Önbellekler (cache), proxy'ler ve tarayıcılar da HTTP anlamını bildiği için GET cevaplarını güvenle önbelleğe alabilir.</p>
+</div>
+
+<h2>2. REST Kısıtları (Kısaca)</h2>
+<table>
+<tr><th>Kısıt</th><th>Anlamı</th></tr>
+<tr><td>Client–Server</td><td>İstemci (arayüz) ve sunucu (veri/iş mantığı) bağımsız gelişir.</td></tr>
+<tr><td><b>Stateless</b> (durumsuz)</td><td>Her istek, anlaşılması için gereken her şeyi (ör. token) taşır; sunucu istekler arasında istemci oturumu hatırlamak zorunda değildir. Bu, yatay ölçeklemeyi kolaylaştırır.</td></tr>
+<tr><td>Cacheable</td><td>Cevaplar önbelleğe alınabilir olup olmadığını belirtir (<code>Cache-Control</code>, <code>ETag</code>).</td></tr>
+<tr><td>Uniform interface</td><td>Kaynaklar URL ile tanımlanır, standart fiillerle işlenir, temsil (JSON) ile aktarılır.</td></tr>
+<tr><td>Layered system</td><td>İstemci, arada load balancer/CDN olup olmadığını bilmek zorunda değildir.</td></tr>
+</table>
+
+<h2>3. URL Tasarım Kuralları</h2>
+<ol>
+<li><b>İsim kullan, fiil kullanma:</b> Eylemi HTTP metodu söyler. <code>POST /users</code> ✅, <code>POST /createUser</code> ❌.</li>
+<li><b>Koleksiyonlar çoğul:</b> <code>/users</code>, <code>/users/42</code>.</li>
+<li><b>Hiyerarşi ile ilişki:</b> <code>/users/42/posts</code> = 42 numaralı kullanıcının yazıları. İki seviyeden fazla iç içe geçmekten kaçın: <code>/users/42/posts/7/comments/3</code> yerine <code>/comments/3</code>.</li>
+<li><b>Küçük harf ve tire:</b> <code>/blog-posts</code>, <code>/BlogPosts</code> değil.</li>
+<li><b>Filtre/sıralama/sayfa query string'de:</b> <code>/products?category=books&amp;sort=-price&amp;page=2</code>.</li>
+<li><b>CRUD'a sığmayan eylemler:</b> Alt kaynak gibi modelle: <code>POST /orders/9/cancel</code> veya <code>POST /users/42/password-reset</code>.</li>
+</ol>
+
+<h2>4. HTTP Fiilleri, Safe ve Idempotent</h2>
+<p><b>Safe (güvenli)</b>: Sunucudaki durumu değiştirmeyen metot. <b>Idempotent</b>: Aynı isteği 1 kez ya da N kez göndermenin <i>sunucu durumuna</i> etkisi aynıdır. Ağ hatasında istemci "acaba ulaştı mı?" bilemez; idempotent bir isteği tekrar göndermek risksizdir.</p>
+<table>
+<tr><th>Metot</th><th>Örnek</th><th>Amaç</th><th>Safe</th><th>Idempotent</th><th>Başarılı kod</th></tr>
+<tr><td>GET</td><td><code>GET /users/42</code></td><td>Oku</td><td>✅</td><td>✅</td><td>200</td></tr>
+<tr><td>POST</td><td><code>POST /users</code></td><td>Yeni oluştur</td><td>❌</td><td>❌</td><td>201 + <code>Location</code></td></tr>
+<tr><td>PUT</td><td><code>PUT /users/42</code></td><td>Tamamen değiştir</td><td>❌</td><td>✅</td><td>200 / 204</td></tr>
+<tr><td>PATCH</td><td><code>PATCH /users/42</code></td><td>Kısmen güncelle</td><td>❌</td><td>Garanti değil</td><td>200</td></tr>
+<tr><td>DELETE</td><td><code>DELETE /users/42</code></td><td>Sil</td><td>❌</td><td>✅</td><td>204</td></tr>
+</table>
+
+<h3>Sık kullanılan durum kodları</h3>
+<table>
+<tr><th>Kod</th><th>Ne zaman?</th></tr>
+<tr><td>200 OK / 201 Created / 204 No Content</td><td>Başarı / kaynak oluşturuldu / gövdesiz başarı</td></tr>
+<tr><td>400 Bad Request</td><td>Bozuk veya doğrulamadan geçmeyen girdi</td></tr>
+<tr><td>401 Unauthorized</td><td>Kimlik doğrulama yok/geçersiz ("Kimsin?")</td></tr>
+<tr><td>403 Forbidden</td><td>Kimlik belli ama yetki yok ("Biliyorum, ama izin yok")</td></tr>
+<tr><td>404 Not Found</td><td>Kaynak yok</td></tr>
+<tr><td>409 Conflict</td><td>Çakışma (ör. e-posta zaten kayıtlı)</td></tr>
+<tr><td>422 Unprocessable Content</td><td>Sözdizimi doğru ama anlamsal olarak geçersiz (bazı API'ler 400 yerine kullanır)</td></tr>
+<tr><td>429 Too Many Requests</td><td>Rate limit aşıldı</td></tr>
+<tr><td>500 Internal Server Error</td><td>Sunucu tarafı beklenmeyen hata</td></tr>
+</table>
+
+<h2>5. Filtreleme, Sıralama, Alan Seçimi</h2>
+<pre>GET /api/v1/products?category=books&amp;minPrice=50&amp;sort=-price,title&amp;fields=id,title,price&amp;page=2&amp;limit=20</pre>
+<ul>
+<li><code>sort=-price,title</code>: Önce fiyata göre azalan (<code>-</code>), eşitlikte başlığa göre artan.</li>
+<li><code>fields=…</code>: Yalnızca istenen alanlar döner (bant genişliği tasarrufu).</li>
+<li><b>Beyaz liste:</b> Sıralama/filtre alanlarını mutlaka izinli bir listeyle sınırla; aksi halde istemci <code>sort=password</code> ile hassas alana dair bilgi sızdırabilir veya indekssiz bir alanla veritabanını yorabilir.</li>
+</ul>
+
+<h2>6. Sayfalama (Pagination)</h2>
+<h3>Offset sayfalama</h3>
+<p><code>?page=p&amp;limit=L</code> → atlanacak kayıt sayısı <b>offset = (p − 1) × L</b>; toplam sayfa <b>⌈N / L⌉</b>. SQL'de <code>LIMIT L OFFSET offset</code>. Basit ve "5. sayfaya atla" yapılabilir; ancak büyük offset'lerde veritabanı atlanan satırları yine okur (yavaşlar) ve araya yeni kayıt girerse kayma (aynı kaydı iki kez görme) olur.</p>
+<h3>Cursor (keyset) sayfalama</h3>
+<p>"Son gördüğüm kayıttan sonrakileri ver": <code>?limit=20&amp;cursor=eyJpZCI6NX0</code>. Cursor, son kaydın sıralama anahtarını (ör. <code>id</code> veya <code>createdAt</code>) kodlayan opak bir dizedir. SQL'de <code>WHERE id &lt; 5 ORDER BY id DESC LIMIT 20</code>. İndeksle hızlıdır ve kayma olmaz; ama rastgele sayfaya atlanamaz. Sonsuz kaydırma (feed) için idealdir.</p>
+<pre>// Tipik cevap gövdesi
+{
+  "data": [ ... ],
+  "pagination": { "page": 2, "limit": 20, "total": 237, "totalPages": 12 },
+  "links": {
+    "self": "/api/v1/posts?page=2&amp;limit=20",
+    "next": "/api/v1/posts?page=3&amp;limit=20",
+    "prev": "/api/v1/posts?page=1&amp;limit=20"
+  }
+}</pre>
+
+<h2>7. Versiyonlama ve HATEOAS</h2>
+<p><b>Versiyonlama:</b> Geriye dönük uyumsuz (breaking) bir değişiklik yaptığında eski istemcileri bozmamak için. En yaygın yöntem URL'de: <code>/api/v1/users</code>. Alternatifler: header (<code>Accept: application/vnd.myapp.v2+json</code>) veya query (<code>?version=2</code>). Yeni bir alan <i>eklemek</i> breaking değildir; alan silmek, adını veya tipini değiştirmek breaking'dir.</p>
+<p><b>HATEOAS</b> (<i>Hypermedia As The Engine Of Application State</i>): Cevabın, istemcinin bir sonraki adımda yapabileceklerine dair linkler içermesi. Ör. bir sipariş cevabında <code>"links": { "cancel": "/orders/9/cancel" }</code> varsa iptal mümkündür; yoksa değildir. İstemci URL'leri sabit kodlamak yerine linkleri takip eder. Pratikte çoğu API yalnızca sayfalama linkleri gibi kısmi bir HATEOAS uygular.</p>
+
+<h3>Express ile bir kaynak router'ı</h3>
+<pre>const router = require('express').Router();
+router.get('/',        listPosts);     // GET    /api/v1/posts
+router.post('/',       createPost);    // POST   /api/v1/posts
+router.get('/:id',     getPost);       // GET    /api/v1/posts/7
+router.put('/:id',     replacePost);   // PUT    /api/v1/posts/7
+router.patch('/:id',   updatePost);    // PATCH  /api/v1/posts/7
+router.delete('/:id',  deletePost);    // DELETE /api/v1/posts/7
+router.get('/:id/comments', listCommentsOfPost);
+app.use('/api/v1/posts', router);
+
+function createPost(req, res) {
+  const post = { id: 8, ...req.body };
+  res.status(201).location(`/api/v1/posts/${post.id}`).json(post);
+}</pre>
+
+<h2>✍️ Çözümlü Örnekler</h2>
+<p>Sayısal sonuçlar ve kod çıktıları Node.js ile hesaplanarak doğrulanmıştır.</p>
+
+<div class="example">
+<h3>Örnek 1 (kolay) — Kötü URL'leri düzelt</h3>
+<p><span class="lbl">Soru:</span> Aşağıdaki endpoint'leri REST kurallarına göre yeniden tasarlayın.</p>
+<table>
+<tr><th>Kötü</th><th>İyi</th><th>Gerekçe</th></tr>
+<tr><td><code>GET /getAllUsers</code></td><td><code>GET /users</code></td><td>Fiil URL'de değil metotta</td></tr>
+<tr><td><code>POST /user/create</code></td><td><code>POST /users</code></td><td>Çoğul koleksiyon, eylem = POST</td></tr>
+<tr><td><code>GET /deleteUser?id=5</code></td><td><code>DELETE /users/5</code></td><td>GET asla durum değiştirmemeli (safe)</td></tr>
+<tr><td><code>GET /users/5/getPosts</code></td><td><code>GET /users/5/posts</code></td><td>İlişki = alt koleksiyon</td></tr>
+<tr><td><code>POST /updateUserEmail</code></td><td><code>PATCH /users/5</code> + <code>{"email": …}</code></td><td>Kısmi güncelleme</td></tr>
+</table>
+<div class="pitfall"><b>Neden <code>GET /deleteUser</code> tehlikeli?</b> Tarayıcılar, arama motoru botları ve link önizleme servisleri GET linklerini kendiliğinden ziyaret edebilir; bir bot sayfadaki tüm "sil" linklerine tıklayabilir.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 2 (kolay) — Offset sayfalama hesabı</h3>
+<p><span class="lbl">Soru:</span> 237 ürün var, <code>limit=20</code>. (a) Kaç sayfa? (b) <code>page=5</code>'in offset'i ve hangi kayıtları gösterdiği? (c) Son sayfada kaç kayıt var? (d) <code>page=13</code> istenirse?</p>
+<p><span class="lbl">Çözüm:</span></p>
+<ol>
+<li>(a) totalPages = ⌈237 / 20⌉ = ⌈11.85⌉ = <b>12</b>.</li>
+<li>(b) offset = (5 − 1) × 20 = <b>80</b> → 81. ile 100. kayıtlar.</li>
+<li>(c) 12. sayfa: offset = 11 × 20 = 220, kalan = 237 − 220 = <b>17</b> kayıt (221–237).</li>
+<li>(d) offset = 240 ≥ 237 → boş dizi. API ya <code>200</code> + <code>"data": []</code> döner ya da bunu 404 sayar; tutarlı ol ve dokümante et.</li>
+</ol>
+<pre>function paginate(total, page, limit) {
+  const totalPages = Math.ceil(total / limit);
+  const offset = (page - 1) * limit;
+  const count = Math.max(0, Math.min(limit, total - offset));
+  return { totalPages, offset, first: offset + 1, last: offset + count, count };
+}
+paginate(237, 5, 20);   // { totalPages: 12, offset: 80, first: 81, last: 100, count: 20 }
+paginate(237, 12, 20);  // { totalPages: 12, offset: 220, first: 221, last: 237, count: 17 }</pre>
+<div class="pitfall"><b>Sık hata:</b> <code>offset = page × limit</code> yazmak (ilk sayfayı atlar) ve <code>limit</code>'e üst sınır koymamak (<code>?limit=1000000</code> ile sunucuyu yormak). Tipik: <code>limit = Math.min(Number(req.query.limit) || 20, 100)</code>.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 3 (orta) — Idempotency: PUT vs PATCH vs POST</h3>
+<p><span class="lbl">Soru:</span> Bakiye 100. Aşağıdaki istekler ağ hatası nedeniyle <b>3 kez</b> tekrarlanırsa son bakiye ne olur?</p>
+<ul>
+<li>(a) <code>PUT /accounts/1</code> gövde <code>{"balance":150}</code></li>
+<li>(b) <code>PATCH /accounts/1</code> gövde <code>{"op":"increment","amount":50}</code></li>
+<li>(c) <code>POST /accounts/1/deposits</code> gövde <code>{"amount":50}</code></li>
+</ul>
+<p><span class="lbl">Çözüm:</span></p>
+<ol>
+<li>(a) PUT değeri <b>ayarlar</b>: 150, 150, 150 → <b>150</b>. İdempotent.</li>
+<li>(b) Bu PATCH değeri <b>artırır</b>: 150, 200, 250 → <b>250</b>. İdempotent değil (PATCH'in idempotent olması garanti değildir; <code>{"balance":150}</code> gibi bir PATCH ise idempotent olurdu).</li>
+<li>(c) POST her seferinde yeni bir para yatırma kaydı oluşturur → 3 kayıt, <b>250</b>.</li>
+</ol>
+<div class="result"><b>Sonuç:</b> 150 / 250 / 250 (Node simülasyonunda: <code>150 150 150</code> ve <code>150 200 250</code>).</div>
+<div class="pitfall"><b>Gerçek dünya çözümü — Idempotency-Key:</b> Ödeme API'leri (Stripe gibi) istemciden benzersiz bir <code>Idempotency-Key</code> header'ı ister. Sunucu bu anahtarı ve cevabı saklar (ör. Redis'te 24 saat); aynı anahtarla gelen tekrar istekte işlemi yeniden yapmaz, kayıtlı cevabı döner.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 4 (orta) — <code>sort</code> parametresini güvenle ayrıştır</h3>
+<p><span class="lbl">Soru:</span> <code>?sort=-date,title</code> dizesini <code>{ date: 'desc', title: 'asc' }</code> nesnesine çeviren ve izinsiz alanları reddeden bir fonksiyon yazın.</p>
+<pre>function parseSort(sortStr, allowed) {
+  if (!sortStr) return {};
+  const result = {};
+  for (const raw of sortStr.split(',')) {
+    const dir = raw.startsWith('-') ? 'desc' : 'asc';
+    const field = raw.replace(/^[-+]/, '');
+    if (!allowed.includes(field)) throw new Error(`Geçersiz sıralama alanı: ${field}`);
+    result[field] = dir;
+  }
+  return result;
+}
+console.log(parseSort('-date,title', ['date', 'title', 'price']));
+parseSort('-password', ['date']);   // hata</pre>
+<div class="result"><b>Sonuç (çalıştırıldı):</b> <code>{ date: 'desc', title: 'asc' }</code> ve ikinci çağrıda <code>Geçersiz sıralama alanı: password</code> → handler bunu <b>400</b>'e çevirir.</div>
+<div class="pitfall"><b>İpucu:</b> Çıkan nesne Prisma'nın <code>orderBy</code> formatına (<code>[{ date: 'desc' }, { title: 'asc' }]</code>) veya Mongoose'un <code>sort()</code>'una kolayca dönüştürülür.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 5 (zor) — Cursor sayfalama</h3>
+<p><span class="lbl">Soru:</span> id'leri 1–7 olan 7 yazıyı en yeniden eskiye, sayfa başına 3 kayıt olacak şekilde cursor ile sayfalayın. Her sayfanın içeriğini ve <code>nextCursor</code> değerini bulun.</p>
+<pre>const encodeCursor = (obj) =&gt; Buffer.from(JSON.stringify(obj)).toString('base64url');
+const decodeCursor = (s) =&gt; JSON.parse(Buffer.from(s, 'base64url').toString('utf8'));
+
+const posts = [1, 2, 3, 4, 5, 6, 7].map(id =&gt; ({ id }));          // örnek veri
+
+function page(cursor, limit) {
+  const sorted = [...posts].sort((a, b) =&gt; b.id - a.id);          // en yeni önce
+  const start = cursor ? sorted.findIndex(p =&gt; p.id &lt; decodeCursor(cursor).id) : 0;
+  const items = start === -1 ? [] : sorted.slice(start, start + limit);
+  const last = items[items.length - 1];
+  const hasMore = start !== -1 &amp;&amp; start + limit &lt; sorted.length;
+  return { items: items.map(p =&gt; p.id), nextCursor: hasMore ? encodeCursor({ id: last.id }) : null };
+}</pre>
+<p><span class="lbl">Çözüm:</span></p>
+<ol>
+<li>Sıralı liste: 7, 6, 5, 4, 3, 2, 1. Sayfa 1 (cursor yok): <b>[7, 6, 5]</b>, son id 5 → cursor = base64url(<code>{"id":5}</code>) = <code>eyJpZCI6NX0</code>.</li>
+<li>Sayfa 2: "id &lt; 5" olanlardan ilk 3: <b>[4, 3, 2]</b>, cursor = <code>eyJpZCI6Mn0</code> (<code>{"id":2}</code>).</li>
+<li>Sayfa 3: "id &lt; 2": <b>[1]</b>, başka kayıt yok → <code>nextCursor: null</code>.</li>
+</ol>
+<div class="result"><b>Sonuç (çalıştırıldı):</b> <code>[7,6,5] → [4,3,2] → [1]</code>. SQL karşılığı: <code>SELECT * FROM posts WHERE id &lt; $cursor ORDER BY id DESC LIMIT 3</code>.</div>
+<div class="pitfall"><b>Sık hata:</b> Cursor'ı "gizli/şifreli" sanmak. base64url yalnızca kodlamadır; herkes çözebilir. Kurcalanmasını istemiyorsan HMAC ile imzala ve sunucuda her zaman doğrula. Sıralama anahtarı benzersiz değilse (ör. <code>createdAt</code>) eşitliği bozmak için <code>(createdAt, id)</code> çifti kullan.</div>
+</div>
+
+<div class="example">
+<h3>Örnek 6 (orta) — Doğru durum kodunu seç</h3>
+<p><span class="lbl">Soru:</span> Aşağıdaki senaryolarda hangi durum kodu dönmelidir?</p>
+<table>
+<tr><th>Senaryo</th><th>Kod</th><th>Gerekçe</th></tr>
+<tr><td>Kayıt formunda e-posta zaten kullanılıyor</td><td><b>409</b></td><td>Mevcut durumla çakışma</td></tr>
+<tr><td>Token yok</td><td><b>401</b></td><td>Kimlik doğrulanmadı</td></tr>
+<tr><td>Normal kullanıcı <code>DELETE /users/9</code> deniyor</td><td><b>403</b></td><td>Kim olduğu belli, yetkisi yok</td></tr>
+<tr><td><code>age: "abc"</code> gönderildi</td><td><b>400</b> (veya 422)</td><td>Doğrulama hatası</td></tr>
+<tr><td>Yeni sipariş oluşturuldu</td><td><b>201</b> + <code>Location: /orders/77</code></td><td>Oluşturulan kaynağın adresi</td></tr>
+<tr><td>Dakikada 100 istek sınırı aşıldı</td><td><b>429</b> + <code>Retry-After</code></td><td>Rate limit</td></tr>
+<tr><td>Veritabanı bağlantısı koptu</td><td><b>500</b> (veya 503)</td><td>Sunucu hatası, istemcinin suçu değil</td></tr>
+</table>
+<div class="pitfall"><b>Sık hata:</b> Her şeye <code>200</code> dönüp gövdeye <code>{"success": false}</code> yazmak. Durum kodları izleme araçlarının, cache'lerin ve istemci kütüphanelerinin (axios hatayı 4xx/5xx'e göre fırlatır) dayandığı sözleşmedir.</div>
+</div>
+
+<h2>📝 Alıştırmalar</h2>
+<ol>
+<li><p>Bir blog için şu işlemlerin metot + URL'sini yazın: bir yazının yorumlarını listele, yazıya yorum ekle, yorumu sil, yazıyı yayınla.</p>
+<details><summary>Cevabı göster</summary><p><code>GET /posts/:id/comments</code>, <code>POST /posts/:id/comments</code>, <code>DELETE /comments/:commentId</code> (veya <code>/posts/:id/comments/:commentId</code>), yayınlama: <code>PATCH /posts/:id</code> gövde <code>{"status":"published"}</code> ya da eylem alt kaynağı <code>POST /posts/:id/publish</code>.</p></details></li>
+<li><p>1000 kayıt, <code>limit=25</code>. Kaç sayfa? 17. sayfanın offset'i ve kayıt aralığı?</p>
+<details><summary>Cevabı göster</summary><p>⌈1000/25⌉ = 40 sayfa. offset = 16 × 25 = 400 → 401–425. kayıtlar.</p></details></li>
+<li><p><code>DELETE /users/5</code> ilk çağrıda 204, ikincisinde 404 dönüyor. Bu, DELETE'in idempotent olmasıyla çelişir mi?</p>
+<details><summary>Cevabı göster</summary><p>Hayır. Idempotency <b>sunucu durumu</b> ile ilgilidir: her iki çağrıdan sonra da kullanıcı 5 yoktur. Cevap kodunun farklı olması idempotency'yi bozmaz.</p></details></li>
+<li><p>Neden "sonsuz kaydırma" (Instagram feed'i gibi) için offset yerine cursor sayfalama tercih edilir? İki neden verin.</p>
+<details><summary>Cevabı göster</summary><p>(1) Kullanıcı kaydırırken yeni gönderiler eklenince offset kayar ve aynı gönderiler tekrar görünür veya atlanır; cursor "şu kayıttan sonrası" dediği için etkilenmez. (2) Büyük offset'lerde veritabanı atlanan tüm satırları tarar; cursor indeksli bir <code>WHERE id &lt; x</code> ile sabit maliyette çalışır.</p></details></li>
+</ol>
+
+<div class="summary-box"><b>📌 Özet</b>
+<ul>
+<li>Kaynak = isim (çoğul), eylem = HTTP metodu. GET asla durum değiştirmez.</li>
+<li>Safe: GET (ve HEAD, OPTIONS). Idempotent: GET, PUT, DELETE. POST idempotent değildir; PATCH garanti değildir.</li>
+<li>Doğru durum kodu: 201 (+Location), 204, 400, 401 vs 403, 404, 409, 429, 500.</li>
+<li>Offset: offset = (p−1)·L, sayfa sayısı = ⌈N/L⌉; cursor: <code>WHERE key &lt; last ORDER BY key DESC LIMIT L</code>.</li>
+<li>Filtre/sıralama alanlarını beyaz listeyle sınırla, <code>limit</code>'e üst sınır koy.</li>
+<li>Breaking değişiklikte versiyonla (<code>/api/v2</code>); HATEOAS = cevapta sonraki adımların linkleri.</li>
+</ul></div>
+
+<div class="lesson-nav"><a href="/blog/nodejs/data8/index.html">← 8. Request/Response Handling</a><a href="/blog/nodejs/index.html">📚 Ders ana sayfası</a><a href="/blog/nodejs/data10/index.html">10. Validation — Joi / Zod →</a></div>
+
+</div></article></div></div>
+<footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+</body></html>

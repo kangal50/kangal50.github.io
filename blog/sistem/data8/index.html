@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>8. Secure Boot ve TPM — Sistem Güvenliği | Evrim Ersin Kangal</title>
+    <meta name="keywords" content="sistem guvenligi, system security, kernel, hardening, malware, selinux, tpm" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/css/mdb.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/academicons@1.9.1/css/academicons.min.css">
+    <link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Roboto+Slab:100,300,400,500,700">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔒</text></svg>">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="canonical" href="https://kangal.github.io/blog/sistem/data8/">
+    <script src="/assets/js/theme.js"></script>
+    <script src="/assets/js/dark_mode.js"></script>
+    <style>
+      .post-content { line-height: 1.65; }
+      .post-content h3 { margin-top: 2.2rem; margin-bottom: 0.6rem; color: #311B92; border-bottom: 2px solid #EDE7F6; padding-bottom: 6px; }
+      .post-content h4 { margin-top: 1.4rem; margin-bottom: 0.4rem; color: #5E35B1; }
+      .post-content p { margin: 0.6rem 0; }
+      .post-content ul, .post-content ol { margin: 0.5rem 0 1rem; padding-left: 1.4rem; }
+      table { width:100%; border-collapse:collapse; margin:14px 0 20px; font-size:0.95rem; }
+      th, td { border:1px solid #E0E6EE; padding:10px 12px; text-align:left; vertical-align:top; }
+      th { background-color:#EDE7F6; color:#311B92; font-weight:700; }
+      tr:nth-child(even) td { background-color:#FAFBFD; }
+      code { background-color:#FFF3E0; color:#BF360C; padding:2px 6px; border-radius:4px; font-family:"Courier New", monospace; font-size:0.92em; }
+      pre { background-color:#F5F7FA; color:#1A0544; overflow-x:auto; font-size:13.5px; line-height:1.55; font-family:"Courier New", monospace; text-align:left; white-space:pre; padding:14px 16px; border-radius:8px; border-left:4px solid #311B92; display:block; margin:12px 0; max-width:100%; }
+      pre code { background:transparent; color:inherit; padding:0; }
+      .viz-card { background:#fff; border:1px solid #E0E6EE; border-radius:12px; padding:18px; margin:22px auto; max-width:860px; box-shadow:0 4px 14px rgba(49,27,146,0.1); }
+      .viz-title { font-size:0.98rem; font-weight:700; color:#311B92; margin:0 0 6px; text-align:center; }
+      .viz-caption { font-size:0.85rem; color:#546E7A; text-align:center; margin-top:10px; font-style:italic; line-height:1.5; }
+      .viz-svg { display:block; width:100%; height:auto; max-width:100%; }
+      .ozet-kutu { background:linear-gradient(135deg,#EDE7F6,#FFF3E0); border-left:5px solid #311B92; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .ozet-kutu b { color:#1A0544; }
+      .compare-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px; margin:14px 0; }
+      .compare-cell { padding:14px 16px; border-radius:10px; font-size:0.92rem; }
+      .compare-cell b { font-size:1.02rem; display:block; margin-bottom:4px; }
+      .quiz-box { background: linear-gradient(135deg,#FFFDE7,#F3E5F5); border:2px solid #6A1B9A; border-radius:12px; padding:18px 20px; margin:20px auto; max-width:880px; }
+      .quiz-box h3.quiz-title { color:#4A148C; margin:0 0 8px; font-size:1.05rem; border:none; padding:0; }
+      .quiz-box .quiz-intro { color:#546E7A; font-size:0.9rem; font-style:italic; margin-bottom:14px; }
+      .quiz-q { background:#fff; border:1px solid #CE93D8; border-radius:8px; padding:12px 14px; margin:10px 0; }
+      .quiz-q .q-text { font-weight:600; color:#4A148C; margin-bottom:8px; font-size:0.96rem; }
+      .quiz-q .q-opts { display:flex; flex-direction:column; gap:6px; }
+      .quiz-q .q-opt { text-align:left; background:#F3E5F5; border:1px solid #CE93D8; border-radius:6px; padding:8px 12px; cursor:pointer; font-size:0.92rem; color:#37474F; transition:all 0.15s; }
+      .quiz-q .q-opt:hover:not(:disabled) { background:#E1BEE7; border-color:#6A1B9A; }
+      .quiz-q .q-opt.correct { background:#C8E6C9; border-color:#2E7D32; color:#1B5E20; font-weight:600; }
+      .quiz-q .q-opt.wrong { background:#FFCDD2; border-color:#C62828; color:#B71C1C; }
+      .quiz-q .q-opt:disabled { cursor:default; }
+      .quiz-q .q-explain { margin-top:8px; font-size:0.88rem; color:#37474F; background:#F5F5F5; padding:8px 10px; border-radius:6px; display:none; border-left:3px solid #6A1B9A; }
+      .quiz-q .q-explain.show { display:block; }
+      .quiz-score { margin-top:14px; font-weight:700; color:#4A148C; text-align:center; padding:10px; background:#fff; border-radius:8px; }
+      .quiz-reset { background:#6A1B9A; color:#fff; border:none; padding:6px 14px; border-radius:6px; font-size:0.88rem; cursor:pointer; margin-top:8px; }
+      .uh-box { background:linear-gradient(135deg,#E8EAF6,#D1C4E9); border-left:5px solid #311B92; padding:14px 18px; margin:20px 0; border-radius:8px; }
+      .uh-box .uh-title { color:#1A0544; font-weight:700; margin-bottom:8px; font-size:1rem; }
+      .antipattern { background:linear-gradient(135deg,#FFEBEE,#FFCDD2); border-left:5px solid #C62828; padding:12px 16px; margin:14px 0; border-radius:6px; font-size:0.93rem; }
+      .antipattern b { color:#B71C1C; }
+      .exercise-box { background:linear-gradient(135deg,#FFF9C4,#FFECB3); border-left:5px solid #F57F17; border-radius:8px; padding:14px 18px; margin:20px auto; max-width:880px; }
+      .exercise-box h3.ex-title { color:#E65100; margin:0 0 10px; font-size:1.05rem; border:none; padding:0; }
+      .exercise-box ol { margin:8px 0 0 0; padding-left:1.4rem; }
+      .exercise-box li { margin:8px 0; font-size:0.94rem; color:#37474F; }
+      .exercise-box details { margin-top:6px; background:#FFFDE7; padding:6px 10px; border-radius:6px; font-size:0.88rem; }
+      .exercise-box details summary { cursor:pointer; color:#E65100; font-weight:600; }
+      .hedef-kutu { background:#E8F5E9; border-left:5px solid #2E7D32; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .hedef-kutu b { color:#1B5E20; }
+      .ornek { background:#fff; border:1px solid #D1C4E9; border-left:5px solid #5E35B1; border-radius:8px; padding:12px 16px; margin:16px 0; }
+      .ornek .ornek-baslik { font-weight:700; color:#311B92; margin-bottom:6px; }
+      .ornek .sonuc { background:#E8F5E9; border-radius:6px; padding:6px 10px; margin:8px 0; }
+      .ornek .ipucu { background:#FFF8E1; border-radius:6px; padding:6px 10px; margin:8px 0; font-size:0.92rem; }
+      .ders-nav { display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; margin:26px 0 10px; padding-top:12px; border-top:2px solid #EDE7F6; font-size:0.95rem; }
+    </style>
+  </head>
+  <body class="fixed-top-nav ">
+    <header>
+      <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top">
+        <div class="container">
+          <a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a>
+          <button class="navbar-toggler collapsed ml-auto" type="button" data-toggle="collapse" data-target="#navbarNav"><span class="icon-bar top-bar"></span><span class="icon-bar middle-bar"></span><span class="icon-bar bottom-bar"></span></button>
+          <div class="collapse navbar-collapse text-right" id="navbarNav">
+            <ul class="navbar-nav ml-auto flex-nowrap">
+              <li class="nav-item "><a class="nav-link" href="/">about</a></li>
+              <li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li>
+              <li class="nav-item "><a class="nav-link" href="/projects/">projects</a></li>
+              <div class="toggle-container"><a id="light-toggle"><i class="fas fa-moon"></i><i class="fas fa-sun"></i></a></div>
+            </ul>
+          </div>
+        </div>
+      </nav>
+    </header>
+    <div class="container mt-5">
+      <div class="post">
+        <header class="post-header">
+          <h2 class="post-title">8. Secure Boot ve TPM — Güven Zinciri, PCR, Attestation</h2>
+          <p class="post-description"><a href="/blog/sistem/">← Sistem Güvenliği Müfredatı</a></p>
+        </header>
+        <article class="post-content" style="text-align:justify">
+          <div class="container">
+<div class="hedef-kutu"><b>🎯 Bu derste:</b>
+<ul>
+  <li>Güven zinciri (chain of trust) ve güven kökü (root of trust) kavramlarını açıklayabilmek,</li>
+  <li>UEFI Secure Boot anahtar hiyerarşisini (PK, KEK, db, dbx) ve Linux'taki shim/MOK yapısını anlatabilmek,</li>
+  <li>TPM 2.0 PCR "extend" işlemini adım adım hesaplayabilmek,</li>
+  <li>Measured boot, anahtar mühürleme (sealing) ve uzaktan doğrulama (remote attestation) farkını kavramak.</li>
+</ul></div>
+
+<h3>💡 Sezgi — Kernel kendini nasıl doğrular?</h3>
+<p>Önceki derslerde tüm güvenlik mekanizmalarının (izinler, SELinux, seccomp) kernel tarafından uygulandığını gördük. Peki kernel'in kendisi değiştirilmişse? Bir <b>bootkit</b> kernel'den önce çalışıp onu yamarsa, kernel'in yaptığı her kontrol anlamsızlaşır. Çözüm, açılışın <i>ilk</i> anından başlayan bir <b>güven zinciri</b>dir: her aşama, kontrolü bir sonrakine devretmeden önce onu doğrular (Secure Boot) veya ölçüp kaydeder (Measured Boot). Zincirin ilk halkası, değiştirilemeyen bir <b>güven kökü</b>dür (root of trust): firmware'e gömülü anahtarlar ve TPM çipi.</p>
+<div class="ornek"><div class="ornek-baslik">Benzetme — Havalimanı kontrol zinciri</div>
+<p>Bir yolcu uçağa binmeden önce bilet ve pasaport kontrolünden geçer. Pasaportu geçersiz (sahte veya iptal edilmiş) olan kişi kapıdan geçemez; bu, <b>Secure Boot</b>'taki "doğrula ve durdur" davranışına benzer. Ama kapıda her geçiş bir <b>kayıt defterine</b> de yazılır. Defter yolcuyu durdurmaz; yalnızca "kim, hangi sırayla geçti" sorusuna sonradan cevap verir. Bu da <b>Measured Boot</b>'tur.</p>
+<p>İki mekanizmayı tek soruyla ayır: "İmzasız bir bootloader çalışsın mı?" sorusu Secure Boot'un işidir; "Bu makinede hangi bootloader çalıştı?" sorusu ise Measured Boot'un ve PCR kayıtlarının.</p>
+<div class="sonuc"><b>Sonuç:</b> Secure Boot engeller, Measured Boot kanıtlar. Gerçek sistemlerde ikisi birlikte, birbirini tamamlayacak biçimde kullanılır.</div></div>
+
+<div class="viz-card">
+  <div class="viz-title">⛓️ Önyükleme Güven Zinciri</div>
+  <svg class="viz-svg" viewBox="0 0 660 230" xmlns="http://www.w3.org/2000/svg">
+    <g font-size="11" text-anchor="middle">
+      <rect x="10" y="50" width="110" height="60" rx="8" fill="#311B92"/><text x="65" y="76" fill="#fff" font-weight="700">UEFI firmware</text><text x="65" y="93" fill="#fff" font-size="9">güven kökü (PK/db)</text>
+      <rect x="140" y="50" width="110" height="60" rx="8" fill="#5E35B1"/><text x="195" y="76" fill="#fff" font-weight="700">shim</text><text x="195" y="93" fill="#fff" font-size="9">Microsoft imzalı</text>
+      <rect x="270" y="50" width="110" height="60" rx="8" fill="#7E57C2"/><text x="325" y="76" fill="#fff" font-weight="700">GRUB</text><text x="325" y="93" fill="#fff" font-size="9">dağıtım imzalı</text>
+      <rect x="400" y="50" width="110" height="60" rx="8" fill="#9575CD"/><text x="455" y="76" fill="#fff" font-weight="700">Linux kernel</text><text x="455" y="93" fill="#fff" font-size="9">imzalı vmlinuz</text>
+      <rect x="530" y="50" width="120" height="60" rx="8" fill="#B39DDB"/><text x="590" y="76" fill="#1A0544" font-weight="700">Kernel modülleri</text><text x="590" y="93" fill="#1A0544" font-size="9">modül imzası</text>
+    </g>
+    <g stroke="#311B92" stroke-width="2" fill="#311B92"><line x1="120" y1="80" x2="140" y2="80"/><line x1="250" y1="80" x2="270" y2="80"/><line x1="380" y1="80" x2="400" y2="80"/><line x1="510" y1="80" x2="530" y2="80"/></g>
+    <text x="330" y="35" font-size="12" font-weight="700" fill="#311B92" text-anchor="middle">Secure Boot: her aşama bir sonrakinin imzasını DOĞRULAR (geçersizse durdurur)</text>
+    <rect x="10" y="140" width="640" height="60" rx="8" fill="#E8F5E9" stroke="#2E7D32" stroke-width="2"/>
+    <text x="330" y="163" font-size="12" font-weight="700" fill="#1B5E20" text-anchor="middle">Measured Boot: her aşama bir sonrakinin hash'ini TPM PCR'ına EKLER (extend) — durdurmaz, kaydeder</text>
+    <text x="330" y="185" font-size="11" fill="#1B5E20" text-anchor="middle">PCR0: firmware · PCR4: bootloader · PCR7: Secure Boot durumu/anahtarlar · PCR8-9: GRUB komutları ve dosyaları</text>
+  </svg>
+  <div class="viz-caption">İki mekanizma birbirini tamamlar: Secure Boot <i>önler</i> (imzasız kodu çalıştırmaz), Measured Boot <i>kanıtlar</i> (ne çalıştığının değiştirilemez kaydını tutar).</div>
+</div>
+
+<h3>🔑 UEFI Secure Boot Anahtar Hiyerarşisi</h3>
+<p><b>UEFI</b> (Unified Extensible Firmware Interface), eski BIOS'un yerini alan modern firmware arayüzüdür. Secure Boot, UEFI'nin yalnızca güvenilir anahtarlarla <b>dijital olarak imzalanmış</b> önyükleme kodunu çalıştırmasını sağlar. Anahtarlar, firmware'in korunan değişkenlerinde (NVRAM) saklanır:</p>
+<table>
+  <tr><th>Anahtar / veritabanı</th><th>Sahibi (tipik)</th><th>Görevi</th></tr>
+  <tr><td><b>PK</b> (Platform Key)</td><td>Donanım üreticisi (OEM)</td><td>En üst anahtar. KEK listesini (ve PK'nın kendisini) güncellemeye yetkilidir. Tek bir tane vardır.</td></tr>
+  <tr><td><b>KEK</b> (Key Exchange Key)</td><td>OEM, Microsoft</td><td>db ve dbx veritabanlarını güncellemek için imza atar.</td></tr>
+  <tr><td><b>db</b> (izinli imzalar)</td><td>Microsoft, OEM</td><td>Çalışmasına izin verilen bootloader'ları imzalayan sertifikalar veya izinli hash'ler.</td></tr>
+  <tr><td><b>dbx</b> (yasaklı imzalar)</td><td>Microsoft (UEFI CA)</td><td>İptal edilmiş (revoked) sertifika ve hash'ler. db'de olsa bile dbx'teki kod çalışmaz.</td></tr>
+</table>
+<p>Kural sırası: önce <b>dbx</b> kontrol edilir (yasaklıysa red), sonra <b>db</b> (izinliyse çalıştır), hiçbiri değilse red. Bu, Saltzer &amp; Schroeder'in <i>fail-safe defaults</i> ilkesidir.</p>
+<div class="viz-card">
+  <div class="viz-title">🔑 Secure Boot Anahtar Hiyerarşisi</div>
+  <svg class="viz-svg" viewBox="0 0 660 335" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arrKhP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#311B92"/></marker>
+      <marker id="arrKhG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#2E7D32"/></marker>
+      <marker id="arrKhR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#C62828"/></marker>
+    </defs>
+    <rect x="210" y="10" width="240" height="62" rx="8" fill="#311B92"/>
+    <text x="330" y="34" font-size="13" font-weight="800" fill="#fff" text-anchor="middle">PK (Platform Key)</text>
+    <text x="330" y="54" font-size="11" fill="#fff" text-anchor="middle">Sahibi: OEM · tek bir tane</text>
+    <path d="M 330 74 L 330 108" stroke="#311B92" stroke-width="2.5" fill="none" marker-end="url(#arrKhP)"/>
+    <text x="344" y="96" font-size="11" fill="#311B92">KEK güncellemesi için PK imzası</text>
+    <rect x="210" y="110" width="240" height="62" rx="8" fill="#5E35B1"/>
+    <text x="330" y="134" font-size="13" font-weight="800" fill="#fff" text-anchor="middle">KEK (Key Exchange Key)</text>
+    <text x="330" y="154" font-size="11" fill="#fff" text-anchor="middle">Sahibi: OEM, Microsoft</text>
+    <path d="M 280 174 L 190 222" stroke="#2E7D32" stroke-width="2.5" fill="none" marker-end="url(#arrKhG)"/>
+    <path d="M 380 174 L 470 222" stroke="#C62828" stroke-width="2.5" fill="none" marker-end="url(#arrKhR)"/>
+    <rect x="40" y="224" width="260" height="88" rx="8" fill="#E8F5E9" stroke="#2E7D32" stroke-width="2"/>
+    <text x="170" y="248" font-size="13" font-weight="800" fill="#1B5E20" text-anchor="middle">db — izinli imzalar</text>
+    <text x="170" y="268" font-size="11" fill="#1B5E20" text-anchor="middle">Microsoft, OEM sertifikaları / hash'ler</text>
+    <text x="170" y="290" font-size="11" font-weight="700" fill="#1B5E20" text-anchor="middle">Güncelleme için KEK imzası</text>
+    <rect x="360" y="224" width="260" height="88" rx="8" fill="#FFEBEE" stroke="#C62828" stroke-width="2"/>
+    <text x="490" y="248" font-size="13" font-weight="800" fill="#B71C1C" text-anchor="middle">dbx — yasaklı imzalar</text>
+    <text x="490" y="268" font-size="11" fill="#B71C1C" text-anchor="middle">İptal edilmiş sertifika / hash'ler</text>
+    <text x="490" y="290" font-size="11" font-weight="700" fill="#B71C1C" text-anchor="middle">Güncelleme için KEK imzası</text>
+    <text x="330" y="328" font-size="11" fill="#546E7A" text-anchor="middle">Kontrol sırası: önce dbx (yasaklıysa red), sonra db (izinliyse çalıştır), aksi halde red</text>
+  </svg>
+  <div class="viz-caption">Yetki yukarıdan aşağıya akar: PK → KEK → db/dbx. Her veritabanı yalnızca bir üst anahtarın imzasıyla güncellenebilir.</div>
+</div>
+
+<p><b>"İmza doğrulama" tam olarak ne demek?</b> Firmware bir bootloader'ı çalıştırmadan önce iki şey yapar: (1) dosyanın hash'ini hesaplar; (2) dosyaya eklenmiş imzayı, db'deki bir sertifikanın <b>açık anahtarıyla</b> (public key) doğrular. İmza, yayıncının yalnızca kendisinde bulunan <b>özel anahtarla</b> (private key) o hash üzerinde oluşturduğu bir değerdir. Doğrulama başarılıysa iki şey kanıtlanır: dosya imzalandığı andan beri tek bir bit bile değişmemiştir (hash tutuyor) ve imzayı özel anahtarın sahibi atmıştır. Günlük hayattan bir benzetme: noter onaylı bir belge. Herkes mührü ve imzayı kontrol edebilir, ama yalnızca noter onu üretebilir. Belgede tek bir kelime değişirse onay geçersiz olur. Bu yüzden firmware'in gizli bir anahtar saklamasına gerek yoktur; yalnızca açık anahtarları (db) değiştirilemez biçimde tutması yeterlidir. Güvenliğin özü de buradadır: PK/KEK korumasız olsaydı saldırgan kendi sertifikasını db'ye ekleyebilirdi.</p>
+
+<h4>Linux'ta shim ve MOK</h4>
+<p>Çoğu PC'nin db'sinde yalnızca Microsoft sertifikaları bulunur. Linux dağıtımları her kernel'i Microsoft'a imzalatamayacağı için küçük bir ara yükleyici kullanır: <b>shim</b>. shim Microsoft tarafından imzalanır ve içinde dağıtımın (ör. Ubuntu, Fedora) kendi sertifikasını taşır; GRUB ve kernel'i bu sertifikayla doğrular. Kullanıcının kendi derlediği modüller için <b>MOK</b> (Machine Owner Key — makine sahibi anahtarı) listesi vardır; kayıt işlemi yeniden başlatmada fiziksel onay ister (MokManager), böylece uzaktaki bir saldırgan sessizce anahtar ekleyemez.</p>
+<pre><code># Secure Boot durumunu kontrol et
+mokutil --sb-state                 # SecureBoot enabled
+# Kayıtlı MOK anahtarlarını listele
+mokutil --list-enrolled
+# Kernel modül imza zorunluluğu / lockdown durumu
+cat /sys/kernel/security/lockdown  # none [integrity] confidentiality
+# Bir modülün imzasını görüntüle
+modinfo -F signer ext4             # (dağıtım imza anahtarının adı)</code></pre>
+<p>Secure Boot etkinken Linux kernel'i genellikle <b>lockdown</b> modunda çalışır: root bile <code>/dev/mem</code>'e yazamaz, imzasız modül yükleyemez. Böylece "root = kernel" eşitliği kırılır.</p>
+
+<div class="ornek"><div class="ornek-baslik">Örnek — Secure Boot kapalıyken durum nasıl görünür?</div>
+<p><b>Soru:</b> Bir öğrenci Linux kurarken sorun yaşadı ve Secure Boot'u BIOS'tan kapattı. Sistem açılıyor. Bu durumu komutla nasıl doğrularsın, hangi güvenlik sonucu oluşur?</p>
+<pre><code>mokutil --sb-state
+# SecureBoot disabled</code></pre>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li><code>mokutil --sb-state</code> çıktısı <code>SecureBoot disabled</code> ise firmware imza doğrulaması yapmıyor demektir.</li>
+  <li>Sonuç: imzasız bootloader ve kernel çalışabilir; Secure Boot'a bağlı olan lockdown modu da devreye girmez.</li>
+  <li>Düzeltme: Secure Boot'u yeniden etkinleştir; kendi derlediğin modüller için MOK ile imzalama yöntemini kullan (bkz. Anti-Pattern kutusu).</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> Komut çıktısı durumu doğrular; Secure Boot kapalıysa kernel'in son savunma katmanlarından biri de kalkmış olur.</div>
+<div class="ipucu"><b>💡 İpucu:</b> Secure Boot'u kapatmak tek başına bir olay değildir; ama sonrasında "neden bu modül yüklenemiyor" sorusu çoğu zaman bu ayarın sonucudur.</div></div>
+
+<h3>🧩 TPM 2.0 ve PCR'lar</h3>
+<p><b>TPM</b> (Trusted Platform Module), anakarta lehimli ayrı bir çip (dTPM) veya CPU içinde firmware olarak (fTPM) çalışan küçük bir güvenlik işlemcisidir. Anahtar üretebilir, saklayabilir, imzalayabilir ve en önemlisi <b>PCR</b>'ları tutar.</p>
+<p><b>PCR</b> (Platform Configuration Register), TPM içindeki özel bir kayıttır (SHA-256 bankasında 32 bayt). PCR'a doğrudan değer <i>yazılamaz</i>; tek izin verilen işlem <b>extend</b>'dir:</p>
+<pre><code>PCR_yeni = SHA256( PCR_eski || ölçüm )      # || = bayt dizilerini uç uca ekleme
+ölçüm    = SHA256( yüklenen_bileşen )        # ör. GRUB dosyasının hash'i
+Açılışta: PCR = 00 00 ... 00 (32 sıfır bayt)</code></pre>
+<p>Bu tasarımın üç sonucu vardır: (1) <b>Geri alınamaz</b> — bir ölçüm eklendikten sonra PCR eski değerine döndürülemez (hash'in tersi alınamaz); (2) <b>sıraya duyarlıdır</b> — aynı bileşenler farklı sırayla yüklenirse farklı sonuç çıkar; (3) PCR yalnızca yeniden başlatmada sıfırlanır. Her ölçümün ayrıntısı ayrıca <b>olay günlüğüne</b> (TCG event log) yazılır; doğrulayıcı günlüğü baştan "yeniden oynatarak" (replay) PCR değerini hesaplar ve TPM'deki değerle karşılaştırır.</p>
+<table>
+  <tr><th>PCR</th><th>Tipik içerik (PC istemci profili)</th></tr>
+  <tr><td>0</td><td>Firmware (UEFI) kodu</td></tr>
+  <tr><td>1</td><td>Firmware yapılandırması</td></tr>
+  <tr><td>2–3</td><td>Opsiyon ROM'lar (ek kartlar)</td></tr>
+  <tr><td>4</td><td>Bootloader kodu (shim, GRUB)</td></tr>
+  <tr><td>7</td><td>Secure Boot durumu ve kullanılan sertifikalar</td></tr>
+  <tr><td>8–9</td><td>GRUB komut satırı ve yüklediği dosyalar (dağıtıma göre)</td></tr>
+  <tr><td>11</td><td>systemd-stub / Unified Kernel Image bileşenleri</td></tr>
+</table>
+<pre><code># PCR'ları oku (tpm2-tools)
+tpm2_pcrread sha256:0,4,7
+# Olay günlüğünü incele
+tpm2_eventlog /sys/kernel/security/tpm0/binary_bios_measurements | less</code></pre>
+<div class="ornek"><div class="ornek-baslik">Örnek — PCR 7 değerini okumak ve yorumlamak</div>
+<p><b>Soru:</b> Bir dizüstünde <code>tpm2_pcrread sha256:7</code> komutunu çalıştırdın. Çıktıyı nasıl yorumlarsın? Değer değişirse ne anlama gelir?</p>
+<pre><code>tpm2_pcrread sha256:7
+# Tipik çıktı biçimi (araç sürümüne göre boşluklar farklı olabilir):
+# sha256:
+#   7 : 0x&lt;64 hex karakter&gt;</code></pre>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Çıktı, SHA-256 bankasındaki 7 numaralı PCR'ın 32 baytlık (64 hex karakter) değeridir; değer yalnızca okunur, yazılamaz.</li>
+  <li>Değer, Secure Boot durumu ve kullanılan sertifikaların ölçümlerinin extend zincirinin sonucudur. Aynı yapılandırmada yeniden başlatmalar arasında değişmemesi beklenir.</li>
+  <li>Değer değişirse: Secure Boot kapatılmış, db/dbx listesi güncellenmiş ya da zincirde farklı bir imzalı bileşen olabilir. Nedeni olay günlüğünde (<code>tpm2_eventlog</code>) aranır.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> PCR 7 değişimi, Secure Boot politikasında bir değişiklik olduğunu gösteren somut bir işarettir; sebebi günlükle doğrulanır.</div>
+<div class="ipucu"><b>💡 İpucu:</b> Değer değiştiğinde hemen saldırı sonucu çıkarma; önce günlüğü oku. Bazı değişiklikler (ör. yeni bir dbx güncellemesi) meşrudur.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Benzetme — Zincirleme fiş</div>
+<p>Bir market kasasında her satış fişi, bir önceki fişin özetini de içerir. Ortadaki bir fiş değiştirilirse sonraki fişlerin özetleri tutmaz; yalnızca son fişin özetine bakarak eski fişlerin değişip değişmediği anlaşılır. PCR extend de böyledir: her ölçüm, önceki değerle birleştirilip yeniden özetlenir. Sıra da önemlidir: aynı fişleri farklı sırayla dizmek başka bir özet üretir (Örnek 2 ve 3 ile aynı mantık).</p>
+<div class="viz-card">
+  <div class="viz-title">🧾 PCR Extend Zinciri</div>
+  <svg class="viz-svg" viewBox="0 0 660 250" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arrPx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#311B92"/></marker>
+    </defs>
+    <g stroke="#311B92" stroke-width="2" fill="none">
+      <path d="M 120 140 L 148 140" marker-end="url(#arrPx)"/>
+      <path d="M 250 140 L 278 140" marker-end="url(#arrPx)"/>
+      <path d="M 390 140 L 418 140" marker-end="url(#arrPx)"/>
+      <path d="M 520 140 L 548 140" marker-end="url(#arrPx)"/>
+      <path d="M 200 72 L 200 108" marker-end="url(#arrPx)"/>
+      <path d="M 470 72 L 470 108" marker-end="url(#arrPx)"/>
+    </g>
+    <rect x="150" y="20" width="100" height="52" rx="8" fill="#E3F2FD" stroke="#0D47A1" stroke-width="2"/>
+    <text x="200" y="42" font-size="12" font-weight="700" fill="#0D47A1" text-anchor="middle">ölçüm₁</text>
+    <text x="200" y="60" font-size="11" fill="#1565C0" text-anchor="middle">SHA256(shim)</text>
+    <rect x="420" y="20" width="100" height="52" rx="8" fill="#E3F2FD" stroke="#0D47A1" stroke-width="2"/>
+    <text x="470" y="42" font-size="12" font-weight="700" fill="#0D47A1" text-anchor="middle">ölçüm₂</text>
+    <text x="470" y="60" font-size="11" fill="#1565C0" text-anchor="middle">SHA256(grub)</text>
+
+    <rect x="10" y="110" width="110" height="60" rx="8" fill="#EDE7F6" stroke="#311B92" stroke-width="2"/>
+    <text x="65" y="136" font-size="13" font-weight="800" fill="#311B92" text-anchor="middle">PCR₀</text>
+    <text x="65" y="155" font-size="11" fill="#4A148C" text-anchor="middle">32 sıfır bayt</text>
+    <rect x="150" y="110" width="100" height="60" rx="8" fill="#FFF3E0" stroke="#E65100" stroke-width="2"/>
+    <text x="200" y="136" font-size="13" font-weight="800" fill="#BF360C" text-anchor="middle">SHA256</text>
+    <text x="200" y="155" font-size="11" fill="#E65100" text-anchor="middle">PCR₀ ‖ ölçüm₁</text>
+    <rect x="280" y="110" width="110" height="60" rx="8" fill="#EDE7F6" stroke="#311B92" stroke-width="2"/>
+    <text x="335" y="145" font-size="13" font-weight="800" fill="#311B92" text-anchor="middle">PCR₁</text>
+    <rect x="420" y="110" width="100" height="60" rx="8" fill="#FFF3E0" stroke="#E65100" stroke-width="2"/>
+    <text x="470" y="136" font-size="13" font-weight="800" fill="#BF360C" text-anchor="middle">SHA256</text>
+    <text x="470" y="155" font-size="11" fill="#E65100" text-anchor="middle">PCR₁ ‖ ölçüm₂</text>
+    <rect x="550" y="110" width="100" height="60" rx="8" fill="#EDE7F6" stroke="#311B92" stroke-width="3"/>
+    <text x="600" y="145" font-size="13" font-weight="800" fill="#311B92" text-anchor="middle">PCR₂</text>
+
+    <rect x="10" y="195" width="640" height="46" rx="8" fill="#E8F5E9" stroke="#2E7D32" stroke-width="2"/>
+    <text x="330" y="215" font-size="12" font-weight="700" fill="#1B5E20" text-anchor="middle">PCR_yeni = SHA256( PCR_eski ‖ ölçüm )</text>
+    <text x="330" y="233" font-size="11" fill="#1B5E20" text-anchor="middle">Sıra değişirse (önce grub, sonra shim) PCR₂ farklı çıkar; geri alma yoktur</text>
+  </svg>
+  <div class="viz-caption">Her adımda önceki PCR değeri ile yeni ölçüm birleştirilip yeniden özetlenir; son değer tüm geçmişi tek bir özette taşır.</div>
+</div>
+<div class="sonuc"><b>Sonuç:</b> Son PCR değeri, tüm ölçümlerin içeriğini ve sırasını tek bir 32 baytlık özette taşır.</div></div>
+
+<h3>🔒 Anahtar Mühürleme (Sealing)</h3>
+<p><b>Mühürleme</b>, bir sırrı (ör. disk şifreleme anahtarı) TPM'e, "yalnızca PCR'lar belirli değerlerdeyse aç" politikasıyla bağlamaktır. Önyükleme zinciri değişirse (bootloader kurcalanırsa, Secure Boot kapatılırsa) PCR değerleri değişir ve TPM anahtarı vermez. Böylece disk, çalınıp başka bir sisteme takılsa veya bootloader değiştirilse bile otomatik açılmaz.</p>
+<pre><code># LUKS diskini TPM'e PCR 7 politikasıyla bağla (systemd ≥ 248)
+sudo systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 /dev/nvme0n1p3
+# /etc/crypttab satırına:  luks-root  UUID=...  none  tpm2-device=auto
+# Ek güvenlik: TPM + PIN (çalınan dizüstüne karşı)
+sudo systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 --tpm2-with-pin=yes /dev/nvme0n1p3</code></pre>
+<p><b>Hangi PCR'lar seçilmeli?</b> PCR 7 (Secure Boot politikası) kernel güncellemelerinde değişmediği için pratiktir. PCR 4 veya 9 eklemek daha sıkı bağlar ama her kernel/GRUB güncellemesinde yeniden kayıt (re-enroll) gerektirir. Kurtarma için her zaman ayrı bir <b>kurtarma anahtarı</b> (recovery key) saklanmalıdır.</p>
+
+<h3>🌐 Uzaktan Doğrulama (Remote Attestation)</h3>
+<p><b>Remote attestation</b>, bir makinenin önyükleme durumunu başka bir sisteme (doğrulayıcı, verifier) kanıtlamasıdır. Akış:</p>
+<ol>
+  <li>Doğrulayıcı rastgele bir <b>nonce</b> (bir kez kullanılan sayı) gönderir — eski bir cevabın tekrar oynatılmasını (replay) önler.</li>
+  <li>Makinenin TPM'i, PCR değerleri + nonce'u içeren bir <b>quote</b>'u, TPM'den hiç çıkmayan <b>AK</b> (Attestation Key) ile imzalar. AK'nın gerçek bir TPM'e ait olduğu, üreticinin <b>EK</b> (Endorsement Key) sertifikası üzerinden kanıtlanır.</li>
+  <li>Makine quote + olay günlüğünü gönderir. Doğrulayıcı imzayı ve nonce'u kontrol eder, günlüğü yeniden oynatıp PCR'larla karşılaştırır ve ölçümleri "bilinen iyi" (golden) değerlerle kıyaslar.</li>
+  <li>Sonuca göre makine ağa / sırlara erişim alır veya karantinaya alınır. Açık kaynak örnek: <b>Keylime</b>.</li>
+</ol>
+
+<div class="uh-box"><div class="uh-title">🎓 Altında Ne Var? — Neden yazmak değil "extend"?</div>
+<p>PCR'a doğrudan yazılabilseydi, kendini yükleyen bir bootkit kendi hash'ini değil, temiz bootloader'ın hash'ini yazardı. Extend ile her bileşen, <i>bir sonraki</i> bileşen çalışmaya başlamadan önce onu ölçer. Kötü kod çalıştığında kendi ölçümü çoktan eklenmiştir ve geri alınamaz: yapabileceği tek şey PCR'ı daha da değiştirmektir. Buna "ölç, sonra çalıştır" (measure-then-execute) ilkesi denir. Zincirin ilk ölçücüsü (CRTM — Core Root of Trust for Measurement) değiştirilemeyen firmware kodudur.</p></div>
+
+<div class="antipattern"><b>❌ Anti-Pattern: "Kurulum sorun çıkardı, Secure Boot'u kapattım."</b> Secure Boot kapatıldığında imzasız bootloader/kernel çalışabilir ve kernel lockdown kalkar. Doğrusu: imzasız modülü MOK ile kendi anahtarınla imzalamak (<code>mokutil --import</code> + <code>sign-file</code>). Ayrıca dbx güncellemelerini (ör. BootHole sonrası yayınlananlar) uygulamak gerekir.</div>
+
+<p><b>Sahada:</b> BitLocker ve <code>systemd-cryptenroll</code> ile kurulan LUKS, bu dersteki "TPM'e mühürlenmiş disk anahtarı" modelinin günlük kullanımdır; Windows 11'in kurulum için TPM 2.0 istemesinin bir nedeni de budur. Secure Boot'un sınırlarını gösteren gerçek bir örnek <b>BlackLotus</b> bootkit'idir (2023'te kamuya duyuruldu): imzalı ama açık içeren eski bir Windows önyükleme bileşenini kullanarak Secure Boot etkin sistemlerde çalışabildi. Kalıcı çözüm, açıklı bileşenlerin dbx'e eklenmesiydi. Bu olay Örnek 1'deki ilkeyi doğrular: geçerli bir imza tek başına yetmez, iptal listesinin (dbx) güncel tutulması da gerekir.</p>
+<div class="ornek"><div class="ornek-baslik">Benzetme — Sınavda rastgele soru</div>
+<p>Öğretmen, sınavdan önce hazırlanmış bir cevabı kabul etmez. Her öğrenciye o an sorduğu rastgele bir kelimeyi cevabın içinde söylemesini ister. Önceki sınavdan ezberlenmiş bir cevap bu soruyla eşleşmez. Nonce tam olarak budur: doğrulayıcının o anki, tahmin edilemez sorusu. Quote bu soruyu içermiyorsa kabul edilmez.</p></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek — Kurumsal ağa giriş kararı</div>
+<p><b>Soru:</b> Bir çalışanın dizüstü bilgisayarı kurumsal VPN'e bağlanmak istiyor. Doğrulayıcı, aşağıdaki kurgusal raporu üretti. Erişim verilmeli mi?</p>
+<pre><code>nonce:         ok   (bu istek için üretilen değerle eşleşiyor)
+quote imzası:  ok   (AK imzası; EK sertifika zinciri doğrulandı)
+PCR 7:         ok   (golden değerle eşleşiyor)
+PCR 4:         HATA (golden değerden farklı; bootloader güncellenmiş olabilir)
+olay günlüğü:  yeniden oynatma sonucu quote ile tutarlı</code></pre>
+<p><b>Çözüm:</b> Quote özgün ve tazedir; ancak PCR 4 bilinen iyi değerle uyuşmuyor. Doğrulayıcı politikasına göre erişim reddedilir ya da cihaz karantinaya alınır. Değişikliğin meşru bir güncelleme olduğu doğrulanır veya yetkili sürüme dönülür; ardından yeniden doğrulama yapılır.</p>
+<div class="sonuc"><b>Sonuç:</b> Kimlik (AK/EK) ve tazelik (nonce) doğru olsa bile ölçümler golden değerle uyuşmazsa erişim verilmez.</div>
+<div class="ipucu"><b>💡 İpucu:</b> Golden değerler PCR'lara ve dağıtım sürümüne göre değişir; bu yüzden değer listesi her bootloader ya da kernel güncellemesinden sonra yeniden üretilmelidir.</div></div>
+
+<h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
+<ul>
+  <li><b>"TPM diski şifreler":</b> Şifrelemeyi LUKS veya BitLocker yapar; TPM yalnızca anahtarı korur ve onu ancak beklenen önyükleme durumunda serbest bırakır.</li>
+  <li><b>"Secure Boot zararlı yazılımı tamamen engeller":</b> Secure Boot yalnızca önyükleme zincirini (firmware → bootloader → kernel) korur. Sistem açıldıktan sonra kullanıcı alanında çalışan zararlılara karşı başka katmanlar (izinler, LSM, EDR) gerekir.</li>
+  <li><b>"PCR değerleri gizlidir":</b> PCR'lar sır değildir, herkes okuyabilir. Değerleri <i>bütünlük</i> içindir; gizlilik, mühürlenen anahtardan gelir.</li>
+  <li><b>"Measured boot da imzasız kodu durdurur":</b> Measured boot hiçbir şeyi engellemez, yalnızca kaydeder. Engelleme Secure Boot'un, kayda dayalı karar ise mühürleme ve attestation'ın işidir.</li>
+  <li><b>"Yalnızca TPM ile kilitlenen disk, çalınan cihazda da güvendedir":</b> TPM-only kurulumda makine kendi kendine açılır; ayrı bir dTPM çipi ile CPU arasındaki veri yolunun dinlenmesiyle anahtarın ele geçirildiği saldırılar yayımlanmıştır. Taşınabilir cihazlarda TPM + PIN önerilir.</li>
+</ul>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 1 (Kolay) — Secure Boot kararı</div>
+<p><b>Soru:</b> Bir bootloader'ın imza sertifikası db'de var, ancak dosyanın hash'i dbx'te listelenmiş. Firmware ne yapar? Peki sertifika ne db'de ne dbx'te ise?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Önce dbx kontrol edilir; hash dbx'te → <b>reddedilir</b>. dbx, db'den önceliklidir (iptal mekanizması).</li>
+  <li>İkinci durumda: dbx'te değil, db'de de değil → izin listesinde olmadığı için <b>reddedilir</b> (fail-safe default).</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> Her iki durumda da çalıştırılmaz.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> "db'deki sertifikayla imzalıysa her zaman çalışır" sanmak. Açığı bulunan eski GRUB sürümleri tam da bu yüzden dbx'e eklenerek engellendi.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 2 (Orta) — PCR extend zincirini hesapla</div>
+<p><b>Soru:</b> Açılışta PCR = 32 sıfır bayt. Sırasıyla <code>"shim"</code>, <code>"grub"</code>, <code>"vmlinuz"</code> baytları (gerçek dosyalar yerine basitleştirilmiş içerik) ölçülüp extend ediliyor. Her adımda PCR'ın ilk 8 baytını (16 hex) hesapla.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>ölçüm₁ = SHA256("shim") = <code>04e666aa09809daf…</code>; PCR₁ = SHA256(00…00 ‖ ölçüm₁) = <code>9cd29f1567223d68…</code></li>
+  <li>ölçüm₂ = SHA256("grub") = <code>f78c9c9db7ad83af…</code>; PCR₂ = SHA256(PCR₁ ‖ ölçüm₂) = <code>02bb2d4ecd7c981e…</code></li>
+  <li>ölçüm₃ = SHA256("vmlinuz") = <code>42f083196bf0997a…</code>; PCR₃ = SHA256(PCR₂ ‖ ölçüm₃) = <code>ec6b1f7efbb938e9…</code></li>
+</ol>
+<pre><code>import hashlib
+H = lambda b: hashlib.sha256(b).digest()
+pcr = bytes(32)
+for e in [b"shim", b"grub", b"vmlinuz"]:
+    pcr = H(pcr + H(e))
+    print(e, pcr.hex()[:16])
+# b'shim' 9cd29f1567223d68
+# b'grub' 02bb2d4ecd7c981e
+# b'vmlinuz' ec6b1f7efbb938e9</code></pre>
+<div class="sonuc"><b>Sonuç:</b> Son PCR değeri <code>ec6b1f7efbb938e9…</code>; bu değer üç bileşenin tamamını ve sırasını temsil eder.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> PCR_eski ile ölçümü <i>toplamak</i> veya XOR'lamak. Extend, iki bayt dizisinin <b>birleştirilip</b> (concatenation) hash'lenmesidir; XOR olsaydı sıra önemsiz olur ve ölçümler birbirini sıfırlayabilirdi.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 3 (Orta) — Sıranın etkisi</div>
+<p><b>Soru:</b> Aynı üç bileşen <code>"grub"</code>, <code>"shim"</code>, <code>"vmlinuz"</code> sırasıyla extend edilirse son PCR Örnek 2 ile aynı olur mu?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Hesap: PCR = 00…00 → grub → shim → vmlinuz.</li>
+  <li>Python ile sonuç: <code>064eb351256ec5d7…</code></li>
+  <li>Örnek 2'deki <code>ec6b1f7efbb938e9…</code> ile karşılaştır: farklı.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> Hayır. Extend işlemi sıraya duyarlıdır; doğrulayıcı yalnızca <i>hangi</i> bileşenlerin değil, <i>hangi sırayla</i> yüklendiğini de görür.</div>
+<div class="ipucu"><b>💡 İpucu:</b> Bu yüzden olay günlüğü önemlidir: PCR değeri tek başına "farklı" der, günlük ise "neden farklı" sorusuna cevap verir.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 4 (Orta) — Mühürlü disk neden açılmadı?</div>
+<p><b>Soru:</b> Bir dizüstünün LUKS anahtarı <code>--tpm2-pcrs=7</code> ile mühürlü. Aşağıdakilerden hangileri sonrasında açılışta parola/kurtarma anahtarı istenir? (a) Kernel güncellemesi (b) BIOS'tan Secure Boot'un kapatılması (c) Yeni bir MOK anahtarı eklenmesi (d) Diskin başka bir bilgisayara takılması.</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>(a) PCR 7 Secure Boot politikasını ve doğrulamada kullanılan sertifikaları ölçer; aynı dağıtım anahtarıyla imzalı yeni kernel PCR 7'yi değiştirmez → <b>otomatik açılır</b>.</li>
+  <li>(b) Secure Boot durumu PCR 7'ye ölçülür → değişir → <b>parola istenir</b>.</li>
+  <li>(c) shim, MOK listesini <b>PCR 14</b>'e ölçer; PCR 7 ise ancak yeni anahtar açılışta bir bileşeni doğrulamak için <i>kullanılırsa</i> değişir. Yalnız PCR 7'ye mühürlü sistemde anahtarı eklemek tek başına genellikle parola istetmez; o anahtarla imzalı bir bileşen önyükleme zincirinde doğrulandığında <b>istenir</b> → <b>duruma bağlı</b>.</li>
+  <li>(d) Mühürlü anahtar yalnızca o makinenin TPM'inde açılabilir; başka TPM bu nesneyi açamaz → <b>açılmaz</b>, kurtarma anahtarı gerekir.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> (b) ve (d) kesinlikle parola/kurtarma anahtarı ister; (a) istemez; (c) yeni anahtarın doğrulamada kullanılıp kullanılmadığına bağlıdır.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Kurtarma anahtarını kaydetmeden TPM kaydı yapmak. BIOS güncellemesi gibi meşru bir değişiklik de diski kilitleyebilir; kurtarma anahtarını güvenli bir yerde (ör. kurum anahtar kasası) sakla.</div></div>
+
+<div class="ornek"><div class="ornek-baslik">Örnek 5 (Zor) — Attestation'da replay saldırısı</div>
+<p><b>Soru:</b> Bir doğrulayıcı nonce kullanmadan yalnızca "imzalı PCR quote gönder" diyor. Bu tasarımın zayıflığı nedir? Nasıl düzeltilir?</p>
+<p><b>Çözüm:</b></p>
+<ol>
+  <li>Nonce yoksa makine temizken alınmış eski bir quote saklanabilir.</li>
+  <li>Makine sonradan ele geçirilirse (PCR'lar artık farklıyken) saldırgan eski, geçerli imzalı quote'u tekrar gönderir → doğrulayıcı "temiz" sanar (<b>replay</b>).</li>
+  <li>Düzeltme: her doğrulama isteğinde rastgele, tahmin edilemez bir nonce üret; TPM bu nonce'u quote yapısının içine (extraData) koyup imzalar. Doğrulayıcı nonce'un kendi gönderdiği olduğunu kontrol eder.</li>
+  <li>Ek olarak: AK'nın gerçek bir TPM'e ait olduğunu EK sertifikasıyla doğrula; aksi halde yazılımla taklit edilen sahte bir "TPM" kendi anahtarıyla imza atabilir.</li>
+</ol>
+<div class="sonuc"><b>Sonuç:</b> Nonce tazeliği (freshness), AK/EK zinciri özgünlüğü sağlar; ikisi birlikte gereklidir.</div>
+<div class="ipucu"><b>💡 İpucu:</b> Nonce fikri kimlik doğrulama protokollerinin genelinde (TLS, Kerberos) karşına çıkar: "bu cevap şimdi, benim soruma verildi" garantisi.</div></div>
+<script type="application/json" class="quiz-data">{"title":"Secure Boot, TPM ve Attestation — Kendini Sına","intro":"Güven zinciri, PCR, mühürleme ve uzaktan doğrulama kavramlarını bu beş soruyla kontrol et.","questions":[{"q":"Secure Boot doğrulamasında önce hangi liste kontrol edilir?","opts":["db","PK","KEK","dbx"],"a":3,"explain":"dbx yasaklı imzaları içerir. Hash dbx'te ise db'de olsa bile çalıştırılmaz."},{"q":"PCR'a doğrudan değer yazılabilir mi?","opts":["Evet, root yetkisiyle","Hayır; tek izin verilen işlem extend'dir","Evet, yalnızca Secure Boot kapalıyken","Evet, her yeniden başlatmada sıfırlanarak"],"a":1,"explain":"Extend, yeni değeri önceki değerle birleştirip yeniden özetler. Böylece geçmiş ölçüm silinemez."},{"q":"Disk anahtarı --tpm2-pcrs=7 ile mühürlüyse, aşağıdakilerden hangisi açılışta kurtarma anahtarı istenmesine yol açar?","opts":["Secure Boot'un BIOS'tan kapatılması","Aynı dağıtım anahtarıyla imzalanmış yeni bir kernel kurulması","Sistem saatinin değiştirilmesi","Ev dizinindeki dosyaların yedeklenmesi"],"a":0,"explain":"PCR 7 Secure Boot durumunu ölçer. Durum değişirse TPM anahtarı serbest bırakmaz."},{"q":"Remote attestation'da nonce'un amacı nedir?","opts":["Diski şifrelemek","PCR değerlerini gizlemek","Eski bir quote'un tekrar gönderilmesini (replay) önlemek","Secure Boot'u etkinleştirmek"],"a":2,"explain":"Nonce doğrulayıcının o anki sorusudur; cevabın bu soruya özgü olması gerekir."},{"q":"Kernel lockdown modunda hangisi engellenir?","opts":["Kullanıcı oturum açması","İmzasız kernel modülünün yüklenmesi","Dosyaların okunması","Ağ bağlantısı kurulması"],"a":1,"explain":"Lockdown; imzasız modül yükleme ve /dev/mem'e yazma gibi kernel'i değiştirebilecek işlemleri kısıtlar."}]}</script>
+
+<div class="exercise-box"><h3 class="ex-title">📝 Ders Sonu Alıştırmaları</h3><ol>
+<li>Secure Boot ile Measured Boot arasındaki farkı tek cümleyle açıkla.<details><summary>Cevabı göster</summary>Secure Boot imzasız kodu çalıştırmayarak <i>engeller</i>; Measured Boot çalışan her şeyi TPM PCR'larına <i>kaydeder</i> ve sonradan kanıtlanabilir kılar.</details></li>
+<li>PK, KEK, db, dbx'in görevlerini sırala.<details><summary>Cevabı göster</summary>PK: KEK'i yönetir (en üst). KEK: db/dbx güncellemelerini imzalar. db: izinli imzalar/hash'ler. dbx: iptal edilmiş, yasaklı imzalar/hash'ler (önceliklidir).</details></li>
+<li>Linux dağıtımları neden shim kullanır?<details><summary>Cevabı göster</summary>Çoğu PC'nin db'sinde yalnızca Microsoft sertifikası var. Microsoft imzalı shim, dağıtımın kendi sertifikasını taşıyarak GRUB ve kernel'i doğrular; böylece her kernel Microsoft'a imzalatılmaz.</details></li>
+<li>PCR'a neden doğrudan değer yazılamaz?<details><summary>Cevabı göster</summary>Yazılabilseydi zararlı kod kendi izini silip temiz değer yazabilirdi. Extend tek yönlüdür ve ölçüm kod çalışmadan önce eklenir, bu yüzden geri alınamaz.</details></li>
+<li>PCR başlangıçta 32 sıfır bayt; tek bir ölçüm m = SHA256("shim") extend ediliyor. PCR'ın ilk 16 hex hanesi nedir?<details><summary>Cevabı göster</summary>SHA256(00…00 ‖ m) = <code>9cd29f1567223d68…</code> (Örnek 2'nin ilk adımı).</details></li>
+<li>Disk anahtarını mühürlerken yalnızca PCR 7 yerine PCR 4+7 seçmenin artısı ve eksisi nedir?<details><summary>Cevabı göster</summary>Artı: bootloader kodundaki değişiklik de anahtarın açılmasını engeller (daha sıkı). Eksi: her GRUB/shim güncellemesinde PCR 4 değişir; yeniden kayıt gerekir, aksi halde kurtarma anahtarı istenir.</details></li>
+<li>Remote attestation'da EK ve AK'nın rolleri nedir?<details><summary>Cevabı göster</summary>EK, TPM üreticisinin sertifikaladığı kimlik anahtarıdır ve TPM'in gerçek olduğunu kanıtlar. AK, EK ile ilişkilendirilmiş, quote imzalamak için kullanılan anahtardır; gizlilik için EK doğrudan imza atmaz.</details></li>
+<li>Kernel lockdown modu root'un neleri yapmasını engeller? İki örnek ver.<details><summary>Cevabı göster</summary>İmzasız kernel modülü yüklemek, <code>/dev/mem</code>/<code>/dev/kmem</code>'e yazmak, imzasız kexec ile başka kernel'e geçmek, bazı MSR/ACPI tablosu değişiklikleri.</details></li>
+</ol></div>
+
+<div class="ozet-kutu"><b>📌 Özet:</b> Güven zinciri, değiştirilemeyen bir kökten başlar. Secure Boot, UEFI'deki PK → KEK → db/dbx hiyerarşisiyle imzasız kodu engeller; Linux'ta shim ve MOK bu zinciri dağıtım/kullanıcı anahtarlarına uzatır, lockdown root'u kernel'den ayırır. TPM 2.0 PCR'ları yalnızca <code>PCR = H(PCR ‖ ölçüm)</code> ile güncellenir: geri alınamaz ve sıraya duyarlıdır. Mühürleme, sırları belirli PCR durumuna bağlar (<code>systemd-cryptenroll --tpm2-pcrs</code>); remote attestation, nonce + AK imzalı quote + olay günlüğü ile makinenin durumunu uzaktan kanıtlar.</div>
+
+<div class="ders-nav"><a href="/blog/sistem/data7/">← 7. Kernel Güvenliği ve LSM</a><a href="/blog/sistem/">📚 Ders ana sayfası</a><a href="/blog/sistem/data9/">9. Log ve Denetim →</a></div>
+          </div>
+        </article>
+      </div>
+    </div>
+    <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.2/dist/umd/popper.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/js/mdb.min.js"></script>
+  <script>
+  (function(){
+    var raw=document.querySelectorAll('script[type="application/json"].quiz-data');
+    raw.forEach(function(n){
+      var data; try{data=JSON.parse(n.textContent);}catch(e){return;}
+      var box=document.createElement('div'); box.className='quiz-box';
+      box.innerHTML='<h3 class="quiz-title">🎯 '+data.title+'</h3><p class="quiz-intro">'+data.intro+'</p>';
+      var qwrap=document.createElement('div');
+      data.questions.forEach(function(q,qi){
+        var qd=document.createElement('div'); qd.className='quiz-q';
+        qd.innerHTML='<div class="q-text">'+(qi+1)+'. '+q.q+'</div>';
+        var opts=document.createElement('div'); opts.className='q-opts';
+        q.opts.forEach(function(o,oi){
+          var b=document.createElement('button'); b.className='q-opt'; b.type='button'; b.textContent=o;
+          b.onclick=function(){
+            var btns=opts.querySelectorAll('.q-opt');
+            btns.forEach(function(x){x.disabled=true;});
+            if(oi===q.a){b.classList.add('correct');}else{b.classList.add('wrong'); btns[q.a].classList.add('correct');}
+            var ex=qd.querySelector('.q-explain'); if(ex){ex.classList.add('show');}
+            update();
+          };
+          opts.appendChild(b);
+        });
+        qd.appendChild(opts);
+        if(q.explain){var ex=document.createElement('div'); ex.className='q-explain'; ex.innerHTML='<b>💡 Açıklama:</b> '+q.explain; qd.appendChild(ex);}
+        qwrap.appendChild(qd);
+      });
+      box.appendChild(qwrap);
+      var sc=document.createElement('div'); sc.className='quiz-score'; sc.textContent='Soruları yanıtla — anında sonuç!'; box.appendChild(sc);
+      var rb=document.createElement('button'); rb.className='quiz-reset'; rb.textContent='🔄 Tekrar Dene';
+      rb.onclick=function(){
+        box.querySelectorAll('.q-opt').forEach(function(b){b.disabled=false; b.classList.remove('correct','wrong');});
+        box.querySelectorAll('.q-explain').forEach(function(e){e.classList.remove('show');});
+        sc.textContent='Soruları yanıtla — anında sonuç!';
+      };
+      box.appendChild(rb);
+      function update(){
+        var total=data.questions.length, done=0, ok=0;
+        box.querySelectorAll('.quiz-q').forEach(function(q){
+          var c=q.querySelector('.q-opt.correct'), w=q.querySelector('.q-opt.wrong');
+          if(c||w){done++;} if(c&&!w){ok++;}
+        });
+        if(done===total){sc.innerHTML='🎉 Skor: <b>'+ok+'/'+total+'</b> ('+Math.round(ok/total*100)+'%)';}
+      }
+      n.parentNode.replaceChild(box, n);
+    });
+  })();
+  </script>
+  </body>
+</html>

@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>useEffect — Yan Etkiler | React</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+<link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>♻️</text></svg>">
+<link rel="stylesheet" href="/assets/css/main.css">
+<style>body{font-family:Arial,sans-serif;margin:40px}.container,.post-content{text-align:justify}pre{background:#f4f7fb;color:#003566;overflow-x:auto;font-size:14px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;max-width:820px;padding:12px;border-radius:4px;display:block;margin:10px 0;border-left:4px solid #0277BD}table{border-collapse:collapse;margin:14px 0;width:100%;max-width:820px}table th,table td{border:1px solid #d8dde6;padding:8px 12px;text-align:left}table th{background:#E1F5FE;color:#0277BD}table tr:nth-child(even) td{background:#fafbfd}h2{color:#0277BD;border-bottom:2px solid #E1F5FE;padding-bottom:6px;margin-top:28px}h3{color:#FB8C00;margin-top:22px}.post-title{color:#0277BD}code{background:#E1F5FE;color:#0277BD;padding:1px 5px;border-radius:3px;font-family:"Courier New",monospace}pre code{background:none;color:inherit;padding:0}.warn-box{background:#FFF3E0;border-left:4px solid #FB8C00;padding:12px 16px;margin:14px 0;border-radius:4px}.tip-box{background:#FFFDE7;border-left:4px solid #FFC107;padding:12px 16px;margin:14px 0;border-radius:4px}.visual{background:linear-gradient(135deg,#F0F9FF,#E1F5FE);border:1px solid #B3E5FC;border-radius:8px;padding:18px;margin:18px 0;text-align:center;max-width:820px}.visual svg{max-width:100%;height:auto}.visual-cap{font-size:0.85rem;color:#555;margin-top:10px;font-style:italic}</style></head>
+<body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+<div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">6. useEffect — Yan Etkiler</h2></header><article class="post-content"><div class="container">
+
+<p style="text-align:center;color:#555;font-style:italic;">Mount/update/unmount, dependency array, cleanup, race condition</p>
+
+<div class="tip-box"><b>💡 Sezgi — Neden önemli?</b> React'te render fonksiyonu <b>saf</b> (pure) olmalıdır: aynı props/state ile hep aynı JSX'i döndürmeli, dış dünyaya dokunmamalıdır. Ama uygulamalar dış dünyayla konuşmak zorundadır: sunucudan veri çekmek, zamanlayıcı kurmak, sekme başlığını değiştirmek... Bunlara <b>yan etki</b> (side effect) denir. <code>useEffect</code>, "ekran çizildikten sonra şu işi yap ve gerekirse temizliğini de şöyle yap" demenin yoludur. <b>Dependency array</b> (bağımlılık dizisi), React'e "bu effect hangi değerler değişince yeniden çalışsın?" sorusunun cevabını verir; <b>cleanup</b> (temizlik) fonksiyonu ise eski effect'in bıraktığı izleri (timer, abonelik, bekleyen istek) siler.</div>
+
+
+<h2>1. useEffect Nedir?</h2>
+<p>Component render edildikten <b>sonra</b> çalışan side effect (yan etki) için: API call, subscription, DOM mutation, timer.</p>
+<pre>import { useEffect } from 'react';
+
+useEffect(() =&gt; {
+  // side effect
+  return () =&gt; { /* cleanup */ };
+}, [dependencies]);</pre>
+
+<h2>2. Dependency Array — 3 Senaryo</h2>
+<table><tr><th>Yazım</th><th>Ne zaman çalışır</th></tr>
+<tr><td><code>useEffect(fn)</code></td><td>Her render sonrası (genelde kötü)</td></tr>
+<tr><td><code>useEffect(fn, [])</code></td><td>Sadece mount'ta (1 kez)</td></tr>
+<tr><td><code>useEffect(fn, [a, b])</code></td><td>Mount + a veya b değişince</td></tr>
+</table>
+
+<div class="visual">
+<svg viewBox="0 0 720 280" xmlns="http://www.w3.org/2000/svg">
+  <text x="360" y="18" text-anchor="middle" font-size="13" font-weight="bold" fill="#0277BD">Component Lifecycle Zaman Çizgisi</text>
+
+  <line x1="40" y1="80" x2="700" y2="80" stroke="#0277BD" stroke-width="2"/>
+
+  <circle cx="80" cy="80" r="9" fill="#1B5E20"/>
+  <text x="80" y="60" text-anchor="middle" font-size="11" font-weight="bold" fill="#1B5E20">MOUNT</text>
+  <rect x="30" y="100" width="100" height="55" rx="6" fill="#E8F5E9" stroke="#1B5E20"/>
+  <text x="80" y="120" text-anchor="middle" font-size="10">1. render</text>
+  <text x="80" y="135" text-anchor="middle" font-size="10">2. DOM yaz</text>
+  <text x="80" y="150" text-anchor="middle" font-size="10">3. effect()</text>
+
+  <circle cx="260" cy="80" r="9" fill="#FB8C00"/>
+  <text x="260" y="60" text-anchor="middle" font-size="11" font-weight="bold" fill="#FB8C00">UPDATE</text>
+  <rect x="200" y="100" width="120" height="70" rx="6" fill="#FFF3E0" stroke="#FB8C00"/>
+  <text x="260" y="120" text-anchor="middle" font-size="10">1. render</text>
+  <text x="260" y="135" text-anchor="middle" font-size="10">2. deps değişti mi?</text>
+  <text x="260" y="150" text-anchor="middle" font-size="10">3. cleanup() (eski)</text>
+  <text x="260" y="165" text-anchor="middle" font-size="10">4. effect() (yeni)</text>
+
+  <circle cx="450" cy="80" r="9" fill="#FB8C00"/>
+  <text x="450" y="60" text-anchor="middle" font-size="11" font-weight="bold" fill="#FB8C00">UPDATE</text>
+  <rect x="400" y="100" width="100" height="55" rx="6" fill="#FFF3E0" stroke="#FB8C00"/>
+  <text x="450" y="120" text-anchor="middle" font-size="10">cleanup</text>
+  <text x="450" y="135" text-anchor="middle" font-size="10">↓</text>
+  <text x="450" y="150" text-anchor="middle" font-size="10">effect</text>
+
+  <circle cx="640" cy="80" r="9" fill="#c62828"/>
+  <text x="640" y="60" text-anchor="middle" font-size="11" font-weight="bold" fill="#c62828">UNMOUNT</text>
+  <rect x="580" y="100" width="120" height="55" rx="6" fill="#FFEBEE" stroke="#c62828"/>
+  <text x="640" y="120" text-anchor="middle" font-size="10">1. cleanup() (son)</text>
+  <text x="640" y="135" text-anchor="middle" font-size="10">2. DOM'dan kalk</text>
+
+  <rect x="40" y="190" width="660" height="70" rx="6" fill="#fff" stroke="#0277BD" stroke-width="1.5"/>
+  <text x="55" y="210" font-family="Courier New" font-size="11" fill="#003566">useEffect(() =&gt; {</text>
+  <text x="75" y="226" font-family="Courier New" font-size="11" fill="#1B5E20">  setupSubscription();   // effect — her bağımlılık değişiminde + mount'ta</text>
+  <text x="75" y="242" font-family="Courier New" font-size="11" fill="#c62828">  return () =&gt; tearDown(); // cleanup — bir sonraki effect ÖNCE + unmount</text>
+  <text x="55" y="258" font-family="Courier New" font-size="11" fill="#003566">}, [dep]);</text>
+</svg>
+<div class="visual-cap">useEffect yaşam döngüsü: dep değişince önce eski cleanup, sonra yeni effect. Unmount'ta son cleanup.</div>
+</div>
+
+<h2>3. API Fetch Pattern</h2>
+<pre>function UserProfile({ id }) {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() =&gt; {
+    const controller = new AbortController();
+    setLoading(true);
+
+    fetch(`/api/users/${id}`, { signal: controller.signal })
+      .then(r =&gt; {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);   // fetch 404/500'de reject etmez!
+        return r.json();
+      })
+      .then(data =&gt; { setUser(data); setError(null); })
+      .catch(err =&gt; { if (err.name !== 'AbortError') setError(err); })
+      .finally(() =&gt; {
+        // İptal edilmiş eski istek, yeni isteğin loading'ini kapatmasın
+        if (!controller.signal.aborted) setLoading(false);
+      });
+
+    return () =&gt; controller.abort();     // cleanup: race condition önle
+  }, [id]);
+
+  if (loading) return &lt;p&gt;Yükleniyor...&lt;/p&gt;;
+  if (error) return &lt;p&gt;Hata: {error.message}&lt;/p&gt;;
+  return &lt;div&gt;{user?.name}&lt;/div&gt;;
+}</pre>
+
+<div class="warn-box"><b>Race condition:</b> id hızlı değişirse eski request geç dönüp yeni state'i ezebilir. AbortController veya "ignore" flag ile önle.</div>
+
+<div class="visual">
+<svg viewBox="0 0 720 230" xmlns="http://www.w3.org/2000/svg">
+  <text x="360" y="18" text-anchor="middle" font-size="13" font-weight="bold" fill="#0277BD">Race Condition Senaryosu</text>
+
+  <line x1="40" y1="60" x2="40" y2="200" stroke="#0277BD" stroke-width="2"/>
+  <text x="20" y="60" text-anchor="middle" font-size="10" fill="#666" transform="rotate(-90 20 60)">zaman</text>
+
+  <rect x="60" y="50" width="100" height="22" rx="3" fill="#E1F5FE" stroke="#0277BD"/>
+  <text x="110" y="65" text-anchor="middle" font-size="11">id=1 fetch ⏳</text>
+  <line x1="160" y1="60" x2="600" y2="60" stroke="#FB8C00" stroke-width="1.5" stroke-dasharray="3 2"/>
+
+  <rect x="60" y="85" width="100" height="22" rx="3" fill="#E1F5FE" stroke="#0277BD"/>
+  <text x="110" y="100" text-anchor="middle" font-size="11">id=2 fetch ⏳</text>
+  <line x1="160" y1="95" x2="450" y2="95" stroke="#FB8C00" stroke-width="1.5" stroke-dasharray="3 2"/>
+  <rect x="430" y="85" width="120" height="22" rx="3" fill="#E8F5E9" stroke="#1B5E20"/>
+  <text x="490" y="100" text-anchor="middle" font-size="11">id=2 yanıtı ✓ ⚡</text>
+
+  <rect x="60" y="120" width="180" height="22" rx="3" fill="#FFFDE7" stroke="#FB8C00"/>
+  <text x="150" y="135" text-anchor="middle" font-size="11">setUser(id=2 data) → ekran: 2</text>
+
+  <rect x="580" y="50" width="120" height="22" rx="3" fill="#FFEBEE" stroke="#c62828"/>
+  <text x="640" y="65" text-anchor="middle" font-size="11">id=1 yanıtı ✓ 🐌</text>
+
+  <rect x="430" y="155" width="270" height="22" rx="3" fill="#FFEBEE" stroke="#c62828"/>
+  <text x="565" y="170" text-anchor="middle" font-size="11" fill="#c62828">setUser(id=1 data) → ekran: 1 ⚠ YANLIŞ!</text>
+
+  <text x="360" y="210" text-anchor="middle" font-size="11" fill="#1B5E20">Çözüm: cleanup → controller.abort() ile id=1 yanıtı geç dönerse iptal et</text>
+</svg>
+<div class="visual-cap">Hızlı id değişimlerinde eski (yavaş) yanıt geç gelebilir ve yeni state'i ezer. Cleanup zorunlu.</div>
+</div>
+
+<h2>4. Cleanup Function</h2>
+<pre>useEffect(() =&gt; {
+  const timer = setInterval(() =&gt; console.log('tick'), 1000);
+  return () =&gt; clearInterval(timer);     // unmount veya next effect'ten önce
+}, []);
+
+// Subscription
+useEffect(() =&gt; {
+  const handler = () =&gt; setWidth(window.innerWidth);   // event nesnesine gerek yok; genişliği doğrudan window'dan okuyoruz
+  window.addEventListener('resize', handler);
+  return () =&gt; window.removeEventListener('resize', handler);
+}, []);</pre>
+
+<h2>5. Dependency Tuzakları</h2>
+<pre>// ❌ Her render'da tekrar çalışır (içeride setState varsa sonsuz döngü) — object/array her render'da yeni referans
+useEffect(() =&gt; {
+  fetch('/api', { headers: { Auth: token } })
+    .then(...);
+}, [{ Auth: token }]);   // her render yeni obje → effect tekrar tekrar çalışır
+
+// ✅ Çöz: primitive'leri dep'e koy
+useEffect(() =&gt; {
+  fetch('/api', { headers: { Auth: token } });
+}, [token]);</pre>
+
+<h2>6. ESLint react-hooks/exhaustive-deps</h2>
+<p>Effect içinde kullandığınız ama dependency array'e yazmadığınız props/state değerlerini uyarır. <b>Asla yorum satırı ile bastırma</b> — gerçek bir bug saklıyor olabilir.</p>
+
+<h2>7. useEffect vs useLayoutEffect</h2>
+<table><tr><th></th><th>useEffect</th><th>useLayoutEffect</th></tr>
+<tr><td>Çalışma zamanı</td><td>Browser paint'ten sonra (async)</td><td>DOM mutation'dan sonra, paint'ten önce (sync)</td></tr>
+<tr><td>Performance</td><td>Daha iyi</td><td>Bloklayıcı</td></tr>
+<tr><td>Kullanım</td><td>API, subscription, timer</td><td>DOM ölçüm/manipulation (scroll, focus)</td></tr>
+</table>
+
+<h2>8. Effect'ten Kaçınma — Daha İyi Pattern'ler</h2>
+<table><tr><th>Yapma</th><th>Yap</th></tr>
+<tr><td>Props'tan türetilen state'i effect ile sync et</td><td>Render sırasında hesapla</td></tr>
+<tr><td>Event'i effect içinde handle et</td><td>Event handler'da yap</td></tr>
+<tr><td>Parent'a callback'i effect ile bildir</td><td>Event handler'da çağır</td></tr>
+</table>
+
+<pre>// ❌ Anti-pattern
+const [total, setTotal] = useState(0);
+useEffect(() =&gt; setTotal(items.reduce((s, i) =&gt; s + i.price, 0)), [items]);
+
+// ✅ Render sırasında hesapla
+const total = items.reduce((s, i) =&gt; s + i.price, 0);
+// veya pahalı ise useMemo</pre>
+
+<h2>9. Anahtar Kavramlar</h2>
+<table><tr><th>Kavram</th><th>Anlam</th></tr>
+<tr><td>Dependency array</td><td>Effect'in ne zaman tekrar çalışacağını belirler</td></tr>
+<tr><td>Cleanup function</td><td>Subscribe → unsubscribe; timer → clear</td></tr>
+<tr><td>AbortController</td><td>Async fetch'i iptal etme (race condition önle)</td></tr>
+<tr><td>useLayoutEffect</td><td>DOM ölçüm gerekirse — sync, paint öncesi</td></tr>
+<tr><td>"Effect'siz yap"</td><td>Render hesabı &gt; state sync; event handler &gt; effect</td></tr>
+</table>
+
+<div class="tip-box"><b>🧪 Strict Mode notu:</b> Development modunda <code>&lt;React.StrictMode&gt;</code> açıkken React her component'i mount ettikten hemen sonra bir kez <b>unmount + yeniden mount</b> eder: effect → cleanup → effect. Bu, eksik cleanup'ları yakalamak için bilinçli bir testtir; production'da olmaz. "Effect'im iki kez çalışıyor" şikâyetinin sebebi genellikle budur.</div>
+
+<h2>✍️ Çözümlü Örnekler</h2>
+
+<div style="border:1px solid #B3E5FC;border-left:4px solid #0277BD;border-radius:6px;padding:10px 16px;margin:16px 0;max-width:820px">
+<h3>Örnek 1 (kolay) — Konsol çıktısının sırası</h3>
+<p><b>Soru:</b> Component önce <code>n=1</code> ile mount ediliyor, sonra <code>n=2</code>'ye güncelleniyor, sonra unmount ediliyor. (StrictMode kapalı.) Konsolda hangi satırlar hangi sırayla görünür?</p>
+<pre>function Demo({ n }) {
+  console.log('render', n);
+  useEffect(() =&gt; {
+    console.log('effect', n);
+    return () =&gt; console.log('cleanup', n);
+  }, [n]);
+  return &lt;p&gt;{n}&lt;/p&gt;;
+}</pre>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Mount: önce render çalışır → <code>render 1</code>; ekran çizilir; sonra effect → <code>effect 1</code>.</li>
+<li>Güncelleme (n: 1→2): render → <code>render 2</code>. Dependency değişti; React önce <b>eski</b> effect'in cleanup'ını çalıştırır (closure'da n=1 vardır) → <code>cleanup 1</code>, sonra yenisi → <code>effect 2</code>.</li>
+<li>Unmount: son cleanup → <code>cleanup 2</code>.</li>
+</ol>
+<p><b>Sonuç:</b> <code>render 1, effect 1, render 2, cleanup 1, effect 2, cleanup 2</code></p>
+<p><b>💡 İpucu:</b> Cleanup, kendi render'ının değerlerini "hatırlar". Bu yüzden <code>cleanup 1</code> yazar, <code>cleanup 2</code> değil.</p>
+</div>
+
+<div style="border:1px solid #B3E5FC;border-left:4px solid #0277BD;border-radius:6px;padding:10px 16px;margin:16px 0;max-width:820px">
+<h3>Örnek 2 (orta) — 1'de takılan sayaç (stale closure)</h3>
+<p><b>Soru:</b> Bu sayaç 5 saniye sonra ekranda kaç gösterir? Neden?</p>
+<pre>function Timer() {
+  const [count, setCount] = useState(0);
+  useEffect(() =&gt; {
+    const id = setInterval(() =&gt; setCount(count + 1), 1000);
+    return () =&gt; clearInterval(id);
+  }, []);
+  return &lt;p&gt;{count}&lt;/p&gt;;
+}</pre>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Effect yalnızca mount'ta (<code>[]</code>) çalışır; interval fonksiyonu o ilk render'ın <code>count = 0</code> değerini yakalar (<b>stale closure</b> = bayat kapanım: fonksiyon eski bir render'ın değişkenini görür).</li>
+<li>1. sn: <code>setCount(0 + 1)</code> → 1. 2. sn: yine <code>setCount(0 + 1)</code> → 1 ... değer hep 1.</li>
+</ol>
+<p><b>Sonuç:</b> 5 saniye sonra ekranda <b>1</b> yazar.</p>
+<p><b>Düzeltme:</b> Güncel değere ihtiyaç duymayan <b>updater function</b> kullanın: <code>setCount(c =&gt; c + 1)</code>. Artık 5 sn sonra <b>5</b> gösterir. (<code>[count]</code> eklemek de çalışır ama her saniye interval'ı silip yeniden kurar.)</p>
+</div>
+
+<div style="border:1px solid #B3E5FC;border-left:4px solid #0277BD;border-radius:6px;padding:10px 16px;margin:16px 0;max-width:820px">
+<h3>Örnek 3 (orta) — Sonsuz döngüyü bulmak</h3>
+<p><b>Soru:</b> Aşağıdaki kod durmadan sunucuya istek atıyor (sonsuz döngü). Neden?</p>
+<pre>function Products() {
+  const [list, setList] = useState([]);
+  const options = { sort: 'price' };
+  useEffect(() =&gt; {
+    fetch('/api/products?sort=' + options.sort)
+      .then(r =&gt; r.json())
+      .then(setList);
+  }, [options]);
+  return &lt;ul&gt;{list.map(p =&gt; &lt;li key={p.id}&gt;{p.name}&lt;/li&gt;)}&lt;/ul&gt;;
+}</pre>
+<p><b>Çözüm (zincir):</b></p>
+<ol>
+<li>Render → <code>options</code> yeni bir nesne olarak oluşturulur.</li>
+<li>Effect çalışır → fetch → <code>setList</code> → state değişti → <b>yeniden render</b>.</li>
+<li>Yeni render'da <code>options</code> yine yeni nesne. React bağımlılıkları <code>Object.is</code> ile karşılaştırır: <code>{}</code> !== <code>{}</code> → "değişti" → effect tekrar → 2. adıma dön.</li>
+</ol>
+<p><b>Sonuç / düzeltme:</b> Primitive değeri bağımlılık yapın: <code>const sort = 'price';</code> ve <code>[sort]</code>; ya da sabit nesneyi component dışına taşıyın; ya da <code>useMemo</code> ile sabitleyin.</p>
+<p><b>⚠️ Sık hata:</b> Bağımlılık dizisini tamamen silmek "çözüm" değildir — o zaman effect <b>her</b> render'da çalışır ve <code>setList</code> ile yine sonsuz döngü olur.</p>
+</div>
+
+<div style="border:1px solid #B3E5FC;border-left:4px solid #0277BD;border-radius:6px;padding:10px 16px;margin:16px 0;max-width:820px">
+<h3>Örnek 4 (orta) — Effect'e gerek var mı?</h3>
+<p><b>Soru:</b> <code>firstName</code> ve <code>lastName</code> state'lerinden <code>fullName</code> üretmek için yazılan kodu değerlendirin. <code>firstName</code> değiştiğinde kaç render olur?</p>
+<pre>const [fullName, setFullName] = useState('');
+useEffect(() =&gt; {
+  setFullName(firstName + ' ' + lastName);
+}, [firstName, lastName]);</pre>
+<p><b>Çözüm:</b></p>
+<ol>
+<li><code>firstName</code> değişir → render #1 (bu render'da <code>fullName</code> hâlâ <b>eski</b> değer! Ekranda bir an yanlış isim görünür).</li>
+<li>Effect çalışır → <code>setFullName</code> → render #2 (artık doğru).</li>
+</ol>
+<p><b>Sonuç:</b> 2 render + bir anlık tutarsız ekran. Doğrusu render sırasında hesaplamak: <code>const fullName = firstName + ' ' + lastName;</code> → <b>1 render</b>, ekstra state yok.</p>
+<p><b>💡 İpucu:</b> "Mevcut props/state'ten hesaplanabiliyorsa state'e koyma" kuralı (derived state).</p>
+</div>
+
+<div style="border:1px solid #B3E5FC;border-left:4px solid #0277BD;border-radius:6px;padding:10px 16px;margin:16px 0;max-width:820px">
+<h3>Örnek 5 (zor) — Race condition zaman çizelgesi</h3>
+<p><b>Soru:</b> Kullanıcı t=0'da id=1 profilini açıyor (sunucu 3 sn'de cevap veriyor), t=0,5 sn'de id=2'ye geçiyor (sunucu 1 sn'de cevap veriyor). Cleanup <b>olmadan</b> ve <b>"ignore" bayrağıyla</b> ekranda ne görünür?</p>
+<pre>useEffect(() =&gt; {
+  let ignore = false;
+  fetch(`/api/users/${id}`)
+    .then(r =&gt; r.json())
+    .then(data =&gt; { if (!ignore) setUser(data); });
+  return () =&gt; { ignore = true; };   // id değişince eski isteğin sonucunu yok say
+}, [id]);</pre>
+<p><b>Çözüm (cleanup yok):</b></p>
+<ol>
+<li>t=0: istek-1 başlar (bitiş t=3).</li>
+<li>t=0,5: istek-2 başlar (bitiş t=0,5+1=1,5).</li>
+<li>t=1,5: user-2 gelir → ekran "Kullanıcı 2" ✔.</li>
+<li>t=3: user-1 gelir → <code>setUser(user1)</code> → ekran <b>"Kullanıcı 1"</b> ✘ (URL id=2 derken!).</li>
+</ol>
+<p><b>Çözüm (ignore bayrağı):</b> t=0,5'te id değişince 1. effect'in cleanup'ı <code>ignore = true</code> yapar (bu, 1. effect'in kendi değişkenidir). t=3'te gelen user-1 <code>if (!ignore)</code> kontrolünde elenir.</p>
+<p><b>Sonuç:</b> Cleanup'sız: son görüntü yanlış (Kullanıcı 1). Bayraklı: doğru (Kullanıcı 2). <code>AbortController</code> ise bir adım öteye gider: eski isteği ağ seviyesinde de iptal eder.</p>
+</div>
+
+<h2>📝 Alıştırmalar</h2>
+<ol>
+<li><code>document.title = `${count} yeni mesaj`</code> satırı nereye yazılmalı, bağımlılığı ne olmalı?
+<details><summary>Cevabı göster</summary><code>useEffect(() =&gt; { document.title = `${count} yeni mesaj`; }, [count]);</code> — DOM dışı bir sisteme (tarayıcı sekmesi) dokunduğu için effect'tir; yalnızca <code>count</code>'a bağlıdır. Cleanup gerekmez.</details></li>
+<li>Bir <code>WebSocket</code> bağlantısını effect'te açtınız. Cleanup'ta ne yapmalısınız?
+<details><summary>Cevabı göster</summary><code>return () =&gt; socket.close();</code> — aksi hâlde her mount/bağımlılık değişiminde yeni bağlantı açılır, eskiler açık kalır (bellek ve bağlantı sızıntısı).</details></li>
+<li>Butona tıklayınca form gönderilecek. Bunu effect ile mi, event handler ile mi yaparsınız?
+<details><summary>Cevabı göster</summary>Event handler ile. Gönderim "kullanıcı tıkladı" olayının sonucudur, "ekran şu duruma geldi" olayının değil. Effect yalnızca senkronizasyon (bir dış sistemi state ile eşlemek) içindir.</details></li>
+</ol>
+
+<div class="tip-box"><b>📋 Özet:</b> useEffect render'dan sonra çalışır; <code>[]</code> → bir kez, <code>[a,b]</code> → a/b değişince, dizi yok → her render. Yeni effect'ten (ve unmount'tan) önce eski cleanup çalışır. Async isteklerde iptal/ignore şarttır; türetilebilen değerler için effect kullanmayın.</div>
+
+<div class="tip-box"><b>📌 Sonraki:</b> <a href="/blog/react/data7/">useContext — Prop Drilling Sonu</a></div>
+
+</div></article></div></div>
+<footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+</body></html>

@@ -1,0 +1,500 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+  <!-- Head -->
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>Bilgisayar Mimarisi - 7. CPU Datapath ve Control</title>
+
+    <meta name="keywords" content="bilgisayar mimarisi, computer architecture, MIPS, RISC-V, cache, pipeline, assembly" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/css/mdb.min.css" integrity="sha256-jpjYvU3G3N6nrrBwXJoVEYI/0zw8htfFnhT9ljN3JJw=" crossorigin="anonymous" />
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css" integrity="sha256-mUZM63G8m73Mcidfrv5E+Y61y7a12O5mW4ezU3bxqW4=" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/academicons@1.9.1/css/academicons.min.css" integrity="sha256-i1+4qU2G2860dGGIOJscdC30s9beBXjFfzjWLjBRsBg=" crossorigin="anonymous">
+    <link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Roboto+Slab:100,300,400,500,700|Material+Icons">
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jwarby/jekyll-pygments-themes@master/github.css" media="none" id="highlight_theme_light" />
+
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎛️</text></svg>">
+
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="canonical" href="https://kangal.github.io/blog/mimari/data7/">
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jwarby/jekyll-pygments-themes@master/native.css" media="none" id="highlight_theme_dark" />
+
+    <script src="/assets/js/theme.js"></script>
+    <script src="/assets/js/dark_mode.js"></script>
+    <style>
+      .post-content { line-height: 1.65; }
+      .post-content h3 { margin-top: 2.2rem; margin-bottom: 0.6rem; color: #0D47A1; border-bottom: 2px solid #E3F2FD; padding-bottom: 6px; }
+      .post-content h4 { margin-top: 1.4rem; margin-bottom: 0.4rem; color: #1565C0; }
+      .post-content p { margin: 0.6rem 0; }
+      .post-content ul, .post-content ol { margin: 0.5rem 0 1rem; padding-left: 1.4rem; }
+      .post-content li { margin: 0.25rem 0; }
+
+      table { width:100%; border-collapse:collapse; margin:14px 0 20px; font-size:0.95rem; }
+      th, td { border:1px solid #E0E6EE; padding:10px 12px; text-align:left; vertical-align:top; }
+      th { background-color:#E3F2FD; color:#0D47A1; font-weight:700; }
+      tr:nth-child(even) td { background-color:#FAFBFD; }
+
+      code { background-color:#ECEFF1; color:#37474F; padding:2px 6px; border-radius:4px; font-family:"Courier New", monospace; font-size:0.92em; }
+
+      pre { background-color:#F5F7FA; color:#1A237E; overflow-x:auto; font-size:13.5px; line-height:1.55; font-family:"Courier New", monospace; text-align:left; white-space:pre; padding:14px 16px; border-radius:8px; border-left:4px solid #0D47A1; display:block; margin:12px 0; max-width:100%; }
+      pre code { background:transparent; color:inherit; padding:0; }
+
+      .viz-card { background:#fff; border:1px solid #E0E6EE; border-radius:12px; padding:18px; margin:22px auto; max-width:860px; box-shadow:0 4px 14px rgba(13,71,161,0.08); }
+      .viz-title { font-size:0.98rem; font-weight:700; color:#0D47A1; margin:0 0 6px; text-align:center; }
+      .viz-caption { font-size:0.85rem; color:#546E7A; text-align:center; margin-top:10px; font-style:italic; line-height:1.5; }
+      .viz-svg { display:block; width:100%; height:auto; max-width:100%; }
+
+      .ozet-kutu { background:linear-gradient(135deg,#E3F2FD,#ECEFF1); border-left:5px solid #0D47A1; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .ozet-kutu b { color:#0D47A1; }
+
+      details.uzun-kod { background:#FAFBFD; border:1px dashed #90A4AE; border-radius:6px; padding:8px 12px; margin:8px 0; }
+      details.uzun-kod > summary { cursor:pointer; color:#546E7A; font-style:italic; font-size:0.9rem; }
+
+      .compare-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px; margin:14px 0; }
+      .compare-cell { padding:14px 16px; border-radius:10px; font-size:0.92rem; }
+      .compare-cell b { font-size:1.02rem; display:block; margin-bottom:4px; }
+      .compare-cell small { display:block; margin-top:4px; color:#37474F; }
+
+      .quiz-box { background: linear-gradient(135deg,#FFFDE7,#F3E5F5); border:2px solid #6A1B9A; border-radius:12px; padding:18px 20px; margin:20px auto; max-width:880px; }
+      .quiz-box h3.quiz-title { color:#4A148C; margin:0 0 8px; font-size:1.05rem; border:none; padding:0; }
+      .quiz-box .quiz-intro { color:#546E7A; font-size:0.9rem; font-style:italic; margin-bottom:14px; }
+      .quiz-q { background:#fff; border:1px solid #CE93D8; border-radius:8px; padding:12px 14px; margin:10px 0; }
+      .quiz-q .q-text { font-weight:600; color:#4A148C; margin-bottom:8px; font-size:0.96rem; }
+      .quiz-q .q-opts { display:flex; flex-direction:column; gap:6px; }
+      .quiz-q .q-opt { text-align:left; background:#F3E5F5; border:1px solid #CE93D8; border-radius:6px; padding:8px 12px; cursor:pointer; font-size:0.92rem; color:#37474F; transition:all 0.15s; }
+      .quiz-q .q-opt:hover:not(:disabled) { background:#E1BEE7; border-color:#6A1B9A; }
+      .quiz-q .q-opt.correct { background:#C8E6C9; border-color:#2E7D32; color:#1B5E20; font-weight:600; }
+      .quiz-q .q-opt.wrong { background:#FFCDD2; border-color:#C62828; color:#B71C1C; }
+      .quiz-q .q-opt:disabled { cursor:default; }
+      .quiz-q .q-feedback { margin-top:8px; font-size:0.88rem; padding:8px 10px; border-radius:6px; display:none; }
+      .quiz-q .q-feedback.show { display:block; }
+      .quiz-q .q-feedback.ok { background:#E8F5E9; color:#1B5E20; border-left:3px solid #2E7D32; }
+      .quiz-q .q-feedback.no { background:#FFEBEE; color:#B71C1C; border-left:3px solid #C62828; }
+      .quiz-result { margin-top:14px; padding:12px 16px; background:#fff; border:2px dashed #6A1B9A; border-radius:8px; text-align:center; display:none; }
+      .quiz-result.show { display:block; }
+      .quiz-result .r-score { font-size:1.4rem; font-weight:800; color:#4A148C; }
+      .quiz-result .r-badge { display:inline-block; padding:4px 12px; border-radius:20px; font-size:0.85rem; font-weight:700; margin:6px 4px; }
+      .quiz-result .r-reset { margin-top:10px; background:#6A1B9A; color:#fff; border:none; padding:8px 16px; border-radius:6px; cursor:pointer; font-size:0.9rem; }
+      .quiz-result .r-reset:hover { background:#4A148C; }
+
+      .under-hood { background:linear-gradient(135deg,#263238,#37474F); color:#ECEFF1; border-radius:12px; padding:18px 22px; margin:22px auto; max-width:880px; border-left:6px solid #FFC107; }
+      .under-hood h4 { color:#FFC107; margin:0 0 10px; font-size:1.05rem; border:none; padding:0; }
+      .under-hood p, .under-hood li { color:#ECEFF1; font-size:0.93rem; line-height:1.65; }
+      .under-hood code { background:rgba(255,255,255,0.1); color:#FFE082; padding:1px 6px; border-radius:3px; }
+      .under-hood .uh-tag { display:inline-block; background:#FFC107; color:#263238; padding:2px 8px; border-radius:10px; font-size:0.75rem; font-weight:800; letter-spacing:0.5px; margin-bottom:6px; }
+
+      .anti-pattern { background:#FFEBEE; border-left:5px solid #C62828; padding:14px 18px; margin:16px 0; border-radius:6px; }
+      .anti-pattern h4 { color:#B71C1C; margin:0 0 8px; font-size:0.98rem; border:none; padding:0; }
+      .anti-pattern p { font-size:0.92rem; color:#37474F; margin:4px 0; }
+      .anti-pattern .bad { background:#fff; padding:8px 10px; border-left:3px solid #C62828; border-radius:4px; font-family:"Courier New",monospace; font-size:0.85rem; color:#B71C1C; margin:6px 0; white-space:pre; overflow-x:auto; }
+      .anti-pattern .good { background:#fff; padding:8px 10px; border-left:3px solid #2E7D32; border-radius:4px; font-family:"Courier New",monospace; font-size:0.85rem; color:#1B5E20; margin:6px 0; white-space:pre; overflow-x:auto; }
+      .sezgi-kutu { background:#F1F8E9; border-left:5px solid #558B2F; padding:12px 16px; margin:14px 0 20px; border-radius:6px; font-size:0.95rem; }
+      .sezgi-kutu b:first-child { color:#33691E; }
+      .cozum-ornek { background:#fff; border:1px solid #C5CAE9; border-left:5px solid #2E7D32; border-radius:8px; padding:12px 16px; margin:16px 0; }
+      .cozum-ornek .co-baslik { font-weight:700; color:#1B5E20; margin-bottom:6px; font-size:1.0rem; }
+      .cozum-ornek .co-sonuc { background:#E8F5E9; padding:6px 10px; border-radius:4px; }
+      .cozum-ornek .co-ipucu { background:#FFF8E1; padding:6px 10px; border-radius:4px; font-size:0.92rem; }
+      .ders-nav { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin:28px 0 10px; padding-top:12px; border-top:2px solid #E3F2FD; font-size:0.95rem; }
+    </style>
+  </head>
+
+  <body class="fixed-top-nav ">
+    <header>
+      <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top">
+        <div class="container">
+          <a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a>
+          <button class="navbar-toggler collapsed ml-auto" type="button" data-toggle="collapse" data-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="sr-only">Toggle navigation</span>
+            <span class="icon-bar top-bar"></span>
+            <span class="icon-bar middle-bar"></span>
+            <span class="icon-bar bottom-bar"></span>
+          </button>
+          <div class="collapse navbar-collapse text-right" id="navbarNav">
+            <ul class="navbar-nav ml-auto flex-nowrap">
+              <li class="nav-item "><a class="nav-link" href="/">about</a></li>
+              <li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li>
+              <li class="nav-item "><a class="nav-link" href="/projects/">projects</a></li>
+              <div class="toggle-container">
+                <a id="light-toggle"><i class="fas fa-moon"></i><i class="fas fa-sun"></i></a>
+              </div>
+            </ul>
+          </div>
+        </div>
+      </nav>
+    </header>
+    <div class="container mt-5">
+      <div class="post">
+      <header class="post-header">
+        <h2 class="post-title">7. CPU Datapath ve Control</h2>
+      </header>
+        <article class="post-content" style="text-align:justify">
+          <div class="container">
+<div class="viz-card">
+  <div class="viz-title">🎛️ Şekil 1 — Tek-Cycle CPU Datapath</div>
+  <svg class="viz-svg" viewBox="0 0 640 280" xmlns="http://www.w3.org/2000/svg">
+    <rect x="20" y="100" width="90" height="60" rx="8" fill="#E3F2FD" stroke="#1976D2" stroke-width="2"/>
+    <text x="65" y="125" font-size="11" font-weight="800" fill="#0D47A1" text-anchor="middle">PC</text>
+    <text x="65" y="145" font-size="9" fill="#1976D2" text-anchor="middle">Program Counter</text>
+
+    <line x1="110" y1="130" x2="150" y2="130" stroke="#455A64" stroke-width="2"/>
+    <polygon points="150,130 143,126 143,134" fill="#455A64"/>
+
+    <rect x="150" y="100" width="110" height="60" rx="8" fill="#FFF3E0" stroke="#E65100" stroke-width="2"/>
+    <text x="205" y="125" font-size="11" font-weight="800" fill="#BF360C" text-anchor="middle">Instruction</text>
+    <text x="205" y="145" font-size="11" font-weight="800" fill="#BF360C" text-anchor="middle">Memory</text>
+
+    <line x1="260" y1="130" x2="295" y2="130" stroke="#455A64" stroke-width="2"/>
+    <polygon points="295,130 288,126 288,134" fill="#455A64"/>
+    <text x="277" y="125" font-size="9" fill="#455A64" text-anchor="middle">instr</text>
+
+    <rect x="295" y="100" width="110" height="60" rx="8" fill="#F3E5F5" stroke="#6A1B9A" stroke-width="2"/>
+    <text x="350" y="125" font-size="11" font-weight="800" fill="#4A148C" text-anchor="middle">Register</text>
+    <text x="350" y="145" font-size="11" font-weight="800" fill="#4A148C" text-anchor="middle">File</text>
+
+    <line x1="405" y1="130" x2="440" y2="130" stroke="#455A64" stroke-width="2"/>
+    <polygon points="440,130 433,126 433,134" fill="#455A64"/>
+
+    <rect x="440" y="100" width="80" height="60" rx="8" fill="#E8F5E9" stroke="#2E7D32" stroke-width="2"/>
+    <text x="480" y="125" font-size="13" font-weight="800" fill="#1B5E20" text-anchor="middle">ALU</text>
+    <text x="480" y="145" font-size="9" fill="#2E7D32" text-anchor="middle">+ - · / ∧ ∨</text>
+
+    <line x1="520" y1="130" x2="555" y2="130" stroke="#455A64" stroke-width="2"/>
+    <polygon points="555,130 548,126 548,134" fill="#455A64"/>
+
+    <rect x="555" y="100" width="75" height="60" rx="8" fill="#FFEBEE" stroke="#C62828" stroke-width="2"/>
+    <text x="592" y="125" font-size="11" font-weight="800" fill="#B71C1C" text-anchor="middle">Data</text>
+    <text x="592" y="145" font-size="11" font-weight="800" fill="#B71C1C" text-anchor="middle">Memory</text>
+
+    <rect x="250" y="30" width="140" height="40" rx="6" fill="#263238"/>
+    <text x="320" y="55" font-size="12" font-weight="800" fill="#FFC107" text-anchor="middle">CONTROL UNIT</text>
+
+    <line x1="320" y1="70" x2="205" y2="100" stroke="#FFC107" stroke-dasharray="3,3"/>
+    <line x1="320" y1="70" x2="350" y2="100" stroke="#FFC107" stroke-dasharray="3,3"/>
+    <line x1="320" y1="70" x2="480" y2="100" stroke="#FFC107" stroke-dasharray="3,3"/>
+    <line x1="320" y1="70" x2="592" y2="100" stroke="#FFC107" stroke-dasharray="3,3"/>
+
+    <path d="M 480 160 Q 350 230 65 160" fill="none" stroke="#1976D2" stroke-width="1.5" stroke-dasharray="4,3"/>
+    <polygon points="65,160 69,167 61,167" fill="#1976D2"/>
+    <text x="300" y="225" font-size="10" fill="#1976D2" text-anchor="middle">PC += 4 (feedback)</text>
+  </svg>
+  <div class="viz-caption">Single-cycle CPU: her saat döngüsünde 1 komut. PC → Instr Mem → Regs → ALU → Data Mem. Control Unit sarı — tüm bloklara sinyal gönderir.</div>
+</div>
+
+<p>CPU'nun iç yapısı = <b>datapath + control unit</b>. Datapath veriyi taşır (register, ALU, bellek); control unit "ne yapacaksın?" komutunu verir.</p>
+
+<div class="sezgi-kutu"><b>🧭 Sezgi — Neden önemli?</b> Datapath bir fabrikanın makineleri, control unit ise vardiya amiridir: makineler (ALU, bellek, register file) hep aynıdır; her komut için yalnızca "hangi makine açık, veri hangi yoldan geçsin" kararları değişir. Terimler: <b>datapath</b> = veriyi taşıyan ve işleyen birimler ile aralarındaki yollar; <b>kontrol sinyali</b> = bir MUX'un hangi girişi seçeceğini ya da bir birimin yazıp yazmayacağını belirleyen 1–2 bitlik sinyal; <b>kritik yol</b> (critical path) = bir saat döngüsünde sinyalin geçmek zorunda olduğu en uzun gecikme zinciri — saat periyodunu o belirler.</div>
+
+<h3>1. CPU'nun 5 Temel Bloğu</h3>
+
+<ol>
+  <li><b>PC (Program Counter)</b> — bir sonraki komutun adresi</li>
+  <li><b>Instruction Memory</b> — kod bölgesi</li>
+  <li><b>Register File</b> — 32 register (RISC-V), 2 okuma + 1 yazma portu</li>
+  <li><b>ALU</b> — aritmetik ve mantık (ADD, SUB, AND, OR, SLL...)</li>
+  <li><b>Data Memory</b> — veri bölgesi (load/store için)</li>
+</ol>
+
+<p>Bu blokların sayıları ve port adetleri rastgele değildir; ISA'dan doğrudan türetilir. Register file'ın <b>2 okuma + 1 yazma</b> portu olmasının nedeni, en "kalabalık" komut olan R-type'ın (ör. <code>ADD x5, x6, x7</code>) aynı döngüde iki kaynak register okuyup bir hedef register'a yazmasıdır. Okuma portlarına rs1 ve rs2 alanları (5'er bit) doğrudan bağlanır; 5 bitlik bir adres 32 register'dan birini seçer. Yazma ise yalnızca <b>RegWrite</b> sinyali 1 olduğunda ve saat kenarında gerçekleşir; böylece store veya branch gibi sonuç üretmeyen komutlar register'ları yanlışlıkla bozmaz.</p>
+
+<p>Blokların arasında iki yardımcı eleman daha vardır: <b>PC + 4 toplayıcısı</b> (bir sonraki komutun adresini hazırlar) ve <b>MUX</b>'lar (multiplexer, çoklayıcı). MUX, demiryolundaki makas gibidir: iki ray (veri yolu) gelir, kontrol sinyali hangisinin geçeceğini seçer. Örneğin ALU'nun ikinci girişindeki MUX, değerin register'dan mı yoksa komuttaki immediate'tan mı geleceğine karar verir. Datapath'teki "esneklik" tamamen bu makaslardan gelir.</p>
+
+<h3>2. Bir ADD Komutunun Yolu</h3>
+
+<pre>
+ADD x5, x6, x7  (x5 = x6 + x7)
+
+Adım 1 (Fetch):  PC → Instr Mem → instruction bits
+Adım 2 (Decode): Control decode eder: opcode=0110011 (R-type) + funct3=000, funct7=0000000 → ALU op = ADD
+Adım 3 (Read):   Register File x6, x7 okur → 2 değer
+Adım 4 (Execute): ALU değerleri toplar → sonuç
+Adım 5 (Write):  Sonuç x5'e yazılır
+Adım 6 (Next):   PC = PC + 4
+</pre>
+
+<p>Adımları sırayla yazmak anlamayı kolaylaştırır, ama tek-cycle bir CPU'da bunlar ayrı saat döngüleri değildir: tüm devre <b>tek bir saat periyodu</b> içinde soldan sağa "akar". PC + 4 hesabı da ALU'yu beklemez, fetch ile paralel olarak ayrı bir toplayıcıda yapılır. Saat kenarı geldiğinde iki şey aynı anda olur: sonuç x5'e yazılır ve PC yeni değerine güncellenir.</p>
+
+<h3>3. LW (Load Word) Komutu</h3>
+
+<pre>
+LW x5, 8(x6)   (x5 = MEM[x6 + 8])
+
+Fetch → Decode
+Read: x6 (base)
+ALU: x6 + 8 = adres
+Memory: Data Mem[adres] = 4 byte oku
+Write: okunan değer x5'e
+</pre>
+
+<p>ADD ile karşılaştırınca iki önemli fark görülür. Birincisi, ALU'nun ikinci girişi artık bir register değil, komuttaki 12-bitlik offset'in işaret genişletilmiş (sign-extended) hâlidir; yani ALU burada "hesap makinesi" olarak değil, <b>adres hesaplayıcı</b> olarak çalışır. İkincisi, register'a yazılan değer ALU'dan değil, Data Memory'den gelir. Aynı donanım, yalnızca MUX'ların konumu değiştirilerek iki farklı işi yapmış olur.</p>
+
+<p>Bu, tek-cycle tasarımın temel zaafını da gösterir: LW, beş birimin hepsinden <b>sırayla</b> geçen en uzun komuttur. Saat periyodu tüm komutlar için aynı olmak zorunda olduğundan, en yavaş komuta göre ayarlanır. <b>Mini-örnek:</b> gecikmeler IMEM 200 ps, register okuma 100 ps, ALU 200 ps, DMEM 200 ps, register yazma 100 ps olsun. LW = 200 + 100 + 200 + 200 + 100 = <b>800 ps</b>, ADD (bellek aşaması yok) = 600 ps. Ama saat 800 ps'ye ayarlanmak zorundadır, yani en fazla 1 / 800 ps = 1,25 GHz; ADD her döngüde 200 ps'yi boşa harcar.</p>
+
+<p class="co-ipucu">⚠️ <b>Dikkat:</b> "Tek-cycle CPU, CPI = 1 olduğu için en hızlı tasarımdır" yanılgısı yaygındır. CPI gerçekten 1'dir, ama döngü süresi uzun olduğu için toplam süre (komut sayısı × CPI × döngü süresi) pipeline'lı tasarıma göre kötüdür.</p>
+
+<p><b>SW ve immediate üreteci:</b> <code>SW x5, 8(x6)</code> komutu LW ile aynı adres hesabını yapar (ALU: x6 + 8), ama bu kez register file'dan <i>iki</i> değer okunur: x6 adres tabanı, x5 ise data memory'nin yazma girişine giden veridir. Bellek yazılır, register file'a hiçbir şey yazılmaz. Bu iki komutta da offset'i komut bitlerinden çıkaran küçük bir blok çalışır: <b>immediate üreteci</b> (immediate generator). Bu blok opcode'a bakarak immediate bitlerini I, S veya B formatına göre doğru yerlerden toplar (Ders 5'te S-type'ta immediate'ın iki parçaya bölündüğünü görmüştük) ve sonucu 32 bite <b>işaret genişletir</b>. Böylece <code>LW x5, -4(x6)</code> gibi negatif offset'ler de doğru çalışır.</p>
+
+<h3>4. ALU — Tüm Aritmetiğin Kalbi</h3>
+
+<pre>
+ALU girdisi:
+  A, B (veri, 32-bit)
+  op  (4-bit: 0=AND, 1=OR, 2=ADD, 6=SUB, ...)
+
+Çıktısı:
+  Result (32-bit)
+  Zero flag (branch için)
+  Overflow, Carry
+
+İç yapı: Ripple-carry adder + mantık kapı dizileri + MUX
+</pre>
+
+<p>ALU içinde her işlem için ayrı bir devre vardır (AND kapıları, OR kapıları, toplayıcı); hepsi aynı anda hesap yapar, en sondaki MUX ise op koduna göre <b>hangi sonucun çıkacağını seçer</b>. Çıkarma için ayrı bir devre gerekmez: ikiye tümleyen aritmetikte A − B = A + (~B) + 1 olduğundan, toplayıcının B girişindeki bitler tersine çevrilir ve elde girişine (carry-in) 1 verilir.</p>
+
+<p><b>Zero flag</b>, sonucun tüm bitleri 0 ise 1 olan tek bitlik bir çıkıştır (32 bitin NOR'u). Branch komutları bunu kullanır: <code>BEQ x5, x6, L</code> için ALU x5 − x6'yı hesaplar; sonuç 0 ise (Zero = 1) iki değer eşittir ve dal alınır. Örneğin x5 = x6 = 6 ise 6 + (~6) + 1 = 0 → Zero = 1.</p>
+
+<h3>5. Control Unit</h3>
+
+<p>Opcode'u girdi alır, datapath'e kontrol sinyali üretir:</p>
+
+<pre>
+RegWrite     — register file'a yaz
+ALUSrc       — 2. operand register mi immediate mi
+MemRead      — bellekten oku
+MemWrite     — belleğe yaz
+Branch       — zero flag'e göre PC değiştir
+MemtoReg     — register'a yazılacak değer ALU'dan mı (0) bellekten mi (1)
+ALUOp [1:0]  — ALU control'e ipucu: 00 topla, 01 çıkar, 10 funct3/funct7'ye bak
+</pre>
+
+<p>Control unit aslında bir <b>doğruluk tablosudur</b> (kombinasyonel devre): girişi opcode, çıkışı bu sinyallerdir. Dört temel komut türü için tablo şöyledir (X = "önemsiz", çünkü o sinyalin seçtiği değer zaten kullanılmaz):</p>
+
+<table>
+  <tr><th>Komut</th><th>RegWrite</th><th>ALUSrc</th><th>MemRead</th><th>MemWrite</th><th>Branch</th><th>MemtoReg</th><th>ALUOp</th></tr>
+  <tr><td>R-type (ADD)</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>10</td></tr>
+  <tr><td>LW</td><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td><td>1</td><td>00</td></tr>
+  <tr><td>SW</td><td>0</td><td>1</td><td>0</td><td>1</td><td>0</td><td>X</td><td>00</td></tr>
+  <tr><td>BEQ</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>X</td><td>01</td></tr>
+</table>
+
+<p>Tabloyu satır satır "okuyabilmek" önemlidir. SW'de RegWrite = 0'dır, çünkü store bir register'a yazmaz; bu yüzden MemtoReg'in ne olduğu önemsizdir. BEQ'de ALUOp = 01 (çıkar) seçilir ki ALU iki register'ı karşılaştırabilsin; PC'nin dal hedefine gitmesi için ise <code>Branch AND Zero</code> = 1 olmalıdır. Bu yapı <b>iki seviyeli</b> kontrol olarak adlandırılır: ana control unit yalnızca 2 bitlik ALUOp üretir, ayrı küçük bir "ALU control" birimi de ALUOp ile funct3/funct7'yi birleştirerek ALU'ya giden 4 bitlik asıl işlem kodunu belirler.</p>
+
+<p class="co-ipucu">⚠️ <b>Dikkat:</b> X (önemsiz) değeri "0 yazılabilir" demek değil, "0 da 1 de olsa sonuç değişmez" demektir. Ama RegWrite ve MemWrite gibi <b>durum değiştiren</b> sinyaller asla X olamaz; yanlışlıkla 1 olurlarsa register veya bellek bozulur.</p>
+
+<p><b>İki katmanlı kontrol — ALU control:</b> Ana control unit yalnızca opcode'a bakar ve 2 bitlik ALUOp üretir. Hangi ALU işleminin yapılacağına, ALUOp ile komutun funct3/funct7 alanlarını birlikte okuyan küçük ikinci bir devre karar verir:</p>
+<table>
+  <tr><th>ALUOp</th><th>funct7</th><th>funct3</th><th>Komut</th><th>ALU işlemi (op)</th></tr>
+  <tr><td>00</td><td>X</td><td>X</td><td>LW / SW</td><td>ADD (2) — adres hesabı</td></tr>
+  <tr><td>01</td><td>X</td><td>X</td><td>BEQ</td><td>SUB (6) — Zero için</td></tr>
+  <tr><td>10</td><td>0000000</td><td>000</td><td>ADD</td><td>ADD (2)</td></tr>
+  <tr><td>10</td><td>0100000</td><td>000</td><td>SUB</td><td>SUB (6)</td></tr>
+  <tr><td>10</td><td>0000000</td><td>111</td><td>AND</td><td>AND (0)</td></tr>
+  <tr><td>10</td><td>0000000</td><td>110</td><td>OR</td><td>OR (1)</td></tr>
+</table>
+<p><b>Neden böyle bölünmüş?</b> Tek büyük bir tablo opcode, funct3 ve funct7'nin bütün kombinasyonlarına bakmak zorunda kalırdı. Bölünmüş tasarımda ana kontrol küçük kalır, ALU control ise yalnızca birkaç bite bakar. Her iki devre de daha küçük ve hızlıdır; ayrıca yeni bir R-type komut eklemek sadece ALU control tablosuna bir satır eklemek anlamına gelir.</p>
+
+<div class="ozet-kutu"><b>💡 Özet:</b> CPU = PC + IMEM + Regs + ALU + DMEM, hepsini Control Unit orkestra eder. Her komut bu blokların farklı bir akışı. Tek-cycle basit ama yavaş; 5 aşamalı pipeline ile throughput ideal olarak 5x'e kadar artar (sonraki ders).</div>
+
+<div class="under-hood">
+  <div class="uh-tag">UNDER THE HOOD</div>
+  <h4>Harvard vs Von Neumann cache düzeyinde</h4>
+  <p>Diyagramda Instruction Memory ve Data Memory ayrı duruyor — bu aslında Harvard. Modern CPU'larda ana RAM Von Neumann (tek bellek), ama <b>L1 cache seviyesinde Harvard</b>: L1-I (instruction) ve L1-D (data) ayrı. Bu sayede CPU aynı anda hem komut okur hem veri erişir. L2+ tek birleşik cache (unified).</p>
+  <p><b>Register File kritik tasarım:</b> 2 okuma + 1 yazma portu = 3-port SRAM. Her port bağımsız adres decoder içerir. Modern CPU'da 32 değil 100+ fiziksel register var (<b>register renaming</b>). ISA'da görünen x5, aslında içteki PRF-234 gibi olabilir — OoO execution için.</p>
+  <p><b>ALU'nun iç hızı:</b> Ripple-carry adder O(n) gecikme (her bit önceki carry'yi bekler). <b>Carry-lookahead adder</b> paralel hesapla O(log n)'e düşürür. <b>Kogge-Stone</b>, <b>Brent-Kung</b> modern yaklaşımlar. 64-bit toplam ~200 pikosaniye.</p>
+</div>
+
+<h3>✍️ Çözümlü Örnekler</h3>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 1 (Kolay) — Kontrol sinyali tablosu</div>
+  <p><b>Soru:</b> Tek-cycle RISC-V datapath'inde ADD, LW, SW, BEQ için kontrol sinyallerini doldur.</p>
+  <table>
+    <tr><th>Komut</th><th>ALUSrc</th><th>MemtoReg</th><th>RegWrite</th><th>MemRead</th><th>MemWrite</th><th>Branch</th><th>ALUOp</th></tr>
+    <tr><td>ADD (R)</td><td>0</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td><td>10</td></tr>
+    <tr><td>LW</td><td>1</td><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td><td>00</td></tr>
+    <tr><td>SW</td><td>1</td><td>X</td><td>0</td><td>0</td><td>1</td><td>0</td><td>00</td></tr>
+    <tr><td>BEQ</td><td>0</td><td>X</td><td>0</td><td>0</td><td>0</td><td>1</td><td>01</td></tr>
+  </table>
+  <p><b>Gerekçe:</b> ALUSrc = 1 → ALU'nun 2. girişi immediate (LW/SW adres hesabı için). MemtoReg = 1 → register'a yazılacak değer bellekten gelir (yalnızca LW). ALUOp = 00 → topla (adres), 01 → çıkar (BEQ karşılaştırması), 10 → funct3/funct7'ye bak (R-type).</p>
+  <p class="co-ipucu"><b>💡 İpucu:</b> "X" (don't care) = sonucu etkilemeyen sinyal. SW ve BEQ register'a yazmadığı (RegWrite = 0) için MemtoReg'in değeri önemsizdir.</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 2 (Orta) — Kritik yol ve saat frekansı</div>
+  <p><b>Soru:</b> Gecikmeler: Instr Mem 200 ps, Register okuma 100 ps, ALU 200 ps, Data Mem 200 ps, Register yazma 100 ps (MUX ve PC gecikmelerini ihmal et). Her komut tipinin süresi ve tek-cycle CPU'nun saat frekansı nedir?</p>
+<pre>
+Komut  IMEM  RegRd  ALU   DMEM  RegWr   Toplam
+R      200   100    200    -    100     600 ps
+LW     200   100    200   200   100     800 ps   ← en uzun
+SW     200   100    200   200    -      700 ps
+BEQ    200   100    200    -     -      500 ps
+</pre>
+  <p class="co-sonuc"><b>Sonuç:</b> Saat periyodu en uzun komuta (LW) göre seçilir: 800 ps → f = 1 / 800 ps = 1,25 GHz.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Ortalama komut süresini periyot sanmak. Tek-cycle tasarımda <i>her</i> komut tam bir periyot sürer, kısa olanlar da 800 ps bekler.</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 3 (Orta) — Tek-cycle tasarımın israfı</div>
+  <p><b>Soru:</b> Komut karışımı: %25 LW, %10 SW, %45 R-type, %20 BEQ. Her komut kendi süresi kadar sürebilseydi (değişken saat) ortalama süre ne olurdu? Tek-cycle'a göre kazanç?</p>
+  <ol>
+    <li>Ortalama = 0,25×800 + 0,10×700 + 0,45×600 + 0,20×500 = 200 + 70 + 270 + 100 = 640 ps.</li>
+    <li>Tek-cycle: her komut 800 ps.</li>
+    <li>Oran: 800 / 640 = 1,25.</li>
+  </ol>
+  <p class="co-sonuc"><b>Sonuç:</b> Komut başına ortalama 640 ps; tek-cycle tasarım %25 daha yavaş. Pipeline (Ders 8) bu israfı farklı bir yoldan giderir.</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 4 (Orta) — BEQ'nun datapath'teki yolu</div>
+  <p><b>Soru:</b> PC = 0x100, x5 = x6 = 7. <code>BEQ x5, x6, 16</code> çalışınca yeni PC nedir? x6 = 8 olsaydı?</p>
+  <ol>
+    <li>Register file x5 ve x6'yı okur (7, 7).</li>
+    <li>ALU çıkarma yapar: 7 − 7 = 0 → Zero = 1.</li>
+    <li>Branch = 1 AND Zero = 1 → PC MUX'u hedef adresi seçer: PC + offset = 0x100 + 16 = 0x110.</li>
+    <li>x6 = 8 olsaydı: 7 − 8 = −1 ≠ 0 → Zero = 0 → PC = PC + 4 = 0x104.</li>
+  </ol>
+  <p class="co-sonuc"><b>Sonuç:</b> Eşitse 0x110, değilse 0x104.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Offset'i PC+4'e eklemek. RISC-V'da branch hedefi <b>branch komutunun kendi PC'sine</b> göre hesaplanır.</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 5 (Kolay) — ALU'da çıkarma</div>
+  <p><b>Soru:</b> 4-bit ALU 5 − 3'ü toplayıcıyla nasıl hesaplar?</p>
+<pre>
+5 − 3 = 5 + (~3) + 1
+  5   = 0101
+ ~3   = 1100      (B girişi terslenir)
+ Cin  =    1      (carry-in = 1)
+ ----------------
+      1 0010      → taşan bit atılır → 0010 = 2 ✓
+</pre>
+  <p class="co-sonuc"><b>Sonuç:</b> 0010 = 2. Aynı toplayıcı + B'yi tersleyen XOR'lar + Cin = 1 → ADD ve SUB tek devrede.</p>
+</div>
+
+<div class="cozum-ornek">
+  <div class="co-baslik">Örnek 6 (Zor) — Çok döngülü (multi-cycle) tasarım her zaman kazandırır mı?</div>
+  <p><b>Soru:</b> Örnek 2'deki gecikmeleri kullanarak <b>çok döngülü</b> bir tasarım düşün: her blok (IMEM, RegRd, ALU, DMEM, RegWr) ayrı bir saat döngüsünde çalışıyor; saat periyodu en yavaş bloğa göre 200 ps. LW 5, SW 4, R-type 4, BEQ 3 döngü sürüyor. Örnek 3'teki komut karışımıyla (%25 LW, %10 SW, %45 R, %20 BEQ) ortalama komut süresi nedir?</p>
+  <ol>
+    <li>Ortalama CPI = 0,25×5 + 0,10×4 + 0,45×4 + 0,20×3 = 1,25 + 0,40 + 1,80 + 0,60 = 4,05.</li>
+    <li>Ortalama süre = 4,05 × 200 ps = 810 ps.</li>
+    <li>Tek-cycle: 800 ps (Örnek 2).</li>
+  </ol>
+  <p class="co-sonuc"><b>Sonuç:</b> Çok döngülü tasarım bu sayılarla 810 ps ile tek-cycle tasarımdan (800 ps) biraz <i>daha yavaştır</i>.</p>
+  <p class="co-ipucu"><b>💡 Neden?</b> Register okuma ve yazma 100 ps sürüyor, ama her biri 200 ps'lik tam bir döngü harcıyor; kazanılan zaman bu boşluklarla geri kaybediliyor. Aşamaların gecikmesi dengeli olmadığında işi parçalara bölmek kendiliğinden hız getirmez. Bu "dengeli aşama" fikri, pipeline tasarımında (Ders 8) da belirleyici olacak.</p>
+</div>
+
+<p><b>Sahada control unit:</b> Burada gördüğümüz, sinyalleri doğrudan kapılarla üreten <b>sabit kablolu</b> (hardwired) kontroldür; RISC işlemcilerin çoğu böyle çalışır. Karmaşık CISC komutları ise içeride bir <b>mikrokod</b> (microcode) belleğinden okunan küçük adımlara bölünebilir: kontrol sinyalleri bir doğruluk tablosu yerine, çip içindeki küçük bir "program" tarafından üretilir. Modern x86 işlemcilerde sık kullanılan komutlar doğrudan çözülür, nadir ve karmaşık olanlar mikrokoddan gelir. Mikrokodun pratik bir yararı da güncellenebilmesidir: işlemci üreticileri bazı donanım hatalarını ve güvenlik açıklarını, işletim sistemi ya da BIOS ile dağıtılan mikrokod güncellemeleriyle hafifletebilir.</p>
+
+<h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
+<ul>
+  <li><b>"Adım adım anlatılıyor, demek ki adımlar sırayla farklı döngülerde çalışır":</b> Tek-cycle tasarımda bütün bloklar aynı periyot içinde çalışır; sinyaller devrede soldan sağa yayılır.</li>
+  <li><b>Data memory'yi her komutta kullanılıyor sanmak:</b> Yalnızca load/store komutları bellek erişimi yapar; R-type ve BEQ komutlarında DMEM boşta kalır.</li>
+  <li><b>BEQ'nun sonucu bir register'a yazdığını düşünmek:</b> BEQ, ALU'yu yalnızca Zero bayrağını üretmek için kullanır; RegWrite = 0'dır.</li>
+  <li><b>ALUSrc ile MemtoReg'i karıştırmak:</b> ALUSrc ALU'nun <i>girişini</i> (register mi, immediate mi), MemtoReg ise register file'a yazılacak <i>sonucu</i> (ALU mu, bellek mi) seçer.</li>
+</ul>
+
+<h3>🎓 Ders Sonu Alıştırmaları</h3>
+<ol>
+  <li><b>PC Rolü:</b> PC ne saklar?
+    <details><summary><b>Cevabı göster</b></summary>Bir sonraki çalıştırılacak komutun bellek adresi.</details>
+  </li>
+  <li><b>Register File Portu:</b> RISC-V register file kaç okuma kaç yazma portu?
+    <details><summary><b>Cevabı göster</b></summary>2 okuma (rs1, rs2) + 1 yazma (rd).</details>
+  </li>
+  <li><b>ALU Op:</b> ADD ve SUB ALU içinde nasıl yapılır?
+    <details><summary><b>Cevabı göster</b></summary>SUB = A + (-B) = A + ~B + 1. Aynı adder, sadece B tersi + carry-in=1.</details>
+  </li>
+  <li><b>Branch:</b> BEQ x5, x6, label nasıl çalışır?
+    <details><summary><b>Cevabı göster</b></summary>ALU x5-x6 yapar, zero flag aktifse PC = PC + offset.</details>
+  </li>
+  <li><b>LW Adım:</b> LW x5, 8(x6) kaç datapath bloğu kullanır?
+    <details><summary><b>Cevabı göster</b></summary>Fetch+IMEM, Regs (x6), ALU (+8), DMEM (oku), Regs (x5 yaz).</details>
+  </li>
+  <li><b>Control Signals:</b> Bir ADD komutunda MemRead 0 mı 1 mi?
+    <details><summary><b>Cevabı göster</b></summary>0. Bellek okunmaz, sadece register.</details>
+  </li>
+  <li><b>Tek-Cycle Sorun:</b> Her komut 1 cycle. Sorun nedir?
+    <details><summary><b>Cevabı göster</b></summary>Saat frekansı en yavaş komuta göre sınırlanır (LW). Diğerleri beklemede geçer.</details>
+  </li>
+  <li><b>Pipeline Teasers:</b> Pipeline neden tek-cycle'dan hızlı?
+    <details><summary><b>Cevabı göster</b></summary>Her aşamayı farklı komut için kullan → 5 aşama paralel → throughput 5x.</details>
+  </li>
+</ol>
+
+
+<div class="ders-nav"><a href="/blog/mimari/data6/">← 6. Assembly</a><a href="/blog/mimari/">📚 Ders ana sayfası</a><a href="/blog/mimari/data8/">8. Pipelining →</a></div>
+          </div>
+        </article>
+      </div>
+    </div>
+    <footer class="fixed-bottom">
+      <div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div>
+    </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js" integrity="sha256-/xUj+3OJU5yExlq6GSYGSHk7tPXikynS7ogEvDej/m4=" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.2/dist/umd/popper.min.js" integrity="sha256-l/1pMF/+J4TThfgARS6KwWrk/egwuVvhRzfLAMQ6Ds4=" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js" integrity="sha256-SyTu6CwrfOhaznYZPoolVw2rxoY7lKYKQvqbtqN93HI=" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mdbootstrap@4.20.0/js/mdb.min.js" integrity="sha256-NdbiivsvWt7VYCt6hYNT3h/th9vSTL4EDWeGs5SN3DA=" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/masonry-layout@4.2.2/dist/masonry.pkgd.min.js" integrity="sha256-Nn1q/fx0H7SNLZMQ5Hw5JLaTRZp0yILA/FRexe19VdI=" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/imagesloaded@4/imagesloaded.pkgd.min.js"></script>
+  <script defer src="/assets/js/masonry.js" type="text/javascript"></script>
+  <script src="https://cdn.jsdelivr.net/npm/medium-zoom@1.0.6/dist/medium-zoom.min.js" integrity="sha256-EdPgYcPk/IIrw7FYeuJQexva49pVRZNmt3LculEr7zM=" crossorigin="anonymous"></script>
+  <script src="/assets/js/zoom.js"></script>
+  <script src="/assets/js/common.js"></script>
+  <script type="text/javascript">window.MathJax = { tex: { tags: 'ams' } };</script>
+  <script defer type="text/javascript" id="MathJax-script" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.0/es5/tex-mml-chtml.js"></script>
+
+<script>
+(function() {
+  function initQuiz(box) {
+    var dataEl = box.querySelector('script.quiz-data');
+    if (!dataEl) return;
+    var data; try { data = JSON.parse(dataEl.textContent); } catch(e) { return; }
+    var body = box.querySelector('.quiz-body'); if (!body) return;
+    body.innerHTML = ''; var answered = 0, correct = 0, total = data.questions.length;
+    data.questions.forEach(function(q, qi) {
+      var qEl = document.createElement('div'); qEl.className = 'quiz-q';
+      qEl.innerHTML = '<div class="q-text">' + (qi+1) + '. ' + q.q + '</div><div class="q-opts"></div><div class="q-feedback"></div>';
+      var optsEl = qEl.querySelector('.q-opts'); var fbEl = qEl.querySelector('.q-feedback');
+      q.opts.forEach(function(opt, oi) {
+        var btn = document.createElement('button'); btn.className = 'q-opt'; btn.type = 'button';
+        btn.textContent = String.fromCharCode(65+oi) + ') ' + opt;
+        btn.addEventListener('click', function() {
+          if (qEl.dataset.answered) return; qEl.dataset.answered = '1'; answered++;
+          var isRight = (oi === q.correct);
+          if (isRight) { btn.classList.add('correct'); correct++; }
+          else { btn.classList.add('wrong'); var r = optsEl.children[q.correct]; if (r) r.classList.add('correct'); }
+          Array.prototype.forEach.call(optsEl.children, function(b) { b.disabled = true; });
+          fbEl.className = 'q-feedback show ' + (isRight ? 'ok' : 'no');
+          fbEl.textContent = (isRight ? '✓ Dogru! ' : '✗ Yanlis. ') + (q.explain || '');
+          if (answered === total) showResult();
+        });
+        optsEl.appendChild(btn);
+      });
+      body.appendChild(qEl);
+    });
+    var resultEl = box.querySelector('.quiz-result');
+    if (!resultEl) { resultEl = document.createElement('div'); resultEl.className = 'quiz-result'; box.appendChild(resultEl); }
+    else { resultEl.className = 'quiz-result'; resultEl.innerHTML = ''; }
+    function showResult() {
+      var pct = Math.round(100*correct/total); var badge, msg;
+      if (pct >= 80) { badge = 'background:#43A047;color:#fff'; msg = 'Basarili!'; }
+      else if (pct >= 60) { badge = 'background:#FB8C00;color:#fff'; msg = 'Iyi.'; }
+      else { badge = 'background:#E53935;color:#fff'; msg = 'Tekrar oku.'; }
+      resultEl.innerHTML = '<div class="r-score">Skor: ' + correct + ' / ' + total + ' (' + pct + '%)</div><div class="r-badge" style="' + badge + '">' + msg + '</div><br><button class="r-reset" type="button">Tekrar Dene</button>';
+      resultEl.classList.add('show');
+      resultEl.querySelector('.r-reset').addEventListener('click', function() { initQuiz(box); });
+    }
+  }
+  document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.quiz-box').forEach(initQuiz);
+  });
+})();
+</script>
+  </body>
+</html>

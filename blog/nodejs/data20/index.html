@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Testing — Jest + Supertest — Node.js Backend Geliştirme | Evrim Ersin Kangal</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha256-DF7Zhf293AJxJNTmh5zhoYYIMs2oXitRfBjY+9L//AY=" crossorigin="anonymous">
+<link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧪</text></svg>">
+<link rel="stylesheet" href="/assets/css/main.css">
+<link rel="canonical" href="https://kangal.github.io/blog/nodejs/data20/">
+<style>body{font-family:Arial,sans-serif;margin:40px}.container,.post-content{text-align:justify}.post{padding-bottom:70px}pre{background:#f4f7fb;color:#003566;overflow-x:auto;font-size:14px;line-height:1.5;font-family:"Courier New",monospace;text-align:left;white-space:pre-wrap;max-width:820px;padding:12px;border-radius:4px;display:block;margin:10px 0;border-left:4px solid #1B5E20}table{border-collapse:collapse;margin:14px 0;width:100%;max-width:820px}table th,table td{border:1px solid #d8dde6;padding:8px 12px;text-align:left}table th{background:#E8F5E9;color:#1B5E20}table tr:nth-child(even) td{background:#fafbfd}h2{color:#1B5E20;border-bottom:2px solid #E8F5E9;padding-bottom:6px;margin-top:28px}h3{color:#FB8C00;margin-top:22px}.post-title{color:#1B5E20}code{background:#E8F5E9;color:#1B5E20;padding:1px 5px;border-radius:3px;font-family:"Courier New",monospace}pre code{background:none;color:inherit;padding:0}.tip-box{background:#FFFDE7;border-left:4px solid #FFC107;padding:12px 16px;margin:14px 0;border-radius:4px}.goal-box{background:#E3F2FD;border-left:4px solid #1E88E5;padding:12px 16px;margin:14px 0;border-radius:4px}.warn-box{background:#FFEBEE;border-left:4px solid #E53935;padding:12px 16px;margin:14px 0;border-radius:4px}.sum-box{background:#E8F5E9;border:1px solid #A5D6A7;padding:14px 18px;margin:18px 0;border-radius:6px}.ex{border:1px solid #d8dde6;border-left:4px solid #FB8C00;border-radius:6px;padding:12px 16px;margin:16px 0;background:#fffaf3}.ex h3{margin-top:4px}.ex .q{font-weight:bold}.ex .res{background:#E8F5E9;padding:6px 10px;border-radius:4px;margin:8px 0}.ex .hint{color:#8a4b00;font-size:0.95em}details{background:#f7f7f9;border:1px solid #e1e4e8;border-radius:4px;padding:6px 12px;margin:6px 0 12px}details summary{cursor:pointer;color:#1B5E20;font-weight:bold}.navrow{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:24px}</style></head>
+<body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
+<div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">20. Testing — Jest + Supertest</h2></header><article class="post-content"><div class="container">
+
+<p style="text-align:center;color:#555;font-style:italic;">Unit, integration ve e2e testler; mocking, fixture ve coverage</p>
+
+<div class="goal-box"><b>🎯 Bu derste öğreneceklerin</b>
+<ul>
+<li>Unit, integration ve e2e testlerin farkını ve <b>test piramidini</b></li>
+<li>Jest ile <code>describe / it / expect</code>, matcher'lar, <code>beforeEach</code> ve parametrik testler yazmak</li>
+<li>Asenkron kodu ve fırlatılan hataları test etmek</li>
+<li><code>jest.fn()</code> ve <code>jest.mock()</code> ile bağımlılıkları taklit etmek (mocking)</li>
+<li>Supertest ile Express endpoint'lerini sunucu açmadan test etmek; coverage raporunu okumak</li>
+</ul></div>
+
+<h2>1. Sezgi: Neden test yazarız?</h2>
+<p>Bir köprüyü trafiğe açmadan önce yük testi yapılır. Yazılımda da her değişiklikten sonra “eski özellikler hâlâ çalışıyor mu?” sorusunu elle cevaplamak imkânsızlaşır. <b>Otomatik test</b>, kodun beklenen davranışını kod olarak yazıp her değişiklikte saniyeler içinde kontrol etmemizi sağlar. Bozulan bir davranışın yeni bir değişiklikle geri gelmesine <b>regresyon</b> denir; testler regresyonlara karşı güvenlik ağıdır ve korkmadan <b>refactor</b> (davranışı değiştirmeden kodu yeniden düzenleme) yapmayı mümkün kılar.</p>
+
+<h2>2. Test türleri ve test piramidi</h2>
+<table>
+<tr><th>Tür</th><th>Neyi test eder?</th><th>Hız</th><th>Örnek</th></tr>
+<tr><td><b>Unit</b></td><td>Tek fonksiyon/sınıf, bağımlılıklar taklit edilir</td><td>ms</td><td><code>applyDiscount(250, 20) === 200</code></td></tr>
+<tr><td><b>Integration</b></td><td>Birden çok parçanın birlikte çalışması (route + middleware + repo)</td><td>10–100 ms</td><td><code>POST /users</code> → 201</td></tr>
+<tr><td><b>E2E</b> (uçtan uca)</td><td>Gerçek sistem: tarayıcı/istemci → API → DB</td><td>saniyeler</td><td>Playwright ile kayıt + giriş akışı</td></tr>
+</table>
+<pre>          /\
+         /E2E\         az sayıda, yavaş, kırılgan
+        /------\
+       /  Integ. \     orta
+      /------------\
+     /     Unit     \  çok sayıda, hızlı, ucuz
+    /________________\</pre>
+<p><b>AAA deseni:</b> Her test üç bölümden oluşur: <b>Arrange</b> (hazırla), <b>Act</b> (çalıştır), <b>Assert</b> (doğrula).</p>
+
+<h2>3. Jest kurulumu ve ilk test</h2>
+<pre>npm i -D jest supertest
+
+// package.json
+"scripts": { "test": "jest", "test:watch": "jest --watch", "coverage": "jest --coverage" },
+"jest": { "testEnvironment": "node" }</pre>
+<p>Jest, <code>*.test.js</code>, <code>*.spec.js</code> uzantılı ve <code>__tests__/</code> klasöründeki dosyaları otomatik bulur.</p>
+<pre>// src/price.js
+function applyDiscount(price, percent) {
+  if (typeof price !== 'number' || price &lt; 0) throw new Error('Geçersiz fiyat');
+  if (percent &lt; 0 || percent &gt; 100) throw new RangeError('İndirim 0-100 arası olmalı');
+  return Math.round(price * (100 - percent)) / 100;
+}
+module.exports = { applyDiscount };
+
+// tests/price.test.js
+const { applyDiscount } = require('../src/price');
+
+describe('applyDiscount', () =&gt; {                 // test grubu
+  it('%20 indirim uygular', () =&gt; {               // tek test (it === test)
+    expect(applyDiscount(250, 20)).toBe(200);     // beklenti
+  });
+
+  it.each([                                       // parametrik test
+    [100, 0, 100],
+    [100, 100, 0],
+    [19.99, 15, 16.99],
+  ])('applyDiscount(%p, %p) = %p', (p, d, exp) =&gt; {
+    expect(applyDiscount(p, d)).toBe(exp);
+  });
+
+  it('geçersiz yüzde için RangeError fırlatır', () =&gt; {
+    expect(() =&gt; applyDiscount(100, 120)).toThrow(RangeError);   // fonksiyonu SAR!
+    expect(() =&gt; applyDiscount(100, 120)).toThrow('0-100');
+  });
+});</pre>
+
+<h3>Sık kullanılan matcher'lar</h3>
+<table>
+<tr><th>Matcher</th><th>Ne kontrol eder?</th></tr>
+<tr><td><code>toBe(x)</code></td><td>Kesin eşitlik (<code>Object.is</code>) — sayı, string, boolean</td></tr>
+<tr><td><code>toEqual(obj)</code></td><td>Derin (yapısal) eşitlik — nesne, dizi</td></tr>
+<tr><td><code>toMatchObject(obj)</code></td><td>Nesne verilen alanları içeriyor mu (fazlası serbest)</td></tr>
+<tr><td><code>toBeCloseTo(x)</code></td><td>Ondalık sayılar (<code>0.1 + 0.2</code>)</td></tr>
+<tr><td><code>toContain(item)</code>, <code>toHaveLength(n)</code></td><td>Dizi/string içeriği ve uzunluğu</td></tr>
+<tr><td><code>toThrow(err?)</code></td><td>Fonksiyon hata fırlatıyor mu</td></tr>
+<tr><td><code>resolves</code> / <code>rejects</code></td><td>Promise sonucu</td></tr>
+<tr><td><code>toHaveBeenCalledWith(...)</code>, <code>toHaveBeenCalledTimes(n)</code></td><td>Mock fonksiyon çağrıları</td></tr>
+<tr><td><code>.not</code></td><td>Tersini alır: <code>expect(x).not.toBe(0)</code></td></tr>
+</table>
+
+<h3>Kurulum/temizlik kancaları</h3>
+<pre>beforeAll(async () =&gt; { await db.connect(); });     // dosyada bir kez, en başta
+afterAll(async () =&gt; { await db.disconnect(); });   // bir kez, en sonda
+beforeEach(() =&gt; { /* her testten önce: temiz durum */ });
+afterEach(() =&gt; { jest.clearAllMocks(); });</pre>
+<p>Testler birbirinden <b>bağımsız</b> olmalı: bir testin bıraktığı veri diğerini etkilememeli, sıraları değişince sonuç değişmemelidir.</p>
+
+<h2>4. Asenkron testler</h2>
+<pre>test('kullanıcıyı getirir', async () =&gt; {
+  const user = await repo.findById(1);
+  expect(user.name).toBe('Ada');
+});
+
+test('kayıtlı e-postada reddeder', async () =&gt; {
+  await expect(register(repo, { email: 'ada@x.com' })).rejects.toMatchObject({ status: 409 });
+});</pre>
+<div class="warn-box"><b>⚠️</b> <code>await</code> (veya <code>return</code>) unutulursa test, Promise sonuçlanmadan “geçti” olarak biter; hatalı kod yeşil görünür.</div>
+
+<h2>5. Mocking</h2>
+<p><b>Mock</b>, gerçek bir bağımlılığın (e-posta servisi, ödeme API'si, saat) yerine geçen, davranışı kontrol edilebilen ve çağrıları kaydeden sahte nesnedir. Unit testlerde dış dünyaya dokunmamak için kullanılır.</p>
+<pre>// src/userService.js
+const mailer = require('./mailer');
+async function register(repo, { email, name }) {
+  if (await repo.findByEmail(email)) {
+    const e = new Error('E-posta kayıtlı'); e.status = 409; throw e;
+  }
+  const user = await repo.create({ email, name });
+  await mailer.send(email, `Hoş geldin ${name}`);
+  return user;
+}
+module.exports = { register };
+
+// tests/userService.test.js
+jest.mock('../src/mailer');               // modülün TÜM export'ları otomatik mock olur
+const mailer = require('../src/mailer');
+const { register } = require('../src/userService');
+
+describe('register', () =&gt; {
+  let repo;
+  beforeEach(() =&gt; {
+    jest.clearAllMocks();
+    repo = {
+      findByEmail: jest.fn().mockResolvedValue(null),       // "kayıt yok"
+      create: jest.fn(async d =&gt; ({ id: 1, ...d })),
+    };
+    mailer.send.mockResolvedValue(true);
+  });
+
+  it('kullanıcı oluşturur ve hoş geldin maili atar', async () =&gt; {
+    const u = await register(repo, { email: 'ada@x.com', name: 'Ada' });
+    expect(u).toEqual({ id: 1, email: 'ada@x.com', name: 'Ada' });
+    expect(repo.create).toHaveBeenCalledTimes(1);
+    expect(mailer.send).toHaveBeenCalledWith('ada@x.com', 'Hoş geldin Ada');
+  });
+
+  it('kayıtlı e-postada 409 fırlatır ve mail atmaz', async () =&gt; {
+    repo.findByEmail.mockResolvedValue({ id: 9 });
+    await expect(register(repo, { email: 'ada@x.com', name: 'Ada' }))
+      .rejects.toMatchObject({ status: 409 });
+    expect(repo.create).not.toHaveBeenCalled();
+    expect(mailer.send).not.toHaveBeenCalled();
+  });
+});</pre>
+<table>
+<tr><th>Araç</th><th>Ne yapar?</th></tr>
+<tr><td><code>jest.fn()</code></td><td>Boş sahte fonksiyon; <code>.mockReturnValue</code>, <code>.mockResolvedValue</code>, <code>.mockRejectedValue</code></td></tr>
+<tr><td><code>jest.mock('modül')</code></td><td>Modülü tamamen sahtesiyle değiştirir (dosyanın başına “hoist” edilir)</td></tr>
+<tr><td><code>jest.spyOn(obj, 'm')</code></td><td>Var olan metodu izler; istenirse davranışını değiştirir (<code>mockRestore</code> ile geri alınır)</td></tr>
+<tr><td><code>jest.useFakeTimers()</code></td><td><code>setTimeout</code>/<code>Date</code>'i kontrol eder; <code>jest.advanceTimersByTime(ms)</code></td></tr>
+</table>
+
+<h2>6. Supertest ile HTTP testleri</h2>
+<p><b>Supertest</b>, Express uygulamasına, senin <code>listen</code> çağırmana gerek kalmadan HTTP isteği atar (arka planda geçici, rastgele bir portta kendi sunucusunu açıp kapatır). Bunun için <code>app</code> ile <code>app.listen</code>'ı ayrı dosyalarda tutmak gerekir.</p>
+<pre>// src/app.js — sadece uygulamayı kurar, dinlemez
+function createApp(repo) {
+  const app = express();
+  app.use(express.json());
+  app.get('/health', (req, res) =&gt; res.json({ status: 'ok' }));
+  app.get('/users/:id', async (req, res) =&gt; {
+    const u = await repo.findById(Number(req.params.id));
+    if (!u) return res.status(404).json({ error: 'Bulunamadı' });
+    res.json(u);
+  });
+  app.post('/users', async (req, res) =&gt; {
+    const { email, name } = req.body;
+    if (!email || !name) return res.status(400).json({ error: 'email ve name zorunlu' });
+    res.status(201).json(await repo.create({ email, name }));
+  });
+  return app;
+}
+module.exports = createApp;
+// src/server.js: createApp(gercekRepo).listen(3000);
+
+// tests/app.test.js
+const request = require('supertest');
+const createApp = require('../src/app');
+
+function memoryRepo() {                      // test için bellek içi sahte depo (fixture)
+  const users = [{ id: 1, email: 'ada@x.com', name: 'Ada' }];
+  return {
+    findById: async id =&gt; users.find(u =&gt; u.id === id) || null,
+    create: async d =&gt; { const u = { id: users.length + 1, ...d }; users.push(u); return u; },
+  };
+}
+
+describe('Users API', () =&gt; {
+  let app;
+  beforeEach(() =&gt; { app = createApp(memoryRepo()); });   // her test temiz veriyle
+
+  test('GET /users/1 → kullanıcı', async () =&gt; {
+    const res = await request(app).get('/users/1')
+      .expect('Content-Type', /json/)
+      .expect(200);
+    expect(res.body.name).toBe('Ada');
+  });
+
+  test('GET /users/99 → 404', async () =&gt; {
+    await request(app).get('/users/99').expect(404);
+  });
+
+  test('POST /users eksik alan → 400', async () =&gt; {
+    const res = await request(app).post('/users').send({ email: 'x@y.z' });
+    expect(res.status).toBe(400);
+  });
+
+  test('POST /users → 201', async () =&gt; {
+    const res = await request(app).post('/users').send({ email: 'can@x.com', name: 'Can' });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ id: 2, name: 'Can' });
+  });
+});</pre>
+<p>Gerçek veritabanıyla integration testi için seçenekler: test için ayrı bir DB (<code>.env.test</code>), <code>mongodb-memory-server</code>, ya da Docker ile geçici Postgres (Testcontainers). Her testten önce tablolar temizlenir / seed verisi (<b>fixture</b>) yüklenir.</p>
+
+<h2>7. Coverage (kapsam)</h2>
+<p><code>jest --coverage</code>, testler sırasında kodun ne kadarının çalıştığını ölçer:</p>
+<table>
+<tr><th>Metrik</th><th>Anlamı</th></tr>
+<tr><td>Statements</td><td>Çalışan ifadelerin oranı</td></tr>
+<tr><td>Branches</td><td><code>if/else</code>, <code>? :</code>, <code>||</code> dallarından kaçı denendi</td></tr>
+<tr><td>Functions</td><td>En az bir kez çağrılan fonksiyonların oranı</td></tr>
+<tr><td>Lines</td><td>Çalışan satırların oranı</td></tr>
+</table>
+<pre>// package.json — eşik altında CI kırmızıya düşsün
+"jest": { "coverageThreshold": { "global": { "branches": 80, "lines": 85 } } }</pre>
+<div class="tip-box"><b>💡</b> %100 coverage hatasız kod demek değildir; yalnızca “her satır en az bir kez çalıştı” demektir. Assert'siz bir test de coverage'ı artırır. Hedef, kritik iş mantığının ve hata yollarının anlamlı şekilde test edilmesidir (tipik hedef %70–90).</div>
+
+<h2>✍️ Çözümlü Örnekler</h2>
+
+<div class="ex"><h3>Örnek 1 (kolay) — toBe mi toEqual mı?</h3>
+<p class="q">Soru: Hangi beklentiler geçer? (a) <code>expect({a:1}).toBe({a:1})</code> (b) <code>expect({a:1}).toEqual({a:1})</code> (c) <code>expect(0.1 + 0.2).toBe(0.3)</code> (d) <code>expect(0.1 + 0.2).toBeCloseTo(0.3)</code> (e) <code>expect({id:1, name:'Ada', age:30}).toMatchObject({name:'Ada'})</code></p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>(a) <code>toBe</code> referans eşitliği arar; iki ayrı nesne literali farklı referanstır → <b>başarısız</b>.</li>
+<li>(b) Yapısal eşitlik → <b>geçer</b>.</li>
+<li>(c) IEEE-754 kayan nokta: 0.1 + 0.2 = 0.30000000000000004 → <b>başarısız</b>.</li>
+<li>(d) Varsayılan 2 ondalık basamak hassasiyetle yakın → <b>geçer</b>.</li>
+<li>(e) Alt küme kontrolü → <b>geçer</b>.</li>
+</ol>
+<p class="res"><b>Sonuç:</b> b, d, e geçer; a, c başarısız.</p></div>
+
+<div class="ex"><h3>Örnek 2 (kolay) — Parametrik testin sonuçlarını hesaplamak</h3>
+<p class="q">Soru: <code>applyDiscount</code> için <code>it.each</code> tablosundaki üç satırın beklenen değerleri doğru mu? Özellikle <code>(19.99, 15)</code>.</p>
+<p><b>Çözüm:</b> Formül: <code>Math.round(price × (100 − percent)) / 100</code>.</p>
+<ol>
+<li>(100, 0): round(100 × 100) / 100 = 10000 / 100 = <b>100</b>.</li>
+<li>(100, 100): round(100 × 0) / 100 = <b>0</b>.</li>
+<li>(19.99, 15): 19.99 × 85 = 1699.15 → round = 1699 → 1699 / 100 = <b>16.99</b>.</li>
+</ol>
+<p class="res"><b>Sonuç:</b> Üçü de doğru; Jest çıktısında testler <code>applyDiscount(19.99, 15) = 16.99</code> gibi okunur adlarla listelenir. Tüm test dosyaları Jest 30 ile çalıştırıldı: <b>3 suite, 13 test geçti</b>.</p>
+<p class="hint">💡 Kuruşları tam sayıda (kuruş cinsinden) hesaplayıp en sonda 100'e bölmek, para hesaplarında kayan nokta hatalarını azaltır.</p></div>
+
+<div class="ex"><h3>Örnek 3 (orta) — Başarısız test çıktısını okumak</h3>
+<p class="q">Soru: Biri ilk testi yanlışlıkla <code>toBe(199)</code> yaptı. Jest ne gösterir, hatayı nasıl bulursun?</p>
+<pre>FAIL tests/price.test.js
+  ● applyDiscount › %20 indirim uygular
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 199
+    Received: 200
+
+    &gt; 3 |   it('%20 indirim uygular', () =&gt; { expect(applyDiscount(250, 20)).toBe(199); });
+        |                                                                    ^
+Tests:       1 failed, 5 passed, 6 total</pre>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Başlık: <code>describe › it</code> adları hangi testin kırıldığını söyler.</li>
+<li><b>Expected</b> testin beklediği, <b>Received</b> kodun ürettiği değerdir.</li>
+<li>Elle hesap: 250 × 80 / 100 = 200. Kod doğru, <b>test yanlış</b>.</li>
+</ol>
+<p class="res"><b>Sonuç:</b> Beklentiyi 200'e düzelt. (Çıktı gerçek bir Jest çalıştırmasından alınmıştır.)</p>
+<p class="hint">⚠️ Kırmızı test her zaman kodun bozuk olduğu anlamına gelmez; önce beklentinin doğruluğunu elle kontrol et.</p></div>
+
+<div class="ex"><h3>Örnek 4 (orta) — Mock neden gerekli?</h3>
+<p class="q">Soru: <code>userService.test.js</code>'te <code>jest.mock('../src/mailer')</code> satırı silinirse ne olur? (Gerçek <code>mailer.send</code>, “gerçek SMTP çağrıldı!” hatası fırlatan bir fonksiyon.)</p>
+<p><b>Çözüm:</b></p>
+<ol>
+<li>Mock olmadan <code>mailer.send</code> gerçek fonksiyondur; <code>beforeEach</code> içindeki <code>mailer.send.mockResolvedValue(true)</code> satırı hemen <code>TypeError: mailer.send.mockResolvedValue is not a function</code> verir ve <b>iki test de</b> başarısız olur (gerçek Jest çıktısı).</li>
+<li>O satır da silinseydi, <code>register</code> gerçek <code>mailer.send</code>'i çağırırdı → “gerçek SMTP çağrıldı!” hatası. Gerçek hayatta bu, her test çalıştırmada gerçek e-posta göndermek (veya ağ yüzünden rastgele kırılan testler) demektir.</li>
+<li><code>jest.mock</code> ile <code>send</code> bir <code>jest.fn()</code> olur: çağrıları kaydeder (<code>toHaveBeenCalledWith('ada@x.com', 'Hoş geldin Ada')</code>) ve dış dünyaya dokunmaz.</li>
+</ol>
+<p class="res"><b>Sonuç:</b> Mock ile test hızlı, tekrarlanabilir ve yan etkisizdir; ikinci testte <code>not.toHaveBeenCalled()</code> ile “409 durumunda mail gitmez” iş kuralı da doğrulanır.</p>
+<p class="hint">⚠️ Sık hata: <code>beforeEach</code>'te <code>jest.clearAllMocks()</code> çağırmamak → önceki testin çağrı sayıları birikir, <code>toHaveBeenCalledTimes(1)</code> rastgele başarısız olur.</p></div>
+
+<div class="ex"><h3>Örnek 5 (zor) — Coverage raporundan eksik testi bulmak</h3>
+<p class="q">Soru: Testler çalıştırıldığında şu rapor alınıyor. <code>price.js</code>'te hangi davranış test edilmemiş? Hangi testi eklersin?</p>
+<pre>----------------|---------|----------|---------|---------|-------------------
+File            | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
+----------------|---------|----------|---------|---------|-------------------
+All files       |   94.44 |    94.11 |    87.5 |     100 |
+ app.js         |     100 |      100 |     100 |     100 |
+ mailer.js      |      50 |      100 |       0 |     100 |
+ price.js       |   85.71 |    88.88 |     100 |     100 | 2
+ userService.js |     100 |      100 |     100 |     100 |
+----------------|---------|----------|---------|---------|-------------------</pre>
+<p><b>Çözüm:</b></p>
+<ol>
+<li><code>price.js</code> 2. satır: <code>if (typeof price !== 'number' || price &lt; 0) throw ...</code>. Satır çalışmış (koşul değerlendirilmiş) ama <code>throw</code> ifadesi hiç çalışmamış → statements 6/7 = %85,71.</li>
+<li>Branch: koşulun “doğru” dalı (hata fırlatma) hiç denenmemiş.</li>
+<li>Eklenecek test:
+<pre>it('negatif veya sayı olmayan fiyatı reddeder', () =&gt; {
+  expect(() =&gt; applyDiscount(-5, 10)).toThrow('Geçersiz fiyat');
+  expect(() =&gt; applyDiscount('100', 10)).toThrow('Geçersiz fiyat');
+});</pre></li>
+<li><code>mailer.js</code>'in %0 fonksiyon kapsamı normaldir: testlerde bilinçli olarak mock'landı; onun testi ayrı (ör. sahte SMTP sunucusuyla) yapılır.</li>
+</ol>
+<p class="res"><b>Sonuç:</b> Eksik olan “geçersiz fiyat” hata yolu; testi eklenince price.js her sütunda %100'e çıkar ve toplam 14 test geçer — bu da çalıştırılarak doğrulandı. (Rapor gerçek <code>jest --coverage</code> çıktısıdır.)</p></div>
+
+<h2>📝 Alıştırmalar</h2>
+<ol>
+<li><code>expect(applyDiscount(100, 120)).toThrow()</code> neden testi “Error” ile çökertir?
+<details><summary>Cevabı göster</summary>Fonksiyon <code>expect</code>'e verilmeden <b>önce</b> çağrılır ve hata orada fırlar. Doğrusu fonksiyonu sarmak: <code>expect(() =&gt; applyDiscount(100, 120)).toThrow()</code>.</details></li>
+<li>Unit ve integration testi arasındaki fark, bu dersteki dosyalardan örnekle nedir?
+<details><summary>Cevabı göster</summary><code>price.test.js</code> ve <code>userService.test.js</code> unit testtir (tek birim, bağımlılıklar mock/sahte). <code>app.test.js</code> integration testtir: routing, JSON parser, handler ve repo birlikte, gerçek HTTP katmanı üzerinden test edilir.</details></li>
+<li><code>Date.now()</code>'a bağlı bir “token süresi doldu mu?” fonksiyonunu nasıl test edersin?
+<details><summary>Cevabı göster</summary><code>jest.useFakeTimers().setSystemTime(new Date('2025-01-01T00:00:00Z'))</code> ile saati sabitle, sonra <code>jest.advanceTimersByTime(15*60*1000)</code> ile 15 dk ilerlet; testten sonra <code>jest.useRealTimers()</code>.</details></li>
+<li>Neden <code>app.listen()</code> çağrısını <code>app.js</code>'ten ayırırız?
+<details><summary>Cevabı göster</summary>Testler uygulamayı import ettiğinde port açılmasın, paralel test dosyaları port çakışması yaşamasın ve test bitince süreç asılı kalmasın diye. Supertest kendi geçici sunucusunu açıp kapatır.</details></li>
+</ol>
+
+<div class="sum-box"><b>📌 Özet</b>
+<ul>
+<li>Test piramidi: çok unit, orta integration, az e2e. Her test AAA ve bağımsız.</li>
+<li>Jest: <code>describe/it/expect</code>, <code>toBe</code> vs <code>toEqual</code>, <code>toThrow</code> için fonksiyonu sar, async'te <code>await</code>.</li>
+<li>Mock: <code>jest.fn</code>, <code>jest.mock</code>, <code>spyOn</code>, fake timers; <code>clearAllMocks</code> unutma.</li>
+<li>Supertest: <code>app</code>'i <code>listen</code>'dan ayır, <code>request(app).get(...).expect(200)</code>.</li>
+<li>Coverage bir pusuladır, hedef değil; eksik dalları (hata yolları) bulmak için kullan.</li>
+</ul></div>
+
+
+<div class="tip-box navrow"><a href="/blog/nodejs/data19/index.html">← 19. File Upload — Multer</a><a href="/blog/nodejs/">📚 Ders ana sayfası</a><a href="/blog/nodejs/data21/index.html">21. Docker ve Deployment →</a></div>
+
+</div></article></div></div>
+<footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>
+</body></html>
