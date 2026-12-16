@@ -130,14 +130,11 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> Graph Neural Networks (GNN), verileri <b>graf (düğüm + kenar)</b> yapısında temsil ederek öğrenen
-sinir ağlarıdır. Sosyal ağlar, moleküller, öneri sistemleri, yol ağları, bilgi grafları gibi tabular veya
-görüntü olmayan veri türlerinde devrim yaratmıştır. AlphaFold (graf benzeri, attention tabanlı mimari),
-Pinterest öneri sistemi, fraud detection, Google Maps'in ETA tahmini — hepsi graf yapısından öğrenir.
+<b>Özet:</b> Graf sinir ağları (Graph Neural Networks, GNN), verileri <b>graf (düğüm + kenar)</b> yapısında temsil ederek öğrenir. Bu ağlar sosyal ağlarda, moleküllerde, öneri sistemlerinde, yol ağlarında ve bilgi graflarında kullanılır. Tablo veya görüntü olmayan veri türlerinde büyük etki yaratmıştır. AlphaFold (graf benzeri, attention tabanlı mimari), Pinterest öneri sistemi, dolandırıcılık tespiti (fraud detection) ve Google Maps'in tahmini varış süresi (ETA) hesabı graf yapısından öğrenir.
 </div>
 
 <h2>Neden Graf?</h2>
-Birçok gerçek dünya verisi doğal olarak graftır:
+Birçok gerçek veri doğal olarak graftır:
 <ul>
   <li><b>Sosyal ağlar</b>: Kullanıcılar = düğüm, arkadaşlıklar = kenar</li>
   <li><b>Moleküller</b>: Atomlar = düğüm, bağlar = kenar</li>
@@ -147,10 +144,10 @@ Birçok gerçek dünya verisi doğal olarak graftır:
   <li><b>Protein yapıları</b>: Amino asitler ve temaslar</li>
 </ul>
 
-CNN görüntü, RNN sıralı veri için nasılsa, GNN de graf verisi içindir.
+CNN görüntü verisi için, RNN sıralı veri için tasarlanmıştır. GNN ise graf verisi için tasarlanmıştır.
 
 <h2>Graf Temelleri</h2>
-Bir graf \(G = (V, E)\):
+Bir graf \(G = (V, E)\) şunlardan oluşur:
 <ul>
   <li>\(V\) — düğüm (node) kümesi</li>
   <li>\(E\) — kenar (edge) kümesi</li>
@@ -197,66 +194,49 @@ Bir graf \(G = (V, E)\):
   <div class="viz-caption">GNN'lerin temel adımı: her düğüm <b>komşularından gelen mesajları</b> toplar (sum/mean/max) ve kendi temsilini günceller. K katman = K-hop komşuluk. GCN, GraphSAGE, GAT — hepsi bu şablonun varyasyonu.</div>
 </div>
 
-<h2>Message Passing</h2>
-GNN'in temel fikri: her düğüm, komşularından "mesaj" toplar ve kendini günceller.
+<h2>Mesaj Geçişi (Message Passing)</h2>
+GNN'in temel fikri şudur: Her düğüm komşularından mesaj toplar. Sonra kendini günceller.
 
 $$h_v^{(l+1)} = \sigma \left( W \cdot \text{AGGREGATE}\left(\{h_u^{(l)} : u \in \mathcal{N}(v)\}\right) + B \cdot h_v^{(l)} \right)$$
 
-Burada \(h_v^{(l)}\), v düğümünün l. katmandaki temsilidir. Her iterasyonda düğüm daha uzak komşularından bilgi
-toplar — k katmanlı bir GNN, k-hop komşuluğu görür.
+Burada \(h_v^{(l)}\), v düğümünün l. katmandaki temsilidir. Her katmanda düğüm, bir adım daha uzak komşularından bilgi toplar. k katmanlı bir GNN, k-hop komşuluğunu görür.
 
-<p><b>Sezgi:</b> Yeni taşındığınız bir şehirde iyi bir restoran arıyorsunuz. Önce arkadaşlarınıza sorarsınız (1. katman); onlar da
-bilmiyorsa kendi arkadaşlarına sorup size iletirler (2. katman). Sonunda kendi fikriniz, sosyal çevrenizin görüşleriyle harmanlanmış
-olur. Message passing'te de her düğümün temsili, katman katman komşularının temsilleriyle karışır.</p>
+<p><b>Açıklama:</b> Bir düğüm 1. katmanda doğrudan komşularının bilgisini alır. 2. katmanda ise komşularının komşularının bilgisini de alır. Her katman bilgiyi bir adım daha uzağa taşır. Böylece bir düğümün temsili, katman katman komşularının temsilleriyle karışır.</p>
 
-<p><b>Neden AGGREGATE sıradan bağımsız olmalı?</b> Bir düğümün komşularının "birinci, ikinci, üçüncü" diye doğal bir sırası yoktur;
-aynı grafı düğümleri farklı numaralandırarak da yazabiliriz. Model çıktısı numaralandırmaya bağlı olmamalıdır (<b>permütasyon
-değişmezliği</b>, permutation invariance). Bu yüzden toplama, ortalama ve maksimum gibi sırası değiştiğinde sonucu değişmeyen
-işlemler kullanılır; komşu vektörlerini art arda eklemek (concatenation) ise sıraya bağlı olduğu için uygun değildir. Bu işlemler
-arasında da fark vardır: özellikleri {1, 1} olan iki komşu ile özelliği {1} olan tek komşunun <b>ortalaması</b> da <b>maksimumu</b> da
-1'dir, ama <b>toplamları</b> 2 ve 1'dir. Toplama komşu <i>sayısını</i> da korur; GIN'in toplam kullanmasının ve aşağıda "en expressive"
-denmesinin nedeni budur.</p>
+<p><b>Toplama işlemi neden sıraya bağlı olmamalı?</b> Bir düğümün komşularının "birinci, ikinci, üçüncü" diye doğal bir sırası yoktur. Aynı grafı düğümleri farklı numaralandırarak da yazabiliriz. Model çıktısı numaralandırmaya bağlı olmamalıdır (<b>permütasyon değişmezliği</b>, permutation invariance). Bu yüzden toplama, ortalama ve maksimum gibi sırası değişince sonucu değişmeyen işlemler kullanılır. Komşu vektörlerini art arda eklemek (concatenation) ise sıraya bağlıdır, bu yüzden uygun değildir. Bu işlemler arasında da fark vardır. Özellikleri {1, 1} olan iki komşu ile özelliği {1} olan tek komşunun <b>ortalaması</b> da <b>maksimumu</b> da 1'dir. Ancak <b>toplamları</b> 2 ve 1'dir. Toplam, komşu <i>sayısını</i> da korur. GIN'in toplam kullanmasının ve aşağıda "en yüksek ifade gücü (expressive)" denmesinin nedeni budur.</p>
 
 <h2>Graph Convolutional Network (GCN)</h2>
-Kipf &amp; Welling (2017). En popüler GNN mimarisidir:
+Kipf ve Welling (2017). En yaygın GNN mimarisidir:
 
 $$H^{(l+1)} = \sigma\left(\tilde{D}^{-1/2} \tilde{A} \tilde{D}^{-1/2} H^{(l)} W^{(l)}\right)$$
 
 Burada:
 <ul>
-  <li>\(\tilde{A} = A + I\) — self-loop eklenmiş komşuluk matrisi</li>
-  <li>\(\tilde{D}\) — \(\tilde{A}\)'nın derece matrisi (köşegen; \(\tilde{D}_{ii} = \sum_j \tilde{A}_{ij}\)). Aşağıdaki simülasyonda aynı nesneler \(\hat{A}\), \(\hat{D}\) ile, normalize matris ise \(\tilde{A}\) ile gösterilmiştir.</li>
+  <li>\(\tilde{A} = A + I\) — self-loop (düğümün kendine kenarı) eklenmiş komşuluk matrisi</li>
+  <li>\(\tilde{D}\) — \(\tilde{A}\)'nın derece matrisi (köşegen; \(\tilde{D}_{ii} = \sum_j \tilde{A}_{ij}\)). Aşağıdaki simülasyonda bu nesneler \(\hat{A}\) ve \(\hat{D}\) ile gösterilmiştir. Normalize matris ise \(\tilde{A}\) ile gösterilmiştir.</li>
   <li>\(W^{(l)}\) — öğrenilen ağırlıklar</li>
 </ul>
 
-<p><b>Neden self-loop ve neden normalizasyon?</b> \(A\) yalnızca komşuları içerdiğinden \(AH\) çarpımı düğümün <b>kendi</b> özelliğini
-unutturur; \(I\) eklemek bunu önler. Normalizasyon ise ölçek sorununu çözer. 100 yaprağı olan bir yıldız grafı düşünün; tüm
-özellikler 1 olsun. Normalizasyonsuz \(\hat{A}X\) çarpımında merkez düğümün yeni değeri \(100 + 1 = 101\), yaprakların değeri 2
-olur ve her katmanda değerler derece oranında büyür. Satır normalizasyonu (\(\hat{D}^{-1}\hat{A}\)) tam ortalama alır ve herkese 1 verir.
-GCN'in simetrik normalizasyonu her kenarı \(1/\sqrt{\hat{d}_i \hat{d}_j}\) ile ölçekler: merkez için
-\(100 \cdot \tfrac{1}{\sqrt{101 \cdot 2}} + \tfrac{1}{101} \approx 7.05\) çıkar. Değer hâlâ 1'den büyüktür ama 101'e göre çok daha
-kontrollüdür. Bu ölçekleme, aynı zamanda matrisin simetrik kalmasını ve özdeğerlerinin \([-1, 1]\) aralığında olmasını sağlar;
-böylece katmanlar üst üste konduğunda değerler patlamaz.</p>
+<p><b>Neden self-loop ve neden normalizasyon?</b> \(A\) yalnızca komşuları içerir. Bu nedenle \(AH\) çarpımı düğümün <b>kendi</b> özelliğini unutturur. \(I\) eklemek bunu önler. Normalizasyon ise ölçek sorununu çözer. 100 yaprağı olan bir yıldız grafı düşünün. Tüm özellikler 1 olsun. Normalizasyonsuz \(\hat{A}X\) çarpımında merkez düğümün yeni değeri \(100 + 1 = 101\) olur. Yaprakların değeri 2 olur. Her katmanda değerler derece oranında büyür. Satır normalizasyonu (\(\hat{D}^{-1}\hat{A}\)) tam ortalama alır ve herkese 1 verir. GCN'in simetrik normalizasyonu her kenarı \(1/\sqrt{\hat{d}_i \hat{d}_j}\) ile ölçekler. Merkez için \(100 \cdot \tfrac{1}{\sqrt{101 \cdot 2}} + \tfrac{1}{101} \approx 7.05\) çıkar. Değer hâlâ 1'den büyüktür, ama 101'e göre çok daha kontrollüdür. Bu ölçekleme, aynı zamanda matrisin simetrik kalmasını sağlar. Özdeğerleri \([-1, 1]\) aralığında kalır. Böylece katmanlar üst üste konduğunda değerler patlamaz.</p>
 
 <h2>GraphSAGE</h2>
-Hamilton et al. (2017). Büyük graflar için örnekleme tabanlı yaklaşım. Her düğümün komşularını rastgele
-örnekler, böylece büyük graflarda çalışabilir.
+Hamilton ve ark. (2017). Büyük graflar için örnekleme tabanlı bir yaklaşımdır. Her düğümün komşularını rastgele örnekler. Bu sayede büyük graflarda çalışabilir.
 
-<h3>Aggregation Fonksiyonları</h3>
+<h3>Toplama Fonksiyonları (aggregation)</h3>
 <ul>
   <li><b>Mean</b>: Komşuların ortalaması</li>
-  <li><b>Max pool</b>: Max pooling</li>
-  <li><b>LSTM</b>: Sıralı aggregation</li>
-  <li><b>Sum</b>: Toplama (en expressive)</li>
+  <li><b>Max pool</b>: Maksimum havuzlama (max pooling)</li>
+  <li><b>LSTM</b>: Sıralı toplama</li>
+  <li><b>Sum</b>: Toplam (en yüksek ifade gücü)</li>
 </ul>
 
 <h2>Graph Attention Network (GAT)</h2>
-Velickovic et al. (2018). Attention mekanizmasını graflara getirdi. Her komşuya farklı <b>ağırlık</b> verir:
+Velickovic ve ark. (2018). Attention mekanizmasını graflara uygular. Her komşuya farklı bir <b>ağırlık</b> verir:
 
 $$\alpha_{ij} = \text{softmax}(\text{LeakyReLU}(\mathbf{a}^T [W h_i \| W h_j]))$$
 $$h_i' = \sigma\left(\sum_{j \in \mathcal{N}(i)} \alpha_{ij} W h_j\right)$$
 
-Multi-head attention gibi, çok başlı GAT daha güçlüdür.
+Çok başlı (multi-head) attention kullanan GAT daha güçlüdür.
 
 <h2>Tam Matematiksel Simülasyon</h2>
 <p>4 düğümlü, 4 kenarlı basit bir graf üzerinde GCN katmanını elle hesaplayalım.</p>
@@ -268,10 +248,10 @@ Multi-head attention gibi, çok başlı GAT daha güçlüdür.
   (3)---(4)
 </pre>
 
-<p><b>Adjacency Matrix A:</b></p>
+<p><b>Komşuluk matrisi A:</b></p>
 $$A = \begin{bmatrix} 0&1&1&0 \\ 1&0&0&1 \\ 1&0&0&1 \\ 0&1&1&0 \end{bmatrix}$$
 
-<p><b>Node Features X (4×2):</b></p>
+<p><b>Düğüm özellikleri X (4×2):</b></p>
 <table>
 <tr><th>Düğüm</th><th>\(x_1\)</th><th>\(x_2\)</th></tr>
 <tr><td>1</td><td>1.0</td><td>0.0</td></tr>
@@ -284,16 +264,16 @@ $$A = \begin{bmatrix} 0&1&1&0 \\ 1&0&0&1 \\ 1&0&0&1 \\ 0&1&1&0 \end{bmatrix}$$
 $$\hat{A} = \begin{bmatrix} 1&1&1&0 \\ 1&1&0&1 \\ 1&0&1&1 \\ 0&1&1&1 \end{bmatrix}$$
 
 <h3>Adım 3 — Derece Matrisi ve Normalizasyon</h3>
-<p>Derece: \(\hat{d}_i = \sum_j \hat{A}_{ij}\)</p>
+<p>Derece (satır toplamı): \(\hat{d}_i = \sum_j \hat{A}_{ij}\)</p>
 $$\hat{d}_1 = 3, \quad \hat{d}_2 = 3, \quad \hat{d}_3 = 3, \quad \hat{d}_4 = 3$$
 
 $$\hat{D}^{-1/2} = \text{diag}\left(\frac{1}{\sqrt{3}}, \frac{1}{\sqrt{3}}, \frac{1}{\sqrt{3}}, \frac{1}{\sqrt{3}}\right) = \frac{1}{\sqrt{3}} I$$
 
-<p>Normalized adjacency:</p>
+<p>Normalize edilmiş komşuluk matrisi:</p>
 $$\tilde{A} = \hat{D}^{-1/2}\hat{A}\hat{D}^{-1/2} = \frac{1}{3}\hat{A} = \begin{bmatrix} 0.333&0.333&0.333&0 \\ 0.333&0.333&0&0.333 \\ 0.333&0&0.333&0.333 \\ 0&0.333&0.333&0.333 \end{bmatrix}$$
 
-<h3>Adım 4 — Message Passing: \(\tilde{A} \cdot X\)</h3>
-<p>Her düğüm, komşularının (ve kendisinin) özelliklerinin ortalamasını alır:</p>
+<h3>Adım 4 — Mesaj Geçişi: \(\tilde{A} \cdot X\)</h3>
+<p>Her düğüm, kendisinin ve komşularının özelliklerinin ortalamasını alır:</p>
 
 $$(\tilde{A}X)_1 = 0.333 \begin{bmatrix}1\\0\end{bmatrix} + 0.333\begin{bmatrix}0\\1\end{bmatrix} + 0.333\begin{bmatrix}1\\1\end{bmatrix} = \begin{bmatrix}0.667\\0.667\end{bmatrix}$$
 
@@ -304,9 +284,7 @@ $$(\tilde{A}X)_3 = 0.333(1,0) + 0.333(1,1) + 0.333(0,0) = \begin{bmatrix}0.667\\
 $$(\tilde{A}X)_4 = 0.333(0,1) + 0.333(1,1) + 0.333(0,0) = \begin{bmatrix}0.333\\0.667\end{bmatrix}$$
 
 <div class="info-box">
-<b>Message Passing Yorumu:</b> Düğüm 1'in orijinal özelliği [1,0] idi. Komşularından bilgi topladıktan
-sonra [0.667, 0.667] oldu — artık komşularının (düğüm 2 ve 3) bilgisini de taşıyor. Bu "yayılma"
-GNN'in gücüdür.
+<b>Mesaj geçişi yorumu:</b> Düğüm 1'in orijinal özelliği [1,0] idi. Komşularından bilgi topladıktan sonra [0.667, 0.667] oldu. Artık komşularının (düğüm 2 ve 3) bilgisini de taşıyor. Bu yayılma GNN'in gücüdür.
 </div>
 
 <h3>Adım 5 — GCN Katmanı: \(H = \text{ReLU}(\tilde{A} X W)\)</h3>
@@ -332,9 +310,7 @@ $$H = \text{ReLU}\begin{bmatrix} 0&0 \\ 0&0 \\ 0.333&-0.333 \\ -0.333&0.333 \end
 </table>
 
 <div class="tip-box">
-<b>GCN'in Yaptığı:</b> Düğüm 3 ve 4, farklı temsiller aldı ([0.333,0] vs [0,0.333]). Bu fark graf yapısından değil
-(4 düğümlü çevrimde tüm düğümler yapısal olarak simetriktir), komşuların özelliklerinden gelir: düğüm 3, {1, 3, 4}
-kümesinin özelliklerini ortalar; düğüm 4 ise {2, 3, 4} kümesininkileri.
+<b>GCN'in yaptığı:</b> Düğüm 3 ve 4 farklı temsiller aldı ([0.333,0] ve [0,0.333]). Bu fark graf yapısından gelmez. 4 düğümlü çevrimde tüm düğümler yapısal olarak simetriktir. Fark, komşuların özelliklerinden gelir. Düğüm 3, {1, 3, 4} kümesinin özelliklerini ortalar. Düğüm 4 ise {2, 3, 4} kümesinin özelliklerini ortalar.
 Birden fazla GCN katmanı ile daha uzak komşuların bilgisi de ulaşır (k katman = k-hop bilgi).
 </div>
 
@@ -391,23 +367,23 @@ print(f"Test accuracy: {accuracy:.3f}")</pre>
 <tr><td>out_channels</td><td>—</td><td>Çıktı özellik boyutu (zorunlu)</td></tr>
 <tr><td>improved</td><td>False</td><td>True ise geliştirilmiş GCN formülasyonu (self-loop ağırlığı 2)</td></tr>
 <tr><td>add_self_loops</td><td>True</td><td>Self-loop otomatik eklensin mi</td></tr>
-<tr><td>normalize</td><td>True</td><td>Simetrik normalizasyon uygulansın mi</td></tr>
+<tr><td>normalize</td><td>True</td><td>Simetrik normalizasyon uygulansın mı</td></tr>
 <tr><td>bias</td><td>True</td><td>Bias terimi eklensin mi</td></tr>
 <tr><td>cached</td><td>False</td><td>True ise normalizasyon matrisi önbelleğe alınır (sabit graf için hızlı)</td></tr>
 </table>
 
 <div class="info-box">
-<b>cached=True:</b> Graf yapısı değişmiyorsa (inductive değil transductive öğrenme) cached=True büyük hız kazancı sağlar. Ancak dinamik graflarda (yeni düğümler eklenirse) False olmalıdır.
+<b>cached=True:</b> Graf yapısı değişmiyorsa (inductive değil, transductive öğrenme) cached=True büyük hız kazancı sağlar. Dinamik graflarda, yani yeni düğümler eklendiğinde, False olmalıdır.
 </div>
 
 <h2>GNN Görevleri</h2>
 <table>
   <tr><th>Görev</th><th>Tanım</th><th>Örnek</th></tr>
-  <tr><td><b>Node classification</b></td><td>Her düğümü sınıflandır</td><td>Makale → kategori</td></tr>
-  <tr><td><b>Link prediction</b></td><td>Kenar var mı tahmin et</td><td>Arkadaş önerisi, ilaç etkileşimi</td></tr>
-  <tr><td><b>Graph classification</b></td><td>Tüm graf için sınıf</td><td>Molekül → toksik mi?</td></tr>
-  <tr><td><b>Community detection</b></td><td>Düğümleri grupla</td><td>Sosyal topluluklar</td></tr>
-  <tr><td><b>Graph generation</b></td><td>Yeni graf üret</td><td>Molekül tasarımı</td></tr>
+  <tr><td><b>Düğüm sınıflandırma (node classification)</b></td><td>Her düğümü sınıflandırır</td><td>Makale → kategori</td></tr>
+  <tr><td><b>Bağlantı tahmini (link prediction)</b></td><td>Bir kenarın var olup olmadığını tahmin eder</td><td>Arkadaş önerisi, ilaç etkileşimi</td></tr>
+  <tr><td><b>Graf sınıflandırma (graph classification)</b></td><td>Tüm graf için sınıf belirler</td><td>Molekül → toksik mi?</td></tr>
+  <tr><td><b>Topluluk tespiti (community detection)</b></td><td>Düğümleri gruplar</td><td>Sosyal topluluklar</td></tr>
+  <tr><td><b>Graf üretimi (graph generation)</b></td><td>Yeni graf üretir</td><td>Molekül tasarımı</td></tr>
 </table>
 
 <h2>GNN Varyantları</h2>
@@ -416,7 +392,7 @@ print(f"Test accuracy: {accuracy:.3f}")</pre>
   <tr><td>GCN (2017)</td><td>Spektral tabanlı, sade</td></tr>
   <tr><td>GraphSAGE (2017)</td><td>Örnekleme, büyük graflar</td></tr>
   <tr><td>GAT (2018)</td><td>Attention mekanizması</td></tr>
-  <tr><td>GIN (2019)</td><td>Maksimum expressive güç</td></tr>
+  <tr><td>GIN (2019)</td><td>En yüksek ifade gücü</td></tr>
   <tr><td>GraphTransformer</td><td>Transformer'ı graflara taşıdı</td></tr>
   <tr><td>PNA (2020)</td><td>Principal Neighborhood Aggregation</td></tr>
   <tr><td>GCNII</td><td>Çok derin GCN'ler için</td></tr>
@@ -424,27 +400,20 @@ print(f"Test accuracy: {accuracy:.3f}")</pre>
 
 <h2>Over-smoothing Problemi</h2>
 <div class="warn-box">
-GNN çok derin olursa tüm düğümlerin temsili birbirine çok benzer hâle gelir — bu <b>over-smoothing</b>'dir.
-Çoğu GNN 2-4 katman ile sınırlıdır. Derin GNN'ler için DropEdge, PairNorm veya residual connection gibi
-teknikler kullanılır.
+<b>Dikkat:</b> GNN çok derin olursa tüm düğümlerin temsilleri birbirine çok benzer hâle gelir. Bu duruma <b>over-smoothing</b> denir.
+Çoğu GNN 2-4 katmanla sınırlıdır. Derin GNN'ler için DropEdge, PairNorm veya residual connection gibi teknikler kullanılır.
 </div>
 
-<p><b>Sayısal olarak görelim:</b> "Tam Matematiksel Simülasyon"daki 4 düğümlü grafta (yukarıda) ağırlık ve aktivasyon kullanmadan
-\(\tilde{A}\) ile art arda çarpalım. Başlangıçta düğümler [1,0], [0,1], [1,1], [0,0] gibi çok farklıdır. 1 katman sonra değerler
-0.333–0.667 aralığına, 2 katman sonra 0.444–0.556 aralığına, 4 katman sonra 0.494–0.506 aralığına sıkışır. Her katmanda düğümlerin
-tüm-graf ortalaması olan [0.5, 0.5]'ten sapması 3'te birine iner; 6 katmanda düğümler pratikte ayırt edilemez. Sınıflandırıcı için
-bu, bütün düğümlerin aynı "ortalama" temsile sahip olması demektir. Matematiksel olarak tekrarlanan \(\tilde{A}^k\) çarpımı, en büyük
-özdeğere karşılık gelen özvektör yönü dışındaki tüm bileşenleri söndürür.</p>
+<p><b>Sayısal olarak görelim:</b> "Tam Matematiksel Simülasyon" bölümündeki 4 düğümlü grafı ele alın. Ağırlık ve aktivasyon kullanmadan \(\tilde{A}\) ile art arda çarpın. Başlangıçta düğümler [1,0], [0,1], [1,1], [0,0] gibi çok farklıdır. 1 katman sonra değerler 0.333–0.667 aralığına sıkışır. 2 katman sonra 0.444–0.556 aralığına, 4 katman sonra 0.494–0.506 aralığına sıkışır. Her katmanda düğümlerin tüm-graf ortalaması olan [0.5, 0.5]'ten sapması 3'te birine iner. 6 katmanda düğümler pratikte ayırt edilemez. Sınıflandırıcı için bu, tüm düğümlerin aynı "ortalama" temsile sahip olması demektir. Matematiksel olarak, tekrarlanan \(\tilde{A}^k\) çarpımı en büyük özdeğere karşılık gelen özvektör yönü dışındaki tüm bileşenleri söndürür.</p>
 
 <h3>Sık Yapılan Hatalar</h3>
 <ul>
-  <li><b>Graf yapısını yok sayan bir baseline kurmamak.</b> Düğüm özellikleri tek başına yeterliyse basit bir MLP, GNN kadar iyi olabilir.
+  <li><b>Graf yapısını yok sayan bir referans model (baseline) kurmayın.</b> Düğüm özellikleri tek başına yeterliyse basit bir MLP, GNN kadar iyi olabilir.
   GNN'in kazancını ölçmek için önce kenarları kullanmayan bir modelle karşılaştırın.</li>
-  <li><b>Link prediction'da sızıntı.</b> Test için ayrılan kenarlar, mesaj geçişinde kullanılan grafta da kalırsa model cevabı "görür".
-  Test kenarları eğitim grafından çıkarılmalıdır.</li>
-  <li><b>GNN'in her grafı ayırt edebileceğini sanmak.</b> Standart message passing GNN'ler, yapısal olarak farklı bazı grafları
-  (ör. iki ayrı üçgen ile tek bir altıgen; tüm düğüm özellikleri aynı ve her düğümün derecesi 2 ise) aynı temsile eşleyebilir.
-  Bu sınır, Weisfeiler-Lehman graf eşyapı (isomorphism) testinin gücüyle ilişkilidir.</li>
+  <li><b>Bağlantı tahmininde (link prediction) sızıntıya dikkat edin.</b> Test için ayrılan kenarlar, mesaj geçişinde kullanılan grafta kalırsa model cevabı "görür".
+  Test kenarlarını eğitim grafından çıkarın.</li>
+  <li><b>GNN'in her grafı ayırt edebileceğini varsaymayın.</b> Standart mesaj geçişi GNN'leri, yapısal olarak farklı bazı grafları aynı temsile eşleyebilir.
+  Örneğin tüm düğüm özellikleri aynı ve her düğümün derecesi 2 ise, iki ayrı üçgen ile tek bir altıgen aynı temsile düşer. Bu sınır, Weisfeiler-Lehman graf eşyapı (isomorphism) testinin gücüyle ilgilidir.</li>
 </ul>
 
 <h2>Gerçek Dünya Uygulamaları</h2>
@@ -454,9 +423,9 @@ bu, bütün düğümlerin aynı "ortalama" temsile sahip olması demektir. Matem
   <li><b>Pinterest</b>: PinSage — görüntü önerisi (3 milyar düğüm)</li>
   <li><b>Uber Eats</b>: Restoran önerileri</li>
   <li><b>Twitter</b>: Kullanıcı temsilleri</li>
-  <li><b>Alibaba</b>: Fraud detection</li>
-  <li><b>İlaç keşfi</b>: Moleküllerin özelliklerini tahmin (MoleculeNet)</li>
-  <li><b>Chip design</b>: Google TPU yerleşim optimizasyonu</li>
+  <li><b>Alibaba</b>: Dolandırıcılık tespiti (fraud detection)</li>
+  <li><b>İlaç keşfi</b>: Moleküllerin özelliklerini tahmin eder (MoleculeNet)</li>
+  <li><b>Chip tasarımı</b>: Google TPU yerleşim optimizasyonu</li>
 </ul>
 
 <h2>DGL ve PyG — İki Ana Kütüphane</h2>
@@ -469,10 +438,7 @@ bu, bütün düğümlerin aynı "ortalama" temsile sahip olması demektir. Matem
 </table>
 
 <div class="tip-box">
-<b>İpucu:</b> GNN'leri öğrenmeye başlarken PyTorch Geometric'in Cora veya MUTAG gibi klasik benchmark'larından
-başlayın. Temeli kavradıktan sonra OGB (Open Graph Benchmark) ile gerçek dünya büyüklüğüne geçin. Molekül
-problemleri için <code>DGL-LifeSci</code> kütüphanesi, öneri sistemleri için <code>GraphRec</code> gibi modellerin
-hazır implementasyonları bulunur.
+<b>İpucu:</b> GNN'leri öğrenmeye başlarken PyTorch Geometric'in klasik benchmark veri setlerinden (ör. Cora veya MUTAG) başlayın. Temeli kavradıktan sonra OGB (Open Graph Benchmark) ile gerçek dünya büyüklüğüne geçin. Molekül problemleri için <code>DGL-LifeSci</code> kütüphanesi vardır. Öneri sistemleri için <code>GraphRec</code> gibi modellerin hazır uygulamaları bulunur.
 </div>
 
 <h3>Python ile Doğrulama</h3>
@@ -510,10 +476,10 @@ print(np.round(H, 3))
 <li>Her eleman \(\tilde A_{ij} = \hat A_{ij}/\sqrt{\hat d_i \hat d_j}\): \(\tilde A_{11} = 1/2 = 0.5\), \(\tilde A_{12} = 1/\sqrt{6} = 0.408\), \(\tilde A_{22} = 1/3 = 0.333\).</li>
 </ol>
 <p><b>Sonuç:</b> \(\tilde A = \begin{bmatrix}0.5&0.408&0\\0.408&0.333&0.408\\0&0.408&0.5\end{bmatrix}\)</p>
-<div class="tip-box"><b>Sık yapılan hata:</b> Dereceyi self-loop eklemeden (\(A\)'dan) hesaplamak. GCN formülünde \(\hat D\), \(\hat A = A+I\)'nın derece matrisidir. Ayrıca sayfadaki 4 düğümlü örnekte tüm dereceler eşit (3) olduğu için \(\tilde A = \hat A/3\) çıkmıştı; dereceler farklıysa bu kısayol geçerli değildir.</div>
+<div class="tip-box"><b>Sık yapılan hata:</b> Dereceyi self-loop eklemeden (\(A\)'dan) hesaplamak. GCN formülünde \(\hat D\), \(\hat A = A+I\)'nın derece matrisidir. Ayrıca sayfadaki 4 düğümlü örnekte tüm dereceler eşit (3) olduğu için \(\tilde A = \hat A/3\) çıkmıştı. Dereceler farklıysa bu kısayol geçerli değildir.</div>
 
 <h3>Örnek 2 (Kolay) — Tek bir GCN yayılımı</h3>
-<p><b>Soru:</b> Örnek 1'deki grafta skaler özellikler \(x = (1, 0, 2)\), \(W = 1\) ve aktivasyon yok. \(H = \tilde A x\) nedir?</p>
+<p><b>Soru:</b> Örnek 1'deki grafta skaler özellikler \(x = (1, 0, 2)\) olsun. \(W = 1\) ve aktivasyon yoktur. \(H = \tilde A x\) nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Düğüm 1: \(0.5(1) + 0.408(0) = 0.5\).</li>
@@ -521,10 +487,10 @@ print(np.round(H, 3))
 <li>Düğüm 3: \(0.408(0) + 0.5(2) = 1.0\).</li>
 </ol>
 <p><b>Sonuç:</b> \(H = (0.5,\ 1.225,\ 1.0)\). Özelliği 0 olan düğüm 2, komşularından bilgi alarak en büyük değere ulaştı.</p>
-<div class="tip-box"><b>İpucu:</b> Simetrik normalizasyon tam bir "ortalama" değildir (satır toplamları 1 olmayabilir: düğüm 2'nin satır toplamı 1.15). Tam ortalama için \(\hat D^{-1}\hat A\) (random-walk normalizasyonu) kullanılır.</div>
+<div class="tip-box"><b>İpucu:</b> Simetrik normalizasyon tam bir "ortalama" değildir. Satır toplamları 1 olmayabilir: düğüm 2'nin satır toplamı 1.15'tir. Tam ortalama için \(\hat D^{-1}\hat A\) (random-walk normalizasyonu) kullanılır.</div>
 
 <h3>Örnek 3 (Orta) — GAT attention ağırlıkları</h3>
-<p><b>Soru:</b> Bir düğümün üç komşusu için LeakyReLU sonrası attention skorları \(e = (1.0,\ 0.0,\ 2.0)\), dönüştürülmüş komşu özellikleri (skaler) \(Wh_j = (2,\ 4,\ 1)\). \(\alpha_{ij}\) ve aktivasyondan önceki çıktı nedir?</p>
+<p><b>Soru:</b> Bir düğümün üç komşusu vardır. LeakyReLU sonrası attention skorları \(e = (1.0,\ 0.0,\ 2.0)\). Dönüştürülmüş komşu özellikleri (skaler) \(Wh_j = (2,\ 4,\ 1)\). \(\alpha_{ij}\) ve aktivasyondan önceki çıktı nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Üsteller: \(e^{1} = 2.718,\ e^{0} = 1,\ e^{2} = 7.389\); toplam = 11.107.</li>
@@ -532,13 +498,13 @@ print(np.round(H, 3))
 <li>Ağırlıklı toplam: \(0.245(2) + 0.090(4) + 0.665(1) = 0.489 + 0.360 + 0.665 = 1.515\).</li>
 </ol>
 <p><b>Sonuç:</b> \(\alpha \approx (0.245, 0.090, 0.665)\); çıktı ≈ 1.515. Basit ortalama \((2+4+1)/3 = 2.33\) olurdu.</p>
-<div class="tip-box"><b>İpucu:</b> GCN'de komşu ağırlıkları <b>graf yapısıyla sabit</b>tir (\(1/\sqrt{d_id_j}\)); GAT'ta ise özelliklerden <b>öğrenilir</b>. Fark budur.</div>
+<div class="tip-box"><b>İpucu:</b> GCN'de komşu ağırlıkları graf yapısıyla sabittir (\(1/\sqrt{d_id_j}\)). GAT'ta ise ağırlıklar özelliklerden öğrenilir. Fark budur.</div>
 
 <h3>Örnek 4 (Orta) — Receptive field (k-hop)</h3>
 <p><b>Soru:</b> 1 — 2 — 3 — 4 — 5 yol grafında 2 katmanlı bir GCN kullanılıyor. Düğüm 1'in çıktısını hangi düğümlerin özellikleri etkiler? Düğüm 5'in bilgisinin düğüm 1'e ulaşması için kaç katman gerekir?</p>
 <p><b>Çözüm:</b> Her katman 1 hop ekler. 1. katman: {1, 2}. 2. katman: 2'nin komşusu 3 de eklenir → {1, 2, 3}. Düğüm 1 ile 5 arasındaki uzaklık 4 kenar → en az 4 katman.</p>
 <p><b>Sonuç:</b> {1, 2, 3}; 4 katman.</p>
-<div class="tip-box"><b>Sık yapılan hata:</b> "Daha uzak bilgi için katmanı artırırım" demek. Katman sayısı arttıkça <b>over-smoothing</b> başlar; uzun menzil için residual bağlantılar, jumping knowledge veya graf transformer'ları tercih edilir.</div>
+<div class="tip-box"><b>Sık yapılan hata:</b> "Daha uzak bilgi için katmanı artırırım" diye düşünmek. Katman sayısı arttıkça <b>over-smoothing</b> başlar. Uzun menzil için residual bağlantılar, jumping knowledge veya graf transformer'ları tercih edilir.</div>
 
 <h3>Örnek 5 (Zor) — Cora üzerindeki GCN'in parametre sayısı</h3>
 <p><b>Soru:</b> Sayfadaki PyG kodunda Cora için <code>GCN(1433, 16, 7)</code> kuruluyor. Kaç öğrenilebilir parametre vardır? Bu sayı grafın düğüm sayısına bağlı mı?</p>
@@ -548,23 +514,23 @@ print(np.round(H, 3))
 <li><code>conv2</code>: \(W \in \mathbb{R}^{16\times7}\) → 112 + bias 7 = 119.</li>
 <li>Toplam: \(22\,944 + 119 = 23\,063\).</li>
 </ol>
-<p><b>Sonuç:</b> 23 063 parametre; düğüm sayısından (2708) <b>bağımsızdır</b>, çünkü aynı \(W\) tüm düğümler için paylaşılır.</p>
-<div class="tip-box"><b>İpucu:</b> Parametre paylaşımı, GNN'lerin farklı büyüklükteki graflara (ör. farklı moleküllere) uygulanabilmesini sağlar — tıpkı CNN filtrelerinin görüntü boyutundan bağımsız olması gibi.</div>
+<p><b>Sonuç:</b> 23 063 parametre vardır. Bu sayı düğüm sayısından (2708) <b>bağımsızdır</b>, çünkü aynı \(W\) tüm düğümler için paylaşılır.</p>
+<div class="tip-box"><b>İpucu:</b> Parametre paylaşımı, GNN'lerin farklı büyüklükteki graflara (ör. farklı moleküllere) uygulanabilmesini sağlar. Bu, CNN filtrelerinin görüntü boyutundan bağımsız olmasıyla aynı ilkedir.</div>
 
 <h2>Alıştırmalar</h2>
 <details open><summary>Soruları göster / gizle</summary>
 <ol>
-    <li>En popüler GNN mimarisi hangisidir?<details><summary>İpucu</summary>GCN (Graph Convolutional Network)</details></li>
+    <li>En yaygın GNN mimarisi hangisidir?<details><summary>İpucu</summary>GCN (Graph Convolutional Network)</details></li>
     <li>GAT'nin yeniliği nedir?<details><summary>İpucu</summary>Attention mekanizmasını graflara getirir</details></li>
     <li>Over-smoothing nedir?<details><summary>İpucu</summary>Çok derin GNN'lerde tüm düğümlerin temsillerinin birbirine benzemesi</details></li>
     <li>GNN hangi görevlerde kullanılır?<details><summary>İpucu</summary>Node/link/graph sınıflandırma, graph generation, community detection</details></li>
-    <li>AlphaFold hangi ML aileye aittir?<details><summary>İpucu</summary>Protein kalıntı çiftlerini graf benzeri biçimde işleyen, attention tabanlı (Evoformer) bir mimari; GNN ile yakından ilişkilidir</details></li>
+    <li>AlphaFold hangi ML ailesine aittir?<details><summary>İpucu</summary>Protein kalıntı çiftlerini graf benzeri biçimde işleyen, attention tabanlı (Evoformer) bir mimari; GNN ile yakından ilişkilidir</details></li>
     <li>Büyük graflarda örnekleme yapan GNN hangisidir?<details><summary>İpucu</summary>GraphSAGE</details></li>
     <li>PyTorch Geometric ile DGL farkı nedir?<details><summary>İpucu</summary>PyG PyTorch'a sıkı bağlı, DGL framework bağımsız</details></li>
   </ol>
 </details>
             </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

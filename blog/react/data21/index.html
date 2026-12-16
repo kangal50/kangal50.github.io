@@ -8,15 +8,15 @@
 <body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal50.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><button class="navbar-toggler collapsed ml-auto" type="button" data-toggle="collapse" data-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation"><span class="sr-only">Toggle navigation</span><span class="icon-bar top-bar"></span><span class="icon-bar middle-bar"></span><span class="icon-bar bottom-bar"></span></button><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
 <div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">21. Testing — Jest + React Testing Library</h2></header><article class="post-content"><div class="container">
 
-<p style="text-align:center;color:#555;font-style:italic;">"Kullanıcı gibi" test yaz — implementation detail'leri test etme</p>
+<p style="text-align:center;color:#555;font-style:italic;">"Kullanıcı gibi" test yazın. İç uygulama ayrıntılarını test etmeyin.</p>
 
-<div class="info-box"><b>💡 Sezgi / Neden önemli?</b> Bir test, "bu kod bugün çalışıyor" iddiasını <b>otomatik olarak tekrar edilebilen</b> bir kanıta dönüştürür. Yarın bir arkadaşın kodu değiştirdiğinde testler kırılırsa hata kullanıcıya ulaşmadan yakalanır. RTL'in fikri basittir: kullanıcı senin <code>useState</code>'ini görmez; butonu, etiketi, metni görür. Testler de bunlar üzerinden yazılırsa, iç yapıyı yeniden düzenlediğinde (refactor) testler gereksiz yere kırılmaz, ama kullanıcıyı etkileyen bir bozulmada mutlaka kırılır.</div>
+<div class="info-box"><b>💡 Sezgi / Neden önemli?</b> Test, "bu kod bugün çalışıyor" iddiasını <b>otomatik olarak tekrar edilebilen</b> bir kanıta dönüştürür. Bir arkadaşınız kodu değiştirdiğinde testler kırılırsa hata kullanıcıya ulaşmadan yakalanır. RTL'in fikri basittir. Kullanıcı <code>useState</code> değerini görmez. Kullanıcı buton, etiket ve metni görür. Testler bunlar üzerinden yazılırsa, iç yapı yeniden düzenlendiğinde (refactor) testler gereksiz yere kırılmaz. Kullanıcıyı etkileyen bir bozulmada ise mutlaka kırılır.</div>
 
 <div class="tip-box"><b>🎯 Hedefler:</b> Vitest + RTL ortamını kurmak; erişilebilirlik öncelikli sorgu seçmek; getBy/queryBy/findBy farkını uygulamak; userEvent ile etkileşim simüle etmek; MSW ile API'yi taklit etmek (başarı ve hata senaryosu); custom hook ve zamanlayıcı test etmek; coverage oranlarını yorumlamak.</div>
 
 
 <h2>1. Felsefe</h2>
-<p>React Testing Library'nin maxim'i: <b>"The more your tests resemble the way your software is used, the more confidence they can give you."</b> Component'in iç state'ini değil, kullanıcının gördüğünü/yaptığını test et.</p>
+<p>React Testing Library'nin ilkesi: <b>"The more your tests resemble the way your software is used, the more confidence they can give you."</b> Bileşenin (component) iç state'ini değil, kullanıcının gördüğünü ve yaptığını test edin.</p>
 
 <div class="visual">
 <svg viewBox="0 0 720 260" xmlns="http://www.w3.org/2000/svg">
@@ -58,7 +58,7 @@
   <text x="360" y="220" text-anchor="middle" font-size="11" fill="#666">Geniş tabandan dar tepeye: hız ve maliyet ters orantılı</text>
   <text x="360" y="240" text-anchor="middle" font-size="11" fill="#1B5E20" font-weight="bold">Bu derste RTL + Vitest (orta katman)</text>
 </svg>
-<div class="visual-cap">Test piramidi: çok unit, biraz integration, az E2E. Düşük seviye = hızlı + stabil.</div>
+<div class="visual-cap">Test piramidi: çok unit testi, biraz integration testi, az E2E testi. Düşük seviye testler hızlı ve stabildir.</div>
 </div>
 
 <h2>2. Kurulum (Vite + Vitest)</h2>
@@ -80,8 +80,8 @@ export default defineConfig({
 // test/setup.js
 import '@testing-library/jest-dom/vitest';   // Vitest için; Jest'te: '@testing-library/jest-dom'</pre>
 
-<p>(Next.js ve eski CRA projelerinde Jest hâlâ yaygın; API neredeyse aynı: <code>describe/it/expect</code>. Fark: Vitest'te <code>vi.fn()</code>, <code>vi.useFakeTimers()</code>; Jest'te <code>jest.fn()</code>, <code>jest.useFakeTimers()</code> yazılır.)</p>
-<p><b>Terimler:</b> <b>Test runner</b> (Vitest/Jest) test dosyalarını bulur, çalıştırır ve sonuçları raporlar. <b>jsdom</b>, Node.js içinde tarayıcı DOM'unu taklit eden bir kütüphanedir; böylece gerçek tarayıcı açmadan bileşen render edilebilir. <b>RTL</b> (React Testing Library) bileşeni bu sahte DOM'a render edip kullanıcı gibi sorgulamaya yarar. <b>Matcher</b>, <code>expect(x).toBe(...)</code> içindeki kontrol fonksiyonudur; <code>jest-dom</code> DOM'a özel matcher'lar ekler (<code>toBeInTheDocument</code>, <code>toBeDisabled</code>...). <code>globals: true</code> sayesinde <code>test</code>/<code>expect</code> import edilmeden kullanılabilir ve RTL her testten sonra DOM'u otomatik temizler (cleanup).</p>
+<p>Next.js ve eski CRA projelerinde Jest hâlâ yaygındır. API neredeyse aynıdır: <code>describe/it/expect</code>. Fark şudur: Vitest'te <code>vi.fn()</code> ve <code>vi.useFakeTimers()</code> yazılır. Jest'te <code>jest.fn()</code> ve <code>jest.useFakeTimers()</code> yazılır.</p>
+<p><b>Terimler:</b> <b>Test runner</b> (Vitest veya Jest), test dosyalarını bulur, çalıştırır ve sonuçlarını raporlar. <b>jsdom</b>, Node.js içinde tarayıcı DOM'unu taklit eden bir kütüphanedir. Gerçek tarayıcı açmadan bileşen render edilebilir. <b>RTL</b> (React Testing Library), bileşeni bu sahte DOM'a render eder ve kullanıcı gibi sorgular. <b>Matcher</b>, <code>expect(x).toBe(...)</code> içindeki kontrol fonksiyonudur. <code>jest-dom</code>, DOM'a özel matcher'lar ekler (<code>toBeInTheDocument</code>, <code>toBeDisabled</code> ...). <code>globals: true</code> ayarıyla <code>test</code> ve <code>expect</code> import edilmeden kullanılır. RTL her testten sonra DOM'u otomatik temizler (cleanup).</p>
 
 <h2>3. İlk Test</h2>
 <pre>// Counter.jsx
@@ -211,10 +211,10 @@ afterAll(() =&gt; server.close());</pre>
     <marker id="a21g" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><polygon points="0 0,10 3,0 6" fill="#1B5E20"/></marker>
   </defs>
 </svg>
-<div class="visual-cap">MSW Service Worker katmanında çalışır → fetch/axios kodu değişmeden mock response döner. Implementation-agnostik.</div>
+<div class="visual-cap">MSW, Service Worker katmanında çalışır. fetch veya axios kodu değişmeden taklit (mock) yanıt alır.</div>
 </div>
 
-<p>MSW ağ katmanını intercept eder; fetch/axios kodu aynen çalışır, ama gerçek istek atmaz. <b>Implementation'dan bağımsız</b> test sağlar.</p>
+<p>MSW ağ katmanını yakalar (intercept). fetch veya axios kodu aynen çalışır, ama gerçek istek gönderilmez. Bu yöntem uygulamanın iç yapısından bağımsız test sağlar.</p>
 
 <h2>9. Custom Hook Test</h2>
 <pre>import { renderHook, act } from '@testing-library/react';
@@ -238,8 +238,8 @@ test('useCounter artırır', () =&gt; {
 <h2>11. Coverage</h2>
 <pre>npm install -D @vitest/coverage-v8   # coverage sağlayıcısı (bir kez)
 npx vitest run --coverage
-# %80+ statement coverage çoğu projeye yeter; %100 hedeflemek aşırılık
-# Kritik dosyalar (auth, payment) için yüksek tut</pre>
+# %80+ statement coverage çoğu projeye yeter; %100 hedeflemek gereksizdir
+# Kritik dosyalar (auth, payment) için yüksek tutun</pre>
 
 <h2>12. E2E için Playwright (Bonus)</h2>
 <pre>npm install -D @playwright/test
@@ -256,13 +256,13 @@ test('login akışı', async ({ page }) =&gt; {
   await expect(page).toHaveURL(/dashboard/);
 });</pre>
 
-<p><b>Unit + RTL</b> mantığı doğrular, <b>E2E (Playwright)</b> tam akışı gerçek tarayıcıda doğrular. İkisi tamamlayıcıdır.</p>
+<p><b>Unit + RTL</b> mantığı doğrular. <b>E2E (Playwright)</b> tam akışı gerçek tarayıcıda doğrular. İkisi birbirini tamamlar.</p>
 
 <h2>✍️ Çözümlü Örnekler</h2>
 
 <div class="ex-box">
 <h3>Örnek 1 (kolay) — Doğru sorguyu seçmek</h3>
-<p><span class="lbl">Soru:</span> Aşağıdaki her eleman için öncelik tablosuna göre en uygun sorguyu yaz.</p>
+<p><span class="lbl">Soru:</span> Aşağıdaki her eleman için öncelik tablosuna göre en uygun sorguyu yazın.</p>
 <pre>&lt;h2&gt;Sepetim&lt;/h2&gt;
 &lt;button&gt;Sepete ekle&lt;/button&gt;
 &lt;label htmlFor="kupon"&gt;Kupon kodu&lt;/label&gt;&lt;input id="kupon" /&gt;
@@ -275,15 +275,15 @@ test('login akışı', async ({ page }) =&gt; {
 <tr><td>Görsel</td><td><code>getByRole('img', { name: /logo/i })</code> veya <code>getByAltText(/logo/i)</code></td></tr>
 <tr><td>Link</td><td><code>getByRole('link', { name: /ödemeye geç/i })</code></td></tr>
 </table>
-<p><span class="lbl">Sonuç:</span> Hepsi <code>getByRole</code> ile bulunabiliyor; <code>name</code> erişilebilir addır (buton metni, label, alt metni).</p>
-<div class="hata"><b>İpucu:</b> Bir elemanı <code>getByRole</code> ile bulamıyorsan bu genelde bir <b>erişilebilirlik hatası</b> işaretidir (ör. label'sız input, <code>div</code>'den yapılmış buton). Testi değil bileşeni düzelt. Rolleri görmek için <code>screen.logTestingPlaygroundURL()</code> veya <code>screen.debug()</code>.</div>
+<p><span class="lbl">Sonuç:</span> Hepsi <code>getByRole</code> ile bulunabilir. <code>name</code> erişilebilir addır (buton metni, label, alt metni).</p>
+<div class="hata"><b>İpucu:</b> Bir elemanı <code>getByRole</code> ile bulamıyorsanız bu bir <b>erişilebilirlik hatası</b> işaretidir. Örnek: label'sız input veya <code>div</code>'den yapılmış buton. Testi değil, bileşeni düzeltin. Rolleri görmek için <code>screen.logTestingPlaygroundURL()</code> veya <code>screen.debug()</code> kullanın.</div>
 </div>
 
 <div class="ex-box">
 <h3>Örnek 2 (kolay) — getBy ile yokluk testi neden patlar?</h3>
 <p><span class="lbl">Soru:</span> <code>expect(screen.getByText(/hata/i)).not.toBeInTheDocument();</code> testi, hata mesajı gerçekten yokken neden başarısız olur?</p>
-<p><span class="lbl">Adım adım çözüm:</span> (1) JavaScript önce argümanı değerlendirir: <code>getByText</code> çalışır. (2) Eleman yok → <code>getBy</code> <b>hata fırlatır</b>. (3) <code>expect(...)</code>'e hiç ulaşılmaz; test "Unable to find an element" ile kırılır.</p>
-<p><span class="lbl">Sonuç:</span> Yokluk için <code>queryByText</code> kullan: <code>null</code> döner ve <code>not.toBeInTheDocument()</code> geçer. Bir elemanın <b>sonradan kaybolmasını</b> bekliyorsan: <code>await waitForElementToBeRemoved(() =&gt; screen.queryByText(/yükleniyor/i))</code>.</p>
+<p><span class="lbl">Adım adım çözüm:</span> (1) JavaScript önce argümanı değerlendirir: <code>getByText</code> çalışır. (2) Eleman yoksa <code>getBy</code> <b>hata fırlatır</b>. (3) <code>expect(...)</code> satırına hiç ulaşılmaz. Test "Unable to find an element" hatasıyla kırılır.</p>
+<p><span class="lbl">Sonuç:</span> Yokluk için <code>queryByText</code> kullanın. <code>null</code> döner ve <code>not.toBeInTheDocument()</code> geçer. Bir elemanın <b>sonradan kaybolmasını</b> bekliyorsanız: <code>await waitForElementToBeRemoved(() =&gt; screen.queryByText(/yükleniyor/i))</code>.</p>
 <div class="hata"><b>Kural:</b> Var olmalı → <code>getBy</code>. Olmamalı → <code>queryBy</code>. Sonradan gelecek → <code>findBy</code> (<code>await</code> ile).</div>
 </div>
 
@@ -305,14 +305,14 @@ test('login akışı', async ({ page }) =&gt; {
     &lt;/form&gt;
   );
 }</pre>
-<p><span class="lbl">Adım adım çözüm:</span> (1) <code>user.type</code> her karakter için gerçek tuş olaylarını üretir → controlled state dolar. (2) Butona tıklama formu submit eder → <code>onSubmit({ email: 'a@b.com', password: '123456' })</code>. (3) <code>vi.fn()</code> bu çağrıyı kaydeder; <code>toHaveBeenCalledWith</code> argümanları derin eşitlikle karşılaştırır.</p>
-<p><span class="lbl">Sonuç:</span> Test geçer. <code>htmlFor</code>/<code>id</code> eşleşmesi yoksa (veya input label'ın içine yerleştirilmemişse) label input'a bağlanmaz ve <code>getByLabelText</code> "no form control was found associated to that label" hatası verir.</p>
-<div class="hata"><b>Sık hata:</b> <code>user.type</code>/<code>user.click</code> önüne <code>await</code> koymamak. userEvent v14'te bu metotlar Promise döndürür; <code>await</code>'siz assertion etkileşim bitmeden çalışır.</div>
+<p><span class="lbl">Adım adım çözüm:</span> (1) <code>user.type</code>, her karakter için gerçek tuş olayları üretir. Controlled state dolar. (2) Butona tıklama formu submit eder. <code>onSubmit({ email: 'a@b.com', password: '123456' })</code> çağrılır. (3) <code>vi.fn()</code> bu çağrıyı kaydeder. <code>toHaveBeenCalledWith</code> argümanları derin eşitlikle karşılaştırır.</p>
+<p><span class="lbl">Sonuç:</span> Test geçer. <code>htmlFor</code> ile <code>id</code> eşleşmezse veya input label'ın içine yerleştirilmezse, label input'a bağlanmaz. Bu durumda <code>getByLabelText</code> "no form control was found associated to that label" hatası verir.</p>
+<div class="hata"><b>Dikkat: sık yapılan hata.</b> <code>user.type</code> veya <code>user.click</code> önüne <code>await</code> koymayın. userEvent v14'te bu metotlar Promise döndürür. <code>await</code> olmadan yazılan assertion, etkileşim bitmeden çalışır.</div>
 </div>
 
 <div class="ex-box">
 <h3>Örnek 4 (orta) — MSW ile hata senaryosu</h3>
-<p><span class="lbl">Soru:</span> <code>Users</code> bileşeni API 500 dönünce "Kullanıcılar yüklenemedi" gösteriyor. Varsayılan handler başarılı cevap verirken yalnızca bu testte hatayı nasıl üretirsin?</p>
+<p><span class="lbl">Soru:</span> <code>Users</code> bileşeni API 500 dönünce "Kullanıcılar yüklenemedi" gösteriyor. Varsayılan handler başarılı yanıt verirken, yalnızca bu testte hatayı nasıl üretirsiniz?</p>
 <pre>import { http, HttpResponse } from 'msw';
 
 test('sunucu hatasında mesaj gösterir', async () =&gt; {
@@ -323,14 +323,14 @@ test('sunucu hatasında mesaj gösterir', async () =&gt; {
   expect(await screen.findByText(/yüklenemedi/i)).toBeInTheDocument();
   expect(screen.queryByText('Ali')).not.toBeInTheDocument();
 });</pre>
-<p><span class="lbl">Adım adım çözüm:</span> (1) <code>server.use</code> geçici bir handler ekler ve varsayılandan önce eşleşir. (2) Bileşen fetch eder → 500 → <code>r.ok</code> false → hata state'i. (3) <code>findByText</code> mesaj görünene kadar bekler. (4) <code>afterEach(() =&gt; server.resetHandlers())</code> sayesinde sonraki test yine başarılı cevabı alır.</p>
-<p><span class="lbl">Sonuç:</span> Aynı bileşenin başarı ve hata yollarını, bileşen kodunda hiçbir mock olmadan test ettik.</p>
-<div class="hata"><b>İpucu:</b> Ağ gecikmesini test etmek için handler'da <code>await delay(200)</code> (msw'den) kullanabilirsin; "Yükleniyor" metnini bu şekilde güvenle yakalarsın.</div>
+<p><span class="lbl">Adım adım çözüm:</span> (1) <code>server.use</code> geçici bir handler ekler. Bu handler varsayılandan önce eşleşir. (2) Bileşen fetch yapar ve 500 alır. <code>r.ok</code> false olur ve hata state'i değişir. (3) <code>findByText</code>, mesaj görünene kadar bekler. (4) <code>afterEach(() =&gt; server.resetHandlers())</code> sayesinde sonraki test yine başarılı yanıt alır.</p>
+<p><span class="lbl">Sonuç:</span> Aynı bileşenin başarı ve hata yollarını, bileşen kodunda hiçbir mock kullanmadan test ettik.</p>
+<div class="hata"><b>İpucu:</b> Ağ gecikmesini test etmek için handler'da <code>await delay(200)</code> kullanabilirsiniz (msw'den). Bu yöntemle "Yükleniyor" metnini güvenle yakalarsınız.</div>
 </div>
 
 <div class="ex-box">
 <h3>Örnek 5 (zor) — Zamanlayıcılı hook testi (fake timers)</h3>
-<p><span class="lbl">Soru:</span> <code>useDebounce(value, 500)</code> hook'u değeri 500 ms gecikmeyle döndürüyor. Gerçekten yarım saniye beklemeden nasıl test edersin?</p>
+<p><span class="lbl">Soru:</span> <code>useDebounce(value, 500)</code> hook'u değeri 500 ms gecikmeyle döndürüyor. Yarım saniye beklemeden nasıl test edersiniz?</p>
 <pre>// useDebounce.js
 export function useDebounce(value, ms) {
   const [v, setV] = useState(value);
@@ -356,42 +356,43 @@ test('500 ms sonra günceller', () =&gt; {
   expect(result.current).toBe('ab');          // tam 500 ms'de değişti
   vi.useRealTimers();
 });</pre>
-<p><span class="lbl">Adım adım çözüm:</span> (1) Fake timer'lar <code>setTimeout</code>'u sanal saate bağlar. (2) <code>rerender</code> yeni değeri verir → effect yeni zamanlayıcı kurar. (3) 499 ms ilerletince zamanlayıcı henüz tetiklenmez. (4) 1 ms daha → toplam 500 → <code>setV('ab')</code>. (5) State güncellemesi <code>act</code> içinde olduğu için React render'ı tamamlar.</p>
-<p><span class="lbl">Sonuç:</span> Test milisaniyeler içinde biter ve sınır değeri (499/500) kesin olarak doğrular.</p>
-<div class="hata"><b>Sık hata:</b> Fake timer'larla <code>userEvent</code> kullanırken <code>userEvent.setup({ advanceTimers: vi.advanceTimersByTime })</code> vermemek → userEvent'in iç beklemeleri hiç ilerlemez ve test asılı kalır. Test sonunda <code>vi.useRealTimers()</code> ile saati geri al.</div>
+<p><span class="lbl">Adım adım çözüm:</span> (1) Fake timer'lar <code>setTimeout</code>'u sanal saate bağlar. (2) <code>rerender</code> yeni değeri verir. Effect yeni bir zamanlayıcı kurar. (3) 499 ms ilerletilince zamanlayıcı henüz tetiklenmez. (4) 1 ms daha ilerletilince toplam 500 ms olur ve <code>setV('ab')</code> çalışır. (5) State güncellemesi <code>act</code> içinde olduğu için React render'ı tamamlar.</p>
+<p><span class="lbl">Sonuç:</span> Test milisaniyeler içinde biter. Sınır değeri (499 ve 500) kesin olarak doğrulanır.</p>
+<div class="hata"><b>Dikkat: sık yapılan hata.</b> Fake timer'larla <code>userEvent</code> kullanırken <code>userEvent.setup({ advanceTimers: vi.advanceTimersByTime })</code> parametresini vermeyin. Bu parametre olmazsa userEvent'in iç beklemeleri ilerlemez ve test asılı kalır. Test sonunda <code>vi.useRealTimers()</code> ile saati geri alın.</div>
 </div>
 
 <div class="ex-box">
 <h3>Örnek 6 (kolay) — Coverage raporunu okumak</h3>
-<p><span class="lbl">Soru:</span> Bir dosyada 200 statement'ın 170'i, 40 branch'in 26'sı, 25 fonksiyonun 24'ü testlerde çalıştı. Oranlar nedir, hangisi en çok dikkat ister?</p>
+<p><span class="lbl">Soru:</span> Bir dosyada 200 statement'ın 170'i, 40 branch'in 26'sı, 25 fonksiyonun 24'ü testlerde çalıştı. Oranlar nedir? Hangisi en çok dikkat ister?</p>
 <p><span class="lbl">Adım adım çözüm:</span> Statement: 170/200 = <b>%85</b>. Branch: 26/40 = <b>%65</b>. Function: 24/25 = <b>%96</b>.</p>
-<p><span class="lbl">Sonuç:</span> En zayıf olan <b>branch</b> coverage'ı: <code>if/else</code>, ternary, <code>&amp;&amp;</code> kollarının üçte biri hiç denenmemiş — genelde hata ve kenar durumları (boş liste, 500 cevabı) bunlardır.</p>
-<div class="hata"><b>İpucu:</b> Coverage, kodun <b>çalıştırıldığını</b> gösterir, <b>doğrulandığını</b> değil. Hiç <code>expect</code> içermeyen bir test de coverage'ı artırır. Oranı amaç değil, test edilmemiş yolları bulma aracı olarak kullan.</div>
+<p><span class="lbl">Sonuç:</span> En zayıf oran <b>branch</b> coverage'ıdır. <code>if/else</code>, ternary ve <code>&amp;&amp;</code> kollarının üçte biri hiç denenmemiş. Bu kollar çoğunlukla hata ve kenar durumlarıdır (boş liste, 500 yanıtı).</p>
+<div class="hata"><b>İpucu:</b> Coverage, kodun <b>çalıştırıldığını</b> gösterir, <b>doğrulandığını</b> göstermez. Hiç <code>expect</code> içermeyen bir test de coverage'ı artırır. Oranı amaç değil, test edilmemiş yolları bulmak için bir araç olarak kullanın.</div>
 </div>
 
 <h2>📝 Alıştırmalar</h2>
 <ol>
-<li>"Sepete ekle" butonuna tıklayıp sepet rozetinin "1" olduğunu doğrulayan testi yaz.
+<li>"Sepete ekle" butonuna tıklayıp sepet rozetinin "1" olduğunu doğrulayan testi yazın.
 <details><summary>Cevabı göster</summary><code>const user = userEvent.setup(); render(&lt;Shop /&gt;); await user.click(screen.getByRole('button', { name: /sepete ekle/i })); expect(screen.getByLabelText(/sepet/i)).toHaveTextContent('1');</code> (rozetin <code>aria-label="Sepet"</code> taşıdığı varsayıldı).</details></li>
-<li>Sayfa ilk açıldığında hata mesajının <b>olmadığını</b> nasıl doğrularsın?
-<details><summary>Cevabı göster</summary><code>expect(screen.queryByRole('alert')).not.toBeInTheDocument();</code> — <code>getBy</code> değil <code>queryBy</code>.</details></li>
+<li>Sayfa ilk açıldığında hata mesajının <b>olmadığını</b> nasıl doğrularsınız?
+<details><summary>Cevabı göster</summary><code>expect(screen.queryByRole('alert')).not.toBeInTheDocument();</code> Burada <code>getBy</code> değil <code>queryBy</code> kullanılır.</details></li>
 <li>Counter testinde <code>n</code> state'ini doğrudan okumak (ör. bileşen örneğine erişerek) neden kötü bir fikirdir?
-<details><summary>Cevabı göster</summary>İç uygulama detayıdır: <code>useState</code>'i <code>useReducer</code>'a çevirdiğinde kullanıcı açısından hiçbir şey değişmediği hâlde test kırılır. Ekrandaki "Count: 1" metnini kontrol etmek hem davranışı doğrular hem refactor'a dayanıklıdır.</details></li>
+<details><summary>Cevabı göster</summary>Bu bir iç uygulama ayrıntısıdır. <code>useState</code>'i <code>useReducer</code>'a çevirdiğinizde kullanıcı açısından hiçbir şey değişmez. Buna rağmen test kırılır. Ekrandaki "Count: 1" metnini kontrol etmek hem davranışı doğrular hem de refactor'a dayanıklıdır.</details></li>
 </ol>
 
 <div class="sum-box"><b>📌 Özet</b>
 <ul>
-<li>Vitest + jsdom + RTL + jest-dom (<code>/vitest</code> girişi) + userEvent temel kurulumdur.</li>
+<li>Vitest, jsdom, RTL, jest-dom (<code>/vitest</code> girişi) ve userEvent temel kurulumu oluşturur.</li>
 <li>Sorgu önceliği: <code>getByRole</code> → <code>getByLabelText</code> → ... → <code>getByTestId</code>.</li>
-<li>Var → getBy, yok → queryBy, gelecek → <code>await findBy</code> (varsayılan 1 sn).</li>
-<li>userEvent çağrılarını <code>await</code> et; API için MSW (<code>server.use</code> ile senaryo bazlı handler).</li>
-<li>Hook'lar <code>renderHook</code> + <code>act</code>; zamanlayıcılar fake timers ile; coverage bir yol haritasıdır, hedef değil.</li>
+<li>Var olmalı: getBy. Olmamalı: queryBy. Sonradan gelecek: <code>await findBy</code> (varsayılan 1 sn).</li>
+<li>userEvent çağrılarının başına <code>await</code> yazın. API için MSW kullanın ve senaryo bazlı handler için <code>server.use</code> ekleyin.</li>
+<li>Hook'lar <code>renderHook</code> ve <code>act</code> ile test edilir. Zamanlayıcılar fake timers ile test edilir. Coverage bir yol haritasıdır, hedef değildir.</li>
 </ul></div>
 
 <div class="tip-box"><b>📌 Sonraki:</b> <a href="/blog/react/data22/">Next.js ve Deployment</a></div>
 <div class="lesson-nav"><a href="/blog/react/data20/">⬅ Önceki: Performance Optimization</a><a href="/blog/react/">🏠 Ders ana sayfası</a><a href="/blog/react/data22/">Sonraki: Next.js ve Deployment ➡</a></div>
 
-</div></article></div></div>
+</div>
+</article></div></div>
 <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>

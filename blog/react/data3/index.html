@@ -10,9 +10,9 @@
 
 <p style="text-align:center;color:#555;font-style:italic;">useState ile dahili state, synthetic event'ler ve render tetikleme</p>
 
-<div class="info-box"><b>💡 Sezgi / Neden önemli?</b> Bir component'i fotoğraf makinesine benzetebilirsin: her render, o anki state'in bir <b>fotoğrafıdır</b>. Normal bir JS değişkenini (<code>let x = 0; x++</code>) değiştirmek fotoğrafı değiştirmez — React yeni bir fotoğraf çekmesi gerektiğini bilmez. <code>useState</code>'in setter'ı ise React'e "veri değişti, yeni fotoğraf çek" der. Bu dersteki hataların neredeyse tamamı bu fikirden çıkar.</div>
+<div class="info-box"><b>💡 Sezgi / Neden önemli?</b> Her render, o anki state değerleriyle üretilmiş bir <b>görüntüdür</b>. Normal bir JS değişkenini (<code>let x = 0; x++</code>) değiştirmek bu görüntüyü değiştirmez. React, yeni bir görüntü üretmesi gerektiğini bilmez. <code>useState</code>'in setter fonksiyonu ise React'e "veri değişti, yeni görüntü üret" der. Bu dersteki hataların neredeyse tamamı bu fikirden kaynaklanır.</div>
 
-<div class="tip-box"><b>🎯 Hedefler:</b> useState ile state tanımlamak, olaylara (event) tepki vermek, setter'ın snapshot/batching davranışını izleyebilmek, functional updater'ı ne zaman kullanacağını bilmek, object/array state'i değiştirmeden (immutable) güncellemek ve state'i ortak parent'a taşımak.</div>
+<div class="tip-box"><b>🎯 Hedefler:</b> useState ile state tanımlamak, olaylara (event) tepki vermek, setter'ın snapshot ve batching davranışını izlemek, functional updater'ı ne zaman kullanacağını bilmek, object ve array state'i değiştirmeden (immutable) güncellemek ve state'i ortak üst bileşene taşımak.</div>
 
 
 <h2>1. useState — Component State'i</h2>
@@ -28,8 +28,8 @@ function Counter() {
   );
 }</pre>
 
-<p>State değiştiğinde React component'i <b>yeniden render eder</b>. <code>setCount</code> çağrılmadan değişiklik UI'ya yansımaz.</p>
-<p><b>Terimler:</b> <b>State</b>, component'in zaman içinde değişebilen ve ekranı etkileyen verisidir. <b>Hook</b>, adı <code>use</code> ile başlayan ve yalnızca component'in en üst seviyesinde (if/for içinde değil) çağrılabilen özel React fonksiyonudur. <b>Render</b>, React'in component fonksiyonunu çağırıp yeni JSX'i üretmesidir. <code>useState(0)</code> iki elemanlı bir dizi döndürür: o anki değer ve onu değiştiren <b>setter</b> fonksiyonu; köşeli parantezle yazılan kısım dizi parçalamadır (array destructuring).</p>
+<p>State değiştiğinde React bileşeni yeniden render eder. <code>setCount</code> çağrılmazsa değişiklik arayüze yansımaz.</p>
+<p><b>Terimler:</b> <b>State</b>, bileşenin zaman içinde değişebilen ve ekranı etkileyen verisidir. <b>Hook</b>, adı <code>use</code> ile başlayan özel bir React fonksiyonudur. Hook yalnızca bileşenin en üst seviyesinde çağrılabilir; if veya for içinde çağrılamaz. <b>Render</b>, React'in bileşen fonksiyonunu çağırıp yeni JSX üretmesidir. <code>useState(0)</code> iki elemanlı bir dizi döndürür. Birinci eleman o anki değerdir. İkinci eleman, değeri değiştiren <b>setter</b> fonksiyonudur. Köşeli parantezle yazılan yapı dizi parçalamadır (array destructuring).</p>
 
 <div class="visual">
 <svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg">
@@ -86,11 +86,11 @@ function Counter() {
 }</pre>
 
 <h2>3. Synthetic Events</h2>
-<p>React event'leri <b>SyntheticEvent</b> ile sarar (cross-browser uyumluluk için): <code>e.target</code>, <code>e.preventDefault()</code>, <code>e.stopPropagation()</code> her tarayıcıda aynı şekilde çalışır. Native event <code>e.nativeEvent</code> ile erişilebilir.</p>
-<p><b>Event delegation:</b> React, her butona ayrı ayrı dinleyici (listener) eklemez. Bunun yerine uygulamanın kök elemanına (React 17+ ile <code>#root</code>; eskiden <code>document</code>) her olay türü için tek bir dinleyici bağlar; olay köke kadar "kabardığında" (bubbling) hangi component'in yöneticisinin çalışacağını kendisi belirler. Sonuç: 1000 satırlık bir listede bile dinleyici sayısı sabit kalır. (React 17 öncesindeki "event pooling" kaldırıldı; artık <code>e.persist()</code> çağırmaya gerek yok.)</p>
+<p>React, tarayıcı olaylarını <b>SyntheticEvent</b> ile sarar. Bu, tarayıcılar arası uyumluluk sağlar. <code>e.target</code>, <code>e.preventDefault()</code> ve <code>e.stopPropagation()</code> her tarayıcıda aynı çalışır. Asıl olaya <code>e.nativeEvent</code> ile erişilebilir.</p>
+<p><b>Event delegation:</b> React, her butona ayrı dinleyici eklemez. Bunun yerine kök elemana (React 17 ve sonrasında <code>#root</code>, eskiden <code>document</code>) her olay türü için tek bir dinleyici bağlar. Olay köke kadar yükseldiğinde (bubbling) React, hangi bileşenin işleyicisinin çalışacağına karar verir. Sonuç olarak 1000 satırlık bir listede bile dinleyici sayısı sabit kalır. React 17 öncesindeki "event pooling" kaldırıldı. Artık <code>e.persist()</code> çağırmanız gerekmez.</p>
 
 <h2>4. setState Async Davranışı (Snapshot + Batching)</h2>
-<p><code>setCount</code> değişkeni <b>anında değiştirmez</b>; React'e "bir sonraki render'da bu değeri kullan" diye bir istek kuyruğa ekler. Bir render boyunca <code>count</code> sabit bir <b>anlık görüntüdür (snapshot)</b>. React aynı olay yöneticisindeki tüm istekleri toplar (<b>batching</b>) ve yönetici bittikten sonra tek bir render yapar. Buna "async" denmesinin sebebi budur; aslında bir Promise yoktur, <code>await setCount(...)</code> anlamsızdır.</p>
+<p><code>setCount</code> değişkeni o anda değiştirmez. React'e "bir sonraki render'da bu değeri kullan" isteğini kuyruğa ekler. Bir render boyunca <code>count</code> sabit bir <b>anlık görüntüdür (snapshot)</b>. React, aynı olay işleyicisindeki tüm istekleri toplar (<b>batching</b>). İşleyici bittikten sonra tek bir render yapar. Buna "async" denir, ama bir Promise yoktur. Bu nedenle <code>await setCount(...)</code> anlamsızdır.</p>
 <pre>function BadCounter() {
   const [count, setCount] = useState(0);
   function tripleClick() {
@@ -110,7 +110,7 @@ function GoodCounter() {
   }
 }</pre>
 
-<div class="warn-box"><b>Önemli:</b> Önceki state'e bağlı update varsa <b>her zaman functional updater</b> kullan: <code>setX(prev =&gt; ...)</code>.</div>
+<div class="warn-box"><b>Dikkat:</b> Önceki state'e bağlı bir güncelleme varsa <b>her zaman functional updater</b> kullanın: <code>setX(prev =&gt; ...)</code>.</div>
 
 <div class="visual">
 <svg viewBox="0 0 720 230" xmlns="http://www.w3.org/2000/svg">
@@ -142,11 +142,11 @@ function GoodCounter() {
   <text x="540" y="175" text-anchor="middle" font-size="13" fill="#1B5E20" font-weight="bold">Sonuç: count = 3 ✓</text>
   <text x="540" y="195" text-anchor="middle" font-size="10" fill="#666">React her updater'a son değeri verir</text>
 </svg>
-<div class="visual-cap">Batch update: React tek bir render'da kuyruktaki tüm setState çağrılarını uygular. Closure tuzağından kaçınmak için functional updater zorunlu.</div>
+<div class="visual-cap">Batch update: React tek bir render'da kuyruktaki tüm setState çağrılarını uygular. Closure tuzağından kaçınmak için functional updater gereklidir.</div>
 </div>
 
 <h2>5. Object ve Array State</h2>
-<p>State <b>immutable</b> sayılır — direkt mutate etme, yeni obje/array oluştur:</p>
+<p>State <b>immutable</b> kabul edilir. Doğrudan mutate etmeyin. Yeni bir obje veya array oluşturun:</p>
 <pre>// ❌ YANLIŞ — mutation
 const [user, setUser] = useState({ name: 'Ali', age: 25 });
 user.age = 26;                      // React render etmez
@@ -161,8 +161,8 @@ setItems([...items, 4]);                          // append
 setItems(items.filter(x =&gt; x !== 2));             // remove
 setItems(items.map(x =&gt; x === 2 ? 99 : x));       // update</pre>
 
-<h2>6. State Lifting (Parent'a Taşıma)</h2>
-<p>İki kardeş component aynı state'i paylaşmak isterse, state ortak parent'a taşınır:</p>
+<h2>6. State Lifting (Üst Bileşene Taşıma)</h2>
+<p>İki kardeş bileşen aynı state'i paylaşmak isterse, state ortak üst bileşene taşınır:</p>
 <pre>function Parent() {
   const [shared, setShared] = useState('');
   return (
@@ -176,72 +176,72 @@ setItems(items.map(x =&gt; x === 2 ? 99 : x));       // update</pre>
 <h2>7. Anahtar Kavramlar</h2>
 <table><tr><th>Kavram</th><th>Anlam</th></tr>
 <tr><td>useState</td><td>Function component'te state hook'u</td></tr>
-<tr><td>setter</td><td>State'i değiştirir; render tetikler</td></tr>
-<tr><td>Functional update</td><td><code>setX(prev =&gt; newVal)</code> — önceki state'e bağlı</td></tr>
-<tr><td>Immutable update</td><td>Spread/map/filter ile yeni obje/array</td></tr>
-<tr><td>Lifting state up</td><td>Paylaşılan state'i ortak parent'a taşı</td></tr>
+<tr><td>setter</td><td>State'i değiştirir ve render tetikler</td></tr>
+<tr><td>Functional update</td><td><code>setX(prev =&gt; newVal)</code>. Önceki state'e bağlıdır.</td></tr>
+<tr><td>Immutable update</td><td>Spread, map veya filter ile yeni obje/array</td></tr>
+<tr><td>Lifting state up</td><td>Paylaşılan state'i ortak üst bileşene taşı</td></tr>
 </table>
 
 <h2>✍️ Çözümlü Örnekler</h2>
 
 <div class="ex-box">
 <h3>Örnek 1 (kolay) — Set'ten hemen sonra console.log</h3>
-<p><span class="lbl">Soru:</span> <code>count</code> 0 iken butona basılınca konsolda ne yazar, ekranda ne görünür?</p>
+<p><span class="lbl">Soru:</span> <code>count</code> 0 iken butona basılınca konsolda ne yazar? Ekranda ne görünür?</p>
 <pre>function handleClick() {
   setCount(count + 1);
   console.log(count);
 }</pre>
-<p><span class="lbl">Adım adım çözüm:</span> (1) Bu render'ın snapshot'ında <code>count = 0</code>. (2) <code>setCount(1)</code> kuyruğa "1 yap" isteği ekler, değişkeni değiştirmez. (3) <code>console.log(count)</code> hâlâ bu render'ın değişkenini okur → 0. (4) Yönetici bitince React yeniden render eder; yeni render'da <code>count = 1</code>.</p>
-<p><span class="lbl">Sonuç:</span> Konsol: <code>0</code>; ekran: <code>Sayı: 1</code>.</p>
-<div class="hata"><b>İpucu:</b> Yeni değerle bir şey yapmak istiyorsan onu önce bir değişkene al: <code>const yeni = count + 1; setCount(yeni); console.log(yeni);</code></div>
+<p><span class="lbl">Adım adım çözüm:</span> (1) Bu render'ın snapshot'ında <code>count = 0</code>. (2) <code>setCount(1)</code> kuyruğa "1 yap" isteği ekler. Değişkeni değiştirmez. (3) <code>console.log(count)</code> hâlâ bu render'ın değişkenini okur ve 0 yazar. (4) İşleyici bitince React yeniden render eder. Yeni render'da <code>count = 1</code>.</p>
+<p><span class="lbl">Sonuç:</span> Konsol: <code>0</code>. Ekran: <code>Sayı: 1</code>.</p>
+<div class="hata"><b>İpucu:</b> Yeni değerle bir işlem yapmak istiyorsanız önce onu bir değişkene alın: <code>const yeni = count + 1; setCount(yeni); console.log(yeni);</code></div>
 </div>
 
 <div class="ex-box">
 <h3>Örnek 2 (orta) — Kuyruk izleme (karışık güncellemeler)</h3>
-<p><span class="lbl">Soru:</span> <code>count = 0</code> iken aşağıdaki yönetici çalışınca bir sonraki render'da <code>count</code> kaç olur?</p>
+<p><span class="lbl">Soru:</span> <code>count = 0</code> iken aşağıdaki işleyici çalışınca bir sonraki render'da <code>count</code> kaç olur?</p>
 <pre>setCount(count + 1);
 setCount(c =&gt; c + 1);
 setCount(count + 5);</pre>
-<p><span class="lbl">Adım adım çözüm:</span> React kuyruğu sırayla işler. Değer verilen istek "bu değerle değiştir", fonksiyon verilen istek "önceki sonuca uygula" demektir. <code>count</code> snapshot'ta 0'dır.</p>
+<p><span class="lbl">Adım adım çözüm:</span> React kuyruğu sırayla işler. Değer verilen istek "bu değerle değiştir" anlamına gelir. Fonksiyon verilen istek ise "önceki sonuca uygula" anlamına gelir. <code>count</code> snapshot'ta 0'dır.</p>
 <table><tr><th>Sıra</th><th>İstek</th><th>Önceki</th><th>Sonuç</th></tr>
 <tr><td>1</td><td><code>count + 1</code> → "1 yap"</td><td>0</td><td>1</td></tr>
 <tr><td>2</td><td><code>c =&gt; c + 1</code></td><td>1</td><td>2</td></tr>
 <tr><td>3</td><td><code>count + 5</code> → "5 yap"</td><td>2</td><td>5</td></tr>
 </table>
 <p><span class="lbl">Sonuç:</span> <b>5</b> (tek render).</p>
-<div class="hata"><b>Sık hata:</b> 3. satırda <code>count</code>'un 2 olduğunu sanıp 7 demek. <code>count</code> bu render boyunca hep 0'dır.</div>
+<div class="hata"><b>Dikkat: sık yapılan hata.</b> 3. satırda <code>count</code> değerinin 2 olduğunu varsayıp 7 demek. <code>count</code> bu render boyunca hep 0'dır.</div>
 </div>
 
 <div class="ex-box">
 <h3>Örnek 3 (orta) — Zincirleme functional updater</h3>
-<p><span class="lbl">Soru:</span> <code>n = 4</code> iken <code>setN(c =&gt; c + 1); setN(c =&gt; c * 2); setN(c =&gt; c - 3);</code> sonucu?</p>
-<p><span class="lbl">Adım adım çözüm:</span> 4 → (4+1) = 5 → (5×2) = 10 → (10−3) = 7.</p>
-<p><span class="lbl">Sonuç:</span> <b>7</b>. Aynı satırlar <code>setN(n + 1); setN(n * 2); setN(n - 3);</code> olsaydı son istek "4−3 = 1 yap" olurdu → <b>1</b>.</p>
-<div class="hata"><b>İpucu:</b> Yeni değer eskisine bağlıysa (sayaç, toggle, listeye ekleme) her zaman <code>prev =&gt; ...</code> biçimini kullan; özellikle <code>setTimeout</code>, <code>setInterval</code> veya <code>await</code> sonrasında eski snapshot'ı okumak çok yaygın bir hatadır.</div>
+<p><span class="lbl">Soru:</span> <code>n = 4</code> iken <code>setN(c =&gt; c + 1); setN(c =&gt; c * 2); setN(c =&gt; c - 3);</code> sonucu nedir?</p>
+<p><span class="lbl">Adım adım çözüm:</span> 4 → (4 + 1) = 5 → (5 × 2) = 10 → (10 − 3) = 7.</p>
+<p><span class="lbl">Sonuç:</span> <b>7</b>. Aynı satırlar <code>setN(n + 1); setN(n * 2); setN(n - 3);</code> şeklinde yazılsaydı son istek "4 − 3 = 1 yap" olurdu. Sonuç <b>1</b> olurdu.</p>
+<div class="hata"><b>İpucu:</b> Yeni değer eskisine bağlıysa (sayaç, toggle, listeye ekleme) her zaman <code>prev =&gt; ...</code> biçimini kullanın. Özellikle <code>setTimeout</code>, <code>setInterval</code> veya <code>await</code> sonrasında eski snapshot'ı okumak çok yaygın bir hatadır.</div>
 </div>
 
 <div class="ex-box">
 <h3>Örnek 4 (orta) — Todo'yu immutable güncelleme</h3>
-<p><span class="lbl">Soru:</span> <code>todos = [{id: 1, text: 'Ödev', done: false}, {id: 2, text: 'Spor', done: false}]</code>. id'si 2 olan görevi "tamamlandı" yap. Neden <code>todos[1].done = true; setTodos(todos);</code> çalışmaz?</p>
+<p><span class="lbl">Soru:</span> <code>todos = [{id: 1, text: 'Ödev', done: false}, {id: 2, text: 'Spor', done: false}]</code>. id değeri 2 olan görevi "tamamlandı" yapın. Neden <code>todos[1].done = true; setTodos(todos);</code> çalışmaz?</p>
 <p><span class="lbl">Adım adım çözüm:</span></p>
 <ol>
-<li>Mutasyonlu sürümde dizi referansı aynı kalır. React <code>Object.is(eski, yeni)</code> ile karşılaştırır → "değişmemiş" der ve render etmeyebilir.</li>
-<li>Doğrusu: <code>map</code> ile yeni dizi; değişen eleman için spread ile yeni nesne; diğerlerini aynen bırak.</li>
+<li>Mutasyonlu sürümde dizi referansı aynı kalır. React <code>Object.is(eski, yeni)</code> ile karşılaştırır. "Değişmemiş" sonucuna varır ve render etmeyebilir.</li>
+<li>Doğru yöntem: <code>map</code> ile yeni bir dizi oluşturun. Değişen eleman için spread ile yeni bir nesne oluşturun. Diğer elemanları aynen bırakın.</li>
 </ol>
 <pre>const toggle = (id) =&gt;
   setTodos(prev =&gt; prev.map(t =&gt; t.id === id ? { ...t, done: !t.done } : t));
 
 &lt;input type="checkbox" checked={todo.done} onChange={() =&gt; toggle(todo.id)} /&gt;</pre>
-<p><span class="lbl">Sonuç:</span> Yeni dizi: <code>[{id:1, ..., done:false}, {id:2, ..., done:true}]</code>. 1 numaralı nesne <b>aynı referans</b>, 2 numaralı nesne ve dizi <b>yeni referans</b>.</p>
-<div class="hata"><b>Sık hata:</b> <code>onChange={toggle(todo.id)}</code> — fonksiyon render sırasında çağrılır, state değişir, yeniden render olur, yine çağrılır → "Too many re-renders" hatası. Argümanlı yöneticiyi ok fonksiyonuyla sar.</div>
+<p><span class="lbl">Sonuç:</span> Yeni dizi: <code>[{id:1, ..., done:false}, {id:2, ..., done:true}]</code>. 1 numaralı nesne <b>aynı referansta</b> kalır. 2 numaralı nesne ve dizi <b>yeni referans</b> alır.</p>
+<div class="hata"><b>Dikkat: sık yapılan hata.</b> <code>onChange={toggle(todo.id)}</code> yazmayın. Fonksiyon render sırasında çağrılır, state değişir, yeniden render olur ve yine çağrılır. Sonuç "Too many re-renders" hatasıdır. Argümanlı işleyiciyi ok fonksiyonuyla sarın.</div>
 </div>
 
 <div class="ex-box">
 <h3>Örnek 5 (zor) — State lifting: Santigrat ↔ Fahrenhayt</h3>
-<p><span class="lbl">Soru:</span> İki input olsun: biri °C, diğeri °F. Birine yazınca diğeri otomatik güncellensin. 100 °C girilince °F kutusunda, 50 °F girilince °C kutusunda ne yazar?</p>
+<p><span class="lbl">Soru:</span> İki input olsun: biri °C, diğeri °F. Birine yazıldığında diğeri otomatik güncellensin. 100 °C girilince °F kutusunda, 50 °F girilince °C kutusunda ne yazar?</p>
 <p><span class="lbl">Adım adım çözüm:</span></p>
 <ol>
-<li>İki kutu aynı veriyi gösteriyor → state ortak parent'ta tutulmalı. Tek bir "gerçek" değer saklarız (°C) ve diğerini her render'da hesaplarız (türetilmiş değer).</li>
+<li>İki kutu aynı veriyi gösterir. Bu nedenle state ortak üst bileşende tutulmalıdır. Tek bir "gerçek" değer saklanır (°C). Diğer değer her render'da hesaplanır. Bu türetilmiş bir değerdir.</li>
 <li>Formüller: F = C × 9/5 + 32, C = (F − 32) × 5/9.</li>
 <li>100 °C → 100 × 1,8 + 32 = 180 + 32 = <b>212 °F</b>. 50 °F → (50 − 32) × 5/9 = 18 × 5/9 = <b>10 °C</b>.</li>
 </ol>
@@ -259,36 +259,37 @@ setCount(count + 5);</pre>
 function SicaklikInput({ etiket, value, onChange }) {
   return &lt;label&gt;{etiket} &lt;input value={value} onChange={e =&gt; onChange(e.target.value)} /&gt;&lt;/label&gt;;
 }</pre>
-<p><span class="lbl">Sonuç:</span> 100 → "212"; °F kutusuna 50 yazınca °C kutusu "10" olur. Çocuklar state tutmaz; veri yukarıdan <code>value</code> ile iner, değişiklik <code>onChange</code> ile yukarı çıkar.</p>
-<div class="hata"><b>Sık hata:</b> Her iki kutu için ayrı <code>useState</code> tutup bunları <code>useEffect</code> ile senkronlamaya çalışmak. Hesaplanabilen bir değeri state'te saklama.</div>
+<p><span class="lbl">Sonuç:</span> 100 girilince °F kutusunda "212" çıkar. °F kutusuna 50 yazılınca °C kutusunda "10" çıkar. Alt bileşenler state tutmaz. Veri üstten <code>value</code> ile iner. Değişiklik <code>onChange</code> ile yukarı çıkar.</p>
+<div class="hata"><b>Dikkat: sık yapılan hata.</b> Her iki kutu için ayrı <code>useState</code> tutup bunları <code>useEffect</code> ile senkronize etmeye çalışmak. Hesaplanabilen bir değeri state'te saklamayın.</div>
 </div>
 
 <h2>📝 Alıştırmalar</h2>
 <ol>
-<li><code>n = 10</code> iken <code>setN(n - 1); setN(n - 1); setN(p =&gt; p * 3);</code> sonrası <code>n</code>?
-<details><summary>Cevabı göster</summary>İlk iki istek "9 yap"; üçüncüsü 9 × 3 = <b>27</b>.</details></li>
+<li><code>n = 10</code> iken <code>setN(n - 1); setN(n - 1); setN(p =&gt; p * 3);</code> sonrasında <code>n</code> kaçtır?
+<details><summary>Cevabı göster</summary>İlk iki istek "9 yap" anlamına gelir. Üçüncü istek 9 × 3 = <b>27</b> sonucunu verir.</details></li>
 <li><code>&lt;button onClick={setCount(count + 1)}&gt;</code> neden "Too many re-renders" hatası verir?
-<details><summary>Cevabı göster</summary>Süslü parantez içindeki ifade render sırasında çalışır: setter hemen çağrılır, yeni render tetiklenir, o render'da tekrar çağrılır → sonsuz döngü. Doğrusu: <code>onClick={() =&gt; setCount(count + 1)}</code>.</details></li>
-<li><code>[{id:1},{id:3},{id:5}]</code> listesinden id'si 3 olanı silen setter çağrısını yaz.
-<details><summary>Cevabı göster</summary><code>setItems(prev =&gt; prev.filter(x =&gt; x.id !== 3))</code> → <code>[{id:1},{id:5}]</code>. <code>splice</code> kullanma; diziyi yerinde değiştirir.</details></li>
-<li><code>onKeyDown</code> ile Enter'a basılınca input'u temizleyen kodu yaz.
-<details><summary>Cevabı göster</summary><code>onKeyDown={e =&gt; { if (e.key === 'Enter') setText(''); }}</code> — input controlled olduğu (<code>value={text}</code>) için kutu da boşalır.</details></li>
+<details><summary>Cevabı göster</summary>Süslü parantez içindeki ifade render sırasında çalışır. Setter hemen çağrılır, yeni bir render tetiklenir ve o render'da tekrar çağrılır. Sonuç sonsuz döngüdür. Doğrusu: <code>onClick={() =&gt; setCount(count + 1)}</code>.</details></li>
+<li><code>[{id:1},{id:3},{id:5}]</code> listesinden id değeri 3 olan öğeyi silen setter çağrısını yazın.
+<details><summary>Cevabı göster</summary><code>setItems(prev =&gt; prev.filter(x =&gt; x.id !== 3))</code> → <code>[{id:1},{id:5}]</code>. <code>splice</code> kullanmayın. Bu yöntem diziyi yerinde değiştirir.</details></li>
+<li><code>onKeyDown</code> ile Enter tuşuna basılınca input'u temizleyen kodu yazın.
+<details><summary>Cevabı göster</summary><code>onKeyDown={e =&gt; { if (e.key === 'Enter') setText(''); }}</code>. Input controlled olduğu (<code>value={text}</code>) için kutu da boşalır.</details></li>
 </ol>
 
 <div class="sum-box"><b>📌 Özet</b>
 <ul>
-<li><code>const [x, setX] = useState(baslangic)</code>; setter render'ı tetikler, değişkeni o anda değiştirmez (snapshot).</li>
-<li>Aynı olaydaki birden çok set tek render'da uygulanır (batching).</li>
-<li>Önceki değere bağlı güncelleme → <code>setX(prev =&gt; ...)</code>.</li>
-<li>Object/array state'i mutate etme; spread, <code>map</code>, <code>filter</code> ile yeni referans oluştur.</li>
+<li><code>const [x, setX] = useState(baslangic)</code>. Setter render'ı tetikler. Değişkeni o anda değiştirmez (snapshot).</li>
+<li>Aynı olay işleyicisindeki birden çok set tek render'da uygulanır (batching).</li>
+<li>Önceki değere bağlı güncelleme için <code>setX(prev =&gt; ...)</code> kullanın.</li>
+<li>Object ve array state'i mutate etmeyin. Spread, <code>map</code> ve <code>filter</code> ile yeni referans oluşturun.</li>
 <li>React olayları SyntheticEvent'tir ve kökte tek dinleyiciyle (delegation) yönetilir.</li>
-<li>Kardeşler aynı veriyi paylaşıyorsa state'i ortak parent'a taşı; türetilebilen değeri state'te saklama.</li>
+<li>Kardeş bileşenler aynı veriyi paylaşıyorsa state'i ortak üst bileşene taşıyın. Hesaplanabilen değeri state'te saklamayın.</li>
 </ul></div>
 
 <div class="tip-box"><b>📌 Sonraki:</b> <a href="/blog/react/data4/">Conditional Rendering ve Lists</a></div>
 <div class="lesson-nav"><a href="/blog/react/data2/">⬅ Önceki: Components ve Props</a><a href="/blog/react/">🏠 Ders ana sayfası</a><a href="/blog/react/data4/">Sonraki: Conditional Rendering ve Lists ➡</a></div>
 
-</div></article></div></div>
+</div>
+</article></div></div>
 <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>

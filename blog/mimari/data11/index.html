@@ -183,17 +183,17 @@
   <div class="viz-caption">4 paralellik seviyesi: ILP (donanım), DLP (vektör), TLP (thread), RLP (cluster). Modern sistem hepsini birlikte kullanır.</div>
 </div>
 
-<p>Tek çekirdeğin saat hızı 2005'ten beri neredeyse sabit. Performans için tek yol: <b>paralellik</b>. Modern CPU 4 farklı seviyede paralel çalışır.</p>
+<p>Tek çekirdeğin saat hızı 2005'ten beri neredeyse sabit. Performansı artırmanın ana yolu <b>paralelliktir</b>. Modern CPU 4 farklı seviyede paralel çalışır.</p>
 
-<div class="sezgi-kutu"><b>🧭 Sezgi — Neden önemli?</b> Bir duvarı tek usta 10 günde örüyorsa 10 usta 1 günde örebilir mi? Tuğlaları paralel dizebilirler, ama harcı karmak, malzemeyi taşımak gibi işler sıralı kalır ve ustalar birbirini bekler. Paralel hesaplamada da kazanç, işin <b>paralelleştirilebilen</b> kısmıyla sınırlıdır. Terimler: <b>speedup</b> (hızlanma) = eski süre / yeni süre; <b>ILP</b> = tek komut akışındaki bağımsız komutların aynı anda çalışması; <b>DLP</b> = aynı işlemin çok veriye uygulanması (SIMD, GPU); <b>TLP</b> = birden çok thread'in farklı çekirdeklerde çalışması; <b>cache coherence</b> = çekirdeklerin aynı adres için tutarlı değer görmesini sağlayan kurallar.</div>
+<div class="sezgi-kutu"><b>🧭 Sezgi — Neden önemli?</b> Bir işi birden çok işçiye bölmek hızı her zaman aynı oranda artırmaz. Kazanç, işin paralel yapılabilen kısmına bağlıdır. Sıralı kalan kısım hızı sınırlar. Terimler: <b>speedup</b> (hızlanma) = eski süre / yeni süre; <b>ILP</b> = tek komut akışındaki bağımsız komutların aynı anda çalışması; <b>DLP</b> = aynı işlemin çok veriye uygulanması (SIMD, GPU); <b>TLP</b> = birden çok thread'in farklı çekirdeklerde çalışması; <b>cache coherence</b> (önbellek tutarlılığı) = çekirdeklerin aynı adres için tutarlı değer görmesini sağlayan kurallar.</div>
 
-<p><b>Flynn sınıflandırması:</b> Paralel makineleri anlatmak için kullanılan klasik bir şema, kaç <i>komut akışı</i> ve kaç <i>veri akışı</i> olduğuna bakar:</p>
+<p><b>Flynn sınıflandırması:</b> Paralel makineleri anlatmak için klasik bir şema kullanılır. Şema, kaç <i>komut akışı</i> ve kaç <i>veri akışı</i> olduğuna bakar:</p>
 <table>
   <tr><th></th><th>Tek veri akışı</th><th>Çok veri akışı</th></tr>
   <tr><td><b>Tek komut akışı</b></td><td><b>SISD</b> — klasik tek çekirdekli işlemci</td><td><b>SIMD</b> — vektör komutları (SSE/AVX, RISC-V V), GPU'nun warp düzeyi</td></tr>
   <tr><td><b>Çok komut akışı</b></td><td><b>MISD</b> — pratikte nadir</td><td><b>MIMD</b> — çok çekirdekli CPU'lar, kümeler (cluster)</td></tr>
 </table>
-<p>Modern bir dizüstü bilgisayar aynı anda birkaçını kullanır: çekirdekler arasında MIMD, her çekirdeğin içinde SIMD birimleri.</p>
+<p>Modern bir dizüstü bilgisayar birkaçını aynı anda kullanır: çekirdekler arasında MIMD, her çekirdeğin içinde SIMD birimleri.</p>
 
 <h3>1. SIMD — Single Instruction Multiple Data</h3>
 
@@ -204,11 +204,11 @@ for (int i = 0; i &lt; 8; i++)
 
 // SIMD: tek komut 8 float
 _mm256_add_ps(a_vec, b_vec);   // AVX (256-bit), 8×32-bit paralel
-// ideal x8 hız; pratikte bellek bant genişliği yüzünden genelde daha az
+// ideal 8 kat hız; pratikte genelde daha az (bellek bant genişliği)
 </pre>
-<p><b>Vektör register'ı nedir?</b> SIMD'nin temeli, birden çok sayıyı yan yana tutan geniş register'lardır. AVX2'deki bir <code>ymm</code> register'ı 256 bit genişliğindedir; 256 / 32 = 8 tane 32-bitlik float'ı "şerit" (<i>lane</i>) olarak taşır. Tek bir toplama komutu, 8 şeridin her birinde kendi toplamasını aynı anda yapar: şerit 0'da a[0] + b[0], şerit 1'de a[1] + b[1] ve böyle devam eder. Kontrol birimi tek bir komutu bir kez çözer, ama ALU genişliği 8 kattır — "tek komut, çok veri" adı buradan gelir.</p>
-<p>Çoğu zaman bu komutları elle yazmak gerekmez: derleyici, uygun döngüleri kendisi vektör komutlarına çevirir (<b>auto-vectorization</b>, ör. GCC'de <code>-O3</code>). Bunun için iterasyonların birbirinden bağımsız olması ve verinin bellekte ardışık durması gerekir.</p>
-<p class="dikkat-not">⚠️ <b>Dikkat:</b> <code>a[i] = a[i-1] + b[i]</code> gibi bir döngü vektörleştirilemez: her iterasyon bir öncekinin sonucunu bekler (döngü taşımalı bağımlılık, <i>loop-carried dependence</i>). SIMD yalnızca bağımsız işlemleri yan yana koyabilir.</p>
+<p><b>Vektör register'ı nedir?</b> SIMD'nin temeli, birden çok sayıyı yan yana tutan geniş register'lardır. AVX2'deki bir <code>ymm</code> register'ı 256 bit genişliğindedir. 256 / 32 = 8 tane 32-bitlik float taşır. Bu her float'ın yerine <i>lane</i> (şerit) denir. Tek bir toplama komutu her şeritte kendi toplamasını aynı anda yapar. Şerit 0'da a[0] + b[0], şerit 1'de a[1] + b[1] hesaplanır. Kontrol birimi komutu bir kez çözer. ALU genişliği ise 8 kattır. Adı "tek komut, çok veri" buradan gelir.</p>
+<p>Çoğu zaman bu komutları elle yazmak gerekmez. Derleyici, uygun döngüleri vektör komutlarına çevirir (<b>auto-vectorization</b>, ör. GCC'de <code>-O3</code>). Bunun için iterasyonlar birbirinden bağımsız olmalıdır. Veri de bellekte ardışık durmalıdır.</p>
+<p class="dikkat-not">⚠️ <b>Dikkat:</b> <code>a[i] = a[i-1] + b[i]</code> gibi bir döngü vektörleştirilemez. Her iterasyon bir öncekinin sonucunu bekler (<i>loop-carried dependence</i>, döngü taşımalı bağımlılık). SIMD yalnızca bağımsız işlemleri yan yana koyabilir.</p>
 
 <h3>2. Multi-core + Cache Coherence</h3>
 
@@ -225,7 +225,7 @@ MESI (cache line durumları):
   S (Shared)   — birkaç çekirdekte var
   I (Invalid)  — geçersiz
 </pre>
-<p><b>MESI adım adım:</b> Protokolün mantığı "aynı anda ya tek bir yazar ya da çok sayıda okuyucu" kuralıdır. Bir çekirdek yazmak istediğinde önce diğer kopyaları geçersiz kılar; böylece kimse eski değeri okuyamaz. Çekirdekler bu mesajları ortak bir veri yolunu dinleyerek (<b>snooping</b>) ya da çok çekirdekli sistemlerde hangi line'ın kimde olduğunu tutan bir <b>directory</b> (dizin) üzerinden alışverişle yürütür. İki çekirdekli bir senaryo:</p>
+<p><b>MESI adım adım:</b> Protokolün kuralı şudur: aynı anda ya tek bir yazar vardır ya da çok sayıda okuyucu. Bir çekirdek yazmak istediğinde önce diğer kopyaları geçersiz kılar. Böylece kimse eski değeri okuyamaz. Çekirdekler bu mesajları iki yolla alışverişler. Birincisi, ortak veri yolunu dinlemektir (<b>snooping</b>). İkincisi, çok çekirdekli sistemlerde hangi line'ın kimde olduğunu tutan bir <b>directory</b> (dizin) kullanmaktır. İki çekirdekli bir senaryo:</p>
 <table>
   <tr><th>Olay</th><th>Çekirdek 1</th><th>Çekirdek 2</th><th>Açıklama</th></tr>
   <tr><td>Ç1, x'i okur</td><td>E</td><td>I</td><td>Başka kopya yok → Exclusive</td></tr>
@@ -233,9 +233,9 @@ MESI (cache line durumları):
   <tr><td>Ç2, x = 10 yazar</td><td>I</td><td>M</td><td>Ç2 "invalidate" yayar; Ç1'in kopyası geçersiz</td></tr>
   <tr><td>Ç1, x'i tekrar okur</td><td>S</td><td>S</td><td>Ç2 güncel değeri verir (ve belleğe yazar); Ç1 artık 10 görür</td></tr>
 </table>
-<p>E durumunun varlık sebebi bir optimizasyondur: line'ı yalnızca bir çekirdek tutuyorsa, o çekirdek kimseye mesaj göndermeden doğrudan M'ye geçip yazabilir.</p>
+<p>E durumunun varlık sebebi bir optimizasyondur. Line'ı yalnızca bir çekirdek tutuyorsa, o çekirdek mesaj göndermeden doğrudan M durumuna geçip yazabilir.</p>
 
-<p><b>Coherence yetmez — yarış durumu (race condition):</b> MESI her çekirdeğin bir adresin <i>güncel</i> değerini görmesini sağlar, ama birden çok adımdan oluşan işlemleri bölünmez hâle getirmez. <code>sayac++</code> aslında üç komuttur: oku (<code>lw</code>), topla (<code>addi</code>), yaz (<code>sw</code>). İki thread'in komutları şöyle iç içe geçebilir:</p>
+<p><b>Coherence yetmez — yarış durumu (race condition):</b> MESI, her çekirdeğin bir adresin güncel değerini görmesini sağlar. Ama birden çok adımdan oluşan işlemleri bölünmez yapmaz. <code>sayac++</code> aslında üç komuttur: oku (<code>lw</code>), topla (<code>addi</code>), yaz (<code>sw</code>). İki thread'in komutları şöyle iç içe geçebilir:</p>
 <pre>
 Başlangıç: sayac = 0
 Thread 1: lw  t0, sayac      # t0 = 0
@@ -243,7 +243,7 @@ Thread 2: lw  t0, sayac      # t0 = 0   (T1 henüz yazmadı)
 Thread 1: addi t0, t0, 1 ; sw t0, sayac   # sayac = 1
 Thread 2: addi t0, t0, 1 ; sw t0, sayac   # sayac = 1  ← bir artış kayboldu!
 </pre>
-<p>Her yazma coherence kurallarına uygun yapıldığı hâlde sonuç 2 yerine 1'dir. Çözüm, oku-değiştir-yaz dizisini tek ve bölünmez yapan <b>atomik komutlardır</b>: RISC-V'daki <code>amoadd.w</code> (Ders 6'daki inline assembly örneği) ya da x86'daki <code>lock</code> önekli komutlar. Kilitler (mutex) de bu atomik komutların üzerine kurulur. Atomik işlemler bedavaya gelmez; line'ı özel (M) duruma almayı gerektirdikleri için çekirdekler arasında yoğun coherence trafiği üretebilirler.</p>
+<p>Her yazma coherence kurallarına uygun yapıldığı hâlde sonuç 2 yerine 1'dir. Çözüm, oku-değiştir-yaz dizisini tek ve bölünmez yapan <b>atomik komutlardır</b>. Bunlar RISC-V'daki <code>amoadd.w</code> (Ders 6'daki inline assembly örneği) ya da x86'daki <code>lock</code> önekli komutlardır. Kilitler (mutex) de bu atomik komutların üzerine kurulur. Atomik işlemler bedava değildir. Line'ı özel (M) duruma almayı gerektirirler. Bu yüzden çekirdekler arasında yoğun coherence trafiği üretebilirler.</p>
 
 <h3>3. Hyper-Threading (SMT)</h3>
 
@@ -256,8 +256,8 @@ Tek fiziksel çekirdek → 2 logical thread gibi görünür
 Intel: "Hyper-Threading"
 AMD:   "SMT"
 </pre>
-<p><b>SMT neden işe yarar?</b> Tek bir thread, bir çekirdeğin kaynaklarını nadiren tamamen doldurur: cache miss olduğunda yüzlerce cycle RAM'i bekler, bağımlı komutlar sırasını bekler. Bu sırada ALU'lar boş kalır. SMT, ikinci bir thread'in "mimari durumunu" (register'lar, PC) da çekirdekte tutar; bir thread beklerken diğerinin komutları boş birimlere gönderilir. Restoranda tek aşçının iki siparişi aynı anda hazırlaması gibidir: biri fırında pişerken öteki için sebze doğranır — aşçı sayısı artmaz, ama boşta geçen zaman azalır.</p>
-<p class="dikkat-not">⚠️ <b>Dikkat:</b> İşletim sisteminin gösterdiği "8 mantıksal çekirdek", 4 fiziksel çekirdek + SMT olabilir. İki thread de aynı birimi (ör. vektör ALU'su) yoğun kullanıyorsa kazanç sıfıra yaklaşır; bu yüzden SMT kazancı 2 kat değil, iş yüküne bağlı birkaç on yüzdedir.</p>
+<p><b>SMT neden işe yarar?</b> Tek bir thread, çekirdeğin kaynaklarını nadiren tamamen kullanır. Cache miss olduğunda işlemci yüzlerce cycle RAM'i bekler. Bağımlı komutlar da sıranın açılmasını bekler. Bu sürede ALU'lar boş kalır. SMT, ikinci bir thread'in mimari durumunu (register'lar, PC) çekirdekte tutar. Bir thread beklerken diğerinin komutları boş birimlere gönderilir. Fiziksel çekirdek sayısı değişmez. Ama boşta geçen zaman azalır.</p>
+<p class="dikkat-not">⚠️ <b>Dikkat:</b> İşletim sisteminin gösterdiği "8 mantıksal çekirdek", 4 fiziksel çekirdek + SMT olabilir. İki thread aynı birimi (ör. vektör ALU'su) yoğun kullanıyorsa kazanç sıfıra yaklaşır. Bu yüzden SMT kazancı 2 kat değil, iş yüküne bağlı birkaç on yüzdedir.</p>
 
 <h3>4. GPU — Massively Parallel</h3>
 
@@ -277,9 +277,9 @@ AMD:   "SMT"
     <small>Paralel iş için ideal (matrix, ML)</small>
   </div>
 </div>
-<p><b>GPU nasıl bu kadar çok thread çalıştırır?</b> GPU çekirdekleri tek tek kendi komutunu çözmez. NVIDIA terminolojisinde 32 thread'lik bir grup (<b>warp</b>) aynı komutu birlikte yürütür; buna <b>SIMT</b> (Single Instruction, Multiple Threads) denir. Yani GPU aslında çok geniş bir SIMD makinesidir, ama programcı her thread'i ayrı ayrı yazar. Bellek gecikmesi büyük cache'lerle değil, <i>çok sayıda warp arasında hızla geçiş yaparak</i> gizlenir: bir warp belleği beklerken diğeri hesap yapar.</p>
-<p class="dikkat-not">⚠️ <b>Dikkat:</b> Aynı warp'taki thread'ler bir <code>if</code>'te farklı yollara saparsa (<b>divergence</b>), donanım iki yolu sırayla çalıştırır ve o sırada diğer yoldaki thread'ler bekler. Dallanması bol kod GPU'da beklenen hızı vermez.</p>
-<p>Peki paralel donanımı ne kadar artırırsak o kadar mı hızlanırız? Bu sorunun cevabı Amdahl yasasındadır.</p>
+<p><b>GPU nasıl bu kadar çok thread çalıştırır?</b> GPU çekirdekleri her thread için komutu ayrı ayrı çözmez. NVIDIA terminolojisinde 32 thread'lik bir grup (<b>warp</b>) aynı komutu birlikte yürütür. Buna <b>SIMT</b> (Single Instruction, Multiple Threads) denir. GPU aslında çok geniş bir SIMD makinesidir. Ama programcı her thread'i ayrı ayrı yazar. Bellek gecikmesi büyük cache'lerle değil, çok sayıda warp arasında hızla geçişle gizlenir. Bir warp bellek beklerken diğeri hesap yapar.</p>
+<p class="dikkat-not">⚠️ <b>Dikkat:</b> Aynı warp'taki thread'ler bir <code>if</code>'te farklı yollara saparsa (<b>divergence</b>), donanım iki yolu sırayla çalıştırır. Bu sırada diğer yoldaki thread'ler bekler. Dallanması çok olan kod GPU'da beklenen hızı vermez.</p>
+<p>Peki paralel donanımı artırdıkça hız da o kadar artar mı? Cevap Amdahl yasasındadır.</p>
 
 <h3>5. Amdahl's Law</h3>
 
@@ -295,30 +295,30 @@ Hızlanma = 1 / ((1 - P) + P/N)
 N → ∞ ise: maksimum = 1/(1-P) = 10x
 "Parallel kod yazmak yetmez, sıralı kısmı da azalt"
 </pre>
-<p><b>Formül nereden çıkıyor?</b> Programın tek çekirdekteki süresini 1 birim alalım. Bunun (1 − P) kadarı sıralıdır ve kaç çekirdek eklersek ekleyelim aynı kalır. Geri kalan P kadarı N çekirdeğe bölünür ve P/N sürer. Yeni süre (1 − P) + P/N olur; hızlanma = eski süre / yeni süre = 1 / ((1 − P) + P/N). N sonsuza giderken P/N sıfıra yaklaşır ve geriye yalnızca sıralı kısım kalır: tavan 1 / (1 − P).</p>
-<p><b>Mini örnek:</b> P = 0,95, N = 8 → hızlanma = 1 / (0,05 + 0,95/8) ≈ 5,9. Aynı programda tavan 1 / 0,05 = 20'dir. %5'lik sıralı kısım, 8 çekirdeğin neredeyse 2'sini "boşa" harcatıyor.</p>
-<p class="dikkat-not">⚠️ <b>Dikkat:</b> Amdahl yasası iyimser bir üst sınırdır: thread oluşturma, senkronizasyon (kilitler) ve cache coherence trafiği gibi ek maliyetleri hesaba katmaz. Gerçek hızlanma genellikle formülün verdiğinden düşüktür.</p>
+<p><b>Formül nereden çıkıyor?</b> Programın tek çekirdekteki süresini 1 birim alalım. Bunun (1 − P) kadarı sıralıdır. Çekirdek sayısı artsa da bu kısım aynı kalır. Kalan P kadarı N çekirdeğe bölünür ve P/N sürer. Yeni süre (1 − P) + P/N olur. Hızlanma = eski süre / yeni süre = 1 / ((1 − P) + P/N) olur. N sonsuza giderken P/N sıfıra yaklaşır. Geriye yalnızca sıralı kısım kalır. Tavan 1 / (1 − P) olur.</p>
+<p><b>Mini örnek:</b> P = 0,95, N = 8 → hızlanma = 1 / (0,05 + 0,95/8) ≈ 5,9. Aynı programda tavan 1 / 0,05 = 20'dir. %5'lik sıralı kısım, 8 çekirdeğin neredeyse 2'sinin boşa gitmesine neden olur.</p>
+<p class="dikkat-not">⚠️ <b>Dikkat:</b> Amdahl yasası iyimser bir üst sınırdır. Thread oluşturma, senkronizasyon (kilitler) ve cache coherence trafiği gibi ek maliyetleri hesaba katmaz. Gerçek hızlanma genellikle formülün verdiğinden düşüktür.</p>
 
-<div class="ozet-kutu"><b>💡 Özet:</b> Paralellik = modern performans. ILP (otomatik), SIMD (vektör), multi-core (thread), GPU (binlerce). Amdahl: sıralı kısım tavanı belirler.</div>
+<div class="ozet-kutu"><b>💡 Özet:</b> Paralellik modern performansın anahtarıdır. ILP (otomatik), SIMD (vektör), multi-core (thread), GPU (binlerce çekirdek). Amdahl: sıralı kısım tavanı belirler.</div>
 
 <div class="under-hood">
   <div class="uh-tag">UNDER THE HOOD</div>
   <h4>NUMA, Dark Silicon, ve Transistor Budget</h4>
-  <p><b>NUMA (Non-Uniform Memory Access):</b> 64 çekirdekli sunucularda artık tek değil, birden çok bellek denetleyicisi (controller) var. Örneğin CPU-0 kendi RAM'ine ~100 ns'de, uzak RAM'e ~150-200 ns'de erişir. İşletim sistemi thread ve bellek yerleşimini optimize eder (<code>numactl</code> komutu). Veritabanı tuningde kritik.</p>
-  <p><b>Dark Silicon:</b> 7nm çipte 20 milyar transistör var ama hepsi aynı anda ısı limitinde çalışamaz. <b>Dark silicon</b> = güç/ısı bütçesi yüzünden çipin önemli bir kısmının aynı anda tam hızda çalıştırılamaması (kapalı ya da düşük hızda tutulması). Çözüm: <i>heterojen çekirdekler</i> — büyük (performans) + küçük (verimli), duruma göre aktif. Apple M-serisi, ARM big.LITTLE.</p>
-  <p><b>Gustafson's Law:</b> Amdahl pesimist — sabit problem boyutu. Gustafson: problem büyürken sıralı kısım sabit kalır, paralel kısım artar. N çekirdek = N kat büyük problem çözümü. Bilimsel hesaplamada daha gerçekçi.</p>
+  <p><b>NUMA (Non-Uniform Memory Access):</b> 64 çekirdekli sunucularda artık tek bir bellek denetleyicisi yoktur. Birden çok denetleyici vardır. Örneğin CPU-0 kendi RAM'ine ~100 ns'de erişir. Uzak RAM'e ise ~150-200 ns'de erişir. İşletim sistemi thread ve bellek yerleşimini optimize eder (<code>numactl</code> komutu). Veritabanı ayarında bu çok önemlidir.</p>
+  <p><b>Dark Silicon:</b> 7nm çipte 20 milyar transistör vardır. Ama hepsi aynı anda ısı limitinde çalışamaz. <b>Dark silicon</b>, güç ve ısı bütçesi yüzünden çipin önemli bir kısmının aynı anda tam hızda çalıştırılamamasıdır. Bu kısım kapalı ya da düşük hızda tutulur. Çözüm: <i>heterojen çekirdekler</i>. Büyük (performans) ve küçük (verimli) çekirdekler birlikte bulunur. Duruma göre aktif olan çekirdek değişir. Örnekler: Apple M-serisi, ARM big.LITTLE.</p>
+  <p><b>Gustafson's Law:</b> Amdahl pesimisttir. Sabit problem boyutunu varsayar. Gustafson'a göre problem büyürken sıralı kısım sabit kalır, paralel kısım artar. N çekirdek, N kat büyük problemi çözer. Bilimsel hesaplamada daha gerçekçidir.</p>
 </div>
 
 <h3>✍️ Çözümlü Örnekler</h3>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 1 (Kolay) — Amdahl ile hızlanma</div>
-  <p><b>Soru:</b> Programın %80'i paralelleştirilebiliyor. 4 çekirdekte hızlanma nedir? Sonsuz çekirdekte üst sınır?</p>
+  <p><b>Soru:</b> Programın %80'i paralelleştirilebiliyor. 4 çekirdekte hızlanma nedir? Sonsuz çekirdekte üst sınır nedir?</p>
   <ol>
     <li>S = 1 / ((1 − P) + P/N) = 1 / (0,2 + 0,8/4) = 1 / (0,2 + 0,2) = 1 / 0,4 = 2,5.</li>
     <li>N → ∞: S<sub>max</sub> = 1 / (1 − P) = 1 / 0,2 = 5.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> 4 çekirdekte 2,5×; kaç çekirdek eklersen ekle en fazla 5×.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> 4 çekirdekte 2,5×. Kaç çekirdek eklersen ekle en fazla 5×.</p>
   <p class="co-ipucu"><b>⚠️ Sık hata:</b> P'yi "paralel olmayan oran" sanıp formüle ters yerleştirmek. Kontrol: N = 1 için S = 1 çıkmalı.</p>
 </div>
 
@@ -332,19 +332,19 @@ N → ∞ ise: maksimum = 1/(1-P) = 10x
 P = 0,9 × 16 / 15 = 0,96
 </pre>
   <p class="co-sonuc"><b>Sonuç:</b> P ≥ %96. Sıralı kısım en fazla %4 olabilir.</p>
-  <p class="co-ipucu"><b>💡 İpucu:</b> Yüksek hızlanma hedefleri sıralı kısma karşı çok hassastır: %4 → %8'e çıkarsa 16 çekirdekte hızlanma ≈ 7,3×'e düşer.</p>
+  <p class="co-ipucu"><b>💡 İpucu:</b> Yüksek hızlanma hedefleri sıralı kısma karşı çok hassastır. Sıralı kısım %4'ten %8'e çıkarsa, 16 çekirdekte hızlanma ≈ 7,3×'e düşer.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 3 (Orta) — SIMD döngüsünde tur sayısı ve kuyruk</div>
-  <p><b>Soru:</b> <code>c[i] = a[i] + b[i]</code>, float (32-bit), AVX2 (256-bit). N = 1000 ve N = 1003 için vektör ve skaler tur sayısı?</p>
+  <p><b>Soru:</b> <code>c[i] = a[i] + b[i]</code>, float (32-bit), AVX2 (256-bit). N = 1000 ve N = 1003 için vektör ve skaler tur sayısı nedir?</p>
   <ol>
     <li>Bir AVX2 register'ına 256 / 32 = 8 float sığar.</li>
     <li>N = 1000: 1000 / 8 = 125 vektör turu, kalan 0.</li>
-    <li>N = 1003: ⌊1003 / 8⌋ = 125 vektör turu (1000 eleman) + 3 elemanlık skaler "kuyruk" (tail) döngüsü.</li>
+    <li>N = 1003: ⌊1003 / 8⌋ = 125 vektör turu (1000 eleman). Kalan 3 eleman için skaler "kuyruk" (tail) döngüsü çalışır.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> 1000 → 125 + 0; 1003 → 125 + 3. İdeal hızlanma ≈ 8×; pratikte bellek bant genişliği nedeniyle genellikle daha az.</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Kuyruk döngüsünü unutmak → son elemanlar işlenmez ya da dizinin dışına okunur.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> 1000 → 125 + 0; 1003 → 125 + 3. İdeal hızlanma ≈ 8×. Pratikte bellek bant genişliği nedeniyle genellikle daha azdır.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Kuyruk döngüsünü unutmak. Sonuçta son elemanlar işlenmez ya da dizinin dışına okunur.</p>
 </div>
 
 <div class="cozum-ornek">
@@ -354,81 +354,81 @@ P = 0,9 × 16 / 15 = 0,96
     <li>Gustafson: S = N − s·(N − 1), s = paralel çalıştırmadaki sıralı oran.</li>
     <li>S = 16 − 0,1 × 15 = 16 − 1,5 = 14,5.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> 14,5×. Amdahl'ın aynı oranlar için verdiği 6,4× ile fark, sorunun farklı olmasından gelir: Amdahl "aynı işi ne kadar hızlı yaparım?", Gustafson "aynı sürede ne kadar büyük iş yaparım?" diye sorar.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> 14,5×. Amdahl'ın aynı oranlar için verdiği 6,4× ile fark, sorunun farklı olmasından gelir. Amdahl şunu sorar: aynı işi ne kadar hızlı yaparım? Gustafson şunu sorar: aynı sürede ne kadar büyük iş yaparım?</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 5 (Zor) — False sharing'i yapı düzeniyle gider</div>
-  <p><b>Soru:</b> İki thread sırasıyla <code>s.a</code> ve <code>s.b</code>'yi milyonlarca kez artırıyor. Yapı aşağıdaki gibi. Sorun ne, nasıl düzeltilir?</p>
+  <p><b>Soru:</b> İki thread sırasıyla <code>s.a</code> ve <code>s.b</code>'yi milyonlarca kez artırıyor. Yapı aşağıdaki gibidir. Sorun nedir? Nasıl düzeltilir?</p>
 <pre>
 struct kotu { long a; long b; };                     // sizeof = 16
 struct iyi  { alignas(64) long a; alignas(64) long b; };   // sizeof = 128
 </pre>
   <ol>
-    <li><code>struct kotu</code>'da a ve b ardışık 8'er byte → ikisi de aynı 64 byte'lık line'da.</li>
-    <li>Thread 1 a'ya yazınca MESI, çekirdek 2'deki line'ı Invalid yapar; Thread 2 b'ye yazınca tersi olur → line çekirdekler arasında sürekli gidip gelir (ping-pong), oysa veriler mantıksal olarak paylaşılmıyor.</li>
-    <li><code>alignas(64)</code> ile her alan kendi line'ına konur: a ile b arası 64 byte (C11 derleyicide doğrulandı: sizeof 16 → 128, ofset farkı 64).</li>
+    <li><code>struct kotu</code>'da a ve b ardışık 8'er byte'tır. İkisi de aynı 64 byte'lık line'dadır.</li>
+    <li>Thread 1 a'ya yazınca MESI, çekirdek 2'deki line'ı Invalid yapar. Thread 2 b'ye yazınca tersi olur. Line çekirdekler arasında sürekli gidip gelir (ping-pong). Oysa veriler mantıksal olarak paylaşılmaz.</li>
+    <li><code>alignas(64)</code> ile her alan kendi line'ına konur. a ile b arası 64 byte olur. (C11 derleyicide doğrulandı: sizeof 16 → 128, ofset farkı 64.)</li>
   </ol>
   <p class="co-sonuc"><b>Sonuç:</b> 112 byte'lık dolgu karşılığında coherence trafiği ortadan kalkar.</p>
-  <p class="co-ipucu"><b>💡 İpucu:</b> Bir başka çözüm: her thread kendi yerel değişkeninde sayıp sonucu en sonda bir kez paylaşılan değişkene yazsın.</p>
+  <p class="co-ipucu"><b>💡 İpucu:</b> Bir başka çözüm: her thread kendi yerel değişkeninde sayar. Sonucu en sonda bir kez paylaşılan değişkene yazar.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 6 (Orta) — Ölçümden paralel oranı tahmin et</div>
   <p><b>Soru:</b> Bir program 1 çekirdekte 52 s, 8 çekirdekte 10 s sürüyor. Paralel verimlilik (efficiency) nedir? Amdahl'ı varsayarak P'yi tahmin et ve 16 çekirdekte beklenen hızlanmayı bul.</p>
   <ol>
-    <li>Hızlanma S = 52 / 10 = 5,2. Verimlilik E = S / N = 5,2 / 8 = 0,65 → çekirdeklerin ortalama %65'i yararlı iş yapıyor.</li>
+    <li>Hızlanma S = 52 / 10 = 5,2. Verimlilik E = S / N = 5,2 / 8 = 0,65. Yani çekirdeklerin ortalama %65'i yararlı iş yapıyor.</li>
     <li>Amdahl: 1 / 5,2 = (1 − P) + P/8 → 0,1923 = 1 − 0,875·P → P ≈ 0,923.</li>
     <li>16 çekirdek: S = 1 / (0,077 + 0,923/16) ≈ 1 / (0,077 + 0,058) ≈ 7,4.</li>
     <li>Tavan: 1 / (1 − P) ≈ 13.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> Verimlilik %65, P ≈ %92; çekirdek sayısını 8'den 16'ya iki katına çıkarmak hızlanmayı yalnızca 5,2'den ≈ 7,4'e taşır.</p>
-  <p class="co-ipucu"><b>💡 İpucu:</b> Bu yolla bulunan P "etkin" bir orandır: gerçek sıralı kodun yanında senkronizasyon ve coherence maliyetlerini de içerir. Ölçüm her zaman iki çekirdek sayısında daha yapılıp tahminle karşılaştırılmalıdır.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> Verimlilik %65, P ≈ %92. Çekirdek sayısını 8'den 16'ya çıkarmak hızlanmayı yalnızca 5,2'den ≈ 7,4'e taşır.</p>
+  <p class="co-ipucu"><b>💡 İpucu:</b> Bu yolla bulunan P "etkin" bir orandır. Gerçek sıralı kodun yanında senkronizasyon ve coherence maliyetlerini de içerir. Ölçüm her zaman iki çekirdek sayısında yapılıp tahminle karşılaştırılmalıdır.</p>
 </div>
 
-<p><b>Sahada paralellik:</b> Derin öğrenme modellerinin eğitimi, büyük matris çarpımlarına dayandığı için neredeyse tamamen GPU'larda ve benzeri hızlandırıcılarda yapılır; aynı nedenle video kodlama, fizik simülasyonu ve kripto hesaplamaları da SIMD ve GPU'dan yararlanır. Sunucularda ise paralellik çoğunlukla <b>istek düzeyindedir</b>: bir web sunucusu binlerce bağımsız isteği farklı çekirdeklere dağıtır. Bu iş "utanç verici derecede paralel" (embarrassingly parallel) sayılır, çünkü istekler arasında neredeyse hiç sıralı kısım yoktur. Buna karşılık tek bir isteği hızlandırmak çoğu zaman Amdahl duvarına çarpar.</p>
+<p><b>Sahada paralellik:</b> Derin öğrenme modellerinin eğitimi büyük matris çarpımlarına dayanır. Bu yüzden neredeyse tamamen GPU'larda ve benzeri hızlandırıcılarda yapılır. Aynı nedenle video kodlama, fizik simülasyonu ve kripto hesaplamaları da SIMD ve GPU'dan yararlanır. Sunucularda paralellik çoğunlukla <b>istek düzeyindedir</b>. Bir web sunucusu binlerce bağımsız isteği farklı çekirdeklere dağıtır. Bu iş "utanç verici derecede paralel" (embarrassingly parallel) sayılır. İstekler arasında neredeyse hiç sıralı kısım yoktur. Buna karşılık tek bir isteği hızlandırmak çoğu zaman Amdahl sınırına çarpar.</p>
 
 <h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
 <ul>
-  <li><b>"Cache coherence varsa kilit gerekmez":</b> Coherence tek tek okuma ve yazmaların tutarlılığını sağlar; oku-değiştir-yaz dizilerinin bölünmezliği için atomik komut ya da kilit gerekir.</li>
-  <li><b>"Thread sayısı arttıkça hız artar":</b> Fiziksel çekirdek sayısını aşan thread'ler sırayla çalışır; bağlam değiştirme ve senkronizasyon maliyeti hızı düşürebilir.</li>
-  <li><b>"GPU her işte CPU'dan hızlıdır":</b> Dallanması bol, sıralı ya da küçük işlerde, veriyi GPU belleğine taşıma maliyeti ve warp divergence nedeniyle CPU daha hızlıdır.</li>
-  <li><b>Amdahl ile Gustafson'ı çelişkili sanmak:</b> İkisi farklı soruları cevaplar: sabit iş (Amdahl) ve çekirdek sayısıyla büyüyen iş (Gustafson).</li>
-  <li><b>SMT mantıksal çekirdeğini fiziksel çekirdek saymak:</b> İki mantıksal thread, aynı ALU ve cache'leri paylaşır.</li>
+  <li><b>"Cache coherence varsa kilit gerekmez":</b> Coherence, tek tek okuma ve yazmaların tutarlılığını sağlar. Oku-değiştir-yaz dizilerinin bölünmezliği için atomik komut ya da kilit gerekir.</li>
+  <li><b>"Thread sayısı arttıkça hız artar":</b> Fiziksel çekirdek sayısını aşan thread'ler sırayla çalışır. Bağlam değiştirme ve senkronizasyon maliyeti hızı düşürebilir.</li>
+  <li><b>"GPU her işte CPU'dan hızlıdır":</b> Dallanması bol, sıralı ya da küçük işlerde CPU daha hızlıdır. Nedenleri veriyi GPU belleğine taşıma maliyeti ve warp divergence'dır.</li>
+  <li><b>Amdahl ile Gustafson'ı çelişkili sanmak:</b> İkisi farklı soruları cevaplar. Amdahl sabit işi, Gustafson çekirdek sayısıyla büyüyen işi ele alır.</li>
+  <li><b>SMT mantıksal çekirdeğini fiziksel çekirdek saymak:</b> İki mantıksal thread aynı ALU ve cache'leri paylaşır.</li>
 </ul>
 
 <h3>🎓 Ders Sonu Alıştırmaları</h3>
 <ol>
-  <li><b>SIMD:</b> AVX-512 ile 32-bit float'larda kaç paralel işlem?
+  <li><b>SIMD:</b> AVX-512 ile 32-bit float'larda kaç paralel işlem yapılır?
     <details><summary><b>Cevabı göster</b></summary>512 / 32 = 16 float aynı anda.</details>
   </li>
-  <li><b>Multi-core:</b> 4-çekirdek sistemde 4 kat hız alır mıyız?
-    <details><summary><b>Cevabı göster</b></summary>Hayır — Amdahl. Sıralı kısım + senkronizasyon darboğazı.</details>
+  <li><b>Multi-core:</b> 4 çekirdekli sistemde 4 kat hız alır mıyız?
+    <details><summary><b>Cevabı göster</b></summary>Hayır — Amdahl. Sıralı kısım ve senkronizasyon darboğazı vardır.</details>
   </li>
-  <li><b>MESI:</b> Modified state ne demek?
-    <details><summary><b>Cevabı göster</b></summary>Line sadece bu core'da var ve değiştirildi (RAM'deki kopya eski) — başka core okumak isterse güncel veri bu core'dan verilir, RAM de güncellenir.</details>
+  <li><b>MESI:</b> Modified durumu ne demektir?
+    <details><summary><b>Cevabı göster</b></summary>Line sadece bu çekirdekte vardır ve değiştirilmiştir. RAM'deki kopya eskidir. Başka çekirdek okumak isterse güncel veri bu çekirdekten verilir. RAM de güncellenir.</details>
   </li>
-  <li><b>Hyper-Threading:</b> 4-core 8-thread CPU gerçekten 8 paralel işlem yapar mı?
-    <details><summary><b>Cevabı göster</b></summary>Hayır. 8 thread'i 4 çekirdeğe paylaştırır; ALU/cache paylaşılır.</details>
+  <li><b>Hyper-Threading:</b> 4 çekirdekli, 8 thread'li CPU gerçekten 8 paralel işlem yapar mı?
+    <details><summary><b>Cevabı göster</b></summary>Hayır. 8 thread'i 4 çekirdeğe paylaştırır. ALU ve cache paylaşılır.</details>
   </li>
-  <li><b>GPU vs CPU:</b> Matrix çarpımı için hangisi daha iyi?
-    <details><summary><b>Cevabı göster</b></summary>GPU — aynı işlem binlerce eleman için; massively parallel.</details>
+  <li><b>GPU vs CPU:</b> Matris çarpımı için hangisi daha iyidir?
+    <details><summary><b>Cevabı göster</b></summary>GPU. Aynı işlem binlerce eleman için yapılır. Bu, massively parallel bir iştir.</details>
   </li>
-  <li><b>Amdahl:</b> P=0.95, 1000 çekirdek. Max speedup?
-    <details><summary><b>Cevabı göster</b></summary>1/(0.05 + 0.95/1000) ≈ 19.6x. Asymptot = 1/0.05 = 20x.</details>
+  <li><b>Amdahl:</b> P = 0,95, 1000 çekirdek. Maksimum hızlanma nedir?
+    <details><summary><b>Cevabı göster</b></summary>1/(0.05 + 0.95/1000) ≈ 19.6x. Asimptot = 1/0.05 = 20x.</details>
   </li>
-  <li><b>False Sharing:</b> İki thread aynı cache line'da farklı değişken kullanırsa?
-    <details><summary><b>Cevabı göster</b></summary>False sharing — cache ping-pong, performans çöker.</details>
+  <li><b>False Sharing:</b> İki thread aynı cache line'da farklı değişken kullanırsa ne olur?
+    <details><summary><b>Cevabı göster</b></summary>False sharing oluşur. Cache ping-pong yaşanır ve performans çöker.</details>
   </li>
-  <li><b>NUMA:</b> NUMA'lı sistemde thread yerleşimi neden önemli?
-    <details><summary><b>Cevabı göster</b></summary>Kendi soket'indeki (yerel) RAM'e erişim uzak RAM'e göre tipik olarak 1,5-2x hızlı; yanlış yerleşim bellek yoğun işleri belirgin biçimde yavaşlatır.</details>
+  <li><b>NUMA:</b> NUMA'lı sistemde thread yerleşimi neden önemlidir?
+    <details><summary><b>Cevabı göster</b></summary>Kendi soketindeki (yerel) RAM'e erişim, uzak RAM'e göre tipik olarak 1,5-2x hızlıdır. Yanlış yerleşim bellek yoğun işleri belirgin biçimde yavaşlatır.</details>
   </li>
 </ol>
 
 
 <div class="ders-nav"><a href="/blog/mimari/data10/">← 10. Virtual Memory</a><a href="/blog/mimari/">📚 Ders ana sayfası</a><a href="/blog/mimari/data12/">12. Mini CPU Simülatörü →</a></div>
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

@@ -19,11 +19,11 @@
     <article class="post-content" style="text-align:justify"><div class="container">
 <div class="hedef"><b>🎯 Bu derste öğrenecekleriniz</b>
 <ul>
-<li>Görüntü toplama/çıkarmada <b>doyurmalı (saturating)</b> OpenCV aritmetiği ile NumPy'ın <b>taşan (wrap-around)</b> aritmetiği arasındaki fark,</li>
-<li><code>cv2.addWeighted</code> ile doğrusal karışım ve geçiş (cross-fade) efekti,</li>
-<li>Piksel bazlı <b>alfa karışımı</b> (alpha blending) ve saydam PNG bindirme,</li>
-<li><code>bitwise_and/or/xor/not</code> ve <b>maske</b> ile logo yerleştirme,</li>
-<li>Karışım sonuçlarını elle hesaplayabilme.</li>
+<li>Görüntü toplama ve çıkarmada <b>doyurmalı (saturating)</b> OpenCV aritmetiği ile NumPy'ın <b>taşan (wrap-around)</b> aritmetiği arasındaki farkı,</li>
+<li><code>cv2.addWeighted</code> ile doğrusal karışımı ve geçiş (cross-fade) efektini,</li>
+<li>Piksel bazlı <b>alfa karışımını</b> (alpha blending) ve saydam PNG bindirmeyi,</li>
+<li><code>bitwise_and/or/xor/not</code> ile <b>maske</b> kullanarak logo yerleştirmeyi,</li>
+<li>Karışım sonuçlarını elle hesaplamayı.</li>
 </ul></div>
 
 <div class="viz-card">
@@ -40,10 +40,10 @@
   <div class="viz-caption">addWeighted her pikselde ağırlıklı ortalama alır; α + β = 1 seçilirse ortalama parlaklık korunur.</div>
 </div>
 
-<div class="sezgi"><b>💡 Sezgi / Neden önemli?</b> Görüntüler sayı matrisleridir, toplanabilir; ama 8 bitlik piksel en fazla 255 olduğundan "200 + 100" kritiktir: OpenCV 255'te durdurur (doyurma), NumPy başa sarar (300 − 256 = 44). Konu; filigran, saydam logo, sahne geçişi, AR bindirme ve maskeyle bölge seçmenin temelidir.</div>
+<div class="sezgi"><b>💡 Sezgi / Neden önemli?</b> Görüntüler sayı matrisleridir ve toplanabilir. Ama 8 bitlik bir piksel en fazla 255 olabilir. Bu yüzden "200 + 100" işlemi kritiktir. OpenCV 255'te durur (doyurma). NumPy ise başa sarar (300 − 256 = 44). Bu konu; filigran, saydam logo, sahne geçişi, AR bindirme ve maskeyle bölge seçmenin temelidir.</div>
 
-<h3>1. Görüntü Aritmetiği: <code>cv2.add</code> vs <code>+</code></h3>
-<p><b>Doyurma (saturation)</b>: sonuç izin verilen aralığın dışına çıkarsa en yakın sınıra (0 veya 255) kırpılır. <b>Taşma (overflow / wrap-around)</b>: sonuç modulo 256 alınır.</p>
+<h3>1. Görüntü Aritmetiği: <code>cv2.add</code> ve <code>+</code></h3>
+<p><b>Doyurma (saturation)</b>: Sonuç izin verilen aralığın dışına çıkarsa en yakın sınıra (0 veya 255) kırpılır. <b>Taşma (overflow / wrap-around)</b>: Sonuç modulo 256 alınır.</p>
 <pre>
 import cv2
 import numpy as np
@@ -60,10 +60,10 @@ print(b - a)               # [[156]]  -100 % 256
 img = cv2.imread('resim.jpg')
 parlak = cv2.add(img, np.full(img.shape, 50, np.uint8))  # her kanala +50, 255'te dur
 </pre>
-<div class="ipucu">⚠️ <code>cv2.add(img, 50)</code> gibi tek bir skaler verildiğinde davranış OpenCV sürümüne göre değişir: bazı sürümlerde skaler (50, 0, 0, 0) olarak yorumlanır ve yalnızca <b>ilk kanala</b> (B) eklenir (yeni sürümlerde tüm kanallara eklenir). Sürümden bağımsız doğru sonuç için aynı boyutta dizi ya da <code>(50, 50, 50, 0)</code> tuple'ı verin.</div>
+<div class="ipucu">⚠️ Dikkat: <code>cv2.add(img, 50)</code> gibi tek bir skaler verildiğinde davranış OpenCV sürümüne göre değişir. Bazı sürümlerde skaler (50, 0, 0, 0) olarak yorumlanır ve yalnızca <b>ilk kanala</b> (B) eklenir. Yeni sürümlerde tüm kanallara eklenir. Sürümden bağımsız doğru sonuç için aynı boyutta bir dizi ya da <code>(50, 50, 50, 0)</code> tuple'ı verin.</div>
 
 <h3>2. Ağırlıklı Toplam — <code>cv2.addWeighted</code></h3>
-<p>Formül: <b>dst = saturate(round(α·src1 + β·src2 + γ))</b>. α ve β ağırlıklar, γ her piksele eklenen sabit (parlaklık kaydırma). İki görüntü <b>aynı boyutta ve aynı tipte</b> olmalıdır.</p>
+<p>Formül: <b>dst = saturate(round(α·src1 + β·src2 + γ))</b>. α ve β ağırlıklardır. γ her piksele eklenen sabittir (parlaklık kaydırma). İki görüntü <b>aynı boyutta ve aynı tipte</b> olmalıdır.</p>
 <pre>
 A = cv2.imread('manzara1.jpg')
 B = cv2.imread('manzara2.jpg')
@@ -82,7 +82,7 @@ cv2.destroyAllWindows()
 </pre>
 
 <h3>3. Alfa Karışımı (Alpha Blending)</h3>
-<p>addWeighted tüm görüntüye <b>tek</b> bir α uygular. <b>Alfa kanalı</b> ise her piksel için ayrı bir saydamlık değeri (0–255) taşır. Piksel bazlı formül (α ∈ [0, 1]):</p>
+<p><code>addWeighted</code> tüm görüntüye <b>tek</b> bir α uygular. <b>Alfa kanalı</b> ise her piksel için ayrı bir saydamlık değeri (0–255) taşır. Piksel bazlı formül (α ∈ [0, 1]):</p>
 <p style="text-align:center"><b>sonuç = α · ön_plan + (1 − α) · arka_plan</b></p>
 <pre>
 import cv2
@@ -102,17 +102,17 @@ karisik = alfa * on + (1 - alfa) * roi
 arka[y:y+h, x:x+w] = karisik.astype(np.uint8)
 cv2.imwrite('sonuc.jpg', arka)
 </pre>
-<p><code>alfa</code>'yı <code>[:, :, 3:4]</code> ile almak (h, w, 1) şeklini korur; böylece NumPy onu 3 renk kanalına otomatik olarak <b>yayınlar (broadcasting)</b>. <code>[:, :, 3]</code> yazılsaydı (h, w) olurdu ve çarpma hata verirdi.</p>
+<p><code>alfa</code> değerini <code>[:, :, 3:4]</code> ile alırız. Bu, (h, w, 1) şeklini korur. Böylece NumPy onu 3 renk kanalına otomatik olarak <b>yayınlar (broadcasting)</b>. <code>[:, :, 3]</code> yazılsaydı şekil (h, w) olurdu ve çarpma hata verirdi.</p>
 
 <h4>Alfa karışımının geometrik anlamı</h4>
-<p>α·ön + (1 − α)·arka, iki renk arasında <b>doğrusal enterpolasyondur</b> (lerp): sonuç (B, G, R) uzayında iki rengi birleştiren doğru parçası üzerindedir (α = 0 arka plan, α = 1 ön plan, α = 0,5 orta nokta). Ağırlıklar negatif değil ve toplamları 1 olduğundan (dışbükey birleşim) sonuç iki rengin dışına çıkmaz; doyma/taşma olmaz. <code>addWeighted</code>'de α + β ≠ 1 ise bu güvence kalkar (Örnek 1(c)).</p>
-<p>Geçiş (cross-fade) de aynı formüldür: α zamanla 0'dan 1'e çıkarılır.</p>
+<p>α·ön + (1 − α)·arka, iki renk arasında <b>doğrusal enterpolasyondur</b> (lerp). Sonuç, (B, G, R) uzayında iki rengi birleştiren doğru parçası üzerindedir. α = 0 arka plandır, α = 1 ön plandır, α = 0,5 ise orta noktadır. Ağırlıklar negatif değildir ve toplamları 1'dir (dışbükey birleşim). Bu yüzden sonuç iki rengin dışına çıkmaz. Doyma ve taşma olmaz. <code>addWeighted</code> ile α + β ≠ 1 ise bu güvence kalkar (Örnek 1(c)).</p>
+<p>Geçiş (cross-fade) da aynı formüldür. α zamanla 0'dan 1'e çıkarılır.</p>
 
 <h4>Diğer karışım modları: çarpma ve perde</h4>
 <p>Fotoğraf düzenleme programlarındaki katman modları da basit piksel formülleridir (değerler 0–255):</p>
 <ul>
-<li><b>Çarpma (multiply):</b> a·b / 255. 255 (beyaz) ile çarpmak değiştirmez, 0 (siyah) ile çarpmak siyah yapar; sonuç her zaman iki girdiden de koyudur. Gölge eklemek için kullanılır.</li>
-<li><b>Perde (screen):</b> 255 − (255 − a)(255 − b) / 255. Çarpmanın "negatif" karşılığıdır; sonuç her zaman iki girdiden de açıktır. Işık, parlama ve sis efektleri için kullanılır.</li>
+<li><b>Çarpma (multiply):</b> a·b / 255. 255 (beyaz) ile çarpmak değeri değiştirmez. 0 (siyah) ile çarpmak siyah yapar. Sonuç her zaman iki girdiden de koyudur. Gölge eklemek için kullanılır.</li>
+<li><b>Perde (screen):</b> 255 − (255 − a)(255 − b) / 255. Bu, çarpmanın tersidir. Sonuç her zaman iki girdiden de açıktır. Işık, parlama ve sis efektlerinde kullanılır.</li>
 </ul>
 <p><b>Mini örnek:</b> a = 200, b = 100.</p>
 <ul>
@@ -122,16 +122,16 @@ cv2.imwrite('sonuc.jpg', arka)
 </ul>
 
 <h3>4. Bitwise (Bit Düzeyinde) İşlemler ve Maskeler</h3>
-<p>Bitwise işlemler her pikselin ikili gösterimindeki bitler üzerinde mantık işlemi yapar. 0 (00000000) ve 255 (11111111) içeren maskelerle kullanıldığında "seç / sil" anahtarı gibi davranırlar.</p>
+<p>Bitwise işlemler, her pikselin ikili gösterimindeki bitler üzerinde mantık işlemi yapar. 0 (00000000) ve 255 (11111111) içeren maskelerle kullanılırlar. Maske beyaz olan yerleri seçer veya siler.</p>
 <table>
 <tr><th>İşlem</th><th>Maske ile etkisi</th><th>Tipik kullanım</th></tr>
-<tr><td><code>bitwise_and(img, img, mask=m)</code></td><td>Maskenin beyaz olduğu yeri tut, geri kalanı siyah yap</td><td>Bölge seçme</td></tr>
-<tr><td><code>bitwise_or</code></td><td>İki görüntüyü "üst üste koy"</td><td>Siyah zeminli parçaları birleştirme</td></tr>
-<tr><td><code>bitwise_xor</code></td><td>Farklı olan yerler</td><td>Değişim tespiti</td></tr>
-<tr><td><code>bitwise_not</code></td><td>Tersini al (255 − x)</td><td>Maskeyi tersine çevirme</td></tr>
+<tr><td><code>bitwise_and(img, img, mask=m)</code></td><td>Maskenin beyaz olduğu yeri tutar, geri kalanı siyah yapar</td><td>Bölge seçme</td></tr>
+<tr><td><code>bitwise_or</code></td><td>İki görüntüyü üst üste koyar</td><td>Siyah zeminli parçaları birleştirme</td></tr>
+<tr><td><code>bitwise_xor</code></td><td>Farklı olan yerleri verir</td><td>Değişim tespiti</td></tr>
+<tr><td><code>bitwise_not</code></td><td>Tersini alır (255 − x)</td><td>Maskeyi tersine çevirme</td></tr>
 </table>
 <pre>
-# Klasik "logoyu resmin köşesine yerleştir" (saydamlık kanalı yokken)
+# Saydamlık kanalı olmadan logoyu resmin köşesine yerleştirme
 img  = cv2.imread('manzara.jpg')
 logo = cv2.imread('logo.jpg')               # siyah zemin üzerinde logo
 h, w = logo.shape[:2]
@@ -155,24 +155,24 @@ img[0:h, 0:w] = cv2.add(arka_kisim, logo_kisim)
 <ol>
 <li>(a) 0,7·200 + 0,3·100 + 0 = 140 + 30 + 0 = <b>170</b>.</li>
 <li>(b) 140 + 30 + 20 = <b>190</b>.</li>
-<li>(c) 0,7·200 + 0,7·100 + 0 = 140 + 70 = <b>210</b> (α+β = 1,4 → görüntü genel olarak parlar).</li>
+<li>(c) 0,7·200 + 0,7·100 + 0 = 140 + 70 = <b>210</b>. α+β = 1,4 olduğundan görüntü genel olarak parlar.</li>
 <li>(d) Her kanal ayrı hesaplanır:<br>
 B: 0,7·200 + 0,3·40 + 10 = 140 + 12 + 10 = 162<br>
 G: 0,7·100 + 0,3·180 + 10 = 70 + 54 + 10 = 134<br>
 R: 0,7·50 + 0,3·220 + 10 = 35 + 66 + 10 = 111 → <b>(162, 134, 111)</b>.</li>
 </ol>
-<p><b>Sonuç:</b> 170, 190, 210 (OpenCV ile doğrulandı); (d) için (162, 134, 111).</p>
-<div class="ipucu">⚠️ α+β &gt; 1 seçilirse açık renkli bölgeler kolayca 255'e doyar ve detay kaybolur.</div>
+<p><b>Sonuç:</b> 170, 190, 210 (OpenCV ile doğrulandı). (d) için (162, 134, 111).</p>
+<div class="ipucu">⚠️ Dikkat: α+β &gt; 1 seçilirse açık renkli bölgeler kolayca 255'e doyar ve detay kaybolur.</div>
 </div>
 
 <div class="ornek">
 <h4>Örnek 2 — Doyurma mı, taşma mı?</h4>
-<p><b>Soru:</b> uint8 a = 200, b = 100 için <code>cv2.add(a,b)</code>, <code>a+b</code>, <code>cv2.subtract(b,a)</code>, <code>b−a</code> sonuçlarını bulun.</p>
+<p><b>Soru:</b> uint8 a = 200, b = 100 için <code>cv2.add(a,b)</code>, <code>a+b</code>, <code>cv2.subtract(b,a)</code> ve <code>b−a</code> sonuçlarını bulun.</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li><code>cv2.add</code>: 300 → 255'e kırp → <b>255</b>.</li>
+<li><code>cv2.add</code>: 300 → 255'e kırpılır → <b>255</b>.</li>
 <li><code>a+b</code>: 300 mod 256 = <b>44</b>.</li>
-<li><code>cv2.subtract</code>: −100 → 0'a kırp → <b>0</b>.</li>
+<li><code>cv2.subtract</code>: −100 → 0'a kırpılır → <b>0</b>.</li>
 <li><code>b−a</code>: −100 mod 256 = 256 − 100 = <b>156</b>.</li>
 </ol>
 <p><b>Sonuç:</b> 255, 44, 0, 156. Parlak bölgede "kararan" ya da karanlık bölgede "parlayan" garip noktalar görürseniz NumPy taşmasından şüphelenin.</p>
@@ -181,15 +181,15 @@ R: 0,7·50 + 0,3·220 + 10 = 35 + 66 + 10 = 111 → <b>(162, 134, 111)</b>.</li>
 
 <div class="ornek">
 <h4>Örnek 3 — Yuvarlama ayrıntısı</h4>
-<p><b>Soru:</b> <code>cv2.addWeighted(101, 0.5, 100, 0.5, 0)</code> sonucu 100 mü 101 mi?</p>
+<p><b>Soru:</b> <code>cv2.addWeighted(101, 0.5, 100, 0.5, 0)</code> sonucu 100 mü, 101 mi?</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>0,5·101 + 0,5·100 = 100,5.</li>
-<li>OpenCV, tam yarımlarda "en yakın çifte yuvarla" (round half to even, banker's rounding) kuralını kullanır.</li>
+<li>OpenCV, tam yarımlarda "en yakın çifte yuvarla" kuralını (round half to even, banker's rounding) kullanır.</li>
 <li>100,5 → çift olan 100.</li>
 </ol>
 <p><b>Sonuç:</b> <b>100</b> (venv'de doğrulandı). 101,5 olsaydı 102 çıkardı.</p>
-<div class="ipucu">💡 Bu tür ±1 farklar normaldir; iki yöntemi karşılaştırırken <code>np.array_equal</code> yerine <code>np.abs(x−y).max() ≤ 1</code> kontrolü yapın.</div>
+<div class="ipucu">💡 Bu tür ±1 farklar normaldir. İki yöntemi karşılaştırırken <code>np.array_equal</code> yerine <code>np.abs(x−y).max() ≤ 1</code> kontrolü yapın.</div>
 </div>
 
 <div class="ornek">
@@ -204,31 +204,31 @@ R: 0,7·50 + 0,3·220 + 10 = 35 + 66 + 10 = 111 → <b>(162, 134, 111)</b>.</li>
 <li>R: 0,502·255 + 0,498·50 = 128 + 24,9 = 152,9.</li>
 <li><code>astype(uint8)</code> kesirli kısmı <b>atar</b>: (99, 49, 152).</li>
 </ol>
-<p><b>Sonuç:</b> ≈ (99,6; 49,8; 152,9) → uint8: (99, 49, 152). Yuvarlamak için <code>np.round(...)</code> sonra <code>astype</code>: (100, 50, 153).</p>
-<div class="ipucu">⚠️ Alfa'yı 255'e bölmeyi unutmak sonucu tamamen bozar (α=128 ile çarpınca değerler binlere çıkar).</div>
+<p><b>Sonuç:</b> ≈ (99,6; 49,8; 152,9). uint8 değeri: (99, 49, 152). Yuvarlamak için önce <code>np.round(...)</code>, sonra <code>astype</code> kullanın: (100, 50, 153).</p>
+<div class="ipucu">⚠️ Dikkat: Alfa'yı 255'e bölmeyi unutmak sonucu tamamen bozar. α = 128 ile çarpınca değerler binlere çıkar.</div>
 </div>
 
 <div class="ornek">
 <h4>Örnek 5 — Bitwise işlemleri bit bit (zor)</h4>
-<p><b>Soru:</b> x = 202 (11001010₂), y = 170 (10101010₂). AND, OR, XOR ve NOT x sonuçlarını bulun. Maske <code>[255, 0]</code> ile <code>bitwise_and(img, img, mask=m)</code> 2 piksellik <code>[(10,20,30), (40,50,60)]</code> görüntüsünde ne verir?</p>
+<p><b>Soru:</b> x = 202 (11001010₂), y = 170 (10101010₂). AND, OR, XOR ve x'in NOT sonuçlarını bulun. Maske <code>[255, 0]</code> ile <code>bitwise_and(img, img, mask=m)</code>, 2 piksellik <code>[(10,20,30), (40,50,60)]</code> görüntüsünde ne verir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Bit sırası (7→0): x = 1 1 0 0 1 0 1 0, y = 1 0 1 0 1 0 1 0.</li>
 <li>AND (ikisi de 1 ise 1): 1 0 0 0 1 0 1 0₂ = 128 + 8 + 2 = <b>138</b>.</li>
 <li>OR (biri 1 ise 1): 1 1 1 0 1 0 1 0₂ = 128 + 64 + 32 + 8 + 2 = <b>234</b>.</li>
 <li>XOR (farklıysa 1): 0 1 1 0 0 0 0 0₂ = 64 + 32 = <b>96</b>.</li>
-<li>NOT x (her bit ters): 0 0 1 1 0 1 0 1₂ = 32 + 16 + 4 + 1 = 53; kontrol: 255 − 202 = <b>53</b>.</li>
-<li>Maskeli AND: maskenin 255 olduğu 1. piksel aynen kalır (x AND x = x), 0 olduğu 2. piksel siyah olur → <code>[(10,20,30), (0,0,0)]</code>.</li>
+<li>NOT x (her bit ters): 0 0 1 1 0 1 0 1₂ = 32 + 16 + 4 + 1 = 53. Kontrol: 255 − 202 = <b>53</b>.</li>
+<li>Maskeli AND: Maskenin 255 olduğu 1. piksel aynen kalır (x AND x = x). Maskenin 0 olduğu 2. piksel siyah olur → <code>[(10,20,30), (0,0,0)]</code>.</li>
 </ol>
-<p><b>Sonuç:</b> 138, 234, 96, 53; <code>[(10,20,30),(0,0,0)]</code> (hepsi OpenCV ile doğrulandı).</p>
-<div class="ipucu">💡 <code>mask</code> parametresi tek kanallı <code>uint8</code> olmalı ve görüntüyle aynı yükseklik/genişlikte olmalıdır.</div>
+<p><b>Sonuç:</b> 138, 234, 96, 53. Maskeli sonuç <code>[(10,20,30),(0,0,0)]</code>. Hepsi OpenCV ile doğrulandı.</p>
+<div class="ipucu">💡 <code>mask</code> parametresi tek kanallı <code>uint8</code> olmalıdır. Görüntüyle aynı yükseklik ve genişlikte olmalıdır.</div>
 </div>
 
 <h3>⚠️ Kavram Yanılgıları</h3>
 <ul>
-<li><b>"Bitwise AND, iki görüntünün ortak kısmını bulur."</b> Yalnızca 0/255 maskelerle bu anlamı taşır. Sıradan gri değerlerde AND bitlerle oynar: 128 (10000000) AND 127 (01111111) = 0 olur, oysa iki değer birbirine çok yakındır. Görüntü benzerliği için <code>absdiff</code> veya karışım kullanılmalıdır.</li>
-<li><b>"addWeighted ile maske uygularım."</b> addWeighted tüm görüntüye tek ağırlık uygular; bölgesel işlem için ya piksel bazlı alfa ya da bitwise + maske gerekir.</li>
-<li><b>"Karışım, iki fotoğrafın ışığını gerçekten toplar."</b> Piksel değerleri gama eğrisiyle kodlandığı için (bkz. Ders 1) sRGB değerlerinin ortalaması, fiziksel olarak iki ışığın ortalamasına tam karşılık gelmez; karışımlar biraz koyu görünebilir. Görsel efektlerde bu çoğu zaman önemsizdir, fiziksel doğruluk gereken işlerde (HDR, Ders 28) değerler önce doğrusal hâle getirilir.</li>
+<li><b>"Bitwise AND, iki görüntünün ortak kısmını bulur."</b> Bu anlam yalnızca 0/255 maskelerle geçerlidir. Sıradan gri değerlerde AND bitlerle işlem yapar. Örneğin 128 (10000000) AND 127 (01111111) = 0 olur. Oysa iki değer birbirine çok yakındır. Görüntü benzerliği için <code>absdiff</code> veya karışım kullanın.</li>
+<li><b>"addWeighted ile maske uygularım."</b> addWeighted tüm görüntüye tek ağırlık uygular. Bölgesel işlem için piksel bazlı alfa ya da bitwise ve maske gerekir.</li>
+<li><b>"Karışım, iki fotoğrafın ışığını gerçekten toplar."</b> Piksel değerleri gama eğrisiyle kodlanır (bkz. Ders 1). Bu yüzden sRGB değerlerinin ortalaması, iki ışığın fiziksel ortalamasına tam karşılık gelmez. Karışımlar biraz koyu görünebilir. Görsel efektlerde bu çoğu zaman önemsizdir. Fiziksel doğruluk gereken işlerde (HDR, Ders 28) değerleri önce doğrusal hâle getirin.</li>
 </ul>
 <p><b>🌍 Gerçek dünya:</b> Yarı saydam TV logoları, geçiş efektleri, AR bindirme, yeşil perde (alfa maskesi) ve BT/PET gibi taramaların katman olarak üst üste gösterilmesi.</p>
 
@@ -237,27 +237,28 @@ R: 0,7·50 + 0,3·220 + 10 = 35 + 66 + 10 = 111 → <b>(162, 134, 111)</b>.</li>
 <li>İki resmi α = 0,25 / 0,5 / 0,75 ile karıştırıp yan yana gösterin.
 <details class="cevap"><summary>Cevabı göster</summary><code>np.hstack([cv2.addWeighted(A, a, B, 1-a, 0) for a in (0.25, 0.5, 0.75)])</code></details></li>
 <li>Parlaklığı +60 artırın: bir kez <code>cv2.add</code> ile, bir kez <code>img + 60</code> ile. Farkı açıklayın.
-<details class="cevap"><summary>Cevabı göster</summary><code>cv2.add(img, np.full_like(img, 60))</code> beyazda durur; <code>img + 60</code> 196 ve üzerindeki pikselleri taşırıp karartır (ör. 220+60 → 24).</details></li>
+<details class="cevap"><summary>Cevabı göster</summary><code>cv2.add(img, np.full_like(img, 60))</code> beyazda durur. <code>img + 60</code> ise 196 ve üzerindeki pikselleri taşırıp karartır (ör. 220+60 → 24).</details></li>
 <li>Bir resmin sağ alt köşesine yarı saydam (α=0,4) metin filigranı koyun.
 <details class="cevap"><summary>Cevabı göster</summary><code>k = img.copy(); cv2.putText(k, 'FILIGRAN', (w-220, h-20), cv2.FONT_HERSHEY_SIMPLEX, 1, (255,255,255), 2); img = cv2.addWeighted(k, 0.4, img, 0.6, 0)</code></details></li>
-<li>Saydam PNG logoyu verilen (x, y) konumuna yerleştiren <code>bindir(arka, logo, x, y)</code> fonksiyonu yazın; logo kenardan taşıyorsa kırpın.
-<details class="cevap"><summary>Cevabı göster</summary>Taşan kısım için <code>h = min(h, H-y); w = min(w, W-x); logo = logo[:h, :w]</code>; sonra Bölüm 3'teki alfa formülü.</details></li>
-<li>İki ardışık video karesinin <code>bitwise_xor</code>'unu alın. Hangi bölgeler parlak görünür?
-<details class="cevap"><summary>Cevabı göster</summary>Değişen (hareketli) bölgeler; değişmeyen pikseller x XOR x = 0 → siyah. (Pratikte <code>cv2.absdiff</code> daha anlamlı bir fark ölçüsüdür; bkz. 22. ders.)</details></li>
+<li>Saydam PNG logoyu verilen (x, y) konumuna yerleştiren <code>bindir(arka, logo, x, y)</code> fonksiyonunu yazın. Logo kenardan taşıyorsa kırpın.
+<details class="cevap"><summary>Cevabı göster</summary>Taşan kısım için <code>h = min(h, H-y); w = min(w, W-x); logo = logo[:h, :w]</code> kullanın. Sonra Bölüm 3'teki alfa formülünü uygulayın.</details></li>
+<li>İki ardışık video karesinin <code>bitwise_xor</code> sonucunu alın. Hangi bölgeler parlak görünür?
+<details class="cevap"><summary>Cevabı göster</summary>Değişen (hareketli) bölgeler parlak görünür. Değişmeyen pikseller x XOR x = 0 olur ve siyah görünür. Pratikte <code>cv2.absdiff</code> daha anlamlı bir fark ölçüsüdür. Bkz. 22. ders.</details></li>
 <li>Dairesel maske ile bir resmin yalnızca ortadaki dairesel bölgesini gösterin.
 <details class="cevap"><summary>Cevabı göster</summary><code>m = np.zeros((h,w), np.uint8); cv2.circle(m, (w//2, h//2), min(h,w)//3, 255, -1); out = cv2.bitwise_and(img, img, mask=m)</code></details></li>
 </ol>
 
 <div class="ozet"><b>📌 Özet</b>
 <ul>
-<li>OpenCV aritmetiği doyurur (0–255'te durur), NumPy uint8 aritmetiği taşar (mod 256).</li>
-<li><code>addWeighted</code>: α·A + β·B + γ; aynı boyut ve tip şart; α+β=1 parlaklığı korur.</li>
-<li>Alfa karışımı her pikselde ayrı α kullanır: α·ön + (1−α)·arka; float'ta hesaplayın.</li>
-<li>Bitwise işlemler + 0/255 maskeler bölge seçmek ve logo yerleştirmek için kullanılır.</li>
+<li>OpenCV aritmetiği doyurur (0–255'te durur). NumPy uint8 aritmetiği taşar (mod 256).</li>
+<li><code>addWeighted</code>: α·A + β·B + γ. Aynı boyut ve tip şarttır. α+β=1 parlaklığı korur.</li>
+<li>Alfa karışımı her pikselde ayrı α kullanır: α·ön + (1−α)·arka. Float'ta hesaplayın.</li>
+<li>Bitwise işlemler ve 0/255 maskeler, bölge seçmek ve logo yerleştirmek için kullanılır.</li>
 </ul></div>
 
 <div class="ders-nav"><a href="/blog/imageprocessing/img_merge/index.html">← 7. Görüntü Birleştirme</a><a href="/blog/imageprocessing/index.html">📚 Ders Ana Sayfası</a><a href="/blog/imageprocessing/img_tresh/index.html">9. Eşikleme (Threshold) →</a></div>
-      </div></article></div></div>
+      </div>
+</article></div></div>
     <footer class="fixed-bottom">© Copyright 2025 Evrim Ersin Kangal.</footer>
   <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script><script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script></body>
 </html>

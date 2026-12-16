@@ -89,8 +89,8 @@
 
 <h3>1. Sahiplik Modelleri</h3>
 
-<p>Bir kaynağın "sahibi" o kaynağı serbest bırakmaktan sorumlu olan koddur. <b>Akıllı pointer</b> (smart pointer), sahipliği tipe kodlayan ve yıkıcısında kaynağı otomatik bırakan RAII sınıfıdır. <b>Control block</b>, <code>shared_ptr</code>'ın güçlü (strong) ve zayıf (weak) sayaçlarını ve deleter'ı tuttuğu ayrı bellek parçasıdır. C++'ta üç sahiplik biçimi vardır:</p>
-<p>Aşağıdaki kısa program üç sahiplik biçiminin davranışını gösterir. Çıktı deterministiktir.</p>
+<p>Kaynağın sahibi, o kaynağı serbest bırakmaktan sorumlu olan koddur. <b>Akıllı pointer</b> (smart pointer), sahipliği tipe kodlayan ve yıkıcısında kaynağı otomatik olarak bırakan bir RAII sınıfıdır. <b>Control block</b>, <code>shared_ptr</code>'ın güçlü (strong) ve zayıf (weak) sayaçlarını ve deleter'ı tuttuğu ayrı bellek parçasıdır. C++'ta üç sahiplik biçimi vardır:</p>
+<p>Aşağıdaki kısa program üç sahiplik biçiminin davranışını gösterir. Çıktı her çalıştırmada aynıdır.</p>
 <pre>
 // owners.cpp — tek sahip, paylaşımlı sahip ve ham görünüm
 #include &lt;iostream&gt;
@@ -118,10 +118,10 @@ int main() {
 
 <table>
   <tr><th>Smart Pointer</th><th>Sahiplik</th><th>Boyut</th><th>Atomic?</th><th>Kullanım</th></tr>
-  <tr><td><code>std::unique_ptr&lt;T&gt;</code></td><td>Tekil</td><td>8 B (pointer)</td><td>—</td><td>Çoğu durum — varsayılan tercih</td></tr>
+  <tr><td><code>std::unique_ptr&lt;T&gt;</code></td><td>Tekil</td><td>8 B (pointer)</td><td>—</td><td>Çoğu durum için varsayılan tercih</td></tr>
   <tr><td><code>std::shared_ptr&lt;T&gt;</code></td><td>Paylaşımlı (refcount)</td><td>16 B</td><td>✅</td><td>Birden fazla sahibi olan kaynak</td></tr>
   <tr><td><code>std::weak_ptr&lt;T&gt;</code></td><td>Sahip değil — gözlemci</td><td>16 B</td><td>✅</td><td>Cycle kırma, opsiyonel referans</td></tr>
-  <tr><td>Raw pointer <code>T*</code></td><td>Sahip değil (modern)</td><td>8 B</td><td>—</td><td>Borç alma, "view"</td></tr>
+  <tr><td>Raw pointer <code>T*</code></td><td>Sahip değil (modern)</td><td>8 B</td><td>—</td><td>Ödünç alma, "view"</td></tr>
 </table>
 
 <h3>2. <code>unique_ptr</code> — Sıfır Maliyetli Sahiplik</h3>
@@ -146,7 +146,7 @@ p2.reset(new Widget());           // eski sahipliği bırak, yeniyi al
 </pre>
 
 <div class="ozet-kutu">
-  <b><code>unique_ptr</code> niçin sıfır maliyet?</b> Sadece bir <code>T*</code> üyesi vardır; tüm metodları <code>inline</code>; derleyici çoğu durumda raw pointer ile <i>aynı</i> asm üretir. Boyutu sizeof(T*) = 8 byte. Custom deleter <i>durum</i> taşıyorsa (fonksiyon pointer'ı veya yakalama yapan lambda) boyut 16 byte'a çıkar; durumsuz lambda deleter'da 8 byte kalır (bkz. Çözümlü Örnek 2).
+  <b><code>unique_ptr</code> neden sıfır maliyetlidir?</b> Yalnızca bir <code>T*</code> üyesi vardır. Tüm metodları <code>inline</code> tanımlıdır. Derleyici çoğu durumda ham pointer ile <i>aynı</i> assembly üretir. Boyutu sizeof(T*) = 8 byte'tır. Özel deleter durum taşıyorsa (fonksiyon pointer'ı veya yakalama yapan lambda) boyut 16 byte'a çıkar. Durumsuz lambda deleter'da 8 byte kalır (bkz. Çözümlü Örnek 2).
 </div>
 
 <h3>3. Custom Deleter</h3>
@@ -208,7 +208,7 @@ std::shared_ptr&lt;Widget&gt; bad2(w);                // ctrl block B, strong=1 
 
 <h3>5. <code>weak_ptr</code> — Sahipsiz Gözlemci</h3>
 
-<p><code>weak_ptr</code>, bir <code>shared_ptr</code>'ı <i>sahip olmadan</i> gözlemler. Refcount'ı artırmaz; ama hâlâ yaşıyor mu kontrol edilebilir.</p>
+<p><code>weak_ptr</code>, bir <code>shared_ptr</code>'ı sahip olmadan gözlemler. Refcount'ı artırmaz. Ama nesnenin hâlâ yaşayıp yaşamadığını kontrol edebilirsin.</p>
 
 <pre>
 auto sp = std::make_shared&lt;Widget&gt;();
@@ -227,7 +227,7 @@ if (auto p = wp.lock()) {                         // false
 }
 </pre>
 
-<h3>6. Cycle Kırma — Klasik Bug ve Çözümü</h3>
+<h3>6. Cycle Kırma — Klasik Hata ve Çözümü</h3>
 <div class="viz-card">
   <div class="viz-title">♻️ Şekil 3 — Döngüsel <code>shared_ptr</code> ve <code>weak_ptr</code> Çözümü</div>
   <svg class="viz-svg" viewBox="0 0 640 245" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Solda iki düğüm shared_ptr ile birbirini gösterir, her düğümün use_count değeri 2'dir; yerel a ve b kapsam sonunda biter, sayaçlar 1 kalır ve bellek sızar. Sağda prev yönü weak_ptr olur; a'nın sayacı 1, b'nin 2'dir ve kapsam sonunda iki düğüm de yıkılır.">
@@ -297,7 +297,7 @@ struct Node {
 
 <h3>7. <code>enable_shared_from_this</code></h3>
 
-<p>Bir nesne kendi içindeki <code>this</code> için <code>shared_ptr</code> almak isterse:</p>
+<p>Bir nesne kendi <code>this</code> işaretçisi için <code>shared_ptr</code> almak isterse:</p>
 
 <pre>
 struct Worker : std::enable_shared_from_this&lt;Worker&gt; {
@@ -312,8 +312,8 @@ auto w = std::make_shared&lt;Worker&gt;();        // mutlaka shared_ptr olarak y
 w-&gt;start();
 </pre>
 
-<h3>8. <code>make_unique</code> / <code>make_shared</code> Niçin Tercih Edilmeli?</h3>
-<p>Aşağıdaki program, aşağıdaki tabloda "Tek alloc" satırında anlatılan farkı ölçer. Global <code>operator new</code> bir sayaç tutar; sayaç yalnızca ölçülen satırlar arasında sıfırlanır.</p>
+<h3>8. <code>make_unique</code> / <code>make_shared</code> Neden Tercih Edilmeli?</h3>
+<p>Aşağıdaki program, aşağıdaki tabloda "Tek alloc" satırında anlatılan farkı ölçer. Global <code>operator new</code> bir sayaç tutar. Sayaç yalnızca ölçülen satırlar arasında sıfırlanır.</p>
 <pre>
 // alloc.cpp — kaç bellek ayırması yapıldığını sayar
 #include &lt;cstddef&gt;
@@ -354,8 +354,8 @@ int main() {
 
 <table>
   <tr><th>Sebep</th><th>Açıklama</th></tr>
-  <tr><td>Exception safety</td><td><code>f(shared_ptr&lt;A&gt;(new A), g())</code> — C++14'e kadar derleyici <code>new A</code> → <code>g()</code> → <code>shared_ptr</code> ctor sırasıyla hesaplayabilirdi; <code>g()</code> istisna atarsa A sızardı. C++17 argümanların iç içe geçmesini yasakladı, ama <code>make_*</code> yine en güvenli ve okunaklı yoldur</td></tr>
-  <tr><td>Tek alloc (shared_ptr)</td><td>Object + control block tek bellekte; cache-friendly</td></tr>
+  <tr><td>Exception safety</td><td>C++14'e kadar derleyici <code>new A</code>, <code>g()</code> ve <code>shared_ptr</code> kurucusunu farklı sırada çalıştırabiliyordu. Bu durumda <code>g()</code> istisna atarsa A sızardı. C++17 bu iç içe geçmeyi yasakladı. Yine de <code>make_*</code> en güvenli ve okunaklı yoldur</td></tr>
+  <tr><td>Tek alloc (shared_ptr)</td><td>Nesne ve control block tek bellekte. Önbellek (cache) dostudur</td></tr>
   <tr><td>Daha az tip tekrarı</td><td><code>make_unique&lt;T&gt;(args)</code> tek yerde T yazar</td></tr>
   <tr><td>Daha kısa yazım</td><td>—</td></tr>
 </table>
@@ -390,7 +390,7 @@ std::shared_ptr&lt;double&gt; aliasY(big, &amp;big-&gt;y[0]);   // big yaşadık
 <div class="under-hood">
   <div class="uh-tag">UNDER THE HOOD</div>
   <h4><code>shared_ptr</code>'ın atomic refcount'u</h4>
-  <p>Control block'ta <code>std::atomic&lt;long&gt;</code> bir strong, bir weak count tutulur. Copy ctor <code>strong.fetch_add(1, memory_order_relaxed)</code> yapar — diğer thread'lerle senkronizasyon gerekmiyor, sadece atomik increment. Yıkıcı <code>strong.fetch_sub(1, memory_order_acq_rel)</code> ile decrement eder; sıfıra inerse <code>~T()</code> çağrılır. <code>weak.fetch_sub</code> sıfıra inerse control block kendisi serbest. Bu işlemler tek-instruction <code>lock xadd</code>'a derlenir (~5 ns), ama yine de dikkatli ölçülmeli — <i>milyonlarca</i> shared_ptr kopyası varsa cache-line ping-pong olabilir. Çözüm: çoğunlukla <code>const T&amp;</code> ile paylaş, yalnızca sahipliği değiştiriyorsan shared_ptr kopyala.</p>
+  <p>Control block'ta <code>std::atomic&lt;long&gt;</code> türünden bir strong ve bir weak sayaç tutulur. Copy ctor <code>strong.fetch_add(1, memory_order_relaxed)</code> çağırır. Diğer thread'lerle senkronizasyon gerekmez, yalnızca atomik artırma yapılır. Yıkıcı <code>strong.fetch_sub(1, memory_order_acq_rel)</code> ile azaltma yapar. Sayaç sıfıra inerse <code>~T()</code> çağrılır. <code>weak.fetch_sub</code> sıfıra inerse control block kendisi serbest bırakılır. Bu işlemler tek komut olan <code>lock xadd</code>'a derlenir (yaklaşık 5 ns). Yine de dikkatli ölçülmelidir. Milyonlarca shared_ptr kopyası varsa cache-line ping-pong oluşabilir. Çözüm: çoğunlukla <code>const T&amp;</code> ile paylaş. Yalnızca sahipliği değiştiriyorsan shared_ptr kopyala.</p>
 </div>
 
 <div class="quiz-box"><h3 class="quiz-title">🧠 Kendini Sına</h3><div class="quiz-intro">Bu bölümü anladın mı? Aşağıdaki 5 soruyu yanıtla.</div><div class="quiz-body"></div><div class="quiz-result"></div>
@@ -414,29 +414,29 @@ sp.reset();                                         // (5) ~W burada mı?
 std::cout &lt;&lt; wp.expired() &lt;&lt; (wp.lock() == nullptr); // (6)</pre>
   <p><b>Çözüm:</b></p>
   <ol>
-    <li>Tek sahip → <b>1</b></li>
-    <li><code>sp2</code> ve <code>sp3</code> kopya → 1 + 2 = <b>3</b></li>
+    <li>Tek sahip var → <b>1</b></li>
+    <li><code>sp2</code> ve <code>sp3</code> kopyadır → 1 + 2 = <b>3</b></li>
     <li>Blok kapandı, iki kopya yıkıldı → <b>1</b></li>
-    <li><code>weak_ptr</code> güçlü sayacı artırmaz → <b>1</b>, nesne yaşıyor → <code>expired()</code> = <b>0</b></li>
-    <li>Son güçlü sahip bıraktı → <code>~W</code> <b>hemen</b> çağrılır (control block weak yüzünden yaşamaya devam eder)</li>
-    <li><code>expired()</code> = <b>1</b>, <code>lock()</code> boş <code>shared_ptr</code> döner → <b>1</b></li>
+    <li><code>weak_ptr</code> güçlü sayacı artırmaz → <b>1</b>. Nesne yaşıyor → <code>expired()</code> = <b>0</b></li>
+    <li>Son güçlü sahip bıraktı → <code>~W</code> <b>hemen</b> çağrılır. Control block weak sayaç yüzünden yaşamaya devam eder.</li>
+    <li><code>expired()</code> = <b>1</b>. <code>lock()</code> boş <code>shared_ptr</code> döner → <b>1</b></li>
   </ol>
-  <div class="ipucu"><b>Sık hata:</b> <code>use_count()</code>'a göre program mantığı kurmak. Çok iplikli kodda değer okunduğu anda değişmiş olabilir; yalnızca hata ayıklama içindir.</div>
+  <div class="ipucu"><b>Sık hata:</b> <code>use_count()</code> değerine göre program mantığı kurmak. Çok iplikli kodda değer okunduğu anda değişmiş olabilir. Bu değer yalnızca hata ayıklama için kullanılır.</div>
 </div>
 
 <div class="cozum">
   <h4>Örnek 2 (kolay) — Akıllı pointer'lar kaç byte?</h4>
-  <p><b>Soru:</b> 64-bit sistemde şu tiplerin <code>sizeof</code>'u nedir? <code>unique_ptr&lt;int&gt;</code>, durumsuz lambda deleter'lı <code>unique_ptr</code>, fonksiyon pointer deleter'lı <code>unique_ptr&lt;int, void(*)(int*)&gt;</code>, bir <code>int</code> yakalayan lambda deleter'lı <code>unique_ptr</code>, <code>shared_ptr&lt;int&gt;</code>, <code>weak_ptr&lt;int&gt;</code>.</p>
+  <p><b>Soru:</b> 64-bit sistemde şu tiplerin <code>sizeof</code> değeri nedir? <code>unique_ptr&lt;int&gt;</code>, durumsuz lambda deleter'lı <code>unique_ptr</code>, fonksiyon pointer deleter'lı <code>unique_ptr&lt;int, void(*)(int*)&gt;</code>, bir <code>int</code> yakalayan lambda deleter'lı <code>unique_ptr</code>, <code>shared_ptr&lt;int&gt;</code> ve <code>weak_ptr&lt;int&gt;</code>.</p>
   <p><b>Çözüm:</b></p>
   <ol>
-    <li>Varsayılan <code>unique_ptr</code> yalnızca bir pointer → <b>8</b>.</li>
-    <li>Durumsuz (hiçbir şey yakalamayan) lambda boş bir sınıftır; "empty base optimization" ile yer kaplamaz → <b>8</b>.</li>
+    <li>Varsayılan <code>unique_ptr</code> yalnızca bir pointer taşır → <b>8</b>.</li>
+    <li>Durumsuz (hiçbir şey yakalamayan) lambda boş bir sınıftır. "Empty base optimization" ile yer kaplamaz → <b>8</b>.</li>
     <li>Fonksiyon pointer'ı ayrıca saklanmalı: 8 + 8 = <b>16</b>.</li>
-    <li><code>int</code> yakalayan lambda 4 byte + hizalama dolgusu → 8 + 8 = <b>16</b>.</li>
-    <li><code>shared_ptr</code> ve <code>weak_ptr</code>: nesne pointer'ı + control block pointer'ı → <b>16</b>, <b>16</b>.</li>
+    <li><code>int</code> yakalayan lambda 4 byte ve hizalama dolgusu içerir → 8 + 8 = <b>16</b>.</li>
+    <li><code>shared_ptr</code> ve <code>weak_ptr</code>: nesne pointer'ı ve control block pointer'ı → <b>16</b>, <b>16</b>.</li>
   </ol>
   <p><b>Sonuç (program çıktısı):</b> <code>8 8 16 16 16 16</code></p>
-  <div class="ipucu"><b>İpucu:</b> Deleter olarak <code>&amp;std::fclose</code> yerine lambda kullan: hem 8 byte kalır hem de (C++20'den beri adresinin alınması garanti olmayan) standart kütüphane fonksiyonunun adresini almamış olursun.</div>
+  <div class="ipucu"><b>İpucu:</b> Deleter olarak <code>&amp;std::fclose</code> yerine lambda kullan. Lambda 8 byte kalır. Ayrıca C++20'den beri adresi alınması garanti olmayan bir standart kütüphane fonksiyonunun adresini almamış olursun.</div>
 </div>
 
 <div class="cozum">
@@ -444,12 +444,12 @@ std::cout &lt;&lt; wp.expired() &lt;&lt; (wp.lock() == nullptr); // (6)</pre>
   <p><b>Soru:</b> <code>a-&gt;next = b; b-&gt;prev = a;</code> sonrası <code>a.use_count()</code> ve <code>b.use_count()</code> nedir? Blok bitince yıkıcılar çağrılır mı? <code>prev</code> <code>weak_ptr</code> olursa ne değişir?</p>
   <p><b>Çözüm:</b></p>
   <ol>
-    <li>İki <code>shared_ptr</code> üye ile: <code>a</code>'yı yerel <code>a</code> + <code>b-&gt;prev</code> tutar → 2; <code>b</code>'yi yerel <code>b</code> + <code>a-&gt;next</code> tutar → 2. Çıktı: <code>2 2</code>.</li>
-    <li>Blok sonunda yereller yıkılır: her ikisi de 2 → 1 olur. Hiçbiri 0'a inmediği için <code>~Node</code> <b>hiç çağrılmaz</b> → sızıntı (LeakSanitizer iki <code>Node</code> sızıntısı raporlar).</li>
-    <li><code>prev</code> <code>weak_ptr</code> ise <code>a</code>'nın sayacı yalnızca yerel <code>a</code>'dan gelir → çıktı <code>1 2</code>.</li>
-    <li>Blok sonu: önce <code>b</code> yereli yıkılır (2→1), sonra <code>a</code> (1→0) → <code>a</code>'nın <code>~Node</code>'u çalışır, onun <code>next</code>'i yıkılırken <code>b</code> 1→0 → ikinci <code>~Node</code>.</li>
+    <li>İki <code>shared_ptr</code> üye ile: <code>a</code>'yı yerel <code>a</code> ve <code>b-&gt;prev</code> tutar → 2. <code>b</code>'yi yerel <code>b</code> ve <code>a-&gt;next</code> tutar → 2. Çıktı: <code>2 2</code>.</li>
+    <li>Blok sonunda yereller yıkılır. Her ikisi de 2'den 1'e düşer. Hiçbiri 0'a inmediği için <code>~Node</code> <b>hiç çağrılmaz</b>. Bu bir sızıntıdır (LeakSanitizer iki <code>Node</code> sızıntısı raporlar).</li>
+    <li><code>prev</code> <code>weak_ptr</code> ise <code>a</code>'nın sayacı yalnızca yerel <code>a</code>'dan gelir. Çıktı <code>1 2</code> olur.</li>
+    <li>Blok sonu: önce <code>b</code> yereli yıkılır (2→1), sonra <code>a</code> (1→0). <code>a</code>'nın <code>~Node</code>'u çalışır. Onun <code>next</code>'i yıkılırken <code>b</code> 1→0 olur ve ikinci <code>~Node</code> çalışır.</li>
   </ol>
-  <p><b>Sonuç:</b> <code>2 2</code> + sızıntı; düzeltilmiş hâlde <code>1 2</code> ve iki yıkıcı çağrısı.</p>
+  <p><b>Sonuç:</b> <code>2 2</code> ve sızıntı. Düzeltilmiş hâlde <code>1 2</code> ve iki yıkıcı çağrısı.</p>
   <div class="ipucu"><b>Kural:</b> Ağaçlarda "ebeveyn çocuğa sahiptir" (<code>shared_ptr</code>/<code>unique_ptr</code>), "çocuk ebeveyni gözler" (<code>weak_ptr</code> veya ham pointer).</div>
 </div>
 
@@ -458,12 +458,12 @@ std::cout &lt;&lt; wp.expired() &lt;&lt; (wp.lock() == nullptr); // (6)</pre>
   <p><b>Soru:</b> <code>struct Wk : std::enable_shared_from_this&lt;Wk&gt; {};</code> için <code>Wk local; local.shared_from_this();</code> ne olur? <code>auto ws = std::make_shared&lt;Wk&gt;(); auto ws2 = ws-&gt;shared_from_this();</code> sonrası <code>ws.use_count()</code> nedir?</p>
   <p><b>Çözüm:</b></p>
   <ol>
-    <li><code>enable_shared_from_this</code> içeride bir <code>weak_ptr</code> saklar; bu weak_ptr ancak nesne bir <code>shared_ptr</code> tarafından sahiplenildiğinde doldurulur.</li>
-    <li><code>local</code> stack'te, hiçbir <code>shared_ptr</code>'a ait değil → weak_ptr boş → C++17'den beri <code>std::bad_weak_ptr</code> istisnası fırlatılır.</li>
-    <li><code>make_shared</code> ile yaratılan nesnede weak_ptr dolu; <code>shared_from_this()</code> <i>aynı</i> control block'tan yeni bir sahip üretir → <b>2</b>.</li>
+    <li><code>enable_shared_from_this</code> içeride bir <code>weak_ptr</code> saklar. Bu weak_ptr yalnızca nesne bir <code>shared_ptr</code> tarafından sahiplenildiğinde dolar.</li>
+    <li><code>local</code> stack üzerindedir ve hiçbir <code>shared_ptr</code>'a ait değildir. Weak_ptr boştur. C++17'den beri <code>std::bad_weak_ptr</code> istisnası fırlatılır.</li>
+    <li><code>make_shared</code> ile yaratılan nesnede weak_ptr doludur. <code>shared_from_this()</code> aynı control block'tan yeni bir sahip üretir → <b>2</b>.</li>
   </ol>
-  <p><b>Sonuç:</b> <code>bad_weak_ptr</code> istisnası; ikinci durumda <code>use_count() == 2</code>.</p>
-  <div class="ipucu"><b>Sık hata:</b> Yapıcı (constructor) içinde <code>shared_from_this()</code> çağırmak. O anda nesne henüz hiçbir <code>shared_ptr</code>'a bağlanmamıştır → yine <code>bad_weak_ptr</code>.</div>
+  <p><b>Sonuç:</b> İlk durumda <code>bad_weak_ptr</code> istisnası oluşur. İkinci durumda <code>use_count() == 2</code>.</p>
+  <div class="ipucu"><b>Sık hata:</b> Yapıcı (constructor) içinde <code>shared_from_this()</code> çağırmak. O anda nesne henüz hiçbir <code>shared_ptr</code>'a bağlı değildir. Yine <code>bad_weak_ptr</code> oluşur.</div>
 </div>
 
 <div class="cozum">
@@ -477,32 +477,32 @@ std::cout &lt;&lt; ay.use_count() &lt;&lt; ' ' &lt;&lt; *ay; // (2)
 ay.reset();                                // (3) ~Big ne zaman?</pre>
   <p><b>Çözüm:</b></p>
   <ol>
-    <li>Aliasing ctor <code>big</code>'in control block'unu <b>paylaşır</b> ama farklı bir adres (<code>&amp;y[0]</code>) saklar → güçlü sayaç <b>2</b>.</li>
-    <li><code>big.reset()</code> sayacı 1'e indirir; <code>Big</code> hâlâ yaşıyor çünkü <code>ay</code> onu sahipleniyor → <code>1 3.5</code>.</li>
-    <li><code>ay.reset()</code> son sahibi bırakır → sayaç 0 → <code>~Big</code> şimdi çağrılır. <code>double</code>'ı değil, bütün <code>Big</code>'i siler (deleter control block'ta).</li>
+    <li>Aliasing ctor, <code>big</code>'in control block'unu <b>paylaşır</b>. Ama farklı bir adres (<code>&amp;y[0]</code>) saklar. Güçlü sayaç <b>2</b> olur.</li>
+    <li><code>big.reset()</code> sayacı 1'e indirir. <code>Big</code> hâlâ yaşar çünkü <code>ay</code> onu sahipleniyor. Çıktı: <code>1 3.5</code>.</li>
+    <li><code>ay.reset()</code> son sahibi bırakır. Sayaç 0 olur ve <code>~Big</code> şimdi çağrılır. Yalnızca <code>double</code> değil, bütün <code>Big</code> silinir (deleter control block'ta tutulur).</li>
   </ol>
-  <p><b>Sonuç:</b> <code>2</code>, ardından <code>1 3.5</code>, <code>~Big</code> üçüncü adımda.</p>
-  <div class="ipucu"><b>İpucu:</b> Aliasing, "büyük bir nesnenin bir parçasını dışarı verirken bütünün ömrünü garanti etmek" için kullanılır.</div>
+  <p><b>Sonuç:</b> <code>2</code>, ardından <code>1 3.5</code>. <code>~Big</code> üçüncü adımda çağrılır.</p>
+  <div class="ipucu"><b>İpucu:</b> Aliasing, büyük bir nesnenin bir parçasını dışarı verirken bütünün ömrünü garanti etmek için kullanılır.</div>
 </div>
 
 <h3>🎓 Hafta 4 Alıştırmaları</h3>
 <ol>
-  <li><code>std::unique_ptr</code> ile bir resource sınıfı yaz; copy/move davranışını test et.
-    <details><summary>Cevabı göster</summary><code>auto a = std::make_unique&lt;R&gt;(); auto b = std::move(a);</code> derlenir ve <code>a == nullptr</code> olur; <code>auto c = b;</code> "call to deleted constructor" (copy ctor silinmiş) hatası verir.</details></li>
+  <li><code>std::unique_ptr</code> ile bir resource sınıfı yaz. Copy ve move davranışını test et.
+    <details><summary>Cevabı göster</summary><code>auto a = std::make_unique&lt;R&gt;(); auto b = std::move(a);</code> derlenir ve <code>a == nullptr</code> olur. <code>auto c = b;</code> ise "call to deleted constructor" (copy ctor silinmiş) hatası verir.</details></li>
   <li>Custom deleter ile <code>FILE*</code>, <code>OpenGL buffer</code> ve <code>SDL_Surface*</code> sarmalayıcılar yaz.
-    <details><summary>Cevabı göster</summary><code>auto fdel = [](FILE* f){ if (f) std::fclose(f); }; std::unique_ptr&lt;FILE, decltype(fdel)&gt; fp(std::fopen(...), fdel);</code> — SDL için <code>[](SDL_Surface* s){ SDL_FreeSurface(s); }</code>, OpenGL için yukarıdaki <code>glDeleteBuffers</code> örneği.</details></li>
-  <li><code>shared_ptr</code> ile referans sayımını <code>use_count()</code> ile gözlemle (kopyala, kapsamdan çıkar).
+    <details><summary>Cevabı göster</summary><code>auto fdel = [](FILE* f){ if (f) std::fclose(f); }; std::unique_ptr&lt;FILE, decltype(fdel)&gt; fp(std::fopen(...), fdel);</code> — SDL için <code>[](SDL_Surface* s){ SDL_FreeSurface(s); }</code> kullan. OpenGL için yukarıdaki <code>glDeleteBuffers</code> örneğini kullan.</details></li>
+  <li><code>shared_ptr</code> ile referans sayımını <code>use_count()</code> ile gözlemle. Kopya oluştur, kapsamdan çık.
     <details><summary>Cevabı göster</summary>Bkz. Örnek 1: oluşturunca 1, iki kopya ile 3, kapsam bitince tekrar 1.</details></li>
-  <li>Cycle bug yaz, AddressSanitizer'la sızıntı raporu al; <code>weak_ptr</code> ile düzelt.
-    <details><summary>Cevabı göster</summary>Bkz. Örnek 3: <code>-fsanitize=address</code> (Linux'ta LeakSanitizer dahil) programın sonunda "detected memory leaks … 2 allocation(s)" yazar; <code>prev</code>'i <code>weak_ptr</code> yapınca rapor kaybolur.</details></li>
+  <li>Cycle hatası içeren bir program yaz. AddressSanitizer ile sızıntı raporu al. Sonra <code>weak_ptr</code> ile düzelt.
+    <details><summary>Cevabı göster</summary>Bkz. Örnek 3. <code>-fsanitize=address</code> (Linux'ta LeakSanitizer dahil) programın sonunda "detected memory leaks … 2 allocation(s)" yazar. <code>prev</code>'i <code>weak_ptr</code> yaptığında rapor kaybolur.</details></li>
   <li><code>enable_shared_from_this</code> ile asenkron callback örneği yaz.
-    <details><summary>Cevabı göster</summary><code>void start(){ auto self = shared_from_this(); io.post([self]{ self-&gt;run(); }); }</code> — lambda <code>self</code>'i kopyaladığı için callback çalışana kadar nesne yaşar.</details></li>
-  <li><code>make_shared</code> vs <code>shared_ptr&lt;T&gt;(new T)</code> — godbolt'ta alloc sayısını karşılaştır.
-    <details><summary>Cevabı göster</summary><code>make_shared</code>: 1 ayırma (nesne + control block birlikte). <code>shared_ptr&lt;T&gt;(new T)</code>: 2 ayırma (önce nesne, sonra control block). Bedeli: <code>make_shared</code>'de weak_ptr yaşadıkça nesnenin belleği de (yıkıcı çağrılmış olsa da) serbest kalmaz.</details></li>
-  <li>Aliasing constructor ile bir struct'ın üye field'ına shared_ptr al; ömrünü test et.
-    <details><summary>Cevabı göster</summary>Bkz. Örnek 5: üye shared_ptr'ı yaşadıkça dış nesne yıkılmaz.</details></li>
-  <li>Argüman pass: by-value vs by-const-ref shared_ptr — micro-benchmark ile fark ölç.
-    <details><summary>Cevabı göster</summary>By-value: her çağrıda bir atomik artırma + bir atomik azaltma. <code>const std::shared_ptr&lt;W&gt;&amp;</code> veya <code>W&amp;</code>: hiç atomik işlem yok. Tek iplikte fark birkaç ns/çağrı; çok iplikten aynı nesneye erişimde (cache-line çekişmesi) çok daha büyük olur.</details></li>
+    <details><summary>Cevabı göster</summary><code>void start(){ auto self = shared_from_this(); io.post([self]{ self-&gt;run(); }); }</code>. Lambda <code>self</code>'i kopyaladığı için callback çalışana kadar nesne yaşar.</details></li>
+  <li><code>make_shared</code> ile <code>shared_ptr&lt;T&gt;(new T)</code> karşılaştır. Godbolt'ta ayırma sayısını kontrol et.
+    <details><summary>Cevabı göster</summary><code>make_shared</code>: 1 ayırma (nesne ve control block birlikte). <code>shared_ptr&lt;T&gt;(new T)</code>: 2 ayırma (önce nesne, sonra control block). Bedeli: <code>make_shared</code> kullanırken weak_ptr yaşadıkça nesnenin belleği de serbest kalmaz. Yıkıcı çağrılmış olsa bile bellek kalır.</details></li>
+  <li>Aliasing constructor ile bir struct'ın üye alanına shared_ptr al. Ömrünü test et.
+    <details><summary>Cevabı göster</summary>Bkz. Örnek 5. Üye shared_ptr yaşadıkça dış nesne yıkılmaz.</details></li>
+  <li>Argüman geçişini karşılaştır: değerle (by-value) ve sabit referansla (by-const-ref) shared_ptr. Mikro ölçüm ile fark ölç.
+    <details><summary>Cevabı göster</summary>Değerle geçişte her çağrıda bir atomik artırma ve bir atomik azaltma yapılır. <code>const std::shared_ptr&lt;W&gt;&amp;</code> veya <code>W&amp;</code> ile atomik işlem yapılmaz. Tek iş parçacığında fark çağrı başına birkaç ns'dir. Birden çok iş parçacığının aynı nesneye erişiminde (cache-line çekişmesi) fark çok daha büyük olur.</details></li>
 </ol>
 
 
@@ -512,7 +512,7 @@ ay.reset();                                // (3) ~Big ne zaman?</pre>
 </div>
 
           </div>
-        </article>
+</article>
       </div>
     </div>
 

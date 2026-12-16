@@ -78,27 +78,27 @@
 
 <h3>1. Coroutine Nedir?</h3>
 
-<p>Coroutine, çalışmasını <i>kendi seçtiği bir noktada askıya alıp</i> daha sonra aynı noktadan devam edebilen bir fonksiyondur. C++20'de bir fonksiyon, içinde üç anahtar kelimeden birini içerirse coroutine olur: <code>co_await</code>, <code>co_yield</code>, <code>co_return</code>.</p>
+<p>Coroutine, çalışmasını <i>kendi seçtiği bir noktada askıya alan</i> fonksiyondur. Daha sonra aynı noktadan devam edebilir. C++20'de bir fonksiyon, içinde üç anahtar kelimeden birini bulundurursa coroutine olur: <code>co_await</code>, <code>co_yield</code> veya <code>co_return</code>.</p>
 
 <table>
   <tr><th>Anahtar</th><th>Anlam</th></tr>
-  <tr><td><code>co_await expr</code></td><td>expr'i bekle; suspend olabilir</td></tr>
-  <tr><td><code>co_yield val</code></td><td>val döndür ve suspend (generator pattern)</td></tr>
-  <tr><td><code>co_return [val]</code></td><td>Coroutine'i sonlandır</td></tr>
+  <tr><td><code>co_await expr</code></td><td>expr değerini bekler. Askıya alabilir.</td></tr>
+  <tr><td><code>co_yield val</code></td><td>val değerini döndürür ve askıya alır (generator deseni)</td></tr>
+  <tr><td><code>co_return [val]</code></td><td>Coroutine'i sonlandırır</td></tr>
 </table>
 
 <div class="ozet-kutu">
-  <b>Sezgi / Neden önemli?</b> Normal bir fonksiyon çağrılır, sonuna kadar çalışır ve yerel değişkenleri yok olur. Coroutine ise kitap okurken araya ayraç koymak gibidir: "buraya kadar geldim" der, kontrolü çağırana geri verir ve yerel değişkenlerini <i>saklar</i>; sonra kaldığı yerden devam eder. Bu sayede (1) değerleri teker teker üreten <b>generator</b>'lar ve (2) beklerken thread'i bloklamayan <b>asenkron</b> kod, düz sıralı kod gibi yazılabilir. C++20 yalnızca <i>dil mekanizmasını</i> verir; generator/task gibi kullanışlı tipleri kütüphane (veya sen) yazar.
+  <b>Sezgi / Neden önemli?</b> Normal bir fonksiyon çağrılır, sonuna kadar çalışır ve yerel değişkenleri yok olur. Coroutine ise durur, kontrolü çağırana verir ve yerel değişkenlerini saklar. Sonra kaldığı yerden devam eder. Bu sayede iki şey yapılabilir. (1) Değerleri teker teker üreten <b>generator</b> yazılabilir. (2) Beklerken thread'i bloklamayan <b>asenkron</b> kod yazılabilir. Bu kodlar düz sıralı kod gibi okunur. C++20 yalnızca dil mekanizmasını verir. Generator ve task gibi kullanışlı tipleri kütüphane veya siz yazarsınız.
 </div>
 
 <h3>2. Coroutine'in Üç Bileşeni</h3>
 
 <ol>
-  <li><b>Promise type</b> — Coroutine'in dönüş tipi içinde aranır, yaşam döngüsünü tanımlar</li>
-  <li><b>Coroutine handle</b> — <code>std::coroutine_handle&lt;Promise&gt;</code> ile dışarıdan kontrol</li>
-  <li><b>Awaitable</b> — <code>co_await</code>'in argümanı; <code>await_ready</code>, <code>await_suspend</code>, <code>await_resume</code> üye fonksiyonları</li>
+  <li><b>Promise type</b>: Dönüş tipinin içinde tanımlanır. Coroutine'in yaşam döngüsünü belirler.</li>
+  <li><b>Coroutine handle</b>: <code>std::coroutine_handle&lt;Promise&gt;</code> ile dışarıdan kontrol edilir.</li>
+  <li><b>Awaitable</b>: <code>co_await</code>'in argümanıdır. <code>await_ready</code>, <code>await_suspend</code> ve <code>await_resume</code> üye fonksiyonları vardır.</li>
 </ol>
-<p><b>Promise type</b>, coroutine'in iç "yönetim nesnesi"dir: başta/sonda askıya alınıp alınmayacağını, <code>co_yield</code>/<code>co_return</code> değerlerinin nereye yazılacağını ve exception'ların ne olacağını belirler. <b>Coroutine handle</b> ise askıdaki coroutine'e bir "uzaktan kumanda"dır: <code>resume()</code> devam ettirir, <code>done()</code> bitip bitmediğini söyler, <code>destroy()</code> belleğini serbest bırakır.</p>
+<p><b>Promise type</b>, coroutine'in iç yönetim nesnesidir. Başta ve sonda askıya alınıp alınmayacağını belirler. <code>co_yield</code> ve <code>co_return</code> değerlerinin nereye yazılacağını belirler. Exception'ların ne yapacağını da belirler. <b>Coroutine handle</b> ise askıdaki coroutine'i dışarıdan kontrol eder. <code>resume()</code> devam ettirir. <code>done()</code> bitip bitmediğini söyler. <code>destroy()</code> belleğini serbest bırakır.</p>
 <div class="viz-card">
   <div class="viz-title">Şekil 2 — Coroutine Yaşam Döngüsü</div>
   <svg class="viz-svg" viewBox="0 0 640 290" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Coroutine önce oluşur ve initial_suspend ile askıya alınır; resume ile çalışır, co_await veya co_yield ile tekrar askıya girer; co_return veya gövde sonunda final_suspend, ardından done() true olur ve destroy ile yok edilir">
@@ -182,7 +182,7 @@ int main() {
 2
 1
 </pre>
-<p>İlk satırda <code>done()</code> false (0) ve <code>current</code> henüz atanmadığı için 0 görünür. <code>initial_suspend</code> coroutine'i gövdeye girmeden askıya aldığı için ilk <code>resume()</code> çağrısına kadar hiçbir <code>co_yield</code> çalışmaz.</p>
+<p>İlk satırda <code>done()</code> false (0) döner. <code>current</code> henüz atanmadığı için 0 görünür. <code>initial_suspend</code>, coroutine'i gövdeye girmeden askıya alır. Bu yüzden ilk <code>resume()</code> çağrısına kadar hiçbir <code>co_yield</code> çalışmaz.</p>
 
 <h3>3. Generator — En Basit Coroutine</h3>
 
@@ -269,9 +269,9 @@ Task&lt;int&gt; example() {              // Task: Bölüm 6'daki tip
 
 <table>
   <tr><th>Üye</th><th>Anlam</th><th>Dönüş</th></tr>
-  <tr><td><code>await_ready</code></td><td>"Suspend gerekmiyor" sorgusu</td><td>bool — true = suspend etme</td></tr>
-  <tr><td><code>await_suspend</code></td><td>Suspend olduğunda çalışır</td><td>void / bool / handle</td></tr>
-  <tr><td><code>await_resume</code></td><td>Resume sonrası, <code>co_await</code>'in değeri</td><td>T</td></tr>
+  <tr><td><code>await_ready</code></td><td>"Askıya alma gerekiyor mu?" sorusu</td><td>bool. true ise askıya alınmaz.</td></tr>
+  <tr><td><code>await_suspend</code></td><td>Askıya alındığında çalışır</td><td>void / bool / handle</td></tr>
+  <tr><td><code>await_resume</code></td><td>Devam ettikten sonra, <code>co_await</code>'in değeri</td><td>T</td></tr>
 </table>
 
 <h3>6. Task — Asenkron Sonuç</h3>
@@ -324,7 +324,7 @@ Task&lt;void&gt; main_async() {
 }
 </pre>
 
-<p>İç içe callback'lerden ("callback hell") kurtulmanın C++ versiyonu: kod senkron gibi yazılır, ama her <code>co_await</code>'te thread bloklanmaz, başka işe geçer. (JavaScript/C#'taki <code>async/await</code> ile aynı fikir.)</p>
+<p>Bu, iç içe callback'lerden ("callback hell") kaçmanın C++ yoludur. Kod senkron gibi yazılır. Her <code>co_await</code> noktasında thread bloklanmaz. Thread başka işe geçer. Bu fikir JavaScript ve C#'taki <code>async/await</code> ile aynıdır.</p>
 
 <h3>8. <code>std::suspend_always</code> vs <code>std::suspend_never</code></h3>
 
@@ -343,10 +343,10 @@ struct std::suspend_never {
 };
 </pre>
 
-<p>Promise'ın <code>initial_suspend</code>/<code>final_suspend</code> dönüşleri genellikle bunlardan biri olur (herhangi bir awaitable olabilir) — coroutine'in başlangıç ve bitiş davranışını belirler.</p>
+<p>Promise'ın <code>initial_suspend</code> ve <code>final_suspend</code> dönüşleri genellikle bunlardan biridir. Herhangi bir awaitable da olabilir. Bu dönüşler, coroutine'in başlangıç ve bitiş davranışını belirler.</p>
 
 <div class="anti-pattern">
-  <h4>YAYGIN HATA: Coroutine'e referans parametre geçirmek</h4>
+  <h4>DİKKAT: Coroutine'e referans parametre geçirmek</h4>
   <div class="bad">Generator&lt;char&gt; chars(const std::string&amp; s) {   // frame yalnızca REFERANSI saklar
     for (char c : s) co_yield c;
 }
@@ -355,13 +355,13 @@ while (g.next()) std::cout &lt;&lt; g.value();   // ❌ sarkan referans → UB</
   <div class="good">Generator&lt;char&gt; chars(std::string s) {          // ✅ değerle al: kopya frame'de yaşar
     for (char c : s) co_yield c;
 }</div>
-  <p>Coroutine'in yerel değişkenleri frame'de güvenle yaşar (askıdayken bile). Tehlikeli olan, frame'in <i>dışındaki</i> nesnelere (referans parametreler, yakalanan referanslar) bağlı kalmaktır, çünkü coroutine çağrıyı yapan ifadeden çok daha uzun yaşar.</p>
+  <p>Coroutine'in yerel değişkenleri frame'de güvenle yaşar. Askıdayken bile yaşarlar. Tehlikeli olan, frame'in <i>dışındaki</i> nesnelere bağlı kalmaktır. Bunlar referans parametreler ya da yakalanan referanslardır. Coroutine, çağrıyı yapan ifadeden çok daha uzun yaşar.</p>
 </div>
 
 <div class="under-hood">
   <div class="uh-tag">UNDER THE HOOD</div>
   <h4>Coroutine state ne içerir?</h4>
-  <p>Compiler bir coroutine fonksiyonunu görünce, fonksiyon gövdesindeki tüm yerel değişkenleri ve "şu an hangi suspend point'teyiz" bilgisini içeren bir <i>coroutine frame</i> üretir. Bu frame default olarak <code>operator new</code> ile heap'te tahsis edilir; ancak compiler bazı koşullarda (kısa ömürlü, escape etmeyen) bunu inline edip stack'e koyabilir — buna <i>HALO</i> (heap allocation elision optimization) denir. Frame'in içinde: promise_type instance'ı, parametre kopyaları, yerel değişkenler ve resume için talimat pointer'ı (suspend index) bulunur. <code>co_await</code> noktasında <code>await_suspend</code> çağrılır; bu fonksiyon <code>true</code> dönerse coroutine gerçekten askıya alınır, <code>false</code> dönerse hemen <code>await_resume</code>'a düşer (suspend yok). Modern derleyiciler bu yapıyı çok agresif optimize eder; iyi yazılmış basit coroutine'ler tipik olarak fonksiyon çağrısından <i>çok az</i> daha pahalıdır.</p>
+  <p>Derleyici bir coroutine fonksiyonunu gördüğünde coroutine frame adı verilen bir yapı üretir. Bu yapı, gövdedeki tüm yerel değişkenleri ve hangi suspend noktasında olunduğu bilgisini tutar. Frame varsayılan olarak <code>operator new</code> ile heap'te ayrılır. Ama derleyici bazı durumlarda frame'i stack'e koyabilir. Bu, kısa ömürlü ve dışarı çıkmayan frame'lerde olur. Buna <i>HALO</i> (heap allocation elision optimization) denir. Frame içinde şunlar bulunur: promise_type nesnesi, parametre kopyaları, yerel değişkenler ve resume için talimat işaretçisi (suspend index). <code>co_await</code> noktasında <code>await_suspend</code> çağrılır. Bu fonksiyon <code>true</code> dönerse coroutine gerçekten askıya alınır. <code>false</code> dönerse hemen <code>await_resume</code>'a geçilir ve askıya alma olmaz. Modern derleyiciler bu yapıyı çok agresif optimize eder. İyi yazılmış basit coroutine'ler, çoğu zaman normal fonksiyon çağrısından çok az daha pahalıdır.</p>
 </div>
 
 <h3>✍️ Çözümlü Örnekler</h3>
@@ -379,16 +379,16 @@ while (g.next()) std::cout &lt;&lt; g.value() &lt;&lt; " ";
 </pre>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
-  <li><code>initial_suspend</code> → <code>suspend_always</code>: çağrı frame'i oluşturur ama gövdeye girmeden askıya alır. İlk çıktı <code>[olustu]</code>.</li>
-  <li>1. <code>next()</code>: <code>resume</code> → <code>[basla] [yield 0]</code>, <code>co_yield 0</code> askıya alır; <code>done()</code> false → <code>0</code> yazılır.</li>
-  <li>2. ve 3. <code>next()</code>: <code>[yield 1] 1</code>, <code>[yield 2] 2</code>.</li>
-  <li>4. <code>next()</code>: döngü biter, <code>[bitti]</code>, sonra <code>final_suspend</code>'de durur; <code>done()</code> true → döngüden çıkılır.</li>
+  <li><code>initial_suspend</code> değeri <code>suspend_always</code>'dir. Çağrı frame'i oluşturur ama gövdeye girmeden askıya alır. İlk çıktı <code>[olustu]</code> olur.</li>
+  <li>1. <code>next()</code>: <code>resume</code> çağrılır. <code>[basla] [yield 0]</code> yazılır. <code>co_yield 0</code> askıya alır. <code>done()</code> false olduğu için <code>0</code> yazılır.</li>
+  <li>2. ve 3. <code>next()</code> çağrıları: <code>[yield 1] 1</code> ve <code>[yield 2] 2</code>.</li>
+  <li>4. <code>next()</code>: Döngü biter. <code>[bitti]</code> yazılır. Sonra <code>final_suspend</code>'de durulur. <code>done()</code> true olur ve döngüden çıkılır.</li>
 </ol>
 <p><b>Sonuç:</b> <code>[olustu] [basla] [yield 0] 0 [yield 1] 1 [yield 2] 2 [bitti]</code></p>
-<div class="ozet-kutu"><b>Sık hata:</b> <code>final_suspend</code>'i <code>suspend_never</code> yapmak: coroutine bittiğinde frame kendiliğinden yok olur, sonra <code>h.done()</code> ve yıkıcıdaki <code>h.destroy()</code> ölü frame'e erişir (UB).</div>
+<div class="ozet-kutu"><b>Dikkat:</b> <code>final_suspend</code>'i <code>suspend_never</code> yapmayın. Coroutine bittiğinde frame kendiliğinden yok olur. Sonra <code>h.done()</code> ve yıkıcıdaki <code>h.destroy()</code> ölü frame'e erişir. Bu tanımsız davranıştır (UB).</div>
 
 <h4>Örnek 2 (kolay) — Fibonacci generator</h4>
-<p><b>Soru:</b> Bölüm 3'teki <code>Generator</code> ile ilk 10 Fibonacci sayısını üret.</p>
+<p><b>Soru:</b> Bölüm 3'teki <code>Generator</code> ile ilk 10 Fibonacci sayısını üretin.</p>
 <pre>
 Generator&lt;long long&gt; fib() {
     long long a = 0, b = 1;
@@ -402,23 +402,23 @@ for (int i = 0; i &lt; 10 &amp;&amp; f.next(); ++i) std::cout &lt;&lt; f.value()
 </pre>
 <p><b>Adım adım çözüm:</b> (a, b): (0,1) → yield 0 → (1,1) → yield 1 → (1,2) → yield 1 → (2,3) → 2 → (3,5) → 3 → 5 → 8 → 13 → 21 → 34.</p>
 <p><b>Sonuç:</b> <code>0 1 1 2 3 5 8 13 21 34</code></p>
-<div class="ozet-kutu"><b>İpucu:</b> Sonsuz döngülü generator tamamen güvenlidir — yalnızca istenen kadar ilerletilir; <code>Generator</code> yok olunca askıdaki frame <code>destroy()</code> ile temizlenir. <code>int</code> kullanırsan F<sub>47</sub> = 2.971.215.073 taşar; <code>long long</code> F<sub>92</sub>'yi taşıyabilir; ama bu generator bir sonraki değeri de önceden hesapladığı için F<sub>91</sub>'e kadar güvenlidir.</div>
+<div class="ozet-kutu"><b>İpucu:</b> Sonsuz döngülü generator güvenlidir. Yalnızca istenen kadar ilerletilir. <code>Generator</code> yok olunca askıdaki frame <code>destroy()</code> ile temizlenir. <code>int</code> kullanırsanız F<sub>47</sub> (2.971.215.073) int sınırını aşar. <code>long long</code> ise F<sub>92</sub>'yi taşıyabilir. Ancak bu generator bir sonraki değeri de önceden hesaplar. Bu yüzden F<sub>91</sub>'e kadar güvenlidir.</div>
 
 <h4>Örnek 3 (orta) — Eager Task: gövde ne zaman çalışır?</h4>
 <p><b>Soru:</b> Bölüm 6'daki <code>Task</code> ile: <code>Task&lt;int&gt; computeAsync(int x){ std::cout &lt;&lt; "[govde] "; int y = co_await Ready{}; co_return x*2 + y; }</code> — burada <code>Ready::await_ready()</code> true, <code>await_resume()</code> 42 döndürüyor. <code>std::cout &lt;&lt; "[once] "; auto t = computeAsync(3); std::cout &lt;&lt; "[sonra] " &lt;&lt; t.get();</code> ne yazdırır?</p>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
   <li><code>[once]</code> yazılır.</li>
-  <li><code>initial_suspend</code> → <code>suspend_never</code>: gövde <i>hemen</i> çalışır → <code>[govde]</code>.</li>
-  <li><code>co_await Ready{}</code>: <code>await_ready()</code> true → askıya alma yok, doğrudan <code>await_resume()</code> → y = 42.</li>
-  <li><code>co_return 3*2 + 42 = 48</code> → <code>return_value(48)</code>; <code>final_suspend</code>'de durur (frame canlı, değer okunabilir).</li>
+  <li><code>initial_suspend</code> değeri <code>suspend_never</code>'dir. Gövde hemen çalışır. <code>[govde]</code> yazılır.</li>
+  <li><code>co_await Ready{}</code>: <code>await_ready()</code> true döner. Askıya alma olmaz. Doğrudan <code>await_resume()</code> çağrılır. y = 42 olur.</li>
+  <li><code>co_return 3*2 + 42 = 48</code> olur. <code>return_value(48)</code> çağrılır. <code>final_suspend</code>'de durulur. Frame yaşar ve değer okunabilir.</li>
   <li>Kontrol çağırana döner: <code>[sonra] 48</code>.</li>
 </ol>
 <p><b>Sonuç:</b> <code>[once] [govde] [sonra] 48</code></p>
-<div class="ozet-kutu"><b>Sık hata:</b> <code>await_ready</code>'nin anlamını ters okumak: <b>true</b> = "sonuç hazır, askıya alma". Bölüm 5'teki <code>Awaitable</code> false döndürür ve <code>await_suspend</code> handle'ı kimseye vermez — o coroutine sonsuza dek askıda kalır.</div>
+<div class="ozet-kutu"><b>Dikkat:</b> <code>await_ready</code>'nin anlamını ters okumayın. <b>true</b> demek, "sonuç hazır, askıya alma" demektir. Bölüm 5'teki <code>Awaitable</code> false döndürür. Ayrıca <code>await_suspend</code> handle'ı kimseye vermez. Bu coroutine sonsuza dek askıda kalır.</div>
 
 <h4>Örnek 4 (orta) — Asal sayı generator'ı</h4>
-<p><b>Soru:</b> 2..n arasındaki asalları yield eden generator yaz; <code>n = 30</code> için çıktı?</p>
+<p><b>Soru:</b> 2..n arasındaki asalları yield eden bir generator yazın. <code>n = 30</code> için çıktı nedir?</p>
 <pre>
 Generator&lt;int&gt; primes(int n) {
     for (int k = 2; k &lt;= n; ++k) {
@@ -429,41 +429,41 @@ Generator&lt;int&gt; primes(int n) {
     }
 }
 </pre>
-<p><b>Adım adım çözüm:</b> Her k için √k'ye kadar bölen aranır: 4 (2'ye bölünür), 9 (3), 25 (5) gibi sayılar elenir; bölen bulunmayanlar yield edilir.</p>
+<p><b>Adım adım çözüm:</b> Her k için √k değerine kadar bölen aranır. 4 (2'ye bölünür), 9 (3'e bölünür) ve 25 (5'e bölünür) elenir. Bölen bulunmayan sayılar yield edilir.</p>
 <p><b>Sonuç:</b> <code>2 3 5 7 11 13 17 19 23 29</code></p>
-<div class="ozet-kutu"><b>İpucu:</b> Generator tembel (lazy) çalışır: yalnızca ilk 3 asal istenirse iç döngü 5'ten öteye hiç gitmez.</div>
+<div class="ozet-kutu"><b>İpucu:</b> Generator tembel (lazy) çalışır. Yalnızca ilk 3 asal istenirse iç döngü 5'in ötesine hiç gitmez.</div>
 
 <h4>Örnek 5 (zor) — Hangi satır UB?</h4>
 <p><b>Soru:</b> <code>Generator&lt;char&gt; chars(const std::string&amp; s)</code> için: (a) <code>std::string w = "hi"; auto g = chars(w);</code> (b) <code>auto g = chars("hi");</code> — hangisi güvenli?</p>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
-  <li>Coroutine parametreleri frame'e kopyalanır; referans parametre için kopyalanan şey <i>referanstır</i>.</li>
-  <li>(a) <code>w</code>, <code>g</code> kullanıldığı sürece yaşıyorsa güvenli.</li>
-  <li>(b) <code>"hi"</code>'dan geçici bir <code>std::string</code> oluşturulur ve tam ifadenin sonunda (<code>;</code>) yok edilir. <code>initial_suspend</code> askıya aldığı için gövde daha hiç çalışmamıştır; ilk <code>next()</code>'te ölü nesneye erişilir → <b>UB</b>.</li>
+  <li>Coroutine parametreleri frame'e kopyalanır. Referans parametre için kopyalanan şey referansın kendisidir.</li>
+  <li>(a) <code>w</code>, <code>g</code> kullanıldığı sürece yaşıyorsa güvenlidir.</li>
+  <li>(b) <code>"hi"</code> değerinden geçici bir <code>std::string</code> oluşturulur. Bu nesne tam ifadenin sonunda (<code>;</code>) yok edilir. <code>initial_suspend</code> coroutine'i askıya aldığı için gövde henüz çalışmamıştır. İlk <code>next()</code> çağrısında ölü nesneye erişilir. Bu <b>UB</b>'dir.</li>
 </ol>
-<p><b>Sonuç:</b> (a) güvenli, (b) UB. Çözüm: parametreyi değerle al (<code>std::string s</code>).</p>
-<div class="ozet-kutu"><b>Sık hata:</b> "Normal fonksiyonda <code>const&amp;</code> ile geçici almak güvenliydi" diye düşünmek. Normal fonksiyon ifade bitmeden döner; coroutine ise ifadeden sonra da yaşar.</div>
-<div class="quiz-box"><h3 class="quiz-title">🧠 Kendini Sına</h3><div class="quiz-intro">Bu bölümü anladın mı? Aşağıdaki 5 soruyu yanıtla.</div><div class="quiz-body"></div><div class="quiz-result"></div>
+<p><b>Sonuç:</b> (a) güvenli, (b) UB. Çözüm: Parametreyi değerle alın (<code>std::string s</code>).</p>
+<div class="ozet-kutu"><b>Dikkat:</b> "Normal fonksiyonda <code>const&amp;</code> ile geçici almak güvenliydi" diye düşünmeyin. Normal fonksiyon ifade bitmeden döner. Coroutine ise ifadeden sonra da yaşar.</div>
+<div class="quiz-box"><h3 class="quiz-title">🧠 Kendini Sına</h3><div class="quiz-intro">Bu bölümü anladınız mı? Aşağıdaki 5 soruyu yanıtlayın.</div><div class="quiz-body"></div><div class="quiz-result"></div>
 <script type="application/json" class="quiz-data">{"questions":[{"q":"C++20'de bir fonksiyonu coroutine yapan şey nedir?","opts":["Fonksiyon adının <code>async</code> ile başlaması","Gövdesinde <code>co_await</code>, <code>co_yield</code> veya <code>co_return</code> bulunması","Bir thread içinde çalıştırılması","Dönüş tipinin <code>void</code> olması"],"correct":1,"explain":"Bir fonksiyonu coroutine yapan şey bu üç anahtar kelimeden birinin gövdede bulunmasıdır. C++20'de <code>async</code> anahtar kelimesi yoktur."},{"q":"Promise type ne işe yarar?","opts":["Coroutine'in yaşam döngüsünü, suspend davranışını ve değer aktarımını yönetir","Yeni bir thread oluşturur","Açık dosyaları otomatik kapatır","Yalnızca bellek hizalamasını ayarlar"],"correct":0,"explain":"Promise type, coroutine'in iç yönetim nesnesidir: başta ve sonda askıya alınıp alınmayacağını ve <code>co_yield</code>/<code>co_return</code> değerlerinin nereye yazılacağını belirler."},{"q":"<code>await_ready()</code> true döndürürse ne olur?","opts":["Coroutine her zaman askıya alınır","<code>await_suspend</code> hemen iptal edilir","Program sonlanır","Askıya alma yapılmaz; doğrudan <code>await_resume()</code> çağrılır"],"correct":3,"explain":"true, 'sonuç hazır' anlamına gelir. Askıya alma atlanır ve <code>await_resume()</code> hemen çağrılır."},{"q":"Bölüm 3'teki <code>Generator&lt;int&gt;</code> tipiyle <code>Generator&lt;int&gt; g() { co_yield 1; co_yield 2; }</code> tanımlanmış. <code>next()</code> üç kez çağrılırsa kaç kez true döner?","opts":["3","1","2","0"],"correct":2,"explain":"1. ve 2. <code>next()</code> çağrıları sırasıyla yield 1 ve yield 2 noktasında askıya alır, done() false olduğu için true döner. 3. çağrı gövdeyi bitirir; done() true olduğundan false döner."},{"q":"Parametre sarkan referans riskini önlemek için en doğru yaklaşım hangisidir?","opts":["Parametreyi değerle (<code>std::string s</code>) almak","Parametreyi <code>const std::string&amp;</code> ile almak","<code>initial_suspend</code>'i <code>suspend_never</code> yapmak","Generator'ı kopyalanabilir hale getirmek"],"correct":0,"explain":"Değerle alınan parametrenin kopyası frame içinde yaşar. Referans ise frame dışındaki bir nesneye bağlıdır ve çağrı ifadesi bittiğinde sarkabilir."}]}</script></div>
 
 <h3>🎓 Hafta 12 Alıştırmaları</h3>
 <ol>
-  <li>Yukarıdaki Generator'ı kopyala; <code>fib()</code> fibonacci coroutine yaz.
+  <li>Yukarıdaki Generator'ı kopyalayın. <code>fib()</code> fibonacci coroutine'ini yazın.
     <details><summary>Cevabı göster</summary>Örnek 2. İlk 10 değer: 0 1 1 2 3 5 8 13 21 34.</details></li>
-  <li>0'dan N'e kadar asal sayıları yield eden generator.
-    <details><summary>Cevabı göster</summary>Örnek 4. N = 30 → 2 3 5 7 11 13 17 19 23 29.</details></li>
-  <li>İki generator'ı zip eden adapter yaz.
-    <details><summary>Cevabı göster</summary><code>template&lt;class A, class B&gt; Generator&lt;std::pair&lt;A,B&gt;&gt; zip(Generator&lt;A&gt; a, Generator&lt;B&gt; b) { while (a.next() &amp;&amp; b.next()) co_yield {a.value(), b.value()}; }</code> — generator'lar değerle (move) alınır ki frame'de yaşasınlar; biri bitince zip de biter. Çağrı: <code>zip(fib(), primes(30))</code>.</details></li>
-  <li>Awaitable yaz: bir <code>std::chrono::milliseconds</code> bekleyen.
-    <details><summary>Cevabı göster</summary><code>struct Sleep { std::chrono::milliseconds d; bool await_ready() const { return d.count() &lt;= 0; } void await_suspend(std::coroutine_handle&lt;&gt; h) { std::thread([h, d = d]{ std::this_thread::sleep_for(d); h.resume(); }).detach(); } void await_resume() {} };</code> — basit ama her bekleme için thread açar; gerçek sistemde bir timer kuyruğu/event loop kullanılır. Coroutine bu durumda başka thread'de devam eder.</details></li>
-  <li>Task&lt;T&gt; pattern'ı tam yaz; whenAll yardımcı fonksiyonu ekle.
-    <details><summary>Cevabı göster</summary>Tam Task için: lazy başlangıç (<code>suspend_always</code>), Task'ın kendisini awaitable yapmak (<code>await_suspend</code>'de çağıranın handle'ını promise'e "continuation" olarak kaydet), <code>final_suspend</code>'de continuation'ı resume eden bir awaiter, exception'ı <code>std::exception_ptr</code> ile saklamak. <code>whenAll</code>: her alt task bitince atomic bir sayacı azaltır, sıfıra inen son task bekleyen coroutine'i resume eder.</details></li>
-  <li>cppcoro ya da libunifex gibi bir kütüphane indirip incele.
-    <details><summary>Cevabı göster</summary>cppcoro'da <code>task&lt;T&gt;</code>, <code>generator&lt;T&gt;</code>, <code>when_all</code>, <code>sync_wait</code>; libunifex/stdexec'te ise C++26 <code>std::execution</code>'ın sender/receiver modeline bak. Yukarıdaki alıştırmanın "gerçek" çözümlerini orada görebilirsin.</details></li>
-  <li><code>std::generator</code> (C++23) ile aynı şeyleri yeniden yaz, satır farkı.
-    <details><summary>Cevabı göster</summary>~35 satırlık <code>Generator</code> sınıfı tamamen kaybolur; yalnızca coroutine gövdeleri kalır. Ayrıca <code>std::generator</code> bir range'dir: <code>for (int p : primes(30))</code> ve <code>| std::views::take(3)</code> doğrudan çalışır.</details></li>
-  <li>godbolt'ta basit generator'ın asm karşılığını gör — heap alloc var mı?
-    <details><summary>Cevabı göster</summary><code>-O0</code>'da <code>operator new</code> çağrısı görülür (frame heap'te). <code>-O2</code>'de generator aynı fonksiyon içinde oluşturulup tüketiliyorsa Clang çoğu zaman HALO ile <code>new</code>'u kaldırır, hatta tüm döngüyü sabite indirger; generator fonksiyondan döndürülüp dışarı kaçıyorsa heap ayırma kalır.</details></li>
+  <li>0'dan N'e kadar asal sayıları yield eden bir generator yazın.
+    <details><summary>Cevabı göster</summary>Örnek 4. N = 30 için: 2 3 5 7 11 13 17 19 23 29.</details></li>
+  <li>İki generator'ı zip eden bir adapter yazın.
+    <details><summary>Cevabı göster</summary><code>template&lt;class A, class B&gt; Generator&lt;std::pair&lt;A,B&gt;&gt; zip(Generator&lt;A&gt; a, Generator&lt;B&gt; b) { while (a.next() &amp;&amp; b.next()) co_yield {a.value(), b.value()}; }</code> Generator'lar değerle (move) alınır. Böylece frame içinde yaşarlar. Biri bitince zip de biter. Çağrı: <code>zip(fib(), primes(30))</code>.</details></li>
+  <li><code>std::chrono::milliseconds</code> süresi kadar bekleyen bir Awaitable yazın.
+    <details><summary>Cevabı göster</summary><code>struct Sleep { std::chrono::milliseconds d; bool await_ready() const { return d.count() &lt;= 0; } void await_suspend(std::coroutine_handle&lt;&gt; h) { std::thread([h, d = d]{ std::this_thread::sleep_for(d); h.resume(); }).detach(); } void await_resume() {} };</code> Bu basit bir çözümdür. Ama her bekleme için yeni bir thread açar. Gerçek sistemde timer kuyruğu veya event loop kullanılır. Bu durumda coroutine başka bir thread'de devam eder.</details></li>
+  <li>Task&lt;T&gt; desenini tam yazın. whenAll yardımcı fonksiyonunu ekleyin.
+    <details><summary>Cevabı göster</summary>Tam Task için şunları yapın. Başlangıcı lazy yapın (<code>suspend_always</code>). Task'ı awaitable yapın: <code>await_suspend</code> içinde çağıranın handle'ını promise'e continuation olarak kaydedin. <code>final_suspend</code>'de continuation'ı resume eden bir awaiter yazın. Exception'ı <code>std::exception_ptr</code> ile saklayın. <code>whenAll</code>: Her alt task bitince atomik bir sayacı azaltır. Sayaç sıfıra inen son task, bekleyen coroutine'i resume eder.</details></li>
+  <li>cppcoro veya libunifex gibi bir kütüphane indirip inceleyin.
+    <details><summary>Cevabı göster</summary>cppcoro'da <code>task&lt;T&gt;</code>, <code>generator&lt;T&gt;</code>, <code>when_all</code> ve <code>sync_wait</code> bulunur. libunifex ve stdexec'te C++26 <code>std::execution</code> modelinin sender/receiver yapısına bakın. Yukarıdaki alıştırmanın gerçek çözümlerini orada görebilirsiniz.</details></li>
+  <li><code>std::generator</code> (C++23) ile aynı şeyleri yeniden yazın. Satır farkını gözlemleyin.
+    <details><summary>Cevabı göster</summary>Yaklaşık 35 satırlık <code>Generator</code> sınıfı tamamen kalkar. Yalnızca coroutine gövdeleri kalır. Ayrıca <code>std::generator</code> bir range'dir. <code>for (int p : primes(30))</code> ve <code>| std::views::take(3)</code> doğrudan çalışır.</details></li>
+  <li>godbolt'ta basit generator'ın asm karşılığını inceleyin. Heap ayırma var mı?
+    <details><summary>Cevabı göster</summary>-O0 ile <code>operator new</code> çağrısı görülür. Frame heap'te yaşar. -O2 ile generator aynı fonksiyon içinde oluşturulup tüketiliyorsa Clang çoğu zaman HALO ile <code>new</code> çağrısını kaldırır. Hatta tüm döngüyü sabite indirger. Generator fonksiyondan döndürülüp dışarı çıkıyorsa heap ayırma kalır.</details></li>
 </ol>
 
 
@@ -473,7 +473,7 @@ Generator&lt;int&gt; primes(int n) {
 </div>
 
           </div>
-        </article>
+</article>
       </div>
     </div>
 

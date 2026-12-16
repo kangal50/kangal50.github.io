@@ -87,43 +87,34 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> Bir sınıfın örnekleri diğerinden çok daha az olduğunda (dolandırıcılık %0.2, nadir hastalık %1) veri <b>dengesizdir</b>
-(imbalanced). Standart modeller çoğunluk sınıfını tahmin etmeye eğilimlidir ve accuracy yanıltıcı biçimde yüksek çıkar. Bu derste
-<b>doğru metrikleri</b>, <b>class weight</b>, <b>over/undersampling</b> (SMOTE, ADASYN), <b>focal loss</b> ve <b>eşik ayarını</b> öğreneceğiz.
+<b>Özet:</b> Bir sınıfın örnekleri diğerinden çok daha azsa veri <b>dengesizdir</b> (imbalanced). Örnek oranlar: dolandırıcılık %0.2, nadir hastalık %1. Standart modeller çoğunluk sınıfını tahmin etme eğilimindedir. Bu yüzden accuracy yanıltıcı biçimde yüksek çıkar. Bu derste <b>doğru metrikleri</b>, <b>class weight</b>, <b>over/undersampling</b> (SMOTE, ADASYN), <b>focal loss</b> ve <b>eşik ayarını</b> öğreneceğiz.
 </div>
 
 <h2>🎯 Bu Derste Hedefler</h2>
 <ul>
-<li>Accuracy paradoksunu açıklayıp precision–recall odaklı metrikleri seçmek.</li>
+<li>Accuracy paradoksunu açıklamak ve precision–recall odaklı metrikleri seçmek.</li>
 <li><code>class_weight="balanced"</code> ağırlıklarını elle hesaplamak.</li>
-<li>Random over/undersampling, SMOTE ve ADASYN'in nasıl çalıştığını anlamak; SMOTE noktası üretmek.</li>
+<li>Random over/undersampling, SMOTE ve ADASYN'in nasıl çalıştığını anlamak. SMOTE noktası üretmek.</li>
 <li>Focal loss'un kolay örnekleri nasıl bastırdığını hesaplamak.</li>
-<li>Resampling'i cross-validation içinde <b>sızıntısız</b> uygulamak; eşik ve olasılık düzeltmesi yapmak.</li>
+<li>Resampling'i cross-validation içinde <b>sızıntısız</b> uygulamak. Eşik ve olasılık düzeltmesi yapmak.</li>
 </ul>
 
 <h2>Sezgi: Accuracy Paradoksu</h2>
-<p>1000 işlemin 50'si dolandırıcılık olsun. "Hiçbiri dolandırıcılık değil" diyen model %95 doğruluk alır — ama işe yaramaz.
-Kayıp fonksiyonu her örneğe eşit ağırlık verdiğinde, 950 çoğunluk örneğinin toplam katkısı 50 azınlık örneğini ezer; model
-azınlık sınıfını "gürültü" gibi görmeye başlar.</p>
-<p>Günlük hayattan bir benzetme: Havaalanında bagaj tarayan bir görevli düşünün. Bavulların neredeyse tamamı zararsızdır; "hepsi temiz"
-deyip geçen bir görevli istatistiksel olarak neredeyse hep haklı çıkar, ama işin tek amacı olan nadir tehlikeli bavulu asla yakalamaz.
-Dengesiz sınıflandırmada da asıl değer, nadir sınıfı doğru yakalamaktır; bu yüzden başarı ölçüsü de o sınıfa odaklanmalıdır.</p>
-<p><b>Sahada nerede karşımıza çıkar?</b> Kredi kartı dolandırıcılığı tespiti, nadir hastalık taraması, üretim hattında hatalı parça
-tespiti (kalite kontrol), ağ saldırısı tespiti (intrusion detection), müşteri kaybı (churn) tahmini ve makine arıza tahmini
-(predictive maintenance) tipik dengesiz problemlerdir. Hepsinde ortak nokta, nadir sınıfı kaçırmanın (false negative) maliyetinin
-yanlış alarmın (false positive) maliyetinden genellikle çok farklı olmasıdır.</p>
+<p>1000 işlemin 50'si dolandırıcılık olsun. "Hiçbiri dolandırıcılık değil" diyen model %95 doğruluk alır. Ancak bu model işe yaramaz.
+Kayıp fonksiyonu her örneğe eşit ağırlık verir. Bu durumda 950 çoğunluk örneğinin toplam katkısı, 50 azınlık örneğinin katkısını ezer. Model azınlık örneklerini gürültü olarak ele almaya başlar.</p>
+<p>Örneğin bir havaalanında bagaj tarayan sistemde bavulların neredeyse tamamı zararsızdır. "Hepsi temiz" diyen bir sistem istatistiksel olarak neredeyse her zaman haklı çıkar. Ancak tek amacı olan tehlikeli bavulu asla yakalamaz. Dengesiz sınıflandırmada asıl değer nadir sınıfı doğru yakalamaktır. Bu yüzden başarı ölçüsü de o sınıfa odaklanmalıdır.</p>
+<p><b>Sahada nerede karşımıza çıkar?</b> Kredi kartı dolandırıcılığı tespiti, nadir hastalık taraması, üretim hattında hatalı parça tespiti (kalite kontrol), ağ saldırısı tespiti (intrusion detection), müşteri kaybı (churn) tahmini ve makine arıza tahmini (predictive maintenance) tipik dengesiz problemlerdir. Bu problemlerin ortak noktası şudur: nadir sınıfı kaçırmanın maliyeti (false negative), yanlış alarmın maliyetinden farklıdır.</p>
 
 <h2>1) Doğru Metrikler</h2>
 <ul>
-<li><b>Recall</b> (azınlık sınıfı için): kaç dolandırıcılığı yakaladık?</li>
-<li><b>Precision</b>: alarmların ne kadarı gerçek?</li>
-<li><b>F1 / F<sub>β</sub></b>: ikisinin dengesi (Ders 20).</li>
-<li><b>PR-AUC (Average Precision)</b>: Rastgele modelin PR-AUC'si pozitif oranına eşittir (%5'te 0.05) — bu yüzden ROC AUC'den daha "dürüst" bir ölçüdür.</li>
-<li><b>Balanced accuracy</b>: sınıf bazında recall'ların ortalaması; her şeye "negatif" diyen model 0.5 alır.</li>
-<li><b>MCC</b> (Matthews correlation coefficient): confusion matrix'in dört hücresini birden kullanan, −1 ile 1 arası dengeli bir ölçü.</li>
+<li><b>Recall</b> (azınlık sınıfı için): Kaç dolandırıcılığı yakaladık?</li>
+<li><b>Precision</b>: Alarmların ne kadarı gerçektir?</li>
+<li><b>F1 / F<sub>β</sub></b>: İkisinin dengesi (Ders 20).</li>
+<li><b>PR-AUC (Average Precision)</b>: Rastgele modelin PR-AUC'si pozitif oranına eşittir (%5'te 0.05). Bu nedenle ROC AUC'den daha "dürüst" bir ölçüdür.</li>
+<li><b>Balanced accuracy</b>: Sınıf bazında recall değerlerinin ortalaması. Her şeye "negatif" diyen model 0.5 alır.</li>
+<li><b>MCC</b> (Matthews correlation coefficient): Karışıklık matrisinin (confusion matrix) dört hücresini birlikte kullanan, −1 ile 1 arasında dengeli bir ölçüdür.</li>
 </ul>
-<div class="tip-box"><b>İpucu:</b> Train/test bölmesinde <code>stratify=y</code>, cross-validation'da <code>StratifiedKFold</code> kullanın; aksi hâlde bazı
-fold'lara hiç azınlık örneği düşmeyebilir.</div>
+<div class="tip-box"><b>İpucu:</b> Train/test bölmesinde <code>stratify=y</code>, cross-validation'da <code>StratifiedKFold</code> kullanın. Aksi hâlde bazı fold'lara hiç azınlık örneği düşmeyebilir.</div>
 
 <h3>Ek örnek — Aynı F1, farklı model</h3>
 <p><b>Soru:</b> 1000 işlem (50 pozitif). Model A: TP = 40, FN = 10, FP = 60, TN = 890. Model B: TP = 20, FN = 30, FP = 5, TN = 945.
@@ -138,21 +129,15 @@ Metrikleri karşılaştırın.</p>
 <tr><td>Balanced accuracy</td><td>(0.80 + 890/950)/2 ≈ 0.868</td><td>(0.40 + 945/950)/2 ≈ 0.697</td></tr>
 <tr><td>MCC</td><td>≈ 0.535</td><td>≈ 0.551</td></tr>
 </table>
-<p><b>Yorum:</b> F1 iki modeli eşit gösterir; accuracy B'yi, balanced accuracy A'yı öne çıkarır. Hangisinin "daha iyi" olduğu
-<b>maliyete</b> bağlıdır: hastalık taramasında kaçırılan hasta pahalıdır (A tercih edilir), her alarmın elle incelendiği ve inceleme
-kapasitesinin kısıtlı olduğu bir sistemde ise yanlış alarm pahalıdır (B tercih edilebilir). Tek bir sayıya bakmak yerine
-precision ve recall'u birlikte raporlayın; maliyet asimetrisi biliniyorsa \(F_\beta\) seçin (\(\beta &gt; 1\) recall'a ağırlık verir).</p>
+<p><b>Yorum:</b> F1 iki modeli eşit gösterir. Accuracy B'yi, balanced accuracy A'yı öne çıkarır. Hangisinin daha iyi olduğu <b>maliyete</b> bağlıdır. Hastalık taramasında kaçırılan hasta pahalıdır, bu yüzden A tercih edilir. Her alarmın elle incelendiği ve inceleme kapasitesinin sınırlı olduğu bir sistemde ise yanlış alarm pahalıdır, bu durumda B tercih edilebilir. Tek bir sayıya bakmak yerine precision ve recall birlikte raporlanmalıdır. Maliyet asimetrisi biliniyorsa \(F_\beta\) seçilir (\(\beta &gt; 1\) recall'a ağırlık verir).</p>
 
 <h2>2) Algoritma Düzeyi: Class Weight</h2>
 <p>Kayıpta azınlık örneklerine daha büyük ağırlık verilir. scikit-learn'deki <code>class_weight="balanced"</code> formülü:</p>
 $$w_c = \frac{n_{\text{örnek}}}{n_{\text{sınıf}} \times n_c}$$
-<p>Böylece her sınıfın toplam ağırlığı eşitlenir: \(w_c \cdot n_c = n/K\). <code>LogisticRegression</code>, <code>SVC</code>, <code>RandomForestClassifier</code>,
-<code>DecisionTreeClassifier</code> bu parametreyi destekler; XGBoost'ta karşılığı <code>scale_pos_weight</code> ≈ negatif/pozitif sayısıdır.</p>
-<p><b>Neden işe yarar?</b> Ağırlıklı kayıp \(L = \sum_i w_{y_i}\,\ell(y_i, \hat y_i)\) biçimindedir. Bir pozitif örneğe \(w_1 = 10\) ağırlık vermek,
-gradyan açısından o örneği eğitim kümesine 10 kez kopyalamakla aynı etkiyi yaratır; ama veri büyümez ve kopya üretilmez.
-Böylece optimizasyon sırasında azınlık örneklerinin hatası, çoğunluk sınıfının toplam hatasıyla eşit "söz hakkına" kavuşur ve
-karar sınırı çoğunluk sınıfının içine doğru kayar. Bunun bedeli, daha fazla yanlış alarm (precision düşüşü) ve şişmiş olasılıklardır
-(Örnek 5'teki düzeltme mantığı burada da geçerlidir).</p>
+<p>Böylece her sınıfın toplam ağırlığı eşitlenir: \(w_c \cdot n_c = n/K\). <code>LogisticRegression</code>, <code>SVC</code>, <code>RandomForestClassifier</code> ve
+<code>DecisionTreeClassifier</code> bu parametreyi destekler. XGBoost'ta karşılığı <code>scale_pos_weight</code> değeridir. Bu değer negatif/pozitif sayısına eşittir.</p>
+<p><b>Neden işe yarar?</b> Ağırlıklı kayıp \(L = \sum_i w_{y_i}\,\ell(y_i, \hat y_i)\) biçimindedir. Bir pozitif örneğe \(w_1 = 10\) ağırlık vermek, gradyan açısından o örneği 10 kez kopyalamakla aynı etkiyi yaratır. Ancak veri büyümez ve kopya üretilmez.
+Optimizasyonda azınlık örneklerinin hatası, çoğunluk sınıfının toplam hatasıyla eşit ağırlık kazanır. Karar sınırı çoğunluk sınıfının içine doğru kayar. Bunun bedeli, daha fazla yanlış alarm (precision düşüşü) ve şişmiş olasılıklardır (Örnek 5'teki düzeltme mantığı burada da geçerlidir).</p>
 
 <h2>3) Veri Düzeyi: Resampling</h2>
 <table>
@@ -160,29 +145,26 @@ karar sınırı çoğunluk sınıfının içine doğru kayar. Bunun bedeli, daha
 <tr><td>Random undersampling</td><td>Çoğunluk sınıfından rastgele örnek atar</td><td>Hızlı, küçük veri</td><td>Bilgi kaybı</td></tr>
 <tr><td>Random oversampling</td><td>Azınlık örneklerini kopyalar</td><td>Bilgi kaybı yok</td><td>Aynı noktaları ezberleme (overfitting)</td></tr>
 <tr><td><b>SMOTE</b></td><td>Azınlık örneği ile azınlık komşusu arasındaki doğru parçasında <b>yeni sentetik</b> nokta üretir</td><td>Kopyadan daha çeşitli</td><td>Sınıf sınırında gürültü üretebilir</td></tr>
-<tr><td><b>ADASYN</b></td><td>SMOTE gibi, ama çevresinde çok çoğunluk komşusu olan (zor) azınlık örneklerinden daha çok üretir</td><td>Zor bölgelere odak</td><td>Gürültüye/aykırıya daha duyarlı</td></tr>
-<tr><td>Tomek links / ENN</td><td>Sınıf sınırındaki belirsiz çoğunluk örneklerini temizler</td><td>Sınırı netleştirir</td><td>Genelde tek başına yetersiz</td></tr>
+<tr><td><b>ADASYN</b></td><td>SMOTE gibi çalışır. Ancak çevresinde çok çoğunluk komşusu bulunan (zor) azınlık örneklerinden daha çok üretir</td><td>Zor bölgelere odaklanır</td><td>Gürültüye ve aykırı değerlere daha duyarlıdır</td></tr>
+<tr><td>Tomek links / ENN</td><td>Sınıf sınırındaki belirsiz çoğunluk örneklerini temizler</td><td>Sınırı netleştirir</td><td>Tek başına genelde yetersizdir</td></tr>
 </table>
-<p><b>SMOTE formülü:</b> azınlık örneği \(\mathbf{x}_i\), rastgele seçilen azınlık komşusu \(\mathbf{x}_{nn}\) ve \(\lambda \sim U(0,1)\) için</p>
+<p><b>SMOTE formülü:</b> Azınlık örneği \(\mathbf{x}_i\), rastgele seçilen azınlık komşusu \(\mathbf{x}_{nn}\) ve \(\lambda \sim U(0,1)\) için:</p>
 $$\mathbf{x}_{\text{yeni}} = \mathbf{x}_i + \lambda\,(\mathbf{x}_{nn} - \mathbf{x}_i)$$
 
 <h2>4) Kayıp Düzeyi: Focal Loss</h2>
-<p>Lin ve ark. (2017, RetinaNet) tarafından önerilen focal loss, kolay (zaten doğru ve güvenle sınıflanan) örneklerin kayba katkısını
-azaltır. \(p_t\) doğru sınıfın olasılığı olmak üzere:</p>
+<p>Focal loss, Lin ve ark. (2017, RetinaNet) tarafından önerildi. Kolay örneklerin kayba katkısını azaltır. Kolay örnek, doğru sınıflanan ve yüksek güvenle tahmin edilen örnektir. \(p_t\) doğru sınıfın olasılığı olmak üzere:</p>
 $$\text{FL}(p_t) = -\alpha_t\,(1 - p_t)^{\gamma}\,\ln(p_t), \qquad \text{CE}(p_t) = -\ln(p_t)$$
-<p>\(\gamma = 0\) ise sıradan cross-entropy'dir; tipik değer \(\gamma = 2\). Derin öğrenmede (PyTorch/Keras) özel kayıp olarak yazılır.</p>
+<p>\(\gamma = 0\) ise sıradan cross-entropy'dir. Tipik değer \(\gamma = 2\)'dir. Derin öğrenmede (PyTorch/Keras) özel bir kayıp olarak yazılır.</p>
 
 <h2>5) Karar Düzeyi: Eşik Ayarı</h2>
-<p>Model olasılık üretiyorsa çoğu zaman en etkili ve en basit yöntem, 0.5 yerine iş hedefine uygun bir eşik seçmektir (ör. "recall ≥ 0.9
-olacak en yüksek eşik"). scikit-learn 1.5+ sürümünde <code>TunedThresholdClassifierCV</code> bunu cross-validation ile otomatik yapar; eski sürümlerde
-<code>precision_recall_curve</code> ile elle seçilir.</p>
+<p>Model olasılık üretiyorsa en basit yöntemlerden biri, 0.5 yerine iş hedefine uygun bir eşik seçmektir. Örneğin "recall ≥ 0.9 olacak en yüksek eşik". scikit-learn 1.5+ sürümünde <code>TunedThresholdClassifierCV</code> bunu cross-validation ile otomatik yapar. Eski sürümlerde <code>precision_recall_curve</code> ile elle seçilir.</p>
 
 <h2>6) Uygulama: imbalanced-learn</h2>
 <pre><code>from sklearn.datasets import make_classification
 from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
-from imblearn.pipeline import Pipeline            # DIKKAT: sklearn degil imblearn Pipeline'i
+from imblearn.pipeline import Pipeline            # DİKKAT: sklearn değil imblearn Pipeline'ı
 from imblearn.over_sampling import SMOTE
 
 X, y = make_classification(n_samples=5000, weights=[0.95, 0.05], random_state=42)
@@ -192,7 +174,7 @@ cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
 lr_w = LogisticRegression(class_weight="balanced", max_iter=1000)
 print("class_weight AP:", cross_val_score(lr_w, X, y, cv=cv, scoring="average_precision").mean())
 
-# 2) SMOTE -- sadece egitim fold'larinda uygulanir
+# 2) SMOTE -- yalnızca eğitim fold'larında uygulanır
 pipe = Pipeline([
     ("olcek", StandardScaler()),
     ("smote", SMOTE(k_neighbors=5, random_state=42)),
@@ -200,9 +182,8 @@ pipe = Pipeline([
 ])
 print("SMOTE AP:", cross_val_score(pipe, X, y, cv=cv, scoring="average_precision").mean())
 </code></pre>
-<div class="danger-box"><b>En sık yapılan hata — sızıntı:</b> <code>SMOTE().fit_resample(X, y)</code>'i <b>bölmeden önce</b> tüm veriye uygulamak.
-Sentetik noktalar test örneklerinin komşularından üretilir, test kümesine "kopyalar" sızar ve skor yapay olarak yükselir.
-Resampling yalnızca eğitim verisine, en kolay yoldan <code>imblearn.pipeline.Pipeline</code> içinde uygulanmalıdır. Test kümesi <b>asla</b> yeniden örneklenmez.</div>
+<div class="danger-box"><b>En sık yapılan hata — sızıntı:</b> <code>SMOTE().fit_resample(X, y)</code>'i <b>bölmeden önce</b> tüm veriye uygulamak. Sentetik noktalar test örneklerinin komşularından üretilir. Böylece test kümesine kopyalar sızar ve skor yapay olarak yükselir.
+Resampling yalnızca eğitim verisine uygulanmalıdır. En kolay yol, <code>imblearn.pipeline.Pipeline</code> içinde uygulamaktır. Test kümesi <b>asla</b> yeniden örneklenmez.</div>
 
 <h2>✍️ Çözümlü Örnekler</h2>
 
@@ -213,16 +194,16 @@ Resampling yalnızca eğitim verisine, en kolay yoldan <code>imblearn.pipeline.P
 <li>Accuracy \(= 950/1000 = 0.95\).</li>
 <li>Recall (pozitif) \(= 0/50 = 0\).</li>
 <li>Balanced accuracy \(= (\text{recall}_{neg} + \text{recall}_{pos})/2 = (1 + 0)/2 = 0.5\).</li>
-<li>Rastgele modelin PR-AUC'si = pozitif oranı = 0.05.</li>
+<li>Rastgele modelin PR-AUC'si pozitif oranına eşittir: 0.05.</li>
 </ol>
-<p><b>Sonuç:</b> 0.95 / 0 / 0.5 / 0.05. Accuracy dışındaki tüm metrikler modelin değersiz olduğunu gösteriyor.</p>
-<div class="tip-box"><b>İpucu:</b> Her zaman önce bu "aptal" baseline'ı hesaplayın; modeliniz onu anlamlı biçimde geçmelidir.</div>
+<p><b>Sonuç:</b> 0.95 / 0 / 0.5 / 0.05. Accuracy dışındaki tüm metrikler modelin değersiz olduğunu gösterir.</p>
+<div class="tip-box"><b>İpucu:</b> Her zaman önce bu "aptal" baseline'ı hesaplayın. Modeliniz onu anlamlı biçimde geçmelidir.</div>
 
 <h3>Örnek 2 (Kolay) — Balanced class weight</h3>
 <p><b>Soru:</b> 1000 örnek, 950 negatif, 50 pozitif. <code>class_weight="balanced"</code> ağırlıkları nedir?</p>
 <p><b>Çözüm:</b> \(w_0 = 1000/(2 \times 950) = 0.526\), \(w_1 = 1000/(2 \times 50) = 10\). Kontrol: \(950 \times 0.526 = 500\), \(50 \times 10 = 500\).</p>
-<p><b>Sonuç:</b> \(w_0 \approx 0.53,\ w_1 = 10\); her sınıfın toplam ağırlığı 500'e eşitlendi (oran 19:1).</p>
-<div class="tip-box"><b>Sık yapılan hata:</b> Ağırlıkları tersten vermek (çoğunluğa büyük ağırlık). Ağırlık sınıf frekansıyla <b>ters</b> orantılıdır.</div>
+<p><b>Sonuç:</b> \(w_0 \approx 0.53,\ w_1 = 10\). Her sınıfın toplam ağırlığı 500'e eşitlendi (oran 19:1).</p>
+<div class="tip-box"><b>Sık yapılan hata:</b> Ağırlıkları ters vermek (çoğunluğa büyük ağırlık vermek). Ağırlık, sınıf frekansıyla <b>ters</b> orantılıdır.</div>
 
 <h3>Örnek 3 (Orta) — Bir SMOTE noktası üretmek</h3>
 <p><b>Soru:</b> Azınlık örneği \(\mathbf{x}_i = (1, 2)\), seçilen azınlık komşusu \(\mathbf{x}_{nn} = (3, 6)\), \(\lambda = 0.25\). Sentetik nokta nedir? 950/50 veriyi dengelemek için kaç sentetik nokta gerekir?</p>
@@ -230,72 +211,69 @@ Resampling yalnızca eğitim verisine, en kolay yoldan <code>imblearn.pipeline.P
 <ol>
 <li>Fark: \((3-1,\ 6-2) = (2, 4)\).</li>
 <li>\(\mathbf{x}_{\text{yeni}} = (1, 2) + 0.25 \cdot (2, 4) = (1.5,\ 3)\).</li>
-<li>Tam denge için \(950 - 50 = 900\) sentetik nokta (her azınlık örneği başına ortalama 18).</li>
+<li>Tam denge için \(950 - 50 = 900\) sentetik nokta gerekir. Bu, her azınlık örneği başına ortalama 18 nokta demektir.</li>
 </ol>
-<p><b>Sonuç:</b> (1.5, 3); 900 sentetik nokta.</p>
-<div class="tip-box"><b>İpucu:</b> Tam denge şart değildir; <code>sampling_strategy=0.3</code> gibi kısmi dengeleme (azınlık/çoğunluk = 0.3) çoğu zaman daha iyi sonuç verir. SMOTE uzaklık kullandığı için özellikler önce ölçeklenmelidir.</div>
+<p><b>Sonuç:</b> (1.5, 3). Tam denge için 900 sentetik nokta.</p>
+<div class="tip-box"><b>İpucu:</b> Tam denge şart değildir. <code>sampling_strategy=0.3</code> gibi kısmi dengeleme (azınlık/çoğunluk = 0.3) çoğu zaman daha iyi sonuç verir. SMOTE uzaklık kullandığı için özellikler önce ölçeklenmelidir.</div>
 
 <h3>Örnek 4 (Orta) — Focal loss kolay örnekleri nasıl bastırır?</h3>
 <p><b>Soru:</b> \(\gamma = 2\), \(\alpha = 1\). Doğru sınıf olasılığı \(p_t = 0.9\) (kolay) ve \(p_t = 0.1\) (zor) olan örnekler için CE ve FL nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>Kolay: CE \(= -\ln 0.9 = 0.105\); FL \(= (0.1)^2 \times 0.105 = 0.00105\) → <b>100 kat</b> küçüldü.</li>
-<li>Zor: CE \(= -\ln 0.1 = 2.303\); FL \(= (0.9)^2 \times 2.303 = 1.865\) → yalnızca %19 küçüldü.</li>
+<li>Kolay: CE \(= -\ln 0.9 = 0.105\). FL \(= (0.1)^2 \times 0.105 = 0.00105\). Yani <b>100 kat</b> küçüldü.</li>
+<li>Zor: CE \(= -\ln 0.1 = 2.303\). FL \(= (0.9)^2 \times 2.303 = 1.865\). Yalnızca %19 küçüldü.</li>
 </ol>
-<p><b>Sonuç:</b> Kolay/zor kayıp oranı CE'de ≈ 22, FL'de ≈ 1770. Eğitim, binlerce kolay çoğunluk örneği yerine zor örneklere odaklanır.</p>
-<div class="tip-box"><b>Sık yapılan hata:</b> Focal loss'u klasik ağaç modellerinde aramak. Genelde derin öğrenmede (özellikle nesne tespitinde) kullanılır; tabular veride class weight + eşik ayarı çoğu zaman yeterlidir.</div>
+<p><b>Sonuç:</b> Kolay/zor kayıp oranı CE'de ≈ 22, FL'de ≈ 1770'tir. Eğitim, binlerce kolay çoğunluk örneği yerine zor örneklere odaklanır.</p>
+<div class="tip-box"><b>Sık yapılan hata:</b> Focal loss'u klasik ağaç modellerinde aramak. Focal loss genelde derin öğrenmede (özellikle nesne tespitinde) kullanılır. Tablo verisinde class weight ve eşik ayarı yeterlidir.</div>
 
 <h3>Örnek 5 (Zor) — Oversampling sonrası olasılık düzeltmesi</h3>
-<p><b>Soru:</b> Gerçek pozitif oranı %5. Model, %50–%50'ye dengelenmiş veride eğitildi ve bir örnek için \(\hat p = 0.6\) veriyor. Gerçek dağılıma göre düzeltilmiş olasılık nedir?</p>
+<p><b>Soru:</b> Gerçek pozitif oranı %5. Model, %50–%50'ye dengelenmiş veriyle eğitildi ve bir örnek için \(\hat p = 0.6\) veriyor. Gerçek dağılıma göre düzeltilmiş olasılık nedir?</p>
 <p><b>Çözüm:</b> Bayes ile her sınıfın olasılığı \(\pi_{\text{gerçek}}/\pi_{\text{eğitim}}\) oranıyla yeniden ağırlıklandırılır:</p>
 <ol>
 <li>Pozitif: \(0.6 \times (0.05/0.5) = 0.6 \times 0.1 = 0.06\).</li>
 <li>Negatif: \(0.4 \times (0.95/0.5) = 0.4 \times 1.9 = 0.76\).</li>
 <li>Normalize: \(p' = 0.06/(0.06 + 0.76) = 0.073\).</li>
 </ol>
-<p><b>Sonuç:</b> \(p' \approx 0.073\). Dengelenmiş veride eğitilen model olasılıkları ciddi biçimde <b>şişirir</b>; risk skoru olarak kullanılacaksa düzeltme veya kalibrasyon gerekir.</p>
-<div class="tip-box"><b>İpucu:</b> Yalnızca sıralama (AUC) veya ayarlanmış bir eşikle karar önemliyse düzeltme gerekmez; ama "bu işlemin dolandırıcılık olasılığı %60" gibi bir cümle kuracaksanız mutlaka gerekir.</div>
+<p><b>Sonuç:</b> \(p' \approx 0.073\). Dengelenmiş veriyle eğitilen model olasılıkları ciddi biçimde <b>şişirir</b>. Risk skoru olarak kullanılacaksa düzeltme veya kalibrasyon gerekir.</p>
+<div class="tip-box"><b>İpucu:</b> Yalnızca sıralama (AUC) veya ayarlanmış bir eşikle karar önemliyse düzeltme gerekmez. "Bu işlemin dolandırıcılık olasılığı %60" gibi bir cümle kuracaksanız düzeltme mutlaka gerekir.</div>
 
 <h3>Örnek 6 (Zor) — Eşiği recall hedefine göre seçmek</h3>
-<p><b>Soru:</b> Doğrulama kümesinde 10 pozitif var; skorları azalan sırayla: 0.95, 0.90, 0.85, 0.70, 0.60, 0.55, 0.40, 0.35, 0.20, 0.10. Recall ≥ 0.8 sağlayan en yüksek eşik nedir?</p>
-<p><b>Çözüm:</b> Recall ≥ 0.8 için en az 8 pozitif yakalanmalı. 8. en yüksek pozitif skor 0.35 → eşik \(t = 0.35\) seçilirse ilk 8 pozitif \(\hat p \ge 0.35\) olur. \(t = 0.36\) seçilirse yalnızca 7 yakalanır (recall 0.7).</p>
-<p><b>Sonuç:</b> \(t = 0.35\). Bu eşikteki precision, kaç negatifin 0.35'in üzerinde olduğuna bağlıdır ve ayrıca raporlanmalıdır.</p>
-<div class="tip-box"><b>İpucu:</b> Eşik <b>doğrulama</b> kümesinde seçilir, test kümesinde yalnızca bir kez raporlanır; test üzerinde eşik aramak bir başka sızıntı türüdür.</div>
+<p><b>Soru:</b> Doğrulama kümesinde 10 pozitif var. Skorları azalan sırayla: 0.95, 0.90, 0.85, 0.70, 0.60, 0.55, 0.40, 0.35, 0.20, 0.10. Recall ≥ 0.8 sağlayan en yüksek eşik nedir?</p>
+<p><b>Çözüm:</b> Recall ≥ 0.8 için en az 8 pozitif yakalanmalıdır. 8. en yüksek pozitif skor 0.35'tir. Eşik \(t = 0.35\) seçilirse ilk 8 pozitif \(\hat p \ge 0.35\) olur. \(t = 0.36\) seçilirse yalnızca 7 yakalanır (recall 0.7).</p>
+<p><b>Sonuç:</b> \(t = 0.35\). Bu eşikteki precision, 0.35'in üzerindeki negatif sayısına bağlıdır. Precision ayrıca raporlanmalıdır.</p>
+<div class="tip-box"><b>İpucu:</b> Eşik <b>doğrulama</b> kümesinde seçilir ve test kümesinde yalnızca bir kez raporlanır. Test üzerinde eşik aramak başka bir sızıntı türüdür.</div>
 
 <h2>Sık Yapılan Hatalar ve Kavram Yanılgıları</h2>
 <ul>
-<li><b>"Dengesiz veri her zaman resampling ister."</b> Hayır. Pek çok problemde güçlü bir model (ör. gradient boosting) + doğru metrik +
-eşik ayarı yeterlidir; resampling'in getirisi deneyle (cross-validation) gösterilmelidir.</li>
-<li><b>"ROC AUC yüksekse model iyidir."</b> Çok düşük pozitif oranında ROC AUC iyimser görünebilir; PR-AUC ve seçilen eşikteki precision'a da bakın.</li>
-<li><b>"SMOTE kategorik özelliklerde de aynen çalışır."</b> Klasik SMOTE sürekli uzayda ara değer üretir; kategorik değişkenler için
-SMOTE-NC gibi uyarlanmış sürümler gerekir.</li>
-<li><b>"Tam 50/50 denge en iyisidir."</b> Zorunlu değildir; kısmi dengeleme ve eşik ayarı çoğu zaman daha iyi sonuç verir.</li>
-<li><b>Yöntemleri üst üste yığmak:</b> Hem SMOTE ile dengeleyip hem de <code>class_weight="balanced"</code> kullanmak azınlığı iki kez
-büyütür; genellikle biri yeterlidir.</li>
+<li><b>"Dengesiz veri her zaman resampling ister."</b> Hayır. Birçok problemde güçlü bir model (ör. gradient boosting), doğru metrik ve eşik ayarı yeterlidir. Resampling'in getirisi deneyle (cross-validation) gösterilmelidir.</li>
+<li><b>"ROC AUC yüksekse model iyidir."</b> Pozitif oranı çok düşükken ROC AUC iyimser görünebilir. PR-AUC'ye ve seçilen eşikteki precision değerine de bakın.</li>
+<li><b>"SMOTE kategorik özelliklerde de aynen çalışır."</b> Klasik SMOTE sürekli uzayda ara değer üretir. Kategorik değişkenler için SMOTE-NC gibi uyarlanmış sürümler gerekir.</li>
+<li><b>"Tam 50/50 denge en iyisidir."</b> Bu zorunlu değildir. Kısmi dengeleme ve eşik ayarı daha iyi sonuç verebilir.</li>
+<li><b>Yöntemleri üst üste yığmak:</b> Hem SMOTE ile dengeleyip hem de <code>class_weight="balanced"</code> kullanmak azınlığı iki kez büyütür. Genellikle biri yeterlidir.</li>
 </ul>
 
 <h2>Alıştırmalar</h2>
 <ol>
-<li>900 negatif, 100 pozitif için balanced class weight'ler?
+<li>900 negatif, 100 pozitif için balanced class weight değerleri nedir?
 <details><summary>Cevabı göster</summary>w₀ = 1000/(2·900) ≈ 0.556; w₁ = 1000/(2·100) = 5.</details></li>
-<li>x = (2, 2), komşu (4, 0), λ = 0.5 için SMOTE noktası?
+<li>x = (2, 2), komşu (4, 0), λ = 0.5 için SMOTE noktası nedir?
 <details><summary>Cevabı göster</summary>(2, 2) + 0.5·(2, −2) = (3, 1).</details></li>
-<li>γ = 2 için p_t = 0.5 olan örnekte focal loss CE'nin kaçta kaçıdır?
+<li>γ = 2 için p_t = 0.5 olan örnekte focal loss, CE'nin kaçta kaçıdır?
 <details><summary>Cevabı göster</summary>(1 − 0.5)² = 0.25 → dörtte biri (CE = 0.693, FL ≈ 0.173).</details></li>
 <li>Neden test kümesine SMOTE uygulanmaz?
-<details><summary>Cevabı göster</summary>Test kümesi gerçek dünyadaki dağılımı temsil etmelidir; sentetik örnekler skoru anlamsız kılar. Ayrıca bölmeden önce uygulanırsa sentetik noktalar test örneklerinden türetilip sızıntı yaratır.</details></li>
+<details><summary>Cevabı göster</summary>Test kümesi gerçek dünyadaki dağılımı temsil etmelidir. Sentetik örnekler skoru anlamsız kılar. Ayrıca bölmeden önce uygulanırsa sentetik noktalar test örneklerinden türetilir ve sızıntı yaratır.</details></li>
 <li>%1 pozitifli veride ROC AUC 0.95, PR-AUC 0.20 çıktı. Hangisine güvenirsiniz?
-<details><summary>Cevabı göster</summary>İkisi de doğru ama farklı soruları cevaplar. PR-AUC (baseline 0.01) pozitif tahminlerin kalitesini gösterir: modeliniz rastgelenin 20 katı iyi ama alarmların çoğu hâlâ yanlış olabilir. Operasyonel karar için PR eğrisi ve seçilen eşikteki precision/recall daha bilgilendiricidir.</details></li>
+<details><summary>Cevabı göster</summary>İkisi de doğrudur ama farklı soruları yanıtlar. PR-AUC (baseline 0.01) pozitif tahminlerin kalitesini gösterir. Model rastgeleden 20 kat iyidir, ama alarmların çoğu yine yanlış olabilir. Operasyonel karar için PR eğrisi ve seçilen eşikteki precision/recall daha bilgilendiricidir.</details></li>
 </ol>
 
 <div class="info-box">
 <b>📌 Özet</b>
 <ul>
-<li>Dengesiz veride accuracy yerine recall, precision, F1, PR-AUC, balanced accuracy, MCC.</li>
-<li>Önce en basit çözümler: <code>stratify</code>, <code>class_weight="balanced"</code>, eşik ayarı.</li>
-<li>Resampling: undersampling (bilgi kaybı), oversampling/SMOTE/ADASYN (sentetik örnek) — yalnızca eğitim fold'larında, <code>imblearn.Pipeline</code> ile.</li>
+<li>Dengesiz veride accuracy yerine recall, precision, F1, PR-AUC, balanced accuracy ve MCC kullanın.</li>
+<li>Önce en basit çözümleri deneyin: <code>stratify</code>, <code>class_weight="balanced"</code>, eşik ayarı.</li>
+<li>Resampling: undersampling (bilgi kaybı), oversampling/SMOTE/ADASYN (sentetik örnek). Yalnızca eğitim fold'larında, <code>imblearn.Pipeline</code> ile uygulayın.</li>
 <li>Focal loss: \((1-p_t)^\gamma\) çarpanıyla kolay örnekleri bastırır (derin öğrenme).</li>
-<li>Dengelenmiş veride eğitilen modelin olasılıkları gerçek önsel olasılığa göre düzeltilmelidir.</li>
+<li>Dengelenmiş veriyle eğitilen modelin olasılıkları, gerçek önsel olasılığa göre düzeltilmelidir.</li>
 </ul>
 </div>
 
@@ -306,7 +284,7 @@ Sonraki ➡️: <a href="/blog/ML/data58/index.html">58. LDA (Linear Discriminan
 </p>
 
             </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

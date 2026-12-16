@@ -140,15 +140,15 @@
   <div class="viz-caption">MITM = iletişimin ortasına geçme. Halka açık Wi-Fi, ARP spoofing, DNS hijack ile. TLS cert doğrulaması tek gerçek koruma.</div>
 </div>
 
-<p>Saldırgan gözüyle ağ = zayıf nokta avı. Bu ders <b>nasıl saldırılır</b>ı öğretir — savunabilmek için düşman düşünmek şart.</p>
+<p>Saldırgan gözüyle ağ, zayıf noktaların aranmasıdır. Bu ders <b>saldırıların nasıl yapıldığını</b> öğretir. Saldırıları savunabilmek için saldırganın bakış açısını bilmek gerekir.</p>
 
-<div class="sezgi"><b>🧭 Sezgi / Neden önemli?</b> İnternetin temel protokollerinin çoğu (ARP, DNS, BGP) karşı tarafın dürüst olduğunu varsayarak tasarlandı: "Gateway benim" diyen bir ARP mesajına veya bir DNS cevabına kimlik sorulmaz. Bu derste göreceğimiz saldırıların çoğu bu <b>güven varsayımını</b> kötüye kullanır. Savunma ya protokole doğrulama eklemek (DNSSEC, RPKI, TLS) ya da kaynakları çoğaltıp dağıtmaktır (DDoS'a karşı anycast, CDN). <i>Not: Bu komutları yalnızca kendi lab ortamında veya yazılı izinle dene.</i>
+<div class="sezgi"><b>🧭 Sezgi / Neden önemli?</b> İnternetin temel protokollerinin çoğu (ARP, DNS, BGP) karşı tarafın dürüst olduğunu varsayarak tasarlandı. Gelen bir ARP mesajının ya da DNS cevabının kimliği sorgulanmaz. Bu derste göreceğimiz saldırıların çoğu bu <b>güven varsayımını</b> kötüye kullanır. Savunma iki şekilde yapılır: protokole doğrulama eklemek (DNSSEC, RPKI, TLS) veya kaynakları çoğaltıp dağıtmak (DDoS'a karşı anycast, CDN). <i>Not: Bu komutları yalnızca kendi lab ortamınızda veya yazılı izinle deneyin.</i>
 <ul style="margin-bottom:0">
 <li><b>Spoofing:</b> Kaynak bilgisini (MAC, IP, alan adı, e-posta) sahtelemek.</li>
 <li><b>Amplification (yükseltme):</b> Küçük sahte istekle sunucudan kurbana büyük yanıt göndertmek.</li>
 <li><b>Botnet:</b> Saldırganın uzaktan yönettiği ele geçirilmiş cihazlar ağı.</li>
 <li><b>Cache poisoning:</b> DNS önbelleğine sahte kayıt yerleştirmek.</li>
-<li><b>Sosyal mühendislik:</b> Teknik açık yerine insanı kandırarak bilgi/erişim elde etmek.</li>
+<li><b>Sosyal mühendislik:</b> Teknik açık yerine insanı kandırarak bilgi veya erişim elde etmek.</li>
 </ul></div>
 
 <h3>1. MITM — Man in the Middle</h3>
@@ -183,8 +183,8 @@ sudo arpspoof -i eth0 -t 192.168.1.10 192.168.1.1
 # - ARPwatch daemon
 </pre>
 
-<p>ARP'nin bu kadar kolay kandırılmasının nedeni tasarımındadır: ARP <b>durumsuzdur ve kimlik doğrulamaz</b>. Bir bilgisayar, kendisi soru sormamış olsa bile gelen ARP cevabını (gratuitous ARP) çoğu zaman kabul edip önbelleğini günceller ve cevabın gerçekten o IP'nin sahibinden gelip gelmediğini kontrol etmenin bir yolu yoktur. Benzetmeyle: apartman girişinde "ben kapıcıyım, kargoları bana verin" diyen herkese inanan bir kurye gibidir.</p>
-<p>Bu yüzden savunma, cevapları doğrulayabilecek bir <b>güvenilir kaynak</b> oluşturmaya dayanır. <b>Dynamic ARP Inspection</b> (DAI) şöyle çalışır: switch önce <b>DHCP snooping</b> ile hangi portta hangi MAC'in hangi IP adresini DHCP'den aldığını kaydeder (binding tablosu). Ardından güvenilmeyen portlardan gelen her ARP paketini bu tabloyla karşılaştırır; "192.168.1.1 benim" diyen bir ARP paketi, o IP'nin kayıtlı olduğu porttan gelmiyorsa düşürülür ve loglanır. Router ve sunucu gibi DHCP kullanmayan cihazlar için statik bağlamalar eklenir. Tespit tarafında ise arpwatch gibi araçlar IP–MAC eşleşmelerindeki ani değişiklikleri alarm olarak bildirir (Örnek 1).</p>
+<p>ARP'nin bu kadar kolay kandırılmasının nedeni tasarımındadır: ARP <b>durumsuzdur ve kimlik doğrulamaz</b>. Bir bilgisayar, soru sormadığı halde gelen ARP cevabını (gratuitous ARP) çoğu zaman kabul eder ve önbelleğini günceller. Cevabın gerçekten o IP'nin sahibinden gelip gelmediğini kontrol etmenin bir yolu yoktur.</p>
+<p>Bu nedenle savunma, cevapları doğrulayabilen güvenilir bir kaynağa dayanır. <b>Dynamic ARP Inspection</b> (DAI) şöyle çalışır: Switch önce <b>DHCP snooping</b> ile hangi portta hangi MAC adresinin hangi IP adresini DHCP'den aldığını kaydeder (binding tablosu). Sonra güvenilmeyen portlardan gelen her ARP paketini bu tabloyla karşılaştırır. "192.168.1.1 benim" diyen bir ARP paketi, o IP'nin kayıtlı olduğu porttan gelmiyorsa düşürülür ve kayıt altına alınır. DHCP kullanmayan router ve sunucular için statik bağlamalar eklenir. Tespit tarafında ise arpwatch gibi araçlar IP–MAC eşleşmelerindeki ani değişiklikleri alarm olarak bildirir (Örnek 1).</p>
 <div class="viz-card">
   <div class="viz-title">🛡️ Şekil 2 — DHCP snooping tablosu ve DAI kontrolü</div>
   <svg class="viz-svg" viewBox="0 0 640 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Switch'te DHCP snooping binding tablosu (port, VLAN, MAC, IP) ve DAI kontrolü: Gi0/24 uplink güvenilir işaretlidir; güvensiz Fa0/7 portundan gelen ARP cevabı tabloyla eşleşmezse düşürülür ve loglanır.">
@@ -234,7 +234,7 @@ sudo arpspoof -i eth0 -t 192.168.1.10 192.168.1.1
 </div>
 <div class="ornek">
   <h4>Kavram örneği — Erişim switch'inde DHCP snooping ve DAI <span class="zorluk z2">Orta</span></h4>
-  <p><b>Senaryo:</b> Ofis ağında kullanıcılar VLAN 10'da (192.168.10.0/24). Yönlendiricinin bağlı olduğu Gi0/24 portu uplink. Hedef: VLAN 10'da sahte ARP cevaplarını düşürmek ve bu denemeleri log'da görmek.</p>
+  <p><b>Senaryo:</b> Ofis ağında kullanıcılar VLAN 10'da (192.168.10.0/24) çalışır. Yönlendiricinin bağlı olduğu Gi0/24 portu uplink'tir. Hedef: VLAN 10'da sahte ARP cevaplarını düşürmek ve bu denemeleri log'da görmek.</p>
 <pre>
 ! Örnek yapılandırma (Cisco benzeri sözdizimi; cihaza ve sürüme göre değişir)
 ip dhcp snooping
@@ -253,10 +253,10 @@ interface GigabitEthernet0/24
 <ol>
 <li>DHCP snooping açık mı ve uplink dışındaki portlar güvensiz mi? (<code>show ip dhcp snooping</code>)</li>
 <li>Switch loglarında DAI'nin düşürdüğü ARP paketleri var mı? Varsa hangi porttan geliyorlar?</li>
-<li>Gateway'in MAC adresi değiştiyse önce portu, sonra bağlı cihazı tespit et; ardından kısa süreli izolasyon uygula.</li>
+<li>Gateway'in MAC adresi değiştiyse önce portu, sonra bağlı cihazı bulun. Ardından kısa süreli izolasyon uygulayın.</li>
 </ol>
-  <p class="sonuc"><b>Sonuç:</b> Güvensiz porttan gelen "ben gateway'im" ARP cevabı DAI tarafından reddedilir ve loglanır; uplink ise güvenilen kaynak olarak işaretlenir.</p>
-  <p class="hata"><b>⚠️ Sık yapılan hata / ipucu:</b> Uplink portunu trust yapmayı unutmak: DHCP ve ARP paketleri uplink'te düşer ve ağ erişimi kesilir. Yapılandırmayı önce test VLAN'ında dene.</p>
+  <p class="sonuc"><b>Sonuç:</b> Güvensiz porttan gelen "ben gateway'im" ARP cevabı DAI tarafından reddedilir ve kayıt altına alınır. Uplink ise güvenilen kaynak olarak işaretlenir.</p>
+  <p class="hata"><b>⚠️ Sık yapılan hata / ipucu:</b> Uplink portunu trust yapmayı unutmak. Bu durumda DHCP ve ARP paketleri uplink'te düşer ve ağ erişimi kesilir. Yapılandırmayı önce test VLAN'ında deneyin.</p>
 </div>
 
 <h3>3. DDoS — Distributed Denial of Service</h3>
@@ -264,21 +264,21 @@ interface GigabitEthernet0/24
 <div class="compare-grid">
   <div class="compare-cell" style="background:#FFEBEE;border:1px solid #C62828;">
     <b>💥 Volumetric</b>
-    <small>Büyük bandwidth tüket</small>
+    <small>Büyük bant genişliğini tüketir</small>
     <small>UDP flood, DNS amplification</small>
     <small>Gbps/Tbps ölçek</small>
   </div>
   <div class="compare-cell" style="background:#FFF3E0;border:1px solid #E65100;">
     <b>🔄 Protocol</b>
-    <small>Zayıf nokta exploit</small>
+    <small>Zayıf noktayı sömürür</small>
     <small>SYN flood, Ping of Death</small>
-    <small>Connection table'ı doldurur</small>
+    <small>Bağlantı tablosunu doldurur</small>
   </div>
   <div class="compare-cell" style="background:#F3E5F5;border:1px solid #6A1B9A;">
     <b>🎯 Application</b>
-    <small>L7 — "meşru" istek</small>
+    <small>L7 — "meşru" görünen istek</small>
     <small>HTTP flood, slowloris</small>
-    <small>Meşru trafikten ayırt etmek zor</small>
+    <small>Meşru trafikten ayırmak zordur</small>
   </div>
 </div>
 
@@ -291,13 +291,13 @@ Koruma:
   • Upstream provider black-holing
 </pre>
 
-<p>Üç DDoS türü farklı bir kaynağı tükettiği için savunmaları da farklıdır. <b>Hacimsel</b> saldırılar kurumun internet hattını doldurur; hat bir kez dolduktan sonra kurumun kendi güvenlik duvarının ne yaptığı önemsizdir, çünkü meşru paketler daha hatta girerken kaybolur. Bu yüzden bu saldırılar ancak <b>yukarı akışta</b> (upstream) karşılanabilir: servis sağlayıcı veya DDoS temizleme (scrubbing) servisi, trafiği anycast ile dünyaya dağılmış büyük kapasiteli merkezlere çeker, saldırı paketlerini ayıklar ve yalnızca temiz trafiği kuruma iletir. <b>Protokol</b> saldırıları sunucunun veya güvenlik duvarının durum tablosunu hedefler; SYN cookie, bağlantı sınırları ve durum tablosu ayarları burada etkilidir. <b>Uygulama katmanı</b> saldırıları ise az bant genişliğiyle sunucunun işlemcisini veya veritabanını yorar; istekler tek tek bakıldığında meşru göründüğü için davranışsal analiz, hız sınırlama, önbellekleme ve bot tespiti gerekir. "Black-holing" son çaredir: kurbana giden tüm trafik düşürülür; ağın geri kalanı korunur ama hedef servis de erişilemez olur, yani saldırganın amacı bir anlamda gerçekleşir.</p>
+<p>DDoS'un üç türü farklı bir kaynağı tükettiği için savunmaları da farklıdır. <b>Hacimsel</b> saldırılar kurumun internet hattını doldurur. Hat dolduktan sonra kurumun güvenlik duvarının ne yaptığının önemi kalmaz, çünkü meşru paketler hatta girerken kaybolur. Bu nedenle bu saldırılar yalnızca <b>yukarı akışta</b> (upstream) karşılanabilir. Servis sağlayıcı veya DDoS temizleme (scrubbing) servisi trafiği anycast ile dünyaya dağılmış büyük merkezlere çeker. Bu merkezler saldırı paketlerini ayıklar ve yalnızca temiz trafiği kuruma iletir. <b>Protokol</b> saldırıları sunucunun veya güvenlik duvarının durum tablosunu hedefler. SYN cookie, bağlantı sınırları ve durum tablosu ayarları bu saldırılara karşı etkilidir. <b>Uygulama katmanı</b> saldırıları az bant genişliğiyle sunucunun işlemcisini veya veritabanını yorar. İstekler tek tek meşru göründüğü için davranışsal analiz, hız sınırlama, önbellekleme ve bot tespiti gerekir. <b>Black-holing</b> son çaredir: Kurbana giden tüm trafik düşürülür. Ağın geri kalanı korunur, ancak hedef servis de erişilemez olur. Yani saldırganın amacı bir ölçüde gerçekleşir.</p>
 <div class="ornek">
   <h4>Kavram örneği — Uygulama katmanı saldırısına karşı istek hızı sınırı <span class="zorluk z2">Orta</span></h4>
-  <p><b>Senaryo:</b> Giriş sayfası (<code>/login</code>) dakikada binlerce istek alıyor. Loglarda her istek tek tek normal görünüyor, ama aynı IP'den saniyede onlarca istek var. Hedef: giriş uç noktasını IP başına sınırlamak, genel sayfaları etkilememek.</p>
+  <p><b>Senaryo:</b> Giriş sayfası (<code>/login</code>) dakikada binlerce istek alıyor. Loglarda her istek tek tek normal görünüyor. Ancak aynı IP'den saniyede onlarca istek geliyor. Hedef: giriş uç noktasını IP başına sınırlamak ve genel sayfaları etkilememek.</p>
 <pre>
-# nginx: IP başına saniyede 10 istek; kısa patlamalara 20 istek tolerans
-# (limit_req_zone, http bloğunda tanımlanır; limit aşılınca varsayılan 503 yerine 429 dönülür)
+# nginx: IP başına saniyede 10 istek; kısa patlamalarda 20 isteğe tolerans
+# (limit_req_zone, http bloğunda tanımlanır; limit aşılınca varsayılan 503 yerine 429 döner)
 limit_req_zone $binary_remote_addr zone=genel:10m rate=10r/s;
 
 server {
@@ -311,9 +311,9 @@ server {
     }
 }
 </pre>
-  <p><b>Log'da ne aranır?</b> Aynı IP'den dakikada yüzlerce 429 (Too Many Requests) yanıtı; /login'e gelen isteklerde yanıt süresinde ani artış; CDN veya bulut panelindeki trafik grafiğinde tek kaynaktan gelen dikey yükselişler.</p>
-  <p class="sonuc"><b>Sonuç:</b> Ortalama 10 istek/saniyeyi ve 20 istekten oluşan tolerans payını aşan istekler 429 ile reddedilir; sıradan kullanıcılar büyük ölçüde etkilenmez.</p>
-  <p class="hata"><b>⚠️ Sık yapılan hata / ipucu:</b> Kurumsal NAT veya proxy arkasındaki yüzlerce kullanıcı tek IP gibi göründüğü için sert limitler meşru kullanıcıları da engeller. Limiti log verisine bakarak ayarla ve önce sadece izleme (engellemeden kaydetme) modunda dene.</p>
+  <p><b>Log'da ne aranır?</b> Aynı IP'den dakikada yüzlerce 429 (Too Many Requests) yanıtı. /login isteklerinde yanıt süresinde ani artış. CDN veya bulut panelinde tek kaynaktan gelen ani trafik yükselişleri.</p>
+  <p class="sonuc"><b>Sonuç:</b> Ortalama 10 istek/saniye ve 20 isteklik tolerans payını aşan istekler 429 ile reddedilir. Sıradan kullanıcılar büyük ölçüde etkilenmez.</p>
+  <p class="hata"><b>⚠️ Sık yapılan hata / ipucu:</b> Kurumsal NAT veya proxy arkasındaki yüzlerce kullanıcı tek IP gibi görünür. Sert limitler bu kullanıcıları da engeller. Limiti log verisine bakarak ayarlayın. Önce yalnızca izleme modunda deneyin (engellemeden kaydetme).</p>
 </div>
 
 <h3>4. DNS Cache Poisoning (Kaminsky 2008)</h3>
@@ -359,7 +359,7 @@ Koruma:
   • URL rewriting + sandboxing
 </pre>
 
-<p>E-posta kimlik doğrulamasının üç parçası birbirini tamamlar: <b>SPF</b>, alan adının DNS kaydında "bu alan adı adına şu IP'ler e-posta gönderebilir" der; <b>DKIM</b>, giden e-postayı alan adının özel anahtarıyla imzalar ve alıcı açık anahtarı DNS'ten alıp doğrular; <b>DMARC</b> ise bu iki kontrolden en az birinin görünen <code>From</code> alan adıyla uyumlu şekilde geçmesini şart koşar ve geçmeyen mesajlara ne yapılacağını (none / quarantine / reject) belirtir. Teknik önlemler oltalamanın bir kısmını durdurur; geri kalanı için kullanıcıların tanıyabileceği tipik işaretler şunlardır: aciliyet ve korku yaratan dil ("24 saat içinde"), gönderen veya bağlantı alan adındaki küçük farklar, beklenmeyen ek dosyalar ve şifre ya da ödeme bilgisi istenmesi. Şüpheli bir e-postayı tıklamak yerine kurumun bildirme butonuyla güvenlik ekibine iletmek en doğru davranıştır.</p>
+<p>E-posta kimlik doğrulamasının üç parçası birbirini tamamlar. <b>SPF</b>, alan adının DNS kaydında hangi IP adreslerinin o alan adı adına e-posta gönderebileceğini belirtir. <b>DKIM</b>, giden e-postayı alan adının özel anahtarıyla imzalar. Alıcı, açık anahtarı DNS'ten alır ve imzayı doğrular. <b>DMARC</b>, SPF veya DKIM'den en az birinin görünen <code>From</code> alan adıyla uyumlu şekilde geçmesini ister. Geçmeyen mesajlara ne yapılacağını da belirtir (none / quarantine / reject). Teknik önlemler oltalamanın bir kısmını durdurur. Kalanı için kullanıcıların fark edebileceği işaretler şunlardır: aciliyet ve korku yaratan dil ("24 saat içinde"), gönderen veya bağlantı alan adındaki küçük farklar, beklenmeyen ek dosyalar ve şifre ya da ödeme bilgisi istenmesi. Şüpheli bir e-postayı tıklamak yerine kurumun bildirme butonuyla güvenlik ekibine iletin.</p>
 <div class="ornek">
   <h4>Kavram örneği — Alan adını sahtecilikten korumak için e-posta DNS kayıtları <span class="zorluk z2">Orta</span></h4>
   <p><b>Senaryo:</b> Bir kurum (ornek.test) kendi alan adından e-posta gönderiyor. Sahte "destek@" mesajlarını azaltmak ve gönderim yetkisini tanımlamak istiyor. Politika önce yalnızca izleme modunda başlatılır.</p>
@@ -369,131 +369,131 @@ ornek.test.                       IN TXT "v=spf1 ip4:192.0.2.10 ~all"
 selector1._domainkey.ornek.test.  IN TXT "v=DKIM1; k=rsa; p=(açık anahtar)"
 _dmarc.ornek.test.                IN TXT "v=DMARC1; p=none; rua=mailto:rapor@ornek.test"
 
-# Raporlar birkaç hafta izlenip meşru gönderenler hizalanınca sırayla:
+# Raporlar birkaç hafta izlenir; meşru gönderenler hizalanınca sırayla:
 # p=none  ->  p=quarantine  ->  p=reject
 </pre>
-  <p class="sonuc"><b>Sonuç:</b> SPF yetkili gönderen IP'lerini, DKIM imzayı tanımlar; DMARC ise bu iki kontrolün From alan adıyla uyumunu ve başarısızlıkta ne yapılacağını belirtir. p=none aşamasında hangi meşru servislerin (CRM, fatura programı) hizalanmadığı rapordan görülür.</p>
-  <p class="hata"><b>⚠️ Sık yapılan hata / ipucu:</b> Doğrudan p=reject yazmak: unutulmuş bir fatura veya pazarlama aracı meşru e-postaları da reddettirir. SPF kaydına önce tüm meşru gönderen IP'lerini ekle, başlangıçta yumuşak başarısızlık veren "~all" kullan; her şey doğrulandıktan sonra istersen "-all"a geç.</p>
+  <p class="sonuc"><b>Sonuç:</b> SPF yetkili gönderen IP'lerini, DKIM imzayı tanımlar. DMARC ise bu iki kontrolün From alan adıyla uyumunu ve başarısızlıkta yapılacakları belirtir. p=none aşamasında hangi meşru servislerin (CRM, fatura programı) hizalanmadığı rapordan görülür.</p>
+  <p class="hata"><b>⚠️ Sık yapılan hata / ipucu:</b> Doğrudan p=reject yazmak. Unutulmuş bir fatura veya pazarlama aracı meşru e-postaları da reddettirir. SPF kaydına önce tüm meşru gönderen IP'lerini ekleyin. Başlangıçta yumuşak başarısızlık veren "~all" kullanın. Her şey doğrulandıktan sonra isterseniz "-all"a geçin.</p>
 </div>
 
 <h4>Sık yapılan kavram yanılgıları</h4>
 <ul>
-<li><b>"DDoS'a karşı güçlü bir güvenlik duvarı yeter."</b> Hacimsel saldırılar hattı güvenlik duvarına gelmeden doldurur; savunma servis sağlayıcı veya temizleme servisiyle birlikte planlanmalıdır.</li>
-<li><b>"DoH kullanırsam DNS saldırılarından tamamen korunurum."</b> DoH/DoT, istemci ile çözümleyici arasındaki yolu korur; çözümleyicinin yetkili sunuculardan aldığı cevabın doğruluğunu ise ancak DNSSEC doğrulaması garanti eder.</li>
-<li><b>"Oltalamaya sadece dikkatsiz kişiler kanar."</b> Hedefe özel hazırlanmış (spear phishing) e-postalar deneyimli çalışanları da kandırabilir; bu yüzden insan farkındalığı tek savunma olarak değil, MFA ve e-posta filtreleriyle birlikte düşünülmelidir.</li>
+<li><b>"DDoS'a karşı güçlü bir güvenlik duvarı yeter."</b> Hacimsel saldırılar hattı güvenlik duvarına gelmeden doldurur. Savunma, servis sağlayıcı veya temizleme servisiyle birlikte planlanmalıdır.</li>
+<li><b>"DoH kullanırsam DNS saldırılarından tamamen korunurum."</b> DoH/DoT, istemci ile çözümleyici arasındaki yolu korur. Çözümleyicinin yetkili sunuculardan aldığı cevabın doğruluğunu ise yalnızca DNSSEC doğrulaması garanti eder.</li>
+<li><b>"Oltalamaya yalnızca dikkatsiz kişiler kanar."</b> Hedefe özel hazırlanmış (spear phishing) e-postalar deneyimli çalışanları da kandırabilir. İnsan farkındalığı tek savunma değildir; MFA ve e-posta filtreleriyle birlikte düşünülmelidir.</li>
 </ul>
-<p><b>Sahada nerede kullanılır?</b> Bu saldırıların bilgisi doğrudan savunma işine dönüşür: ağ ekipleri erişim switch'lerinde DHCP snooping ve DAI'yi açar; e-posta yöneticileri alan adları için SPF, DKIM ve DMARC kayıtlarını yayımlayıp DMARC raporlarını izler; büyük web servisleri DDoS temizleme hizmeti alır ve bir saldırı anında kimin neyi yapacağını önceden yazılmış bir olay müdahale planında belirler. Kurumlar ayrıca izinli oltalama simülasyonlarıyla çalışanların bildirme alışkanlığını ölçer.</p>
+<p><b>Sahada nerede kullanılır?</b> Ağ ekipleri erişim switch'lerinde DHCP snooping ve DAI'yi açar. E-posta yöneticileri alan adları için SPF, DKIM ve DMARC kayıtlarını yayımlar ve DMARC raporlarını izler. Büyük web servisleri DDoS temizleme hizmeti alır. Bir saldırı anında kimin ne yapacağı, önceden yazılmış bir olay müdahale planında belirlenir. Kurumlar ayrıca izinli oltalama simülasyonlarıyla çalışanların bildirme alışkanlığını ölçer.</p>
 
-<div class="ozet-kutu"><b>💡 Özet:</b> MITM, DDoS, DNS poison, phishing — 4 büyük saldırı vektörü. Her birinin teknik + organizasyonel koruması var. En büyük vektör: <b>insan</b> (phishing).</div>
+<div class="ozet-kutu"><b>💡 Özet:</b> MITM, DDoS, DNS zehirleme ve oltalama dört büyük saldırı vektörüdür. Her birinin teknik ve organizasyonel bir koruması vardır. En büyük vektör: <b>insan</b> (oltalama).</div>
 <div class="quiz-box"><h3 class="quiz-title">🧠 Kendini Sına</h3><div class="quiz-intro">Bu bölümü anladın mı? Aşağıdaki 5 soruyu yanıtla.</div><div class="quiz-body"></div><div class="quiz-result"></div>
 <script type="application/json" class="quiz-data">{"questions":[{"q":"ARP neden sahte cevaplarla kolayca kandırılır? Temel neden hangisidir?","opts":["Şifreleme kullanmaması","Yalnızca IPv6 ağlarında çalışması","Durumsuz olması ve gönderenin kimliğini doğrulamaması","Yalnızca kablosuz ağlarda kullanılması"],"correct":2,"explain":"ARP durumsuzdur ve kimlik doğrulama yapmaz; bu yüzden sahte bir cevap kabul edilip önbelleğe yazılabilir."},{"q":"Switch üzerinde DHCP snooping ve Dynamic ARP Inspection birlikte hangi saldırıyı azaltır?","opts":["Sahte ARP cevaplarıyla yapılan ortadaki adam (ARP spoofing) saldırısı","DNS amplification DDoS saldırısı","SQL injection","Parola tahmini için kaba kuvvet denemesi"],"correct":0,"explain":"DHCP snooping bir IP-MAC-port tablosu oluşturur; DAI bu tabloya uymayan ARP paketlerini düşürür."},{"q":"Hacimsel bir DDoS saldırısında savunma neden çoğunlukla upstream tarafta yapılır?","opts":["Hedef sunucunun uygulama kodu kolayca düzeltilemez","Saldırı tek bir isteğe dayanır","Saldırı yalnızca TCP bağlantı tablosunu doldurur","Hat kurumun girişinde dolar; meşru paketler güvenlik duvarına gelmeden kaybolur"],"correct":3,"explain":"Bant genişliği dolduğunda kurumun kendi güvenlik duvarı kurtarıcı olamaz; temizleme servisi trafiği hat dolmadan ayıklar."},{"q":"Bir DNS amplification saldırısında 100 Mbit/s çıkış ve 25 kat yükseltme varsa kurbana ulaşan yaklaşık trafik nedir?","opts":["100 Mbit/s","2,5 Gbit/s","25 Gbit/s","250 Mbit/s"],"correct":1,"explain":"100 Mbit/s x 25 = 2.500 Mbit/s, yani yaklaşık 2,5 Gbit/s."},{"q":"DMARC politikası p=reject ne anlama gelir?","opts":["Mesajı yalnızca loglar","Doğrulanamayan mesajı reddetmesi için alıcıya talimat verir","Mesajı spam klasörüne koyar","Gönderen IP adresini otomatik engeller"],"correct":1,"explain":"DMARC, SPF ve DKIM'in From alan adıyla uyumlu geçmediği mesajlar için alıcının uygulayacağı politikayı belirtir; reject en sert seçenektir."}]}</script></div>
 
 <div class="under-hood">
   <div class="uh-tag">UNDER THE HOOD</div>
   <h4>Mirai Botnet (2016) — IoT'nin karanlık yüzü</h4>
-  <p>Mirai = IoT cihazları (kamera, router, DVR) ele geçiren bir solucan (worm). Default şifreli cihazlarla binlerce bot yarattı. 2016'da <b>Dyn DNS</b>'e 1.2 Tbps DDoS fırlattı — Twitter, Netflix, Reddit, GitHub saatlerce down. Kaynak kod public yapıldı → sonsuz varyant. Ders: IoT cihazlar default güvensiz + nadiren güncellenir. Saldırı yüzeyi patlıyor (on milyarlarca bağlı cihaz).</p>
-  <p><b>BGP Hijacking:</b> İnternetin omurgası BGP protokolü güvensiz tasarlandı — kimliği doğrulanmamış route duyuruları. 2008'de Pakistan YouTube'u yanlışlıkla 2 saat silmişti (route leak). Nisan 2018'de Amazon Route 53 DNS adres bloklarının BGP ile ele geçirilmesiyle MyEtherWallet kullanıcıları sahte siteye yönlendirildi ve kripto para çalındı. Çözüm: RPKI (Resource Public Key Infrastructure) + BGPsec — yavaş benimseniyor.</p>
-  <p><b>Supply chain attacks:</b> SolarWinds, Kaseya, 3CX — saldırgan güvenilir vendor'u hack'liyor → yazılım güncellemesiyle milyonlara ulaşıyor. NIST SBOM (Software Bill of Materials) + signed artifacts trendi.</p>
+  <p>Mirai, IoT cihazlarını (kamera, router, DVR) ele geçiren bir solucandır (worm). Varsayılan şifreli cihazlarla binlerce bot oluşturdu. 2016'da <b>Dyn DNS</b>'e 1.2 Tbps'lik bir DDoS saldırısı düzenledi. Twitter, Netflix, Reddit ve GitHub saatlerce erişilemez kaldı. Kaynak kod herkese açıldı, bu da sonsuz sayıda varyant doğurdu. Ders: IoT cihazlar varsayılan olarak güvensizdir ve nadiren güncellenir. Saldırı yüzeyi büyüyor (on milyarlarca bağlı cihaz).</p>
+  <p><b>BGP Hijacking:</b> İnternetin omurgası olan BGP protokolü güvensiz tasarlandı. Route duyuruları kimlik doğrulamasından geçmez. 2008'de Pakistan, yanlışlıkla YouTube'u 2 saat erişilemez yaptı (route leak). Nisan 2018'de Amazon Route 53 DNS adres blokları BGP ile ele geçirildi. MyEtherWallet kullanıcıları sahte siteye yönlendirildi ve kripto para çalındı. Çözüm: RPKI (Resource Public Key Infrastructure) ve BGPsec. Bu çözümler yavaş benimseniyor.</p>
+  <p><b>Tedarik zinciri saldırıları:</b> SolarWinds, Kaseya, 3CX. Saldırgan güvenilir bir tedarikçiyi ele geçirir. Yazılım güncellemesiyle milyonlara ulaşır. SBOM (Software Bill of Materials) ve imzalı yapıtlar (signed artifacts) yaygınlaşıyor.</p>
 </div>
 
 <h3>✍️ Çözümlü Örnekler</h3>
-<p>Aşağıdaki örnekler kolaydan zora sıralanmıştır. Önce soruyu kendin çözmeyi dene, sonra adımları karşılaştır.</p>
+<p>Aşağıdaki örnekler kolaydan zora sıralanmıştır. Önce soruyu kendiniz çözün, sonra adımları karşılaştırın.</p>
 <div class="ornek">
   <h4>Örnek 1 — ARP tablosunda saldırıyı fark et <span class="zorluk z1">Kolay</span></h4>
-  <p><b>Soru:</b> Bir bilgisayarda <code>arp -a</code> çıktısı: <code>192.168.1.1 → 00:11:22:33:44:55</code>, <code>192.168.1.50 → 00:11:22:33:44:55</code>, <code>192.168.1.20 → aa:bb:cc:dd:ee:01</code>. Normalde router'ın MAC'i <code>3c:84:6a:10:20:30</code>. Ne oluyor?</p>
+  <p><b>Soru:</b> Bir bilgisayarda <code>arp -a</code> çıktısı: <code>192.168.1.1 → 00:11:22:33:44:55</code>, <code>192.168.1.50 → 00:11:22:33:44:55</code>, <code>192.168.1.20 → aa:bb:cc:dd:ee:01</code>. Normalde router'ın MAC adresi <code>3c:84:6a:10:20:30</code>. Ne oluyor?</p>
   <p><b>Adım adım çözüm:</b></p>
 <ol>
-<li>Ağ geçidi (192.168.1.1) için kayıtlı MAC, router'ın gerçek MAC'i değil.</li>
-<li>Aynı MAC (00:11:22:33:44:55) 192.168.1.50'ye de ait → bu MAC'in sahibi .50 makinesi.</li>
-<li>Sonuç: .50 makinesi "gateway benim" diye sahte ARP cevapları yayıyor → <b>ARP spoofing / MITM</b>.</li>
-<li>Önlem: switch'te DAI, kritik hostlarda statik ARP girdisi, arpwatch ile alarm; kısa vadede .50'nin bağlı olduğu portu kapat.</li>
+<li>Ağ geçidi (192.168.1.1) için kayıtlı MAC, router'ın gerçek MAC adresi değil.</li>
+<li>Aynı MAC (00:11:22:33:44:55) 192.168.1.50'ye de ait. Bu MAC'in sahibi .50 makinesidir.</li>
+<li>Sonuç: .50 makinesi "ağ geçidi benim" diye sahte ARP cevapları yayıyor → <b>ARP spoofing / MITM</b>.</li>
+<li>Önlem: switch'te DAI, kritik hostlarda statik ARP girdisi, arpwatch ile alarm. Kısa vadede .50'nin bağlı olduğu portu kapatın.</li>
 </ol>
-  <p class="sonuc"><b>Sonuç:</b> Gateway IP'si saldırgan makinenin MAC'ine eşlenmiş: ARP zehirlenmesi.</p>
-  <p class="hata"><b>⚠️ Sık yapılan hata / ipucu:</b> Aynı MAC'in birden fazla IP'de görünmesini her zaman saldırı saymak. Router'ın kendi farklı arayüzleri veya proxy ARP bunu meşru olarak da yapabilir; belirleyici olan <b>gateway MAC'inin değişmesi</b>dir.</p>
+  <p class="sonuc"><b>Sonuç:</b> Ağ geçidi IP'si, saldırganın makinesinin MAC adresine eşlenmiş: ARP zehirlenmesi.</p>
+  <p class="hata"><b>⚠️ Sık yapılan hata / ipucu:</b> Aynı MAC adresinin birden fazla IP'de görünmesini her zaman saldırı saymak. Router'ın farklı arayüzleri veya proxy ARP de bunu meşru olarak yapabilir. Belirleyici olan, <b>ağ geçidi MAC adresinin değişmesidir</b>.</p>
 </div>
 <div class="ornek">
   <h4>Örnek 2 — Amplification faktörü <span class="zorluk z2">Orta</span></h4>
-  <p><b>Soru:</b> Saldırgan, sahte kaynak IP (kurbanın IP'si) ile açık DNS çözümleyicilerine 64 baytlık <code>ANY</code> sorguları gönderiyor; her yanıt 3.200 bayt. Saldırganın çıkış bant genişliği 200 Mbit/s. Kurbana ulaşan trafik ne kadar?</p>
+  <p><b>Soru:</b> Saldırgan, sahte kaynak IP (kurbanın IP'si) ile açık DNS çözümleyicilerine 64 baytlık <code>ANY</code> sorguları gönderiyor. Her yanıt 3.200 bayt. Saldırganın çıkış bant genişliği 200 Mbit/s. Kurbana ulaşan trafik ne kadar?</p>
   <p><b>Adım adım çözüm:</b></p>
 <ol>
 <li>Yükseltme faktörü = 3.200 / 64 = <b>50</b>.</li>
 <li>Kurbana gelen trafik = 200 Mbit/s × 50 = 10.000 Mbit/s = <b>10 Gbit/s</b>.</li>
-<li>1 Gbit/s bağlantısı olan bir kurum için bu, hattın 10 katı → hizmet tamamen kesilir.</li>
+<li>1 Gbit/s bağlantısı olan bir kurum için bu, hattın 10 katıdır. Hizmet tamamen kesilir.</li>
 </ol>
   <p class="sonuc"><b>Sonuç:</b> 50 kat yükseltme ile 10 Gbit/s saldırı trafiği.</p>
-  <p class="hata"><b>⚠️ Sık yapılan hata / ipucu:</b> Saldırının kaynağının yanıt veren DNS sunucuları olduğunu düşünüp onları engellemeye çalışmak. Asıl çözümler: açık çözümleyicileri kapatmak, ISP'lerde sahte kaynak IP'yi engelleyen BCP 38 filtrelemesi ve upstream/CDN tabanlı temizleme.</p>
+  <p class="hata"><b>⚠️ Sık yapılan hata / ipucu:</b> Saldırının kaynağının yanıt veren DNS sunucuları olduğunu düşünüp onları engellemeye çalışmak. Asıl çözümler: açık çözümleyicileri kapatmak, ISP'lerde sahte kaynak IP'yi engelleyen BCP 38 filtrelemesi ve upstream veya CDN tabanlı temizleme.</p>
 </div>
 <div class="ornek">
   <h4>Örnek 3 — DNS sahte yanıt olasılığı <span class="zorluk z2">Orta</span></h4>
-  <p><b>Soru:</b> Saldırgan, tek bir sorgu yarışında 500 sahte yanıt gönderebiliyor. (a) Sadece 16 bitlik transaction ID rastgele ise, (b) ek olarak kaynak port ~28.000 farklı değerden rastgele seçiliyorsa bir yarışı kazanma olasılığı nedir?</p>
+  <p><b>Soru:</b> Saldırgan, tek bir sorgu yarışında 500 sahte yanıt gönderebiliyor. (a) Yalnızca 16 bitlik transaction ID rastgele ise, (b) ek olarak kaynak port ~28.000 farklı değerden rastgele seçiliyorsa, bir yarışı kazanma olasılığı nedir?</p>
   <p><b>Adım adım çözüm:</b></p>
 <ol>
-<li>(a) Olası ID sayısı 2<sup>16</sup> = 65.536 → P = 500 / 65.536 ≈ <b>%0,76</b>. Kaminsky yöntemiyle her yarış yeni bir alt alan adıyla tekrarlanır; ~131 yarışta beklenen ilk başarı → dakikalar içinde zehirleme.</li>
+<li>(a) Olası ID sayısı 2<sup>16</sup> = 65.536 → P = 500 / 65.536 ≈ <b>%0,76</b>. Kaminsky yöntemiyle her yarış yeni bir alt alan adıyla tekrarlanır. Yaklaşık 131 yarıştan sonra ilk başarı beklenir → dakikalar içinde zehirleme.</li>
 <li>(b) Uzay = 65.536 × 28.232 ≈ 1,85 × 10<sup>9</sup> → P = 500 / 1,85 × 10<sup>9</sup> ≈ <b>2,7 × 10<sup>−7</sup></b>.</li>
-<li>Port rastgeleleştirme saldırıyı ~28.000 kat zorlaştırır; DNSSEC ise sahte yanıtı imza kontrolüyle kesin olarak reddeder.</li>
+<li>Port rastgeleleştirme saldırıyı yaklaşık 28.000 kat zorlaştırır. DNSSEC ise sahte yanıtı imza kontrolüyle kesin olarak reddeder.</li>
 </ol>
   <p class="sonuc"><b>Sonuç:</b> (a) ≈ %0,76 / yarış, (b) ≈ 2,7 × 10<sup>−7</sup> / yarış.</p>
-  <p class="hata"><b>⚠️ Sık yapılan hata / ipucu:</b> Port rastgeleleştirmenin sorunu "çözdüğünü" sanmak; sadece olasılığı düşürür. Kalıcı çözüm, cevabın kaynağını kriptografik olarak doğrulayan DNSSEC'tir.</p>
+  <p class="hata"><b>⚠️ Sık yapılan hata / ipucu:</b> Port rastgeleleştirmenin sorunu çözdüğünü sanmak. Bu yöntem yalnızca olasılığı düşürür. Kalıcı çözüm, cevabın kaynağını kriptografik olarak doğrulayan DNSSEC'tir.</p>
 </div>
 <div class="ornek">
   <h4>Örnek 4 — Phishing e-postasını SPF/DKIM/DMARC ile analiz et <span class="zorluk z2">Orta</span></h4>
   <p><b>Soru:</b> Gelen bir e-postanın başlığında: <code>From: destek@bankaniz.com</code>, <code>spf=fail (sender IP 198.51.100.7)</code>, <code>dkim=none</code>, <code>dmarc=fail (p=reject)</code>. Alıcı sunucu ne yapmalı?</p>
   <p><b>Adım adım çözüm:</b></p>
 <ol>
-<li>SPF fail: Gönderen IP, bankaniz.com'un DNS'te yetkilendirdiği sunucular arasında değil.</li>
+<li>SPF başarısız: Gönderen IP, bankaniz.com'un DNS'te yetkilendirdiği sunucular arasında değil.</li>
 <li>DKIM yok: Mesaj alan adının anahtarıyla imzalanmamış.</li>
-<li>DMARC: SPF veya DKIM'den biri geçip From alan adıyla uyuşmalıydı → ikisi de yok → fail.</li>
-<li>Alan adı sahibinin politikası <code>p=reject</code> → alıcı sunucu mesajı <b>reddetmeli</b>.</li>
+<li>DMARC: SPF veya DKIM'den biri geçmeli ve From alan adıyla uyuşmalıydı. İkisi de geçmedi → başarısız.</li>
+<li>Alan adı sahibinin politikası <code>p=reject</code>. Alıcı sunucu mesajı <b>reddetmelidir</b>.</li>
 </ol>
-  <p class="sonuc"><b>Sonuç:</b> Sahte gönderici; DMARC politikası gereği e-posta reddedilir.</p>
-  <p class="hata"><b>⚠️ Sık yapılan hata / ipucu:</b> DMARC'ın benzer görünen alan adlarını (bank4niz.com) da engellediğini sanmak. DMARC yalnızca <b>tam olarak</b> o alan adını korur; typosquat alan adlarına karşı farkındalık eğitimi ve link filtreleme gerekir.</p>
+  <p class="sonuc"><b>Sonuç:</b> Sahte gönderici. DMARC politikası gereği e-posta reddedilir.</p>
+  <p class="hata"><b>⚠️ Sık yapılan hata / ipucu:</b> DMARC'ın benzer görünen alan adlarını (bank4niz.com) da engellediğini sanmak. DMARC yalnızca <b>tam olarak</b> o alan adını korur. Benzer alan adlarına (typosquat) karşı farkındalık eğitimi ve bağlantı filtreleme gerekir.</p>
 </div>
 <div class="ornek">
   <h4>Örnek 5 — SYN flood'u Wireshark istatistiğiyle tespit et <span class="zorluk z3">Zor</span></h4>
-  <p><b>Soru:</b> Bir sunucuda 10 saniyelik kayıtta: 48.000 SYN, 1.200 SYN-ACK'e karşılık gelen son ACK; SYN paketlerinin kaynak IP'leri 45.000 farklı adresten geliyor. Normal günde SYN/ACK oranı ≈ 1,05. Yorumla.</p>
+  <p><b>Soru:</b> Bir sunucuda 10 saniyelik kayıtta: 48.000 SYN, 1.200 SYN-ACK'e karşılık gelen son ACK. SYN paketlerinin kaynak IP'leri 45.000 farklı adresten geliyor. Normal bir günde SYN/ACK oranı ≈ 1,05. Yorumlayın.</p>
   <p><b>Adım adım çözüm:</b></p>
 <ol>
 <li>SYN hızı = 48.000 / 10 = <b>4.800 SYN/sn</b>.</li>
 <li>Tamamlanan el sıkışma oranı = 1.200 / 48.000 = <b>%2,5</b> → SYN/ACK ≈ 40 (normalde ~1,05).</li>
-<li>45.000 farklı kaynak / 48.000 paket → neredeyse her paket farklı IP'den → <b>sahte kaynak IP</b> (spoofed) belirtisi.</li>
-<li>Teşhis: SYN flood. Önlem: SYN cookies'i aç (<code>net.ipv4.tcp_syncookies=1</code>), backlog'u artır, upstream'de rate-limit / DDoS temizleme.</li>
+<li>45.000 farklı kaynak / 48.000 paket → neredeyse her paket farklı IP'den. Bu, <b>sahte kaynak IP</b> (spoofed) belirtisidir.</li>
+<li>Teşhis: SYN flood. Önlem: SYN cookies'i açın (<code>net.ipv4.tcp_syncookies=1</code>), backlog'u artırın, upstream'de hız sınırlama veya DDoS temizleme uygulayın.</li>
 </ol>
-  <p class="sonuc"><b>Sonuç:</b> Spoofed kaynaklı SYN flood; el sıkışmaların sadece %2,5'i tamamlanıyor.</p>
-  <p class="hata"><b>⚠️ Sık yapılan hata / ipucu:</b> Kaynak IP'leri tek tek firewall'da engellemeye çalışmak — sahte adresler her pakette değişir ve gerçek kullanıcıları da engelleyebilirsin. Filtre <code>tcp.flags.syn==1 &amp;&amp; tcp.flags.ack==0</code> ile sayım yapılır.</p>
+  <p class="sonuc"><b>Sonuç:</b> Sahte kaynaklı SYN flood. El sıkışmaların yalnızca %2,5'i tamamlanıyor.</p>
+  <p class="hata"><b>⚠️ Sık yapılan hata / ipucu:</b> Kaynak IP'leri tek tek güvenlik duvarında engellemeye çalışmak. Sahte adresler her pakette değişir ve gerçek kullanıcıları da engelleyebilirsiniz. Sayım, <code>tcp.flags.syn==1 &amp;&amp; tcp.flags.ack==0</code> filtresiyle yapılır.</p>
 </div>
 
 <h3>🎓 Ders Sonu Alıştırmaları</h3>
 <ol>
   <li><b>MITM:</b> Halka açık Wi-Fi'da MITM nasıl önlenir?
-    <details><summary><b>Cevabı göster</b></summary>VPN + HTTPS + HSTS. Sadece HTTPS yetmez (SSL stripping).</details>
+    <details><summary><b>Cevabı göster</b></summary>VPN + HTTPS + HSTS. Yalnızca HTTPS yetmez (SSL stripping).</details>
   </li>
   <li><b>ARP Spoofing:</b> LAN'da ARP spoofing nasıl engellenir?
-    <details><summary><b>Cevabı göster</b></summary>Switch'te Dynamic ARP Inspection (DAI), port security.</details>
+    <details><summary><b>Cevabı göster</b></summary>Switch'te Dynamic ARP Inspection (DAI) ve port security.</details>
   </li>
-  <li><b>DDoS Amplif:</b> DNS amplification neden tehlikeli?
-    <details><summary><b>Cevabı göster</b></summary>Küçük istek → büyük cevap. Örneğin 50 kat yükseltmeyle 1 Gbps saldırgan → 50 Gbps kurbana.</details>
+  <li><b>DDoS Amplif:</b> DNS amplification neden tehlikelidir?
+    <details><summary><b>Cevabı göster</b></summary>Küçük istek, büyük cevap. Örneğin 50 kat yükseltmeyle 1 Gbps saldırgan → 50 Gbps kurbana.</details>
   </li>
   <li><b>Slowloris:</b> Slowloris nasıl çalışır?
-    <details><summary><b>Cevabı göster</b></summary>Yavaş HTTP header gönder, connection açık tut. Apache bağlantı havuzunu doldur.</details>
+    <details><summary><b>Cevabı göster</b></summary>Yavaş HTTP başlığı gönderilir, bağlantı açık tutulur. Apache bağlantı havuzu dolar.</details>
   </li>
   <li><b>DNSSEC:</b> DNSSEC neyi önler?
-    <details><summary><b>Cevabı göster</b></summary>DNS cache poisoning. Kayıtlar imzalı, sahte cevap reddedilir.</details>
+    <details><summary><b>Cevabı göster</b></summary>DNS cache poisoning. Kayıtlar imzalıdır, sahte cevap reddedilir.</details>
   </li>
-  <li><b>DoH:</b> DoH'un avantajı?
-    <details><summary><b>Cevabı göster</b></summary>DNS over HTTPS — ISP veya MITM DNS'i göremez. Privacy + güvenlik.</details>
+  <li><b>DoH:</b> DoH'un avantajı nedir?
+    <details><summary><b>Cevabı göster</b></summary>DNS over HTTPS: ISP veya MITM DNS'i göremez. Gizlilik ve güvenlik.</details>
   </li>
-  <li><b>Phishing:</b> Spear phishing ile phishing farkı?
-    <details><summary><b>Cevabı göster</b></summary>Spear: hedef seçilmiş (CEO'ya, finans departmanına). Personalize → daha başarılı.</details>
+  <li><b>Phishing:</b> Spear phishing ile phishing farkı nedir?
+    <details><summary><b>Cevabı göster</b></summary>Spear: hedef seçilmiştir (CEO'ya, finans departmanına). Kişiye özel olduğu için daha başarılıdır.</details>
   </li>
   <li><b>DMARC:</b> DMARC nasıl çalışır?
-    <details><summary><b>Cevabı göster</b></summary>SPF + DKIM birlikte. Email authenticate edilmezse reddet veya karantinaya.</details>
+    <details><summary><b>Cevabı göster</b></summary>SPF ve DKIM birlikte kullanılır. Kimlik doğrulanmazsa mesaj reddedilir veya karantinaya alınır.</details>
   </li>
 </ol>
 
 <div class="ders-nav"><a href="/blog/agguven/data8/">← 8. Zero Trust ve Segmentasyon</a><a href="/blog/agguven/">📚 Ders ana sayfası</a><a href="/blog/agguven/data10/">10. Sızma Testi — Nmap, Wireshark, Metasploit →</a></div>
 
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

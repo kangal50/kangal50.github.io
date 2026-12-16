@@ -109,7 +109,7 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> Sabit LR'ler <b>uzlaşmadır</b>: yüksek LR keşif sağlar (büyük adımlar), düşük LR ince ayar yapar (yakın minimum). Çözüm: <b>zaman içinde değiştir</b>. Bu modülde ana stratejileri — Step, Exponential (ve kısaca Polynomial), Cosine, SGDR, OneCycle, ReduceLROnPlateau — her biri için formül + eğri grafiği + sayısal değerlerle inceleyeceğiz; sonunda BERT/GPT'nin kullandığı warmup+cosine kombosunu açıklayacağız.
+<b>Özet:</b> Sabit LR'ler <b>uzlaşmadır</b>. Yüksek LR keşif sağlar (büyük adımlar). Düşük LR ince ayar yapar (yakın minimum). Çözüm: <b>LR'yi zaman içinde değiştirin</b>. Bu modülde şu stratejileri inceleyeceğiz: Step, Exponential (ve kısaca Polynomial), Cosine, SGDR, OneCycle ve ReduceLROnPlateau. Her biri için formül, eğri grafiği ve sayısal değerler verilir. Sonunda BERT ve GPT'nin kullandığı warmup + cosine kombinasyonunu açıklayacağız.
 </div>
 
 <!-- ===================================================== -->
@@ -117,26 +117,26 @@
 <!-- ===================================================== -->
 <h2>9.1) Neden Schedule? Sabit LR'nin Sorunu</h2>
 
-<p>Eğitim başında: ağırlıklar rastgele, gradient büyük → büyük adımlar gerekli. Eğitim sonunda: minimuma yakın, gradient küçük, salınım riski → küçük adımlar gerekli. Sabit $\eta$ ya birinci durumda yavaş ya ikincisinde aşırı.</p>
+<p>Eğitim başında ağırlıklar rastgeledir ve gradyan büyüktür. Bu yüzden büyük adımlar gerekir. Eğitim sonunda model minimuma yakındır. Gradyan küçüktür ve salınım riski vardır. Bu yüzden küçük adımlar gerekir. Sabit $\eta$ başta yavaş kalır, sonda ise aşırı büyük olur.</p>
 
 <table>
 <tr><th>Sabit LR</th><th>Sorun</th></tr>
 <tr><td>Çok büyük</td><td>Loss salınır, plato'yu geçemez</td></tr>
 <tr><td>Çok küçük</td><td>Eğitim aşırı yavaş, yetersiz keşif</td></tr>
-<tr><td>"Orta"</td><td>İki sorunun ortalaması — optimal değil</td></tr>
+<tr><td>"Orta"</td><td>İki sorunun ortalaması, optimal değil</td></tr>
 <tr><td>Schedule</td><td>Her aşamaya uygun η ✓</td></tr>
 </table>
 
 <div class="tip-box">
-<b>Temel terimler:</b> <b>Öğrenme oranı (learning rate, $\eta$)</b>: her güncellemede gradyan yönünde atılan adımın büyüklüğü ($w \leftarrow w - \eta\nabla L$). <b>Scheduler</b>: $\eta$'yı eğitim ilerledikçe (epoch ya da adım sayısına göre) değiştiren kural. <b>Epoch</b>: tüm eğitim verisinin bir kez görülmesi; <b>adım (step/iteration)</b>: tek bir mini-batch güncellemesi.
+<b>Temel terimler:</b> <b>Öğrenme oranı (learning rate, $\eta$)</b>: her güncellemede gradyan yönünde atılan adımın büyüklüğü ($w \leftarrow w - \eta\nabla L$). <b>Scheduler</b>: $\eta$'yı epoch ya da adım sayısına göre değiştiren kural. <b>Epoch</b>: tüm eğitim verisinin bir kez görülmesi. <b>Adım (step/iteration)</b>: tek bir mini-batch güncellemesi.
 </div>
 
 <div class="info-box">
-<b>Sezgi:</b> Karanlıkta bir vadinin dibini arıyorsun. Başta büyük adımlarla hızlıca yaklaşmak istersin; dibe yaklaştıkça küçük adımlar atmazsan dibin bir o yanına bir bu yanına düşer durursun. Scheduler bu "adım boyunu zamanla küçültme" fikrinin formülleştirilmiş hâlidir.
+<b>Sezgi:</b> Bir fonksiyonun minimumunu arıyorsunuz. Başta büyük adımlarla hızlı yaklaşmak istersiniz. Minimuma yaklaştıkça büyük adımlar aşırıya kaçar. Bu yüzden adım boyunu zamanla küçültmek gerekir. Scheduler, bu fikrin formülleştirilmiş hâlidir.
 </div>
 
 <div class="info-box">
-<b>Pratik gözlem:</b> ResNet gibi klasik ImageNet eğitimlerinde (SGD, $\eta_0 = 0.1$) LR'yi 30/60/90. epoch'larda 10× düşürmek, LR'yi sabit tutmaya göre birkaç puanlık doğruluk farkı yaratır; LR düştüğü anda loss eğrisinde belirgin bir "aşağı kırılma" görülür. Kesin rakam veri, model ve diğer ayarlara bağlıdır — ama kazancın büyük kısmı yalnızca schedule'dan gelir.
+<b>Pratik gözlem:</b> ResNet gibi klasik ImageNet eğitimlerinde (SGD, $\eta_0 = 0.1$) LR'yi 30/60/90. epoch'larda 10 kat düşürmek, sabit LR'ye göre birkaç puanlık doğruluk farkı yaratır. LR düştüğü anda loss eğrisinde belirgin bir kırılma görülür. Kesin rakam veri, model ve diğer ayarlara bağlıdır. Yine de kazancın büyük kısmı schedule'dan gelir.
 </div>
 
 <!-- ===================================================== -->
@@ -144,7 +144,7 @@
 <!-- ===================================================== -->
 <h2>9.2) Step Decay (Adım Adım Düşürme)</h2>
 
-<p>En sade ve en eski strateji: her $s$ epoch'ta $\eta$'yı $\gamma$ faktörüyle çarp.</p>
+<p>En sade ve en eski strateji. Her $s$ epoch'ta $\eta$'yı $\gamma$ ile çarpar.</p>
 
 $$\boxed{\;\eta_t = \eta_0 \cdot \gamma^{\lfloor t/s \rfloor}\;}$$
 
@@ -210,11 +210,11 @@ $$\boxed{\;\eta_t = \eta_0 \cdot \gamma^{\lfloor t/s \rfloor}\;}$$
 <!-- ===================================================== -->
 <h2>9.3) Exponential Decay</h2>
 
-<p>Step'in sürekli versiyonu: her epoch küçük çarpan uygula.</p>
+<p>Step'in sürekli versiyonudur. Her epoch'ta küçük bir çarpan uygulanır.</p>
 
 $$\boxed{\;\eta_t = \eta_0 \cdot \gamma^{t}\;}$$
 
-<p>Tipik $\gamma = 0.95$ veya $0.99$. Eşdeğer: $\eta_t = \eta_0 \cdot e^{-\lambda t}$ ile $\lambda = -\ln \gamma$.</p>
+<p>Tipik $\gamma = 0.95$ veya $0.99$. Eşdeğer formül: $\eta_t = \eta_0 \cdot e^{-\lambda t}$, burada $\lambda = -\ln \gamma$.</p>
 
 <div class="viz-card">
   <div class="viz-title">📉 Şekil 2 — Exponential Decay: $\eta_0=0.1, \gamma=0.95$</div>
@@ -251,7 +251,7 @@ $$\boxed{\;\eta_t = \eta_0 \cdot \gamma^{t}\;}$$
 </div>
 
 <div class="tip-box">
-<b>Polynomial decay (kısaca):</b> $\eta_t = (\eta_0 - \eta_{\text{end}})\,(1 - t/T)^{p} + \eta_{\text{end}}$. $p=1$ ise LR doğrusal (linear decay) olarak $T$ adımda $\eta_{\text{end}}$'e iner; BERT fine-tuning'deki "linear decay" budur. $p&gt;1$ sonlara doğru daha hızlı küçülür. PyTorch: <code>lr_scheduler.PolynomialLR(opt, total_iters=T, power=p)</code> ($\eta_{\text{end}}=0$ varsayar).
+<b>Polynomial decay (kısaca):</b> $\eta_t = (\eta_0 - \eta_{\text{end}})\,(1 - t/T)^{p} + \eta_{\text{end}}$. $p=1$ ise LR doğrusal (linear decay) olarak $T$ adımda $\eta_{\text{end}}$'e iner. BERT fine-tuning'deki "linear decay" budur. $p&gt;1$ ise LR sonlara doğru daha hızlı küçülür. PyTorch: <code>lr_scheduler.PolynomialLR(opt, total_iters=T, power=p)</code> ($\eta_{\text{end}}=0$ varsayar).
 </div>
 
 <!-- ===================================================== -->
@@ -259,11 +259,11 @@ $$\boxed{\;\eta_t = \eta_0 \cdot \gamma^{t}\;}$$
 <!-- ===================================================== -->
 <h2>9.4) Cosine Annealing</h2>
 
-<p>Loshchilov &amp; Hutter (2016). $\eta$'yı kosinüs eğrisi boyunca peak'ten min'e indirir. Başta yavaş düşer (keşif uzun), ortada hızlanır, sonda yeniden yavaşlar (ince ayar net).</p>
+<p>Loshchilov &amp; Hutter (2016). $\eta$'yı kosinüs eğrisi boyunca tepe değerden ($\eta_{\max}$) minimuma ($\eta_{\min}$) indirir. Başta yavaş düşer ve keşif için uzun süre tanır. Ortada hızlanır. Sonda yeniden yavaşlar ve ince ayar için zaman tanır.</p>
 
 $$\boxed{\;\eta_t = \eta_{\min} + \tfrac{1}{2}(\eta_{\max} - \eta_{\min}) \left( 1 + \cos\!\dfrac{\pi t}{T} \right)\;}$$
 
-<p>$T$ toplam epoch sayısı. $\eta_{\min}$ genellikle 0 veya $\eta_{\max}/100$.</p>
+<p>$T$ toplam epoch sayısıdır. $\eta_{\min}$ genellikle 0 veya $\eta_{\max}/100$'dür.</p>
 
 <div class="viz-card">
   <div class="viz-title">📉 Şekil 3 — Cosine Annealing: $\eta_{\max}=0.1, T=100$</div>
@@ -320,11 +320,11 @@ $$\boxed{\;\eta_t = \eta_{\min} + \tfrac{1}{2}(\eta_{\max} - \eta_{\min}) \left(
 <!-- ===================================================== -->
 <h2>9.5) Cosine with Warm Restarts (SGDR)</h2>
 
-<p>Loshchilov &amp; Hutter (aynı makale). Cosine'ı $T_0$ epoch'ta sıfıra indir → <b>sıçra</b> peak'e geri → cosine'ı $T_1 = T_0 \cdot T_{\text{mult}}$ epoch'ta tekrar indir → sıçra... Tipik $T_{\text{mult}} = 2$.</p>
+<p>Loshchilov &amp; Hutter (aynı makale). Cosine eğrisini $T_0$ epoch boyunca sıfıra indirin. Ardından LR'yi tekrar tepe değere <b>sıçratın</b>. Sonra cosine'ı $T_1 = T_0 \cdot T_{\text{mult}}$ epoch boyunca yeniden indirin. Tipik $T_{\text{mult}} = 2$.</p>
 
 $$\eta_t = \eta_{\min} + \tfrac{1}{2}(\eta_{\max} - \eta_{\min})\left(1 + \cos\!\dfrac{\pi T_{\text{cur}}}{T_i}\right)$$
 
-<p>$T_{\text{cur}}$ son restart'tan sonraki epoch sayısı.</p>
+<p>$T_{\text{cur}}$, son restart (yeniden başlatma) sonrasında geçen epoch sayısıdır.</p>
 
 <div class="viz-card">
   <div class="viz-title">🌊 Şekil 4 — SGDR: $T_0=25, T_{\text{mult}}=2$</div>
@@ -379,7 +379,7 @@ $$\eta_t = \eta_{\min} + \tfrac{1}{2}(\eta_{\max} - \eta_{\min})\left(1 + \cos\!
 </div>
 
 <div class="success-box">
-<b>SGDR'ın bonus'u:</b> Her cycle sonunda model bir "kontrol noktası" verir. Bu kontrol noktalarını <b>ensemble</b> yaparak (ortalama veya oylama) tek modelden daha iyi performans alırsın — ücretsiz ensemble.
+<b>SGDR'ın avantajı:</b> Her cycle sonunda model bir kontrol noktası (checkpoint) verir. Bu kontrol noktalarını <b>ensemble</b> (birden çok modelin tahminlerini birleştirme) yöntemiyle birleştirirseniz, tek modelden daha iyi performans elde edersiniz. Ek bir eğitim gerekmez.
 </div>
 
 <!-- ===================================================== -->
@@ -387,7 +387,7 @@ $$\eta_t = \eta_{\min} + \tfrac{1}{2}(\eta_{\max} - \eta_{\min})\left(1 + \cos\!
 <!-- ===================================================== -->
 <h2>9.6) OneCycle Policy</h2>
 
-<p>Smith (2018). Tek bir döngü: önce LR'yi $\eta_0$'dan $\eta_{\max}$'a (~30%), sonra $\eta_{\max}$'dan $\eta_{\text{final}} \ll \eta_0$'a (~70%) düşür. Aynı zamanda momentum ters yönde değişir.</p>
+<p>Smith (2018). Tek bir döngü vardır. Önce LR, $\eta_0$'dan $\eta_{\max}$'a çıkar (yaklaşık %30). Sonra $\eta_{\max}$'dan $\eta_{\text{final}} \ll \eta_0$'a düşer (yaklaşık %70). Aynı anda momentum ters yönde değişir.</p>
 
 <div class="viz-card">
   <div class="viz-title">🔺 Şekil 5 — OneCycle: pct_start=0.3, $\eta_{\max}=0.1$</div>
@@ -439,7 +439,7 @@ $$\eta_t = \eta_{\min} + \tfrac{1}{2}(\eta_{\max} - \eta_{\min})\left(1 + \cos\!
 <table>
 <tr><th>Aşama</th><th>Epoch</th><th>$\eta$</th><th>Momentum</th></tr>
 <tr><td>Başlangıç</td><td>0</td><td>$\eta_{\max}/25 = 0.004$</td><td>0.95</td></tr>
-<tr><td>Peak</td><td>30</td><td>$\eta_{\max} = 0.1$</td><td>0.85</td></tr>
+<tr><td>Tepe</td><td>30</td><td>$\eta_{\max} = 0.1$</td><td>0.85</td></tr>
 <tr><td>Son</td><td>100</td><td>$\eta_{\max}/(25\cdot 10^4) = 4\times10^{-7} \approx 0$</td><td>0.95</td></tr>
 </table>
 
@@ -448,17 +448,17 @@ $$\eta_t = \eta_{\min} + \tfrac{1}{2}(\eta_{\max} - \eta_{\min})\left(1 + \cos\!
 <!-- ===================================================== -->
 <h2>9.7) ReduceLROnPlateau (Adaptif)</h2>
 
-<p>Önceki schedule'lar <b>açık fonksiyonlu</b> (epoch sayısına bakarak). Bu ise <b>validation loss</b>'a bakar:</p>
+<p>Önceki schedule'lar <b>açık fonksiyonludur</b> (epoch sayısına bakarlar). Bu yöntem ise <b>validation loss</b>'a bakar:</p>
 
 <ul>
 <li>Validation loss son <b>patience</b> epoch'ta iyileşmediyse → $\eta \leftarrow \eta \cdot \gamma$</li>
 <li>Tipik: <code>patience=10, factor=0.5, min_lr=1e-6</code></li>
 </ul>
 
-<p>Avantaj: epoch sayısı bilmek gerekmez. Dezavantaj: erken plato yanlış tetikleyebilir; modern tercihte cosine'a göre geride.</p>
+<p>Avantaj: epoch sayısını bilmek gerekmez. Dezavantaj: erken plato yanlış tetikleyebilir. Modern tercihte cosine'in gerisinde kalır.</p>
 
 <h3>9.7 — Sayısal İz ($\eta_0 = 0.01$, <code>patience=2</code>, <code>factor=0.5</code>)</h3>
-<p>"Son patience epoch'ta iyileşmediyse" ifadesinin PyTorch'taki tam anlamı şudur: iyileşmeyen epoch sayacı <b>patience'ı aştığında</b> (yani <code>patience=2</code> için 3. ardışık kötü epoch'ta) LR düşürülür ve sayaç sıfırlanır. Bir doğrulama kaybı dizisi üzerinde izleyelim:</p>
+<p>"Son patience epoch'ta iyileşmediyse" ifadesi PyTorch'ta şu anlama gelir: iyileşmeyen epoch sayacı <b>patience'ı aştığında</b> (yani <code>patience=2</code> için 3. ardışık kötü epoch'ta) LR düşürülür ve sayaç sıfırlanır. Bir doğrulama kaybı dizisi üzerinde izleyelim:</p>
 <table>
 <tr><th>Epoch</th><th>Val loss</th><th>En iyi</th><th>Kötü epoch sayacı</th><th>$\eta$ (epoch sonunda)</th></tr>
 <tr><td>1</td><td>0.90</td><td>0.90</td><td>0</td><td>0.01</td></tr>
@@ -470,18 +470,18 @@ $$\eta_t = \eta_{\min} + \tfrac{1}{2}(\eta_{\max} - \eta_{\min})\left(1 + \cos\!
 <tr><td>7</td><td>0.76</td><td>0.75</td><td>1</td><td>0.005</td></tr>
 <tr><td>8</td><td>0.74</td><td>0.74</td><td>0</td><td>0.005</td></tr>
 </table>
-<p>Dikkat: 5. epoch'taki $0.80$, en iyi değere <i>eşit</i>tir ama <i>daha iyi</i> değildir; bu yüzden "iyileşme" sayılmaz. LR'nin yarıya inmesinin hemen ardından (epoch 6) kaybın belirgin biçimde düşmesi tipik bir davranıştır: büyük adımlarla vadinin iki yamacı arasında gidip gelen model, küçük adımlarla dibe yaklaşabilir.</p>
+<p>Dikkat: 5. epoch'taki $0.80$, en iyi değere <i>eşit</i>tir ama <i>daha iyi</i> değildir. Bu yüzden iyileşme sayılmaz. LR yarıya indikten hemen sonra (epoch 6) kayıp belirgin biçimde düşer. Bu tipik bir davranıştır. Büyük adımlarla model iki taraf arasında gidip gelebilir. Küçük adımlarla ise minimuma yaklaşabilir.</p>
 
 <!-- ===================================================== -->
 <!-- 9.8 WARMUP + COSINE                                    -->
 <!-- ===================================================== -->
 <h2>9.8) Warmup + Cosine: BERT/GPT Standardı</h2>
 
-<p>Modern Transformer eğitiminin <b>fiili standart</b>'ı. İki aşama:</p>
+<p>Modern Transformer eğitiminin <b>fiili standardıdır</b>. İki aşaması vardır:</p>
 
 <ol>
-<li><b>Warmup:</b> $T_w$ adımda $\eta$ sıfırdan $\eta_{\max}$'a lineer artar.</li>
-<li><b>Cosine:</b> Sonrasında $\eta_{\max}$'tan $\eta_{\min}$'e cosine ile düşer.</li>
+<li><b>Warmup:</b> $T_w$ adımda $\eta$ sıfırdan $\eta_{\max}$'a doğrusal artar.</li>
+<li><b>Cosine:</b> Ardından $\eta_{\max}$'tan $\eta_{\min}$'e cosine ile düşer.</li>
 </ol>
 
 <div class="viz-card">
@@ -588,7 +588,7 @@ $$\eta_t = \eta_{\min} + \tfrac{1}{2}(\eta_{\max} - \eta_{\min})\left(1 + \cos\!
     <span><i style="background:#1B5E20"></i>Cosine</span>
     <span><i style="background:#6a1b9a"></i>Warmup+Cosine</span>
   </div>
-  <div class="viz-caption">Step keskin sıçrar, exponential hızla "öldürür", cosine yumuşak iner, warmup+cosine başta "yumuşak başlangıç" + ortada peak + sonda 0. Modern modeller son ikisini tercih eder.</div>
+  <div class="viz-caption">Step keskin sıçrar. Exponential hızla düşer. Cosine yumuşak iner. Warmup + cosine yavaş başlar, ortada tepe değere ulaşır ve sonda 0'a iner. Modern modeller son ikisini tercih eder.</div>
 </div>
 
 <!-- ===================================================== -->
@@ -603,13 +603,13 @@ $$\eta_t = \eta_{\min} + \tfrac{1}{2}(\eta_{\max} - \eta_{\min})\left(1 + \cos\!
 <tr><td>Transformer (BERT, GPT)</td><td>Warmup + Cosine</td><td>$T_w$ = %1-10, $\eta_{\max}=10^{-4}$</td></tr>
 <tr><td>fast.ai / hızlı eğitim</td><td>OneCycle</td><td>pct_start=0.3</td></tr>
 <tr><td>Bilinmeyen optimum epoch</td><td>ReduceLROnPlateau</td><td>patience=10, factor=0.5</td></tr>
-<tr><td>Ensemble peşinde</td><td>SGDR</td><td>$T_0$=10, $T_{\text{mult}}$=2</td></tr>
+<tr><td>Ensemble için</td><td>SGDR</td><td>$T_0$=10, $T_{\text{mult}}$=2</td></tr>
 <tr><td>RL / online learning</td><td>Constant veya yavaş decay</td><td>plato sürekli değişir</td></tr>
 <tr><td>Fine-tuning (önceden eğitilmiş)</td><td>Linear decay veya cosine</td><td>$\eta_{\max}=2$-$5\times 10^{-5}$</td></tr>
 </table>
 
 <div class="tip-box">
-<b>Pratik kural:</b> Yeni bir probleme başlarken <b>cosine</b> seç ($T$ = planlanan epoch). Transformer ise <b>warmup + cosine</b> ekle. Bunlar pratikte step decay kadar iyi ya da daha iyi sonuç verir ve ayarlanacak ek hiperparametre azdır (yalnızca $T$, warmup'ta $T_w$). ReduceLROnPlateau "epoch sayısı ne olmalı bilmiyorum" durumunda işe yarar.
+<b>Pratik kural:</b> Yeni bir probleme başlarken <b>cosine</b> seçin ($T$ = planlanan toplam epoch). Transformer için <b>warmup + cosine</b> ekleyin. Bu yöntemler pratikte step decay kadar iyi ya da daha iyi sonuç verir. Ayarlanacak ek hiperparametre azdır: yalnızca $T$, warmup'ta ise $T_w$. ReduceLROnPlateau, epoch sayısını bilmediğiniz durumda işe yarar.
 </div>
 
 <!-- ===================================================== -->
@@ -623,7 +623,7 @@ import torch.optim.lr_scheduler as lr_sch
 
 opt = optim.SGD(model.parameters(), lr=0.1, momentum=0.9)
 # (Adam kullanırsan tipik tepe LR 1e-3 civarıdır; 0.1 Adam için çok büyüktür)
-# Not: aşağıdakiler alternatiflerdir — gerçek kodda yalnızca BİR scheduler seç.
+# Not: Aşağıdakilerden yalnızca BİR scheduler seçin.
 
 # 9.2  StepLR — her step_size epoch γ ile çarp
 sch = lr_sch.StepLR(opt, step_size=30, gamma=0.5)
@@ -675,7 +675,7 @@ for epoch in range(EPOCHS):
     # sch.step(val_loss)</pre>
 
 <div class="warn-box">
-<b>Çok yapılan hata:</b> <code>sch.step()</code>'i yanlış yerde çağırmak. <b>OneCycleLR</b> ve <b>warmup tabanlı</b> scheduler'lar her <b>adım</b> sonrası çağrılır (mini-batch sonrası), klasikler her <b>epoch</b> sonrası. Belgeleri kontrol et.
+<b>Dikkat:</b> <code>sch.step()</code>'i yanlış yerde çağırmak sık yapılan bir hatadır. <b>OneCycleLR</b> ve <b>warmup tabanlı</b> scheduler'lar her <b>adım</b> sonrası çağrılır (mini-batch sonrası). Klasik scheduler'lar ise her <b>epoch</b> sonrası çağrılır. Belgeleri kontrol edin.
 </div>
 
 <!-- ===================================================== -->
@@ -685,7 +685,7 @@ for epoch in range(EPOCHS):
 
 <h3>Örnek 1 (kolay) — Step decay'de belirli epoch'taki LR</h3>
 <p><b>Soru:</b> $\eta_0 = 0.1$, $\gamma = 0.1$, $s = 30$ ile StepLR kullanılıyor. Epoch 29, 30, 45, 60 ve 95'teki LR nedir?</p>
-<p><b>Çözüm:</b> Formül $\eta_t = \eta_0\,\gamma^{\lfloor t/s\rfloor}$. Önce taban (floor) değerini bul:</p>
+<p><b>Çözüm:</b> Formül $\eta_t = \eta_0\,\gamma^{\lfloor t/s\rfloor}$. Önce taban (floor) değerini bulun:</p>
 <ul>
 <li>$t=29$: $\lfloor 29/30\rfloor = 0$ → $\eta = 0.1\cdot 0.1^0 = 0.1$</li>
 <li>$t=30$: $\lfloor 30/30\rfloor = 1$ → $\eta = 0.1\cdot 0.1 = 0.01$</li>
@@ -694,16 +694,16 @@ for epoch in range(EPOCHS):
 <li>$t=95$: $\lfloor 3.17\rfloor = 3$ → $\eta = 10^{-4}$</li>
 </ul>
 <p><b>Sonuç:</b> 0.1, 0.01, 0.01, 0.001, 0.0001.</p>
-<div class="warn-box"><b>Sık yapılan hata:</b> $t/s$'yi yuvarlamak (round) — formülde <b>aşağı yuvarlama</b> (floor) var; 45. epoch'ta LR hâlâ 0.01'dir, 0.001 değil.</div>
+<div class="warn-box"><b>Dikkat:</b> $t/s$ değerini yuvarlamayın. Formülde <b>aşağı yuvarlama</b> (floor) kullanılır. 45. epoch'ta LR hâlâ 0.01'dir, 0.001 değil.</div>
 
 <h3>Örnek 2 (kolay) — Exponential decay'de "yarı ömür"</h3>
 <p><b>Soru:</b> $\gamma = 0.95$ ile ExponentialLR. LR kaç epoch sonra yarıya, kaç epoch sonra %1'ine iner?</p>
 <p><b>Çözüm:</b> $\gamma^{t} = 0.5$ ⇒ $t = \ln 0.5 / \ln 0.95 = (-0.6931)/(-0.0513) \approx 13.5$. Benzer şekilde $\gamma^t = 0.01$ ⇒ $t = \ln 0.01/\ln 0.95 = (-4.605)/(-0.0513) \approx 89.8$.</p>
 <p><b>Sonuç:</b> ≈ 14 epoch'ta yarıya, ≈ 90 epoch'ta %1'e iner.</p>
-<div class="tip-box"><b>İpucu:</b> Üstel azalmada yarılanma süresi sabittir: her ~13.5 epoch'ta LR yeniden yarıya iner. 100 epoch'luk bir eğitimde son 10 epoch neredeyse "donmuş" LR ile geçer — exponential'ın nadir tercih edilme sebebi budur.</div>
+<div class="tip-box"><b>İpucu:</b> Üstel azalmada yarılanma süresi sabittir. Her ~13.5 epoch'ta LR yeniden yarıya iner. 100 epoch'luk bir eğitimin son 10 epoch'unda LR, başlangıç değerinin %1'inin altında kalır. Exponential'ın nadir tercih edilmesinin nedeni budur.</div>
 
 <h3>Örnek 3 (orta) — Cosine annealing, $\eta_{\min} \neq 0$</h3>
-<p><b>Soru:</b> $\eta_{\max} = 0.01$, $\eta_{\min} = 10^{-4}$, $T = 50$. Epoch 10, 25 ve 40'taki LR'yi hesapla.</p>
+<p><b>Soru:</b> $\eta_{\max} = 0.01$, $\eta_{\min} = 10^{-4}$, $T = 50$. Epoch 10, 25 ve 40'taki LR'yi hesaplayın.</p>
 <p><b>Çözüm:</b> $\eta_t = \eta_{\min} + \tfrac12(\eta_{\max}-\eta_{\min})(1+\cos(\pi t/T))$. Burada $\tfrac12(0.01-0.0001) = 0.00495$.</p>
 <ul>
 <li>$t=10$: $\cos(0.2\pi) = 0.8090$ → $0.0001 + 0.00495\cdot 1.8090 = 0.0001 + 0.008955 = 0.009055$</li>
@@ -711,7 +711,7 @@ for epoch in range(EPOCHS):
 <li>$t=40$: $\cos(0.8\pi) = -0.8090$ → $0.0001 + 0.00495\cdot 0.1910 = 0.0001 + 0.000945 = 0.001045$</li>
 </ul>
 <p><b>Sonuç:</b> ≈ 0.00906, 0.00505, 0.00105.</p>
-<div class="warn-box"><b>Sık yapılan hata:</b> Ortadaki değeri $\eta_{\max}/2 = 0.005$ sanmak. Doğrusu $(\eta_{\max}+\eta_{\min})/2 = 0.00505$'tir. Ayrıca ilk 10 epoch'ta LR yalnızca %9 düşmüştür: cosine başta yavaş iner.</div>
+<div class="warn-box"><b>Dikkat:</b> Ortadaki değeri $\eta_{\max}/2 = 0.005$ sanmak sık yapılan bir hatadır. Doğrusu $(\eta_{\max}+\eta_{\min})/2 = 0.00505$'tir. İlk 10 epoch'ta LR yalnızca %9 düşer. Cosine başta yavaş iner.</div>
 
 <h3>Örnek 4 (orta) — Warmup + cosine (adım bazlı)</h3>
 <p><b>Soru:</b> Bölüm 9.11'deki <code>lr_lambda</code> (warmup = 1000, total = 50000) ve tepe LR $3\times10^{-4}$ ile 500, 1000, 25500, 40000 ve 50000. adımlardaki LR nedir?</p>
@@ -724,11 +724,11 @@ for epoch in range(EPOCHS):
 <li>50000: progress $=1$ → çarpan 0 → LR = 0</li>
 </ul>
 <p><b>Sonuç:</b> $1.5\times10^{-4}$, $3\times10^{-4}$, $1.5\times10^{-4}$, $\approx 2.98\times10^{-5}$, $0$.</p>
-<div class="warn-box"><b>Sık yapılan hata:</b> Bu scheduler'ı epoch sonunda çağırmak. <code>total=50000</code> <b>adım</b> sayısıdır; <code>sch.step()</code> her mini-batch sonrası çağrılmazsa warmup bile bitmeden eğitim sona erer.</div>
+<div class="warn-box"><b>Dikkat:</b> Bu scheduler'ı epoch sonunda çağırmak sık yapılan bir hatadır. <code>total=50000</code> <b>adım</b> sayısıdır. <code>sch.step()</code> her mini-batch sonrası çağrılmazsa, warmup bitmeden eğitim sona erer.</div>
 
 <h3>Örnek 5 (zor) — SGDR'da hangi cycle'dayız?</h3>
 <p><b>Soru:</b> $\eta_{\max}=0.1$, $\eta_{\min}=0$, $T_0 = 10$, $T_{\text{mult}} = 2$. Epoch 7, 10, 20 ve 35'teki LR nedir?</p>
-<p><b>Çözüm:</b> Cycle uzunlukları 10, 20, 40, … → cycle sınırları: [0,10), [10,30), [30,70). Her epoch için $T_{\text{cur}}$ (cycle başından beri geçen) ve $T_i$ (cycle uzunluğu) bulunur:</p>
+<p><b>Çözüm:</b> Cycle uzunlukları 10, 20, 40, … Cycle sınırları: [0,10), [10,30), [30,70). Her epoch için $T_{\text{cur}}$ (cycle başından beri geçen epoch) ve $T_i$ (cycle uzunluğu) bulunur:</p>
 <table>
 <tr><th>Epoch</th><th>Cycle</th><th>$T_{\text{cur}}/T_i$</th><th>$\eta = 0.05(1+\cos(\pi T_{\text{cur}}/T_i))$</th></tr>
 <tr><td>7</td><td>1</td><td>7/10</td><td>$0.05(1-0.5878) = 0.0206$</td></tr>
@@ -737,15 +737,15 @@ for epoch in range(EPOCHS):
 <tr><td>35</td><td>3</td><td>5/40</td><td>$0.05(1+0.9239) = 0.0962$</td></tr>
 </table>
 <p><b>Sonuç:</b> 0.0206, 0.1, 0.05, 0.0962. Epoch 9'da LR ≈ 0.0024 iken epoch 10'da 0.1'e sıçrar.</p>
-<div class="warn-box"><b>Sık yapılan hata:</b> İkinci cycle'ın 10–20 arasında bittiğini sanmak. $T_{\text{mult}}=2$ ile ikinci cycle 20 epoch sürer (10→30), üçüncüsü 40 (30→70).</div>
+<div class="warn-box"><b>Dikkat:</b> Sık yapılan bir hata, ikinci cycle'ın 10–20 arasında bittiğini sanmaktır. $T_{\text{mult}}=2$ ile ikinci cycle 20 epoch sürer (10→30). Üçüncü cycle 40 epoch sürer (30→70).</div>
 
 <h3>Alıştırmalar</h3>
 <ol>
 <li>OneCycleLR'de <code>max_lr=0.1, div_factor=25, final_div_factor=1e4</code>. Başlangıç ve son LR nedir?
 <details><summary>Cevabı göster</summary>Başlangıç $= 0.1/25 = 0.004$; son $= 0.004/10^4 = 4\times10^{-7}$.</details></li>
-<li>ReduceLROnPlateau (<code>factor=0.5</code>) $\eta=0.01$ ile başladı ve eğitim boyunca 3 kez tetiklendi. Son LR?
+<li>ReduceLROnPlateau (<code>factor=0.5</code>) $\eta=0.01$ ile başladı ve eğitim boyunca 3 kez tetiklendi. Son LR nedir?
 <details><summary>Cevabı göster</summary>$0.01\cdot 0.5^3 = 0.00125$.</details></li>
-<li>Cosine annealing ($\eta_{\min}=0$, $T=100$) ile LR'nin $\eta_{\max}$'ın %25'ine indiği epoch'u bul.
+<li>Cosine annealing ($\eta_{\min}=0$, $T=100$) ile LR'nin $\eta_{\max}$'ın %25'ine indiği epoch'u bulun.
 <details><summary>Cevabı göster</summary>$0.5(1+\cos(\pi t/100)) = 0.25$ ⇒ $\cos(\pi t/100) = -0.5$ ⇒ $\pi t/100 = 2\pi/3$ ⇒ $t \approx 66.7$.</details></li>
 </ol>
 
@@ -754,14 +754,14 @@ for epoch in range(EPOCHS):
 <!-- ===================================================== -->
 <h3>Sık Yapılan Hatalar / Kavram Yanılgıları</h3>
 <ul>
-<li><b>Scheduler'ı eğitimi uzatınca güncellememek.</b> Cosine'da $T=100$ ile başlayıp eğitimi 150 epoch'a uzatırsan, PyTorch'un <code>CosineAnnealingLR</code>'si 100. epoch'tan sonra LR'yi yeniden <i>artırmaya</i> başlar (kosinüs periyodik olduğu için). $T$ her zaman gerçek toplam süreye eşit olmalıdır.</li>
-<li><b>"Schedule kötü bir başlangıç LR'sini kurtarır."</b> Schedule yalnızca seçilen tepe değerin etrafında şekil verir. Tepe LR 10 kat fazla ise warmup ve cosine ıraksamayı geciktirebilir ama önleyemez; önce uygun $\eta_{\max}$ bulunmalıdır.</li>
-<li><b>Kaldığı yerden devam ederken (resume) scheduler durumunu yüklememek.</b> Model ve optimizer kontrol noktasından yüklenir ama scheduler yüklenmezse LR, eğitimin ortasında yeniden başlangıç değerine (veya warmup'ın başına) döner. <code>sch.state_dict()</code> da kaydedilmelidir.</li>
-<li><b>Exponential ile step'i aynı sanmak.</b> İkisi de üstel azalır, ama step decay LR'yi uzun süre sabit tutup birden düşürür; bu "sabit" dönemler modelin o LR seviyesinde yerleşmesini sağlar.</li>
+<li><b>Scheduler'ı eğitim uzayınca güncellememek.</b> Cosine'da $T=100$ ile başlayıp eğitimi 150 epoch'a uzatırsanız, PyTorch'un <code>CosineAnnealingLR</code>'si 100. epoch'tan sonra LR'yi yeniden <i>artırmaya</i> başlar. Kosinüs periyodik olduğu için bu olur. $T$ her zaman gerçek toplam süreye eşit olmalıdır.</li>
+<li><b>"Schedule kötü bir başlangıç LR'sini kurtarır."</b> Schedule yalnızca seçilen tepe değerin etrafında şekil verir. Tepe LR 10 kat fazla ise warmup ve cosine ıraksamayı geciktirebilir, ama önleyemez. Önce uygun $\eta_{\max}$ bulunmalıdır.</li>
+<li><b>Kaldığı yerden devam ederken (resume) scheduler durumunu yüklememek.</b> Model ve optimizer kontrol noktasından yüklenir. Scheduler yüklenmezse LR, eğitimin ortasında başlangıç değerine (veya warmup'ın başına) döner. <code>sch.state_dict()</code> da kaydedilmelidir.</li>
+<li><b>Exponential ile step'i aynı sanmak.</b> İkisi de LR'yi azaltır, ama biçimleri farklıdır. Exponential her epoch'ta düşer. Step decay ise belirli epoch'larda birden düşer. Bu sabit dönemler modelin o LR seviyesinde yerleşmesini sağlar.</li>
 </ul>
 
 <div class="info-box">
-<b>Sahada:</b> Büyük modellerin eğitim raporlarında schedule neredeyse her zaman açıkça belirtilir, çünkü sonuçların tekrar üretilebilmesi için optimizer kadar önemlidir. Dil modeli ön eğitiminde warmup + cosine (veya linear decay) yaygındır; önceden eğitilmiş bir modeli küçük bir veri setine uyarlarken (fine-tuning) ise çok daha küçük tepe LR ve kısa bir warmup kullanılır, çünkü amaç modeli baştan öğretmek değil, mevcut bilgisini bozmadan küçük düzeltmeler yapmaktır.
+<b>Sahada:</b> Büyük modellerin eğitim raporlarında schedule neredeyse her zaman açıkça belirtilir. Sonuçların tekrar üretilebilmesi için optimizer kadar önemlidir. Dil modeli ön eğitiminde warmup + cosine (veya linear decay) yaygındır. Önceden eğitilmiş bir modeli küçük bir veri setine uyarlarken (fine-tuning) çok daha küçük tepe LR ve kısa bir warmup kullanılır. Amaç modeli baştan öğretmek değil, mevcut bilgisini koruyarak küçük düzeltmeler yapmaktır.
 </div>
 
 <h2>📋 Bölüm Özeti</h2>
@@ -772,14 +772,14 @@ for epoch in range(EPOCHS):
 <tr><td>Step</td><td>$\eta_0 \gamma^{\lfloor t/s \rfloor}$</td><td>Merdiven</td><td>Klasik CNN</td></tr>
 <tr><td>Exponential</td><td>$\eta_0 \gamma^t$</td><td>Üstel düşüş</td><td>Nadir</td></tr>
 <tr><td>Cosine</td><td>$\frac{\eta_{\max}}{2}(1+\cos\pi t/T)$</td><td>S-eğri</td><td>Modern CNN</td></tr>
-<tr><td>SGDR</td><td>Cosine + restart</td><td>Diş diş</td><td>Ensemble</td></tr>
+<tr><td>SGDR</td><td>Cosine + restart</td><td>Testere dişi</td><td>Ensemble</td></tr>
 <tr><td>OneCycle</td><td>Up-then-down</td><td>Üçgen</td><td>Hızlı eğitim</td></tr>
 <tr><td>ReduceLROnPlateau</td><td>val loss adaptif</td><td>Sıçramalı</td><td>Bilinmeyen T</td></tr>
-<tr><td>Warmup+Cosine</td><td>Lin↑ + Cos↓</td><td>Roket</td><td>Transformer</td></tr>
+<tr><td>Warmup+Cosine</td><td>Lin↑ + Cos↓</td><td>Tepeli eğri</td><td>Transformer</td></tr>
 </table>
 
 <div class="info-box">
-<b>Sonraki Bölüm:</b> Modül 10'da <b>Weight Initialization</b>'a geçeceğiz: Xavier, He, LeCun — ağırlıkları nasıl başlatmalıyız ki vanishing/exploding gradient olmasın? Schedule iyi çalışsın diye iyi başlangıç şart.
+<b>Sonraki Bölüm:</b> Modül 10'da <b>Weight Initialization</b>'a geçeceğiz: Xavier, He, LeCun. Ağırlıkları nasıl başlatmalıyız ki vanishing/exploding gradient olmasın? Schedule'ın iyi çalışması için iyi bir başlangıç gerekir.
 </div>
 
 <p style="margin-top:32px;">
@@ -791,7 +791,7 @@ for epoch in range(EPOCHS):
 </p>
 
             </div>
-        </article>
+</article>
       </div>
     </div>
 

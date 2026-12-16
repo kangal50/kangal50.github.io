@@ -115,7 +115,7 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> Derin ağ <b>milyonlarca parametreli</b> esnek bir fonksiyon — yeterince çalıştırılırsa eğitim verisini <b>ezberler</b> (overfitting), test verisinde başarısız olur. Düzenleme = ağa "fazla emin olma" baskısı uygulayan tüm teknikler. Bu modülde teorik temelden (bias-variance) başlayıp ceza terimleri (L1/L2), stokastik kapama (Dropout), erken durdurma ve veri-tabanlı (label smoothing, Mixup) yöntemleri sayısal örneklerle inceleyeceğiz.
+<b>Özet:</b> Derin ağ <b>milyonlarca parametreli</b> esnek bir fonksiyondur. Yeterince eğitilirse eğitim verisini <b>ezberler</b> (overfitting) ve test verisinde başarısız olur. Düzenleme (regularization), ağın fazla emin olmasını engelleyen tekniklerin tümüdür. Bu modülde şunları inceleriz: teorik temel (bias-variance), ceza terimleri (L1/L2), stokastik kapama (Dropout), erken durdurma ve veri tabanlı yöntemler (label smoothing, Mixup). Her yöntemi sayısal örneklerle gösteririz.
 </div>
 
 <!-- ===================================================== -->
@@ -123,7 +123,7 @@
 <!-- ===================================================== -->
 <h2>12.1) Neden Düzenleme? Bias-Variance Dengesi</h2>
 
-<p><b>Terimler:</b> <i>Bias</i> (yanlılık) = modelin ortalamada gerçek fonksiyondan ne kadar saptığı (çok basit model → yüksek bias). <i>Variance</i> (varyans) = farklı eğitim kümeleriyle eğitilse modelin tahminlerinin ne kadar oynadığı (çok esnek model → yüksek varyans). Gözlem $y = f(x) + \varepsilon$, $\mathrm{Var}(\varepsilon)=\sigma^2$ olsun. Beklenen test hatasını ayrıştırma:</p>
+<p><b>Terimler:</b> <i>Bias</i> (yanlılık) = modelin ortalama tahmininin gerçek fonksiyondan sapmasıdır. Çok basit model yüksek bias'a sahiptir. <i>Variance</i> (varyans) = farklı eğitim kümeleriyle eğitildiğinde tahminlerin ne kadar değiştiğidir. Çok esnek model yüksek varyansa sahiptir. Gözlem $y = f(x) + \varepsilon$ olsun, $\mathrm{Var}(\varepsilon)=\sigma^2$. Beklenen test hatası şöyle ayrışır:</p>
 
 $$\boxed{\;\mathbb{E}[(y - \hat f)^2] = \underbrace{(\mathbb{E}[\hat f] - f)^2}_{\text{bias}^2} + \underbrace{\mathrm{Var}(\hat f)}_{\text{variance}} + \underbrace{\sigma^2}_{\text{indirgenmez gürültü}}\;}$$
 
@@ -135,13 +135,13 @@ $$\boxed{\;\mathbb{E}[(y - \hat f)^2] = \underbrace{(\mathbb{E}[\hat f] - f)^2}_
 </table>
 
 <h3>12.1 — Sayısal Örnek: Ayrıştırmayı Elle Hesaplamak</h3>
-<p>Bir test noktası $x_0$'da gerçek değer $f(x_0) = 2$, gürültü varyansı $\sigma^2 = 0.25$ olsun. Aynı dağılımdan çekilmiş üç farklı eğitim kümesiyle iki model eğitiyoruz ve $x_0$'daki tahminlerine bakıyoruz:</p>
+<p>Bir test noktasında $x_0$ gerçek değer $f(x_0) = 2$ olsun. Gürültü varyansı $\sigma^2 = 0.25$'tir. Aynı dağılımdan çekilmiş üç farklı eğitim kümesiyle iki model eğitiriz. Her modelin $x_0$ noktasındaki tahminine bakarız:</p>
 <table>
 <tr><th>Model</th><th>Tahminler $\hat f(x_0)$</th><th>$\mathbb{E}[\hat f]$</th><th>Bias$^2$</th><th>Variance</th><th>Beklenen test hatası</th></tr>
 <tr><td>Basit (ör. doğrusal)</td><td>1.5, 1.6, 1.4</td><td>1.5</td><td>$(1.5-2)^2 = 0.25$</td><td>$(0+0.01+0.01)/3 = 0.0067$</td><td>$0.25 + 0.0067 + 0.25 = 0.507$</td></tr>
 <tr><td>Esnek (ör. derin ağ)</td><td>1.8, 2.4, 2.1</td><td>2.1</td><td>$(2.1-2)^2 = 0.01$</td><td>$(0.09+0.09+0)/3 = 0.06$</td><td>$0.01 + 0.06 + 0.25 = 0.32$</td></tr>
 </table>
-<p>Basit model her seferinde neredeyse aynı şeyi söyler (düşük varyans) ama sistematik olarak yanılır (yüksek bias). Esnek model ortalamada doğruya yakındır ama eğitim kümesine göre oynar. Düzenlemenin amacı esnek modelin varyansını, bias'ı fazla artırmadan düşürmektir. Son terim $\sigma^2 = 0.25$ ise hiçbir modelle azaltılamaz: verideki gürültü, her iki modelin de hatasının alt sınırıdır. Benzetme: biri hep hedefin solunu vuran ama sıkı gruplanmış atışlar yapan bir nişancı (bias), diğeri hedefin etrafına dağınık atışlar yapan bir nişancı (variance).</p>
+<p>Basit model her seferinde neredeyse aynı tahmini verir (düşük varyans). Ama sistematik olarak yanılır (yüksek bias). Esnek model ortalamada doğruya yakındır. Ancak eğitim kümesine göre değişir. Düzenlemenin amacı, esnek modelin varyansını bias'ı fazla artırmadan düşürmektir. Son terim $\sigma^2 = 0.25$ hiçbir modelle azaltılamaz. Verideki gürültü, her iki modelin hatasının alt sınırıdır.</p>
 
 <div class="viz-card">
   <div class="viz-title">📉 Şekil 1 — Underfit · Sweet Spot · Overfit</div>
@@ -197,19 +197,19 @@ $$\boxed{\;\mathbb{E}[(y - \hat f)^2] = \underbrace{(\mathbb{E}[\hat f] - f)^2}_
 <!-- ===================================================== -->
 <h2>12.2) L2 Regularization (Weight Decay / Ridge)</h2>
 
-<p>Loss'a ağırlıkların <b>karelerinin toplamını</b> ekle:</p>
+<p>Yöntem, kayıp fonksiyonuna ağırlıkların karelerinin toplamını ekler:</p>
 
 $$\boxed{\;\mathcal{L}_{\text{toplam}} = \mathcal{L}_{\text{data}} + \dfrac{\lambda}{2} \sum_w w^2\;}$$
 
-<p>Gradient: $\partial \mathcal{L}_{\text{reg}}/\partial w = \lambda w$. SGD adımı:</p>
+<p>Gradyan: $\partial \mathcal{L}_{\text{reg}}/\partial w = \lambda w$. SGD adımı:</p>
 
 $$w \leftarrow w - \eta(\nabla_w \mathcal{L}_{\text{data}} + \lambda w) = (1 - \eta\lambda)\,w - \eta\,\nabla_w \mathcal{L}_{\text{data}}$$
 
-<p>Yani her adımda $w$ <b>$(1 - \eta\lambda)$ faktörüyle küçülür</b> — buna <b>"weight decay"</b> denir. $\lambda$ (decay coefficient) tipik $10^{-4}$ ile $10^{-2}$.</p>
+<p>Her adımda $w$, $(1 - \eta\lambda)$ faktörüyle küçülür. Buna <b>"weight decay"</b> (ağırlık azaltma) denir. $\lambda$ (decay katsayısı) tipik olarak $10^{-4}$ ile $10^{-2}$ arasındadır.</p>
 
 <h3>12.2 — Sayısal Örnek</h3>
 
-<p>$W = (0.5,\ -0.3,\ 0.2)$, $\lambda = 0.01$, $\eta = 0.1$, gradient $g = (0.1, 0.2, -0.05)$:</p>
+<p>$W = (0.5,\ -0.3,\ 0.2)$, $\lambda = 0.01$, $\eta = 0.1$ ve gradyan $g = (0.1, 0.2, -0.05)$ olsun:</p>
 
 $$\mathcal{L}_{\text{reg}} = \tfrac{0.01}{2}(0.25 + 0.09 + 0.04) = 0.005 \cdot 0.38 = 0.0019$$
 
@@ -219,10 +219,10 @@ $$W_{\text{yeni}} = W - 0.1(g + \lambda W)$$
 $$= (0.5,\ -0.3,\ 0.2) - 0.1\bigl((0.1,\ 0.2,\ -0.05) + (0.005,\ -0.003,\ 0.002)\bigr)$$
 $$= (0.5 - 0.0105,\ -0.3 - 0.0197,\ 0.2 + 0.0048) = (0.4895,\ -0.3197,\ 0.2048)$$
 
-<p>Eğer $\lambda = 0$ olsaydı: $W_{\text{yeni}} = (0.49, -0.32, 0.205)$. Fark ufak, ama binlerce adım sonra <b>kümülatif olarak</b> ağırlıkları küçük tutar.</p>
+<p>$\lambda = 0$ olsaydı $W_{\text{yeni}} = (0.49, -0.32, 0.205)$ olurdu. Fark küçüktür. Ancak binlerce adım sonra ağırlıkları kümülatif olarak küçük tutar.</p>
 
 <div class="info-box">
-<b>İstatistiksel yorum:</b> L2, ağırlıklara <b>Gauss prior</b> ($w \sim \mathcal{N}(0, 1/\lambda)$) yerleştirmek ve MAP yapmaktır. "Bilmiyorsan 0'a yakın tahmin et" sezgisi.
+<b>İstatistiksel yorum:</b> L2, ağırlıklara Gauss önsel dağılımı (prior, $w \sim \mathcal{N}(0, 1/\lambda)$) koyar ve MAP tahmini yapar. Sezgi: bilinmeyen ağırlığı 0'a yakın tahmin et.
 </div>
 
 <!-- ===================================================== -->
@@ -230,13 +230,13 @@ $$= (0.5 - 0.0105,\ -0.3 - 0.0197,\ 0.2 + 0.0048) = (0.4895,\ -0.3197,\ 0.2048)$
 <!-- ===================================================== -->
 <h2>12.3) L1 Regularization (Lasso): Seyreklik</h2>
 
-<p>Karenin yerine <b>mutlak değer</b>:</p>
+<p>Yöntem, karenin yerine mutlak değeri kullanır:</p>
 
 $$\boxed{\;\mathcal{L}_{\text{toplam}} = \mathcal{L}_{\text{data}} + \lambda \sum_w |w|\;}$$
 
-<p>Gradient: $\partial \mathcal{L}_{\text{reg}}/\partial w = \lambda \cdot \mathrm{sign}(w)$. Yani <b>sabit büyüklükte</b> bir kuvvet $w$'yu sıfıra iter.</p>
+<p>Gradyan: $\partial \mathcal{L}_{\text{reg}}/\partial w = \lambda \cdot \mathrm{sign}(w)$. Yani sabit büyüklükte bir kuvvet $w$'yu sıfıra doğru iter.</p>
 
-<p>Sonuç: birçok ağırlık <b>0 olur</b> → seyrek (sparse) model → yorumlanabilirlik + bellek tasarrufu. <i>Not:</i> Düz SGD ile alt-gradyan ($\mathrm{sign}$) kullanıldığında ağırlıklar sıfırın etrafında küçük salınım yapar; <b>tam</b> sıfır için proximal adım (soft-thresholding: $w \leftarrow \mathrm{sign}(w)\max(|w|-\eta\lambda, 0)$) veya eğitim sonrası eşikleme kullanılır.</p>
+<p>Sonuç: birçok ağırlık <b>tam 0 olur</b>. Bu, seyrek (sparse) model demektir. Seyrek model daha kolay yorumlanır ve daha az bellek kullanır. <i>Not:</i> Düz SGD ile alt-gradyan ($\mathrm{sign}$) kullanıldığında ağırlıklar sıfır civarında küçük salınım yapar. Tam sıfır için proximal adım (soft-thresholding: $w \leftarrow \mathrm{sign}(w)\max(|w|-\eta\lambda, 0)$) veya eğitim sonrası eşikleme kullanılır.</p>
 
 <div class="viz-card">
   <div class="viz-title">💎 Şekil 2 — L1 vs L2: Geometrik Sezgi</div>
@@ -298,12 +298,12 @@ $$\boxed{\;\mathcal{L}_{\text{toplam}} = \mathcal{L}_{\text{data}} + \lambda \su
 
 <h3>12.3 — Sayısal Örnek</h3>
 
-<p>Aynı $W = (0.5, -0.3, 0.2)$, $\lambda = 0.01$:</p>
+<p>Aynı $W = (0.5, -0.3, 0.2)$ ve $\lambda = 0.01$ için:</p>
 
 $$\mathcal{L}_{\text{reg}} = \lambda(0.5 + 0.3 + 0.2) = 0.01 \cdot 1.0 = 0.01$$
 $$\nabla_W \mathcal{L}_{\text{reg}} = \lambda \cdot \mathrm{sign}(W) = (0.01,\ -0.01,\ 0.01)$$
 
-<p>Her ağırlık için <b>sabit büyüklükte</b> ceza — "L2'nin çarpan etkisi" yok.</p>
+<p>Her ağırlık için sabit büyüklükte bir ceza vardır. L2'deki gibi ağırlığa bağlı bir çarpan etkisi yoktur.</p>
 
 <!-- ===================================================== -->
 <!-- 12.4 ELASTIC                                           -->
@@ -312,19 +312,19 @@ $$\nabla_W \mathcal{L}_{\text{reg}} = \lambda \cdot \mathrm{sign}(W) = (0.01,\ -
 
 $$\mathcal{L} = \mathcal{L}_{\text{data}} + \lambda_1 \sum |w| + \dfrac{\lambda_2}{2} \sum w^2$$
 
-<p>İki dünyanın faydası: L1'in seyrekliği + L2'nin stabilitesi (özellikle korelasyonlu özelliklerde). $\lambda_1 / (\lambda_1 + \lambda_2)$ "L1 oranı" hyperparameter.</p>
+<p>Elastic Net, iki yöntemin avantajını birleştirir: L1'in seyrekliği ve L2'nin kararlılığı. Özellikle korelasyonlu özelliklerde kararlılık sağlar. $\lambda_1 / (\lambda_1 + \lambda_2)$ "L1 oranı" adlı hiperparametredir.</p>
 
 <!-- ===================================================== -->
 <!-- 12.5 DROPOUT                                           -->
 <!-- ===================================================== -->
 <h2>12.5) Dropout: Rastgele Nöron Kapatma</h2>
 
-<p><b>Sezgi:</b> Bir takımda her gün rastgele birkaç oyuncu yoksa, takım tek bir yıldıza bağımlı kalamaz; herkes işi yapabilmeyi öğrenir. Dropout nöronlara bunu yaptırır: hiçbir nöron diğer belirli bir nöronun varlığına güvenemez ("co-adaptation" engellenir).</p>
-<p>Srivastava et al. (2014). Eğitim sırasında her ileri pass'ta her nöronu <b>$p$ olasılıkla kapat</b> (sıfırla). Test'te tüm nöronlar açık.</p>
+<p><b>Sezgi:</b> Dropout, eğitim sırasında nöronları rastgele kapatır. Böylece hiçbir nöron belirli başka bir nörona bağlı kalamaz. Bu, "co-adaptation" (birlikte uyum) denilen bağımlılığı önler.</p>
+<p>Srivastava et al. (2014). Eğitim sırasında her ileri geçişte her nöronu <b>$p$ olasılıkla kapatır</b> (sıfırlar). Test sırasında tüm nöronlar açıktır.</p>
 
 $$h_{\text{train}} = \dfrac{m \odot h}{1 - p}, \qquad m_i \sim \mathrm{Bernoulli}(1-p)$$
 
-<p>Bölme ($1-p$ ile) test ile eğitim ortalamalarını eşleştirir → "inverted dropout" (modern standart). Tipik $p = 0.5$ FC katmanlar için, $p = 0.1$-$0.2$ konv için.</p>
+<p>Bölme ($1-p$ ile) test ve eğitim ortalamalarını eşleştirir. Bu yönteme "inverted dropout" denir ve modern standarttır. Tipik $p = 0.5$ tam bağlı (FC) katmanlar için, $p = 0.1$-$0.2$ konvolüsyon katmanları için kullanılır.</p>
 
 <div class="viz-card">
   <div class="viz-title">🎲 Şekil 3 — Dropout: Hangi Nöronlar Aktif?</div>
@@ -413,14 +413,14 @@ $$h_{\text{train}} = \dfrac{m \odot h}{1 - p}, \qquad m_i \sim \mathrm{Bernoulli
 
 <h3>12.5 — Sayısal Örnek</h3>
 
-<p>5 nöronun aktivasyonu: $h = (2.0,\ 1.5,\ 0.8,\ 3.0,\ 1.2)$. Dropout $p=0.4$, çekilen mask $m=(1,0,1,1,0)$:</p>
+<p>5 nöronun aktivasyonu: $h = (2.0,\ 1.5,\ 0.8,\ 3.0,\ 1.2)$. Dropout $p=0.4$, çekilen maske $m=(1,0,1,1,0)$:</p>
 
-<p><b>Inverted dropout (PyTorch standardı):</b> aktif değerleri $1/(1-p) = 1/0.6 = 1.667$ ile çarp:</p>
+<p><b>Inverted dropout (PyTorch standardı):</b> aktif değerleri $1/(1-p) = 1/0.6 = 1.667$ ile çarpın:</p>
 
 $$h_{\text{drop}} = \dfrac{m \odot h}{0.6} = \left(\dfrac{2.0}{0.6},\ 0,\ \dfrac{0.8}{0.6},\ \dfrac{3.0}{0.6},\ 0\right) = (3.33,\ 0,\ 1.33,\ 5.00,\ 0)$$
 
 <p><b>Beklenti doğrulaması:</b> $\mathbb{E}[h_{\text{drop, i}}] = (1-p) \cdot \dfrac{h_i}{1-p} = h_i$ ✓</p>
-<p>Yani test zamanı (dropout kapalı) ortalama aktivasyon eğitim ortalamasıyla aynı → ölçek tutarlı.</p>
+<p>Test zamanında dropout kapalıdır. Ortalama aktivasyon, eğitim ortalamasıyla aynıdır. Ölçek tutarlıdır.</p>
 
 <!-- ===================================================== -->
 <!-- 12.6 DROP VARYANTLARI                                  -->
@@ -442,9 +442,9 @@ $$h_{\text{drop}} = \dfrac{m \odot h}{0.6} = \left(\dfrac{2.0}{0.6},\ 0,\ \dfrac
 <!-- ===================================================== -->
 <h2>12.7) Early Stopping: En Basit Düzenleyici</h2>
 
-<p>Validation loss'u izle; <b>en düşük noktada</b> dur, sonrasında eğitim overfit'e dönüşür.</p>
+<p>Doğrulama kaybını (validation loss) izleyin. <b>En düşük noktada</b> durun. Sonrasında eğitim overfit'e dönüşür.</p>
 
-<p>Algoritma: <b>patience</b> epoch süresince val_loss iyileşmediyse → eğitimi durdur, en iyi kontrol noktasını döndür.</p>
+<p>Algoritma: <b>patience</b> epoch boyunca val_loss iyileşmezse eğitimi durdurun ve en iyi kontrol noktasını geri yükleyin.</p>
 
 <pre>best_loss = float('inf')
 patience = 10
@@ -463,7 +463,7 @@ for epoch in range(MAX_EPOCHS):
 load_checkpoint(model)                       # en iyiyi geri yükle</pre>
 
 <div class="success-box">
-<b>"Neredeyse bedava" düzenleyici:</b> Early stopping yalnızca tek bir hiperparametre (patience) ister ve ek hesap maliyeti yoktur (zaten yapılan validation değerlendirmesini kullanır). Diğer tüm tekniklerle birleşir. Yeni bir probleme başlarken <b>her zaman kullan</b>.
+<b>Neredeyse bedava düzenleyici:</b> Early stopping yalnızca tek bir hiperparametre (patience) ister. Ek hesap maliyeti yoktur, çünkü zaten yapılan doğrulama değerlendirmesini kullanır. Diğer tüm tekniklerle birleşir. Yeni bir probleme başlarken <b>her zaman kullanın</b>.
 </div>
 
 <!-- ===================================================== -->
@@ -471,11 +471,11 @@ load_checkpoint(model)                       # en iyiyi geri yükle</pre>
 <!-- ===================================================== -->
 <h2>12.8) Label Smoothing</h2>
 
-<p>One-hot etiket yerine "yumuşak" hedef. Model "%100 emin"den vazgeçer → kalibrasyon iyileşir, generalization artar.</p>
+<p>One-hot etiket yerine yumuşak hedef kullanılır. Model "%100 emin" olmaktan vazgeçer. Bu, kalibrasyonu (calibration) iyileştirir ve genellemeyi (generalization) artırır.</p>
 
 $$y_k^{\text{smooth}} = \begin{cases} 1 - \epsilon, & k = y_{\text{true}} \\ \dfrac{\epsilon}{K-1}, & k \ne y_{\text{true}} \end{cases}$$
 
-<p>Tipik $\epsilon = 0.1$. Inception-v3'ten beri standart. <i>Not:</i> Inception-v3 makalesi ve PyTorch'un <code>label_smoothing</code> parametresi biraz farklı bir varyant kullanır: $y_k = (1-\epsilon)\,\mathbb{1}[k=y] + \epsilon/K$ (gerçek sınıf $1-\epsilon+\epsilon/K$ alır). Yukarıdaki $\epsilon/(K-1)$ formu da yaygındır; ikisi de aynı fikirdir (bkz. Çözümlü Örnek 4).</p>
+<p>Tipik $\epsilon = 0.1$. Inception-v3'ten beri standarttır. <i>Not:</i> Inception-v3 makalesi ve PyTorch'un <code>label_smoothing</code> parametresi biraz farklı bir varyant kullanır: $y_k = (1-\epsilon)\,\mathbb{1}[k=y] + \epsilon/K$ (gerçek sınıf $1-\epsilon+\epsilon/K$ alır). Yukarıdaki $\epsilon/(K-1)$ formu da yaygındır. İkisi de aynı fikirdir (bkz. Çözümlü Örnek 4).</p>
 
 <h3>12.8 — Sayısal Örnek (4 sınıf, $\epsilon=0.1$)</h3>
 
@@ -484,26 +484,26 @@ $$y_k^{\text{smooth}} = \begin{cases} 1 - \epsilon, & k = y_{\text{true}} \\ \df
 <tr><td>Sınıf 1 (gerçek)</td><td>(1, 0, 0, 0)</td><td>(0.900, 0.0333, 0.0333, 0.0333)</td></tr>
 </table>
 
-<p>CE loss (model çıkışı $\hat y = (0.7, 0.1, 0.1, 0.1)$):</p>
+<p>Çapraz entropi (CE) kaybı, model çıkışı $\hat y = (0.7, 0.1, 0.1, 0.1)$ için:</p>
 
 <p><b>Standart CE:</b> $-1 \cdot \log(0.7) = 0.357$</p>
 <p><b>Smoothed CE:</b> $-0.9 \log(0.7) - 0.0333 \log(0.1) - 0.0333 \log(0.1) - 0.0333 \log(0.1)$</p>
 $$= 0.321 + 0.0333 \cdot 2.303 + 0.0333 \cdot 2.303 + 0.0333 \cdot 2.303 = 0.321 + 0.230 = 0.551$$
 
-<p>Smoothed CE'nin minimumu $\hat y$ hedef dağılıma eşit olduğunda ($\hat y_1 = 0.9$) oluşur; $\hat y_1 \to 1$ giderse yanlış sınıflara giden $\log \hat y_k \to -\infty$ terimleri kaybı büyütür → ağ "tam 1.0 tahmin etmek" için cezalandırılır.</p>
+<p>Smoothed CE'nin minimumu, $\hat y$ hedef dağılıma eşit olduğunda ($\hat y_1 = 0.9$) oluşur. $\hat y_1 \to 1$ olursa yanlış sınıfların $\log \hat y_k \to -\infty$ terimleri kaybı büyütür. Ağ, "tam 1.0" tahmini yaptığında cezalandırılır.</p>
 
 <!-- ===================================================== -->
 <!-- 12.9 MIXUP                                             -->
 <!-- ===================================================== -->
 <h2>12.9) Mixup ve CutMix</h2>
 
-<p>Zhang et al. (2018). İki örneği <b>karıştır</b>, etiketleri de karıştır:</p>
+<p>Zhang et al. (2018). İki örneği <b>karıştırın</b> ve etiketleri de aynı oranda karıştırın:</p>
 
 $$x_{\text{mix}} = \lambda\, x_1 + (1-\lambda)\, x_2, \qquad y_{\text{mix}} = \lambda\, y_1 + (1-\lambda)\, y_2$$
 
-<p>$\lambda \sim \mathrm{Beta}(\alpha, \alpha)$, tipik $\alpha = 0.2$ (genelde uçlarda → birine yakın).</p>
+<p>$\lambda \sim \mathrm{Beta}(\alpha, \alpha)$ dağılımından çekilir. Tipik $\alpha = 0.2$ alınır. Bu değerde $\lambda$ genellikle 0 veya 1'e yakın çıkar.</p>
 
-<p><b>CutMix</b> (Yun et al. 2019): görüntülerin <b>bir bölgesini</b> kes, diğerinin aynı bölgesiyle değiştir; etiket alan oranıyla karıştır.</p>
+<p><b>CutMix</b> (Yun et al. 2019): görüntünün <b>bir bölgesini</b> kesin ve aynı bölgeyi diğer görüntüden gelenle değiştirin. Etiketi alan oranına göre karıştırın.</p>
 
 <div class="viz-card">
   <div class="viz-title">🎨 Şekil 4 — Mixup vs CutMix</div>
@@ -563,9 +563,9 @@ $$x_{\text{mix}} = \lambda\, x_1 + (1-\lambda)\, x_2, \qquad y_{\text{mix}} = \l
 <!-- 12.10 SEÇİM REHBERİ                                    -->
 <!-- ===================================================== -->
 <h3>Veri Artırma (Data Augmentation): Veriyi Çoğaltmanın En Ucuz Yolu</h3>
-<p>Mixup'ın arkasındaki genel fikir şudur: modele, etiketin <b>değişmeyeceğini bildiğimiz</b> dönüşümleri göstermek. Bir kedi fotoğrafını yatay çevirmek, biraz kırpmak, parlaklığını değiştirmek onu köpek yapmaz. Bu dönüşümlerle her epoch'ta aynı görüntünün farklı bir versiyonu gösterildiğinde, model piksellerin tam konumunu ezberleyemez; "kedi"yi tanımlayan, dönüşümlere dayanıklı özellikleri öğrenmek zorunda kalır. Örneğin 10 000 görüntülük bir veri setinde rastgele yatay çevirme (2 seçenek) ve $224\times224$'lük kesitin $256\times256$ görüntüde $33\times33$ farklı konuma yerleştirilmesi, tek bir görüntüden $2\cdot 33\cdot 33 = 2178$ farklı girdi üretebilir.</p>
+<p>Mixup'ın arkasındaki genel fikir şudur: modele, etiketin değişmediğini bildiğimiz dönüşümleri göstermek. Bir kedi fotoğrafını yatay çevirmek, biraz kırpmak veya parlaklığını değiştirmek, onu köpek yapmaz. Her epoch'ta aynı görüntünün farklı bir versiyonu gösterilirse model piksellerin tam konumunu ezberleyemez. Model, dönüşümlere dayanıklı özellikleri öğrenmek zorundadır. Örnek: 10 000 görüntülük bir veri setinde rastgele yatay çevirme (2 seçenek) ve $256\times256$ görüntüde $224\times224$'lük kesitin $33\times33$ farklı konuma yerleştirilmesi, tek bir görüntüden $2\cdot 33\cdot 33 = 2178$ farklı girdi üretir.</p>
 <div class="warn-box">
-<b>⚠️ Dikkat:</b> Dönüşüm etiketi değiştirmemelidir ve bu göreve bağlıdır. Rakam tanımada "6"yı 180° döndürmek onu "9" yapar; tıbbi görüntüde sol/sağ ayrımı anlamlıysa yatay çevirme yanlış etiket üretir. Ayrıca augmentation yalnızca <b>eğitim</b> verisine uygulanır; doğrulama/test verisi değiştirilmeden değerlendirilir.
+<b>⚠️ Dikkat:</b> Dönüşüm etiketi değiştirmemelidir. Bu, göreve bağlıdır. Rakam tanımada "6"yı 180° döndürmek onu "9" yapar. Tıbbi görüntüde sol/sağ ayrımı anlamlıysa yatay çevirme yanlış etiket üretir. Augmentation yalnızca <b>eğitim</b> verisine uygulanır. Doğrulama ve test verisi değiştirilmeden değerlendirilir.
 </div>
 
 <h2>12.10) Hangi Düzenlemeyi Ne Zaman?</h2>
@@ -583,7 +583,7 @@ $$x_{\text{mix}} = \lambda\, x_1 + (1-\lambda)\, x_2, \qquad y_{\text{mix}} = \l
 </table>
 
 <div class="tip-box">
-<b>Pratik kural:</b> Sırasıyla dene: (1) Daha fazla veri → augmentation, (2) Weight decay küçük başla (1e-4), (3) Dropout 0.1-0.5, (4) Early stopping mutlaka aç. Her şey bir arada eklendiğinde "az ama hep" stratejisi en iyisidir.
+<b>Pratik kural:</b> Şu sırayla deneyin: (1) Daha fazla veri için augmentation. (2) Weight decay'i küçük başlatın (1e-4). (3) Dropout'u 0.1-0.5 arasında seçin. (4) Early stopping'i mutlaka açın. Tüm teknikler birlikte eklendiğinde, her birini küçük dozda kullanmak en iyi sonucu verir.
 </div>
 
 <!-- ===================================================== -->
@@ -668,7 +668,7 @@ train_tf = T.Compose([
 ])</pre>
 
 <div class="warn-box">
-<b>Sık hata:</b> Eval sırasında <code>model.eval()</code> çağırmamak → Dropout hâlâ aktif kalır → tahminler her seferinde farklı. Dropout ve BN (Modül 11) için aynı kural geçerli: eval öncesi mode değiştir.
+<b>Dikkat:</b> Değerlendirme sırasında <code>model.eval()</code> çağrılmazsa Dropout açık kalır ve tahminler her seferinde değişir. Dropout ve BN (Modül 11) için aynı kural geçerlidir: değerlendirmeden önce modu değiştirin.
 </div>
 
 <!-- ===================================================== -->
@@ -676,80 +676,80 @@ train_tf = T.Compose([
 <!-- ===================================================== -->
 <h2 id="cozumlu-ornekler">✍️ Çözümlü Örnekler</h2>
 
-<div class="info-box"><b>Örnek 1 (Kolay) — Weight decay ağırlığı ne kadar küçültür?</b><br><b>Soru:</b> $\eta=0.1$, $\lambda=10^{-3}$ ile SGD kullanılıyor. Bir ağırlığın veri gradyanı sürekli 0 ise (ör. o özellik hiç kullanılmıyor), 1000 adım sonra başlangıç değerinin yüzde kaçı kalır?</div>
+<div class="info-box"><b>Örnek 1 (Kolay) — Weight decay ağırlığı ne kadar küçültür?</b><br><b>Soru:</b> $\eta=0.1$, $\lambda=10^{-3}$ ile SGD kullanılıyor. Bir ağırlığın veri gradyanı sürekli 0'dır (ör. o özellik hiç kullanılmıyor). 1000 adım sonra başlangıç değerinin yüzde kaçı kalır?</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>Her adımda $w \leftarrow (1-\eta\lambda)\,w = (1 - 0.1\cdot0.001)\,w = 0.9999\,w$.</li>
 <li>1000 adım: $w_{1000} = 0.9999^{1000}\, w_0$.</li>
 <li>$0.9999^{1000} = e^{1000\ln 0.9999} \approx e^{-0.1} = 0.9048$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> Ağırlığın yaklaşık <b>%90.5</b>'i kalır; kullanılmayan ağırlıklar üssel olarak sıfıra doğru söner.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Etkinin $\lambda$'ya değil <b>$\eta\lambda$ çarpımına</b> bağlı olduğunu unutmak. LR'yi 10 kat düşürürseniz (LR scheduling) weight decay'in adım başı etkisi de 10 kat düşer.</div>
+<div class="success-box"><b>Sonuç:</b> Ağırlığın yaklaşık <b>%90.5</b>'i kalır. Kullanılmayan ağırlıklar üssel olarak sıfıra doğru söner.</div>
+<div class="warn-box"><b>Dikkat:</b> Etkinin $\lambda$'ya değil <b>$\eta\lambda$ çarpımına</b> bağlı olduğunu unutmayın. LR'yi 10 kat düşürürseniz (LR scheduling) weight decay'in adım başı etkisi de 10 kat düşer.</div>
 
 <div class="info-box"><b>Örnek 2 (Kolay) — Inverted dropout hesabı</b><br><b>Soru:</b> $h=(4,\ 2,\ 6,\ 1)$, $p=0.25$ (kapatma olasılığı), çekilen maske $m=(1,1,0,1)$. Eğitimde çıkış nedir? Test zamanında ne yapılır?</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>Tutma olasılığı $1-p = 0.75$; ölçek $1/0.75 = 1.333$.</li>
+<li>Tutma olasılığı $1-p = 0.75$. Ölçek $1/0.75 = 1.333$.</li>
 <li>$m\odot h = (4,\ 2,\ 0,\ 1)$.</li>
 <li>Ölçekle: $(4/0.75,\ 2/0.75,\ 0,\ 1/0.75) = (5.333,\ 2.667,\ 0,\ 1.333)$.</li>
-<li>Test: inverted dropout'ta <b>hiçbir şey yapılmaz</b>; $h$ olduğu gibi kullanılır (<code>model.eval()</code>).</li>
+<li>Test: inverted dropout'ta <b>hiçbir işlem yapılmaz</b>. $h$ olduğu gibi kullanılır (<code>model.eval()</code>).</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> $h_{\text{drop}} = (5.333,\ 2.667,\ 0,\ 1.333)$. Bu tek örnekte toplam 9.33 (orijinali 13) — ama <b>beklenen değer</b> her bileşen için $h_i$'ye eşittir.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> $p$'yi "tutma" olasılığı sanmak. PyTorch'ta <code>nn.Dropout(p)</code>'deki $p$ <b>sıfırlama</b> olasılığıdır; TensorFlow 1.x'in <code>tf.nn.dropout(keep_prob=...)</code> fonksiyonu ve bazı makaleler $p$'yi tutma olasılığı olarak kullanır (Keras'ta <code>Dropout(rate)</code> ise PyTorch gibi sıfırlama olasılığıdır).</div>
+<div class="success-box"><b>Sonuç:</b> $h_{\text{drop}} = (5.333,\ 2.667,\ 0,\ 1.333)$. Bu tek örnekte toplam 9.33 olur (orijinali 13). Ancak <b>beklenen değer</b> her bileşen için $h_i$'ye eşittir.</div>
+<div class="warn-box"><b>Dikkat:</b> $p$'yi "tutma" olasılığı sanmayın. PyTorch'ta <code>nn.Dropout(p)</code> içindeki $p$ <b>sıfırlama</b> olasılığıdır. TensorFlow 1.x'teki <code>tf.nn.dropout(keep_prob=...)</code> ve bazı makaleler ise $p$'yi tutma olasılığı olarak kullanır. Keras'taki <code>Dropout(rate)</code> ise PyTorch gibi sıfırlama olasılığıdır.</div>
 
 <div class="info-box"><b>Örnek 3 (Orta) — Early stopping izi</b><br><b>Soru:</b> Doğrulama kayıpları epoch 1–8 için: 0.90, 0.75, 0.70, 0.72, 0.69, 0.71, 0.73, 0.74. Patience = 3. Eğitim hangi epoch'ta durur ve hangi kontrol noktası geri yüklenir?</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>Epoch 1–3: her seferinde iyileşme → best = 0.70 (epoch 3), counter = 0.</li>
-<li>Epoch 4: 0.72 &gt; 0.70 → counter = 1.</li>
-<li>Epoch 5: 0.69 &lt; 0.70 → yeni best = 0.69, checkpoint kaydedilir, counter = 0.</li>
-<li>Epoch 6, 7, 8: 0.71, 0.73, 0.74 → counter = 1, 2, 3 → $3 \ge$ patience → dur.</li>
+<li>Epoch 1–3: her seferinde iyileşme var. best = 0.70 (epoch 3), counter = 0.</li>
+<li>Epoch 4: 0.72 &gt; 0.70, counter = 1.</li>
+<li>Epoch 5: 0.69 &lt; 0.70, yeni best = 0.69. Checkpoint kaydedilir, counter = 0.</li>
+<li>Epoch 6, 7, 8: 0.71, 0.73, 0.74. counter = 1, 2, 3. $3 \ge$ patience olduğu için dur.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> Eğitim <b>epoch 8</b>'de durur, <b>epoch 5</b>'in ağırlıkları (val loss 0.69) geri yüklenir.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Epoch 4'teki tek kötüleşmede durmak (patience = 1) — gürültülü val eğrisinde çok erken durursunuz. Ayrıca en iyi checkpoint'i geri yüklemeyi unutmak, sizi epoch 8'in (daha kötü) modeliyle bırakır.</div>
+<div class="success-box"><b>Sonuç:</b> Eğitim <b>epoch 8</b>'de durur. <b>Epoch 5</b>'in ağırlıkları (val loss 0.69) geri yüklenir.</div>
+<div class="warn-box"><b>Dikkat:</b> Epoch 4'teki tek kötüleşmede durmak (patience = 1), gürültülü doğrulama eğrisinde çok erken durdurur. En iyi kontrol noktasını geri yüklemeyi unutmak sizi epoch 8'in (daha kötü) modeliyle bırakır.</div>
 
-<div class="info-box"><b>Örnek 4 (Orta) — PyTorch tarzı label smoothing</b><br><b>Soru:</b> $K=5$ sınıf, $\epsilon=0.1$, gerçek sınıf 1. PyTorch <code>label_smoothing</code> formülü $y = (1-\epsilon)\,\text{onehot} + \epsilon/K$ kullanır. Hedef vektörü yazın; model çıkışı $\hat y = (0.8,\ 0.05,\ 0.05,\ 0.05,\ 0.05)$ için CE kaybını ve ulaşılabilecek en küçük kaybı hesaplayın.</div>
+<div class="info-box"><b>Örnek 4 (Orta) — PyTorch tarzı label smoothing</b><br><b>Soru:</b> $K=5$ sınıf, $\epsilon=0.1$, gerçek sınıf 1. PyTorch <code>label_smoothing</code> formülü $y = (1-\epsilon)\,\text{onehot} + \epsilon/K$ kullanır. Hedef vektörünü yazın. Model çıkışı $\hat y = (0.8,\ 0.05,\ 0.05,\ 0.05,\ 0.05)$ için CE kaybını ve ulaşılabilecek en küçük kaybı hesaplayın.</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>$\epsilon/K = 0.02$. Gerçek sınıf: $0.9 + 0.02 = 0.92$; diğerleri $0.02$. Hedef: $(0.92,\ 0.02,\ 0.02,\ 0.02,\ 0.02)$ (toplam 1 ✓).</li>
+<li>$\epsilon/K = 0.02$. Gerçek sınıf: $0.9 + 0.02 = 0.92$. Diğerleri $0.02$. Hedef: $(0.92,\ 0.02,\ 0.02,\ 0.02,\ 0.02)$ (toplam 1 ✓).</li>
 <li>$\mathrm{CE} = -\sum_k y_k \ln \hat y_k = -[0.92\ln0.8 + 4\cdot0.02\ln0.05]$.</li>
 <li>$= 0.92\cdot0.2231 + 0.08\cdot2.9957 = 0.2053 + 0.2397 = 0.4450$.</li>
 <li>En küçük kayıp $\hat y = y$ iken elde edilir ve hedefin entropisine eşittir: $H(y) = -[0.92\ln0.92 + 0.08\ln0.02] = 0.0767 + 0.3130 = 0.390$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> Kayıp $0.445$; minimum $0.390$'dır ve <b>$\hat y_1 = 0.92$'de</b> oluşur — $\hat y_1 \to 1$ artık ödüllendirilmez.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Label smoothing'li kaybın 0'a inmesini beklemek. Minimum değer $H(y)>0$'dır; eğitim eğrisinde kaybın bu tabanda düzleşmesi normaldir.</div>
+<div class="success-box"><b>Sonuç:</b> Kayıp $0.445$. Minimum $0.390$'dır ve <b>$\hat y_1 = 0.92$'de</b> oluşur. Artık $\hat y_1 \to 1$ ödüllendirilmez.</div>
+<div class="warn-box"><b>Dikkat:</b> Label smoothing'li kaybın 0'a inmesini beklemeyin. Minimum değer $H(y)>0$'dır. Eğitim eğrisinde kaybın bu tabanda düzleşmesi normaldir.</div>
 
-<div class="info-box"><b>Örnek 5 (Zor) — Mixup kaybı iki CE'nin ağırlıklı toplamıdır</b><br><b>Soru:</b> Kedi ($y_1=(1,0)$) ve köpek ($y_2=(0,1)$) görüntüleri $\lambda=0.7$ ile karıştırılıyor. Model karışık görüntüye $\hat y = (0.6,\ 0.4)$ veriyor. (a) Karışık etiketle CE'yi, (b) koddaki <code>lam*CE(y_a) + (1-lam)*CE(y_b)</code> formunu hesaplayıp eşit olduklarını gösterin.</div>
+<div class="info-box"><b>Örnek 5 (Zor) — Mixup kaybı iki CE'nin ağırlıklı toplamıdır</b><br><b>Soru:</b> Kedi ($y_1=(1,0)$) ve köpek ($y_2=(0,1)$) görüntüleri $\lambda=0.7$ ile karıştırılıyor. Model karışık görüntüye $\hat y = (0.6,\ 0.4)$ veriyor. (a) Karışık etiketle CE'yi hesaplayın. (b) Koddaki <code>lam*CE(y_a) + (1-lam)*CE(y_b)</code> formunu hesaplayıp iki sonucun eşit olduğunu gösterin.</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>$y_{\text{mix}} = 0.7(1,0) + 0.3(0,1) = (0.7,\ 0.3)$.</li>
 <li>(a) $\mathrm{CE} = -[0.7\ln0.6 + 0.3\ln0.4] = 0.7\cdot0.5108 + 0.3\cdot0.9163 = 0.3576 + 0.2749 = 0.6325$.</li>
-<li>(b) $\mathrm{CE}(y_a) = -\ln 0.6 = 0.5108$, $\mathrm{CE}(y_b) = -\ln 0.4 = 0.9163$; $0.7\cdot0.5108 + 0.3\cdot0.9163 = 0.6325$.</li>
-<li>Eşitlik genel: CE hedefte <b>doğrusal</b> olduğundan $\mathrm{CE}(\lambda y_a + (1-\lambda) y_b) = \lambda\,\mathrm{CE}(y_a) + (1-\lambda)\,\mathrm{CE}(y_b)$.</li>
+<li>(b) $\mathrm{CE}(y_a) = -\ln 0.6 = 0.5108$, $\mathrm{CE}(y_b) = -\ln 0.4 = 0.9163$. $0.7\cdot0.5108 + 0.3\cdot0.9163 = 0.6325$.</li>
+<li>Eşitlik geneldir. CE hedefte <b>doğrusaldır</b>, yani $\mathrm{CE}(\lambda y_a + (1-\lambda) y_b) = \lambda\,\mathrm{CE}(y_a) + (1-\lambda)\,\mathrm{CE}(y_b)$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> İki yol da $0.6325$ verir; bu yüzden kodda etiketleri karıştırmak yerine iki CE'yi karıştırmak yeterlidir.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Girdiyi karıştırıp etiketi karıştırmamak (yalnızca $y_a$ ile kayıp hesaplamak). Bu, modele "%30 köpek olan görüntü %100 kedidir" der ve Mixup'ın faydasını yok eder.</div>
+<div class="success-box"><b>Sonuç:</b> İki yol da $0.6325$ verir. Bu nedenle kodda etiketleri karıştırmak yerine iki CE'yi karıştırmak yeterlidir.</div>
+<div class="warn-box"><b>Dikkat:</b> Yalnızca $y_a$ ile kayıp hesaplamak, girdiyi karıştırıp etiketi karıştırmamaktır. Bu, modele "%30 köpek olan görüntü %100 kedidir" der ve Mixup'ın faydasını yok eder.</div>
 
 <h3>Alıştırmalar</h3>
 <ol>
 <li>$W=(0.5,\ -0.3,\ 0.2)$ için $\lambda=0.1$ ile L2 cezası ($\tfrac{\lambda}{2}\sum w^2$) ve L1 cezası ($\lambda\sum|w|$) kaçtır?
 <details><summary>Cevabı göster</summary>L2: $0.05\cdot0.38 = 0.019$. L1: $0.1\cdot1.0 = 0.1$.</details></li>
 <li>L1 için "soft-thresholding" (proximal) adımı $w \leftarrow \mathrm{sign}(w)\max(|w|-\eta\lambda,\ 0)$'dır. $\eta\lambda = 0.001$ ile $w=(0.0008,\ -0.3,\ 0.002)$ ne olur?
-<details><summary>Cevabı göster</summary>$(0,\ -0.299,\ 0.001)$. Eşikten küçük olan ağırlık <b>tam</b> sıfır olur; düz alt-gradyan SGD'de ise sıfır etrafında salınırdı.</details></li>
+<details><summary>Cevabı göster</summary>$(0,\ -0.299,\ 0.001)$. Eşikten küçük olan ağırlık <b>tam</b> sıfır olur. Düz alt-gradyan SGD'de ise sıfır civarında salınırdı.</details></li>
 <li>Dropout $p=0.5$ ile 1000 nöronlu bir katmanda, bir ileri geçişte açık kalan nöron sayısının beklenen değeri ve standart sapması nedir?
-<details><summary>Cevabı göster</summary>Binom$(1000, 0.5)$: ortalama 500, std $\sqrt{1000\cdot0.5\cdot0.5} = 15.8$.</details></li>
+<details><summary>Cevabı göster</summary>Binom$(1000, 0.5)$: ortalama 500, standart sapma $\sqrt{1000\cdot0.5\cdot0.5} = 15.8$.</details></li>
 </ol>
 
 <h3>Sık Yapılan Hatalar / Kavram Yanılgıları</h3>
 <ul>
-<li><b>Underfit eden modele düzenleme eklemek.</b> Eğitim kaybı da yüksekse sorun varyans değil bias'tır; dropout veya weight decay eklemek durumu kötüleştirir. Önce modeli büyütmek veya daha uzun eğitmek gerekir.</li>
-<li><b>Eğitim kaybının dropout'lu ağda doğrulama kaybından yüksek çıkmasını hata sanmak.</b> Eğitim kaybı dropout <i>açıkken</i>, doğrulama kaybı kapalıyken ölçülür; bu yüzden eğitim kaybının daha yüksek görünmesi normaldir.</li>
-<li><b>Weight decay'i bias ve normalizasyon parametrelerine de uygulamak.</b> Yaygın pratikte BN/LN'in $\gamma, \beta$'sı ve bias'lar weight decay'den hariç tutulur; bunları sıfıra çekmenin genellikle bir faydası yoktur.</li>
-<li><b>Early stopping için test setini kullanmak.</b> Durma noktası test kaybına göre seçilirse test seti fiilen eğitim sürecine karışır ve raporlanan başarı iyimser olur. Durma kararı ayrı bir doğrulama setiyle verilmelidir.</li>
+<li><b>Underfit eden modele düzenleme eklemek.</b> Eğitim kaybı da yüksekse sorun varyans değil bias'tır. Dropout veya weight decay eklemek durumu kötüleştirir. Önce modeli büyütün veya daha uzun eğitin.</li>
+<li><b>Dropout'lu ağda eğitim kaybının doğrulama kaybından yüksek çıkmasını hata sanmak.</b> Eğitim kaybı dropout <i>açıkken</i>, doğrulama kaybı kapalıyken ölçülür. Bu yüzden eğitim kaybının daha yüksek görünmesi normaldir.</li>
+<li><b>Weight decay'i bias ve normalizasyon parametrelerine de uygulamak.</b> Yaygın pratikte BN/LN'in $\gamma, \beta$ parametreleri ve bias'lar weight decay'den hariç tutulur. Bunları sıfıra çekmenin genellikle faydası yoktur.</li>
+<li><b>Early stopping için test setini kullanmak.</b> Durma noktası test kaybına göre seçilirse test seti fiilen eğitim sürecine karışır. Raporlanan başarı iyimser olur. Durma kararı ayrı bir doğrulama setiyle verilmelidir.</li>
 </ul>
 
 <div class="info-box">
-<b>Sahada:</b> Düzenleme, verinin pahalı olduğu alanlarda en kritik hâle gelir. Tıbbi görüntülemede birkaç bin etiketli örnekle çalışmak olağandır; burada güçlü augmentation, önceden eğitilmiş modelden başlamak ve erken durdurma neredeyse zorunludur. Tersine, çok büyük veriyle eğitilen dil modellerinde veri zaten çok çeşitli olduğundan dropout sıklıkla düşük tutulur veya hiç kullanılmaz; düzenlemenin yükünü büyük ölçüde weight decay ve verinin kendisi taşır.
+<b>Sahada:</b> Veri pahalı olduğunda düzenleme en kritik hâle gelir. Tıbbi görüntülemede birkaç bin etiketli örnekle çalışmak olağandır. Bu durumda güçlü augmentation, önceden eğitilmiş modelden başlamak ve erken durdurma gerekir. Tersine, çok büyük veriyle eğitilen dil modellerinde veri zaten çok çeşitlidir. Dropout sıklıkla düşük tutulur veya hiç kullanılmaz. Düzenlemenin yükünü büyük ölçüde weight decay ve verinin kendisi taşır.
 </div>
 
 <h2>📋 Bölüm Özeti</h2>
@@ -759,16 +759,16 @@ train_tf = T.Compose([
 <tr><td>L2 (weight decay)</td><td>$\lambda \|W\|^2$</td><td>Ağırlıklar küçük, smooth</td></tr>
 <tr><td>L1 (lasso)</td><td>$\lambda \|W\|_1$</td><td>Sparse model</td></tr>
 <tr><td>Elastic Net</td><td>L1 + L2</td><td>Stabil + sparse</td></tr>
-<tr><td>Dropout</td><td>Rastgele nöron kapat</td><td>Implicit ensemble</td></tr>
+<tr><td>Dropout</td><td>Rastgele nöron kapat</td><td>Örtük topluluk (implicit ensemble)</td></tr>
 <tr><td>DropPath</td><td>Tüm blok kapat</td><td>Çok derin ağlar</td></tr>
 <tr><td>Early stopping</td><td>Val'de dur</td><td>Ücretsiz, her zaman</td></tr>
 <tr><td>Label smoothing</td><td>Hedef yumuşat</td><td>Aşırı güveni önle</td></tr>
 <tr><td>Mixup / CutMix</td><td>Örnek + etiket karıştır</td><td>Veri çoğalt</td></tr>
-<tr><td>Augmentation</td><td>Veriyi dönüştür</td><td>En güçlü silah</td></tr>
+<tr><td>Augmentation</td><td>Veriyi dönüştür</td><td>En etkili yöntem</td></tr>
 </table>
 
 <div class="info-box">
-<b>Sonraki Bölüm:</b> Modül 13'te <b>CNN Mimarisi</b>'ne geçeceğiz: Convolution, Pooling, Fully Connected katmanları — görüntü işlemenin temel taşları. Buraya kadar gördüğümüz tüm teknikler (init, BN, dropout, augmentation) CNN'in eğitiminde standart hâle gelecek.
+<b>Sonraki Bölüm:</b> Modül 13'te <b>CNN Mimarisi</b>'ne geçeceğiz: Convolution, Pooling, Fully Connected katmanları. Bunlar görüntü işlemenin temel taşlarıdır. Buraya kadar gördüğümüz tüm teknikler (init, BN, dropout, augmentation) CNN'in eğitiminde standart hâle gelecek.
 </div>
 
 <p style="margin-top:32px;">
@@ -780,7 +780,7 @@ train_tf = T.Compose([
 </p>
 
             </div>
-        </article>
+</article>
       </div>
     </div>
 

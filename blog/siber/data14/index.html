@@ -88,25 +88,19 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> Web uygulamasını korumanın iki tamamlayıcı yolu vardır: <b>kodu güvenli yazmak</b> (açığı kaynağında
-kapatmak) ve önüne bir <b>WAF</b> (Web Application Firewall) koyarak bilinen saldırı örüntülerini filtrelemek. Bu derste
-ModSecurity ve OWASP Core Rule Set'in (CRS) anomali puanlama mantığını, WAF'ın güçlü/zayıf yanlarını, girdi doğrulama
-(validation) ile temizleme (sanitization) farkını ve <b>derinlemesine savunma</b> (defense in depth) ilkesini öğreneceğiz.
+<b>Özet:</b> Web uygulamasını korumanın iki tamamlayıcı yolu vardır. Birincisi <b>kodu güvenli yazmaktır</b>. Açığı kaynağında kapatır. İkincisi önüne bir <b>WAF</b> (Web Application Firewall) koymaktır. WAF, bilinen saldırı örüntülerini filtreler. Bu derste ModSecurity ve OWASP Core Rule Set'in (CRS) anomali puanlama mantığını öğreneceğiz. WAF'ın güçlü ve zayıf yanlarını da inceleyeceğiz. Ayrıca girdi doğrulama (validation) ile temizleme (sanitization) farkını ve <b>derinlemesine savunma</b> (defense in depth) ilkesini öğreneceğiz.
 </div>
 
 <h2>🎯 Bu Dersin Hedefleri</h2>
 <ul>
   <li>WAF'ın ne yaptığını, nereye konduğunu ve neden tek başına yeterli olmadığını açıklamak</li>
   <li>CRS anomali puanlamasını ve paranoya seviyelerini hesaplayarak yorumlamak</li>
-  <li>Allowlist tabanlı girdi doğrulama yazmak; doğrulama, temizleme ve kodlamayı ayırt etmek</li>
+  <li>Allowlist tabanlı girdi doğrulama yazmak. Doğrulama, temizleme ve kodlamayı ayırt etmek</li>
   <li>Güvenli kodlama ilkelerini (en az yetki, güvenli varsayılan, hata yönetimi) somut kodla uygulamak</li>
 </ul>
 
 <h2>💡 Sezgi: Kapıdaki Güvenlik Görevlisi ve Sağlam Duvarlar</h2>
-<p>WAF, binanın girişindeki güvenlik görevlisi gibidir: tanıdık tehlikeli eşyaları (bilinen saldırı imzalarını) yakalar.
-Ama görevli kılık değiştirmiş birini kaçırabilir veya masum bir ziyaretçiyi yanlışlıkla durdurabilir. <b>Güvenli kod</b>
-ise binanın sağlam duvarlarıdır. İyi bir güvenlik ikisini birlikte kullanır: WAF, yaması henüz çıkmamış bir açığa karşı
-<b>zaman kazandırır</b> (virtual patching); asıl düzeltme koddadır.</p>
+<p>WAF, binanın girişindeki güvenlik görevlisi gibi çalışır. Bilinen tehlikeli imzaları yakalar. Ancak kılık değiştirmiş bir saldırganı kaçırabilir. Masum bir ziyaretçiyi de yanlışlıkla durdurabilir. <b>Güvenli kod</b> ise binanın sağlam duvarlarıdır. İyi bir güvenlik ikisini birlikte kullanır. WAF, yaması henüz çıkmamış bir açığa karşı <b>zaman kazandırır</b>. Buna sanal yama (virtual patching) denir. Asıl düzeltme koddadır.</p>
 
 <div class="viz-card">
   <div class="viz-title">🧱 Şekil 1 — Derinlemesine savunma katmanları</div>
@@ -126,29 +120,25 @@ ise binanın sağlam duvarlarıdır. İyi bir güvenlik ikisini birlikte kullan�
 </div>
 
 <h2>1. WAF Nedir?</h2>
-<p><b>WAF</b>, HTTP/HTTPS trafiğini uygulama katmanında (OSI 7) inceleyen ve kurallara göre izin veren, engelleyen veya
-loglayan bir filtredir. Ağ güvenlik duvarı (Ders 7) IP/port'a bakarken WAF isteğin <b>içeriğine</b> (URL, başlıklar,
-gövde, çerezler) bakar.</p>
+<p><b>WAF</b>, HTTP ve HTTPS trafiğini uygulama katmanında (OSI 7) inceleyen bir filtredir. Kurallara göre isteği izin verir, engeller veya loglar. Ağ güvenlik duvarı (Ders 7) IP ve porta bakar. WAF ise isteğin <b>içeriğine</b> bakar. Bu içerik URL, başlıklar, gövde ve çerezlerdir.</p>
 <table>
   <tr><th>Dağıtım modeli</th><th>Örnek</th><th>Not</th></tr>
-  <tr><td>Gömülü (sunucu modülü)</td><td>ModSecurity (nginx/Apache), Coraza</td><td>Ücretsiz, esnek; ayar sorumluluğu sizde</td></tr>
-  <tr><td>Ters vekil (reverse proxy) cihaz</td><td>F5 ASM, FortiWeb</td><td>Kurumsal, merkezi</td></tr>
-  <tr><td>Bulut WAF</td><td>Cloudflare, AWS WAF, Azure Front Door</td><td>DDoS koruma ile birlikte; DNS yönlendirmesiyle devreye girer</td></tr>
+  <tr><td>Gömülü (sunucu modülü)</td><td>ModSecurity (nginx/Apache), Coraza</td><td>Ücretsizdir ve esnektir. Ayar sorumluluğu size aittir.</td></tr>
+  <tr><td>Ters vekil (reverse proxy) cihaz</td><td>F5 ASM, FortiWeb</td><td>Kurumsal ve merkezidir.</td></tr>
+  <tr><td>Bulut WAF</td><td>Cloudflare, AWS WAF, Azure Front Door</td><td>DDoS korumasıyla birlikte gelir. DNS yönlendirmesiyle devreye girer.</td></tr>
 </table>
 
 <h3>Modlar</h3>
 <ul>
   <li><b>Tespit (DetectionOnly)</b>: Yalnızca loglar. Yeni kurulumda ilk haftalar bu modda çalışılır.</li>
-  <li><b>Engelleme (On / Blocking)</b>: Eşik aşılınca isteği reddeder (genelde 403).</li>
+  <li><b>Engelleme (On / Blocking)</b>: Eşik aşılınca isteği reddeder. Genelde 403 döner.</li>
 </ul>
 
 <h2>2. ModSecurity ve OWASP Core Rule Set</h2>
-<p><b>ModSecurity</b> açık kaynak WAF motorudur; <b>OWASP CRS</b> ise bu motor için yazılmış genel amaçlı kural setidir
-(SQLi, XSS, yol geçişi, komut enjeksiyonu, protokol ihlalleri...).</p>
+<p><b>ModSecurity</b> açık kaynaklı bir WAF motorudur. <b>OWASP CRS</b> ise bu motor için yazılmış genel amaçlı bir kural setidir. SQLi, XSS, yol geçişi, komut enjeksiyonu ve protokol ihlallerini kapsar.</p>
 
 <h3>Anomali Puanlama (Anomaly Scoring)</h3>
-<p>CRS her eşleşen kural için isteği hemen engellemez; <b>puan ekler</b>. İstek sonunda toplam puan eşiği aşarsa engellenir.
-Böylece tek bir zayıf işaret yanlış pozitif üretmez, birden çok işaret birleşince engelleme olur.</p>
+<p>CRS, eşleşen her kural için isteği hemen engellemez. Puan ekler. İstek sonunda toplam puan eşiği aşarsa engellenir. Tek bir zayıf işaret yanlış pozitif üretmez. Birden çok işaret birleşirse engelleme olur.</p>
 <table>
   <tr><th>Kural önem derecesi</th><th>Varsayılan puan</th></tr>
   <tr><td>CRITICAL</td><td>5</td></tr>
@@ -156,14 +146,13 @@ Böylece tek bir zayıf işaret yanlış pozitif üretmez, birden çok işaret b
   <tr><td>WARNING</td><td>3</td></tr>
   <tr><td>NOTICE</td><td>2</td></tr>
 </table>
-<p>Varsayılan <b>gelen istek (inbound) eşiği = 5</b>, giden yanıt (outbound) eşiği = 4. Yani tek bir CRITICAL eşleşme
-engelleme için yeterlidir.</p>
+<p>Varsayılan <b>gelen istek (inbound) eşiği 5</b>tir. Giden yanıt (outbound) eşiği 4tür. Yani tek bir CRITICAL eşleşme engelleme için yeterlidir.</p>
 
 <h3>Paranoya Seviyeleri (PL1–PL4)</h3>
 <ul>
-  <li><b>PL1</b> (varsayılan): Az yanlış pozitif, temel koruma. Çoğu site için başlangıç.</li>
-  <li><b>PL2</b>: Daha fazla kural; bankacılık gibi hassas uygulamalar için.</li>
-  <li><b>PL3–PL4</b>: Çok sıkı; ciddi ayar (tuning) gerektirir, yanlış pozitif çoktur.</li>
+  <li><b>PL1</b> (varsayılan): Az yanlış pozitif üretir. Temel koruma sağlar. Çoğu site için başlangıçtır.</li>
+  <li><b>PL2</b>: Daha fazla kural içerir. Bankacılık gibi hassas uygulamalar için uygundur.</li>
+  <li><b>PL3–PL4</b>: Çok sıkıdır. Ciddi ayar (tuning) gerektirir. Yanlış pozitif sayısı yüksektir.</li>
 </ul>
 
 <pre># nginx + ModSecurity v3 temel yapılandırma (kavramsal)
@@ -180,42 +169,38 @@ SecRuleUpdateTargetById 942100 "!ARGS:makale_icerigi"</pre>
 
 <h3>WAF'ın Sınırları</h3>
 <ul>
-  <li><b>İş mantığı açıklarını görmez</b>: IDOR (başkasının sipariş numarası), eksik yetki kontrolü, fiyat manipülasyonu
-  normal görünen isteklerdir.</li>
-  <li><b>Atlatılabilir</b>: Kodlama varyasyonları, beklenmeyen içerik türleri (JSON/XML/multipart), parçalama.</li>
-  <li><b>Şifreli trafik</b>: TLS WAF'tan önce sonlanmazsa içerik görülemez.</li>
-  <li><b>DOM-based XSS</b> gibi tarayıcıda gerçekleşen saldırılar sunucuya hiç ulaşmayabilir.</li>
-  <li><b>Yanlış pozitifler</b> meşru kullanıcıları engeller; aşırı istisna eklemek de korumayı boşaltır.</li>
+  <li><b>İş mantığı açıklarını görmez</b>: IDOR (başkasının sipariş numarası), eksik yetki kontrolü ve fiyat manipülasyonu normal görünen isteklerdir.</li>
+  <li><b>Atlatılabilir</b>: Kodlama varyasyonları, beklenmeyen içerik türleri (JSON, XML, multipart) ve parçalama kullanılabilir.</li>
+  <li><b>Şifreli trafik</b>: TLS, WAF'tan önce sonlanmazsa içerik görülemez.</li>
+  <li><b>DOM tabanlı XSS</b> gibi tarayıcıda gerçekleşen saldırılar sunucuya hiç ulaşmayabilir.</li>
+  <li><b>Yanlış pozitifler</b> meşru kullanıcıları engeller. Aşırı istisna eklemek de korumayı boşaltır.</li>
 </ul>
 
 <h2>3. Girdi Doğrulama, Temizleme ve Kodlama</h2>
 <table>
   <tr><th>Kavram</th><th>Ne yapar?</th><th>Ne zaman?</th></tr>
-  <tr><td><b>Doğrulama</b> (validation)</td><td>Girdinin beklenen biçime uyup uymadığını kontrol eder; uymazsa <b>reddeder</b></td><td>Girdi alındığı anda, sunucu tarafında</td></tr>
-  <tr><td><b>Temizleme</b> (sanitization)</td><td>İzin verilmeyen kısımları çıkarır/dönüştürür (ör. HTML'den script'i sil)</td><td>Zengin içerik kabul edilmesi gerektiğinde</td></tr>
-  <tr><td><b>Kodlama</b> (encoding/escaping)</td><td>Veriyi hedef bağlamda zararsız temsile çevirir</td><td>Çıktı anında (HTML, shell, URL); SQL için kaçışlama yerine parametre bağlama</td></tr>
+  <tr><td><b>Doğrulama</b> (validation)</td><td>Girdinin beklenen biçime uyup uymadığını kontrol eder. Uymazsa <b>reddeder</b>.</td><td>Girdi alındığı anda, sunucu tarafında</td></tr>
+  <tr><td><b>Temizleme</b> (sanitization)</td><td>İzin verilmeyen kısımları çıkarır veya dönüştürür. Örneğin HTML'den script'i siler.</td><td>Zengin içerik kabul edilmesi gerektiğinde</td></tr>
+  <tr><td><b>Kodlama</b> (encoding/escaping)</td><td>Veriyi hedef bağlamda zararsız bir temsile çevirir.</td><td>Çıktı anında (HTML, shell, URL). SQL için kaçışlama yerine parametre bağlama kullanılır.</td></tr>
 </table>
 <div class="tip-box">
-<b>Allowlist &gt; Denylist.</b> "Ne kabul edilir?" sorusunu tanımlamak (ör. posta kodu: tam 5 rakam), "ne tehlikeli?"
-listesini çıkarmaktan çok daha güvenlidir; tehlikeli girdilerin listesi sonsuzdur.
+<b>Allowlist &gt; Denylist.</b> "Ne kabul edilir?" sorusunu tanımlamak, "ne tehlikeli?" listesini çıkarmaktan çok daha güvenlidir. Tehlikeli girdilerin listesi sonsuzdur. Örneğin posta kodu tam 5 rakam olmalıdır.
 </div>
 <ul>
-  <li>İstemci tarafı doğrulama (HTML5 <code>required</code>, JS) yalnızca <b>kullanıcı deneyimi</b> içindir; saldırgan atlar.
-  Güvenlik doğrulaması <b>sunucuda</b> yapılır.</li>
-  <li>Doğrulama tek başına enjeksiyonu engellemez: "O'Brien" geçerli bir soyadıdır ama tırnak içerir. Enjeksiyonun asıl çözümü
-  <b>parametreli sorgu</b> ve <b>bağlama uygun kodlama</b>dır.</li>
+  <li>İstemci tarafı doğrulama (HTML5 <code>required</code>, JS) yalnızca <b>kullanıcı deneyimi</b> içindir. Saldırgan bunu atlayabilir. Güvenlik doğrulaması <b>sunucuda</b> yapılmalıdır.</li>
+  <li>Doğrulama tek başına enjeksiyonu engellemez. "O'Brien" geçerli bir soyadıdır ama tırnak içerir. Enjeksiyonun asıl çözümü <b>parametreli sorgu</b> ve <b>bağlama uygun kodlama</b>dır.</li>
 </ul>
 
 <h2>4. Güvenli Kodlama İlkeleri</h2>
 <ol>
-  <li><b>Veri ile komutu ayır</b>: Parametreli SQL, ORM; shell yerine argüman listesi (<code>subprocess.run([...])</code>).</li>
-  <li><b>En az yetki</b>: Uygulamanın DB kullanıcısı <code>DROP</code> yetkisine sahip olmamalı; servis root çalışmamalı.</li>
-  <li><b>Güvenli varsayılanlar</b> (secure by default): Yeni endpoint varsayılan olarak kimlik doğrulama istemeli.</li>
-  <li><b>Hatalarda güvenli başarısızlık</b> (fail closed): Yetki kontrolü hata verirse erişimi reddet.</li>
-  <li><b>Ayrıntılı hata mesajı verme</b>: Kullanıcıya genel mesaj, ayrıntı (stack trace) yalnızca loglara.</li>
-  <li><b>Gizli bilgileri koda gömme</b>: Ortam değişkeni / gizli yönetimi (Vault, KMS).</li>
-  <li><b>Bağımlılıkları güncel tut</b>: SCA araçları (Ders 10, A06).</li>
-  <li><b>Güvenlik olaylarını logla</b>, hassas veriyi loglama (Ders 10, A09).</li>
+  <li><b>Veri ile komutu ayırın</b>: Parametreli SQL ve ORM kullanın. Shell yerine argüman listesi kullanın (<code>subprocess.run([...])</code>).</li>
+  <li><b>En az yetki</b>: Uygulamanın DB kullanıcısı <code>DROP</code> yetkisine sahip olmamalıdır. Servis root olarak çalışmamalıdır.</li>
+  <li><b>Güvenli varsayılanlar</b> (secure by default): Yeni uç nokta varsayılan olarak kimlik doğrulama istemelidir.</li>
+  <li><b>Hatalarda güvenli başarısızlık</b> (fail closed): Yetki kontrolü hata verirse erişimi reddedin.</li>
+  <li><b>Ayrıntılı hata mesajı vermeyin</b>: Kullanıcıya genel mesaj gösterin. Ayrıntı (stack trace) yalnızca loglara yazılmalıdır.</li>
+  <li><b>Gizli bilgileri koda gömmeyin</b>: Ortam değişkeni veya gizli yönetimi (Vault, KMS) kullanın.</li>
+  <li><b>Bağımlılıkları güncel tutun</b>: SCA araçlarını kullanın (Ders 10, A06).</li>
+  <li><b>Güvenlik olaylarını loglayın</b>. Hassas veriyi loglamayın (Ders 10, A09).</li>
 </ol>
 
 <pre># Python — güvenli kalıplar
@@ -237,46 +222,29 @@ except Exception:
     return "Bir hata oluştu.", 500       # kullanıcıya</pre>
 
 <h2>5. Güvenlik Başlıkları ve Rate Limiting</h2>
-<p>Uygulama veya WAF katmanında eklenen HTTP güvenlik başlıkları (HSTS, CSP, <code>X-Content-Type-Options: nosniff</code>,
-<code>frame-ancestors</code>) tarayıcı tarafında ek koruma sağlar (bkz. Ders 10, 12). <b>Rate limiting</b> (hız sınırlama) ise
-kaba kuvvet, credential stuffing ve kazıma (scraping) girişimlerini yavaşlatır. Yaygın algoritma <b>token bucket</b>:
-kovada en fazla C jeton vardır, saniyede r jeton eklenir; her istek bir jeton harcar, jeton yoksa istek reddedilir (HTTP 429).</p>
-<p><b>Sınırı neye göre koymalı?</b> Hız sınırının <b>anahtarı</b> (neyin sayıldığı) algoritmadan daha önemlidir.
-Yalnızca IP adresine göre sınırlamak, binlerce farklı IP'den gelen dağıtık bir credential stuffing saldırısını
-durdurmaz; aynı NAT arkasındaki bir şirketin veya yurdun tüm kullanıcılarını ise haksız yere engelleyebilir. Yalnızca
-hesaba göre sınırlamak da password spraying'i (her hesaba tek deneme) kaçırır ve saldırganın meşru kullanıcıyı kasıtlı
-olarak kilitlemesine imkân verir. Pratikte birkaç anahtar birlikte kullanılır: IP başına, hesap başına ve uç nokta
-genelinde (ör. "giriş uç noktasına dakikada toplam başarısız deneme") ayrı sınırlar; eşik aşılınca doğrudan engellemek
-yerine önce CAPTCHA veya ek doğrulama istemek gibi kademeli yanıtlar verilir.</p>
+<p>Uygulama veya WAF katmanında eklenen HTTP güvenlik başlıkları tarayıcı tarafında ek koruma sağlar. Bunlar HSTS, CSP, <code>X-Content-Type-Options: nosniff</code> ve <code>frame-ancestors</code> başlıklarıdır (bkz. Ders 10, 12). <b>Rate limiting</b> (hız sınırlama) ise kaba kuvvet, credential stuffing ve kazıma (scraping) girişimlerini yavaşlatır. Yaygın algoritma <b>token bucket</b>'tır. Kovada en fazla C jeton bulunur. Saniyede r jeton eklenir. Her istek bir jeton harcar. Jeton yoksa istek reddedilir (HTTP 429).</p>
+<p><b>Sınırı neye göre koymalısınız?</b> Hız sınırının <b>anahtarı</b> (neyin sayıldığı) algoritmadan daha önemlidir. Yalnızca IP adresine göre sınırlamak, binlerce farklı IP'den gelen dağıtık credential stuffing saldırısını durdurmaz. Aynı NAT arkasındaki bir şirketin tüm kullanıcılarını ise haksız yere engeller. Yalnızca hesaba göre sınırlamak da password spraying saldırısını kaçırır. Bu yöntemde her hesaba tek deneme yapılır. Ayrıca saldırgan meşru kullanıcıyı kasıtlı olarak kilitleyebilir. Pratikte birkaç anahtar birlikte kullanılır. Bunlar IP başına, hesap başına ve uç nokta genelindeki ayrı sınırlardır. Örneğin giriş uç noktasına dakikada toplam başarısız deneme sayısı. Eşik aşılınca doğrudan engellemek yerine önce CAPTCHA veya ek doğrulama istenir.</p>
 
 <div class="info-box">
-<b>🌍 Gerçek dünyada — sanal yamanın değeri ve sınırı:</b> Aralık 2021'de Log4j kütüphanesindeki kritik açık
-(Log4Shell) duyurulduğunda, kütüphanenin hangi uygulamaların içinde kullanıldığını bulmak bile birçok kurum için
-haftalar sürdü. Bulut WAF sağlayıcıları ise saatler içinde bilinen saldırı kalıplarını engelleyen kurallar yayımladı;
-bu, kurumlara envanter çıkarıp yama yapmak için değerli zaman kazandırdı. Ancak kısa süre içinde aynı saldırının farklı
-kodlama ve iç içe ifadelerle yazılmış varyantları ortaya çıktı ve kurallar tekrar tekrar güncellenmek zorunda kaldı.
-Ders açıktır: WAF yangına ilk müdahaledir, kalıcı çözüm kütüphaneyi güncellemek ve bağımlılık envanterini (SBOM, Ders 24)
-önceden hazır tutmaktır.
+<b>🌍 Gerçek dünyada: sanal yamanın değeri ve sınırı:</b> Aralık 2021'de Log4j kütüphanesindeki kritik açık (Log4Shell) duyuruldu. Kütüphanenin hangi uygulamalarda kullanıldığını bulmak birçok kurum için haftalar sürdü. Bulut WAF sağlayıcıları ise saatler içinde bilinen saldırı kalıplarını engelleyen kurallar yayımladı. Bu, kurumlara envanter çıkarmak ve yama yapmak için değerli zaman kazandırdı. Ancak kısa süre içinde aynı saldırının farklı kodlama ve iç içe ifadelerle yazılmış varyantları ortaya çıktı. Kurallar tekrar tekrar güncellenmek zorunda kaldı. Dersin sonucu şudur: WAF yangına ilk müdahaledir. Kalıcı çözüm kütüphaneyi güncellemek ve bağımlılık envanterini (SBOM, Ders 24) önceden hazır tutmaktır.
 </div>
 
 <div class="warn-box">
 <b>⚠️ Sık yapılan hatalar ve kavram yanılgıları</b>
 <ul>
-  <li><b>"WAF'ımız var, kod incelemesine gerek yok."</b> WAF bilinen kalıpları yakalar; iş mantığı açıkları, yetki hataları ve yeni atlatma teknikleri ondan geçer.</li>
-  <li><b>WAF'ı yıllarca DetectionOnly modunda unutmak:</b> Tespit modu ayar dönemi içindir. Loglar kimse tarafından izlenmiyorsa bu mod hiçbir koruma sağlamaz.</li>
-  <li><b>Yanlış pozitifleri kuralı tamamen kapatarak çözmek:</b> Bir form alanı yüzünden SQLi kural grubunu bütün site için devre dışı bırakmak, tüm uygulamayı korumasız bırakır. İstisna, yalnızca ilgili parametre ve ilgili kural için dar tanımlanmalıdır.</li>
+  <li><b>"WAF'ımız var, kod incelemesine gerek yok."</b> WAF bilinen kalıpları yakalar. İş mantığı açıkları, yetki hataları ve yeni atlatma teknikleri ondan geçer.</li>
+  <li><b>WAF'ı yıllarca DetectionOnly modunda bırakmak:</b> Tespit modu ayar dönemi içindir. Loglar kimse tarafından izlenmiyorsa bu mod hiçbir koruma sağlamaz.</li>
+  <li><b>Yanlış pozitifleri kuralı tamamen kapatarak çözmek:</b> Bir form alanı yüzünden SQLi kural grubunu tüm site için kapatmak, uygulamayı korumasız bırakır. İstisna yalnızca ilgili parametre ve ilgili kural için dar tanımlanmalıdır.</li>
   <li><b>WAF'ın atlanabildiği yolu unutmak:</b> Bulut WAF yalnızca DNS ile önüne konduysa ve sunucunun gerçek IP adresi doğrudan erişime açıksa saldırgan WAF'ı tamamen atlayabilir. Kaynak sunucu yalnızca WAF'ın IP aralıklarından gelen trafiği kabul etmelidir.</li>
-  <li><b>Temizlemeyi doğrulama sanmak:</b> Girdiden "tehlikeli" karakterleri silip kalan değeri kullanmak, beklenmedik birleşimler oluşturabilir (ör. bir dizeyi silince geriye yeni bir tehlikeli dize kalması). Önce doğrula ve uymayanı reddet; temizlemeyi yalnızca zengin içerik için olgun kütüphanelere bırak.</li>
+  <li><b>Temizlemeyi doğrulama sanmak:</b> Girdiden "tehlikeli" karakterleri silip kalan değeri kullanmak, beklenmedik birleşimler oluşturabilir. Örneğin bir dizeyi silince geriye yeni bir tehlikeli dize kalabilir. Önce doğrulayın ve uymayanı reddedin. Temizlemeyi yalnızca zengin içerik için olgun kütüphanelere bırakın.</li>
 </ul>
 </div>
 
 <h2>✍️ Çözümlü Örnekler</h2>
 
 <div class="ex-box">
-<h4>Örnek 1 (Kolay) — Anomali puanını hesapla</h4>
-<p><b>Soru:</b> CRS varsayılan ayarlarda (PL1, inbound eşik 5). Üç istek şu kurallara takılıyor:
-(a) yalnızca bir NOTICE; (b) bir WARNING + bir NOTICE; (c) bir CRITICAL (SQLi) + bir WARNING. Hangileri engellenir?
-Eşik 10'a çıkarılırsa ne değişir?</p>
+<h4>Örnek 1 (Kolay): Anomali puanını hesapla</h4>
+<p><b>Soru:</b> CRS varsayılan ayarlarda çalışıyor (PL1, inbound eşik 5). Üç istek şu kurallara takılıyor. (a) Yalnızca bir NOTICE. (b) Bir WARNING ve bir NOTICE. (c) Bir CRITICAL (SQLi) ve bir WARNING. Hangileri engellenir? Eşik 10'a çıkarılırsa ne değişir?</p>
 <p><b>Çözüm:</b></p>
 <ul>
   <li>(a) 2 &lt; 5 → <b>geçer</b></li>
@@ -284,15 +252,13 @@ Eşik 10'a çıkarılırsa ne değişir?</p>
   <li>(c) 5 + 3 = 8 ≥ 5 → <b>engellenir</b></li>
   <li>Eşik 10: (a) 2, (b) 5, (c) 8 → <b>hiçbiri engellenmez</b>.</li>
 </ul>
-<p><b>Sonuç:</b> Eşik 5'te (b) ve (c) engellenir; eşik 10'da tümü geçer.</p>
-<p><b>Sık yapılan hata:</b> Yanlış pozitifleri azaltmak için eşiği körlemesine yükseltmek — açık bir SQLi (c) bile geçer
-hâle gelir. Doğru yöntem, yanlış pozitifi üreten <b>belirli kural + parametre</b> için hedefli istisna yazmaktır.</p>
+<p><b>Sonuç:</b> Eşik 5 iken (b) ve (c) engellenir. Eşik 10 iken hepsi geçer.</p>
+<p><b>Sık yapılan hata:</b> Yanlış pozitifleri azaltmak için eşiği körlemesine yükseltmek. Bu durumda açık bir SQLi (c) bile geçer hâle gelir. Doğru yöntem, yanlış pozitif üreten <b>belirli kural ve parametre</b> için hedefli istisna yazmaktır.</p>
 </div>
 
 <div class="ex-box">
-<h4>Örnek 2 (Kolay) — Allowlist doğrulama ve regex tuzağı</h4>
-<p><b>Soru:</b> Kullanıcı adı kuralı: 3–20 karakter, yalnızca küçük harf, rakam ve alt çizgi. Python ile doğrulayın.
-<code>re.match(r"^[a-z0-9_]{3,20}$", ad)</code> neden yetersiz olabilir?</p>
+<h4>Örnek 2 (Kolay): Allowlist doğrulama ve regex tuzağı</h4>
+<p><b>Soru:</b> Kullanıcı adı kuralı şöyle: 3–20 karakter, yalnızca küçük harf, rakam ve alt çizgi. Python ile doğrulayın. <code>re.match(r"^[a-z0-9_]{3,20}$", ad)</code> neden yetersiz olabilir?</p>
 <p><b>Çözüm:</b></p>
 <pre>import re
 KULLANICI_ADI = re.compile(r"^[a-z0-9_]{3,20}$")
@@ -300,18 +266,14 @@ for g in ["ali_42", "Ali", "ab", "ali; rm", "a"*21, "veli.kaya", "ali_42\n"]:
     print(repr(g), bool(KULLANICI_ADI.fullmatch(g)))
 # 'ali_42' True | 'Ali' False | 'ab' False | 'ali; rm' False
 # 'aaaaaaaaaaaaaaaaaaaaa' False | 'veli.kaya' False | 'ali_42\n' False</pre>
-<p>Python'da <code>$</code>, dizenin sonundaki <b>tek bir satır sonundan önce</b> de eşleşir. Bu yüzden
-<code>re.match(r"^...$", "ali_42\n")</code> <b>True</b> döner ve satır sonu karakteri log/başlık enjeksiyonuna yol açabilir.
-<code>fullmatch</code> (veya <code>\Z</code>) kullanılmalıdır.</p>
+<p>Python'da <code>$</code>, dizenin sonundaki tek bir satır sonundan önce de eşleşir. Bu yüzden <code>re.match(r"^...$", "ali_42\n")</code> <b>True</b> döner. Satır sonu karakteri log veya başlık enjeksiyonuna yol açabilir. <code>fullmatch</code> (veya <code>\Z</code>) kullanılmalıdır.</p>
 <p><b>Sonuç:</b> Yalnızca <code>ali_42</code> kabul edilir.</p>
 </div>
 
 <div class="ex-box">
-<h4>Örnek 3 (Orta) — Yol geçişini (path traversal) kodda engelle</h4>
-<p><b>Soru:</b> <code>/indir?dosya=rapor.pdf</code> endpoint'i dosyayı <code>/srv/app/uploads</code> altından okuyor.
-<code>../../etc/passwd</code> gibi girdilere karşı güvenli bir fonksiyon yazın.</p>
-<p><b>Çözüm:</b> Yolu birleştir → <b>kanonikleştir</b> (<code>resolve()</code>: <code>..</code> ve sembolik bağları çözer)
-→ sonucun hâlâ temel dizinin içinde olduğunu kontrol et.</p>
+<h4>Örnek 3 (Orta): Yol geçişini (path traversal) kodda engelle</h4>
+<p><b>Soru:</b> <code>/indir?dosya=rapor.pdf</code> uç noktası dosyayı <code>/srv/app/uploads</code> altından okuyor. <code>../../etc/passwd</code> gibi girdilere karşı güvenli bir fonksiyon yazın.</p>
+<p><b>Çözüm:</b> Yolu birleştirin. Ardından <b>kanonikleştirin</b> (<code>resolve()</code>: <code>..</code> ve sembolik bağları çözer). Son olarak sonucun hâlâ temel dizinin içinde olduğunu kontrol edin.</p>
 <pre>from pathlib import Path
 BASE = Path("/srv/app/uploads").resolve()
 
@@ -325,77 +287,67 @@ def guvenli_yol(ad: str) -&gt; Path:
 # alt/x.txt        -&gt; /srv/app/uploads/alt/x.txt
 # ../../etc/passwd -&gt; dizin dışına çıkış engellendi
 # /etc/passwd      -&gt; dizin dışına çıkış engellendi   (mutlak yol BASE'i ezer!)</pre>
-<p><b>Sonuç:</b> Kontrol, metin üzerinde değil <b>çözümlenmiş yol</b> üzerinde yapılır.</p>
-<p><b>Sık yapılan hata:</b> Girdiden <code>"../"</code> dizesini silmek: <code>....//</code> silindikten sonra yine
-<code>../</code> olur; ayrıca mutlak yollar ve URL kodlu <code>%2e%2e%2f</code> unutulur. Daha da iyisi: kullanıcıya dosya adı
-yerine veritabanındaki bir <b>kimlik (ID)</b> verdirip adı sunucuda eşlemek.</p>
+<p><b>Sonuç:</b> Kontrol metin üzerinde değil, <b>çözümlenmiş yol</b> üzerinde yapılır.</p>
+<p><b>Sık yapılan hata:</b> Girdiden <code>"../"</code> dizesini silmek. <code>....//</code> silindikten sonra yine <code>../</code> oluşur. Ayrıca mutlak yollar ve URL kodlu <code>%2e%2e%2f</code> unutulur. Daha iyi bir yol var. Kullanıcıya dosya adı yerine veritabanındaki bir <b>kimlik (ID)</b> verin. Adı sunucuda eşleyin.</p>
 </div>
 
 <div class="ex-box">
-<h4>Örnek 4 (Orta) — Token bucket ile rate limiting</h4>
-<p><b>Soru:</b> Giriş endpoint'i için kova kapasitesi C = 10, dolum hızı r = 1 jeton/s. Bir istemci t = 0'da 15 istek,
-t = 5 s'de 10 istek gönderiyor. Kaç istek kabul edilir?</p>
+<h4>Örnek 4 (Orta): Token bucket ile rate limiting</h4>
+<p><b>Soru:</b> Giriş uç noktası için kova kapasitesi C = 10 ve dolum hızı r = 1 jeton/s. Bir istemci t = 0 anında 15 istek, t = 5 s anında 10 istek gönderiyor. Kaç istek kabul edilir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>t = 0: Kova dolu (10). İlk 10 istek kabul, 5'i reddedilir (HTTP 429). Kova = 0.</li>
-  <li>t = 0 → 5 arası: 5 × 1 = 5 jeton eklenir (en fazla 10). Kova = 5.</li>
-  <li>t = 5: 10 istekten 5'i kabul, 5'i reddedilir.</li>
+  <li>t = 0: Kova dolu (10). İlk 10 istek kabul edilir. 5 istek reddedilir (HTTP 429). Kova = 0.</li>
+  <li>t = 0 ile 5 arasında 5 × 1 = 5 jeton eklenir. En fazla 10 olabilir. Kova = 5.</li>
+  <li>t = 5: 10 istekten 5'i kabul edilir. 5'i reddedilir.</li>
 </ol>
-<p><b>Sonuç:</b> 25 istekten <b>15</b>'i kabul edilir (elle hesap: 10 + 5).</p>
-<p><b>İpucu:</b> Giriş için sınırı yalnızca IP'ye değil <b>hesaba</b> da uygulayın; dağıtık (botnet) denemeler farklı IP'lerden gelir.
-Kalıcı kilitleme yerine artan gecikme, hesabı kilitleyerek DoS yapılmasını önler.</p>
+<p><b>Sonuç:</b> 25 istekten <b>15</b>'i kabul edilir. Elle hesap: 10 + 5.</p>
+<p><b>İpucu:</b> Giriş için sınırı yalnızca IP'ye değil, <b>hesaba</b> da uygulayın. Dağıtık (botnet) denemeler farklı IP'lerden gelir. Kalıcı kilitleme yerine artan gecikme kullanın. Hesabı kalıcı kilitlemek DoS saldırısına açık bırakır.</p>
 </div>
 
 <div class="ex-box">
-<h4>Örnek 5 (Zor) — Sanal yama mı, kod düzeltmesi mi?</h4>
-<p><b>Soru:</b> Bir üçüncü parti CMS eklentisinde <code>?siralama=</code> parametresinde SQL enjeksiyonu duyuruldu; satıcının yaması
-2 hafta sonra gelecek. Aynı hafta, şirketin kendi kodunda <code>/api/siparis/{id}</code> endpoint'inin başka kullanıcıların
-siparişlerini döndürdüğü (IDOR) bulundu. Her biri için WAF mı, kod düzeltmesi mi?</p>
+<h4>Örnek 5 (Zor): Sanal yama mı, kod düzeltmesi mi?</h4>
+<p><b>Soru:</b> Bir üçüncü parti CMS eklentisinde <code>?siralama=</code> parametresinde SQL enjeksiyonu duyuruldu. Satıcının yaması 2 hafta sonra gelecek. Aynı hafta şirketin kendi kodunda bir sorun bulundu. <code>/api/siparis/{id}</code> uç noktası, başka kullanıcıların siparişlerini döndürüyor (IDOR). Her biri için WAF mı, kod düzeltmesi mi gerekir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li><b>CMS SQLi</b>: Kodu siz değiştiremiyorsunuz → <b>WAF sanal yaması</b>. <code>siralama</code> parametresi için allowlist kuralı
-  (yalnızca <code>tarih|fiyat|ad</code> ve <code>asc|desc</code>), aykırı değerleri engelle. Satıcı yaması gelince uygula, kuralı
-  kaldırmayı planla.</li>
-  <li><b>IDOR</b>: İstek sözdizimsel olarak tamamen normal (geçerli bir sayı); WAF ayırt edemez → <b>kodda yetki kontrolü</b>:
-  <code>siparis.sahip_id == oturum.kullanici_id</code> değilse 404/403. Ayrıca otomatik testlere "başka kullanıcının kaynağı"
-  senaryosu eklenir.</li>
-  <li>Her ikisi için: logları geriye dönük tara (istismar edildi mi?), olay kaydı aç.</li>
+  <li><b>CMS SQLi</b>: Kodu siz değiştiremezsiniz. Bu yüzden <b>WAF sanal yaması</b> kullanılır. <code>siralama</code> parametresi için allowlist kuralı yazın. Yalnızca <code>tarih|fiyat|ad</code> ve <code>asc|desc</code> değerleri kabul edilir. Aykırı değerleri engelleyin. Satıcı yaması geldiğinde uygulayın. Kuralı kaldırmayı planlayın.</li>
+  <li><b>IDOR</b>: İstek sözdizimsel olarak tamamen normaldir. Geçerli bir sayıdır. WAF bunu ayırt edemez. Bu yüzden <b>kodda yetki kontrolü</b> gerekir. <code>siparis.sahip_id == oturum.kullanici_id</code> değilse 404 veya 403 döndürün. Ayrıca otomatik testlere "başka kullanıcının kaynağı" senaryosu ekleyin.</li>
+  <li>Her iki açık için logları geriye dönük tarayın. İstismar edilmiş mi kontrol edin. Olay kaydı açın.</li>
 </ol>
-<p><b>Sonuç:</b> SQLi → geçici WAF kuralı + satıcı yaması; IDOR → yalnızca kod düzeltmesi.</p>
-<p><b>Sık yapılan hata:</b> Sanal yamayı kalıcı çözüm saymak; WAF kuralları zamanla atlatılır veya yapılandırma değişince kaybolur.</p>
+<p><b>Sonuç:</b> SQLi için geçici WAF kuralı ve satıcı yaması kullanılır. IDOR için yalnızca kod düzeltmesi yeterlidir.</p>
+<p><b>Sık yapılan hata:</b> Sanal yamayı kalıcı çözüm saymak. WAF kuralları zamanla atlatılır. Yapılandırma değişince de kaybolabilirler.</p>
 </div>
 
 <h2>📝 Alıştırmalar</h2>
 <ol>
   <li>Yeni bir WAF'ı neden önce DetectionOnly modunda çalıştırırız?
-    <details><summary>Cevabı göster</summary>Meşru trafikteki yanlış pozitifleri görüp hedefli istisnalar yazmak için; doğrudan engelleme kullanıcıları kesintiye uğratabilir.</details></li>
-  <li>Bir isteğe 2 ERROR kuralı eşleşiyor; eşik 5 ise sonuç?
-    <details><summary>Cevabı göster</summary>4 + 4 = 8 ≥ 5 → engellenir.</details></li>
+    <details><summary>Cevabı göster</summary>Meşru trafikteki yanlış pozitifleri görmek ve hedefli istisnalar yazmak için. Doğrudan engelleme kullanıcıları kesintiye uğratabilir.</details></li>
+  <li>Bir isteğe 2 ERROR kuralı eşleşiyor. Eşik 5 ise sonuç nedir?
+    <details><summary>Cevabı göster</summary>4 + 4 = 8 ≥ 5. İstek engellenir.</details></li>
   <li>İstemci tarafı JavaScript doğrulaması güvenlik kontrolü sayılır mı?
-    <details><summary>Cevabı göster</summary>Hayır; istek doğrudan (curl, proxy) gönderilerek atlanır. Sunucu tarafında tekrar doğrulanmalı.</details></li>
+    <details><summary>Cevabı göster</summary>Hayır. İstek doğrudan (curl veya proxy ile) gönderilerek atlanır. Sunucu tarafında tekrar doğrulanmalıdır.</details></li>
   <li>Doğrulama ile kodlama arasındaki farkı bir örnekle açıklayın.
-    <details><summary>Cevabı göster</summary>Doğrulama: yaş alanı 0–150 arası tamsayı değilse reddet. Kodlama: yorum metnini HTML'e yazarken &lt; → &amp;lt; çevir. İlki girdide reddeder, ikincisi çıktıda zararsızlaştırır.</details></li>
+    <details><summary>Cevabı göster</summary>Doğrulama: yaş alanı 0–150 arası tamsayı değilse reddedilir. Kodlama: yorum metni HTML'e yazılırken &lt; karakteri &amp;lt; olarak çevrilir. İlki girdide reddeder. İkincisi çıktıda zararsız hâle getirir.</details></li>
   <li>"Fail closed" ilkesine aykırı bir kod örneği verin.
-    <details><summary>Cevabı göster</summary><code>try: yetkili = yetki_servisi.kontrol(k) except: yetkili = True</code> — servis çökünce herkes yetkili olur. Doğrusu hata durumunda False.</details></li>
+    <details><summary>Cevabı göster</summary><code>try: yetkili = yetki_servisi.kontrol(k) except: yetkili = True</code>. Servis çökünce herkes yetkili olur. Doğrusu hata durumunda False döndürmektir.</details></li>
 </ol>
 
 <div class="sum-box">
 <b>📌 Özet</b>
 <ul>
-  <li>WAF, bilinen örüntülere karşı ek bir katmandır ve sanal yama ile zaman kazandırır; iş mantığı açıklarını görmez.</li>
-  <li>CRS anomali puanlaması: CRITICAL 5, ERROR 4, WARNING 3, NOTICE 2; varsayılan eşik 5. Eşik yükseltmek yerine hedefli istisna.</li>
-  <li>Girdi: sunucuda allowlist doğrulama; çıktı: bağlama uygun kodlama; komut/sorgu: parametreleştirme.</li>
-  <li>Güvenli kodlama: en az yetki, güvenli varsayılan, fail closed, genel hata mesajı, gizli yönetimi.</li>
+  <li>WAF, bilinen örüntülere karşı ek bir katmandır. Sanal yama ile zaman kazandırır. İş mantığı açıklarını görmez.</li>
+  <li>CRS anomali puanlaması: CRITICAL 5, ERROR 4, WARNING 3, NOTICE 2. Varsayılan eşik 5. Eşik yükseltmek yerine hedefli istisna yazın.</li>
+  <li>Girdi: sunucuda allowlist doğrulama. Çıktı: bağlama uygun kodlama. Komut ve sorgu: parametreleştirme.</li>
+  <li>Güvenli kodlama: en az yetki, güvenli varsayılan, fail closed, genel hata mesajı ve gizli yönetimi.</li>
 </ul>
 </div>
 
 <details style="background:#f8f9fa;border-left:4px solid #b71c1c;padding:12px 16px;margin:18px 0;border-radius:4px;">
-  <summary style="font-weight:600;color:#b71c1c;cursor:pointer;">📝 Mini Sorular — WAF ve Güvenli Kodlama</summary>
+  <summary style="font-weight:600;color:#b71c1c;cursor:pointer;">📝 Mini Sorular: WAF ve Güvenli Kodlama</summary>
   <ol style="margin-top:10px;">
-    <li>OWASP CRS nedir?<details><summary>İpucu</summary>ModSecurity ve uyumlu WAF'lar için genel amaçlı açık kaynak kural seti</details></li>
-    <li>Virtual patching nedir?<details><summary>İpucu</summary>Kod yaması gelene kadar açığı WAF kuralıyla geçici olarak kapatmak</details></li>
-    <li>Paranoya seviyesi yükselince ne artar?<details><summary>İpucu</summary>Koruma kapsamı ve yanlış pozitif sayısı</details></li>
-    <li>Defense in depth nedir?<details><summary>İpucu</summary>Birbirini tamamlayan birden çok bağımsız savunma katmanı</details></li>
+    <li>OWASP CRS nedir?<details><summary>İpucu</summary>ModSecurity ve uyumlu WAF'lar için genel amaçlı açık kaynak kural setidir.</details></li>
+    <li>Virtual patching nedir?<details><summary>İpucu</summary>Kod yaması gelene kadar açığı WAF kuralıyla geçici olarak kapatmaktır.</details></li>
+    <li>Paranoya seviyesi yükselince ne artar?<details><summary>İpucu</summary>Koruma kapsamı ve yanlış pozitif sayısı.</details></li>
+    <li>Defense in depth nedir?<details><summary>İpucu</summary>Birbirini tamamlayan birden çok bağımsız savunma katmanıdır.</details></li>
   </ol>
 </details>
 
@@ -405,7 +357,7 @@ siparişlerini döndürdüğü (IDOR) bulundu. Her biri için WAF mı, kod düze
   <a href="/blog/siber/data15/index.html">Ders 15: Malware Türleri ve Analizi →</a>
 </div>
             </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

@@ -140,86 +140,72 @@
             <div class="container">
 
 <div class="info-box">
-<b>Sezgi:</b> AdaBoost (Adaptive Boosting), tek başına zayıf olan (rastgele tahminden biraz iyi) öğrenicileri —
-genelde tek bölmeli karar ağaçları, yani <b>decision stump</b>'ları — sırayla eğitir. Her turda önceki turların
-<b>yanlış</b> bildiği örneklerin ağırlığını artırır; böylece yeni öğrenici "zor" örneklere odaklanır. Sonunda tüm
-öğreniciler, ne kadar başarılı olduklarına göre ağırlıklı oy kullanır.
+<b>Sezgi:</b> AdaBoost (Adaptive Boosting), tek başına zayıf öğrenicileri sırayla eğitir. Zayıf öğrenici, rastgele tahminden biraz iyi olan modeldir. Bu öğrenicilerin çoğu tek bölmeli karar ağacıdır (<b>decision stump</b>). Her turda, önceki turların <b>yanlış</b> bildiği örneklerin ağırlığı artar. Böylece yeni öğrenici zor örneklere odaklanır. Sonunda her öğrenici, başarısına göre ağırlıklı oy verir.
 </div>
 
 <h2>Matematiksel İçerikler ve İspatlar</h2>
 
 <p>AdaBoost'un işleyişinin altındaki dört temel formülü ve ispatlarını sırayla göreceğiz.
-Bu kısım <b>teorik temel</b>; sonraki bölümde bu formülleri bir problem üzerinde sayısal olarak
-uygulayacağız.</p>
+Bu kısım <b>teorik temeldir</b>. Sonraki bölümde bu formülleri bir problem üzerinde sayısal olarak uygulayacağız.</p>
 
 <h3>(0) Algoritmanın Genel Yapısı</h3>
 
-<p>İkili sınıflandırma: \(y_i \in \{-1, +1\}\). AdaBoost, ardışık <b>zayıf öğreniciler</b>
-\(h_t : \mathcal{X} \to \{-1, +1\}\) toplayarak güçlü bir sınıflandırıcı kurar:</p>
+<p>İkili sınıflandırma: \(y_i \in \{-1, +1\}\). AdaBoost, <b>zayıf öğreniciler</b> \(h_t : \mathcal{X} \to \{-1, +1\}\) sırayla toplar. Böylece güçlü bir sınıflandırıcı kurar:</p>
 
 $$F(x) = \sum_{t=1}^{T} \alpha_t\, h_t(x), \qquad H(x) = \text{sign}(F(x))$$
 
-<p>Her \(h_t\) için bir <b>önem ağırlığı</b> \(\alpha_t\); her örnek için sürekli güncellenen bir
-<b>örnek ağırlığı</b> \(w_i^{(t)}\) tutulur (\(\sum_i w_i^{(t)} = 1\)). Başlangıç:
-\(w_i^{(1)} = 1/n\).</p>
+<p>Her \(h_t\) için bir <b>önem ağırlığı</b> \(\alpha_t\) vardır. Her örnek için de bir <b>örnek ağırlığı</b> \(w_i^{(t)}\) tutulur. Bu değer her turda güncellenir. Toplamı \(\sum_i w_i^{(t)} = 1\) olur. Başlangıç değeri: \(w_i^{(1)} = 1/n\).</p>
 
 <h3>(1) Eksponansiyel Kayıp — AdaBoost'un Hedef Fonksiyonu</h3>
 
-<p>AdaBoost aslında şu kaybı greedy olarak minimize eder:</p>
+<p>AdaBoost, bu kaybı greedy (her adımda yerel olarak en iyi) biçimde minimize eder:</p>
 
 $$\mathcal{L}(F) = \sum_{i=1}^{n} \exp\!\bigl(-y_i\, F(x_i)\bigr)$$
 
-<p>Sezgi: \(y_i F(x_i) > 0\) → tahmin doğru, ceza küçük; \(y_i F(x_i) < 0\) → tahmin yanlış,
-ceza \(e^{|F|}\) ile katlanarak büyür. Yani AdaBoost yanlış sınıflandırmaları çok ağır cezalandırır.</p>
+<p>Sezgi: \(y_i F(x_i) > 0\) ise tahmin doğrudur ve ceza küçüktür. \(y_i F(x_i) < 0\) ise tahmin yanlıştır. Bu durumda ceza \(e^{|F|}\) ile üstel olarak artar. Yani AdaBoost, yanlış sınıflandırmaları çok ağır cezalandırır.</p>
 
 <h3>(2) \(\alpha_t\) Formülünün İspatı</h3>
 
-<p><b>İddia:</b> \(t\). turda eklenecek zayıf öğrenicinin ağırlığı, eksponansiyel kaybı azaltan
-optimal değer:</p>
+<p><b>İddia:</b> \(t\). turda eklenecek zayıf öğrenicinin ağırlığı, eksponansiyel kaybı en çok azaltan değerdir:</p>
 
 $$\alpha_t = \tfrac{1}{2}\ln\frac{1-\varepsilon_t}{\varepsilon_t}, \qquad
 \varepsilon_t = \sum_{i: h_t(x_i)\neq y_i} w_i^{(t)}$$
 
-<p><b>İspat:</b> \(F_{t} = F_{t-1} + \alpha h_t\) güncellemesini kayba yerleştir:</p>
+<p><b>İspat:</b> \(F_{t} = F_{t-1} + \alpha h_t\) güncellemesini kayba yerleştiriyoruz:</p>
 
 $$\mathcal{L}(F_t) = \sum_i e^{-y_i F_{t-1}(x_i)} \cdot e^{-\alpha y_i h_t(x_i)}$$
 
-<p>Tanımla \(w_i^{(t)} = e^{-y_i F_{t-1}(x_i)} / Z\). \(y_i h_t(x_i)\) iki değer alır: \(+1\) (doğru)
-veya \(-1\) (yanlış). Toplamı doğru/yanlış olarak ayır:</p>
+<p>Tanımlayalım: \(w_i^{(t)} = e^{-y_i F_{t-1}(x_i)} / Z\). \(y_i h_t(x_i)\) iki değer alır: \(+1\) (doğru) veya \(-1\) (yanlış). Toplamı doğru ve yanlış olarak ayırıyoruz:</p>
 
 $$\mathcal{L} \propto \sum_{i: \text{doğru}} w_i^{(t)} e^{-\alpha} + \sum_{i: \text{yanlış}} w_i^{(t)} e^{+\alpha}
 = (1-\varepsilon_t)\,e^{-\alpha} + \varepsilon_t\,e^{+\alpha}$$
 
-<p>\(\alpha\)'ya göre türev sıfır:</p>
+<p>\(\alpha\)'ya göre türev sıfır olur:</p>
 
 $$\frac{d\mathcal{L}}{d\alpha} = -(1-\varepsilon_t)\,e^{-\alpha} + \varepsilon_t\,e^{+\alpha} = 0
 \;\Longrightarrow\; e^{2\alpha} = \frac{1-\varepsilon_t}{\varepsilon_t}$$
 
 $$\boxed{\;\alpha_t = \tfrac{1}{2}\ln\frac{1-\varepsilon_t}{\varepsilon_t}\;}$$
 
-<p><b>Yorum:</b> \(\varepsilon_t = 0.5\) (rastgele tahmin) → \(\alpha_t = 0\) (bu zayıf modele güvenme).
-\(\varepsilon_t \to 0\) (mükemmel) → \(\alpha_t \to +\infty\) (tamamen güven). \(\varepsilon_t > 0.5\)
-ise \(\alpha_t < 0\) (öğreniciyi <b>tersine</b> kullan — daha kötü tahmin daha çok bilgi).</p>
+<p><b>Yorum:</b> \(\varepsilon_t = 0.5\) ise (rastgele tahmin) \(\alpha_t = 0\) olur. Bu zayıf modele güvenilmez.
+\(\varepsilon_t \to 0\) ise (mükemmel) \(\alpha_t \to +\infty\) olur. Bu durumda modele tam güvenilir. \(\varepsilon_t > 0.5\) ise \(\alpha_t < 0\) olur. Bu durumda öğrenici <b>ters</b> kullanılır. Yanlış tahmin, ters çevrildiğinde daha çok bilgi verir.</p>
 
 <h3>(3) Örnek Ağırlık Güncellemesinin İspatı</h3>
 
-<p>Yukarıdaki türetimden \(w_i^{(t+1)}\) doğal olarak çıkar:</p>
+<p>Yukarıdaki türetimden \(w_i^{(t+1)}\) çıkar:</p>
 
 $$w_i^{(t+1)} = \frac{w_i^{(t)} \exp\!\bigl(-\alpha_t y_i h_t(x_i)\bigr)}{Z_t}$$
 
-<p>burada \(Z_t = 2\sqrt{\varepsilon_t(1-\varepsilon_t)}\) normalizasyon sabiti.</p>
+<p>Burada \(Z_t = 2\sqrt{\varepsilon_t(1-\varepsilon_t)}\) normalizasyon sabitidir.</p>
 
-<p><b>İspat:</b> Doğru sınıflandırılırsa \(y_i h_t(x_i) = +1\), çarpan \(e^{-\alpha_t}\)
-(ağırlık <b>azalır</b>). Yanlışsa \(y_i h_t(x_i) = -1\), çarpan \(e^{+\alpha_t}\)
-(ağırlık <b>artar</b>). Yani bir sonraki tur otomatik olarak <b>zor örneklere</b> odaklanır —
-boosting'in kalbi budur.</p>
+<p><b>İspat:</b> Doğru sınıflandırılan örnekte \(y_i h_t(x_i) = +1\) olur ve çarpan \(e^{-\alpha_t}\) olur. Ağırlık <b>azalır</b>. Yanlış sınıflandırılan örnekte \(y_i h_t(x_i) = -1\) olur ve çarpan \(e^{+\alpha_t}\) olur. Ağırlık <b>artar</b>. Bu nedenle sonraki tur <b>zor örneklere</b> odaklanır. Boosting'in temel mekanizması budur.</p>
 
-<p><b>Bir nazik sonuç (\(Z_t\) için):</b> \(\alpha_t\) yerine konulur:</p>
+<p><b>\(Z_t\) için bir sonuç:</b> \(\alpha_t\) yerine konur:</p>
 
 $$Z_t = (1-\varepsilon_t) e^{-\alpha_t} + \varepsilon_t e^{+\alpha_t}
 = 2\sqrt{\varepsilon_t(1-\varepsilon_t)}$$
 
-<p>Eğer \(\varepsilon_t < 0.5\) ise \(Z_t < 1\) — yani kayıp her turda <b>katlanarak</b> düşer.</p>
+<p>\(\varepsilon_t < 0.5\) ise \(Z_t < 1\) olur. Bu durumda kayıp her turda <b>katlanarak</b> düşer.</p>
 
 <h3>(4) Eğitim Hatasının Eksponansiyel Üst Sınırı</h3>
 
@@ -228,27 +214,19 @@ $$Z_t = (1-\varepsilon_t) e^{-\alpha_t} + \varepsilon_t e^{+\alpha_t}
 $$\frac{1}{n}\sum_i \mathbb{1}[H(x_i) \neq y_i] \;\le\; \prod_{t=1}^{T} Z_t
 = \prod_{t=1}^{T} 2\sqrt{\varepsilon_t(1-\varepsilon_t)}$$
 
-<p><b>İspat eskizi:</b> \(\mathbb{1}[H \neq y] \le e^{-y F}\) (çünkü \(y H < 0 \Rightarrow y F < 0
-\Rightarrow e^{-yF} \ge 1\)). Toplama ve \(\prod Z_t\) ile normalize edince sonuç çıkar. Her
-\(\varepsilon_t < 0.5\) ise \(Z_t < 1\) → ürün üstel olarak düşer → eğitim hatası üstel olarak
-sıfıra iner. Bu, AdaBoost'un neden çok hızlı öğrendiğinin matematiksel açıklamasıdır.</p>
+<p><b>İspat eskizi:</b> \(\mathbb{1}[H \neq y] \le e^{-y F}\) geçerlidir. Çünkü \(y H < 0 \Rightarrow y F < 0 \Rightarrow e^{-yF} \ge 1\) olur. Toplama ve \(\prod Z_t\) ile normalize etmek sonucu verir. Her \(\varepsilon_t < 0.5\) ise \(Z_t < 1\) olur. Bu durumda çarpım üstel olarak düşer. Eğitim hatası da üstel olarak sıfıra iner. AdaBoost'un neden hızlı öğrendiğini bu açıklar.</p>
 
 <div class="info-box">
 <b>Dört ispatın özet zinciri:</b>
-(1) Hedef: eksponansiyel kayıp \(\sum e^{-yF}\) — yanlışları katlanarak cezalandırır.
-(2) \(\alpha_t = \tfrac{1}{2}\ln\frac{1-\varepsilon}{\varepsilon}\): eksponansiyel kaybın
-\(\alpha\)'ya göre türevi sıfırlanarak elde edilir.
-(3) \(w_i^{(t+1)} \propto w_i^{(t)} e^{-\alpha y_i h_t(x_i)}\): yanlışların ağırlığı artar,
-doğruların azalır — boosting'in zor örneklere odaklanma mekanizması.
+(1) Hedef: eksponansiyel kayıp \(\sum e^{-yF}\). Yanlışları üstel olarak cezalandırır.
+(2) \(\alpha_t = \tfrac{1}{2}\ln\frac{1-\varepsilon}{\varepsilon}\): eksponansiyel kaybın \(\alpha\)'ya göre türevi sıfırlanarak elde edilir.
+(3) \(w_i^{(t+1)} \propto w_i^{(t)} e^{-\alpha y_i h_t(x_i)}\): yanlışların ağırlığı artar, doğruların azalır. Boosting, zor örneklere bu yolla odaklanır.
 (4) Eğitim hatası \(\le \prod 2\sqrt{\varepsilon_t(1-\varepsilon_t)}\): üstel azalış.
 </div>
 
 <h2>Önerilen Problem ve Tam Çözüm</h2>
 
-<p><b>Problem:</b> 8 örnekli, 2 özellikli (\(x_1, x_2\)), <b>ikili sınıflandırma</b> (\(y \in \{+1, -1\}\))
-problemi. AdaBoost'u <b>üç tur</b> elle çalıştıracağız: her turda en iyi decision stump'ı bul,
-\(\varepsilon_t\), \(\alpha_t\) hesapla, örnek ağırlıklarını güncelle, ardından final
-\(F(x) = \sum_t \alpha_t h_t(x)\) modelini değerlendir.</p>
+<p><b>Problem:</b> 8 örnekli ve 2 özellikli (\(x_1, x_2\)) bir <b>ikili sınıflandırma</b> (\(y \in \{+1, -1\}\)) problemi. AdaBoost'u <b>üç tur</b> elle çalıştıracağız. Her turda en iyi decision stump'ı bulacağız. Sonra \(\varepsilon_t\) ve \(\alpha_t\) değerlerini hesaplayacağız. Ardından örnek ağırlıklarını güncelleyeceğiz. Son olarak final \(F(x) = \sum_t \alpha_t h_t(x)\) modelini değerlendireceğiz.</p>
 
 <h3>Adım 1 — Veri Seti</h3>
 
@@ -264,13 +242,13 @@ problemi. AdaBoost'u <b>üç tur</b> elle çalıştıracağız: her turda en iyi
   <tr><td>8</td><td>4.5</td><td>2.5</td><td>+1</td></tr>
 </table>
 
-<p>5 adet +1, 3 adet −1. Başlangıç ağırlıkları: \(w_i^{(1)} = 1/8 = 0.125\).</p>
+<p>5 adet +1, 3 adet −1 vardır. Başlangıç ağırlıkları: \(w_i^{(1)} = 1/8 = 0.125\).</p>
 
 <h3>Adım 2 — Tur 1</h3>
 
 <h4>2a. En iyi stump arama</h4>
 
-<p>Tüm (özellik, eşik) çiftlerini deneyip ağırlıklı hatayı en küçük yapanı seçiyoruz. En iyi:</p>
+<p>Tüm (özellik, eşik) çiftlerini deneriz. Ağırlıklı hatayı en küçük yapan stump seçilir. En iyi stump şudur:</p>
 
 $$h_1(x) = \begin{cases} -1 & x_2 \le 1.25 \\ +1 & x_2 > 1.25 \end{cases}$$
 
@@ -288,7 +266,7 @@ $$h_1(x) = \begin{cases} -1 & x_2 \le 1.25 \\ +1 & x_2 > 1.25 \end{cases}$$
   <tr><td>8</td><td>2.5</td><td>+1</td><td>+1</td><td>✓</td></tr>
 </table>
 
-<p>Yalnız örnek #4 yanlış.</p>
+<p>Yalnız örnek #4 yanlıştır.</p>
 
 <h4>2b. \(\varepsilon_1\) ve \(\alpha_1\)</h4>
 
@@ -298,33 +276,30 @@ $$\alpha_1 = \tfrac{1}{2}\ln\frac{1-0.125}{0.125} = \tfrac{1}{2}\ln(7) = \boxed{
 
 <h4>2c. Ağırlık güncellemesi</h4>
 
-<p>Doğru (#1-3, #5-8): \(w_i' = 0.125 \cdot e^{-0.9730} = 0.125 \cdot 0.3780 = 0.04725\).</p>
+<p>Doğru örnekler (#1-3, #5-8): \(w_i' = 0.125 \cdot e^{-0.9730} = 0.125 \cdot 0.3780 = 0.04725\).</p>
 
-<p>Yanlış (#4): \(w_4' = 0.125 \cdot e^{+0.9730} = 0.125 \cdot 2.6458 = 0.33072\).</p>
+<p>Yanlış örnek (#4): \(w_4' = 0.125 \cdot e^{+0.9730} = 0.125 \cdot 2.6458 = 0.33072\).</p>
 
 $$Z_1 = 7 \cdot 0.04725 + 1 \cdot 0.33072 = 0.66147$$
 
-<p>Normalize:</p>
+<p>Normalize edilmiş ağırlıklar:</p>
 
 <table>
   <tr><th>i</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th></tr>
   <tr><td>\(w_i^{(2)}\)</td><td>0.0714</td><td>0.0714</td><td>0.0714</td><td><b>0.5000</b></td><td>0.0714</td><td>0.0714</td><td>0.0714</td><td>0.0714</td></tr>
 </table>
 
-<p>Yanlış örneğin ağırlığı 0.125 → 0.5 (4× arttı); doğruların her biri 0.125 → 0.0714 (yarıya yakın
-düştü).</p>
+<p>Yanlış örneğin ağırlığı 0.125'ten 0.5'e çıkar (4 kat artar). Her doğru örneğin ağırlığı 0.125'ten 0.0714'e düşer.</p>
 
 <h3>Adım 3 — Tur 2</h3>
 
 <h4>3a. Yeni ağırlıklarla en iyi stump</h4>
 
-<p>#4 (\(x_1=2.5, x_2=2.0, y=-1\)) artık ağırlığın yarısını taşıyor. Tüm (özellik, eşik, yön) üçlüleri yeniden
-denendiğinde ağırlıklı hatası en küçük stump:</p>
+<p>#4 (\(x_1=2.5, x_2=2.0, y=-1\)) artık ağırlığın yarısını taşır. Tüm (özellik, eşik, yön) üçlülerini yeniden deneriz. Ağırlıklı hatası en küçük olan stump şudur:</p>
 
 $$h_2(x) = \begin{cases} -1 & x_2 \le 2.25 \\ +1 & x_2 > 2.25 \end{cases}$$
 
-<p>Bu stump #4'ü doğru (−1) sınıflandırır; bedeli, \(x_2\) değeri küçük olan iki pozitif örneği (#1: \(x_2=2.0\), #5:
-\(x_2=1.5\)) −1 olarak tahmin etmesidir. #2, #3, #6, #7, #8 de doğrudur.</p>
+<p>Bu stump #4'ü doğru (−1) sınıflandırır. Bedeli şudur: \(x_2\) değeri küçük olan iki pozitif örnek (#1: \(x_2=2.0\), #5: \(x_2=1.5\)) −1 olarak tahmin edilir. #2, #3, #6, #7 ve #8 de doğrudur.</p>
 
 <h4>3b. \(\varepsilon_2\) ve \(\alpha_2\)</h4>
 
@@ -334,24 +309,21 @@ $$\alpha_2 = \tfrac{1}{2}\ln\frac{1-0.1429}{0.1429} = \tfrac{1}{2}\ln(6) = \boxe
 
 <h4>3c. Ağırlık güncellemesi</h4>
 
-<p>Doğrular \(e^{-0.8959}=0.4082\), yanlışlar \(e^{+0.8959}=2.4495\) ile çarpılır; \(Z_2=2\sqrt{0.1429\cdot0.8571}=0.6999\). Normalize sonrası:</p>
+<p>Doğrular \(e^{-0.8959}=0.4082\), yanlışlar \(e^{+0.8959}=2.4495\) ile çarpılır. \(Z_2=2\sqrt{0.1429\cdot0.8571}=0.6999\). Normalizasyondan sonra:</p>
 
 <table>
   <tr><th>i</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th></tr>
   <tr><td>\(w_i^{(3)}\)</td><td><b>0.2500</b></td><td>0.0417</td><td>0.0417</td><td><b>0.2917</b></td><td><b>0.2500</b></td><td>0.0417</td><td>0.0417</td><td>0.0417</td></tr>
 </table>
-<p>Kontrol: \(0.25+0.0417+0.0417+0.2917+0.25+3\times0.0417=1.0\) ✓. Ayrıca h<sub>2</sub>'nin yeni ağırlıklarla hatası tam
-\(0.25+0.25=0.5\)'tir — AdaBoost her güncellemeden sonra son öğreniciyi "yazı-tura" seviyesine çeker, böylece bir
-sonraki tur aynı öğreniciyi tekrar seçmez.</p>
+<p>Kontrol: \(0.25+0.0417+0.0417+0.2917+0.25+3\times0.0417=1.0\) ✓. Ayrıca h<sub>2</sub>'nin yeni ağırlıklarla hatası tam \(0.25+0.25=0.5\)'tir. AdaBoost, her güncellemeden sonra son öğrenicinin hatasını rastgele tahmin seviyesine (0.5) çeker. Bu sayede sonraki tur aynı öğreniciyi tekrar seçmez.</p>
 
 <h3>Adım 4 — Tur 3</h3>
 
-<p>Şimdi #1, #4, #5 ağırlığı büyük. En iyi stump yine \(x_2 \le 1.25 \Rightarrow -1\) çıkar (Tur 1'deki ile aynı):
-yalnız #4 yanlış.</p>
+<p>Şimdi #1, #4 ve #5 ağırlığı büyüktür. En iyi stump yine \(x_2 \le 1.25 \Rightarrow -1\) çıkar (Tur 1 ile aynı). Yalnız #4 yanlıştır.</p>
 
 $$\varepsilon_3 = w_4^{(3)} = 0.2917, \qquad \alpha_3 = \tfrac{1}{2}\ln\frac{0.7083}{0.2917} = \tfrac{1}{2}\ln 2.4286 = \boxed{0.4436}$$
 
-<p>Aynı stump'ın tekrar seçilmesi normaldir; boosting'de bir öğrenici birden çok kez, farklı \(\alpha\)'larla eklenebilir.</p>
+<p>Aynı stump'ın tekrar seçilmesi normaldir. Boosting'de bir öğrenici, farklı \(\alpha\) değerleriyle birden çok kez eklenebilir.</p>
 
 <h3>Adım 5 — Birleşmiş Final Model</h3>
 
@@ -363,70 +335,58 @@ $$F(x) = 0.973\,h_1(x) + 0.896\,h_2(x) + 0.444\,h_3(x), \qquad H(x) = \text{sign
   <tr><td>\(y_i\)</td><td>+1</td><td>−1</td><td>+1</td><td>−1</td><td>+1</td><td>+1</td><td>−1</td><td>+1</td></tr>
 </table>
 
-<p>Örneğin #1: \(0.973(+1)+0.896(-1)+0.444(+1)=0.521\). Üç tur sonunda <b>7/8 doğru</b>; #4 hâlâ yanlıştır
-(\(F=0.521>0\) ama \(y=-1\)). Algoritma devam ettirilirse 4. turda bir \(x_1\) stump'ı eklenir ve <b>5. turun sonunda
-eğitim hatası sıfıra iner</b> (8/8). #4'ü, \(x_2\) değeri aynı olan #1'den ayırmak için \(x_1\) yönündeki stump'lar gerekir.</p>
+<p>Örnek #1 için: \(0.973(+1)+0.896(-1)+0.444(+1)=0.521\). Üç tur sonunda <b>7/8 doğru</b> sınıflandırılır. #4 hâlâ yanlıştır (\(F=0.521>0\) ama \(y=-1\)). Algoritma devam ederse 4. turda bir \(x_1\) stump'ı eklenir. Bu stump ile <b>5. turun sonunda eğitim hatası sıfır olur</b> (8/8). #4'ü, \(x_2\) değeri aynı olan #1'den ayırmak için \(x_1\) yönündeki stump'lar gerekir.</p>
 
 <h3>Adım 6 — Eksponansiyel Kayıp Sınırı Doğrulaması</h3>
 
 $$\prod_{t=1}^{3} 2\sqrt{\varepsilon_t(1-\varepsilon_t)}
 = 0.6614 \cdot 0.6999 \cdot 0.9091 \approx 0.421$$
 
-<p>Gerçek eğitim hatası \(1/8=0.125\le0.421\) ✓. Sınır gevşektir ama her turda küçülür: 5 tur sonunda \(\prod Z_t\approx0.272\),
-gerçek hata 0.</p>
+<p>Gerçek eğitim hatası \(1/8=0.125\le0.421\) sağlanır ✓. Sınır gevşektir. Ama her turda küçülür. 5 tur sonunda \(\prod Z_t\approx0.272\) olur. Gerçek hata ise 0'dır.</p>
 
 <h3>Adım 7 — Çözümün Yorumu</h3>
 
 <ul>
-  <li><b>Mekanizma:</b> Tur 1'in hatası #4 idi → Tur 2 #4'ü düzelten stump'ı seçti (ama #1, #5'i bozdu) → Tur 3 ağırlığı
-      artan #1, #5'i yeniden düzeltti. Turlar birbirinin hatalarını dengeler.</li>
-  <li><b>\(\alpha_t\) büyüklüğü:</b> Hatası en düşük tur (Tur 1, \(\varepsilon=0.125\)) en yüksek \(\alpha\)'ya (0.973), hatası
-      en yüksek tur (Tur 3, \(\varepsilon=0.29\)) en küçük \(\alpha\)'ya (0.444) sahip.</li>
-  <li><b>Ağırlık dinamiği:</b> 0.125'lik düz başlangıçtan 0.5, 0.29 gibi yoğun değerlere kaydı — zor örnekler odaklandı.
-      Bu, ispat (3)'ün somut görüntüsü.</li>
-  <li><b>Final güveni:</b> \(|F(x)|\) bir <b>güven skoru</b>dur: #2, #3 için 2.31 (güvenli), #1, #4, #5 için 0.52 (sınıra yakın).</li>
+  <li><b>Mekanizma:</b> Tur 1'in hatası #4'tü. Tur 2, #4'ü düzelten stump'ı seçti. Bu stump #1 ve #5'i bozdu. Tur 3, ağırlığı artan #1 ve #5'i yeniden düzeltti. Turlar birbirinin hatalarını dengeler.</li>
+  <li><b>\(\alpha_t\) büyüklüğü:</b> En düşük hatalı tur (Tur 1, \(\varepsilon=0.125\)) en büyük \(\alpha\) değerine (0.973) sahiptir. En yüksek hatalı tur (Tur 3, \(\varepsilon=0.29\)) en küçük \(\alpha\) değerine (0.444) sahiptir.</li>
+  <li><b>Ağırlık dinamiği:</b> Ağırlıklar düz 0.125 başlangıcından 0.5 ve 0.29 gibi yüksek değerlere çıktı. Zor örnekler odaklandı. Bu, ispat (3)'ün somut sonucudur.</li>
+  <li><b>Final güveni:</b> \(|F(x)|\) bir <b>güven skorudur</b>. #2 ve #3 için 2.31 (yüksek güven). #1, #4 ve #5 için 0.52 (sınıra yakın).</li>
 </ul>
 
 <div class="info-box">
-<b>Genel Sonuç:</b> AdaBoost (1) eksponansiyel kaybı greedy minimize eder; (2) optimal stump
-ağırlığı türevle bulunur (\(\alpha = \tfrac12 \ln \frac{1-\varepsilon}{\varepsilon}\)); (3) örnek
-ağırlıkları yanlışlar için katlanarak büyür; (4) eğitim hatası \(\prod Z_t\) ile sınırlıdır ve üstel olarak düşer.
-Bu problemde 3 turda 7/8, 5 turda 8/8 doğruluk elde edildi.
+<b>Genel Sonuç:</b> AdaBoost (1) eksponansiyel kaybı greedy biçimde minimize eder. (2) Optimal stump ağırlığı türevle bulunur (\(\alpha = \tfrac12 \ln \frac{1-\varepsilon}{\varepsilon}\)). (3) Yanlış örneklerin ağırlıkları üstel olarak artar. (4) Eğitim hatası \(\prod Z_t\) ile sınırlıdır ve üstel olarak düşer. Bu problemde 3 turda 7/8, 5 turda 8/8 doğruluk elde edildi.
 </div>
 
 
-<h2>4. AdaBoost Varyantlari</h2>
+<h2>4. AdaBoost Varyantları</h2>
 
 <table>
-  <tr><th>Varyant</th><th>Yil</th><th>Sinif Sayisi</th><th>Aciklama</th></tr>
-  <tr><td><b>AdaBoost.M1</b></td><td>1997</td><td>2 (ikili)</td><td>Orijinal algoritma, yukarida anlattik. Zayif ogrenici hata &lt; 0.5 olmali.</td></tr>
-  <tr><td><b>AdaBoost.M2</b></td><td>1997</td><td>K &ge; 2</td><td>Cok sinifli versiyon. Pseudo-loss kullanir.</td></tr>
-  <tr><td><b>SAMME</b></td><td>2009</td><td>K &ge; 2</td><td>Stagewise Additive Modeling. Hata siniri 1 - 1/K. K=2 icin AdaBoost.M1'e esittir.</td></tr>
-  <tr><td><b>SAMME.R</b></td><td>2009</td><td>K &ge; 2</td><td>Real (surekli) olasilik ciktisi kullanir. Genellikle SAMME'den daha hizli yakinsir.</td></tr>
-  <tr><td><b>LogitBoost</b></td><td>2000</td><td>K &ge; 2</td><td>Lojistik kayip kullanir. Exponential loss'a gore outlier'lara daha dayanikli.</td></tr>
+  <tr><th>Varyant</th><th>Yıl</th><th>Sınıf Sayısı</th><th>Açıklama</th></tr>
+  <tr><td><b>AdaBoost.M1</b></td><td>1997</td><td>2 (ikili)</td><td>Orijinal algoritma, yukarıda anlatıldı. Zayıf öğrenicinin hatası 0.5'ten küçük olmalıdır.</td></tr>
+  <tr><td><b>AdaBoost.M2</b></td><td>1997</td><td>K &ge; 2</td><td>Çok sınıflı sürüm. Pseudo-loss kullanır.</td></tr>
+  <tr><td><b>SAMME</b></td><td>2009</td><td>K &ge; 2</td><td>Stagewise Additive Modeling. Hata sınırı 1 - 1/K. K=2 için AdaBoost.M1'e eşittir.</td></tr>
+  <tr><td><b>SAMME.R</b></td><td>2009</td><td>K &ge; 2</td><td>Sürekli olasılık çıktısı kullanır. Çoğu deneyde SAMME'den daha hızlı yakınsar.</td></tr>
+  <tr><td><b>LogitBoost</b></td><td>2000</td><td>K &ge; 2</td><td>Lojistik kayıp kullanır. Eksponansiyel kayba göre aykırı değerlere (outlier) daha dayanıklıdır.</td></tr>
 </table>
 
-<h2>5. Overfitting'e Direnc</h2>
+<h2>5. Overfitting'e Direnç</h2>
 
 <div class="info-box">
-<b>AdaBoost ve Overfitting:</b> AdaBoost, pratikte sasirtici sekilde overfitting'e dayaniklidir.
-Egitim hatasi sifira dustukten sonra bile test hatasi dusmeye devam edebilir. Bunun nedeni
-<b>margin teorisi</b>'dir.
+<b>AdaBoost ve overfitting:</b> AdaBoost, pratikte şaşırtıcı biçimde overfitting'e (aşırı öğrenme) dayanıklıdır. Eğitim hatası sıfıra düştükten sonra bile test hatası düşmeye devam edebilir. Bunun nedeni <b>margin teorisidir</b>.
 </div>
 
-<b>Margin kavrami:</b> Bir ornegin margin'i \(y_i \cdot F(x_i)\) degerdir. Pozitif margin dogru
-siniflandirma, buyuk margin ise guvenliliktir. AdaBoost, her tur eklendikce margin'leri arttirir.
+<b>Margin kavramı:</b> Bir örneğin <b>margin</b> (kenar payı) değeri \(y_i \cdot F(x_i)\) değeridir. Pozitif margin doğru sınıflandırma demektir. Büyük margin ise daha güvenli sınıflandırma demektir. AdaBoost, her tur öğrenici eklendikçe margin'leri artırır.
 
 <h3>Margin'i Sayılarla Okumak</h3>
-<p>Margin'i farklı modeller arasında karşılaştırabilmek için genellikle <b>normalize edilmiş margin</b> kullanılır: \(\;y_i F(x_i) / \sum_t \alpha_t\). Bu değer \([-1, +1]\) aralığındadır; +1, tüm öğrenicilerin oybirliğiyle doğru oy verdiği anlamına gelir. Yukarıdaki 3 turluk modelde \(\sum_t \alpha_t = 0.973 + 0.896 + 0.444 = 2.313\):</p>
+<p>Margin'i farklı modeller arasında karşılaştırmak için <b>normalize edilmiş margin</b> kullanılır: \(\;y_i F(x_i) / \sum_t \alpha_t\). Bu değer \([-1, +1]\) aralığındadır. +1 değeri, tüm öğrenicilerin oybirliğiyle doğru oy verdiği anlamına gelir. Yukarıdaki 3 turluk modelde \(\sum_t \alpha_t = 0.973 + 0.896 + 0.444 = 2.313\):</p>
 <ul>
-  <li>#2 ve #3 için \(F = 2.31\) → normalize margin \(\approx 1.00\): bütün öğreniciler hemfikir.</li>
-  <li>#1, #4, #5 için \(F = 0.521\) → normalize margin \(\approx 0.225\): doğru sınıflanmış ama "kıl payı".</li>
+  <li>#2 ve #3 için \(F = 2.31\). Normalize margin yaklaşık \(1.00\) olur. Bütün öğreniciler hemfikirdir.</li>
+  <li>#1, #4 ve #5 için \(F = 0.521\). Normalize margin yaklaşık \(0.225\) olur. Bu örnekler doğru sınıflanır, ama sınıra yakındır.</li>
 </ul>
-<p>Eğitim hatası sıfıra indikten sonra bile yeni turlar bu küçük margin'leri büyütmeye devam eder. Bir benzetmeyle: sınavdan geçmiş bir öğrencinin konuyu pekiştirmeye devam etmesi gibi — not değişmez ama bilgi daha sağlam hale gelir. Margin teorisi, büyük margin'lerin yeni verilerde daha iyi genelleme anlamına geldiğini söyler.</p>
+<p>Eğitim hatası sıfıra indikten sonra bile yeni turlar bu küçük margin'leri büyütmeye devam eder. Margin teorisine göre büyük margin, yeni verilerde daha iyi genelleme demektir.</p>
 
 <h3>Neden Gürültüye Hassas? — Kayıp Fonksiyonu Karşılaştırması</h3>
-<p>Aynı margin değerleri için eksponansiyel kayıp ile lojistik kaybı (LogitBoost / Gradient Boosting'in kullandığı) karşılaştıralım:</p>
+<p>Aynı margin değerleri için eksponansiyel kayıp ile lojistik kaybı (LogitBoost ve Gradient Boosting'in kullandığı kayıp) karşılaştıralım:</p>
 <table>
   <tr><th>Margin \(m = yF(x)\)</th><th>\(e^{-m}\) (AdaBoost)</th><th>\(\ln(1+e^{-m})\) (lojistik)</th></tr>
   <tr><td>2</td><td>0.135</td><td>0.127</td></tr>
@@ -434,22 +394,22 @@ siniflandirma, buyuk margin ise guvenliliktir. AdaBoost, her tur eklendikce marg
   <tr><td>−1</td><td>2.718</td><td>1.313</td></tr>
   <tr><td>−3</td><td>20.09</td><td>3.049</td></tr>
 </table>
-<p>Doğru sınıflanan örneklerde iki kayıp neredeyse aynıdır. Ama yanlış etiketli bir örnek (model ona "çok emin şekilde ters" tahmin ettiğinde, \(m = -3\)) eksponansiyel kayıpta 20 birim ceza üretirken lojistik kayıpta yalnızca ~3 birim üretir. Kayıp üstel büyüdüğü için AdaBoost'un örnek ağırlıkları da bu tür noktalarda katlanarak artar ve sonraki öğreniciler gürültüyü "düzeltmeye" uğraşır. Bu, aşağıdaki "gürültülü veride LogitBoost / Gradient Boosting tercih edin" önerisinin matematiksel gerekçesidir.</p>
+<p>Doğru sınıflanan örneklerde iki kayıp neredeyse aynıdır. Yanlış etiketli bir örnekte model çok emin biçimde ters tahmin verdiğinde (\(m = -3\)), eksponansiyel kayıp 20 birim ceza üretir. Lojistik kayıp ise yalnızca yaklaşık 3 birim üretir. Eksponansiyel kayıp üstel büyüdüğü için AdaBoost, bu tür örneklerin ağırlığını da üstel olarak artırır. Sonraki öğreniciler gürültüyü düzeltmeye çalışır. Bu, aşağıdaki "gürültülü veride LogitBoost / Gradient Boosting tercih edin" önerisinin matematiksel gerekçesidir.</p>
 
 <b>Overfitting olabilecek durumlar:</b>
 <ul>
-  <li><b>Gurultulu veri:</b> Yanlis etiketli orneklerin agirligi surekli artar, model bu outlier'lara asar</li>
-  <li><b>Cok fazla tur (T):</b> Karmasik zayif ogrenicilerle birlikte asiri uyum olusabilir</li>
-  <li><b>Derin karar agaclari:</b> Stump yerine derin agac kullanilirsa overfitting riski artar</li>
+  <li><b>Gürültülü veri:</b> Yanlış etiketli örneklerin ağırlığı sürekli artar. Model bu aykırı değerlere takılır.</li>
+  <li><b>Çok fazla tur (T):</b> Karmaşık zayıf öğrenicilerle birlikte aşırı uyum oluşabilir.</li>
+  <li><b>Derin karar ağaçları:</b> Stump yerine derin ağaç kullanılırsa overfitting riski artar.</li>
 </ul>
 
 <div class="warn-box">
-<b>Oneriler:</b>
+<b>Öneriler:</b>
 <ul>
-  <li>Zayif ogrenici olarak <b>stump veya sig agac</b> (max_depth=1-3) kullanin</li>
-  <li><b>learning_rate</b> parametresiyle kucuk adimlar atin (shrinkage)</li>
-  <li><b>n_estimators</b>'i cross-validation ile secin</li>
-  <li>Gurultulu veri icin AdaBoost yerine <b>Gradient Boosting</b> veya <b>LogitBoost</b> tercih edin</li>
+  <li>Zayıf öğrenici olarak <b>stump</b> veya sığ ağaç (max_depth=1-3) kullanın</li>
+  <li><b>learning_rate</b> parametresiyle küçük adımlar atın (shrinkage)</li>
+  <li><b>n_estimators</b> değerini cross-validation ile seçin</li>
+  <li>Gürültülü veri için AdaBoost yerine <b>Gradient Boosting</b> veya <b>LogitBoost</b> tercih edin</li>
 </ul>
 </div>
 
@@ -546,39 +506,39 @@ Birikimli dogruluk (her tur sonrasi):
 
 5-Fold CV Dogruluk: 0.8860 (+/- 0.0185)
 Her fold: [0.9  0.89 0.85 0.89 0.9 ]</pre>
-<p><b>Yorum:</b> İlk iki turun \(\varepsilon\) değerleri elle hesapla aynıdır; \(\alpha\)'lar ise tam 2 katıdır (sklearn \(\ln\frac{1-\varepsilon}{\varepsilon}\) kullanır, ½ çarpanı yok — tahmini değiştirmez). Tur 3 farkı ve ayrıntılar için aşağıdaki Örnek 5'e bakın. Üç tur sonunda doğruluk 7/8'dir; elle hesapla uyumludur.</p>
+<p><b>Yorum:</b> İlk iki turun \(\varepsilon\) değerleri elle hesapla aynıdır. \(\alpha\) değerleri ise tam 2 katıdır. sklearn, \(\ln\frac{1-\varepsilon}{\varepsilon}\) kullanır ve ½ çarpanı yoktur. Bu, tahmini değiştirmez. Tur 3 farkı için aşağıdaki Örnek 5'e bakın. Üç tur sonunda doğruluk 7/8'dir. Bu, elle hesapla uyumludur.</p>
 
 <h3>DecisionTreeClassifier Parametreleri</h3>
 <table>
-  <tr><th>Parametre</th><th>Varsayilan</th><th>Aciklama</th></tr>
-  <tr><td><code>max_depth</code></td><td><code>None</code></td><td>Agacin maksimum derinligi. <code>None</code> ise tum yapraklar saf olana kadar buyur.</td></tr>
-  <tr><td><code>criterion</code></td><td><code>'gini'</code></td><td>Bolme kalitesi: <code>'gini'</code> veya <code>'entropy'</code>.</td></tr>
-  <tr><td><code>min_samples_split</code></td><td><code>2</code></td><td>Bolunme icin gereken minimum ornek sayisi.</td></tr>
-  <tr><td><code>min_samples_leaf</code></td><td><code>1</code></td><td>Yaprakta bulunmasi gereken minimum ornek.</td></tr>
-  <tr><td><code>max_features</code></td><td><code>None</code></td><td>Her bolmede degerlendirilecek ozellik sayisi.</td></tr>
+  <tr><th>Parametre</th><th>Varsayılan</th><th>Açıklama</th></tr>
+  <tr><td><code>max_depth</code></td><td><code>None</code></td><td>Ağacın maksimum derinliği. <code>None</code> ise tüm yapraklar saf olana kadar büyür.</td></tr>
+  <tr><td><code>criterion</code></td><td><code>'gini'</code></td><td>Bölme kalitesi: <code>'gini'</code> veya <code>'entropy'</code>.</td></tr>
+  <tr><td><code>min_samples_split</code></td><td><code>2</code></td><td>Bölünme için gereken minimum örnek sayısı.</td></tr>
+  <tr><td><code>min_samples_leaf</code></td><td><code>1</code></td><td>Yaprakta bulunması gereken minimum örnek sayısı.</td></tr>
+  <tr><td><code>max_features</code></td><td><code>None</code></td><td>Her bölmede değerlendirilecek özellik sayısı.</td></tr>
   <tr><td><code>random_state</code></td><td><code>None</code></td><td>Rastgelelik tohumu.</td></tr>
 </table>
 
 <h3>AdaBoostClassifier Parametreleri</h3>
 <table>
-  <tr><th>Parametre</th><th>Varsayilan</th><th>Aciklama</th></tr>
-  <tr><td><code>estimator</code></td><td><code>None</code></td><td>Baz ogrenici. <code>None</code> ise decision stump (<code>max_depth=1</code>) kullanilir.</td></tr>
-  <tr><td><code>n_estimators</code></td><td><code>50</code></td><td>Maksimum zayif ogrenici sayisi.</td></tr>
-  <tr><td><code>learning_rate</code></td><td><code>1.0</code></td><td>Her ogrennicinin katkisini olcekler. Kucuk deger + cok ogrenici daha iyi sonuc verebilir.</td></tr>
-  <tr><td><code>algorithm</code></td><td><code>'SAMME'</code></td><td>sklearn 1.6+ surumunde yalnizca <code>'SAMME'</code> (sinif tabanli) vardir; eski surumlerde varsayilan <code>'SAMME.R'</code> (olasilik tabanli) idi.</td></tr>
+  <tr><th>Parametre</th><th>Varsayılan</th><th>Açıklama</th></tr>
+  <tr><td><code>estimator</code></td><td><code>None</code></td><td>Temel öğrenici. <code>None</code> ise decision stump (<code>max_depth=1</code>) kullanılır.</td></tr>
+  <tr><td><code>n_estimators</code></td><td><code>50</code></td><td>En fazla zayıf öğrenici sayısı.</td></tr>
+  <tr><td><code>learning_rate</code></td><td><code>1.0</code></td><td>Her öğrenicinin katkısını ölçekler. Küçük değer ve çok öğrenici daha iyi sonuç verebilir.</td></tr>
+  <tr><td><code>algorithm</code></td><td><code>'SAMME'</code></td><td>sklearn 1.6+ sürümünde yalnızca <code>'SAMME'</code> (sınıf tabanlı) vardır. Eski sürümlerde varsayılan <code>'SAMME.R'</code> (olasılık tabanlı) idi.</td></tr>
   <tr><td><code>random_state</code></td><td><code>None</code></td><td>Rastgelelik tohumu.</td></tr>
 </table>
 
 <h3>accuracy_score Parametreleri</h3>
 <table>
-  <tr><th>Parametre</th><th>Varsayilan</th><th>Aciklama</th></tr>
-  <tr><td><code>y_true</code></td><td>—</td><td>Gercek etiketler (zorunlu).</td></tr>
+  <tr><th>Parametre</th><th>Varsayılan</th><th>Açıklama</th></tr>
+  <tr><td><code>y_true</code></td><td>—</td><td>Gerçek etiketler (zorunlu).</td></tr>
   <tr><td><code>y_pred</code></td><td>—</td><td>Tahmin edilen etiketler (zorunlu).</td></tr>
-  <tr><td><code>normalize</code></td><td><code>True</code></td><td><code>True</code> ise oran doner (0-1), <code>False</code> ise dogru tahmin sayisi doner.</td></tr>
-  <tr><td><code>sample_weight</code></td><td><code>None</code></td><td>Ornek agirliklari. Bazi orneklerin daha onemli oldugu durumlarda kullanilir.</td></tr>
+  <tr><td><code>normalize</code></td><td><code>True</code></td><td><code>True</code> ise oranı döndürür (0-1). <code>False</code> ise doğru tahmin sayısını döndürür.</td></tr>
+  <tr><td><code>sample_weight</code></td><td><code>None</code></td><td>Örnek ağırlıkları. Bazı örneklerin daha önemli olduğu durumlarda kullanılır.</td></tr>
 </table>
 <div class="info-box">
-<b>Onemli:</b> <code>accuracy_score</code> dengesiz veri setlerinde yaniltici olabilir. Ornegin %95 negatif sinifta her zaman "negatif" tahmin etmek %95 accuracy verir. Dengesiz veride <code>f1_score</code>, <code>precision_score</code>, <code>recall_score</code> veya <code>balanced_accuracy_score</code> kullanin.
+<b>Önemli:</b> <code>accuracy_score</code> dengesiz veri setlerinde yanıltıcı olabilir. Örneğin örneklerin %95'i negatif sınıftaysa, her zaman "negatif" tahmin etmek %95 doğruluk verir. Dengesiz veride <code>f1_score</code>, <code>precision_score</code>, <code>recall_score</code> veya <code>balanced_accuracy_score</code> kullanın.
 </div>
 
 <h2>✍️ Çözümlü Örnekler</h2>
@@ -586,84 +546,83 @@ Her fold: [0.9  0.89 0.85 0.89 0.9 ]</pre>
 <div class="info-box"><b>Örnek 1 (kolay) — \(\alpha\)'yı hatadan hesapla</b><br>
 <b>Soru:</b> \(\varepsilon=0.2\), \(0.5\) ve \(0.6\) için \(\alpha\) nedir?</div>
 <p><b>Çözüm:</b> \(\alpha(0.2)=\tfrac12\ln\frac{0.8}{0.2}=\tfrac12\ln4=0.693\); \(\alpha(0.5)=\tfrac12\ln1=0\); \(\alpha(0.6)=\tfrac12\ln\frac{0.4}{0.6}=-0.203\).</p>
-<p><b>Sonuç:</b> 0.693, 0, −0.203. Negatif \(\alpha\), öğrenicinin oyunu tersine çevirerek kullanılması demektir.</p>
-<div class="warn-box"><b>İpucu:</b> \(\varepsilon=0\) olursa \(\alpha=\infty\) olur; uygulamalar bu yüzden \(\varepsilon\)'a küçük bir sayı ekler ya da mükemmel öğrenicide durur.</div>
+<p><b>Sonuç:</b> 0.693, 0, −0.203. Negatif \(\alpha\) değeri, öğrenicinin oyunun ters çevrilmesi demektir.</p>
+<div class="warn-box"><b>İpucu:</b> \(\varepsilon=0\) olursa \(\alpha=\infty\) olur. Bu nedenle uygulamalar \(\varepsilon\)'a küçük bir sayı ekler. Ya da mükemmel öğrenicide algoritma durur.</div>
 
 <div class="info-box"><b>Örnek 2 (kolay) — Bir tur ağırlık güncellemesi</b><br>
-<b>Soru:</b> 10 örnek, ağırlıklar eşit (0.1). Stump 2 örneği yanlış sınıflandırıyor. Yeni ağırlıklar?</div>
+<b>Soru:</b> 10 örnek var ve ağırlıklar eşittir (0.1). Stump 2 örneği yanlış sınıflandırıyor. Yeni ağırlıklar nedir?</div>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>\(\varepsilon=2\times0.1=0.2\), \(\alpha=0.693\), \(e^{\alpha}=2\), \(e^{-\alpha}=0.5\).</li>
-<li>Normalize öncesi: yanlışlar \(0.1\times2=0.2\), doğrular \(0.1\times0.5=0.05\).</li>
+<li>Normalizasyondan önce: yanlışlar \(0.1\times2=0.2\), doğrular \(0.1\times0.5=0.05\).</li>
 <li>\(Z=2(0.2)+8(0.05)=0.8\) (formül: \(2\sqrt{0.2\cdot0.8}=0.8\) ✓).</li>
-<li>Normalize: yanlışlar \(0.2/0.8=0.25\), doğrular \(0.05/0.8=0.0625\).</li>
+<li>Normalize edin: yanlışlar \(0.2/0.8=0.25\), doğrular \(0.05/0.8=0.0625\).</li>
 </ol>
-<p><b>Sonuç:</b> Yanlış iki örnek toplam ağırlığın yarısını (\(2\times0.25=0.5\)) taşır.</p>
-<div class="warn-box"><b>Sık yapılan hata:</b> Normalize etmeyi unutmak; ağırlıklar toplamı 1 olmazsa bir sonraki \(\varepsilon\) yanlış çıkar.</div>
+<p><b>Sonuç:</b> Yanlış iki örnek, toplam ağırlığın yarısını (\(2\times0.25=0.5\)) taşır.</p>
+<div class="warn-box"><b>Sık yapılan hata:</b> Normalize etmeyi unutmak. Ağırlıkların toplamı 1 olmazsa bir sonraki \(\varepsilon\) yanlış çıkar.</div>
 
 <div class="info-box"><b>Örnek 3 (orta) — Final karar</b><br>
 <b>Soru:</b> Yukarıdaki üç turluk modelde yeni bir nokta için \(h_1=+1,\ h_2=-1,\ h_3=-1\). Tahmin nedir?</div>
 <p><b>Çözüm:</b> \(F=0.973-0.896-0.444=-0.367<0\).</p>
-<p><b>Sonuç:</b> \(H=-1\). İki "zayıf" oy (0.896+0.444=1.34), tek başına en güçlü öğreniciyi (0.973) yendi.</p>
+<p><b>Sonuç:</b> \(H=-1\). İki zayıf oy (0.896+0.444=1.34), tek başına en güçlü öğreniciyi (0.973) yendi.</p>
 
 <div class="info-box"><b>Örnek 4 (orta) — Kaç tur gerekir?</b><br>
 <b>Soru:</b> Her turda \(\varepsilon_t=0.3\) olsun, \(n=100\). Eğitim hatasının <b>sıfır</b> olmasını garanti etmek için kaç tur yeter?</div>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>\(Z=2\sqrt{0.3\cdot0.7}=2\sqrt{0.21}=0.9165\).</li>
-<li>Eğitim hatası \(k/100\) biçimindedir; \(\prod Z_t=0.9165^T<1/100\) ise hata 0 olmak zorundadır.</li>
+<li>Eğitim hatası \(k/100\) biçimindedir. \(\prod Z_t=0.9165^T<1/100\) ise hata sıfır olmak zorundadır.</li>
 <li>\(T>\frac{\ln0.01}{\ln0.9165}=\frac{-4.605}{-0.0872}=52.8\).</li>
 </ol>
-<p><b>Sonuç:</b> \(T=53\) tur yeter (sınır kötümser; pratikte genelde daha erken olur).</p>
+<p><b>Sonuç:</b> \(T=53\) tur yeterlidir. Bu sınır kötümserdir. Pratikte bu sayı daha küçük çıkabilir.</p>
 
 <div class="info-box"><b>Örnek 5 (zor) — scikit-learn çıktısını teoriyle eşleştir</b><br>
-<b>Soru:</b> Sayfadaki kod çıktısında Tur 1: \(\varepsilon=0.125\), <code>estimator_weights_</code> \(=1.9459\). Elle bulduğumuz \(\alpha_1=0.973\) ile neden farklı? Tur 3 hatası neden 0.375 (elle 0.2917)?</div>
+<b>Soru:</b> Sayfadaki kod çıktısında Tur 1 için \(\varepsilon=0.125\) ve <code>estimator_weights_</code> \(=1.9459\) vardır. Elle bulduğumuz \(\alpha_1=0.973\) ile neden farklı? Tur 3 hatası neden 0.375 (elle 0.2917)?</div>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>scikit-learn SAMME'yi \(\alpha=\ln\frac{1-\varepsilon}{\varepsilon}+\ln(K-1)\) ile kullanır; \(K=2\)'de \(\alpha=\ln7=1.9459=2\times0.973\). Tüm \(\alpha\)'lar 2 ile çarpıldığından \(\text{sign}(F)\) değişmez; tahminler aynıdır. (Tur 2: \(\ln6=1.7918=2\times0.8959\) ✓.)</li>
-<li>Ağırlıklar da \(e^{\alpha}\) yerine \(e^{2\alpha}\) ile çarpılmaz; sklearn yalnızca <b>yanlışları</b> \(e^{\alpha_{\text{sk}}}=(1-\varepsilon)/\varepsilon\) ile çarpar ve normalize eder — normalize sonrası sonuç bizimkiyle aynıdır.</li>
-<li>Tur 3 farkı: sklearn'in stump'ı ağırlıklı <b>Gini</b>'yi küçültür, ağırlıklı <b>hatayı</b> değil. Bu turda iki kriter farklı stump seçer (sklearn'inki \(\varepsilon=0.375\)).</li>
+<li>scikit-learn, SAMME'yi \(\alpha=\ln\frac{1-\varepsilon}{\varepsilon}+\ln(K-1)\) ile kullanır. \(K=2\) için \(\alpha=\ln7=1.9459=2\times0.973\) olur. Tüm \(\alpha\) değerleri 2 ile çarpılmıştır. Bu nedenle \(\text{sign}(F)\) değişmez ve tahminler aynı kalır. (Tur 2: \(\ln6=1.7918=2\times0.8959\) ✓.)</li>
+<li>Ağırlıklar da farklı hesaplanır. sklearn, yalnızca <b>yanlışları</b> \(e^{\alpha_{\text{sk}}}=(1-\varepsilon)/\varepsilon\) ile çarpar ve normalize eder. Normalizasyondan sonra sonuç bizimkiyle aynıdır.</li>
+<li>Tur 3 farkı şöyle açıklanır. sklearn'in stump'ı ağırlıklı <b>Gini</b> değerini küçültür, ağırlıklı <b>hatayı</b> değil. Bu turda iki kriter farklı stump seçer. sklearn'in stump'ının hatası \(\varepsilon=0.375\) olur.</li>
 </ol>
-<p><b>Sonuç:</b> Ölçek farkı (×2) zararsızdır; stump seçim kriteri farkı ise sonuçların elle hesaptan sapmasına yol açabilir.</p>
-<div class="warn-box"><b>İpucu:</b> scikit-learn 1.6'da <code>algorithm</code> parametresi kullanımdan kaldırılmıştır (SAMME.R silindi, her zaman SAMME çalışır); kodda vermek yalnızca uyarı üretir.</div>
+<p><b>Sonuç:</b> Ölçek farkı (×2) sonucu değiştirmez. Stump seçim kriteri farkı ise elle hesaptan sapmaya yol açar.</p>
+<div class="warn-box"><b>İpucu:</b> scikit-learn 1.6'da <code>algorithm</code> parametresi kullanımdan kaldırılmıştır. SAMME.R silinmiştir ve her zaman SAMME çalışır. Kodda bu parametreyi vermek yalnızca uyarı üretir.</div>
 
 <div class="warn-box">
 <b>Sık yapılan hatalar / kavram yanılgıları:</b>
 <ul>
-  <li><b>Etiketleri \(\{0, 1\}\) ile kodlayıp formülleri olduğu gibi kullanmak:</b> \(w_i e^{-\alpha y_i h(x_i)}\) güncellemesi \(y_i, h(x_i) \in \{-1, +1\}\) varsayar. \(y = 0\) ise üs sıfır olur ve doğru/yanlış ayrımı kaybolur. Elle hesapta önce \(-1/+1\)'e çevir.</li>
+  <li><b>Etiketleri \(\{0, 1\}\) ile kodlayıp formülleri olduğu gibi kullanmak:</b> \(w_i e^{-\alpha y_i h(x_i)}\) güncellemesi \(y_i, h(x_i) \in \{-1, +1\}\) varsayar. \(y = 0\) ise üs sıfır olur ve doğru/yanlış ayrımı kaybolur. Elle hesapta önce \(-1\) ve \(+1\) değerlerine çevirin.</li>
   <li><b>"\(\varepsilon\) küçükse ağırlık büyür" ile "örnek ağırlığı" kavramlarını karıştırmak:</b> \(\alpha_t\) öğreniciye, \(w_i\) örneğe aittir. Biri oylamadaki söz hakkını, diğeri eğitimdeki önemi belirler.</li>
-  <li><b>Özellik ölçeklemeyi zorunlu sanmak:</b> Zayıf öğrenici karar ağacı/stump ise eşik tabanlı çalıştığı için standardizasyon sonucu değiştirmez.</li>
-  <li><b>Daha güçlü öğrenicinin her zaman daha iyi olacağını düşünmek:</b> Öğrenici çok güçlüyse ilk turda \(\varepsilon \approx 0\) olur, \(\alpha\) patlar ve boosting'in "adaptif" kısmı devre dışı kalır.</li>
+  <li><b>Özellik ölçeklemeyi zorunlu sanmak:</b> Zayıf öğrenici karar ağacı veya stump ise eşik tabanlı çalışır. Bu nedenle standardizasyon sonucu değiştirmez.</li>
+  <li><b>Daha güçlü öğrenicinin her zaman daha iyi olacağını düşünmek:</b> Öğrenici çok güçlüyse ilk turda \(\varepsilon \approx 0\) olur. Bu durumda \(\alpha\) çok büyür ve boosting'in adaptif kısmı devre dışı kalır.</li>
 </ul>
 </div>
 
-<p><b>Sahada AdaBoost:</b> En bilinen uygulaması Viola–Jones yüz algılayıcısıdır (2001): binlerce basit dikdörtgen (Haar) özelliği arasından AdaBoost hem özellik seçimi yapar hem de bunları ağırlıklı oylamayla birleştirir; sınıflandırıcıların ardışık "kaskad" şeklinde dizilmesiyle düşük donanımlı cihazlarda bile gerçek zamanlı yüz tespiti mümkün olmuştur. Bugün tablo verisinde yerini büyük ölçüde gradient boosting kütüphanelerine bırakmış olsa da AdaBoost, az sayıda hiperparametresi ve yorumlanabilir ağırlıkları sayesinde hâlâ iyi bir başlangıç modeli ve boosting fikrini öğrenmek için en temiz örnektir.</p>
+<p><b>Sahada AdaBoost:</b> En bilinen uygulaması Viola–Jones yüz algılayıcısıdır (2001). Binlerce basit dikdörtgen (Haar) özelliği arasından AdaBoost hem özellik seçer hem de bunları ağırlıklı oylamayla birleştirir. Sınıflandırıcılar ardışık bir <b>kaskad</b> (cascade) yapısında dizilir. Bu yapı, düşük donanımlı cihazlarda bile gerçek zamanlı yüz tespitini mümkün kılmıştır. Bugün tablo verisinde AdaBoost'un yerini büyük ölçüde gradient boosting kütüphaneleri almıştır. Yine de AdaBoost, az sayıda hiperparametresi ve yorumlanabilir ağırlıklarıyla iyi bir başlangıç modelidir. Boosting fikrini öğrenmek için de en sade örnektir.</p>
 
-<h2>7. Ozet</h2>
+<h2>7. Özet</h2>
 
 <table>
-  <tr><th>Kavram</th><th>Aciklama</th></tr>
-  <tr><td>Ensemble</td><td>Birden fazla modeli birlestirme</td></tr>
-  <tr><td>Boosting</td><td>Modelleri sirayla egitme, her biri oncekinin hatalarindan ogrenir</td></tr>
-  <tr><td>Zayif Ogrenici</td><td>Rastgeleden biraz daha iyi (hata &lt; 0.5)</td></tr>
-  <tr><td>Decision Stump</td><td>Tek dallanmali karar agaci</td></tr>
-  <tr><td>\(\varepsilon\)</td><td>Agirlikli hata orani</td></tr>
-  <tr><td>\(\alpha\)</td><td>Ogrenici agirligi = 0.5 ln((1-e)/e)</td></tr>
-  <tr><td>Agirlik guncelleme</td><td>Yanlis &rarr; agirlik artar, Dogru &rarr; agirlik duser</td></tr>
-  <tr><td>Final model</td><td>sign(toplam alpha * h(x))</td></tr>
-  <tr><td>Loss</td><td>Exponential loss: exp(-y*F(x))</td></tr>
-  <tr><td>Margin</td><td>y*F(x) — buyuk margin = guvence</td></tr>
+  <tr><th>Kavram</th><th>Açıklama</th></tr>
+  <tr><td>Ensemble</td><td>Birden fazla modeli birleştirme</td></tr>
+  <tr><td>Boosting</td><td>Modelleri sırayla eğitme. Her model, öncekinin hatalarından öğrenir.</td></tr>
+  <tr><td>Zayıf Öğrenici</td><td>Rastgeleden biraz daha iyi (hata &lt; 0.5)</td></tr>
+  <tr><td>Decision Stump</td><td>Tek dallanmalı karar ağacı</td></tr>
+  <tr><td>\(\varepsilon\)</td><td>Ağırlıklı hata oranı</td></tr>
+  <tr><td>\(\alpha\)</td><td>Öğrenici ağırlığı = 0.5 ln((1-ε)/ε)</td></tr>
+  <tr><td>Ağırlık güncelleme</td><td>Yanlış &rarr; ağırlık artar, Doğru &rarr; ağırlık düşer</td></tr>
+  <tr><td>Final model</td><td>sign(toplam α * h(x))</td></tr>
+  <tr><td>Kayıp</td><td>Eksponansiyel kayıp: exp(-y*F(x))</td></tr>
+  <tr><td>Margin</td><td>y*F(x). Büyük margin, daha güvenli sınıflandırma demektir.</td></tr>
 </table>
 
 <div class="tip-box">
-<b>Sonuc:</b> AdaBoost, basit zayif ogrenicileri akillica birlestirerek guclu modeller olusturur.
-Her turda yanlis siniflandirilan orneklere odaklanarak "zor" ornekleri ogrenmeye calisir.
-Margin teorisi sayesinde overfitting'e karsi dayaniklidir. Gradient Boosting'in (XGBoost, LightGBM)
-atasi olarak makine ogrenmesinin en onemli algoritmalarindan biridir.
+<b>Sonuç:</b> AdaBoost, basit zayıf öğrenicileri akıllıca birleştirerek güçlü modeller oluşturur.
+Her turda yanlış sınıflandırılan örneklere odaklanarak zor örnekleri öğrenmeye çalışır.
+Margin teorisi sayesinde overfitting'e karşı dayanıklıdır. Gradient Boosting yöntemlerinin (XGBoost, LightGBM) öncüsüdür ve makine öğrenmesinin en önemli algoritmalarından biridir.
 </div>
 
             </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

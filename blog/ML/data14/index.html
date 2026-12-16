@@ -87,7 +87,7 @@
 <b>Bu derste öğreneceklerin:</b>
 <ul>
   <li>LightGBM'in gradient boosting ailesindeki yerini ve XGBoost'tan farkını,</li>
-  <li><b>Histogram tabanlı</b> bölme aramasını ve <b>histogram çıkarma</b> hilesini,</li>
+  <li><b>Histogram tabanlı</b> bölme aramasını ve <b>histogram çıkarma</b> tekniğini,</li>
   <li><b>Leaf-wise (best-first)</b> ağaç büyütmeyi ve <code>num_leaves</code> / <code>max_depth</code> ilişkisini,</li>
   <li><b>GOSS</b> ve <b>EFB</b> ile çok büyük veride hız kazanımını,</li>
   <li>İkinci dereceden kazanç (gain) formülünü elle hesaplamayı ve LightGBM'i scikit-learn arayüzüyle kullanmayı.</li>
@@ -95,38 +95,38 @@
 </div>
 
 <h2>1. Sezgi: Gradient Boosting'i Hızlandırmak</h2>
-<p><b>Gradient boosting</b> (Ders 13), ağaçları sırayla ekler; her yeni ağaç önceki modelin hatalarını (kaybın gradyanını) düzeltmeye çalışır. Klasik uygulamada en pahalı adım, her düğümde <b>her özellik için her olası eşiği</b> denemektir: \(n\) örnek ve \(p\) özellik için kabaca \(O(n\cdot p)\) iş, üstelik bunun için veriyi her özelliğe göre sıralamak gerekir.</p>
-<p><b>LightGBM</b> (Light Gradient Boosting Machine, Microsoft, 2017) aynı fikri korur ama dört mühendislik hilesiyle çok daha hızlı ve bellek dostu yapar:</p>
+<p><b>Gradient boosting</b> (Ders 13), ağaçları sırayla ekler. Her yeni ağaç, önceki modelin hatalarını düzeltmeye çalışır. Bu hatalar kaybın gradyanıyla ölçülür. Klasik uygulamada en pahalı adım, her düğümde her özellik için her olası eşiği denemektir. \(n\) örnek ve \(p\) özellik için iş kabaca \(O(n\cdot p)\) olur. Ayrıca veriyi her özelliğe göre sıralamak gerekir.</p>
+<p><b>LightGBM</b> (Light Gradient Boosting Machine, Microsoft, 2017) aynı fikri korur. Dört teknikle daha hızlı ve bellek dostu çalışır:</p>
 <table>
-  <tr><th>Hile</th><th>Ne yapar?</th><th>Kazanç</th></tr>
-  <tr><td><b>Histogram</b></td><td>Sürekli değerleri ≤255 kutuya (bin) böler; eşikler yalnızca kutu sınırlarıdır</td><td>Aday eşik sayısı \(n\)'den 255'e iner, bellek azalır</td></tr>
+  <tr><th>Teknik</th><th>Ne yapar?</th><th>Kazanç</th></tr>
+  <tr><td><b>Histogram</b></td><td>Sürekli değerleri en çok 255 kutuya (bin) böler. Eşikler yalnızca kutu sınırlarıdır.</td><td>Aday eşik sayısı \(n\)'den 255'e düşer, bellek azalır</td></tr>
   <tr><td><b>Leaf-wise büyüme</b></td><td>Her adımda kaybı en çok düşüren <b>tek yaprağı</b> böler</td><td>Aynı yaprak sayısıyla daha düşük kayıp</td></tr>
   <tr><td><b>GOSS</b></td><td>Gradyanı küçük (zaten iyi öğrenilmiş) örneklerin bir kısmını atar</td><td>Daha az örnekle bölme arama</td></tr>
   <tr><td><b>EFB</b></td><td>Aynı anda sıfırdan farklı olmayan seyrek özellikleri tek sütunda birleştirir</td><td>Daha az özellik</td></tr>
 </table>
 
 <h2>2. Arkasındaki Matematik: İkinci Dereceden Kazanç</h2>
-<p>XGBoost gibi LightGBM de kaybın her örnek için birinci türevini (\(g_i\), <b>gradyan</b>) ve ikinci türevini (\(h_i\), <b>hessian</b>) kullanır. Bir yaprağa düşen örneklerin toplamları \(G=\sum g_i\), \(H=\sum h_i\) olsun. L2 düzenlileştirme \(\lambda\) ile:</p>
+<p>XGBoost gibi LightGBM de kaybın iki türevini kullanır. Birinci türev her örnek için \(g_i\) (<b>gradyan</b>) değerini verir. İkinci türev \(h_i\) (<b>hessian</b>) değerini verir. Bir yaprağa düşen örneklerin toplamları \(G=\sum g_i\) ve \(H=\sum h_i\) olsun. L2 düzenlileştirme \(\lambda\) ile:</p>
 $$w^*=-\frac{G}{H+\lambda}\qquad(\text{optimal yaprak değeri})$$
 $$\text{Gain}=\frac12\left[\frac{G_L^2}{H_L+\lambda}+\frac{G_R^2}{H_R+\lambda}-\frac{(G_L+G_R)^2}{H_L+H_R+\lambda}\right]$$
-<p>Gain, bölmenin kaybı ne kadar azalttığıdır; büyük olan bölme seçilir. Kare hata kaybında \(g_i=\hat y_i-y_i\) ve \(h_i=1\)'dir; log-loss'ta \(g_i=p_i-y_i\), \(h_i=p_i(1-p_i)\).</p>
-<p><b>Bu formüller nereden çıkıyor?</b> Yeni ağaç, bir yaprağa düşen her örneğin tahminine aynı \(w\) değerini ekler. Kaybın bu küçük değişime tepkisini <b>ikinci dereceden Taylor açılımıyla</b> yaklaşık yazarız: \(\ell(y_i,\hat y_i+w)\approx \ell(y_i,\hat y_i)+g_i\,w+\tfrac12 h_i\,w^2\). Sabit kısmı atıp yaprağın tüm örneklerini topladığımızda ve L2 cezasını eklediğimizde:</p>
+<p>Gain, bölmenin kaybı ne kadar azalttığını gösterir. Büyük gain'li bölme seçilir. Kare hata kaybında \(g_i=\hat y_i-y_i\) ve \(h_i=1\)'dir. Log-loss'ta \(g_i=p_i-y_i\) ve \(h_i=p_i(1-p_i)\)'dir.</p>
+<p><b>Bu formüller nereden çıkıyor?</b> Yeni ağaç, bir yaprağa düşen her örneğin tahminine aynı \(w\) değerini ekler. Kaybın bu küçük değişime tepkisini <b>ikinci dereceden Taylor açılımıyla</b> yaklaşık yazarız: \(\ell(y_i,\hat y_i+w)\approx \ell(y_i,\hat y_i)+g_i\,w+\tfrac12 h_i\,w^2\). Sabit kısmı atarız. Yaprağın tüm örneklerini toplar ve L2 cezasını ekleriz:</p>
 $$\mathcal{L}(w)\approx G\,w+\tfrac12\,(H+\lambda)\,w^2$$
-<p>Bu, \(w\)'ye göre bir paraboldür. Türevi sıfıra eşitlersek \(G+(H+\lambda)w=0\), yani \(w^*=-G/(H+\lambda)\) bulunur. \(w^*\)'ı geri koyunca yaprağın ulaşabileceği en düşük kayıp \(-\tfrac12\,G^2/(H+\lambda)\) olur. Gain formülü de buradan gelir: "bölmeden önceki kayıp − iki çocuğun kayıpları toplamı". İşaretler ters döndüğü için köşeli parantezde çocukların terimleri artı, ebeveynin terimi eksi olarak görünür.</p>
-<p>Kare hatadaki \(g_i\) ve \(h_i\) değerleri de bu çerçeveden okunabilir: \(\ell=\tfrac12(\hat y-y)^2\) için \(\partial\ell/\partial\hat y=\hat y-y\) ve \(\partial^2\ell/\partial\hat y^2=1\)'dir. O hâlde \(\lambda=0\) iken \(w^*=-\sum(\hat y_i-y_i)/n\), yani yaprağın <b>ortalama artığı</b> olur; klasik gradient boosting'in yaptığı da tam olarak budur.</p>
-<div class="warn-box"><b>⚠️ Dikkat:</b> \(\lambda=0\) iken Gain negatif olamaz; \(\lambda&gt;0\) iken ise çok küçük, hatta negatif çıkabilir (ör. \(G_L=G_R=1,\ H_L=H_R=0,\ \lambda=1\) için Gain \(=\tfrac12(1+1-4)=-1\)) ve böyle bir bölme yapılmaz. Çok küçük gain'li bölmeler de yapılırsa ağaç gürültüyü öğrenir. LightGBM'de <code>min_split_gain</code> (varsayılan 0) bir bölmenin kabul edilmesi için gereken en küçük kazancı belirler.</div>
+<p>Bu, \(w\)'ye göre bir paraboldür. Türevi sıfıra eşitleriz: \(G+(H+\lambda)w=0\). Buradan \(w^*=-G/(H+\lambda)\) çıkar. \(w^*\) değerini yerine koyarsak yaprağın ulaşabileceği en düşük kayıp \(-\tfrac12\,G^2/(H+\lambda)\) olur. Gain formülü de buradan gelir: "bölmeden önceki kayıp − iki çocuğun kayıpları toplamı". İşaretler ters döndüğü için köşeli parantezde çocukların terimleri artı, ebeveynin terimi eksi görünür.</p>
+<p>Kare hatadaki \(g_i\) ve \(h_i\) değerleri bu çerçeveden okunabilir. \(\ell=\tfrac12(\hat y-y)^2\) için \(\partial\ell/\partial\hat y=\hat y-y\) ve \(\partial^2\ell/\partial\hat y^2=1\)'dir. O hâlde \(\lambda=0\) iken \(w^*=-\sum(\hat y_i-y_i)/n\) olur. Bu, yaprağın <b>ortalama artığıdır</b>. Klasik gradient boosting de tam olarak bunu yapar.</p>
+<div class="warn-box"><b>Dikkat:</b> \(\lambda=0\) iken Gain negatif olamaz. \(\lambda&gt;0\) iken Gain çok küçük, hatta negatif çıkabilir. Örneğin \(G_L=G_R=1,\ H_L=H_R=0,\ \lambda=1\) için Gain \(=\tfrac12(1+1-4)=-1\) olur. Bu durumda bölme yapılmaz. Çok küçük gain'li bölmeleri de yaparsanız ağaç gürültüyü öğrenir. LightGBM'de <code>min_split_gain</code> (varsayılan 0) bir bölmenin kabul edilmesi için gereken en küçük kazancı belirler.</div>
 
 <h2>3. Histogram Tabanlı Bölme</h2>
-<p>Eğitimden önce her özelliğin değerleri <code>max_bin</code> (varsayılan 255) kutuya ayrılır. Her düğümde her kutu için yalnızca \(\sum g\), \(\sum h\) ve örnek sayısı tutulur. Bölme ararken kutular soldan sağa taranır, her kutu sınırında sol/sağ \(G,H\) toplamları bir kümülatif toplamla hazır olur.</p>
-<p>Bu taramayı küçük bir örnekle görelim. Bir özelliğin 4 kutusu ve her kutudaki toplamlar aşağıda; \(\lambda=1\), tüm düğüm için \(G=2\), \(H=10\). Sol taraf soldan sağa biriken toplam, sağ taraf ise "toplam − sol"dur:</p>
+<p>Eğitimden önce her özelliğin değerleri <code>max_bin</code> (varsayılan 255) kutuya ayrılır. Her düğümde her kutu için yalnızca \(\sum g\), \(\sum h\) ve örnek sayısı tutulur. Bölme ararken kutular soldan sağa taranır. Her kutu sınırında sol ve sağ \(G,H\) toplamları, kümülatif toplamla hazırlanır.</p>
+<p>Bu taramayı küçük bir örnekle görelim. Bir özelliğin 4 kutusu var. Kutulardaki toplamlar aşağıdadır. \(\lambda=1\) ve tüm düğüm için \(G=2\), \(H=10\)'dur. Sol taraf, soldan sağa biriken toplamdır. Sağ taraf ise "toplam − sol" işlemiyle bulunur:</p>
 <table>
   <tr><th>Sınır</th><th>Kutular \(\sum g\) / \(\sum h\)</th><th>\(G_L, H_L\)</th><th>\(G_R, H_R\)</th><th>Gain</th></tr>
   <tr><td>1 | 2</td><td rowspan="3">[−4, −2, 3, 5] / [3, 2, 2, 3]</td><td>−4, 3</td><td>6, 7</td><td>4.068</td></tr>
   <tr><td>2 | 3</td><td>−6, 5</td><td>8, 5</td><td><b>8.152</b></td></tr>
   <tr><td>3 | 4</td><td>−3, 7</td><td>5, 3</td><td>3.506</td></tr>
 </table>
-<p>En iyi eşik 2. ve 3. kutu arasıdır: negatif gradyanlı (tahmini düşük kalmış) örnekler sola, pozitif gradyanlılar sağa ayrılır. Dikkat edilirse bu tarama sırasında tek tek örneklere hiç dönülmedi; yalnızca 4 kutunun özetleri kullanıldı. Kutu sınırları, eğitim başında değerlerin dağılımına bakılarak kabaca her kutuya benzer sayıda örnek düşecek şekilde belirlenir. Benzetmeyle: 1000 öğrencinin notunu tek tek sıralamak yerine "0–10, 10–20, …" aralıklarında kaç kişi olduğunu sayıp bunun üzerinden karar vermek gibidir.</p>
-<div class="tip-box"><b>Histogram çıkarma hilesi:</b> Bir düğüm iki çocuğa bölündüğünde, ebeveyn histogramı zaten bilinir. Yalnızca <b>küçük</b> çocuğun histogramı hesaplanır; büyük çocuğunki <b>ebeveyn − küçük çocuk</b> olarak bulunur. Bu, işin yaklaşık yarısını kurtarır.</div>
+<p>En iyi eşik 2. ve 3. kutu arasındadır. Negatif gradyanlı örnekler sola, pozitif gradyanlı örnekler sağa ayrılır. Bu tarama sırasında tek tek örneklere bakılmadı. Yalnızca 4 kutunun özetleri kullanıldı. Kutu sınırları, eğitim başında değerlerin dağılımına göre belirlenir. Her kutuya kabaca benzer sayıda örnek düşer.</p>
+<div class="tip-box"><b>Histogram çıkarma tekniği:</b> Bir düğüm iki çocuğa bölündüğünde ebeveyn histogramı zaten bilinir. Yalnızca <b>küçük</b> çocuğun histogramı hesaplanır. Büyük çocuğun histogramı <b>ebeveyn − küçük çocuk</b> işlemiyle bulunur. Bu, işin yaklaşık yarısını azaltır.</div>
 
 <h2>4. Leaf-wise vs Level-wise Büyüme</h2>
 <pre>  Level-wise (XGBoost varsayilani)       Leaf-wise (LightGBM)
@@ -138,17 +138,17 @@ $$\mathcal{L}(w)\approx G\,w+\tfrac12\,(H+\lambda)\,w^2$$
   (her seviye tamamen bolunur)          /   \
                                       [ ]   [ ]
                                 (her adimda en yuksek gain'li yaprak)</pre>
-<p><b>Level-wise</b> (seviye seviye) büyüme dengeli ağaçlar üretir ama kazancı düşük yaprakları da böler. <b>Leaf-wise</b> (best-first) her adımda gain'i en yüksek <b>tek</b> yaprağı böler; aynı yaprak sayısında daha düşük eğitim kaybı elde eder, fakat ağaç bir kolda çok derinleşebilir ve <b>küçük veride overfit</b> riski artar.</p>
-<div class="warn-box"><b>Önemli parametre ilişkisi:</b> Ağacın karmaşıklığını asıl <code>num_leaves</code> belirler. Derinliği \(d\) olan tam bir ikili ağaçta en çok \(2^d\) yaprak vardır; bu yüzden <code>max_depth</code> ile birlikte kullanırken <code>num_leaves</code> \(&lt; 2^{\texttt{max\_depth}}\) seçilir (ör. <code>max_depth=7</code> → <code>num_leaves</code> ≤ 127, tipik 31–100).</div>
+<p><b>Level-wise</b> (seviye seviye) büyüme dengeli ağaçlar üretir. Ancak kazancı düşük yaprakları da böler. <b>Leaf-wise</b> (best-first) her adımda gain'i en yüksek <b>tek</b> yaprağı böler. Aynı yaprak sayısında eğitim kaybı daha düşük olur. Ancak ağaç bir kolda çok derinleşebilir. Bu durumda <b>küçük veride overfit</b> riski artar.</p>
+<div class="warn-box"><b>Önemli parametre ilişkisi:</b> Ağacın karmaşıklığını asıl <code>num_leaves</code> belirler. Derinliği \(d\) olan tam bir ikili ağaçta en çok \(2^d\) yaprak olabilir. Bu yüzden <code>max_depth</code> ile birlikte kullanırken <code>num_leaves</code> değerini \(&lt; 2^{\texttt{max\_depth}}\) seçin. Örneğin <code>max_depth=7</code> için <code>num_leaves</code> en çok 127 olmalıdır. Tipik değer 31–100 arasıdır.</div>
 
 <h2>5. GOSS ve EFB</h2>
-<p><b>GOSS</b> (Gradient-based One-Side Sampling): Gradyanı büyük örnekler "henüz iyi öğrenilmemiş" örneklerdir ve bilgi taşır. GOSS, gradyanı en büyük \(a\) oranındaki örneklerin hepsini tutar, kalanlardan yalnızca \(b\) oranında rastgele örnek alır ve dağılımı bozmamak için bu örneklerin gradyanlarını \(\frac{1-a}{b}\) ile çarpar.</p>
-<p><b>EFB</b> (Exclusive Feature Bundling): One-hot sonucu oluşan seyrek sütunlar çoğu zaman <b>aynı anda sıfırdan farklı olmaz</b> (bir satır hem "renk_mavi" hem "renk_yeşil" olamaz). Bu tür "birbirini dışlayan" özellikler, değer aralıkları kaydırılarak tek bir sütuna paketlenir; histogram sayısı azalır.</p>
-<p>"Değer aralığını kaydırma" şöyle işler: A özelliği 0–10, B özelliği 0–20 aralığında değer alsın ve hiçbir satırda ikisi birden sıfırdan farklı olmasın. B'nin değerlerine 10 eklenirse paket sütunu 0–30 aralığında olur: 0–10 arası değerler A'ya, 10–30 arası değerler B'ye aittir. Böylece iki histogram yerine bir histogram taranır ve hiçbir bilgi kaybolmaz. Gerçek veride "tam dışlayıcılık" nadir olduğu için LightGBM, çok az sayıda satırda çakışmaya da izin verir.</p>
-<p>GOSS'taki \(\frac{1-a}{b}\) çarpanının mantığı da benzer bir "temsil" fikridir: küçük gradyanlı örneklerin yalnızca bir kısmı seçildiği için, her seçilen örnek kendisi gibi seçilmemiş birkaç örneği de temsil eder. Bu çarpan konmazsa küçük gradyanlı bölgenin toplam katkısı olduğundan az görünür ve bölme kararları büyük gradyanlı örneklere doğru kayar.</p>
+<p><b>GOSS</b> (Gradient-based One-Side Sampling): Gradyanı büyük örnekler henüz iyi öğrenilmemiş örneklerdir. Bu örnekler bilgi taşır. GOSS, gradyanı en büyük \(a\) oranındaki örneklerin hepsini tutar. Kalan örneklerden yalnızca \(b\) oranında rastgele örnek alır. Dağılımı bozmamak için bu örneklerin gradyanlarını \(\frac{1-a}{b}\) ile çarpar.</p>
+<p><b>EFB</b> (Exclusive Feature Bundling): One-hot sonucu oluşan seyrek sütunlar çoğu zaman <b>aynı anda sıfırdan farklı olmaz</b>. Bir satır hem "renk_mavi" hem "renk_yeşil" olamaz. Bu tür birbirini dışlayan özellikleri, değer aralıklarını kaydırarak tek bir sütunda paketlenir. Böylece histogram sayısı azalır.</p>
+<p>Değer aralığını kaydırma şöyle çalışır. A özelliği 0–10, B özelliği 0–20 aralığında değer alsın. Hiçbir satırda ikisi birden sıfırdan farklı olmasın. B'nin değerlerine 10 eklenirse paket sütunu 0–30 aralığına girer. 0–10 arasındaki değerler A'ya aittir. 10–30 arasındaki değerler B'ye aittir. Böylece iki histogram yerine bir histogram taranır ve bilgi kaybolmaz. Gerçek veride tam dışlayıcılık nadirdir. Bu yüzden LightGBM, çok az sayıda satırda çakışmaya da izin verir.</p>
+<p>GOSS'taki \(\frac{1-a}{b}\) çarpanının mantığı şöyledir. Küçük gradyanlı örneklerin yalnızca bir kısmı seçilir. Her seçilen örnek, seçilmeyen birkaç örneği temsil eder. Bu çarpan konmazsa küçük gradyanlı bölgenin toplam katkısı az görünür. Bölme kararları büyük gradyanlı örneklere doğru kayar.</p>
 
 <h2>6. Kategorik Değişken Desteği</h2>
-<p>LightGBM, <code>pandas</code> <code>category</code> türündeki sütunları (veya <code>categorical_feature</code> parametresiyle belirtilenleri) <b>one-hot'a gerek olmadan</b> işler: her bölmede kategorileri gradyan istatistiklerine göre sıralayıp en iyi "kategori kümesi | geri kalanlar" ayrımını arar. Yüksek kardinaliteli sütunlarda <code>cat_smooth</code>, <code>min_data_per_group</code> ile düzenlileştirme yapılır (en güçlü kategorik destek için bkz. CatBoost, Ders 40).</p>
+<p>LightGBM, <code>pandas</code> <code>category</code> türündeki sütunları işler. <code>categorical_feature</code> parametresiyle belirtilen sütunları da işler. One-hot kodlama gerekmez. Her bölmede kategorileri gradyan istatistiklerine göre sıralar. Sonra en iyi "kategori kümesi | geri kalanlar" ayrımını arar. Yüksek kardinaliteli sütunlarda <code>cat_smooth</code> ve <code>min_data_per_group</code> ile düzenlileştirme yapın. En güçlü kategorik destek için bkz. CatBoost, Ders 40.</p>
 
 <h2>7. XGBoost ve CatBoost ile Karşılaştırma</h2>
 <table>
@@ -195,7 +195,7 @@ print("En onemli 3 ozellik (gain):", np.argsort(imp)[::-1][:3])</pre>
 Accuracy: 0.952
 AUC     : 0.9874
 En onemli 3 ozellik (gain): [15 17 11]</pre>
-<div class="warn-box"><b>Not:</b> Burada early stopping için test kümesini kullandık (kısa olsun diye). Gerçek bir projede erken durdurma için <b>ayrı bir doğrulama kümesi</b> ayırın; aksi hâlde test skoru iyimser olur.</div>
+<div class="warn-box"><b>Not:</b> Bu örnekte early stopping için test kümesini kullandık. Bu, kısa olsun diye yapıldı. Gerçek bir projede erken durdurma için <b>ayrı bir doğrulama kümesi</b> ayırın. Aksi hâlde test skoru iyimser çıkar.</div>
 
 <h3>8.1 Kategorik Sütunla</h3>
 <pre>import pandas as pd, numpy as np, lightgbm as lgb
@@ -209,17 +209,17 @@ y = ((df["sehir"].isin(["Izmir", "Bursa"])) & (df["yas"] > 40)).astype(int)
 m = lgb.LGBMClassifier(n_estimators=50, verbose=-1).fit(df, y)   # category dtype -> native
 print("Egitim dogrulugu:", (m.predict(df) == y).mean())
 # Cikti: Egitim dogrulugu: 1.0</pre>
-<p>"İzmir veya Bursa" gibi bir <b>kategori kümesini</b> tek bölmede ayırabildiği için kural kolayca öğrenildi; one-hot'ta bunun için iki ayrı bölme gerekirdi.</p>
+<p>"İzmir veya Bursa" gibi bir <b>kategori kümesini</b> tek bölmede ayırabilir. Bu yüzden kural kolayca öğrenilir. One-hot kodlamada aynı kural için iki ayrı bölme gerekir.</p>
 
 <h3>8.2 Önemli Parametreler</h3>
 <table>
   <tr><th>Parametre</th><th>Varsayılan</th><th>Etkisi</th></tr>
-  <tr><td><code>num_leaves</code></td><td>31</td><td>Ağaç başına yaprak sayısı; büyük = güçlü ama overfit riski</td></tr>
-  <tr><td><code>max_depth</code></td><td>−1</td><td>Derinlik sınırı (küçük veride overfit'i sınırlamak için)</td></tr>
-  <tr><td><code>learning_rate</code></td><td>0.1</td><td>Her ağacın katkı oranı; küçük değer + çok ağaç genelde daha iyi</td></tr>
-  <tr><td><code>n_estimators</code></td><td>100</td><td>Ağaç sayısı (early stopping ile seçin)</td></tr>
-  <tr><td><code>min_child_samples</code></td><td>20</td><td>Yapraktaki en az örnek; büyük = daha düzgün model</td></tr>
-  <tr><td><code>subsample</code> + <code>subsample_freq</code></td><td>1.0 / 0</td><td>Satır örnekleme; <code>subsample_freq&gt;0</code> olmadan etkisizdir</td></tr>
+  <tr><td><code>num_leaves</code></td><td>31</td><td>Ağaç başına yaprak sayısı. Büyük değer modeli güçlendirir, ama overfit riskini artırır.</td></tr>
+  <tr><td><code>max_depth</code></td><td>−1</td><td>Derinlik sınırı. Küçük veride overfit'i sınırlamak için kullanılır.</td></tr>
+  <tr><td><code>learning_rate</code></td><td>0.1</td><td>Her ağacın katkı oranı. Küçük değer ve çok ağaç genelde daha iyi sonuç verir.</td></tr>
+  <tr><td><code>n_estimators</code></td><td>100</td><td>Ağaç sayısı. Early stopping ile seçin.</td></tr>
+  <tr><td><code>min_child_samples</code></td><td>20</td><td>Yapraktaki en az örnek sayısı. Büyük değer modeli düzgünleştirir.</td></tr>
+  <tr><td><code>subsample</code> + <code>subsample_freq</code></td><td>1.0 / 0</td><td>Satır örnekleme. <code>subsample_freq&gt;0</code> olmadan etkisizdir.</td></tr>
   <tr><td><code>colsample_bytree</code></td><td>1.0</td><td>Her ağaçta kullanılan özellik oranı</td></tr>
   <tr><td><code>reg_alpha</code>, <code>reg_lambda</code></td><td>0</td><td>L1 / L2 düzenlileştirme</td></tr>
   <tr><td><code>max_bin</code></td><td>255</td><td>Histogram kutu sayısı (Dataset parametresi)</td></tr>
@@ -228,95 +228,95 @@ print("Egitim dogrulugu:", (m.predict(df) == y).mean())
 
 <h2>✍️ Çözümlü Örnekler</h2>
 
-<div class="info-box"><b>Örnek 1 (kolay) — Histogram ne kadar iş kurtarır?</b><br>
-<b>Soru:</b> 1 000 000 örnek ve 50 sürekli özellik var (tüm değerler farklı). Bir düğümde kesin (exact) yöntemle ve <code>max_bin=255</code> ile kaç aday eşik denenir?</div>
-<p><b>Çözüm:</b> Kesin: her özellik için \(n-1=999\,999\) eşik → \(50\times999\,999\approx5\times10^7\). Histogram: her özellik için en çok \(255-1=254\) eşik → \(50\times254=12\,700\).</p>
-<p><b>Sonuç:</b> ≈4000 kat daha az aday. (Histogramı doldurmak yine \(O(n)\) bir tarama gerektirir, ama sıralama gerekmez.)</p>
-<div class="warn-box"><b>İpucu:</b> Kutulama, eşiği "en iyi" noktadan biraz kaydırabilir; pratikte doğruluk kaybı çok küçüktür ve hafif bir düzenlileştirme etkisi bile yapar.</div>
+<div class="info-box"><b>Örnek 1 (kolay) — Histogram ne kadar iş azaltır?</b><br>
+<b>Soru:</b> 1 000 000 örnek ve 50 sürekli özellik var. Tüm değerler farklıdır. Bir düğümde kesin (exact) yöntemle ve <code>max_bin=255</code> ile kaç aday eşik denenir?</div>
+<p><b>Çözüm:</b> Kesin yöntemde her özellik için \(n-1=999\,999\) eşik vardır. Toplam \(50\times999\,999\approx5\times10^7\) eşik olur. Histogram yönteminde her özellik için en çok \(255-1=254\) eşik vardır. Toplam \(50\times254=12\,700\) eşik olur.</p>
+<p><b>Sonuç:</b> Yaklaşık 4000 kat daha az aday denenir. Histogramı doldurmak yine \(O(n)\) tarama gerektirir. Ancak sıralama gerekmez.</p>
+<div class="warn-box"><b>İpucu:</b> Kutulama, eşiği "en iyi" noktadan biraz kaydırabilir. Pratikte doğruluk kaybı çok küçüktür. Hatta hafif bir düzenlileştirme etkisi yapar.</div>
 
 <div class="info-box"><b>Örnek 2 (orta) — Gain ve yaprak değerleri</b><br>
-<b>Soru:</b> Bir bölme adayında sol çocuk \(G_L=-6,\ H_L=4\), sağ çocuk \(G_R=4,\ H_R=6\); \(\lambda=1\). Gain'i ve iki yaprağın değerini hesapla.</div>
+<b>Soru:</b> Bir bölme adayında sol çocuk \(G_L=-6,\ H_L=4\), sağ çocuk \(G_R=4,\ H_R=6\) değerlerine sahiptir. \(\lambda=1\). Gain'i ve iki yaprağın değerini hesaplayın.</div>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>\(\frac{G_L^2}{H_L+\lambda}=\frac{36}{5}=7.2\); \(\frac{G_R^2}{H_R+\lambda}=\frac{16}{7}=2.286\).</li>
-<li>Ebeveyn: \(G=-2,\ H=10\) → \(\frac{4}{11}=0.364\).</li>
+<li>\(\frac{G_L^2}{H_L+\lambda}=\frac{36}{5}=7.2\). \(\frac{G_R^2}{H_R+\lambda}=\frac{16}{7}=2.286\).</li>
+<li>Ebeveyn: \(G=-2,\ H=10\). \(\frac{4}{11}=0.364\).</li>
 <li>\(\text{Gain}=\tfrac12(7.2+2.286-0.364)=\tfrac12(9.122)=4.561\).</li>
-<li>\(w_L=-\frac{-6}{5}=+1.2\); \(w_R=-\frac{4}{7}=-0.571\).</li>
+<li>\(w_L=-\frac{-6}{5}=+1.2\). \(w_R=-\frac{4}{7}=-0.571\).</li>
 </ol>
-<p><b>Sonuç:</b> Gain = 4.561; yapraklar +1.2 ve −0.571 (bunlar <code>learning_rate</code> ile çarpılarak modele eklenir).</p>
-<div class="warn-box"><b>Sık yapılan hata:</b> Gradyan işaretini unutmak: \(G\) negatifse (tahmin hedefin altında) yaprak değeri <b>pozitif</b> olur, yani tahmini yukarı çeker.</div>
+<p><b>Sonuç:</b> Gain = 4.561. Yapraklar +1.2 ve −0.571 çıkar. Bu değerler modele <code>learning_rate</code> ile çarpılarak eklenir.</p>
+<div class="warn-box"><b>Sık yapılan hata:</b> Gradyan işaretini unutmak. \(G\) negatifse tahmin hedefin altındadır. Bu durumda yaprak değeri <b>pozitif</b> olur. Yani tahmini yukarı çeker.</div>
 
 <div class="info-box"><b>Örnek 3 (orta) — Histogram çıkarma</b><br>
-<b>Soru:</b> Ebeveyn düğümün bir özellik için 3 kutuluk örnek sayısı histogramı [10, 20, 30]. Küçük (sol) çocuğun histogramı [4, 15, 5]. Sağ çocuğun histogramı nedir? (Aynı işlem \(\sum g\), \(\sum h\) için de yapılır.)</div>
+<b>Soru:</b> Ebeveyn düğümün bir özellik için 3 kutuluk örnek sayısı histogramı [10, 20, 30] olsun. Küçük (sol) çocuğun histogramı [4, 15, 5] olsun. Sağ çocuğun histogramı nedir? Aynı işlem \(\sum g\) ve \(\sum h\) için de yapılır.</div>
 <p><b>Çözüm:</b> Sağ = ebeveyn − sol = [10−4, 20−15, 30−5] = [6, 5, 25].</p>
-<p><b>Sonuç:</b> [6, 5, 25] — 36 örnekli sağ çocuk hiç taranmadan, 24 örnekli sol çocuğun taranmasıyla elde edildi.</p>
+<p><b>Sonuç:</b> [6, 5, 25]. Sağ çocuğun 36 örneği hiç taranmadan, 24 örnekli sol çocuğun taranmasıyla bulundu.</p>
 
 <div class="info-box"><b>Örnek 4 (orta) — GOSS ile kaç örnek kullanılır?</b><br>
-<b>Soru:</b> \(n=1000\), GOSS parametreleri \(a=0.2\) (top_rate), \(b=0.1\) (other_rate). Kaç örnek kullanılır ve küçük gradyanlı örneklerin ağırlığı nedir?</div>
-<p><b>Çözüm:</b> Gradyanı en büyük \(0.2\times1000=200\) örnek tutulur. Kalan 800 örnekten \(0.1\times1000=100\) tanesi rastgele seçilir. Ağırlık: \(\frac{1-a}{b}=\frac{0.8}{0.1}=8\).</p>
-<p><b>Sonuç:</b> 300 örnek (%30) kullanılır; seçilen 100 küçük gradyanlı örnek 8 kat ağırlıkla sayılır, böylece temsil ettikleri 800 örneğin toplam katkısı yaklaşık korunur.</p>
+<b>Soru:</b> \(n=1000\). GOSS parametreleri \(a=0.2\) (top_rate) ve \(b=0.1\) (other_rate). Kaç örnek kullanılır? Küçük gradyanlı örneklerin ağırlığı nedir?</div>
+<p><b>Çözüm:</b> Gradyanı en büyük \(0.2\times1000=200\) örnek tutulur. Kalan 800 örnekten \(0.1\times1000=100\) tanesi rastgele seçilir. Ağırlık \(\frac{1-a}{b}=\frac{0.8}{0.1}=8\) olur.</p>
+<p><b>Sonuç:</b> 300 örnek (%30) kullanılır. Seçilen 100 küçük gradyanlı örnek 8 kat ağırlıkla sayılır. Böylece temsil ettikleri 800 örneğin toplam katkısı yaklaşık korunur.</p>
 
 <div class="info-box"><b>Örnek 5 (zor) — <code>num_leaves</code> ve derinlik</b><br>
-<b>Soru:</b> (a) <code>max_depth=6</code> ile en çok kaç yaprak olabilir? (b) <code>num_leaves=31</code> ve sınırsız derinlikte leaf-wise bir ağacın en büyük derinliği kaç olabilir? (c) Küçük (2000 satır) bir veri setinde eğitim AUC'si 0.999, doğrulama AUC'si 0.85 ise hangi iki parametreyi nasıl değiştirirsin?</div>
+<b>Soru:</b> (a) <code>max_depth=6</code> ile en çok kaç yaprak olabilir? (b) <code>num_leaves=31</code> ve sınırsız derinlikte leaf-wise bir ağacın en büyük derinliği kaç olabilir? (c) Küçük bir veri setinde (2000 satır) eğitim AUC'si 0.999, doğrulama AUC'si 0.85 ise hangi iki parametreyi nasıl değiştirirsiniz?</div>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>(a) \(2^6=64\) yaprak.</li>
-<li>(b) Her bölme yaprak sayısını 1 artırır; 31 yaprak için 30 bölme gerekir. Her bölme hep en derin yaprağı seçerse derinlik 30'a ulaşabilir (zincir biçimli ağaç).</li>
-<li>(c) Overfit: <code>num_leaves</code>'i küçült (ör. 31 → 15) ve <code>min_child_samples</code>'ı büyüt (ör. 20 → 50); ayrıca <code>max_depth</code> sınırı, <code>reg_lambda</code>, satır/özellik örnekleme ve daha küçük <code>learning_rate</code> + early stopping yardımcı olur.</li>
+<li>(b) Her bölme yaprak sayısını 1 artırır. 31 yaprak için 30 bölme gerekir. Her bölme en derin yaprağı seçerse derinlik 30 olabilir. Bu, zincir biçimli bir ağaçtır.</li>
+<li>(c) Bu bir overfit durumudur. <code>num_leaves</code> değerini küçültün (ör. 31 → 15). <code>min_child_samples</code> değerini büyütün (ör. 20 → 50). Ayrıca <code>max_depth</code> sınırı, <code>reg_lambda</code>, satır ve özellik örnekleme, daha küçük <code>learning_rate</code> ve early stopping de yardımcı olur.</li>
 </ol>
-<p><b>Sonuç:</b> 64; 30; <code>num_leaves</code> ↓, <code>min_child_samples</code> ↑.</p>
-<div class="warn-box"><b>İpucu:</b> Aynı karmaşıklıkta level-wise bir ağaçla karşılaştırırken <code>num_leaves ≈ 2^max_depth</code> seçmek, leaf-wise ağacı çok daha karmaşık yapar; bu yüzden <code>num_leaves</code> genelde \(2^{\texttt{max\_depth}}\)'ten belirgin biçimde küçük tutulur.</div>
+<p><b>Sonuç:</b> 64; 30; <code>num_leaves</code> azaltılır, <code>min_child_samples</code> artırılır.</p>
+<div class="warn-box"><b>İpucu:</b> Aynı karmaşıklıkta bir level-wise ağaçla karşılaştırırken <code>num_leaves ≈ 2^max_depth</code> seçerseniz, leaf-wise ağaç çok daha karmaşık olur. Bu yüzden <code>num_leaves</code> genelde \(2^{\texttt{max\_depth}}\) değerinden belirgin biçimde küçük tutulur.</div>
 
 <div class="info-box"><b>Örnek 6 (orta) — Sınıflandırmada (log-loss) bir yaprak güncellemesi</b><br>
-<b>Soru:</b> İkili sınıflandırmada başlangıç ham skoru 0 (yani \(p=\sigma(0)=0.5\)). Bir yaprağa etiketleri \(y=(1,1,0)\) olan üç örnek düşüyor. \(\lambda=1\), <code>learning_rate=0.1</code> ile yaprak değeri nedir, bu örneklerin yeni olasılığı ne olur?</div>
+<b>Soru:</b> İkili sınıflandırmada başlangıç ham skoru 0'dır. Yani \(p=\sigma(0)=0.5\). Bir yaprağa etiketleri \(y=(1,1,0)\) olan üç örnek düşüyor. \(\lambda=1\) ve <code>learning_rate=0.1</code> ile yaprak değeri nedir? Bu örneklerin yeni olasılığı ne olur?</div>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>Log-loss'ta \(g_i=p_i-y_i\): \((-0.5,\ -0.5,\ +0.5)\) → \(G=-0.5\).</li>
-<li>\(h_i=p_i(1-p_i)=0.25\) her örnek için → \(H=0.75\).</li>
+<li>Log-loss'ta \(g_i=p_i-y_i\). Değerler \((-0.5,\ -0.5,\ +0.5)\) olur. Toplam \(G=-0.5\).</li>
+<li>Her örnek için \(h_i=p_i(1-p_i)=0.25\). Toplam \(H=0.75\).</li>
 <li>\(w^*=-G/(H+\lambda)=0.5/1.75\approx0.286\).</li>
-<li>Modele eklenen: \(0.1\times0.286\approx0.0286\); yeni olasılık \(\sigma(0.0286)\approx0.507\).</li>
+<li>Modele eklenen değer \(0.1\times0.286\approx0.0286\) olur. Yeni olasılık \(\sigma(0.0286)\approx0.507\) olur.</li>
 </ol>
-<p><b>Sonuç:</b> Yaprak değeri ≈ 0.286; olasılık 0.500 → 0.507. Yaprakta çoğunluk 1 olduğu için tahmin yukarı kıpırdadı, ama küçük öğrenme oranı ve \(\lambda\) yüzünden yalnızca çok az.</p>
-<div class="warn-box"><b>Sık yapılan hata:</b> Yaprak değerini doğrudan olasılık sanmak. Sınıflandırmada ağaçlar <b>log-odds</b> (ham skor) ölçeğinde toplanır; olasılık en sonda sigmoid ile elde edilir.</div>
+<p><b>Sonuç:</b> Yaprak değeri ≈ 0.286. Olasılık 0.500'den 0.507'ye çıkar. Yaprakta çoğunluk 1 etiketli olduğu için tahmin yukarı hareket etti. Ancak küçük öğrenme oranı ve \(\lambda\) yüzünden hareket çok azdır.</p>
+<div class="warn-box"><b>Sık yapılan hata:</b> Yaprak değerini doğrudan olasılık sanmak. Sınıflandırmada ağaçlar <b>log-odds</b> (ham skor) ölçeğinde toplanır. Olasılık en sonda sigmoid ile hesaplanır.</div>
 
 <h2>Sık Yapılan Hatalar ve Kavram Yanılgıları</h2>
 <ul>
-<li><b>Küçük veride varsayılanlarla yetinmek.</b> Leaf-wise büyüme birkaç bin satırlık veride kolayca ezberler. <code>num_leaves</code>'i küçültmek, <code>min_child_samples</code>'ı büyütmek ve early stopping kullanmak ilk yapılacaklardır.</li>
-<li><b>Early stopping için test setini kullanmak.</b> Durdurma turu test verisine göre seçilirse test skoru iyimser olur; ayrı bir doğrulama kümesi gerekir.</li>
-<li><b>Kategorik sütunları sayı olarak vermek.</b> "Şehir kodu" 0, 1, 2… olarak <code>int</code> türünde verilirse LightGBM onu sıralı sayısal değişken sanar; native destek için <code>category</code> türü veya <code>categorical_feature</code> gerekir.</li>
-<li><b>"Hızlı = daha doğru" sanmak.</b> Histogram, GOSS ve EFB hız için tasarlanmış yaklaşımlardır; doğruluk genellikle XGBoost/CatBoost ile benzerdir ve veri setine göre değişir.</li>
+<li><b>Küçük veride varsayılanlarla yetinmek.</b> Leaf-wise büyüme birkaç bin satırlık veride kolayca ezberler. <code>num_leaves</code> değerini küçültün, <code>min_child_samples</code> değerini büyütün ve early stopping kullanın. Bunlar ilk yapılacak işlerdir.</li>
+<li><b>Early stopping için test setini kullanmak.</b> Durdurma turu test verisine göre seçilirse test skoru iyimser olur. Ayrı bir doğrulama kümesi gerekir.</li>
+<li><b>Kategorik sütunları sayı olarak vermek.</b> "Şehir kodu" 0, 1, 2 gibi <code>int</code> türünde verilirse LightGBM onu sıralı sayısal değişken sanar. Native destek için <code>category</code> türü veya <code>categorical_feature</code> gerekir.</li>
+<li><b>"Hızlı, o hâlde daha doğru" sanmak.</b> Histogram, GOSS ve EFB hız için tasarlanmış yaklaşımlardır. Doğruluk genellikle XGBoost ve CatBoost ile benzerdir. Veri setine göre değişir.</li>
 </ul>
 
-<p><b>Sahada nerede?</b> LightGBM; milyonlarca satırlık tablo verisinde hızlı eğitim gerektiren işlerde yaygındır: reklam tıklanma oranı tahmini, e-ticarette öneri ve arama sonuçlarını sıralama (<code>LGBMRanker</code>), finansta kredi ve dolandırıcılık skorlama, perakendede talep tahmini. Veri bilimi yarışmalarında tablo verisi için en sık başvurulan kütüphanelerden biridir; hızlı denemeye izin verdiği için hiperparametre aramasında da sık tercih edilir.</p>
+<p><b>Sahada nerede?</b> LightGBM, milyonlarca satırlık tablo verisinde hızlı eğitim gereken işlerde yaygındır. Örnekler: reklam tıklanma oranı tahmini, e-ticarette öneri ve arama sonuçlarını sıralama (<code>LGBMRanker</code>), finansta kredi ve dolandırıcılık skorlama, perakendede talep tahmini. Veri bilimi yarışmalarında tablo verisi için en sık kullanılan kütüphanelerden biridir. Hızlı deneme yapmaya izin verdiği için hiperparametre aramasında da sık tercih edilir.</p>
 
 <h2>📝 Alıştırmalar</h2>
 <ol>
   <li>LightGBM'i XGBoost'tan (varsayılan ayarlarla) ayıran iki temel tasarım farkı nedir?
-    <details><summary>Cevabı göster</summary>Histogram tabanlı bölme arama ve leaf-wise (best-first) ağaç büyütme (ayrıca GOSS ve EFB).</details></li>
+    <details><summary>Cevabı göster</summary>Histogram tabanlı bölme arama ve leaf-wise (best-first) ağaç büyütme. Ayrıca GOSS ve EFB.</details></li>
   <li>\(G_L=-3, H_L=2, G_R=3, H_R=2, \lambda=0\) için Gain nedir?
     <details><summary>Cevabı göster</summary>\(\tfrac12(9/2+9/2-0/4)=4.5\).</details></li>
-  <li><code>subsample=0.7</code> verdin ama sonuç değişmedi. Neden?
-    <details><summary>Cevabı göster</summary>LightGBM'de satır örnekleme yalnızca <code>subsample_freq</code> (bagging_freq) &gt; 0 iken etkindir; ör. <code>subsample_freq=1</code>.</details></li>
+  <li><code>subsample=0.7</code> verdiniz ama sonuç değişmedi. Neden?
+    <details><summary>Cevabı göster</summary>LightGBM'de satır örnekleme yalnızca <code>subsample_freq</code> (bagging_freq) &gt; 0 iken etkindir. Örneğin <code>subsample_freq=1</code> verin.</details></li>
   <li>100 kategorili bir "marka" sütununu LightGBM'e nasıl vermek en pratiktir?
-    <details><summary>Cevabı göster</summary>pandas'ta <code>astype("category")</code> yap; LightGBM native kategorik bölme kullanır (one-hot gerekmez). Gerekirse <code>cat_smooth</code>/<code>min_data_per_group</code> ile düzenle.</details></li>
-  <li>Kare hata kaybında bir yaprağa düşen 4 örneğin artıkları (\(y-\hat y\)) 2, 3, −1, 4. \(\lambda=0\) iken yaprak değeri nedir?
-    <details><summary>Cevabı göster</summary>\(g_i=\hat y-y=-2,-3,1,-4\) → \(G=-8\), \(H=4\) → \(w=8/4=2\): artıkların ortalaması.</details></li>
+    <details><summary>Cevabı göster</summary>pandas'ta <code>astype("category")</code> kullanın. LightGBM native kategorik bölme yapar, one-hot gerekmez. Gerekirse <code>cat_smooth</code> ve <code>min_data_per_group</code> ile düzenleyin.</details></li>
+  <li>Kare hata kaybında bir yaprağa düşen 4 örneğin artıkları (\(y-\hat y\)) 2, 3, −1, 4'tür. \(\lambda=0\) iken yaprak değeri nedir?
+    <details><summary>Cevabı göster</summary>\(g_i=\hat y-y=-2,-3,1,-4\). \(G=-8\), \(H=4\). \(w=8/4=2\). Bu, artıkların ortalamasıdır.</details></li>
 </ol>
 
 <div class="tip-box">
 <b>📌 Özet</b>
 <ul>
-  <li>LightGBM = gradient boosting + histogram + leaf-wise + GOSS + EFB → büyük veride çok hızlı.</li>
-  <li>Bölme kalitesi: \(\text{Gain}=\tfrac12\left[\frac{G_L^2}{H_L+\lambda}+\frac{G_R^2}{H_R+\lambda}-\frac{G^2}{H+\lambda}\right]\); yaprak \(w=-G/(H+\lambda)\).</li>
-  <li>Karmaşıklığı <code>num_leaves</code> belirler; küçük veride overfit'e dikkat (<code>num_leaves</code> ↓, <code>min_child_samples</code> ↑).</li>
-  <li>Kategorik sütunları <code>category</code> türünde ver; ağaç sayısını early stopping ile seç.</li>
+  <li>LightGBM = gradient boosting + histogram + leaf-wise + GOSS + EFB. Büyük veride çok hızlıdır.</li>
+  <li>Bölme kalitesi: \(\text{Gain}=\tfrac12\left[\frac{G_L^2}{H_L+\lambda}+\frac{G_R^2}{H_R+\lambda}-\frac{G^2}{H+\lambda}\right]\). Yaprak değeri \(w=-G/(H+\lambda)\).</li>
+  <li>Karmaşıklığı <code>num_leaves</code> belirler. Küçük veride overfit'e dikkat edin (<code>num_leaves</code> ↓, <code>min_child_samples</code> ↑).</li>
+  <li>Kategorik sütunları <code>category</code> türünde verin. Ağaç sayısını early stopping ile seçin.</li>
 </ul>
 </div>
 
 <p style="margin-top:24px">⬅️ Önceki: <a href="/blog/ML/data16/index.html">16. XGBoost</a> &nbsp;|&nbsp; <a href="/blog/ML/index.html">📚 Ders Ana Sayfası</a> &nbsp;|&nbsp; Sonraki: <a href="/blog/ML/data40/index.html">40. CatBoost</a> ➡️</p>
 
             </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

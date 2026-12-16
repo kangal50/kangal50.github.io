@@ -164,9 +164,9 @@
   <div class="viz-caption">Bitirme projesi: dersimizin tüm katmanlarını Python'da tek dosyada birleştir. Assembler + CPU simülatörü + test programları.</div>
 </div>
 
-<p>Bu projede <b>tüm dersi entegre</b> edeceksin: ISA tasarımı, assembly parser, CPU core, memory, pipeline. Çıktı: çalışan bir RISC-V subset simülatörü + Github repo.</p>
+<p>Bu projede <b>tüm dersi entegre</b> edeceksin: ISA tasarımı, assembly parser, CPU core, memory ve pipeline. Çıktı: çalışan bir RISC-V subset simülatörü ve Github repo.</p>
 
-<div class="sezgi-kutu"><b>🧭 Sezgi — Neden önemli?</b> Bir şeyi gerçekten anladığını görmenin en iyi yolu onu yazmaktır. Simülatör, donanımın yaptığı her adımı (fetch → decode → execute → PC güncelle) Python'da açıkça yapmanı ister; böylece ISA'daki her bit alanının neden orada olduğunu görürsün. Terimler: <b>assembler</b> = assembly metnini makine koduna çeviren program; <b>simülatör</b> = bir işlemcinin davranışını yazılımda taklit eden program; <b>işaret genişletme</b> (sign extension) = küçük işaretli bir sayıyı, MSB'sini kopyalayarak daha geniş bir alana taşımak; <b>dinamik komut sayısı</b> = çalışma sırasında gerçekten yürütülen komut sayısı (döngüler tekrar sayılır).</div>
+<div class="sezgi-kutu"><b>🧭 Sezgi — Neden önemli?</b> Bir konuyu anladığını görmenin en iyi yolu onu yazmaktır. Simülatör, donanımın yaptığı adımları Python'da açıkça yazmanı ister: fetch, decode, execute ve PC güncelleme. Böylece ISA'daki her bit alanının neden orada olduğunu görürsün. Terimler: <b>assembler</b> = assembly metnini makine koduna çeviren program; <b>simülatör</b> = bir işlemcinin davranışını yazılımda taklit eden program; <b>işaret genişletme</b> (sign extension) = küçük işaretli bir sayıyı, MSB'sini kopyalayarak daha geniş bir alana taşıma; <b>dinamik komut sayısı</b> = çalışma sırasında gerçekten yürütülen komut sayısı (döngüler tekrar sayılır).</div>
 
 <h3>1. Proje Kapsamı</h3>
 
@@ -177,9 +177,9 @@
   <li><b>Test Programları</b>: sorting, Fibonacci, matrix ADD</li>
   <li><b>Rapor</b>: performans analizi + design decisions</li>
 </ol>
-<p><b>Assembler neden iki geçişlidir?</b> Assembly'de <code>beq x5, x0, done</code> yazdığında <code>done</code> etiketi henüz tanımlanmamış olabilir; komutun makine kodunu üretmek için ise hedefin adresi gerekir. Çözüm iki geçiştir (<i>two-pass assembler</i>). <b>1. geçiş:</b> dosya satır satır okunur, her komuta 4 byte'lık bir adres verilir ve her etiketin adresi bir sözlüğe (sembol tablosu) yazılır. <b>2. geçiş:</b> komutlar tekrar okunur ve artık bütün etiket adresleri bilindiği için her komut kodlanır; dallanma komutlarına mutlak adres değil, <b>PC'ye göre fark</b> (hedef − komutun adresi) yazılır.</p>
-<p><b>Mini örnek (aşağıdaki Fibonacci programı):</b> İlk üç <code>addi</code> 0, 4, 8 adreslerindedir; <code>loop</code> = 12, <code>jal</code> = 32, <code>done</code> = 36. Böylece <code>beq</code> için offset = 36 − 12 = +24, <code>jal</code> için offset = 12 − 32 = −20 olur. Negatif offset'in var olması, immediate alanlarının neden işaretli olması gerektiğini gösterir.</p>
-<p>Kapsamı gördük; şimdi bunu çalışan koda dökelim.</p>
+<p><b>Assembler neden iki geçişlidir?</b> Assembly'de <code>beq x5, x0, done</code> yazdığında <code>done</code> etiketi henüz tanımlanmamış olabilir. Ama komutun makine kodunu üretmek için hedefin adresi gerekir. Çözüm iki geçişlidir (<i>two-pass assembler</i>). <b>1. geçiş:</b> Dosya satır satır okunur. Her komuta 4 byte'lık bir adres verilir. Her etiketin adresi bir sözlüğe (sembol tablosu) yazılır. <b>2. geçiş:</b> Komutlar tekrar okunur. Artık tüm etiket adresleri bilindiği için her komut kodlanır. Dallanma komutlarına mutlak adres değil, <b>PC'ye göre fark</b> (hedef − komutun adresi) yazılır.</p>
+<p><b>Mini örnek (aşağıdaki Fibonacci programı):</b> İlk üç <code>addi</code> 0, 4, 8 adreslerindedir. <code>loop</code> = 12, <code>jal</code> = 32, <code>done</code> = 36. Böylece <code>beq</code> için ofset = 36 − 12 = +24 olur. <code>jal</code> için ofset = 12 − 32 = −20 olur. Negatif ofsetin var olması, immediate alanlarının neden işaretli olması gerektiğini gösterir.</p>
+<p>Kapsamı gördük. Şimdi bunu çalışan koda dökelim.</p>
 
 <h3>2. Python İskelet Kodu</h3>
 
@@ -255,10 +255,10 @@ class RISCV_CPU:
             count += 1
         return count                         # dinamik komut sayısı
 </pre>
-<p><small>Bu iskelet, aşağıdaki Fibonacci programıyla gerçekten çalıştırılmış ve x6 = 55 sonucunu vermiştir. Orijinal kısa iskeletteki iki hata düzeltildi: ADDI immediate'ı işaret genişletilmiyordu (<code>addi x5, x5, -1</code> 4095 eklerdi) ve ADD/SUB ayrımı için funct7 okunmuyordu.</small></p>
-<p><b>İskeletin mantığı:</b> <code>run()</code> döngüsü, gerçek bir tek-cycle işlemcinin her saat çevriminde yaptığı işi taklit eder: <b>fetch</b> (PC'deki 4 byte'ı oku), <b>decode</b> (bit alanlarını kaydırma ve maskelemeyle ayır), <b>execute</b> (ALU işlemini, bellek erişimini veya dallanmayı yap, sonucu register'a yaz) ve PC'yi güncelle. <code>decode</code>'daki <code>(instr &gt;&gt; 15) &amp; 0x1F</code> gibi ifadeler, Datapath dersinde gördüğün komut alanı tellerinin yazılımdaki karşılığıdır: sağa kaydırma alanı en alta getirir, maske (5 bit için 0x1F) yalnızca o alanı bırakır.</p>
-<p><b>İşaret genişletme neden şart?</b> <code>addi x5, x5, -1</code> komutunda 12 bitlik immediate alanı ikiye tümleyen olarak 0xFFF'tir. Bu alanı olduğu gibi tamsayı sayarsak 4095 olur; <code>sext(0xFFF, 12)</code> ise en üst biti (bit 11) işaret biti sayar ve 4095 − 4096 = −1 verir. Donanımda bu, işaret bitinin üstteki 20 bite kopyalanmasıdır. B ve J tipi komutlarda immediate parçalara bölünmüş ve karışık sırada durur; ayrıca en alt bit (bit 0) hiç saklanmaz, çünkü dallanma hedefleri her zaman 2'nin katıdır. Bu yüzden kodda parçalar birleştirilip <code>&lt;&lt; 1</code> konumundan başlatılır.</p>
-<p class="dikkat-not">⚠️ <b>Dikkat:</b> Python tamsayıları sınırsızdır, gerçek register'lar 32 bittir. Her yazmadan sonra <code>&amp; MASK32</code> yapılmazsa taşma hiç olmaz ve simülatör gerçek donanımdan farklı sonuç üretir. Benzer şekilde <code>x0</code>'a yazmayı engellemek için her komuttan sonra <code>r[0] = 0</code> yapılır.</p>
+<p><small>Bu iskelet, aşağıdaki Fibonacci programıyla çalıştırıldı ve x6 = 55 sonucunu verdi. Kısa ilk iskeletteki iki hata düzeltildi. ADDI immediate'ı işaret genişletilmiyordu; <code>addi x5, x5, -1</code> 4095 ekliyordu. ADD/SUB ayrımı için funct7 okunmuyordu.</small></p>
+<p><b>İskeletin mantığı:</b> <code>run()</code> döngüsü, tek-cycle işlemcinin her saat çevriminde yaptığı işi taklit eder. Adımlar şunlardır: <b>fetch</b> (PC'deki 4 byte'ı oku), <b>decode</b> (bit alanlarını kaydırma ve maskelemeyle ayır), <b>execute</b> (ALU işlemini, bellek erişimini veya dallanmayı yap; sonucu register'a yaz) ve PC'yi güncelle. <code>decode</code>'daki <code>(instr &gt;&gt; 15) &amp; 0x1F</code> gibi ifadeler, Datapath dersindeki komut alanı tellerinin yazılımdaki karşılığıdır. Sağa kaydırma alanı en alta getirir. Maske (5 bit için 0x1F) yalnızca o alanı bırakır.</p>
+<p><b>İşaret genişletme neden şart?</b> <code>addi x5, x5, -1</code> komutunda 12 bitlik immediate alanı 0xFFF'tir. Bu alanı olduğu gibi tamsayı sayarsak 4095 olur. <code>sext(0xFFF, 12)</code> ise bit 11'i işaret biti sayar. Sonuç 4095 − 4096 = −1 olur. Donanımda bu, işaret bitinin üstteki 20 bite kopyalanmasıdır. B ve J tipi komutlarda immediate parçalara bölünmüştür ve karışık sırada durur. Ayrıca en alt bit (bit 0) hiç saklanmaz. Çünkü dallanma hedefleri her zaman 2'nin katıdır. Bu yüzden kodda parçalar birleştirilip <code>&lt;&lt; 1</code> konumundan başlatılır.</p>
+<p class="dikkat-not">⚠️ <b>Dikkat:</b> Python tamsayıları sınırsızdır. Gerçek register'lar 32 bittir. Her yazmadan sonra <code>&amp; MASK32</code> yapılmazsa taşma olmaz. Simülatör o zaman gerçek donanımdan farklı sonuç üretir. Benzer şekilde x0'a yazmayı engellemek için her komuttan sonra <code>r[0] = 0</code> yapılır.</p>
 
 <h3>3. Test Programı — Fibonacci</h3>
 
@@ -278,7 +278,7 @@ done:
     # x6 = 55 (Fibonacci[10])
 </pre>
 
-<p><b>Register izi (trace) — simülatörün çıktısını neyle karşılaştıracaksın?</b> Bir simülatörü test etmenin en basit yolu, küçük bir programın register değerlerini önce elle hesaplayıp sonra simülatörün döktüğü değerlerle karşılaştırmaktır. Fibonacci döngüsünün ilk turları (her satır, <code>jal</code> çalıştıktan sonraki durum):</p>
+<p><b>Register izi (trace) — simülatörün çıktısını neyle karşılaştıracaksın?</b> Bir simülatörü test etmenin en basit yolu şudur. Küçük bir programın register değerlerini önce elle hesaplarsın. Sonra simülatörün döktüğü değerlerle karşılaştırırsın. Fibonacci döngüsünün ilk turları aşağıdadır. Her satır, <code>jal</code> çalıştıktan sonraki durumdur:</p>
 <table>
   <tr><th>Tur</th><th>x5 (n)</th><th>x6 (a)</th><th>x7 (b)</th><th>x8 (temp)</th></tr>
   <tr><td>başlangıç</td><td>10</td><td>0</td><td>1</td><td>0</td></tr>
@@ -288,13 +288,13 @@ done:
   <tr><td>…</td><td>…</td><td>…</td><td>…</td><td>…</td></tr>
   <tr><td>10</td><td>0</td><td>55</td><td>89</td><td>89</td></tr>
 </table>
-<p>Tablodan bir <b>değişmez</b> (invariant) okunur: k tur sonra x6 = F(k) ve x7 = F(k+1). Bu tür bir değişmez, hatanın <i>hangi turda</i> başladığını bulmayı kolaylaştırır: simülatör her turdan sonra durumu yazdırırsa, beklenen tablodan ilk sapan satır hatalı komutu gösterir.</p>
+<p>Tablodan bir <b>değişmez</b> (invariant) okunur: k tur sonra x6 = F(k) ve x7 = F(k+1). Bu değişmez, hatanın hangi turda başladığını bulmayı kolaylaştırır. Simülatör her turdan sonra durumu yazdırırsa, beklenen tablodan ilk sapan satır hatalı komutu gösterir.</p>
 
 <p><b>Simülatörü nasıl test edersin?</b></p>
 <ul>
-  <li><b>Komut başına birim testi:</b> Her komut için bir veya iki küçük test yaz (ör. <code>addi x1, x0, -1</code> sonrası x1 = 0xFFFFFFFF olmalı; <code>add</code> ile 0x7FFFFFFF + 1 = 0x80000000 olmalı). Özellikle negatif immediate'ları, taşmayı ve x0'a yazmayı dene.</li>
-  <li><b>Referans karşılaştırması:</b> Aynı programı RIPES gibi hazır bir simülatörde çalıştır ve son register değerlerini kendi simülatörünün çıktısıyla karşılaştır.</li>
-  <li><b>Assembler için gidiş-dönüş testi:</b> Ürettiğin makine kodunu çözücüne (decoder) ver; aynı komut, register ve immediate geri gelmelidir. Örnek 2'deki tablo hazır bir test verisidir.</li>
+  <li><b>Komut başına birim testi:</b> Her komut için bir veya iki küçük test yaz. Örneğin <code>addi x1, x0, -1</code> sonrası x1 = 0xFFFFFFFF olmalıdır. <code>add</code> ile 0x7FFFFFFF + 1 = 0x80000000 olmalıdır. Negatif immediate'ları, taşmayı ve x0'a yazmayı dene.</li>
+  <li><b>Referans karşılaştırması:</b> Aynı programı RIPES gibi hazır bir simülatörde çalıştır. Son register değerlerini kendi simülatörünün çıktısıyla karşılaştır.</li>
+  <li><b>Assembler için gidiş-dönüş testi:</b> Ürettiğin makine kodunu çözücüne (decoder) ver. Aynı komut, register ve immediate geri gelmelidir. Örnek 2'deki tablo hazır bir test verisidir.</li>
 </ul>
 
 <h3>4. Performans Metrikleri</h3>
@@ -311,9 +311,9 @@ Pipeline sim için:
 Ölçüm:
   print(f"IPC: {len(instructions) / total_cycles:.2f}")
 </pre>
-<p><b>"+4" nereden geliyor?</b> 5 aşamalı bir pipeline'da ilk komut 5 cycle'da tamamlanır (IF, ID, EX, MEM, WB). Ondan sonra, durma (stall) yoksa, her cycle bir komut daha biter. Dolayısıyla n komut için ideal süre 5 + (n − 1) = n + 4 cycle'dır. Buna her hazard'ın eklediği boş cycle'lar (<i>bubble</i>) eklenir. Burada <code>len(program)</code> yerine aslında <b>dinamik komut sayısı</b> kullanılmalıdır: Fibonacci programı 9 satırdır ama döngü nedeniyle 64 komut yürütür (simülatörün <code>run()</code> dönüşüyle doğrulandı).</p>
-<p><b>Mini örnek:</b> 100 dinamik komut, toplam 10 cycle'lık veri hazard'ı ve her biri 2 cycle kaybettiren 5 yanlış tahmin edilmiş dallanma. Toplam = 100 + 4 + 10 + 5 × 2 = 124 cycle. IPC = 100 / 124 ≈ 0,81, CPI = 1,24. Bu sayı raporda "ideal 1,0'dan ne kadar uzağız ve nedeni ne?" sorusunun cevabıdır.</p>
-<p class="dikkat-not">⚠️ <b>Dikkat:</b> IPC tek başına hız ölçüsü değildir. Gerçek süre = komut sayısı × CPI × saat periyodu. Pipeline CPI'ı biraz artırsa da saat periyodunu çok kısalttığı için toplamda kazandırır.</p>
+<p><b>"+4" nereden geliyor?</b> 5 aşamalı bir pipeline'da ilk komut 5 cycle'da tamamlanır (IF, ID, EX, MEM, WB). Sonra durma (stall) yoksa her cycle bir komut daha biter. n komut için ideal süre 5 + (n − 1) = n + 4 cycle'dır. Buna her hazard'ın eklediği boş cycle'lar (<i>bubble</i>) eklenir. Buradaki <code>len(program)</code> yerine dinamik komut sayısı kullanılmalıdır. Fibonacci programı 9 satırdır. Ama döngü nedeniyle 64 komut yürütür (simülatörün <code>run()</code> dönüşüyle doğrulandı).</p>
+<p><b>Mini örnek:</b> 100 dinamik komut var. Toplam 10 cycle'lık veri hazard'ı var. Her biri 2 cycle kaybettiren 5 yanlış tahmin edilmiş dallanma var. Toplam = 100 + 4 + 10 + 5 × 2 = 124 cycle. IPC = 100 / 124 ≈ 0,81, CPI = 1,24. Bu sayı raporda "ideal 1,0'dan ne kadar uzağız ve nedeni ne?" sorusunun cevabıdır.</p>
+<p class="dikkat-not">⚠️ <b>Dikkat:</b> IPC tek başına hız ölçüsü değildir. Gerçek süre = komut sayısı × CPI × saat periyodu. Pipeline CPI'ı biraz artırır. Ama saat periyodunu çok kısalttığı için toplamda kazandırır.</p>
 
 <h3>5. Genişletme İdealleri</h3>
 
@@ -345,33 +345,33 @@ Pipeline sim için:
   <li><b>Verilog</b> — gerçek donanım tanımlama dili, FPGA'ya yükle</li>
 </ul>
 
-<div class="ozet-kutu"><b>🏆 Teslim:</b> Github repo (README + code + tests) + rapor (tasarım kararları, benchmark sonuçları, öğrenilenler). Portföye konabilir — donanım firmalarının ilgi alanı!</div>
+<div class="ozet-kutu"><b>🏆 Teslim:</b> Github repo (README, kod, testler) ve rapor (tasarım kararları, benchmark sonuçları, öğrenilenler). Portföye koyabilirsin. Donanım firmaları bu tür projelere ilgi duyar.</div>
 
 <div class="under-hood">
   <div class="uh-tag">UNDER THE HOOD</div>
   <h4>Endüstrideki gerçek CPU tasarım süreci</h4>
-  <p><b>RTL (Register Transfer Level) design:</b> Modern CPU'lar <b>Verilog</b> veya <b>VHDL</b> ile tanımlanır — senin Python simulator'ına benzer ama donanım seviyesinde. Sentez aracı (Synopsys, Cadence) RTL'i kapılara çevirir, sonra chip layout'a. Yeni bir yüksek performanslı çekirdek tasarımı yüzlerce mühendisin birkaç yıllık işidir; üretim tesisleriyle birlikte maliyetler milyar dolar mertebesindedir.</p>
-  <p><b>Akademik açık CPU projeleri:</b> <b>BOOM</b> (Berkeley Out-of-Order Machine), <b>Rocket Chip</b>, <b>CVA6</b>. Tamamen RISC-V, açık kaynak, FPGA'da çalışır. Yüksek lisans tezi için mükemmel malzeme.</p>
-  <p><b>Formal verification:</b> Pentium FDIV bug'dan sonra kritik oldu. RTL kodun <i>matematiksel olarak doğru</i> olduğunu kanıtlar. SAT solvers + SMT solvers. Intel'in özel ekibi bunu yapar, yoksa milyar dolarlık çip hatası → geri çağırma.</p>
-  <p><b>Kariyer:</b> Bu ders sonunda senin önünde: VLSI mühendisliği, FPGA tasarımı, embedded systems, compiler yazımı, OS kernel. Türkiye'de ASELSAN, TÜBİTAK BİLGEM, savunma ve elektronik firmalarının çip/FPGA ekipleri; yurtdışında Intel/AMD/Apple/Nvidia/Arm gibi şirketler.</p>
+  <p><b>RTL (Register Transfer Level) tasarımı:</b> Modern CPU'lar <b>Verilog</b> veya <b>VHDL</b> ile tanımlanır. Bu, Python simülatörüne benzer ama donanım seviyesindedir. Sentez aracı (Synopsys, Cadence) RTL'i kapılara çevirir. Sonra kapıları chip layout'a dönüştürür. Yeni bir yüksek performanslı çekirdek tasarımı yüzlerce mühendisin birkaç yıllık işidir. Üretim tesisleriyle birlikte maliyet milyar dolar mertebesindedir.</p>
+  <p><b>Akademik açık CPU projeleri:</b> <b>BOOM</b> (Berkeley Out-of-Order Machine), <b>Rocket Chip</b> ve <b>CVA6</b>. Tamamen RISC-V tabanlıdırlar, açık kaynaktırlar ve FPGA'da çalışırlar. Yüksek lisans tezi için uygun malzemedir.</p>
+  <p><b>Formal verification:</b> Pentium FDIV hatasından sonra kritik oldu. Bu yöntem, RTL kodun matematiksel olarak doğru olduğunu kanıtlar. SAT ve SMT çözücüleri kullanılır. Intel'in özel ekibi bunu yapar. Aksi halde milyar dolarlık çip hatası ve geri çağırma olabilir.</p>
+  <p><b>Kariyer:</b> Bu dersin sonunda şu alanlar açılır: VLSI mühendisliği, FPGA tasarımı, gömülü sistemler, derleyici yazımı ve işletim sistemi çekirdeği. Türkiye'de ASELSAN, TÜBİTAK BİLGEM ile savunma ve elektronik firmalarının çip ve FPGA ekipleri çalışır. Yurtdışında Intel, AMD, Apple, Nvidia ve Arm gibi şirketler vardır.</p>
 </div>
 
 <h3>✍️ Çözümlü Örnekler</h3>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 1 (Kolay) — İşaret genişletme neden şart?</div>
-  <p><b>Soru:</b> <code>addi x5, x5, -1</code> komutunun immediate alanı 12 bit olarak <code>0xFFF</code>'tir. İşaret genişletmeden ve genişleterek yorumlarsak ne eklenir?</p>
+  <p><b>Soru:</b> <code>addi x5, x5, -1</code> komutunun immediate alanı 12 bit olarak <code>0xFFF</code>'tir. İşaret genişletme yapılmadan ve yapılarak yorumlanırsa ne eklenir?</p>
   <ol>
     <li>Genişletmeden: 0xFFF = 4095 → x5 = x5 + 4095 (yanlış).</li>
     <li><code>sext(0xFFF, 12)</code>: bit 11 = 1 → 4095 − 4096 = −1 → x5 = x5 − 1 (doğru).</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> −1. Fibonacci döngüsündeki <code>n--</code> bu yüzden ancak <code>sext</code> ile çalışır; yoksa döngü hiç bitmez.</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Python tamsayıları sınırsız olduğu için 32-bit taşmayı da unutmak: sonucu her zaman <code>&amp; 0xFFFFFFFF</code> ile kırp.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> −1. Fibonacci döngüsündeki <code>n--</code> bu yüzden yalnızca <code>sext</code> ile çalışır. Yoksa döngü hiç bitmez.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Python tamsayıları sınırsız olduğu için 32-bit taşmayı unutmak. Sonucu her zaman <code>&amp; 0xFFFFFFFF</code> ile kırp.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 2 (Orta) — Fibonacci programını elle makine koduna çevir</div>
-  <p><b>Soru:</b> Bölüm 3'teki programın adreslerini ve dal ofsetlerini hesapla, makine kodlarını yaz.</p>
+  <p><b>Soru:</b> Bölüm 3'teki programın adreslerini ve dal ofsetlerini hesapla. Makine kodlarını yaz.</p>
 <pre>
 Adres  Komut                    Ofset hesabı             Makine kodu
 0x00   addi x5, x0, 10                                   0x00A00293
@@ -385,8 +385,8 @@ Adres  Komut                    Ofset hesabı             Makine kodu
 0x20   jal  x0, loop            0x0C − 0x20 = −20        0xFEDFF06F
 0x24   done: (boş bellek → simülatör durur)
 </pre>
-  <p class="co-sonuc"><b>Sonuç:</b> Bu 9 kelime <code>imem</code>'e little-endian yazılıp yukarıdaki iskeletle çalıştırıldığında x6 = 55 ve <code>run()</code> = 64 dinamik komut döndü.</p>
-  <p class="co-ipucu"><b>💡 İpucu:</b> Assembler'ı iki geçişli (two-pass) yaz: 1. geçişte etiketlerin adreslerini topla, 2. geçişte ofset = hedef − komutun adresi hesapla.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> Bu 9 kelime <code>imem</code>'e little-endian yazılır. Yukarıdaki iskeletle çalıştırıldığında x6 = 55 çıkar. <code>run()</code> 64 dinamik komut döndürür.</p>
+  <p class="co-ipucu"><b>💡 İpucu:</b> Assembler'ı iki geçişli yaz. 1. geçişte etiketlerin adreslerini topla. 2. geçişte ofseti hesapla: ofset = hedef − komutun adresi.</p>
 </div>
 
 <div class="cozum-ornek">
@@ -402,63 +402,63 @@ imm[4:1]  = bit11..8   = 1100
 imm[11]   = bit7       = 0
 imm = 0 0 000000 1100 0  = 0b0000000011000 = 24
 </pre>
-  <p class="co-sonuc"><b>Sonuç:</b> Ofset = +24 → hedef 0x0C + 24 = 0x24 (done).</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> imm[0]'ı komuttan okumaya çalışmak — B ve J formatlarında en düşük bit saklanmaz, her zaman 0'dır.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> Ofset = +24. Hedef 0x0C + 24 = 0x24 (done).</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> imm[0] değerini komuttan okumaya çalışmak. B ve J formatlarında en düşük bit saklanmaz. Her zaman 0'dır.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 4 (Zor) — Fibonacci'nin pipeline'daki IPC'si</div>
-  <p><b>Soru:</b> Aynı program 5 aşamalı pipeline'da çalışıyor; forwarding var (programda load yok, yani data stall yok), her <i>taken</i> branch/jump 2 cycle flush cezası getiriyor (branch EX'te çözülüyor, tahmin "not taken"). Toplam cycle ve IPC nedir?</p>
+  <p><b>Soru:</b> Aynı program 5 aşamalı pipeline'da çalışıyor. Forwarding var. Programda load olmadığı için data stall yoktur. Her <i>taken</i> branch veya jump 2 cycle flush cezası getiriyor. Branch EX aşamasında çözülüyor ve tahmin "not taken" yönündedir. Toplam cycle ve IPC nedir?</p>
   <ol>
     <li>Dinamik komut sayısı: 3 (başlangıç) + 10 tur × 6 (beq, add, addi, addi, addi, jal) + 1 (son beq) = 64.</li>
     <li>İdeal süre: 64 + 4 (pipeline dolumu) = 68 cycle.</li>
-    <li>Taken kontrol komutları: 10 kez <code>jal</code> + 1 kez son <code>beq</code> = 11 → 11 × 2 = 22 ceza cycle'ı.</li>
-    <li>Toplam = 68 + 22 = 90 cycle; IPC = 64 / 90 ≈ 0,71 (CPI ≈ 1,41).</li>
+    <li>Taken kontrol komutları: 10 kez <code>jal</code> + 1 kez son <code>beq</code> = 11. Ceza: 11 × 2 = 22 cycle.</li>
+    <li>Toplam = 68 + 22 = 90 cycle. IPC = 64 / 90 ≈ 0,71 (CPI ≈ 1,41).</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> 90 cycle, IPC ≈ 0,71. "Backward taken" tahmini yapan basit bir tahminci jal'ların cezasını kaldırsa (JAL hedefi ID'de bilinebilir) IPC belirgin biçimde artar — Altın seviye için güzel bir deney.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> 90 cycle, IPC ≈ 0,71. "Backward taken" tahmini yapan basit bir tahminci, jal'ların cezasını kaldırabilir. JAL hedefi ID aşamasında bilinebilir. Bu durumda IPC belirgin biçimde artar. Altın seviye için iyi bir deneydir.</p>
 </div>
 
 <h3>⚠️ Simülatör Yazarken Sık Yapılan Hatalar</h3>
 <ul>
-  <li><b>PC'yi iki kez güncellemek:</b> Dallanma komutu PC'yi hedefe ayarladıktan sonra döngü sonunda bir de <code>pc += 4</code> yapmak. İskeletteki <code>next_pc</code> değişkeni bu hatayı önlemek içindir.</li>
-  <li><b>Dal ofsetini PC+4'e göre hesaplamak:</b> RISC-V'da hedef, dal komutunun <i>kendi</i> adresine göre hesaplanır.</li>
-  <li><b>Endianness'ı karıştırmak:</b> <code>struct</code> biçiminde <code>'&lt;I'</code> (little-endian) yerine <code>'&gt;I'</code> kullanmak, bütün komutların yanlış çözülmesine yol açar.</li>
-  <li><b>LW sonucunu işaretsiz bırakmak:</b> Register'lar 32 bit tutulurken karşılaştırma komutlarında (ör. <code>blt</code>) değeri <code>sext(x, 32)</code> ile işaretli yoruma çevirmeyi unutmak.</li>
-  <li><b>Etiketleri tek geçişte çözmeye çalışmak:</b> İleriye dönük atlamalarda (<code>beq … done</code>) etiket henüz bilinmez; iki geçişli assembler gerekir.</li>
+  <li><b>PC'yi iki kez güncellemek:</b> Dallanma komutu PC'yi hedefe ayarlar. Döngü sonunda bir de <code>pc += 4</code> yapılırsa hata oluşur. İskeletteki <code>next_pc</code> değişkeni bu hatayı önlemek içindir.</li>
+  <li><b>Dal ofsetini PC+4'e göre hesaplamak:</b> RISC-V'da hedef, dal komutunun kendi adresine göre hesaplanır.</li>
+  <li><b>Endianness'ı karıştırmak:</b> <code>'&lt;I'</code> (little-endian) yerine <code>'&gt;I'</code> kullanılırsa tüm komutlar yanlış çözülür.</li>
+  <li><b>LW sonucunu işaretsiz bırakmak:</b> Register'lar 32 bit tutulur. Karşılaştırma komutlarında (ör. <code>blt</code>) değer <code>sext(x, 32)</code> ile işaretli yorumlanmalıdır. Bu adım unutulabilir.</li>
+  <li><b>Etiketleri tek geçişte çözmeye çalışmak:</b> İleriye dönük atlamalarda (<code>beq … done</code>) etiket henüz bilinmez. İki geçişli assembler gerekir.</li>
 </ul>
 
 <h3>🎓 Ders Sonu Alıştırmaları</h3>
 <ol>
   <li><b>ISA Subset:</b> Minimal bir CPU için en az hangi komutlar gerekir?
-    <details><summary><b>Cevabı göster</b></summary>ADD/ADDI/SUB/LW/SW/BEQ/JAL — sabit yüklemek için ADDI da gerekir; bu küme Turing-complete için yeterlidir.</details>
+    <details><summary><b>Cevabı göster</b></summary>ADD/ADDI/SUB/LW/SW/BEQ/JAL. Sabit yüklemek için ADDI da gerekir. Bu küme Turing-complete için yeterlidir.</details>
   </li>
-  <li><b>Decode:</b> 32-bit RISC-V R-type'da opcode kaç bit?
+  <li><b>Decode:</b> 32-bit RISC-V R-type'da opcode kaç bittir?
     <details><summary><b>Cevabı göster</b></summary>7 bit (bit 0-6).</details>
   </li>
   <li><b>Register x0:</b> Simülatörde x0 nasıl korunur?
-    <details><summary><b>Cevabı göster</b></summary>Her execute sonunda <code>self.regs[0] = 0</code> yaz.</details>
+    <details><summary><b>Cevabı göster</b></summary>Her execute sonunda <code>self.regs[0] = 0</code> yazılır.</details>
   </li>
-  <li><b>Immediate Decode:</b> I-type immediate'ı 12-bit. Python'da sign-extend nasıl?
+  <li><b>Immediate Decode:</b> I-type immediate 12 bittir. Python'da işaret genişletme nasıl yapılır?
     <details><summary><b>Cevabı göster</b></summary>if imm &amp; 0x800: imm -= 0x1000 (12-bit negatif).</details>
   </li>
-  <li><b>Pipeline Forward:</b> Hangi aşamalar arası forwarding gerekir?
+  <li><b>Pipeline Forward:</b> Hangi aşamalar arasında forwarding gerekir?
     <details><summary><b>Cevabı göster</b></summary>EX/MEM → EX (art arda bağımlı iki ALU komutu) ve MEM/WB → EX (iki komut sonraki bağımlılık ve LW sonrası). LW'den hemen sonra kullanımda ek olarak 1 stall gerekir.</details>
   </li>
-  <li><b>Branch Flush:</b> Branch taken olduğunda kaç pipeline stage atılır?
-    <details><summary><b>Cevabı göster</b></summary>Branch EX aşamasında çözülüyorsa 2 komut (IF ve ID'dekiler) atılır; MEM'de çözülen tasarımda 3. Branch'i ID'de çözen tasarımlar cezayı 1'e indirir.</details>
+  <li><b>Branch Flush:</b> Branch taken olduğunda kaç pipeline aşaması atılır?
+    <details><summary><b>Cevabı göster</b></summary>Branch EX aşamasında çözülüyorsa 2 komut (IF ve ID'dekiler) atılır. MEM'de çözülen tasarımda 3. komut da atılır. Branch'i ID'de çözen tasarımlar cezayı 1'e indirir.</details>
   </li>
   <li><b>Test Program:</b> Matrix add için kaç komut gerekir?
     <details><summary><b>Cevabı göster</b></summary>~10 komut döngü + LW + ADD + SW. N=10 için 100 iterasyon.</details>
   </li>
   <li><b>IPC Ölçümü:</b> Pipeline sim'de IPC nasıl ölçülür?
-    <details><summary><b>Cevabı göster</b></summary>committed_instructions / total_cycles. Ideal 1.0, hazard/miss azaltır.</details>
+    <details><summary><b>Cevabı göster</b></summary>committed_instructions / total_cycles. İdeal değer 1.0'dır. Hazard ve miss sayısı azaldıkça IPC yükselir.</details>
   </li>
 </ol>
 
 
 <div class="ders-nav"><a href="/blog/mimari/data11/">← 11. Paralel İşleme</a><a href="/blog/mimari/">📚 Ders ana sayfası</a><span></span></div>
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

@@ -21,10 +21,10 @@
 <div class="goal-box">
 <b>🎯 Bu derste öğreneceklerin</b>
 <ul>
-  <li>Panorama birleştirmenin (image stitching) adımları: özellik bul → eşleştir → homografi → bük (warp) → harmanla (blend)</li>
+  <li>Panorama birleştirmenin (image stitching) adımları: özellik bul, eşleştir, homografi hesapla, bük (warp), harmanla (blend)</li>
   <li><code>cv2.Stitcher_create</code> ile tek satırda otomatik panorama ve durum kodları</li>
-  <li>Manuel stitching: ORB/SIFT + oran testi + <code>findHomography</code> (RANSAC) + <code>warpPerspective</code></li>
-  <li>Homografi matrisiyle nokta dönüştürme ve RANSAC iterasyon sayısı hesabı</li>
+  <li>Manuel stitching: ORB/SIFT, oran testi, <code>findHomography</code> (RANSAC) ve <code>warpPerspective</code></li>
+  <li>Homografi matrisiyle nokta dönüştürmek ve RANSAC iterasyon sayısını hesaplamak</li>
 </ul>
 </div>
 
@@ -46,10 +46,10 @@
 
 <div class="intuition-box">
 <b>💡 Sezgi</b><br>
-Telefonunla panorama çekerken kamerayı yerinde döndürürsün. Ardışık iki karede aynı ağaç, aynı pencere görünür ama farklı konumda ve hafif farklı perspektifte. Bu ortak noktalar bulunursa, ikinci fotoğrafı birinciyle çakışacak şekilde "eğip bükmek" için gereken dönüşüm hesaplanabilir. Kamera yalnızca kendi ekseni etrafında dönüyorsa (veya sahne düzlemse) bu dönüşüm tam olarak bir <b>homografi</b>dir: 3×3'lük bir matris.
+Telefonla panorama çekerken kamerayı yerinde döndürürsünüz. Ardışık iki karede aynı ağaç ve aynı pencere görünür. Ancak konumları ve perspektifleri hafifçe farklıdır. Bu ortak noktalar bulunursa, ikinci fotoğrafı birinciyle çakışacak şekilde bükmek için gereken dönüşüm hesaplanabilir. Kamera yalnızca kendi ekseni etrafında dönüyorsa veya sahne düzlemse, bu dönüşüm bir <b>homografi</b>dir. Homografi 3×3'lük bir matristir.
 </div>
 
-<h3>1. Otomatik Panorama — <code>cv2.Stitcher</code></h3>
+<h3>1. Otomatik Panorama: <code>cv2.Stitcher</code></h3>
 <pre>
 import cv2
 
@@ -67,11 +67,11 @@ else:
 <table>
   <tr><th>Kod</th><th>Sabit</th><th>Anlamı / Çözüm</th></tr>
   <tr><td>0</td><td><code>Stitcher_OK</code></td><td>Başarılı</td></tr>
-  <tr><td>1</td><td><code>Stitcher_ERR_NEED_MORE_IMGS</code></td><td>Yeterli eşleşme yok: örtüşmeyi artır, dokusuz (beyaz duvar) sahnelerden kaçın</td></tr>
-  <tr><td>2</td><td><code>Stitcher_ERR_HOMOGRAPHY_EST_FAIL</code></td><td>Homografi bulunamadı: daha fazla örtüşme, daha net görüntü</td></tr>
-  <tr><td>3</td><td><code>Stitcher_ERR_CAMERA_PARAMS_ADJUST_FAIL</code></td><td>Kamera parametreleri ayarlanamadı: görüntüleri küçült, farklı mod dene</td></tr>
+  <tr><td>1</td><td><code>Stitcher_ERR_NEED_MORE_IMGS</code></td><td>Yeterli eşleşme yok. Örtüşmeyi artırın. Dokusuz sahnelerden (beyaz duvar gibi) kaçının.</td></tr>
+  <tr><td>2</td><td><code>Stitcher_ERR_HOMOGRAPHY_EST_FAIL</code></td><td>Homografi bulunamadı. Daha fazla örtüşme ve daha net görüntü kullanın.</td></tr>
+  <tr><td>3</td><td><code>Stitcher_ERR_CAMERA_PARAMS_ADJUST_FAIL</code></td><td>Kamera parametreleri ayarlanamadı. Görüntüleri küçültün veya farklı bir mod deneyin.</td></tr>
 </table>
-<p>Büyük fotoğraflarda önce <code>cv2.resize</code> ile küçültmek hem hızı artırır hem de başarı oranını çoğu zaman yükseltir.</p>
+<p>Büyük fotoğraflarda önce <code>cv2.resize</code> ile küçültün. Bu hem hızı artırır hem de başarı oranını çoğu zaman yükseltir.</p>
 
 <h3>2. Homografi</h3>
 <p><b>Homografi (H)</b>, bir düzlemdeki noktaları başka bir düzleme eşleyen 3×3 matristir. Nokta <b>homojen koordinat</b> ile yazılır: (x, y) → [x, y, 1]ᵀ.</p>
@@ -80,19 +80,19 @@ else:
 [y']  =  [h21 h22 h23] [y]        sonra:  u = x'/w',  v = y'/w'
 [w']     [h31 h32  1 ] [1]
 </pre>
-<p>8 serbest parametre vardır; her nokta eşleşmesi 2 denklem verdiğinden en az <b>4 eşleşme</b> gerekir. Pratikte yüzlerce eşleşme kullanılır ve hatalı eşleşmeler (<b>outlier</b>) RANSAC ile ayıklanır.</p>
-<p><b>Neden 8 parametre?</b> [x', y', w'] ile [2x', 2y', 2w'] aynı (u, v)'yi verir; H'yi sabitle çarpmak dönüşümü değiştirmez. Ölçek serbestliği h33 = 1 ile sabitlenir → 8 bilinmeyen.</p>
-<p><b>Denklemler (DLT):</b> Eşleşme (x, y) → (u, v) için u = (h11·x + h12·y + h13) / (h31·x + h32·y + 1). Paydayı karşıya atınca:</p>
+<p>Matrisin 8 serbest parametresi vardır. Her nokta eşleşmesi 2 denklem verir. Bu nedenle en az <b>4 eşleşme</b> gerekir. Pratikte yüzlerce eşleşme kullanılır. Hatalı eşleşmeler (<b>outlier</b>) RANSAC ile ayıklanır.</p>
+<p><b>Neden 8 parametre?</b> [x', y', w'] ve [2x', 2y', 2w'] aynı (u, v) değerini verir. H matrisini bir sabitle çarpmak dönüşümü değiştirmez. Ölçek serbestliği h33 = 1 ile sabitlenir. Böylece 8 bilinmeyen kalır.</p>
+<p><b>Denklemler (DLT):</b> Eşleşme (x, y) → (u, v) için u = (h11·x + h12·y + h13) / (h31·x + h32·y + 1) yazılır. Paydayı karşı tarafa atınca:</p>
 <p style="text-align:center">u·(h31·x + h32·y + 1) = h11·x + h12·y + h13</p>
-<p>Bu ifade h'lere göre <b>doğrusaldır</b>; v için de benzeri çıkar. 4 eşleşme 8 denklem verir; daha fazlasında en küçük kareler çözülür. Not: 4 noktadan 3'ü doğrusalsa sistem tekildir.</p>
-<p><b>Homografi ne zaman yeterli?</b> (1) Sahne düzlemse (duvar, belge) veya (2) kamera yalnızca <b>optik merkezi</b> etrafında dönüyorsa (H = K·R·K<sup>−1</sup>; derinlik önemsizdir). Kamera yer değiştirirse yakın nesneler uzaktakilerden daha çok kayar (<b>paralaks</b>); tek H sahneyi hizalayamaz, "hayalet" ve kopuk çizgiler oluşur.</p>
+<p>Bu ifade h değerlerine göre doğrusaldır. v için de benzer bir ifade çıkar. 4 eşleşme 8 denklem verir. Daha fazla eşleşmede en küçük kareler yöntemiyle çözüm yapılır. Not: 4 noktadan 3'ü doğrusal ise sistem tekildir.</p>
+<p><b>Homografi ne zaman yeterlidir?</b> (1) Sahne bir düzlemse, örneğin duvar veya belge. (2) Kamera yalnızca <b>optik merkezi</b> etrafında dönüyorsa (H = K·R·K<sup>−1</sup>). Bu durumda derinlik önemsizdir. Kamera yer değiştirirse yakın nesneler uzaktakilerden daha çok kayar. Bu kaymaya <b>paralaks</b> denir. Tek bir H matrisi sahneyi hizalayamaz. Sonuçta "hayalet" görüntüler ve kopuk çizgiler oluşur.</p>
 
 <h3>3. RANSAC</h3>
-<p><b>RANSAC (RANdom SAmple Consensus)</b>: Rastgele 4 eşleşme seç → H hesapla → diğer eşleşmelerden kaçının bu H'ye uyduğunu say (hatası eşikten küçük olanlar = <b>inlier</b>) → çok kez tekrarla → en çok inlier toplayan H'yi seç. Gereken iterasyon sayısı:</p>
+<p><b>RANSAC (RANdom SAmple Consensus)</b> şu adımları izler. Rastgele 4 eşleşme seçilir. Bu eşleşmelerle H hesaplanır. Diğer eşleşmelerden kaçının bu H'ye uyduğu sayılır. Hatası eşikten küçük olanlar <b>inlier</b> olarak adlandırılır. Bu adımlar çok kez tekrarlanır. En çok inlier toplayan H seçilir. Gereken iterasyon sayısı şudur:</p>
 <p style="text-align:center"><b>N = log(1 − p) / log(1 − w<sup>s</sup>)</b></p>
-<p>p: başarı olasılığı (ör. 0.99), w: inlier oranı, s: örnek boyutu (homografi için 4).</p>
-<p><b>Türetme:</b> 4 eşleşmenin hepsinin doğru olma olasılığı w<sup>4</sup>; bir denemenin "kirli" olması 1 − w<sup>4</sup>; N denemenin hepsinin kirli olması (1 − w<sup>4</sup>)<sup>N</sup>. Bunun 1 − p'ye eşitlenip logaritma alınmasıyla formül çıkar. w<sup>s</sup> üstel küçüldüğü için s küçük (4) tutulur.</p>
-<p><b>Inlier eşiği</b> (5.0), noktayı H ile dönüştürdükten sonra hedefe olan uzaklıktır (yeniden izdüşüm hatası, piksel). Çok küçük eşik doğruları da eler, çok büyük yanlış H'yi kabul eder; tipik 1–10 piksel.</p>
+<p>p: başarı olasılığı (ör. 0.99). w: inlier oranı. s: örnek boyutu (homografi için 4).</p>
+<p><b>Türetme:</b> 4 eşleşmenin hepsinin doğru olma olasılığı w<sup>4</sup>'tür. Bir denemenin "kirli" olma olasılığı 1 − w<sup>4</sup>'tür. N denemenin hepsinin kirli olma olasılığı (1 − w<sup>4</sup>)<sup>N</sup>'dir. Bunu 1 − p'ye eşitleyip logaritma alınca formül çıkar. w<sup>s</sup> üstel olarak küçüldüğü için s küçük (4) tutulur.</p>
+<p><b>Inlier eşiği</b> (5.0), noktayı H ile dönüştürdükten sonra hedefe olan uzaklıktır. Bu, yeniden izdüşüm hatasıdır ve piksel cinsindendir. Eşik çok küçükse doğru eşleşmeler de elenir. Eşik çok büyükse yanlış bir H kabul edilir. Tipik değer 1–10 pikseldir.</p>
 
 <h3>4. Manuel Stitching (İki Görüntü)</h3>
 <pre>
@@ -125,110 +125,110 @@ if len(iyi) &gt;= 4:
     pano[0:h, 0:w] = sol                   # sol görüntüyü üstüne koy
     cv2.imwrite('pano_manuel.jpg', pano)
 </pre>
-<p><b>Dikiş (seam):</b> Basit üst üste koymada iki görüntünün pozlama farkı çizgi olarak görünür. Örtüşme bölgesinde ağırlıkları doğrusal azalan bir alfa karışımı (feathering) veya Laplacian piramidi ile harmanlama (Ders 27) dikişi gizler.</p>
-<p><b>Düz panorama geniş açıda neden bozulur?</b> Düzlem izdüşümü merkezden uzaklaştıkça gerer; 180°'ye yakın açı sonsuz genişliğe gider. <code>Stitcher_PANORAMA</code> bu yüzden <b>silindir/küre</b> izdüşümü kullanır; zincirleme hatayı <b>demet ayarlama</b> (bundle adjustment) ile düzeltir.</p>
+<p><b>Dikiş (seam):</b> Görüntüleri basitçe üst üste koyarsanız, iki görüntünün pozlama farkı çizgi olarak görünür. Örtüşme bölgesinde ağırlıkları doğrusal azalan bir alfa karışımı (feathering) kullanın. Alternatif olarak Laplacian piramidi ile harmanlayın (Ders 27). Bu yöntemler dikişi gizler.</p>
+<p><b>Düz panorama geniş açıda neden bozulur?</b> Düzlem izdüşümü merkezden uzaklaştıkça gerilir. 180°'ye yakın açıda genişlik sonsuza gider. Bu nedenle <code>Stitcher_PANORAMA</code> <b>silindir veya küre</b> izdüşümü kullanır. Zincirleme hatayı <b>demet ayarlama</b> (bundle adjustment) ile düzeltir.</p>
 
 <h3>⚠️ Sık Yapılan Hatalar</h3>
 <ul>
-  <li><b>Çekerken yürümek / kamerayı vücut etrafında savurmak:</b> Optik merkez yer değiştirir, paralaks oluşur. Telefonu kendi ekseni etrafında döndürmek gerekir.</li>
-  <li><b>Hareketli nesneler:</b> Örtüşme bölgesinde yürüyen biri iki karede farklı yerde olduğu için yarım veya çift görünür.</li>
-  <li><b>Pozlama kilitlenmemişse</b> karelerin parlaklığı farklı olur ve harmanlama yapılsa bile gökyüzünde bant izleri kalabilir; stitcher bunun için pozlama dengeleme (exposure compensation) uygular.</li>
-  <li><b>H'nin yönünü karıştırmak:</b> <code>findHomography(kaynak, hedef)</code> kaynaktan hedefe eşler; ters yön için <code>np.linalg.inv(H)</code> gerekir.</li>
+  <li><b>Çekerken yürümek veya kamerayı vücut etrafında savurmak:</b> Optik merkez yer değiştirir ve paralaks oluşur. Telefonu kendi ekseni etrafında döndürün.</li>
+  <li><b>Hareketli nesneler:</b> Örtüşme bölgesinde yürüyen biri iki karede farklı yerde görünür. Bu nedenle yarım veya çift görünür.</li>
+  <li><b>Pozlama kilitlenmemişse</b> karelerin parlaklığı farklı olur. Harmanlama yapılsa bile gökyüzünde bant izleri kalabilir. Stitcher bunun için pozlama dengeleme (exposure compensation) uygular.</li>
+  <li><b>H'nin yönünü karıştırmak:</b> <code>findHomography(kaynak, hedef)</code> kaynaktan hedefe eşler. Ters yön için <code>np.linalg.inv(H)</code> gerekir.</li>
 </ul>
 
 <h3>✍️ Çözümlü Örnekler</h3>
 
 <div class="ex-box">
-<h4>Örnek 1 (kolay) — Öteleme homografisi</h4>
+<h4>Örnek 1 (kolay): Öteleme homografisi</h4>
 <p><b>Soru:</b> H = [[1,0,300],[0,1,20],[0,0,1]]. (100, 50) noktası nereye gider?</p>
 <p><b>Çözüm:</b></p>
 <ol>
   <li>x' = 1·100 + 0·50 + 300 = 100 + 0 + 300 = 400.</li>
   <li>y' = 0·100 + 1·50 + 20 = 0 + 50 + 20 = 70.</li>
   <li>w' = 0·100 + 0·50 + 1 = 1.</li>
-  <li>u = x'/w' = 400/1 = 400; v = y'/w' = 70/1 = 70.</li>
+  <li>u = x'/w' = 400/1 = 400. v = y'/w' = 70/1 = 70.</li>
 </ol>
-<p><b>Sonuç:</b> (400, 70). <code>cv2.perspectiveTransform</code> aynı sonucu verir (doğrulandı). Bu H, sadece 300 px sağa ve 20 px aşağı kaydırmadır.</p>
-<div class="tip">💡 <b>İpucu:</b> Son satırı [0,0,1] olan homografi aslında afin dönüşümdür; perspektif etkisi h31, h32'den gelir.</div>
+<p><b>Sonuç:</b> (400, 70). <code>cv2.perspectiveTransform</code> aynı sonucu verir (doğrulandı). Bu H, noktayı 300 px sağa ve 20 px aşağı kaydırır.</p>
+<div class="tip">💡 <b>İpucu:</b> Son satırı [0,0,1] olan homografi aslında afin dönüşümdür. Perspektif etkisi h31 ve h32 değerlerinden gelir.</div>
 </div>
 
 <div class="ex-box">
-<h4>Örnek 2 (orta) — Perspektifli homografi</h4>
+<h4>Örnek 2 (orta): Perspektifli homografi</h4>
 <p><b>Soru:</b> H = [[1.2, 0.1, 50], [0.05, 1.1, 10], [0.001, 0, 1]]. (100, 200) noktası nereye gider?</p>
 <p><b>Çözüm:</b></p>
 <ol>
   <li>x' = 1.2·100 + 0.1·200 + 50 = 120 + 20 + 50 = 190</li>
   <li>y' = 0.05·100 + 1.1·200 + 10 = 5 + 220 + 10 = 235</li>
   <li>w' = 0.001·100 + 0·200 + 1 = 0.1 + 0 + 1 = 1.1</li>
-  <li>u = x'/w' = 190/1.1 = 172.727… ≈ 172.73 (sağlama: 172.73·1.1 ≈ 190.0)</li>
-  <li>v = y'/w' = 235/1.1 = 213.636… ≈ 213.64 (sağlama: 213.64·1.1 ≈ 235.0)</li>
+  <li>u = x'/w' = 190/1.1 = 172.727… ≈ 172.73. Kontrol: 172.73·1.1 ≈ 190.0.</li>
+  <li>v = y'/w' = 235/1.1 = 213.636… ≈ 213.64. Kontrol: 213.64·1.1 ≈ 235.0.</li>
 </ol>
 <p><b>Sonuç:</b> (172.73, 213.64).</p>
-<div class="tip">⚠️ <b>Sık hata:</b> w'ye bölmeyi unutmak ve (190, 235) yazmak. Perspektif dönüşümünde bu bölme şarttır.</div>
+<div class="tip">⚠️ <b>Dikkat:</b> Sık hata, w' değerine bölmeyi unutup (190, 235) yazmaktır. Perspektif dönüşümünde bu bölme zorunludur.</div>
 </div>
 
 <div class="ex-box">
-<h4>Örnek 3 (orta) — RANSAC kaç iterasyon?</h4>
-<p><b>Soru:</b> Eşleşmelerin %50'si doğru (w = 0.5). %99 olasılıkla en az bir kez tamamen doğru 4'lü seçmek için kaç iterasyon gerekir? w = 0.3 olsa?</p>
+<h4>Örnek 3 (orta): RANSAC kaç iterasyon gerektirir?</h4>
+<p><b>Soru:</b> Eşleşmelerin %50'si doğrudur (w = 0.5). %99 olasılıkla en az bir kez tamamen doğru bir 4'lü seçmek için kaç iterasyon gerekir? w = 0.3 olsa ne olur?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>w = 0.5: w<sup>4</sup> = 0.5·0.5·0.5·0.5 = 0.0625; 1 − w<sup>4</sup> = 0.9375; 1 − p = 0.01.</li>
-  <li>N = ln(0.01) / ln(0.9375) = −4.605 / −0.0645 ≈ 71.4 → <b>72</b>.</li>
-  <li>w = 0.3: w<sup>4</sup> = 0.09·0.09 = 0.0081; 1 − w<sup>4</sup> = 0.9919.</li>
-  <li>N = ln(0.01) / ln(0.9919) = −4.605 / −0.00813 ≈ 566.2 → <b>567</b>.</li>
+  <li>w = 0.5: w<sup>4</sup> = 0.5·0.5·0.5·0.5 = 0.0625. 1 − w<sup>4</sup> = 0.9375. 1 − p = 0.01.</li>
+  <li>N = ln(0.01) / ln(0.9375) = −4.605 / −0.0645 ≈ 71.4. Sonuç <b>72</b>.</li>
+  <li>w = 0.3: w<sup>4</sup> = 0.09·0.09 = 0.0081. 1 − w<sup>4</sup> = 0.9919.</li>
+  <li>N = ln(0.01) / ln(0.9919) = −4.605 / −0.00813 ≈ 566.2. Sonuç <b>567</b>.</li>
 </ol>
-<p><b>Sonuç:</b> 72 ve 567. Inlier oranı düştükçe gereken deneme sayısı çok hızlı artar; bu yüzden oran testiyle kötü eşleşmeleri önceden elemek önemlidir.</p>
-<div class="tip">💡 <b>İpucu:</b> Formüldeki s (4) yerine afin için 3, temel matris için 7–8 kullanılır.</div>
+<p><b>Sonuç:</b> 72 ve 567. Inlier oranı düştükçe gereken deneme sayısı çok hızlı artar. Bu nedenle oran testiyle kötü eşleşmeleri önceden elemek önemlidir.</p>
+<div class="tip">💡 <b>İpucu:</b> Formüldeki s (4) değeri afin dönüşüm için 3, temel matris için 7 veya 8 olur.</div>
 </div>
 
 <div class="ex-box">
-<h4>Örnek 4 (orta) — Oran testi kararları</h4>
-<p><b>Soru:</b> knnMatch üç anahtar nokta için (en iyi, ikinci en iyi) mesafeleri verdi: A: (20, 60), B: (40, 45), C: (30, 41). Eşik 0.75 ile hangileri kalır?</p>
+<h4>Örnek 4 (orta): Oran testi kararları</h4>
+<p><b>Soru:</b> knnMatch üç anahtar nokta için (en iyi, ikinci en iyi) mesafelerini verdi: A: (20, 60), B: (40, 45), C: (30, 41). Eşik 0.75 ile hangileri kalır?</p>
 <p><b>Çözüm:</b></p>
 <ol>
   <li>Kural: r = d₁/d₂ &lt; 0.75 (veya d₁ &lt; 0.75·d₂).</li>
-  <li>A: r = 20/60 = 0.33; eşik 0.75·60 = 45; 20 &lt; 45 → <b>kalır</b> (belirgin tek eşleşme).</li>
-  <li>B: r = 40/45 = 0.89; eşik 0.75·45 = 33.75; 40 &gt; 33.75 → <b>atılır</b> (iki aday neredeyse eşit; ör. tekrarlayan pencere deseni).</li>
-  <li>C: r = 30/41 = 0.73; eşik 0.75·41 = 30.75; 30 &lt; 30.75 → <b>kalır</b> (sınırda).</li>
+  <li>A: r = 20/60 = 0.33. Eşik 0.75·60 = 45. 20 &lt; 45, sonuç <b>kalır</b> (belirgin tek eşleşme).</li>
+  <li>B: r = 40/45 = 0.89. Eşik 0.75·45 = 33.75. 40 &gt; 33.75, sonuç <b>atılır</b>. İki aday neredeyse eşittir. Örneğin tekrarlayan bir pencere deseni olabilir.</li>
+  <li>C: r = 30/41 = 0.73. Eşik 0.75·41 = 30.75. 30 &lt; 30.75, sonuç <b>kalır</b> (sınırda).</li>
 </ol>
-<p><b>Sonuç:</b> A ve C.</p>
-<div class="tip">⚠️ <b>Sık hata:</b> Mutlak mesafe eşiği (ör. distance &lt; 30) kullanmak; bu, desene ve descriptor türüne göre değişir. Oran testi göreli olduğu için daha güvenilirdir.</div>
+<p><b>Sonuç:</b> A ve C kalır.</p>
+<div class="tip">⚠️ <b>Dikkat:</b> Mutlak mesafe eşiği kullanmak (ör. distance &lt; 30) sık hatadır. Bu eşik desene ve descriptor türüne göre değişir. Oran testi göreli olduğu için daha güvenilirdir.</div>
 </div>
 
 <div class="ex-box">
-<h4>Örnek 5 (zor) — Sentetik panorama testi</h4>
-<p><b>Soru:</b> 300×700'lük bir dokulu görüntüden A = sütun 0–399 ve B = sütun 250–649 kesildi. Manuel stitching ile bulunan H ne olmalı ve sonuç nasıl doğrulanır?</p>
+<h4>Örnek 5 (zor): Sentetik panorama testi</h4>
+<p><b>Soru:</b> 300×700 boyutunda dokulu bir görüntüden A = sütun 0–399 ve B = sütun 250–649 kesiliyor. Manuel stitching ile bulunan H ne olmalıdır? Sonuç nasıl doğrulanır?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>B'nin (0,0) noktası büyük görüntüde (250, 0)'dır → B'yi A'nın koordinatına taşıyan dönüşüm 250 px sağa öteleme: beklenen H ≈ [[1,0,250],[0,1,0],[0,0,1]].</li>
-  <li>Kodu çalıştırınca: 284 iyi eşleşme, 274 inlier; H ≈ [[1.005, 0.002, 249.8], [0.002, 1.003, −0.27], [0, 0, 1]].</li>
-  <li>Panoramanın ilk 650 sütunu orijinal görüntüyle karşılaştırıldı: ortalama mutlak fark ≈ 1.7 gri seviye (interpolasyon kaynaklı).</li>
+  <li>B'nin (0,0) noktası büyük görüntüde (250, 0) konumundadır. B'yi A'nın koordinatına taşıyan dönüşüm 250 px sağa öteleme yapar. Beklenen H ≈ [[1,0,250],[0,1,0],[0,0,1]].</li>
+  <li>Kod çalıştırıldığında 284 iyi eşleşme ve 274 inlier bulundu. H ≈ [[1.005, 0.002, 249.8], [0.002, 1.003, −0.27], [0, 0, 1]].</li>
+  <li>Panoramanın ilk 650 sütunu orijinal görüntüyle karşılaştırıldı. Ortalama mutlak fark yaklaşık 1.7 gri seviyedir. Bu fark interpolasyondan kaynaklanır.</li>
 </ol>
-<p><b>Sonuç:</b> H beklenen ötelemeye çok yakın; yöntem doğru çalışıyor.</p>
-<div class="tip">💡 <b>İpucu:</b> Bilinen dönüşümle oluşturulmuş sentetik verilerle test etmek, gerçek fotoğraflarda neyin yanlış gittiğini anlamanın en hızlı yoludur.</div>
+<p><b>Sonuç:</b> H, beklenen ötelemeye çok yakındır. Yöntem doğru çalışıyor.</p>
+<div class="tip">💡 <b>İpucu:</b> Bilinen dönüşümle oluşturulmuş sentetik verilerle test etmek, gerçek fotoğraflarda neyin yanlış gittiğini bulmanın en hızlı yoludur.</div>
 </div>
 
 <h3>📝 Alıştırmalar</h3>
 <ol>
   <li>Homografi hesaplamak için en az kaç nokta eşleşmesi gerekir? Neden?
-    <details><summary>Cevabı göster</summary>4; H'nin 8 bilinmeyeni var, her eşleşme 2 denklem verir.</details></li>
+    <details><summary>Cevabı göster</summary>4. H'nin 8 bilinmeyeni vardır. Her eşleşme 2 denklem verir.</details></li>
   <li>Stitcher 1 hata kodu döndürdü. Ne yaparsınız?
-    <details><summary>Cevabı göster</summary>ERR_NEED_MORE_IMGS: görüntüler yeterince örtüşmüyor veya dokusuz. Örtüşmeyi %30+ yapın, sıralamayı kontrol edin, görüntüleri küçültüp tekrar deneyin.</details></li>
-  <li>w = 0.8 için RANSAC iterasyon sayısı (p = 0.99)?
-    <details><summary>Cevabı göster</summary>0.8⁴ = 0.64·0.64 = 0.4096; 1 − 0.4096 = 0.5904; N = ln 0.01 / ln 0.5904 = −4.605 / −0.527 ≈ 8.7 → 9.</details></li>
+    <details><summary>Cevabı göster</summary>ERR_NEED_MORE_IMGS: Görüntüler yeterince örtüşmüyor veya dokusuzdur. Örtüşmeyi %30 ve üzerine çıkarın. Sıralamayı kontrol edin. Görüntüleri küçültüp tekrar deneyin.</details></li>
+  <li>w = 0.8 ve p = 0.99 için RANSAC iterasyon sayısı kaçtır?
+    <details><summary>Cevabı göster</summary>0.8⁴ = 0.64·0.64 = 0.4096. 1 − 0.4096 = 0.5904. N = ln 0.01 / ln 0.5904 = −4.605 / −0.527 ≈ 8.7. Sonuç 9.</details></li>
   <li>Panoramanın sağında siyah boş alan kalıyor. Nasıl kırparsınız?
-    <details><summary>Cevabı göster</summary>Gri → eşik (&gt;0) → findContours → en büyük konturun boundingRect'i ile kırp.</details></li>
+    <details><summary>Cevabı göster</summary>Gri dönüşüm → eşik (&gt;0) → findContours → en büyük konturun boundingRect değeriyle kırpın.</details></li>
   <li>Manuel kodda ORB yerine SIFT kullanırsanız matcher'da ne değişir?
-    <details><summary>Cevabı göster</summary>Descriptor float olduğundan <code>cv2.NORM_L2</code> (veya FLANN KD-tree) kullanılır.</details></li>
+    <details><summary>Cevabı göster</summary>Descriptor float olduğu için <code>cv2.NORM_L2</code> (veya FLANN KD-tree) kullanılır.</details></li>
 </ol>
 
 <div class="summary-box">
 <b>📌 Özet</b>
 <ul>
-  <li>Stitching = özellik → eşleştirme → homografi (RANSAC) → warp → harmanlama.</li>
-  <li><code>cv2.Stitcher_create().stitch(liste)</code> → (durum, panorama); durum 0 ise başarılı.</li>
-  <li>Homografi 3×3, 8 serbestlik; en az 4 eşleşme; homojen koordinatta w'ye bölmeyi unutma.</li>
-  <li>RANSAC iterasyonu: N = log(1−p)/log(1−w⁴); oran testi inlier oranını artırır.</li>
+  <li>Stitching = özellik bulma → eşleştirme → homografi (RANSAC) → warp → harmanlama.</li>
+  <li><code>cv2.Stitcher_create().stitch(liste)</code> çağrısı (durum, panorama) döndürür. Durum 0 ise işlem başarılıdır.</li>
+  <li>Homografi 3×3 matristir ve 8 serbestlik derecesi vardır. En az 4 eşleşme gerekir. Homojen koordinatta w'ye bölmeyi unutmayın.</li>
+  <li>RANSAC iterasyonu: N = log(1−p)/log(1−w⁴). Oran testi inlier oranını artırır.</li>
 </ul>
 </div>
 
@@ -238,7 +238,8 @@ if len(iyi) &gt;= 4:
   <a href="/blog/imageprocessing/img_bgsub/index.html">22. Background Subtraction →</a>
 </div>
 
-      </div></article></div></div>
+      </div>
+</article></div></div>
     <footer class="fixed-bottom">© Copyright 2025 Evrim Ersin Kangal.</footer>
   <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script><script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script></body>
 </html>

@@ -169,23 +169,23 @@
   <div class="viz-caption">Bellek piramidi: ne kadar hızlıysa o kadar küçük + pahalı. Her seviye alttakinin "kopyası" — locality sayesinde çalışır.</div>
 </div>
 
-<p>CPU 1 ns'de komut işler, RAM 100 ns — 100 kat yavaş. <b>Cache</b> bu boşluğu dolduran, CPU'ya yakın küçük-hızlı hafıza. Modern sistemlerde 3 seviye.</p>
+<p>CPU bir komutu 1 ns'de işler. RAM'e erişim ise 100 ns sürer; yani 100 kat yavaştır. <b>Cache</b>, bu farkı kapatan küçük ve hızlı bir bellektir. CPU'ya yakın durur. Modern sistemlerde 3 seviye vardır.</p>
 
-<div class="sezgi-kutu"><b>🧭 Sezgi — Neden önemli?</b> Kütüphanede çalışırken en sık baktığın kitapları masanda tutarsın; masa küçüktür ama raflara gitmekten çok daha hızlıdır. Cache, CPU'nun "masası"dır. Terimler: <b>cache line / block</b> = bellek ile cache arasında taşınan en küçük birim (tipik 64 byte); <b>hit</b> = aranan veri cache'te bulundu, <b>miss</b> = bulunamadı, alt seviyeden getirilmeli; <b>miss rate</b> = miss sayısı / toplam erişim; <b>miss penalty</b> = bir miss'in ek maliyeti (cycle); <b>associativity</b> = bir bloğun cache'te yerleşebileceği aday yer sayısı (direct-mapped = 1, n-way = n).</div>
+<div class="sezgi-kutu"><b>🧭 Sezgi — Neden önemli?</b> CPU'nun en sık kullandığı veriyi yakında tutmak, her seferinde uzak belleğe gitmekten hızlıdır. Cache bu işi yapar. Terimler: <b>cache line / block</b> = bellek ile cache arasında taşınan en küçük birim (tipik 64 byte); <b>hit</b> = aranan veri cache'te bulundu; <b>miss</b> = bulunamadı, alt seviyeden getirilmeli; <b>miss rate</b> = miss sayısı / toplam erişim; <b>miss penalty</b> = bir miss'in ek maliyeti (cycle); <b>associativity</b> = bir bloğun cache'te yerleşebileceği aday yer sayısı (direct-mapped = 1, n-way = n).</div>
 
-<p><b>Neden tek bir büyük ve hızlı bellek yapılmıyor?</b> Çünkü hız ve kapasite, kullanılan teknolojiyle birbirine bağlıdır. Cache'ler <b>SRAM</b> (Static RAM) ile yapılır: her bit tipik olarak 6 transistörlük bir hücrede durur, hızlıdır ama çip üzerinde çok yer kaplar ve pahalıdır. Ana bellek <b>DRAM</b> (Dynamic RAM) kullanır: her bit bir transistör ve küçük bir kondansatörde tutulur. DRAM çok daha yoğundur ama daha yavaştır, ayrıca kondansatördeki yük sızdığı için düzenli olarak tazelenmesi (refresh) gerekir. Ayrıca fizik de işin içindedir: bellek ne kadar büyükse sinyalin gideceği kablolar o kadar uzar, erişim o kadar gecikir. Hiyerarşi, "çoğu erişimi küçük ve hızlı belleğe, kapasiteyi ucuz ve büyük belleğe" yaptıran bir mühendislik uzlaşmasıdır.</p>
+<p><b>Neden tek bir büyük ve hızlı bellek yapılmıyor?</b> Hız ve kapasite, kullanılan teknolojiye bağlıdır. Cache'ler <b>SRAM</b> (Static RAM) ile yapılır. Her bit tipik olarak 6 transistörlük bir hücrede tutulur. SRAM hızlıdır, ama çip üzerinde çok yer kaplar ve pahalıdır. Ana bellek <b>DRAM</b> (Dynamic RAM) kullanır. Her bit bir transistör ve küçük bir kondansatörde tutulur. DRAM daha yoğundur ama yavaştır. Kondansatördeki yük sızdığı için düzenli tazelenmesi (refresh) gerekir. Bellek büyüdükçe sinyalin gideceği kablolar uzar ve erişim gecikir. Hiyerarşi, çoğu erişimi küçük ve hızlı belleğe, kapasiteyi ise ucuz ve büyük belleğe vererek bu dengeyi kurar.</p>
 
 <h3>1. Locality İlkesi</h3>
 
 <div class="compare-grid">
   <div class="compare-cell" style="background:#E3F2FD;border:1px solid #1976D2;">
     <b>⏱️ Temporal Locality</b>
-    <small>Yakın zamanda kullanılan yakında tekrar kullanılır</small>
+    <small>Yakın zamanda kullanılan veri, yakında tekrar kullanılır</small>
     <small>Örn: for döngüsü değişkeni</small>
   </div>
   <div class="compare-cell" style="background:#E8F5E9;border:1px solid #2E7D32;">
     <b>📍 Spatial Locality</b>
-    <small>Bir adrese erişildiyse komşuları da kullanılır</small>
+    <small>Bir adrese erişildiyse komşu adresler de sık kullanılır</small>
     <small>Örn: array'i baştan sona tarama</small>
   </div>
 </div>
@@ -202,15 +202,15 @@ Adres = [TAG | INDEX | OFFSET]
 
 Her set içinde 8 "way" (slot) var → 8-way set associative
 </pre>
-<p><b>Alanlar nereden çıkıyor?</b> Adresin üç parçası, cache'in donanımda veriyi nasıl aradığını anlatır. <b>OFFSET</b>, bir cache line'ın <i>içindeki</i> byte'ı seçer: line 64 = 2<sup>6</sup> byte olduğu için 6 bit yeter. <b>INDEX</b>, adresin hangi <i>set</i>'e (raf gözüne) gideceğini seçer: set sayısı = kapasite / (line boyutu × way sayısı) = 32768 / (64 × 8) = 64 = 2<sup>6</sup> → 6 bit. Geriye kalan bitler <b>TAG</b>'dir: aynı set'e düşebilecek pek çok farklı bellek bloğundan hangisinin şu an orada durduğunu ayırt eden "kimlik etiketi". Genel kural: <code>OFFSET = log<sub>2</sub>(line)</code>, <code>INDEX = log<sub>2</sub>(set sayısı)</code>, <code>TAG = adres genişliği − INDEX − OFFSET</code>.</p>
-<p>Arama şöyle yürür: INDEX ile set seçilir, o set'teki 8 way'in tag'i <i>aynı anda</i> (8 karşılaştırıcıyla paralel) adresin TAG'iyle karşılaştırılır. Eşleşen ve <b>valid bit</b>'i 1 olan bir way varsa hit'tir; OFFSET ile line içinden istenen byte'lar alınır. Valid bit, açılışta cache'in içindeki rastgele çöpün geçerli veri sanılmasını engeller.</p>
+<p><b>Alanlar nereden çıkıyor?</b> Adresin üç parçası, cache'in veriyi nasıl aradığını gösterir. <b>OFFSET</b>, line'ın içindeki byte'ı seçer. Line 64 byte = 2<sup>6</sup> olduğu için 6 bit yeterlidir. <b>INDEX</b>, adresin hangi <i>set</i>'e gideceğini seçer. Set sayısı = kapasite / (line boyutu × way sayısı) = 32768 / (64 × 8) = 64 = 2<sup>6</sup>, yani 6 bit. Kalan bitler <b>TAG</b>'dir. TAG, aynı set'e düşebilen farklı bellek bloklarından hangisinin orada olduğunu ayırt eder. Genel kural: <code>OFFSET = log<sub>2</sub>(line)</code>, <code>INDEX = log<sub>2</sub>(set sayısı)</code>, <code>TAG = adres genişliği − INDEX − OFFSET</code>.</p>
+<p>Arama şöyle yürür: INDEX ile set seçilir. Set'teki 8 way'in tag'i, adresin TAG'iyle <i>aynı anda</i> (8 karşılaştırıcıyla paralel) karşılaştırılır. Eşleşen ve <b>valid bit</b>'i 1 olan bir way varsa hit olur. OFFSET ile line içindeki istenen byte'lar alınır. Valid bit, açılışta cache'teki rastgele verinin geçerli sanılmasını engeller.</p>
 <table>
   <tr><th>Yerleşim türü</th><th>Bir blok nereye konabilir?</th><th>Artısı</th><th>Eksisi</th></tr>
   <tr><td><b>Direct-mapped</b> (1-way)</td><td>Tek bir line'a (blok mod line sayısı)</td><td>En basit, en hızlı arama (1 karşılaştırıcı)</td><td>Conflict miss çok</td></tr>
   <tr><td><b>N-way set associative</b></td><td>Seçilen set'teki N line'dan herhangi birine</td><td>İyi denge; modern L1/L2/L3'ün tercihi</td><td>N karşılaştırıcı + replacement mantığı</td></tr>
   <tr><td><b>Fully associative</b></td><td>Herhangi bir line'a (INDEX alanı yok)</td><td>Conflict miss yok</td><td>Her line için karşılaştırıcı → yalnızca küçük yapılarda (ör. TLB)</td></tr>
 </table>
-<p class="dikkat-not">⚠️ <b>Dikkat:</b> "Way sayısını artırmak kapasiteyi artırır" yanılgısı yaygındır. Toplam kapasite sabitken way'i ikiye katlamak set sayısını yarıya indirir; INDEX 1 bit kısalır, TAG 1 bit uzar. Kapasite değil, <i>esneklik</i> artar.</p>
+<p class="dikkat-not">⚠️ <b>Dikkat:</b> "Way sayısını artırmak kapasiteyi artırır" yanılgısı yaygındır. Toplam kapasite sabitken way sayısını ikiye katlamak set sayısını yarıya indirir. INDEX 1 bit kısalır, TAG 1 bit uzar. Kapasite değil, <i>esneklik</i> artar.</p>
 <p>Yapıyı gördüğümüze göre, bir erişimin cache'te bulunup bulunmamasının ne anlama geldiğine bakalım.</p>
 
 <h3>3. Hit vs Miss</h3>
@@ -226,9 +226,9 @@ Miss türleri:
   • Capacity (sığmıyor) — cache çok küçük
   • Conflict — aynı index'e çok data düşüyor
 </pre>
-<p>Burada iki süre kavramı önemlidir. <b>Hit time</b> (isabet süresi), veri cache'teyken onu getirmek için geçen süredir (L1'de birkaç cycle). <b>Miss penalty</b> (ıska cezası), veri cache'te yokken alt seviyeden getirmek için <i>ek olarak</i> ödenen süredir; L1 için bu, L2'nin (ya da RAM'in) erişim süresi demektir. Cache tasarımının bütün derdi, miss sayısını ve her miss'in cezasını küçültmektir.</p>
-<p>Miss türlerine "<b>3C</b>" denir ve her birinin ilacı farklıdır. Kütüphane benzetmesiyle: <b>Compulsory</b> miss, bir kitabı ilk kez istediğinde masada olmamasıdır — kaçınılmazdır, ama daha büyük line (bir seferde komşu kitapları da getirmek) ve <i>prefetch</i> (önceden getirme) azaltır. <b>Capacity</b> miss, masanın çalıştığın tüm kitaplara yetmemesidir — tek çare daha büyük cache ya da veriyi parçalara bölerek (blocking/tiling) çalışmaktır. <b>Conflict</b> miss ise masada yer olduğu hâlde iki kitabın "aynı köşeye konmak zorunda" olması yüzünden birbirini itmesidir — associativity'yi artırmak bunu azaltır (aşağıdaki Örnek 2'de 1 hit'ten 3 hit'e çıkışı görebilirsin).</p>
-<p class="dikkat-not">⚠️ <b>Dikkat:</b> Line boyutunu sonsuza kadar büyütmek iyi değildir: sabit kapasitede daha az line olur (conflict artar) ve her miss'te daha çok byte taşındığı için miss penalty büyür.</p>
+<p>Burada iki süre önemlidir. <b>Hit time</b> (isabet süresi), veri cache'teyken onu getirmek için geçen süredir; L1'de birkaç cycle sürer. <b>Miss penalty</b> (ıska cezası), veri cache'te yokken alt seviyeden getirmek için <i>ek olarak</i> ödenen süredir. L1 için bu, L2'nin ya da RAM'in erişim süresidir. Cache tasarımının amacı, miss sayısını ve her miss'in cezasını azaltmaktır.</p>
+<p>Miss türlerine <b>3C</b> denir. Her birinin çözümü farklıdır. <b>Compulsory</b> (zorunlu) miss, bir veriye ilk kez erişildiğinde oluşur. Bu miss kaçınılmazdır; daha büyük line ve <i>prefetch</i> (önceden getirme) azaltır. <b>Capacity</b> (kapasite) miss, cache'in tüm çalışma verisine yetmemesidir. Tek çare daha büyük cache veya veriyi parçalara bölmektir (blocking / tiling). <b>Conflict</b> (çakışma) miss, cache'te yer olduğu hâlde iki verinin aynı yere düşmesidir. Associativity'yi artırmak bunu azaltır. Aşağıdaki Örnek 2'de 1 hit'ten 3 hit'e çıkışı görebilirsiniz.</p>
+<p class="dikkat-not">⚠️ <b>Dikkat:</b> Line boyutunu sürekli büyütmek iyi değildir. Sabit kapasitede line sayısı azalır ve conflict artar. Ayrıca her miss'te daha çok byte taşındığı için miss penalty büyür.</p>
 
 <h3>4. Replacement Policy</h3>
 
@@ -240,8 +240,8 @@ Cache doldu, yenisi geldi — hangisini at?
 • Random — rastgele
 • PLRU (Pseudo-LRU) — LRU'nun ucuz yaklaşığı (modern CPU)
 </pre>
-<p><b>LRU nasıl çalışır?</b> Fikir, temporal locality'nin tersinden gelir: uzun süredir dokunulmamış bir line'a yakında da dokunulmayacağını tahmin ederiz. 2-way bir set'te sırayla A, B, A, C bloklarına erişildiğini düşün: A ve B set'i doldurur; A tekrar kullanılınca "en yeni" olur; C gelince en uzun süredir kullanılmayan <b>B</b> atılır. FIFO aynı durumda en önce gelen <b>A</b>'yı atardı — oysa A az önce kullanılmıştı.</p>
-<p>Gerçek LRU'nun sorunu donanım maliyetidir: 8-way bir set'te 8 line'ın tam kullanım sırasını tutmak 8! = 40320 olası sıralama demektir, yani set başına en az 16 bit durum ve her erişimde güncellenmesi gereken karmaşık mantık. <b>Tree-PLRU</b> ise 8 way için 7 bitlik bir ikili ağaç tutar: her düğüm "son erişim sol yarıda mıydı, sağ yarıda mı?" bilgisini saklar ve atılacak line ağacın ters yönünde yürünerek bulunur. Tam doğru olmasa da LRU'ya çok yakın sonuç verir.</p>
+<p><b>LRU nasıl çalışır?</b> Uzun süredir kullanılmayan line'ın yakında da kullanılmayacağını varsayarız. Bu, temporal locality'nin tersinden gelir. 2-way bir set'te A, B, A, C bloklarına sırayla erişildiğini düşünün. A ve B set'i doldurur. A tekrar kullanılınca en yeni olur. C geldiğinde en uzun süredir kullanılmayan <b>B</b> atılır. FIFO aynı durumda en eski olan <b>A</b>'yı atardı. Oysa A az önce kullanılmıştı.</p>
+<p>Gerçek LRU'nun maliyeti yüksektir. 8-way bir set'te 8 line'ın tam kullanım sırasını tutmak 8! = 40320 olası sıralama demektir. Set başına en az 16 bit durum gerekir ve her erişimde karmaşık mantık güncellenir. <b>Tree-PLRU</b> ise 8 way için 7 bitlik bir ikili ağaç tutar. Her düğüm, son erişimin sol mu sağ mı yarısında olduğunu saklar. Atılacak line, ağacın ters yönünde ilerlenerek bulunur. Tam doğru değildir, ama LRU'ya çok yakın sonuç verir.</p>
 
 <h3>5. Write Policy</h3>
 
@@ -257,9 +257,9 @@ Cache doldu, yenisi geldi — hangisini at?
     <small>Evict'te RAM güncellenir — hızlı</small>
   </div>
 </div>
-<p><b>Dirty bit</b> (kirli bit), write-back cache'te her line'ın yanında tutulan 1 bittir: line cache'e geldikten sonra en az bir kez yazıldıysa 1 olur. Line atılırken (evict) dirty = 0 ise RAM'deki kopya zaten aynıdır, hiçbir şey yazılmaz; dirty = 1 ise line önce RAM'e geri yazılır. Böylece yalnızca gerçekten değişen line'lar için bellek trafiği oluşur.</p>
-<p>Yazma politikasının ikinci yarısı, <b>yazma miss</b>'inde ne yapılacağıdır. <b>Write-allocate</b>: önce line cache'e getirilir, sonra cache'te yazılır (sonraki yazmalar hit olur; genelde write-back ile birlikte kullanılır). <b>No-write-allocate</b>: veri doğrudan alt seviyeye yazılır, cache'e getirilmez (genelde write-through ile eşleşir). Write-through'nun yavaşlığını gizlemek için araya küçük bir <b>write buffer</b> (yazma tamponu) konur; CPU yazmayı tampona bırakıp devam eder, tampon arka planda RAM'e boşaltır.</p>
-<p class="dikkat-not">⚠️ <b>Dikkat:</b> Write-back'te RAM'deki değer bir süre <i>eski</i> kalabilir. Tek çekirdekte bu sorun değildir; çok çekirdekte ve DMA yapan cihazlarda tutarlılığı aşağıda anlatılan coherence protokolleri sağlar.</p>
+<p><b>Dirty bit</b> (kirli bit), write-back cache'te her line'ın yanında tutulan 1 bittir. Line cache'e geldikten sonra en az bir kez yazıldıysa değeri 1 olur. Line atılırken dirty = 0 ise RAM'deki kopya zaten aynıdır; hiçbir şey yazılmaz. Dirty = 1 ise line önce RAM'e yazılır. Böylece yalnızca değişen line'lar için bellek trafiği oluşur.</p>
+<p>Yazma politikasının ikinci yarısı, <b>yazma miss</b>'inde ne yapılacağıdır. <b>Write-allocate</b>: önce line cache'e getirilir, sonra cache'e yazılır. Genelde write-back ile birlikte kullanılır. <b>No-write-allocate</b>: veri doğrudan alt seviyeye yazılır, cache'e getirilmez. Genelde write-through ile eşleşir. Write-through'nun yavaşlığını azaltmak için araya küçük bir <b>write buffer</b> (yazma tamponu) konur. CPU yazmayı tampona bırakıp devam eder; tampon arka planda RAM'e boşaltır.</p>
+<p class="dikkat-not">⚠️ <b>Dikkat:</b> Write-back'te RAM'deki değer bir süre <i>eski</i> kalabilir. Tek çekirdekte bu sorun değildir. Çok çekirdekte ve DMA yapan cihazlarda tutarlılığı, aşağıda anlatılan coherence protokolleri sağlar.</p>
 
 <h3>6. Cache-Friendly Kod</h3>
 
@@ -277,16 +277,16 @@ for (int i = 0; i &lt; N; i++)
 // Cache line'lar spatial locality ile tam kullanılır
 </pre>
 
-<p>Döngü sırasını değiştirmek her zaman yetmez. Matris çarpımı <code>C = A × B</code>'de bir matris satır satır okunurken diğeri sütun sütun okunur; hangi sırayı seçersen seç biri cache'e kötü davranır. Çözüm <b>bloklama</b> (blocking / tiling) tekniğidir: matrisler, birkaç tanesi aynı anda cache'e sığacak küçük karelere (ör. 32×32) bölünür ve çarpım kare kare yapılır. Bir kare cache'e bir kez getirilir ve atılmadan önce defalarca kullanılır; yani temporal locality yapay olarak yaratılır. Bilimsel hesaplama ve makine öğrenmesi kütüphanelerindeki matris çarpım rutinleri, büyük hızlarını önemli ölçüde bu tür cache'e göre ayarlanmış bloklamaya borçludur.</p>
+<p>Döngü sırasını değiştirmek her zaman yetmez. Matris çarpımı <code>C = A × B</code>'de bir matris satır satır, diğeri sütun sütun okunur. Çözüm <b>bloklama</b> (blocking / tiling) tekniğidir. Matrisler, birkaç tanesi aynı anda cache'e sığacak küçük karelere (ör. 32×32) bölünür. Her kare cache'e bir kez getirilir ve atılmadan önce defalarca kullanılır. Böylece temporal locality yapay olarak yaratılır. Bilimsel hesaplama ve makine öğrenmesi kütüphanelerindeki matris çarpım rutinleri, hızlarını büyük ölçüde bu bloklamaya borçludur.</p>
 
-<div class="ozet-kutu"><b>💡 Özet:</b> Cache = locality. 3 seviye: L1 (1 ns), L2 (5 ns), L3 (20 ns), sonra RAM (100 ns). Miss pahalı. Kodunuz cache-friendly olsun — satır-major, locality dikkat!</div>
+<div class="ozet-kutu"><b>💡 Özet:</b> Cache, locality'den yararlanır. 3 seviye vardır: L1 (1 ns), L2 (5 ns), L3 (20 ns). Sonra RAM (100 ns) gelir. Miss pahalıdır. Kodunuzu cache-friendly yazın: satır-major sırayla ve locality'e dikkat ederek.</div>
 
 <div class="under-hood">
   <div class="uh-tag">UNDER THE HOOD</div>
   <h4>AMAT, MESI, ve false sharing</h4>
-  <p><b>AMAT (Average Memory Access Time):</b> Cache performansının ölçüsü. <code>AMAT = hit_time + miss_rate × miss_penalty</code>. L1 hit %95, miss 100 cycle: AMAT = 1 + 0.05×100 = 6 cycle. Cache tasarımı bu formülü minimize eder.</p>
-  <p><b>Multi-core cache coherence:</b> 4 çekirdek, her biri kendi L1'i — aynı adres 4 kopya. Biri yazarsa diğerleri bilmeli. <b>MESI protokolü</b>: her cache line 4 durumda — Modified, Exclusive, Shared, Invalid. Yazma sinyali "invalidate" yayar. Multi-thread kod performans için kritik.</p>
-  <p><b>False sharing:</b> Aynı cache line'da farklı thread'lerin bağımsız değişkenleri olursa — birinin yazısı diğerinin cache'ini invalidate eder. Cache ping-pong. Çözüm: <code>alignas(64)</code> ile cache line başına hizala. Performans 10-50x artabilir.</p>
+  <p><b>AMAT (Average Memory Access Time):</b> Ortalama bellek erişim süresidir; cache performansının ölçüsüdür. <code>AMAT = hit_time + miss_rate × miss_penalty</code>. L1 hit %95, miss penalty 100 cycle ise AMAT = 1 + 0.05×100 = 6 cycle. Cache tasarımı bu değeri en aza indirmeyi hedefler.</p>
+  <p><b>Multi-core cache coherence</b> (çekirdekler arası tutarlılık): 4 çekirdeğin her birinin kendi L1'i vardır. Aynı adresin 4 kopyası olabilir. Biri yazarsa diğerleri bunu bilmelidir. <b>MESI protokolü</b>: her line 4 durumdan birindedir: Modified, Exclusive, Shared, Invalid. Yazma, diğer kopyaları "invalidate" sinyaliyle geçersiz kılar. Çok iş parçacıklı kod için bu kritiktir.</p>
+  <p><b>False sharing</b> (yanlış paylaşım): Aynı line'da farklı thread'lerin bağımsız değişkenleri bulunursa, biri yazdığında diğerinin cache'i geçersiz olur. Bu, cache ping-pong'a yol açar. Çözüm: <code>alignas(64)</code> ile değişkenleri cache line başına hizalamaktır. Performans 10-50 kat artabilir.</p>
 </div>
 
 <h3>✍️ Çözümlü Örnekler</h3>
@@ -302,8 +302,8 @@ for (int i = 0; i &lt; N; i++)
     <li>INDEX = (0x12345678 &gt;&gt; 5) &amp; 0x1FF = 0x0B3 = 179.</li>
     <li>TAG = 0x12345678 &gt;&gt; 14 = 0x48D1.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> 18 / 9 / 5 bit; adres 179 numaralı line'a düşer, line içinde 24. byte'tır, tag = 0x48D1.</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Set-associative cache'te INDEX'i <i>line</i> sayısından hesaplamak. Doğrusu <i>set</i> sayısıdır: set sayısı = line sayısı / yol (way) sayısı.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> 18 / 9 / 5 bit. Adres 179 numaralı line'a düşer. Line içinde 24. byte'tır ve tag = 0x48D1.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Set-associative cache'te INDEX'i line sayısından hesaplamak. Doğrusu set sayısından hesaplamaktır. Set sayısı = line sayısı / way sayısı.</p>
 </div>
 
 <div class="cozum-ornek">
@@ -333,86 +333,86 @@ L1'in miss penalty'si = L2'nin AMAT'ı
   AMAT_L2 = 10 + 0,20 × 100 = 30 cycle
 AMAT = 1 + 0,05 × 30 = 2,5 cycle
 </pre>
-  <p class="co-sonuc"><b>Sonuç:</b> 2,5 cycle. L2 olmasaydı: 1 + 0,05 × 100 = 6 cycle → L2 erişimi 2,4 kat hızlandırdı.</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> L2'nin "yerel" miss rate'ini (L2'ye gelen isteklerin %20'si) "global" miss rate ile (tüm erişimlerin 0,05 × 0,20 = %1'i) karıştırmak.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> 2,5 cycle. L2 olmasaydı 1 + 0,05 × 100 = 6 cycle olurdu. L2, erişimi 2,4 kat hızlandırdı.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> L2'nin yerel miss rate'ini (L2'ye gelen isteklerin %20'si) global miss rate ile (tüm erişimlerin 0,05 × 0,20 = %1'i) karıştırmak.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 4 (Zor) — Satır vs sütun tarama miss oranı</div>
-  <p><b>Soru:</b> <code>int a[1024][1024]</code> (int = 4 B), 32 KB L1, 64 B line. Satır-satır ve sütun-sütun toplamada yaklaşık miss oranı?</p>
+  <p><b>Soru:</b> <code>int a[1024][1024]</code> (int = 4 B), 32 KB L1, 64 B line. Satır-satır ve sütun-sütun toplamada yaklaşık miss oranı nedir?</p>
   <ol>
     <li>Bir line'a 64 / 4 = 16 int sığar.</li>
-    <li><b>Satır-satır:</b> ardışık adresler → her 16 erişimde 1 miss (compulsory) → miss rate ≈ 1/16 = %6,25.</li>
-    <li><b>Sütun-sütun:</b> ardışık erişimler arası 1024 × 4 = 4096 byte → her erişim farklı line. Bir sütun turu 1024 farklı line ister = 1024 × 64 B = 64 KB &gt; 32 KB → bir sonraki sütuna geçildiğinde line'lar çoktan atılmış olur → miss rate ≈ %100.</li>
+    <li><b>Satır-satır:</b> Adresler ardışıktır. Her 16 erişimde 1 miss (compulsory) olur. Miss rate ≈ 1/16 = %6,25.</li>
+    <li><b>Sütun-sütun:</b> Ardışık erişimler arası 1024 × 4 = 4096 byte'tır. Her erişim farklı bir line'dadır. Bir sütun turu 1024 farklı line ister: 1024 × 64 B = 64 KB. Bu, 32 KB'tan büyüktür. Bir sonraki sütuna geçildiğinde line'lar çoktan atılmıştır. Miss rate ≈ %100.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> ≈ %6 vs ≈ %100 — aynı algoritma, aynı Big-O, çok farklı süre.</p>
-  <p class="co-ipucu"><b>💡 İpucu:</b> Fortran ve MATLAB sütun-major'dür; orada tersini yapmak gerekir. NumPy'da varsayılan C-sırasıdır (row-major).</p>
+  <p class="co-sonuc"><b>Sonuç:</b> ≈ %6 vs ≈ %100. Aynı algoritma ve aynı Big-O, ama çok farklı süre.</p>
+  <p class="co-ipucu"><b>💡 İpucu:</b> Fortran ve MATLAB sütun-major'dür; orada tersini yapmak gerekir. NumPy'da varsayılan sıra C sırasıdır (row-major).</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 5 (Kolay) — Write-through vs write-back trafiği</div>
-  <p><b>Soru:</b> Bir döngü aynı cache line'daki bir sayaca 1000 kez yazıyor, sonra line cache'ten atılıyor. Her politikada RAM'e kaç yazma gider?</p>
+  <p><b>Soru:</b> Bir döngü aynı cache line'daki bir sayaca 1000 kez yazıyor. Sonra line cache'ten atılıyor. Her politikada RAM'e kaç yazma gider?</p>
   <ol>
-    <li>Write-through: her yazma RAM'e de gider → 1000 yazma.</li>
-    <li>Write-back: yazmalar cache'te kalır, line "dirty" işaretlenir; yalnızca atılırken 1 kez RAM'e yazılır → 1 yazma (tüm line, 64 B).</li>
+    <li>Write-through: Her yazma RAM'e de gider. Toplam 1000 yazma.</li>
+    <li>Write-back: Yazmalar cache'te kalır ve line dirty işaretlenir. Line atılırken yalnızca 1 kez RAM'e yazılır (tüm line, 64 B).</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> 1000'e karşı 1. Bu yüzden modern cache'lerin çoğu (özellikle L2/L3) write-back'tir.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> 1000'e karşı 1. Bu yüzden modern cache'lerin çoğu, özellikle L2 ve L3, write-back kullanır.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 6 (Orta) — Cache miss'lerinin CPI'ya etkisi</div>
-  <p><b>Soru:</b> Bir işlemcinin mükemmel cache ile CPI'si 1. Her komut bir kez komut cache'inden okunuyor; komutların %30'u ayrıca veri cache'ine erişiyor. I-cache miss oranı %2, D-cache miss oranı %5, miss penalty 100 cycle. Gerçek CPI nedir? Mükemmel cache'li işlemci kaç kat hızlı olurdu?</p>
+  <p><b>Soru:</b> Bir işlemcinin mükemmel cache ile CPI'si 1'dir. Her komut bir kez komut cache'inden (I-cache) okunur. Komutların %30'u ayrıca veri cache'ine (D-cache) erişir. I-cache miss oranı %2, D-cache miss oranı %5, miss penalty 100 cycle. Gerçek CPI nedir? Mükemmel cache'li işlemci kaç kat hızlı olurdu?</p>
   <ol>
     <li>Komut başına I-cache stall'ı = 1 × 0,02 × 100 = 2,0 cycle.</li>
     <li>Komut başına D-cache stall'ı = 0,30 × 0,05 × 100 = 1,5 cycle.</li>
     <li>CPI = 1 + 2,0 + 1,5 = 4,5.</li>
     <li>Oran = 4,5 / 1 = 4,5.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> CPI = 4,5; işlemci zamanının yaklaşık %78'ini (3,5 / 4,5) bellek beklemekle geçiriyor.</p>
-  <p class="co-ipucu"><b>💡 İpucu:</b> Genel kalıp: <code>CPI = CPI_ideal + (komut başına bellek erişimi × miss oranı × miss penalty)</code>. %2 veya %5 gibi küçük görünen miss oranları, 100 cycle'lık bir cezayla çarpılınca performansı belirleyen etken hâline gelir. Bu yüzden tek bir yüzdelik puanlık miss oranı iyileştirmesi bile büyük kazanç getirebilir.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> CPI = 4,5. İşlemci zamanının yaklaşık %78'ini (3,5 / 4,5) bellek beklemekle geçirir.</p>
+  <p class="co-ipucu"><b>💡 İpucu:</b> Genel kalıp: <code>CPI = CPI_ideal + (komut başına bellek erişimi × miss oranı × miss penalty)</code>. %2 veya %5 gibi küçük miss oranları, 100 cycle'lık cezayla çarpılınca belirleyici olur. Bu yüzden tek bir yüzdelik puanlık iyileştirme bile büyük kazanç sağlayabilir.</p>
 </div>
 
 <h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
 <ul>
-  <li><b>Cache'i programcının yönettiğini sanmak:</b> Cache donanım tarafından otomatik ve şeffaf biçimde yönetilir; programcı ancak erişim düzenini değiştirerek onu dolaylı olarak etkiler.</li>
-  <li><b>Cache'in tek tek byte veya değişken tuttuğunu düşünmek:</b> Cache her zaman bütün bir line (ör. 64 byte) getirir ve atar; tek bir <code>int</code> okumak komşu 15 <code>int</code>'i de getirir.</li>
-  <li><b>Miss oranını tek başına değerlendirmek:</b> Önemli olan AMAT ve CPI'dır; daha düşük miss oranı ama çok daha uzun hit süresi olan bir cache toplamda daha yavaş olabilir.</li>
-  <li><b>"Büyük cache her zaman daha iyidir":</b> Büyüyen cache'in hit süresi de uzar; L1'in küçük tutulmasının nedeni budur.</li>
+  <li><b>Cache'i programcının yönettiğini sanmak:</b> Cache donanım tarafından otomatik ve şeffaf biçimde yönetilir. Programcı, yalnızca erişim düzenini değiştirerek onu dolaylı olarak etkiler.</li>
+  <li><b>Cache'in tek tek byte veya değişken tuttuğunu düşünmek:</b> Cache her zaman bütün bir line (ör. 64 byte) getirir ve atar. Tek bir <code>int</code> okumak, komşu 15 <code>int</code>'i de getirir.</li>
+  <li><b>Miss oranını tek başına değerlendirmek:</b> Önemli olan AMAT ve CPI'dır. Daha düşük miss oranına sahip ama hit süresi çok daha uzun olan bir cache, toplamda daha yavaş olabilir.</li>
+  <li><b>"Büyük cache her zaman daha iyidir":</b> Büyüyen cache'in hit süresi de uzar. L1'in küçük tutulmasının nedeni budur.</li>
   <li><b>Yerel ve global miss oranını karıştırmak:</b> L2'nin %20 yerel miss oranı, tüm erişimlerin %20'si demek değildir (Örnek 3).</li>
 </ul>
 
 <h3>🎓 Ders Sonu Alıştırmaları</h3>
 <ol>
-  <li><b>L1 vs RAM:</b> L1 cache RAM'den kaç kat hızlı?
+  <li><b>L1 vs RAM:</b> L1 cache, RAM'den kaç kat hızlıdır?
     <details><summary><b>Cevabı göster</b></summary>~100 kat (1 ns vs 100 ns).</details>
   </li>
-  <li><b>Spatial:</b> Array baştan sona tararken hangi locality?
-    <details><summary><b>Cevabı göster</b></summary>Spatial — komşu adresler aynı cache line'da.</details>
+  <li><b>Spatial:</b> Array baştan sona taranırken hangi locality vardır?
+    <details><summary><b>Cevabı göster</b></summary>Spatial — komşu adresler aynı cache line'dadır.</details>
   </li>
-  <li><b>Temporal:</b> Bir değişkeni döngüde tekrar tekrar okuma hangi locality?
-    <details><summary><b>Cevabı göster</b></summary>Temporal — aynı adres tekrar tekrar.</details>
+  <li><b>Temporal:</b> Bir değişken döngüde tekrar tekrar okunursa hangi locality vardır?
+    <details><summary><b>Cevabı göster</b></summary>Temporal — aynı adres tekrar tekrar kullanılır.</details>
   </li>
   <li><b>Cache Miss Cost:</b> Bir L1 miss kaç cycle kaybettirir?
     <details><summary><b>Cevabı göster</b></summary>L2'ye gider: 10 cycle. L3: 30. RAM: 300+ cycle.</details>
   </li>
-  <li><b>Write-Back:</b> Write-back avantajı?
-    <details><summary><b>Cevabı göster</b></summary>RAM'e sürekli yazmaz — sadece evict'te. Hız + bandwidth tasarrufu.</details>
+  <li><b>Write-Back:</b> Write-back'in avantajı nedir?
+    <details><summary><b>Cevabı göster</b></summary>RAM'e sürekli yazmaz, yalnızca evict sırasında yazar. Hız ve bant genişliği tasarrufu sağlar.</details>
   </li>
-  <li><b>LRU:</b> LRU replacement policy ne demek?
+  <li><b>LRU:</b> LRU replacement policy ne demektir?
     <details><summary><b>Cevabı göster</b></summary>En uzun süredir kullanılmayan line atılır.</details>
   </li>
-  <li><b>Cache-Friendly:</b> 2D array'i C'de nasıl tararız?
+  <li><b>Cache-Friendly:</b> 2D array C'de nasıl taranmalıdır?
     <details><summary><b>Cevabı göster</b></summary>Row-major: for i { for j { a[i][j] } } — cache line tam kullanılır.</details>
   </li>
-  <li><b>False Sharing:</b> Multi-thread'de false sharing nasıl önlenir?
-    <details><summary><b>Cevabı göster</b></summary>alignas(64) ile her değişkeni cache line başına hizala.</details>
+  <li><b>False Sharing:</b> Multi-thread kodda false sharing nasıl önlenir?
+    <details><summary><b>Cevabı göster</b></summary>alignas(64) ile her değişkeni cache line başına hizalayın.</details>
   </li>
 </ol>
 
 
 <div class="ders-nav"><a href="/blog/mimari/data8/">← 8. Pipelining</a><a href="/blog/mimari/">📚 Ders ana sayfası</a><a href="/blog/mimari/data10/">10. Virtual Memory →</a></div>
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

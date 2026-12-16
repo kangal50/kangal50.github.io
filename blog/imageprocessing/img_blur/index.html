@@ -23,7 +23,7 @@
 <ul>
   <li>Filtre çekirdeği (kernel) ve konvolüsyon (evrişim) mantığı</li>
   <li>Dört temel bulanıklaştırma: ortalama (<code>cv2.blur</code>), Gauss (<code>cv2.GaussianBlur</code>), medyan (<code>cv2.medianBlur</code>), bilateral (<code>cv2.bilateralFilter</code>)</li>
-  <li>Hangi gürültüye hangi filtre: Gauss gürültüsü vs tuz-biber gürültüsü</li>
+  <li>Hangi gürültüye hangi filtre: Gauss gürültüsü ile tuz-biber gürültüsü</li>
   <li>Kenar (border) işleme ve küçük matrisler üzerinde elle hesap</li>
 </ul>
 </div>
@@ -65,12 +65,12 @@
 
 <div class="intuition-box">
 <b>💡 Sezgi — Bulanıklaştırma neden işe yarar?</b><br>
-Komşu pikseller genellikle benzerdir; <b>gürültü (noise)</b> ise rastgele, tekil sıçramalardır. Her pikseli komşularının (ağırlıklı) ortalamasıyla değiştirince sıçramalar söner, ama keskin kenarlar da yumuşar. Bu yüzden kenar tespiti, eşikleme ve kontur bulmadan önce hafif bulanıklaştırma ilk adımdır.
+Komşu pikseller genellikle birbirine benzer. <b>Gürültü (noise)</b> ise rastgele, tekil sıçramalardır. Her pikseli komşularının ağırlıklı ortalamasıyla değiştirirsek sıçramalar söner. Ama keskin kenarlar da yumuşar. Bu yüzden kenar tespiti, eşikleme ve kontur bulmadan önce hafif bulanıklaştırma ilk adımdır.
 </div>
 
 <h3>1. Kernel ve Konvolüsyon</h3>
-<p><b>Kernel (çekirdek)</b>, küçük bir ağırlık matrisidir (3×3, 5×5…). <b>Konvolüsyon / filtreleme</b> işleminde kernel her pikselin üzerine ortalanır; pencere altındaki piksellerle kernel ağırlıkları çarpılıp toplanır ve sonuç çıkış pikseline yazılır. Ağırlıkların toplamı 1 ise görüntünün genel parlaklığı korunur.</p>
-<p>Bu işlemi bir formülle yazalım. Kernel boyutu (2a+1)×(2a+1) olsun (3×3 için a = 1):</p>
+<p><b>Kernel (çekirdek)</b>, küçük bir ağırlık matrisidir (3×3, 5×5 gibi). <b>Konvolüsyon / filtreleme</b> işleminde kernel her pikselin üzerine ortalanır. Pencere altındaki piksellerle kernel ağırlıkları çarpılır ve toplanır. Sonuç çıkış pikseline yazılır. Ağırlıkların toplamı 1 ise görüntünün genel parlaklığı korunur.</p>
+<p>Bu işlemi bir formülle yazalım. Kernel boyutu (2a+1)×(2a+1) olsun. 3×3 için a = 1 alınır:</p>
 <p style="text-align:center"><b>g(x, y) = Σ<sub>i=−a..a</sub> Σ<sub>j=−a..a</sub> w(i, j) · f(x + i, y + j)</b></p>
 <ul>
   <li><b>f(x, y)</b>: giriş görüntüsünün (x, y) konumundaki piksel değeri,</li>
@@ -79,8 +79,8 @@ Komşu pikseller genellikle benzerdir; <b>gürültü (noise)</b> ise rastgele, t
 </ul>
 <p><b>Sayısal örnek</b> (Şekil 1, sol üst pencere [[1,2,3],[6,7,8],[1,2,3]], her ağırlık w = 1/9):</p>
 <p style="text-align:center">g = (1/9)·(1·1 + 1·2 + 1·3 + 1·6 + 1·7 + 1·8 + 1·1 + 1·2 + 1·3) = (1/9)·(6 + 21 + 6) = 33/9 ≈ 3.67</p>
-<p><b>Ağırlık toplamı neden 1 olmalı?</b> Her yeri 100 olan bölgede ağırlık toplamı S olan kernel 100·S verir: S = 1 → 100, S = 2 → 200 (parlaklaşır), S = 0.5 → 50 (kararır). Bu yüzden ağırlıklar toplamlarına bölünür; 5×5 ortalama kernelinin 1/25 olması bundandır.</p>
-<div class="warn-box">⚠️ <b>Dikkat:</b> Matematikte "konvolüsyon" kernelin 180° döndürülmesini içerir; <code>cv2.filter2D</code> ise kerneli döndürmeden uygular (teknik adı <b>korelasyon</b>, correlation). Bu derste kullanılan tüm bulanıklaştırma kernelleri simetrik olduğu için iki işlem aynı sonucu verir; fark yalnızca simetrik olmayan kernellerde (ör. bazı kenar kernellerinde) ortaya çıkar.</div>
+<p><b>Ağırlık toplamı neden 1 olmalı?</b> Her yeri 100 olan bölgede ağırlık toplamı S olan kernel 100·S verir. S = 1 ise 100, S = 2 ise 200 (parlaklaşır), S = 0.5 ise 50 (kararır). Bu yüzden ağırlıklar toplamlarına bölünür. 5×5 ortalama kernelinin her elemanının 1/25 olması bundandır.</p>
+<div class="warn-box">⚠️ <b>Dikkat:</b> Matematikte "konvolüsyon" kernelin 180° döndürülmesini içerir. <code>cv2.filter2D</code> ise kerneli döndürmeden uygular. Bu işlemin teknik adı <b>korelasyon</b> (correlation). Bu derste kullanılan tüm bulanıklaştırma kernelleri simetriktir. Bu yüzden iki işlem aynı sonucu verir. Fark yalnızca simetrik olmayan kernellerde (ör. bazı kenar kernellerinde) ortaya çıkar.</div>
 <pre>
 import cv2
 import numpy as np
@@ -91,15 +91,15 @@ ozel = cv2.filter2D(img, -1, kernel)           # -1: giriş ile aynı derinlik
 </pre>
 
 <h3>2. Ortalama (Box) Filtre — <code>cv2.blur</code></h3>
-<p>Pencere içindeki tüm piksellere eşit ağırlık verir. Hızlıdır ama kenarları belirgin biçimde yayar.</p>
+<p>Pencere içindeki tüm piksellere eşit ağırlık verir. Hızlıdır, ama kenarları belirgin biçimde yayar.</p>
 <pre>
 ort = cv2.blur(img, (5, 5))          # (genişlik, yükseklik) — tek sayı olması önerilir
 </pre>
 
 <h3>3. Gauss Filtresi — <code>cv2.GaussianBlur</code></h3>
-<p>Merkeze yakın piksellere daha fazla, uzak olanlara daha az ağırlık verir. Ağırlıklar 2B Gauss (normal dağılım) fonksiyonundan gelir; <b>σ (sigma)</b> yayılımı belirler: σ büyüdükçe bulanıklık artar.</p>
+<p>Merkeze yakın piksellere daha fazla, uzak olanlara daha az ağırlık verir. Ağırlıklar 2B Gauss (normal dağılım) fonksiyonundan gelir. <b>σ (sigma)</b> yayılımı belirler. σ büyüdükçe bulanıklık artar.</p>
 <p style="text-align:center"><b>G(x, y) = (1 / 2πσ²) · e<sup>−(x² + y²) / 2σ²</sup></b></p>
-<p>Semboller: <b>x, y</b> merkeze yatay/dikey uzaklık, <b>σ</b> standart sapma, <b>1 / 2πσ²</b> normalizasyon sabiti. OpenCV ayrık ağırlıkları yeniden toplamlarına böldüğü için sabitin tam değeri sonucu değiştirmez.</p>
+<p>Semboller: <b>x, y</b> merkeze yatay ve dikey uzaklık. <b>σ</b> standart sapma. <b>1 / 2πσ²</b> normalizasyon sabiti. OpenCV ayrık ağırlıkları kendi toplamlarına böldüğü için bu sabitin tam değeri sonucu değiştirmez.</p>
 <p><b>Mini örnek (σ = 1, 5'lik 1B kernel):</b></p>
 <ol>
 <li>Ham ağırlık e<sup>−d²/2</sup>: d = 0 → 1; d = ±1 → e<sup>−0.5</sup> = 0.6065; d = ±2 → e<sup>−2</sup> = 0.1353.</li>
@@ -107,7 +107,7 @@ ort = cv2.blur(img, (5, 5))          # (genişlik, yükseklik) — tek sayı olm
 <li>Normalize: 1/2.4838 = 0.403; 0.6065/2.4838 = 0.244; 0.1353/2.4838 = 0.054.</li>
 </ol>
 <p>Sonuç: [0.054, 0.244, 0.403, 0.244, 0.054] (OpenCV'nin σ = 1 kerneli). 2 piksel uzaktaki komşu, merkezin yalnızca ≈ %13.5'i kadar etkilidir (0.1353).</p>
-<p>Aşağıda yaygın kullanılan, tam sayılarla yaklaşık bir 5×5 Gauss çekirdeği görülüyor (toplam 331, bu yüzden 1/331 ile çarpılır):</p>
+<p>Aşağıda, yaygın kullanılan ve tam sayılarla yaklaşık bir 5×5 Gauss çekirdeği görülüyor. Toplamı 331'dir, bu yüzden 1/331 ile çarpılır:</p>
 <p style="text-align:center"><img src="gaus_mat.png" alt="5x5 Gauss kernel matrisi, 1/331 normalize" style="max-width:340px;width:100%"></p>
 <pre>
 gauss = cv2.GaussianBlur(img, (5, 5), 0)       # sigma=0 → kernel boyutundan otomatik hesaplanır
@@ -117,21 +117,21 @@ gauss2 = cv2.GaussianBlur(img, (0, 0), 2.0)    # boyut=0 → sigma'dan otomatik 
 k = cv2.getGaussianKernel(3, 0)      # [0.25, 0.5, 0.25]
 K2 = k @ k.T                         # [[1,2,1],[2,4,2],[1,2,1]] / 16
 </pre>
-<p><b>Ayrılabilirlik (separability):</b> 2B Gauss = yatay 1B Gauss × dikey 1B Gauss. Bu yüzden k×k kernel için k² yerine 2k çarpma yeterli olur; OpenCV bunu otomatik kullanır.</p>
-<p>Neden: e<sup>−(x²+y²)/2σ²</sup> = e<sup>−x²/2σ²</sup> · e<sup>−y²/2σ²</sup>, yani 2B ağırlık = yalnız-x çarpanı × yalnız-y çarpanı. Örnek, k = [0.25, 0.5, 0.25]: köşe 0.25·0.25 = 1/16, kenar 0.25·0.5 = 2/16, merkez 0.5·0.5 = 4/16 (yukarıdaki [[1,2,1],[2,4,2],[1,2,1]]/16). Önce satırları, sonra sütunları filtrelemek aynı sonucu verir; çarpma sayısı 5×5'te 25 yerine 10, 15×15'te 225 yerine 30 olur.</p>
+<p><b>Ayrılabilirlik (separability):</b> 2B Gauss, yatay 1B Gauss ile dikey 1B Gauss'un çarpımına eşittir. Bu yüzden k×k kernel için k² yerine 2k çarpma yeterlidir. OpenCV bunu otomatik kullanır.</p>
+<p>Neden? e<sup>−(x²+y²)/2σ²</sup> = e<sup>−x²/2σ²</sup> · e<sup>−y²/2σ²</sup>. Yani 2B ağırlık, yalnız-x çarpanı ile yalnız-y çarpanının çarpımıdır. Örnek, k = [0.25, 0.5, 0.25] için: köşe 0.25·0.25 = 1/16, kenar 0.25·0.5 = 2/16, merkez 0.5·0.5 = 4/16. Bu, yukarıdaki [[1,2,1],[2,4,2],[1,2,1]]/16 matrisidir. Önce satırları, sonra sütunları filtrelemek aynı sonucu verir. Çarpma sayısı 5×5'te 25 yerine 10, 15×15'te 225 yerine 30 olur.</p>
 
 <h3>4. Medyan Filtre — <code>cv2.medianBlur</code></h3>
-<p>Penceredeki değerleri sıralar ve <b>ortanca (medyan)</b> değeri alır. Ortalama almadığı için tek bir aşırı değer (255 veya 0) sonucu etkilemez. <b>Tuz-biber gürültüsü</b> (rastgele beyaz/siyah noktalar) için en iyi seçimdir ve kenarları ortalamaya göre daha iyi korur.</p>
-<p>Medyan filtre <b>doğrusal değildir</b>: sonuç ağırlıklı toplam değil, sıralamadaki yerdir; bu yüzden <code>filter2D</code> kerneliyle ifade edilemez. Kenarı korur, çünkü basamak kenarında çoğunluk hangi taraftaysa o taraftaki değer seçilir; ortalamadaki gibi yeni bir ara değer oluşmaz.</p>
+<p>Penceredeki değerleri sıralar ve <b>ortanca (medyan)</b> değeri alır. Ortalama almadığı için tek bir aşırı değer (255 veya 0) sonucu etkilemez. <b>Tuz-biber gürültüsü</b> (rastgele beyaz veya siyah noktalar) için en iyi seçimdir. Kenarları ortalamaya göre daha iyi korur.</p>
+<p>Medyan filtre <b>doğrusal değildir</b>. Sonuç ağırlıklı toplam değil, sıralamadaki yerdir. Bu yüzden <code>filter2D</code> kerneliyle ifade edilemez. Kenarı korur. Çünkü basamak kenarında çoğunluk hangi taraftaysa o taraftaki değer seçilir. Ortalamadaki gibi yeni bir ara değer oluşmaz.</p>
 <pre>
 med = cv2.medianBlur(img, 5)         # ksize TEK ve &gt; 1 olmalı (3, 5, 7...)
 </pre>
 
 <h3>5. Bilateral Filtre — <code>cv2.bilateralFilter</code></h3>
-<p>İki ağırlığı çarpar: <b>uzaysal ağırlık</b> (komşu ne kadar yakın?) ve <b>renk/yoğunluk ağırlığı</b> (komşunun değeri merkeze ne kadar benziyor?). Kenarın öbür yanındaki pikseller çok farklı olduğu için ağırlıkları ≈ 0'dır → <b>kenarlar korunur</b>, düz bölgeler yumuşar. Yavaştır; cilt yumuşatmada kullanılır.</p>
+<p>İki ağırlığı çarpar: <b>uzaysal ağırlık</b> (komşu ne kadar yakın?) ve <b>renk/yoğunluk ağırlığı</b> (komşunun değeri merkeze ne kadar benziyor?). Kenarın öbür yanındaki pikseller çok farklıdır. Bu yüzden ağırlıkları ≈ 0 olur. Sonuçta <b>kenarlar korunur</b>, düz bölgeler yumuşar. Yavaştır. Cilt yumuşatmada kullanılır.</p>
 <p>Bir komşunun toplam ağırlığı iki Gauss teriminin çarpımıdır:</p>
 <p style="text-align:center"><b>w = e<sup>−d² / 2σ<sub>s</sub>²</sup> · e<sup>−Δ² / 2σ<sub>r</sub>²</sup></b></p>
-<p>Burada <b>d</b> merkeze uzaklık, <b>Δ</b> yoğunluk farkı, <b>σ<sub>s</sub></b> = <code>sigmaSpace</code>, <b>σ<sub>r</sub></b> = <code>sigmaColor</code>'dır. Sonuç = ağırlıklı toplam / ağırlıkların toplamı. İkinci çarpan her pencerede piksel değerlerine göre değiştiği için kernel sabit değildir, ayrılabilirlik kullanılamaz; yavaşlık buradan gelir. <code>d</code> pencere çapıdır; gerçek zamanlı işler için ≈ 5, çevrimdışı işler için ≈ 9 önerilir.</p>
+<p>Burada <b>d</b> merkeze uzaklık, <b>Δ</b> yoğunluk farkıdır. <b>σ<sub>s</sub></b> = <code>sigmaSpace</code>, <b>σ<sub>r</sub></b> = <code>sigmaColor</code>. Sonuç, ağırlıklı toplamın ağırlıkların toplamına bölünmesiyle bulunur. İkinci çarpan her pencerede piksel değerlerine göre değişir. Bu yüzden kernel sabit değildir ve ayrılabilirlik kullanılamaz. Yavaşlık buradan gelir. <code>d</code> pencere çapıdır. Gerçek zamanlı işler için ≈ 5, çevrimdışı işler için ≈ 9 önerilir.</p>
 <pre>
 bil = cv2.bilateralFilter(img, d=9, sigmaColor=75, sigmaSpace=75)
 </pre>
@@ -146,19 +146,19 @@ bil = cv2.bilateralFilter(img, d=9, sigmaColor=75, sigmaSpace=75)
 </table>
 
 <h4>Ortalama almak gürültüyü ne kadar azaltır?</h4>
-<p>Her pikselin gerçek değerine, standart sapması σ olan, komşudan komşuya <b>bağımsız</b> bir gürültü eklendiğini varsayalım. N bağımsız değerin ortalamasında gürültünün varyansı N kat azalır, standart sapması ise <b>√N</b> kat. 3×3 ortalama filtrede N = 9 olduğundan gürültü 3 kat, 5×5'te 5 kat azalır. Genel olarak ağırlıklı bir kernelde gürültünün standart sapması σ·√(Σw²) olur. Örneğin σ = 12 için:</p>
+<p>Her pikselin gerçek değerine, standart sapması σ olan ve komşudan komşuya <b>bağımsız</b> bir gürültü eklendiğini varsayalım. N bağımsız değerin ortalamasında gürültünün varyansı N kat azalır. Standart sapması ise √N kat azalır. 3×3 ortalama filtrede N = 9 olduğu için gürültü 3 kat, 5×5'te 5 kat azalır. Genel olarak ağırlıklı bir kernelde gürültünün standart sapması σ·√(Σw²) olur. Örneğin σ = 12 için:</p>
 <ul>
   <li>3×3 ortalama: Σw² = 9·(1/9)² = 9/81 = 1/9 → 12·√(1/9) = 12·(1/3) = <b>4</b>.</li>
   <li>3×3 Gauss [[1,2,1],[2,4,2],[1,2,1]]/16: Σw² = (1+4+1+4+16+4+1+4+1)/256 = 36/256 → 12·(6/16) = 12·0.375 = <b>4.5</b>.</li>
   <li>5×5 ortalama: Σw² = 25·(1/25)² = 1/25 → 12·(1/5) = <b>2.4</b>.</li>
 </ul>
-<p>Aynı boyutta Gauss biraz daha az gürültü siler ama kenarları daha az yayar. Temel ödünleşim: <b>daha çok gürültü azaltma = daha çok ayrıntı kaybı</b>.</p>
+<p>Aynı boyutta Gauss biraz daha az gürültü siler, ama kenarları daha az yayar. Temel ödünleşim: <b>daha çok gürültü azaltma, daha çok ayrıntı kaybı</b> demektir.</p>
 
 <h4>Frekans bakışı: bulanıklaştırma = alçak geçiren filtre</h4>
-<p>Bulanıklaştırma çekirdekleri yavaş değişen (düşük frekanslı) bileşenleri geçirir, hızlı değişenleri (kenar, doku, gürültü) zayıflatır. Gauss'un Fourier dönüşümü yine Gauss'tur, frekanslar düzgünce bastırılır; kutu filtrenin tepkisi ise salınımlıdır (ince çizgili desenlerde hafif dalgalanma). Kutu filtreyi art arda uygulamak merkezi limit teoremi gereği Gauss'a yaklaşır.</p>
+<p>Bulanıklaştırma çekirdekleri yavaş değişen (düşük frekanslı) bileşenleri geçirir. Hızlı değişenleri (kenar, doku, gürültü) zayıflatır. Gauss'un Fourier dönüşümü yine Gauss'tur, bu yüzden frekanslar düzgünce bastırılır. Kutu filtrenin tepkisi ise salınımlıdır, ince çizgili desenlerde hafif dalgalanma olur. Kutu filtreyi art arda uygulamak, merkezi limit teoremi gereği Gauss'a yaklaşır.</p>
 
 <h3>7. Kenarlarda Ne Olur? (Border)</h3>
-<p>Görüntünün kenarındaki pikselin bazı komşuları görüntü dışındadır. OpenCV bunları varsayılan olarak <code>BORDER_REFLECT_101</code> ile doldurur: <code>… 3 2 | 1 2 3 4 | 3 2 …</code> (kenar pikseli tekrarlanmadan aynalama). <code>borderType</code> parametresiyle değiştirilebilir (<code>BORDER_CONSTANT</code>, <code>BORDER_REPLICATE</code>…).</p>
+<p>Görüntünün kenarındaki pikselin bazı komşuları görüntü dışındadır. OpenCV bunları varsayılan olarak <code>BORDER_REFLECT_101</code> ile doldurur: <code>… 3 2 | 1 2 3 4 | 3 2 …</code>. Kenar pikseli tekrarlanmadan aynalanır. <code>borderType</code> parametresiyle değiştirilebilir (<code>BORDER_CONSTANT</code>, <code>BORDER_REPLICATE</code> gibi).</p>
 
 <h3>✍️ Çözümlü Örnekler</h3>
 
@@ -169,9 +169,9 @@ bil = cv2.bilateralFilter(img, d=9, sigmaColor=75, sigmaSpace=75)
 <ol>
   <li>Merkez pencere: (10+10+10+10+100+10+10+10+10)/9 = (8·10 + 100)/9 = 180/9 = <b>20</b>.</li>
   <li>Sağ komşunun penceresi de merkezdeki 100'ü içerir: (8·10 + 100)/9 = 180/9 = <b>20</b>.</li>
-  <li>Aslında 100'ü içeren 3×3 bölgenin tamamı 20 olur; geri kalanlar 10 kalır.</li>
+  <li>Aslında 100'ü içeren 3×3 bölgenin tamamı 20 olur. Geri kalanlar 10 kalır.</li>
 </ol>
-<p><b>Sonuç:</b> Tek parlak nokta 3×3'lük soluk bir lekeye (20) dönüşür. Gürültü yok olmaz, <b>yayılır</b>.</p>
+<p><b>Sonuç:</b> Tek parlak nokta, 3×3'lük soluk bir lekeye (20) dönüşür. Gürültü yok olmaz, <b>yayılır</b>.</p>
 <div class="tip">💡 <b>İpucu:</b> Ortalama filtresi aykırı değeri "seyreltir", silmez. Silmek için medyan gerekir (Örnek 3).</div>
 </div>
 
@@ -180,25 +180,25 @@ bil = cv2.bilateralFilter(img, d=9, sigmaColor=75, sigmaSpace=75)
 <p><b>Soru:</b> Örnek 1'deki görüntüye <code>cv2.GaussianBlur(A, (3,3), 0)</code> uygulanırsa merkez kaç olur?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>σ=0 için OpenCV'nin 3'lük 1B kernel'i: [0.25, 0.5, 0.25]. 2B kernel = dış çarpım = [[1,2,1],[2,4,2],[1,2,1]]/16.</li>
-  <li>Merkez pencere [[10,10,10],[10,100,10],[10,10,10]]; kernel×piksel toplamları: satır 1: 1·10+2·10+1·10 = 40; satır 2: 2·10+4·100+2·10 = 440; satır 3: 40.</li>
+  <li>σ=0 için OpenCV'nin 3'lük 1B kerneli: [0.25, 0.5, 0.25]. 2B kernel, dış çarpımdır: [[1,2,1],[2,4,2],[1,2,1]]/16.</li>
+  <li>Merkez pencere [[10,10,10],[10,100,10],[10,10,10]]. Kernel ile piksel çarpımlarının toplamları: 1. satır 1·10+2·10+1·10 = 40; 2. satır 2·10+4·100+2·10 = 440; 3. satır 40.</li>
   <li>Merkez = (40+440+40)/16 = 520/16 = 32.5 → 33 (yuvarlama).</li>
-  <li>Kenar komşusu (100 pencerenin sol-ortasında): satır 2: 2·100+4·10+2·10 = 260 → (40+260+40)/16 = 340/16 = 21.25 → 21.</li>
+  <li>Kenar komşusu (100 pencerenin sol-ortasında): 2. satır 2·100+4·10+2·10 = 260 → (40+260+40)/16 = 340/16 = 21.25 → 21.</li>
   <li>Çapraz komşu (100 sağ-alt köşede, ağırlık 1): (15·10 + 1·100)/16 = 250/16 = 15.6 → 16.</li>
 </ol>
-<p><b>Sonuç:</b> Merkez 33; çıktı bloğu [[16,21,16],[21,33,21],[16,21,16]] (OpenCV ile birebir doğrulandı).</p>
-<div class="tip">⚠️ <b>Sık hata:</b> Gauss kernel boyutunu çift vermek (ör. (4,4)): OpenCV hata verir. Kernel boyutu tek sayı olmalıdır.</div>
+<p><b>Sonuç:</b> Merkez 33. Çıktı bloğu [[16,21,16],[21,33,21],[16,21,16]] (OpenCV ile birebir doğrulandı).</p>
+<div class="tip">⚠️ <b>Sık hata:</b> Gauss kernel boyutunu çift vermek (ör. (4,4)) OpenCV'de hata verir. Kernel boyutu tek sayı olmalıdır.</div>
 </div>
 
 <div class="ex-box">
 <h4>Örnek 3 (orta) — Medyan ile tuz-biber</h4>
-<p><b>Soru:</b> 3×3 pencere değerleri: 10, 12, 255, 11, 13, 0, 12, 10, 11. Ortalama ve medyan filtre çıkışını karşılaştır.</p>
+<p><b>Soru:</b> 3×3 pencere değerleri: 10, 12, 255, 11, 13, 0, 12, 10, 11. Ortalama ve medyan filtre çıkışını karşılaştırın.</p>
 <p><b>Çözüm:</b></p>
 <ol>
   <li>Ortalama: 10+12+255+11+13+0+12+10+11 = 334 → 334/9 ≈ <b>37.1</b>.</li>
-  <li>Sırala: 0, 10, 10, 11, <b>11</b>, 12, 12, 13, 255. 9 elemanın ortancası 5. eleman → <b>11</b>.</li>
+  <li>Sıralayın: 0, 10, 10, 11, <b>11</b>, 12, 12, 13, 255. 9 elemanın ortancası 5. elemandır → <b>11</b>.</li>
 </ol>
-<p><b>Sonuç:</b> Ortalama 37 (gerçek değer ≈ 11'den çok uzak); medyan 11. Tuz (255) ve biber (0) sonuca hiç girmedi.</p>
+<p><b>Sonuç:</b> Ortalama 37 çıkar. Gerçek değer ≈ 11'den çok uzaktır. Medyan 11'dir. Tuz (255) ve biber (0) sonuca hiç girmedi.</p>
 <div class="tip">💡 <b>İpucu:</b> Örnek 1'deki görüntüye <code>medianBlur(A, 3)</code> uygulanırsa 100 tamamen kaybolur ve her yer 10 olur (doğrulandı).</div>
 </div>
 
@@ -210,11 +210,11 @@ bil = cv2.bilateralFilter(img, d=9, sigmaColor=75, sigmaSpace=75)
   <li>2σ<sub>r</sub>² = 2·30² = 1800.</li>
   <li>25 için Δ = 5: w = e<sup>−25/1800</sup> = e<sup>−0.0139</sup> ≈ <b>0.986</b>.</li>
   <li>100 için Δ = 80: w = e<sup>−6400/1800</sup> = e<sup>−3.556</sup> ≈ <b>0.029</b>.</li>
-  <li>Kenarın öbür tarafındaki piksel ≈ 34 kat daha az etki eder (0.986/0.029).</li>
-  <li>Uzaysal ağırlıklar eşit varsayılırsa merkez (Δ = 0, w = 1) için ağırlıklı ortalama: (1·20 + 0.986·25 + 0.029·100)/(1 + 0.986 + 0.029) = (20 + 24.65 + 2.9)/2.015 = 47.55/2.015 ≈ <b>23.6</b>; düz ortalama (20+25+100)/3 = 48.3 olurdu.</li>
+  <li>Kenarın öbür tarafındaki piksel yaklaşık 34 kat daha az etki eder (0.986/0.029).</li>
+  <li>Uzaysal ağırlıklar eşit varsayılırsa merkez için ağırlıklı ortalama: (1·20 + 0.986·25 + 0.029·100)/(1 + 0.986 + 0.029) = (20 + 24.65 + 2.9)/2.015 = 47.55/2.015 ≈ <b>23.6</b>. Düz ortalama ise (20+25+100)/3 = 48.3 olurdu.</li>
 </ol>
-<p><b>Sonuç:</b> Bir basamak kenarı [0,0,0,0,100,100,100,100] için 3'lük <code>blur</code> geçişi [0,0,0,33,67,100,…] diye yayarken <code>bilateralFilter(s, 5, 30, 5)</code> sonucu [0,0,0,0,100,100,100,100] olarak bırakır (doğrulandı).</p>
-<div class="tip">⚠️ <b>Sık hata:</b> sigmaColor'ı çok büyük (ör. 200) seçmek: tüm farklar "benzer" sayılır ve filtre Gauss gibi davranıp kenarları bulanıklaştırır.</div>
+<p><b>Sonuç:</b> Basamak kenarı [0,0,0,0,100,100,100,100] için 3'lük <code>blur</code> geçişi [0,0,0,33,67,100,…] diye yayar. <code>bilateralFilter(s, 5, 30, 5)</code> ise sonucu [0,0,0,0,100,100,100,100] olarak bırakır (doğrulandı).</p>
+<div class="tip">⚠️ <b>Sık hata:</b> sigmaColor'ı çok büyük (ör. 200) seçmek. Tüm farklar "benzer" sayılır. Filtre Gauss gibi davranır ve kenarları bulanıklaştırır.</div>
 </div>
 
 <div class="ex-box">
@@ -224,19 +224,19 @@ bil = cv2.bilateralFilter(img, d=9, sigmaColor=75, sigmaSpace=75)
 <ol>
   <li>Varsayılan BORDER_REFLECT_101: −1. satır = 1. satır, −1. sütun = 1. sütun.</li>
   <li>(0,0) etrafındaki pencere: [[5,4,5],[2,1,2],[5,4,5]].</li>
-  <li>Satır toplamları: 5+4+5 = 14; 2+1+2 = 5; 5+4+5 = 14 → toplam 14+5+14 = 33 → 33/9 ≈ <b>3.667</b>.</li>
-  <li>BORDER_CONSTANT (dışarısı 0) olsaydı pencere [[0,0,0],[0,1,2],[0,4,5]]: 1+2+4+5 = 12 → 12/9 ≈ 1.33 (köşe kararır).</li>
+  <li>Satır toplamları: 5+4+5 = 14; 2+1+2 = 5; 5+4+5 = 14. Toplam 14+5+14 = 33 → 33/9 ≈ <b>3.667</b>.</li>
+  <li>BORDER_CONSTANT (dışarısı 0) olsaydı pencere [[0,0,0],[0,1,2],[0,4,5]] olurdu: 1+2+4+5 = 12 → 12/9 ≈ 1.33. Köşe kararırdı.</li>
 </ol>
-<p><b>Sonuç:</b> 3.667 (çalıştırılarak doğrulandı; tam çıktı [[3.67,4,4.33],[4.67,5,5.33],[5.67,6,6.33]]).</p>
-<div class="tip">💡 <b>İpucu:</b> Filtre sonrası görüntünün kenarlarında karanlık bir çerçeve görüyorsan border tipini kontrol et.</div>
+<p><b>Sonuç:</b> 3.667 (çalıştırılarak doğrulandı). Tam çıktı [[3.67,4,4.33],[4.67,5,5.33],[5.67,6,6.33]].</p>
+<div class="tip">💡 <b>İpucu:</b> Filtre sonrası görüntünün kenarlarında karanlık bir çerçeve görüyorsanız border tipini kontrol edin.</div>
 </div>
 
 <h3>⚠️ Sık Yapılan Hatalar ve Yanılgılar</h3>
 <ul>
-  <li><b>"Bulanıklığı keskinleştirme ile geri alırım."</b> Kaybolan yüksek frekanslar gürültü seviyesinin altına inmişse geri getirilemez. Keskinleştirme yalnızca var olan kenarları vurgular; bilgi yaratmaz.</li>
-  <li><b>Gürültü türünü düşünmeden filtre seçmek:</b> Tuz-biber gürültüsüne Gauss uygulamak noktaları yok etmez, gri lekelere çevirir; Gauss gürültüsüne medyan ise işe yarar ama düz bölgelerde "yağlı boya" görünümü yapabilir.</li>
-  <li><b>Kenar tespiti öncesi bulanıklaştırmayı atlamak:</b> Türev işlemleri gürültüyü büyütür; Canny'nin ilk adımının Gauss olması bu yüzdendir.</li>
-  <li><b>Büyük kernel = daha iyi:</b> Kernel büyüdükçe gürültü azalır ama küçük nesneler ve ince yazılar tamamen kaybolabilir. Kernel boyutu korunmak istenen en küçük ayrıntıdan küçük olmalıdır.</li>
+  <li><b>"Bulanıklığı keskinleştirme ile geri alırım."</b> Kaybolan yüksek frekanslar gürültü seviyesinin altına inmişse geri getirilemez. Keskinleştirme yalnızca var olan kenarları vurgular. Bilgi yaratmaz.</li>
+  <li><b>Gürültü türünü düşünmeden filtre seçmek:</b> Tuz-biber gürültüsüne Gauss uygulamak noktaları yok etmez, gri lekelere çevirir. Gauss gürültüsüne medyan işe yarar, ama düz bölgelerde "yağlı boya" görünümü verebilir.</li>
+  <li><b>Kenar tespiti öncesi bulanıklaştırmayı atlamak:</b> Türev işlemleri gürültüyü büyütür. Canny'nin ilk adımının Gauss olması bu yüzdendir.</li>
+  <li><b>Büyük kernel = daha iyi:</b> Kernel büyüdükçe gürültü azalır. Ama küçük nesneler ve ince yazılar tamamen kaybolabilir. Kernel boyutu, korunmak istenen en küçük ayrıntıdan küçük olmalıdır.</li>
 </ul>
 <p><b>🌍 Gerçek dünya:</b> Telefon kameralarının gece modundaki gürültü azaltma, portre modundaki arka plan bulanıklığı, yüz ve plaka anonimleştirme (güçlü Gauss veya pikselleştirme), kenar ve köşe tespitinden önce ön işleme ve görüntüyü küçültmeden önce aliasing'i önleme (Ders 27, piramitler) bulanıklaştırmanın sahadaki kullanımlarıdır.</p>
 
@@ -248,20 +248,20 @@ bil = cv2.bilateralFilter(img, d=9, sigmaColor=75, sigmaSpace=75)
     <details><summary>Cevabı göster</summary><code>m = np.random.rand(*g.shape); g[m&lt;0.025]=0; g[m&gt;0.975]=255</code>. En iyi sonuç <code>medianBlur(g, 3)</code> veya 5 ile alınır.</details></li>
   <li>5×5 ortalama kernel'inin her elemanı kaçtır?
     <details><summary>Cevabı göster</summary>1/25 = 0.04.</details></li>
-  <li>Gauss bulanıklığında σ'yı 1'den 5'e çıkarınca ne olur? Kernel boyutu (0,0) verilirse OpenCV boyutu nasıl seçer?
-    <details><summary>Cevabı göster</summary>Bulanıklık artar. Boyut σ'ya göre otomatik seçilir (8-bit görüntü için yaklaşık 6σ+1 civarı, tek sayıya yuvarlanır).</details></li>
+  <li>Gauss bulanıklığında σ'yı 1'den 5'e çıkarırsanız ne olur? Kernel boyutu (0,0) verilirse OpenCV boyutu nasıl seçer?
+    <details><summary>Cevabı göster</summary>Bulanıklık artar. Boyut σ'ya göre otomatik seçilir (8 bitlik görüntü için yaklaşık 6σ+1 civarı, tek sayıya yuvarlanır).</details></li>
   <li><code>cv2.medianBlur(img, 4)</code> neden hata verir?
-    <details><summary>Cevabı göster</summary>Medyan pencere boyutu tek ve 1'den büyük olmalı (3, 5, 7…).</details></li>
-  <li>Selfie'de cildi yumuşatıp göz/ağız kenarlarını korumak için hangi filtre?
+    <details><summary>Cevabı göster</summary>Medyan pencere boyutu tek ve 1'den büyük olmalıdır (3, 5, 7…).</details></li>
+  <li>Selfie'de cildi yumuşatıp göz ve ağız kenarlarını korumak için hangi filtre kullanılır?
     <details><summary>Cevabı göster</summary>bilateralFilter (ör. d=9, sigmaColor=75, sigmaSpace=75).</details></li>
 </ol>
 
 <div class="summary-box">
 <b>📌 Özet</b>
 <ul>
-  <li>Bulanıklaştırma = her pikseli komşularının (ağırlıklı) birleşimiyle değiştirmek; gürültüyü azaltır, kenarları yumuşatır.</li>
-  <li><b>blur</b>: eşit ağırlık · <b>GaussianBlur</b>: merkeze ağırlık, σ ile ayarlanır · <b>medianBlur</b>: tuz-biber için · <b>bilateralFilter</b>: kenar korur.</li>
-  <li>Kernel boyutları tek sayı olmalı; Gauss için σ=0 verilirse boyuttan hesaplanır.</li>
+  <li>Bulanıklaştırma, her pikseli komşularının ağırlıklı birleşimiyle değiştirmektir. Gürültüyü azaltır, kenarları yumuşatır.</li>
+  <li><b>blur</b>: eşit ağırlık · <b>GaussianBlur</b>: merkeze ağırlık, σ ile ayarlanır · <b>medianBlur</b>: tuz-biber için · <b>bilateralFilter</b>: kenarı korur.</li>
+  <li>Kernel boyutları tek sayı olmalıdır. Gauss için σ=0 verilirse boyuttan hesaplanır.</li>
   <li>Kenar pikselleri için varsayılan doldurma BORDER_REFLECT_101'dir.</li>
 </ul>
 </div>
@@ -272,7 +272,8 @@ bil = cv2.bilateralFilter(img, d=9, sigmaColor=75, sigmaSpace=75)
   <a href="/blog/imageprocessing/img_old/index.html">11. Eskitme Efekti →</a>
 </div>
 
-      </div></article></div></div>
+      </div>
+</article></div></div>
     <footer class="fixed-bottom">© Copyright 2025 Evrim Ersin Kangal.</footer>
   <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script><script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script></body>
 </html>

@@ -93,10 +93,10 @@
         <article class="post-content">
           <div class="container">
 
-<h3>1. Niçin Move Semantics?</h3>
+<h3>1. Neden Move Semantics?</h3>
 
-<p>C++03'e kadar büyük nesneler her atamada <b>kopyalanırdı</b>. <code>std::vector&lt;double&gt; v = build();</code> deyince <code>build()</code>'in döndürdüğü vektör kopyalanır, sonra geçici yıkılır — milyon elemanlık bir vektör için bir <code>new</code>, milyon elemanın kopyalanması ve bir <code>delete</code> — tamamen boşa. C++11 bu israfı bitirdi: geçici nesnenin <i>iç kaynağı</i> doğrudan hedef nesneye <b>taşınır</b>; orijinal artık sahipsiz, hedef kaynak sahibi olur. Birkaç talimatlık bir pointer takası.</p>
-<p><b>Sezgi:</b> Kopyalamak bir kitabın fotokopisini çekmektir; taşımak ise kitabı elden ele vermektir. Eski sahibin elinde artık kitap yoktur ama o hâlâ geçerli bir insandır ("moved-from" nesne geçerlidir ama değeri belirtilmemiştir; çoğu standart tipte boş olur). <b>Rvalue referans</b> (<code>T&amp;&amp;</code>) yalnızca geçici/taşınmaya izinli nesnelere bağlanan referans türüdür; move ctor'u copy ctor'dan ayırt eden budur.</p>
+<p>C++03'e kadar büyük nesneler her atamada <b>kopyalanırdı</b>. <code>std::vector&lt;double&gt; v = build();</code> satırında <code>build()</code> fonksiyonunun döndürdüğü vektör kopyalanır. Sonra geçici nesne yok edilir. Milyon elemanlı bir vektör için bu işlem bir <code>new</code>, milyon elemanın kopyalanması ve bir <code>delete</code> demektir. Bu işlemlerin hiçbiri gerekli değildir. C++11 bu gereksiz işlemi ortadan kaldırdı. Geçici nesnenin iç kaynağı hedef nesneye <b>taşınır</b>. Orijinal nesne artık kaynağa sahip değildir. Hedef nesne kaynağın yeni sahibi olur. İşlem birkaç komutluk bir pointer takasıdır.</p>
+<p><b>Temel fark:</b> <b>Kopyalama</b>, nesnenin tam bir kopyasını oluşturur. Kaynak olduğu gibi kalır. <b>Taşıma</b>, kaynağı yeni nesneye devreder. Eski nesne geçerlidir ama değeri belirtilmemiştir ("moved-from" nesne). Çoğu standart tipte bu değer boştur. <b>Rvalue referans</b> (<code>T&amp;&amp;</code>) yalnızca geçici nesnelere veya taşınmasına izin verilen nesnelere bağlanan referans türüdür. Move ctor'u copy ctor'dan ayıran budur.</p>
 <div class="viz-card">
   <div class="viz-title">📋 Şekil 2 — Kopya ve Taşıma: <code>v = build()</code></div>
   <svg class="viz-svg" viewBox="0 0 640 260" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="İki sütun. Solda kopya: build() geçici vektörünün veri bloğu yeni bir bloğa kopyalanır, sonra geçici silinir. Sağda taşıma: aynı veri bloğunun işaretçisi v'ye geçer, geçicinin data alanı nullptr olur, blok yerinde kalır.">
@@ -157,14 +157,14 @@ public:
 <table>
   <tr><th>Kategori</th><th>Anlam</th><th>Örnek</th><th>Adres alınabilir?</th><th>Taşınabilir?</th></tr>
   <tr><td><b>lvalue</b></td><td>İsimli, kalıcı nesne</td><td><code>x</code>, <code>v[0]</code>, <code>*p</code></td><td>✅</td><td>❌ (default)</td></tr>
-  <tr><td><b>prvalue</b></td><td>Saf geçici (henüz materyalize değil)</td><td><code>42</code>, <code>f()</code>, <code>T{}</code></td><td>❌</td><td>✅</td></tr>
-  <tr><td><b>xvalue</b></td><td>Kaynağı sökülecek glvalue</td><td><code>std::move(x)</code>, <code>f().mem</code></td><td>❌ (<code>&amp;</code> uygulanamaz, ama bir nesneyi gösterir)</td><td>✅</td></tr>
+  <tr><td><b>prvalue</b></td><td>Saf geçici değer (henüz nesne olarak oluşturulmadı)</td><td><code>42</code>, <code>f()</code>, <code>T{}</code></td><td>❌</td><td>✅</td></tr>
+  <tr><td><b>xvalue</b></td><td>Kaynağı sökülebilecek glvalue</td><td><code>std::move(x)</code>, <code>f().mem</code></td><td>❌ (<code>&amp;</code> uygulanamaz, ama bir nesneyi gösterir)</td><td>✅</td></tr>
   <tr><td><b>glvalue</b></td><td>lvalue ∪ xvalue (kimliği olan)</td><td>—</td><td>(lvalue ise)</td><td>(xvalue ise)</td></tr>
   <tr><td><b>rvalue</b></td><td>prvalue ∪ xvalue</td><td>—</td><td>❌</td><td>✅</td></tr>
 </table>
 
 <div class="ozet-kutu">
-  <b>Pratik kural:</b> <i>"Bir ismi var mı?"</i> → evet ise lvalue. <i>"Bir adımdan sonra yok olacak mı?"</i> → evet ise rvalue. <code>x</code> bir lvalue'dir; <code>std::move(x)</code> bir xvalue (taşımaya izinli ama hâlâ var); <code>x + 1</code> bir prvalue.
+  <b>Pratik kural:</b> <i>"Bir ismi var mı?"</i> Evet ise lvalue'dur. <i>"Bir adımdan sonra yok olacak mı?"</i> Evet ise rvalue'dur. <code>x</code> bir lvalue'dur. <code>std::move(x)</code> bir xvalue'dur: taşımaya izinlidir ama hâlâ vardır. <code>x + 1</code> bir prvalue'dur.
 </div>
 <p>Aşağıdaki örnek, bir ifadenin değer kategorisinin overload seçimini nasıl belirlediğini gösterir. Tablodaki kategoriler <code>f</code> çağrısında doğrudan görülür.</p>
 <pre>
@@ -194,7 +194,7 @@ int main() {
 
 <h3>3. <code>std::move</code> — Aslında Cast</h3>
 
-<p>İsmine bakma: <code>std::move</code> hiçbir şey "taşımaz". Sadece tipini <code>T&amp;&amp;</code>'e <b>cast</b> eder, böylece overload çözümlemesi move ctor'u seçer. İmplementasyonu tek satırdır:</p>
+<p><code>std::move</code> hiçbir şey taşımaz. Yalnızca tipini <code>T&amp;&amp;</code>'e <b>cast</b> eder. Böylece overload çözümlemesi move ctor'u seçer. Uygulaması tek satırdır:</p>
 
 <pre>
 template &lt;typename T&gt;
@@ -205,7 +205,7 @@ constexpr std::remove_reference_t&lt;T&gt;&amp;&amp; move(T&amp;&amp; t) noexcep
 
 <h3>4. Rule of Five (ve Rule of Zero)</h3>
 
-<p>C++03'te "Rule of Three" vardı: yıkıcı, kopyalama ctor'u, kopya ataması — birini elle yazmak zorunda kaldıysan (çünkü sınıf ham bir kaynak yönetiyor) muhtemelen üçüne de ihtiyacın vardır. C++11 ile buna move ctor ve move ataması eklenerek <b>Rule of Five</b> oldu (varsayılan ctor bu beşe dahil değildir):</p>
+<p>C++03'te "Rule of Three" vardı: yıkıcı, kopyalama ctor'u ve kopya ataması. Sınıf ham bir kaynak yönetiyorsa bu üçünden birini elle yazman gerekir. Büyük ihtimalle üçüne de ihtiyacın olur. C++11 move ctor ve move ataması ekledi. Böylece <b>Rule of Five</b> oluştu. Varsayılan ctor bu beşe dahil değildir:</p>
 
 <pre>
 class Resource {
@@ -219,7 +219,7 @@ public:
 };
 </pre>
 
-<p><b>Rule of Zero</b> (modern tercih): Kaynağı zaten yöneten bir üye sınıfı (vector, unique_ptr) kullan; bu beşini hiç tanımlama, derleyici doğru üretsin.</p>
+<p><b>Rule of Zero</b> (modern tercih): Kaynağı zaten yöneten bir üye sınıf kullan, örneğin vector veya unique_ptr. Bu beş fonksiyonu hiç tanımlama. Derleyici doğrusunu üretir.</p>
 
 <pre>
 // Rule of Zero — kullanım kolay, hatasız
@@ -234,7 +234,7 @@ public:
 
 <h3>5. <code>noexcept</code> — Move'un Hayati Etiketi</h3>
 
-<p><code>std::vector::push_back</code> kapasiteyi büyütürken eski elemanları yeni buffer'a taşır. <b>Eğer move ctor exception atabiliyorsa</b>, vector "güçlü istisna garantisini" (işlem başarısız olursa vektör eski hâlinde kalır) koruyamaz ve (tür kopyalanabiliyorsa) <i>copy</i>'ye düşer — büyük nesnelerde çok daha yavaş. Bu yüzden move ctor'u <code>noexcept</code> işaretlemek kritiktir (bkz. Çözümlü Örnek 4):</p>
+<p><code>std::vector::push_back</code> kapasiteyi büyütürken eski elemanları yeni buffer'a taşır. Move ctor istisna atabiliyorsa, vector güçlü istisna garantisini (işlem başarısız olursa vektör eski hâlinde kalır) koruyamaz. Tür kopyalanabiliyorsa vector <i>copy</i> kullanır. Büyük nesnelerde bu çok daha yavaştır. Bu nedenle move ctor'u <code>noexcept</code> ile işaretlemek kritiktir (bkz. Çözümlü Örnek 4):</p>
 <div class="viz-card">
   <div class="viz-title">🔄 Şekil 3 — Yeniden Ayırmada Eski Elemanların Yeni Bloğa Aktarımı</div>
   <svg class="viz-svg" viewBox="0 0 640 290" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="İki satır. Üstte move: dolu eski blok (4 eleman) ve kapasitesi iki katı yeni blok (8 hücre), oklar elemanları tek tek taşır. Altta copy: oklar kopya yapar ve eski blok tüm kopyalar bittikten sonra silinir.">
@@ -297,7 +297,7 @@ static_assert(std::is_nothrow_move_constructible_v&lt;MyType&gt;);
 
 <h3>6. RVO ve NRVO (Copy Elision)</h3>
 
-<p>Derleyici, geçici nesneleri <code>return</code>'de <b>tamamen elimine</b> edebilir. C++17'den itibaren bazı durumlarda bu <b>zorunlu</b> oldu:</p>
+<p>Derleyici geçici nesneleri <code>return</code> ifadesinde tamamen kaldırabilir. C++17'den itibaren bazı durumlarda bu işlem <b>zorunlu</b> hale geldi:</p>
 
 <pre>
 struct Big { int data[1000]; Big() {} ~Big() {} };
@@ -319,12 +319,12 @@ Big make2() {
 </pre>
 
 <div class="ozet-kutu">
-  <b>NRVO'yu nasıl bozarsın?</b> İki farklı isimli yerel arasında koşullu return: <code>if (...) return a; else return b;</code> — derleyici hangisinin dönüş yerine kurulacağını önceden bilemez; NRVO yapılamaz ve dönüşte otomatik olarak <b>move</b> ctor çağrılır (move yoksa copy). Tek isim kullanıldığında NRVO çalışır.
+  <b>NRVO'yu nasıl bozarsın?</b> İki farklı isimli yerel nesne arasında koşullu return kullanırsın: <code>if (...) return a; else return b;</code>. Derleyici hangisinin dönüş yerine kurulacağını önceden bilemez. NRVO uygulanamaz. Dönüşte move ctor çağrılır. Move yoksa copy çağrılır. Tek isim kullanıldığında NRVO çalışır.
 </div>
 
 <h3>7. Universal Reference ve Perfect Forwarding</h3>
 
-<p>Template kontekstinde <code>T&amp;&amp;</code>, <i>her türlü değer kategorisini</i> bağlar — Scott Meyers'ın deyimiyle "universal reference":</p>
+<p>Template bağlamında <code>T&amp;&amp;</code> her türlü değer kategorisini bağlar. Scott Meyers bunu "universal reference" olarak adlandırır:</p>
 
 <pre>
 template &lt;typename T&gt;
@@ -338,7 +338,7 @@ wrapper(42);         // T = int,    arg → rvalue ref
 wrapper(std::move(x)); // T = int,  arg → rvalue ref
 </pre>
 
-<p><code>std::forward&lt;T&gt;</code> "koşullu cast" yapar: <code>T</code> bir lvalue ref ise lvalue olarak iletir, değilse rvalue olarak iletir. Bu sayede <code>wrapper</code> hiçbir kategori bilgisini kaybetmez.</p>
+<p><code>std::forward&lt;T&gt;</code> koşullu cast yapar. <code>T</code> lvalue referans ise lvalue olarak iletir. Değilse rvalue olarak iletir. Böylece <code>wrapper</code> kategori bilgisini kaybetmez.</p>
 
 <h3>8. Reference Collapsing — Universal Reference'ın Mekaniği</h3>
 
@@ -350,7 +350,7 @@ wrapper(std::move(x)); // T = int,  arg → rvalue ref
   <tr><td><code>T&amp;&amp; &amp;&amp;</code></td><td><code>T&amp;&amp;</code></td></tr>
 </table>
 
-<p>Kural kısaca: <b>iki referanstan biri bile <code>&amp;</code> ise sonuç <code>&amp;</code>; yalnızca ikisi de <code>&amp;&amp;</code> ise sonuç <code>&amp;&amp;</code></b>. Bu kural <code>T&amp;&amp;</code>'in nasıl hem lvalue hem rvalue ile çalıştığını açıklar.</p>
+<p>Kural kısaca şöyledir: iki referanstan biri bile <code>&amp;</code> ise sonuç <code>&amp;</code> olur. Sonucun <code>&amp;&amp;</code> olması için ikisinin de <code>&amp;&amp;</code> olması gerekir. Bu kural <code>T&amp;&amp;</code>'in hem lvalue hem rvalue ile çalışmasını açıklar.</p>
 <pre>
 // collapse.cpp — referans daraltma kuralları derleme zamanında denetlenir
 #include &lt;iostream&gt;
@@ -399,7 +399,7 @@ a = "new";                // ✅ assign et, sonra kullan
 <div class="under-hood">
   <div class="uh-tag">UNDER THE HOOD</div>
   <h4>Move ctor'un asm karşılığı</h4>
-  <p>Bir <code>std::vector&lt;int&gt;</code> nesnesi (64-bit sistemde 3 pointer: begin, end, capacity sonu = 24 byte) için move ctor godbolt'ta tipik olarak <b>3 register copy</b> ve <b>3 zero store</b>'a derlenir — toplam ~6 talimat. Copy ctor ise allocator çağrısı + <code>memcpy</code> + 6 store: <i>en az</i> 50× pahalı, <code>n</code> büyüdükçe lineer artar. Bu yüzden <code>std::vector::push_back</code> rezervasyon kapasiteyi 2× büyütürken move ctor noexcept ise <code>std::move_if_noexcept</code> aracılığıyla move kullanır; aksi halde fallback olarak copy. Bir hızlı sınıf (Rule of Zero ile) tipik olarak hem doğru hem hızlıdır — kendi yazdığın move ctor'lar genelde derleyicininkinden iyi olmaz.</p>
+  <p>64-bit sistemde bir <code>std::vector&lt;int&gt;</code> nesnesi 3 pointer taşır: begin, end ve capacity sonu. Toplam 24 byte'tır. Move ctor için godbolt'ta tipik olarak <b>3 register kopyası</b> ve <b>3 sıfır yazma</b> komutu üretilir. Toplam yaklaşık 6 komuttur. Copy ctor ise allocator çağrısı, <code>memcpy</code> ve 6 yazma işlemi yapar. Bu nedenle en az 50× pahalıdır. Maliyeti <code>n</code> büyüdükçe doğrusal olarak artar. Bu yüzden <code>std::vector::push_back</code>, kapasiteyi 2 katına çıkarırken move ctor noexcept ise <code>std::move_if_noexcept</code> ile move kullanır. Aksi halde copy kullanır. Rule of Zero ile yazılmış hızlı bir sınıf genellikle hem doğru hem hızlıdır. Kendi yazdığın move ctor'lar çoğu zaman derleyicininkinden iyi olmaz.</p>
 </div>
 
 <div class="quiz-box"><h3 class="quiz-title">🧠 Kendini Sına</h3><div class="quiz-intro">Bu bölümü anladın mı? Aşağıdaki 5 soruyu yanıtla.</div><div class="quiz-body"></div><div class="quiz-result"></div>
@@ -412,7 +412,7 @@ a = "new";                // ✅ assign et, sonra kullan
 <div class="cozum">
   <h4>Örnek 1 (kolay) — Değer kategorisini belirle</h4>
   <p><b>Soru:</b> <code>int x = 3; int&amp; r();</code> verildiğine göre şu ifadelerin kategorisi nedir? <code>x</code>, <code>x + 1</code>, <code>++x</code>, <code>x++</code>, <code>std::move(x)</code>, <code>r()</code>, <code>"abc"</code></p>
-  <p><b>Çözüm:</b> Her ifade için iki soru sor: <i>Bir nesneyi kimlikle (adresle) gösteriyor mu?</i> ve <i>Kaynağı çalınabilir mi?</i></p>
+  <p><b>Çözüm:</b> Her ifade için iki soru sor. Nesneyi kimlikle (adresle) gösteriyor mu? Kaynağı çalınabilir mi?</p>
   <table>
     <tr><th>İfade</th><th>Kategori</th><th>Neden</th></tr>
     <tr><td><code>x</code></td><td>lvalue</td><td>İsimli değişken</td></tr>
@@ -428,7 +428,7 @@ a = "new";                // ✅ assign et, sonra kullan
 
 <div class="cozum">
   <h4>Örnek 2 (orta) — Hangi özel üye fonksiyon çağrılır?</h4>
-  <p><b>Soru:</b> <code>T</code> sınıfının her özel üyesi adını yazdırıyor (default, copy, move, copy=, move=). <code>T make(){ return T{}; }</code>. Her satır ne yazdırır?</p>
+  <p><b>Soru:</b> <code>T</code> sınıfının özel üyeleri (default, copy, move, copy=, move=) kendi adını yazdırır. Fonksiyon: <code>T make(){ return T{}; }</code>. Her satır ne yazdırır?</p>
   <pre>T a;                  // (1)
 T b = a;              // (2)
 T c = std::move(a);   // (3)
@@ -439,12 +439,12 @@ const T e; T f = std::move(e);   // (7)</pre>
   <p><b>Çözüm:</b></p>
   <ol>
     <li><code>default</code></li>
-    <li><code>a</code> lvalue → <code>copy</code></li>
+    <li><code>a</code> lvalue'dur → <code>copy</code></li>
     <li>xvalue → <code>move</code></li>
-    <li>C++17 zorunlu copy elision: <code>T{}</code> doğrudan <code>d</code>'nin yerinde kurulur → yalnızca <code>default</code> (move bile yok)</li>
+    <li>C++17 zorunlu copy elision: <code>T{}</code> doğrudan <code>d</code>'nin yerinde kurulur → yalnızca <code>default</code> yazdırılır (move bile yok)</li>
     <li>Var olan nesneye lvalue atanıyor → <code>copy=</code></li>
-    <li>Geçici kurulur (<code>default</code>), sonra var olan <code>b</code>'ye atanır → <code>move=</code>. Atamada elision <i>yoktur</i>.</li>
-    <li><code>default</code>, sonra <code>copy</code>! <code>std::move(e)</code> tipi <code>const T&amp;&amp;</code>; move ctor <code>T&amp;&amp;</code> ister ve const'a bağlanamaz, geriye <code>const T&amp;</code> alan copy ctor kalır.</li>
+    <li>Geçici nesne kurulur (<code>default</code>), sonra var olan <code>b</code>'ye atanır → <code>move=</code>. Atamada elision yoktur.</li>
+    <li><code>default</code>, sonra <code>copy</code>! <code>std::move(e)</code> ifadesinin tipi <code>const T&amp;&amp;</code>'tir. Move ctor <code>T&amp;&amp;</code> ister. Bu tip const nesneye bağlanamaz. Bu yüzden <code>const T&amp;</code> alan copy ctor çağrılır.</li>
   </ol>
   <div class="ipucu"><b>Sık hata:</b> <code>const</code> nesneyi <code>std::move</code> ile taşıdığını sanmak. Derleyici hata bile vermez, sessizce kopyalar.</div>
 </div>
@@ -452,7 +452,7 @@ const T e; T f = std::move(e);   // (7)</pre>
 <div class="cozum">
   <h4>Örnek 3 (orta) — Universal reference'ta <code>T</code> ne olur?</h4>
   <p><b>Soru:</b> <code>template&lt;class T&gt; void w(T&amp;&amp; arg);</code> için <code>int x=5; const int cx=7;</code> ile <code>w(x)</code>, <code>w(cx)</code>, <code>w(42)</code>, <code>w(std::move(x))</code> çağrılarında <code>T</code> ve <code>arg</code>'ın tipi nedir?</p>
-  <p><b>Çözüm:</b> Kural: argüman <b>lvalue</b> ise <code>T</code> = <code>U&amp;</code> çıkarılır; <b>rvalue</b> ise <code>T</code> = <code>U</code>. Sonra <code>T&amp;&amp;</code> collapsing tablosuyla sadeleştirilir.</p>
+  <p><b>Çözüm:</b> Kural: argüman lvalue ise <code>T</code> = <code>U&amp;</code> çıkarılır. Rvalue ise <code>T</code> = <code>U</code> çıkarılır. Sonra <code>T&amp;&amp;</code> collapsing tablosuyla sadeleştirilir.</p>
   <table>
     <tr><th>Çağrı</th><th>T</th><th>T&amp;&amp; →</th><th>arg tipi</th></tr>
     <tr><td><code>w(x)</code></td><td><code>int&amp;</code></td><td><code>int&amp; &amp;&amp;</code></td><td><code>int&amp;</code></td></tr>
@@ -461,27 +461,27 @@ const T e; T f = std::move(e);   // (7)</pre>
     <tr><td><code>w(std::move(x))</code></td><td><code>int</code></td><td><code>int&amp;&amp;</code></td><td><code>int&amp;&amp;</code></td></tr>
   </table>
   <p><b>Doğrulama:</b> <code>static_assert(std::is_same_v&lt;T, int&amp;&gt;)</code> türünden denetimlerin hepsi derleme anında geçti.</p>
-  <div class="ipucu"><b>İpucu:</b> <code>arg</code>'ın kendisi fonksiyon içinde bir <i>isim</i> olduğundan her zaman lvalue'dur. Asıl kategoriyi geri getirmek için <code>std::forward&lt;T&gt;(arg)</code> gerekir.</div>
+  <div class="ipucu"><b>İpucu:</b> <code>arg</code> fonksiyon içinde bir isimdir. Bu yüzden her zaman lvalue'dur. Asıl kategoriyi geri getirmek için <code>std::forward&lt;T&gt;(arg)</code> gerekir.</div>
 </div>
 
 <div class="cozum">
   <h4>Örnek 4 (orta) — <code>noexcept</code> vector büyümesinde kaç kopya önler?</h4>
-  <p><b>Soru:</b> Boş bir <code>std::vector&lt;E&gt;</code>'ye 5 eleman <code>emplace_back</code> ediliyor. Kapasite 1 → 2 → 4 → 8 olarak büyüyor. Move ctor <code>noexcept</code> iken ve değilken kaç copy/move çağrılır?</p>
+  <p><b>Soru:</b> Boş bir <code>std::vector&lt;E&gt;</code>'ye 5 eleman <code>emplace_back</code> ile ekleniyor. Kapasite 1 → 2 → 4 → 8 olarak büyüyor. Move ctor <code>noexcept</code> iken ve değilken kaç copy/move çağrılır?</p>
   <p><b>Çözüm:</b></p>
   <ol>
-    <li>Her yeniden ayırmada (reallocation) <i>eski</i> elemanlar yeni belleğe aktarılır.</li>
-    <li>2. ekleme (kapasite 1→2): 1 eleman aktarılır; 3. ekleme (2→4): 2 eleman; 5. ekleme (4→8): 4 eleman. 4. ekleme yer olduğu için aktarım gerektirmez.</li>
+    <li>Her yeniden ayırmada (reallocation) eski elemanlar yeni belleğe aktarılır.</li>
+    <li>2. ekleme (kapasite 1→2): 1 eleman aktarılır. 3. ekleme (2→4): 2 eleman aktarılır. 5. ekleme (4→8): 4 eleman aktarılır. 4. ekleme için yer vardır, aktarım gerekmez.</li>
     <li>Toplam aktarım: 1 + 2 + 4 = <b>7</b>.</li>
-    <li>Move <code>noexcept</code> ise <code>std::move_if_noexcept</code> move seçer → 7 move; değilse güçlü istisna garantisini korumak için copy seçer → 7 copy.</li>
+    <li>Move <code>noexcept</code> ise <code>std::move_if_noexcept</code> move seçer → 7 move. Değilse güçlü istisna garantisini korumak için copy seçer → 7 copy.</li>
   </ol>
   <pre>noexcept=1 copies=0 moves=7 cap=8
 noexcept=0 copies=7 moves=0 cap=8</pre>
-  <div class="ipucu"><b>Not:</b> Büyüme çarpanı implementasyona bağlıdır (libstdc++/libc++ 2×, MSVC 1,5×); sayılar MSVC'de farklı çıkar ama copy/move ayrımı aynıdır.</div>
+  <div class="ipucu"><b>Not:</b> Büyüme çarpanı implementasyona bağlıdır (libstdc++/libc++ 2×, MSVC 1,5×). Sayılar MSVC'de farklı çıkar ama copy/move ayrımı aynıdır.</div>
 </div>
 
 <div class="cozum">
   <h4>Örnek 5 (zor) — Doğru bir move assignment yaz</h4>
-  <p><b>Soru:</b> <code>int* data; size_t n;</code> tutan <code>Buffer</code> için sızıntısız, kendine atamaya dayanıklı move ctor ve move assignment yaz.</p>
+  <p><b>Soru:</b> <code>int* data; size_t n;</code> tutan <code>Buffer</code> için sızıntısız ve kendine atamaya dayanıklı bir move ctor ile move assignment yaz.</p>
   <pre>Buffer(Buffer&amp;&amp; o) noexcept
     : data(std::exchange(o.data, nullptr)), n(std::exchange(o.n, 0)) {}
 
@@ -493,31 +493,31 @@ Buffer&amp; operator=(Buffer&amp;&amp; o) noexcept {
     }
     return *this;                     // ④ zincirleme atama için
 }</pre>
-  <p><b>Adımlar:</b> <code>std::exchange(a, b)</code> <code>a</code>'nın eski değerini döndürür ve <code>a</code>'ya <code>b</code> yazar — "al ve sıfırla" tek satırda. ② atlanırsa <code>b</code>'nin eski dizisi sızar; ① atlanırsa <code>b = std::move(b)</code> kendi dizisini silip sonra onu "çalar" → dangling.</p>
-  <p><b>Sonuç:</b> <code>Buffer a(10), b(3); b = std::move(a);</code> sonrası <code>a.size()==0</code>, <code>b.size()==10</code>; AddressSanitizer ile sızıntı/hatasız çalıştı.</p>
-  <div class="ipucu"><b>Sık hata:</b> Moved-from nesneyi (<code>o</code>) boşaltmayı unutmak. O zaman iki nesne aynı diziyi gösterir ve iki yıkıcı iki kez <code>delete[]</code> yapar (double free).</div>
+  <p><b>Adımlar:</b> <code>std::exchange(a, b)</code>, <code>a</code>'nın eski değerini döndürür ve <code>a</code>'ya <code>b</code>'yi yazar. Tek satırda "al ve sıfırla" işlemini yapar. ② adımı atlanırsa bu nesnenin (<code>this</code>) eski dizisi sızar. ① adımı atlanırsa <code>b = std::move(b)</code> kendi dizisini siler, sonra onu "çalar". Sonuç sarkan pointer (dangling) olur.</p>
+  <p><b>Sonuç:</b> <code>Buffer a(10), b(3); b = std::move(a);</code> sonrası <code>a.size()==0</code>, <code>b.size()==10</code> olur. AddressSanitizer ile sızıntı ve hata olmadan çalıştı.</p>
+  <div class="ipucu"><b>Sık hata:</b> Moved-from nesneyi (<code>o</code>) boşaltmayı unutmak. O zaman iki nesne aynı diziyi gösterir. İki yıkıcı da <code>delete[]</code> çağırır (double free).</div>
 </div>
 
 <h3>🎓 Hafta 3 Alıştırmaları</h3>
 <ol>
-  <li>Kendi <code>Buffer</code> sınıfını yaz: copy ctor, move ctor, dtor. Move ctor'u <code>noexcept</code> işaretle.
-    <details><summary>Cevabı göster</summary>Bkz. Örnek 5: move ctor'da <code>std::exchange</code> ile kaynağı al ve kaynağı <code>nullptr</code> yap; copy ctor'da <code>new int[o.n]</code> + <code>std::copy</code>; yıkıcıda <code>delete[] data</code>.</details></li>
+  <li>Kendi <code>Buffer</code> sınıfını yaz: copy ctor, move ctor, dtor. Move ctor'u <code>noexcept</code> ile işaretle.
+    <details><summary>Cevabı göster</summary>Bkz. Örnek 5. Move ctor'da <code>std::exchange</code> ile kaynağı al ve kaynağı <code>nullptr</code> yap. Copy ctor'da <code>new int[o.n]</code> ve <code>std::copy</code> kullan. Yıkıcıda <code>delete[] data</code> çağır.</details></li>
   <li><code>static_assert(std::is_nothrow_move_constructible_v&lt;Buffer&gt;)</code> ile doğrula.
-    <details><summary>Cevabı göster</summary><code>noexcept</code> işaretliyse <code>static_assert</code> derlenir; <code>noexcept</code>'i silersen "static assertion failed" alırsın.</details></li>
-  <li><code>std::vector&lt;Buffer&gt;</code> içinde 1M push_back yap; noexcept varlığı/yokluğu süre farkını ölç.
-    <details><summary>Cevabı göster</summary><code>noexcept</code> yoksa vector her büyümede kopyalar (Örnek 4: 7 copy vs 7 move). 1M eleman ve her kopyada <code>new</code> olan bir Buffer'da fark birkaç kat olabilir; ölçüm için <code>std::chrono::steady_clock</code> kullan ve <code>-O2</code> ile derle.</details></li>
-  <li>NRVO bozan bir fonksiyon yaz (iki return path), <code>-fno-elide-constructors</code> ile karşılaştır.
-    <details><summary>Cevabı göster</summary><code>Big f(bool c){ Big a, b; if(c) return a; return b; }</code> — NRVO uygulanamaz, dönüşte (otomatik) <b>move</b> çağrılır. <code>-fno-elide-constructors</code> (C++14 modunda) tek isimli sürümde de ek move/copy çağrılarını görünür kılar; C++17'de prvalue elision'ı kapatamaz.</details></li>
-  <li><code>std::forward</code> kullanan template factory yaz: <code>T t(std::forward&lt;Args&gt;(args)...)</code>.
+    <details><summary>Cevabı göster</summary><code>noexcept</code> işaretliyse <code>static_assert</code> derlenir. <code>noexcept</code>'i silersen "static assertion failed" hatası alırsın.</details></li>
+  <li><code>std::vector&lt;Buffer&gt;</code> içinde 1M push_back yap. <code>noexcept</code> varlığının ve yokluğunun süre farkını ölç.
+    <details><summary>Cevabı göster</summary><code>noexcept</code> yoksa vector her büyümede kopyalar (Örnek 4: 7 copy, 7 move yerine). 1M eleman ve her kopyada <code>new</code> olan bir Buffer'da fark birkaç kat olabilir. Ölçüm için <code>std::chrono::steady_clock</code> kullan ve <code>-O2</code> ile derle.</details></li>
+  <li>NRVO'yu bozan bir fonksiyon yaz (iki return yolu). <code>-fno-elide-constructors</code> ile karşılaştır.
+    <details><summary>Cevabı göster</summary><code>Big f(bool c){ Big a, b; if(c) return a; return b; }</code> — NRVO uygulanamaz. Dönüşte (otomatik) <b>move</b> çağrılır. <code>-fno-elide-constructors</code> (C++14 modunda) tek isimli sürümde de ek move/copy çağrılarını görünür kılar. C++17'de prvalue elision'ı kapatamaz.</details></li>
+  <li><code>std::forward</code> kullanan bir template factory yaz: <code>T t(std::forward&lt;Args&gt;(args)...)</code>.
     <details><summary>Cevabı göster</summary><pre>template&lt;class T, class... Args&gt;
 T make(Args&amp;&amp;... args) { return T(std::forward&lt;Args&gt;(args)...); }
 auto s = make&lt;std::string&gt;(3, 'x');   // "xxx"</pre></details></li>
-  <li>Universal reference'ı reference-collapsing tablosu ile elle çöz: <code>wrapper(x)</code>, <code>wrapper(42)</code>, <code>wrapper(std::move(x))</code> her birinde T ne?
-    <details><summary>Cevabı göster</summary><code>w(x)</code>: T=<code>int&amp;</code>; <code>w(42)</code>: T=<code>int</code>; <code>w(std::move(x))</code>: T=<code>int</code> (bkz. Örnek 3).</details></li>
-  <li>Moved-from <code>std::string</code>, <code>std::vector</code>, <code>std::unique_ptr</code> davranışını gözle (her biri farklı garanti).
-    <details><summary>Cevabı göster</summary><code>std::unique_ptr</code>: taşındıktan sonra <i>kesinlikle</i> <code>nullptr</code> (standart garanti). <code>std::string</code>/<code>std::vector</code>: "geçerli ama belirtilmemiş" — pratikte genelde boş, ama garanti değil; yeniden atayarak veya <code>clear()</code> ile kullanmaya devam et.</details></li>
-  <li>Rule of Zero ile aynı sınıfı baştan yaz; satır sayısını karşılaştır.
-    <details><summary>Cevabı göster</summary><code>std::vector&lt;int&gt;</code> üyeli bir sınıf hiçbir özel üye yazmadan doğru copy/move/yıkım alır; Rule of Five sürümü ~30 satır, Rule of Zero sürümü ~5 satır.</details></li>
+  <li>Universal reference'ı reference-collapsing tablosu ile elle çöz. <code>wrapper(x)</code>, <code>wrapper(42)</code>, <code>wrapper(std::move(x))</code> çağrılarında T nedir?
+    <details><summary>Cevabı göster</summary><code>w(x)</code>: T=<code>int&amp;</code>. <code>w(42)</code>: T=<code>int</code>. <code>w(std::move(x))</code>: T=<code>int</code> (bkz. Örnek 3).</details></li>
+  <li>Moved-from <code>std::string</code>, <code>std::vector</code> ve <code>std::unique_ptr</code> davranışını karşılaştır. Her biri farklı garanti verir.
+    <details><summary>Cevabı göster</summary><code>std::unique_ptr</code>: taşındıktan sonra kesinlikle <code>nullptr</code> olur (standart garanti). <code>std::string</code> ve <code>std::vector</code>: "geçerli ama belirtilmemiş". Pratikte genelde boştur, ama bu garanti değildir. Yeniden atayarak veya <code>clear()</code> ile kullanmaya devam et.</details></li>
+  <li>Rule of Zero ile aynı sınıfı baştan yaz. Satır sayısını karşılaştır.
+    <details><summary>Cevabı göster</summary><code>std::vector&lt;int&gt;</code> üyeli bir sınıf, hiçbir özel üye yazmadan doğru copy, move ve yıkım davranışı alır. Rule of Five sürümü yaklaşık 30 satırdır. Rule of Zero sürümü yaklaşık 5 satırdır.</details></li>
 </ol>
 
 
@@ -527,7 +527,7 @@ auto s = make&lt;std::string&gt;(3, 'x');   // "xxx"</pre></details></li>
 </div>
 
           </div>
-        </article>
+</article>
       </div>
     </div>
 

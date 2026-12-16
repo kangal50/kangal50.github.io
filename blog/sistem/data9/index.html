@@ -105,10 +105,10 @@
   <li>Tespitleri MITRE ATT&amp;CK teknikleriyle eşleyebilmek ve log bütünlüğünü koruyabilmek.</li>
 </ul></div>
 
-<h3>💡 Sezgi — Log, güvenliğin kara kutusudur</h3>
-<p>Önleme kontrolleri (izinler, SELinux, firewall) ne kadar iyi olursa olsun, bir gün aşılırlar. O gün sorulacak sorular hep aynıdır: <i>Ne oldu? Ne zaman? Kim yaptı? Nereye kadar ilerledi?</i> Bu soruların cevabı yalnızca <b>log</b>'larda (olay kayıtlarında) vardır. Uçak kara kutusu gibi, loglar da ancak <b>olaydan önce</b> doğru yapılandırılmışsa işe yarar. Bu derste "ne loglanmalı, nerede saklanmalı, nasıl alarma dönüşmeli" sorularını ele alıyoruz.</p>
-<div class="ornek"><div class="ornek-baslik">Benzetme — Apartman girişi ve kamera kaydı</div>
-<p>Apartman girişindeki ziyaretçi defteri ve kapı kamerası, bir olay olduğunda "kim, ne zaman girdi" sorusunu yanıtlar. Ama kayıt yalnızca binanın içinde durursa, binaya giren biri kaydı silebilir. Bu yüzden kayıt <b>dış bir depoya</b> (ör. SIEM) anında kopyalanır. Uzak kopya sayesinde, saldırgan root yetkisini ele geçirse bile kanıt yok olmaz.</p></div>
+<h3>💡 Sezgi — Loglar neden gerekir</h3>
+<p>Önleme kontrolleri (izinler, SELinux, firewall) aşılabilir. Bir gün bir saldırgan bunları aşabilir. O gün sorulacak sorular hep aynıdır: <i>Ne oldu? Ne zaman? Kim yaptı? Nereye kadar ilerledi?</i> Bu soruların cevabı yalnızca <b>log</b>'lardadır (olay kayıtları). Loglar ancak <b>olaydan önce</b> doğru yapılandırılmışsa işe yarar. Bu derste "ne loglanmalı, nerede saklanmalı, nasıl alarma dönüşmeli" sorularını ele alıyoruz.</p>
+<div class="ornek"><div class="ornek-baslik">Örnek — Yerel kopya neden yetmez?</div>
+<p>Log yalnızca sunucunun kendi diskinde durursa, root yetkisi olan bir saldırgan o kaydı silebilir. Bu yüzden kayıt anında dış bir depoya (ör. SIEM) kopyalanır. Uzak kopya sayesinde saldırgan root yetkisini ele geçirse bile kanıt kalır.</p></div>
 
 <div class="viz-card">
   <div class="viz-title">📡 Log Kaynaklarından Alarma — SIEM Hattı</div>
@@ -130,9 +130,9 @@
 </div>
 
 <h3>📜 syslog, rsyslog ve journald</h3>
-<p><b>syslog</b>, Unix'te log mesajlarının biçimi ve taşınması için kullanılan klasik standarttır (RFC 5424). Her mesajın bir <b>facility</b>'si (kaynak türü: <code>auth</code>, <code>kern</code>, <code>daemon</code>…) ve <b>severity</b>'si (önem: 0=emerg … 7=debug) vardır. <b>rsyslog</b>, bu mesajları dosyalara yazan ve ağ üzerinden ileten yaygın syslog sunucusudur. <b>journald</b> ise systemd'nin yapılandırılmış (alan-değer biçiminde), ikili formatta tutulan log servisidir.</p>
+<p><b>syslog</b>, Unix'te log mesajlarının biçimi ve taşınması için kullanılan klasik standarttır (RFC 5424). Her mesajın bir <b>facility</b>'si (kaynak türü: <code>auth</code>, <code>kern</code>, <code>daemon</code>…) ve <b>severity</b>'si (önem: 0=emerg … 7=debug) vardır. <b>rsyslog</b>, bu mesajları dosyalara yazan ve ağ üzerinden ileten yaygın bir syslog sunucusudur. <b>journald</b> ise systemd'nin log servisidir. Kayıtları yapılandırılmış alan-değer biçiminde, ikili formatta tutar.</p>
 
-<p><b>Severity seviyeleri ve PRI değeri:</b> Bir syslog mesajı ağda giderken başında <code>&lt;PRI&gt;</code> biçiminde tek bir sayı taşır: <code>PRI = facility × 8 + severity</code>. Severity 3 bit olduğu için (0–7) facility'yi 8 ile çarpmak, iki bilgiyi tek sayıya sığdırmanın en basit yoludur.</p>
+<p><b>Severity seviyeleri ve PRI değeri:</b> Ağda giden her syslog mesajının başında <code>&lt;PRI&gt;</code> biçiminde tek bir sayı bulunur: <code>PRI = facility × 8 + severity</code>. Severity 0–7 arasındadır ve 3 bit yer kaplar. Facility'yi 8 ile çarpmak, iki bilgiyi tek sayıda tutmanın en basit yoludur.</p>
 <table>
   <tr><th>Severity</th><th>Ad</th><th>Tipik örnek</th></tr>
   <tr><td>0</td><td>emerg</td><td>Sistem kullanılamaz</td></tr>
@@ -144,7 +144,7 @@
   <tr><td>6</td><td>info</td><td>Bilgilendirme (ör. başarılı giriş)</td></tr>
   <tr><td>7</td><td>debug</td><td>Hata ayıklama ayrıntısı</td></tr>
 </table>
-<p><b>Mini örnek:</b> Ağdan <code>&lt;38&gt;</code> ile başlayan bir mesaj geldi. 38 = 4 × 8 + 6 → facility 4 (<code>auth</code>), severity 6 (<code>info</code>). <code>&lt;85&gt;</code> ise 10 × 8 + 5 → facility 10 (<code>authpriv</code>), severity 5 (<code>notice</code>). Kuralların "warning ve üstü" diye filtrelenirken sayının <i>küçüldüğüne</i> dikkat et: daha önemli olan mesajın severity numarası daha düşüktür.</p>
+<p><b>Mini örnek:</b> Ağdan <code>&lt;38&gt;</code> ile başlayan bir mesaj geldi. 38 = 4 × 8 + 6, yani facility 4 (<code>auth</code>), severity 6 (<code>info</code>). <code>&lt;85&gt;</code> ise 10 × 8 + 5 ile facility 10 (<code>authpriv</code>), severity 5 (<code>notice</code>) demektir. Dikkat: severity numarası küçüldükçe mesaj daha önemlidir.</p>
 <pre><code># Debian/Ubuntu: kimlik doğrulama olayları
 sudo tail -f /var/log/auth.log          # RHEL: /var/log/secure
 # journald ile sorgulama
@@ -159,14 +159,14 @@ sudo mkdir -p /var/log/journal &amp;&amp; sudo systemctl restart systemd-journal
            StreamDriver="gtls" StreamDriverMode="1" StreamDriverAuthMode="x509/name")</code></pre>
 
 <div class="ornek"><div class="ornek-baslik">Örnek — Dünün ciddi hatalarını tek komutla çek</div>
-<p><b>Soru:</b> Dün 00:00 ile bugün 00:00 arasında yalnızca <b>err</b> ve daha önemli seviyedeki journal kayıtlarını görmek istiyorsun. Hangi komut?</p>
+<p><b>Soru:</b> Dün 00:00 ile bugün 00:00 arasında yalnızca <b>err</b> ve daha önemli seviyedeki journal kayıtlarını görmek istiyorsun. Hangi komutu kullanırsın?</p>
 <pre><code>journalctl --since "yesterday" --until "today" -p err
 # Çıktı yalnızca severity 0 (emerg) ile 3 (err) arasındaki kayıtları listeler</code></pre>
-<p><b>Çözüm:</b> <code>-p err</code>, "err ve daha önemli" anlamına gelir; <code>-p 3</code> ile aynı sonucu verir. Severity numarası küçüldükçe önem arttığı için bu filtre 0 ile 3 arasını seçer.</p>
-<div class="sonuc"><b>Sonuç:</b> Olay öncesindeki hataların dökümü tek komutla çıkar; ham logu satır satır okumak gerekmez.</div></div>
+<p><b>Çözüm:</b> <code>-p err</code>, "err ve daha önemli" demektir. <code>-p 3</code> ile aynı sonucu verir. Önem arttıkça severity numarası küçülür. Bu filtre 0 ile 3 arasını seçer.</p>
+<div class="sonuc"><b>Sonuç:</b> Hataların dökümü tek komutla çıkar. Ham logu satır satır okumanız gerekmez.</div></div>
 
 <h3>🔍 auditd — Kernel Seviyesinde Denetim</h3>
-<p><b>Linux Audit</b> altyapısı, kernel içindeki kancalar sayesinde sistem çağrılarını ve dosya erişimlerini kaydeder; kullanıcı alanındaki <b>auditd</b> servisi bu kayıtları <code>/var/log/audit/audit.log</code> dosyasına yazar. Uygulama logundan farkı: uygulama ne isterse onu yazar, auditd ise uygulamadan bağımsız olarak <i>kernel'in gördüğünü</i> yazar. Her kayıt, kullanıcı oturum açtığında atanan ve <code>sudo</code>/<code>su</code> sonrasında bile değişmeyen <b>auid</b>'yi (audit user id — "aslında kim giriş yaptı") taşır.</p>
+<p><b>Linux Audit</b> altyapısı, kernel içindeki kancalar (hook) ile sistem çağrılarını ve dosya erişimlerini kaydeder. Kullanıcı alanındaki <b>auditd</b> servisi bu kayıtları <code>/var/log/audit/audit.log</code> dosyasına yazar. Uygulama logundan farkı şudur: uygulama yalnızca ne yazmayı seçerse onu kaydeder. auditd ise uygulamadan bağımsız olarak <i>kernel'in gördüğünü</i> kaydeder. Her kayıt bir <b>auid</b> (audit user id, "aslında kim giriş yaptı") taşır. Bu değer kullanıcı oturum açtığında atanır. <code>sudo</code> veya <code>su</code> sonrasında da değişmez.</p>
 <table>
   <tr><th>Kural türü</th><th>Biçim</th><th>Anlamı</th></tr>
   <tr><td>Dosya izleme (watch)</td><td><code>-w /etc/shadow -p wa -k shadow</code></td><td>Dosyaya yazma (w) veya öznitelik değişikliği (a) olursa <code>shadow</code> anahtarıyla kaydet</td></tr>
@@ -237,8 +237,8 @@ sudo aureport -x --summary                # en çok çalıştırılan programlar
 </div>
 
 <h3>🧠 SIEM ve Sigma Kuralları</h3>
-<p><b>SIEM</b> (Security Information and Event Management), birçok kaynaktan gelen logları tek yerde toplayan, normalleştiren, ilişkilendiren (korelasyon) ve alarm üreten sistemdir (ör. Wazuh, Elastic Security, Splunk). <b>Korelasyon</b>, tek başına masum görünen olayları birleştirerek anlamlı bir örüntü bulmaktır: "5 başarısız giriş" sıradan; "5 başarısız giriş + ardından aynı IP'den başarılı giriş + yeni sudo kullanıcı" ise ciddi bir olaydır.</p>
-<p><b>Sigma</b>, SIEM'den bağımsız, YAML biçiminde yazılan genel bir tespit kuralı formatıdır; bir derleyici (ör. <code>sigma-cli</code>) kuralı Splunk, Elastic, Wazuh gibi hedef sorgu diline çevirir. Böylece tespit bilgisi ürünler arasında paylaşılabilir.</p>
+<p><b>SIEM</b> (Security Information and Event Management), logları birçok kaynaktan tek yerde toplar. Logları normalleştirir, ilişkilendirir ve alarm üretir. Örnekler: Wazuh, Elastic Security, Splunk. <b>Korelasyon</b>, ayrı ayrı masum görünen olayları birleştirir. Böylece anlamlı bir örüntü bulunur. "5 başarısız giriş" sıradan bir olaydır. "5 başarısız giriş, ardından aynı IP'den başarılı giriş ve yeni sudo kullanıcısı" ise ciddi bir olaydır.</p>
+<p><b>Sigma</b>, YAML biçiminde yazılan ve SIEM'den bağımsız bir tespit kuralı formatıdır. Bir derleyici (ör. <code>sigma-cli</code>) kuralı Splunk, Elastic veya Wazuh sorgu diline çevirir. Tespit bilgisi böylece ürünler arasında paylaşılır.</p>
 <pre><code>title: Kullanicinin sudoers dosyasini degistirmesi
 id: 3f0c2a1e-7b4d-4c2a-9b1e-2d6f0a9c1b11
 status: experimental
@@ -260,7 +260,7 @@ falsepositives:
 level: high</code></pre>
 
 <h3>🗺️ MITRE ATT&amp;CK</h3>
-<p><b>MITRE ATT&amp;CK</b>, gerçek saldırılarda gözlenen saldırgan davranışlarını <b>taktik</b> (amaç: "Kalıcılık", "Yetki Yükseltme") ve <b>teknik</b> (yöntem: "T1053.003 Cron") olarak düzenleyen açık bir bilgi tabanıdır. Savunmacı için kullanımı: her tespit kuralını bir tekniğe eşlemek ve hangi tekniklerin <i>hiç</i> görülmediğini (tespit boşluğu) bulmaktır.</p>
+<p><b>MITRE ATT&amp;CK</b>, gerçek saldırılarda görülen saldırgan davranışlarını düzenleyen açık bir bilgi tabanıdır. Davranışlar <b>taktik</b> (amaç: "Kalıcılık", "Yetki Yükseltme") ve <b>teknik</b> (yöntem: "T1053.003 Cron") olarak sınıflanır. Savunmacı her tespit kuralını bir tekniğe eşler. Böylece hangi tekniklerin <i>hiç</i> izlenmediğini (tespit boşluğu) görür.</p>
 <table>
   <tr><th>Taktik</th><th>Teknik (örnek)</th><th>Linux'ta tespit kaynağı</th></tr>
   <tr><td>Initial Access</td><td>T1078 Valid Accounts</td><td>auth.log: olağandışı IP/saatten başarılı giriş</td></tr>
@@ -274,23 +274,23 @@ level: high</code></pre>
 
 <h3>🔐 Log Bütünlüğü ve Saklama</h3>
 <ul>
-  <li><b>Uzak iletim:</b> loglar oluştuğu anda başka bir sunucuya gitmeli (rsyslog/agent, TLS ile). Yerel log silinse bile kopya kalır.</li>
-  <li><b>Değişmezlik:</b> arşivde WORM (Write Once Read Many) depolama veya nesne kilidi (object lock) kullanılır.</li>
-  <li><b>Zincirleme hash / imza:</b> journald, <code>journalctl --setup-keys</code> ile <b>Forward Secure Sealing</b> (FSS) sunar: log dosyaları periyodik olarak mühürlenir, <code>journalctl --verify</code> değişikliği yakalar.</li>
-  <li><b>Zaman senkronu:</b> tüm sunucularda NTP/chrony; farklı saatli loglarla olay sıralaması yapılamaz.</li>
-  <li><b>Saklama süresi:</b> yasal ve kurumsal gereksinimlere göre (ör. 5651 sayılı Kanun, KVKK, PCI DSS en az 1 yıl, son 3 ayı hemen erişilebilir).</li>
-  <li><b>Gizlilik:</b> loglara parola, kart numarası, kişisel veri yazılmamalı (maskeleme).</li>
+  <li><b>Uzak iletim:</b> Loglar oluştukları anda başka bir sunucuya iletilir (rsyslog veya agent, TLS ile). Yerel log silinse bile kopya kalır.</li>
+  <li><b>Değişmezlik:</b> Arşivde WORM (Write Once Read Many) depolama veya nesne kilidi (object lock) kullanılır.</li>
+  <li><b>Zincirleme hash / imza:</b> journald, <code>journalctl --setup-keys</code> ile <b>Forward Secure Sealing</b> (FSS) özelliğini sunar. Log dosyaları periyodik olarak mühürlenir. <code>journalctl --verify</code> değişikliği yakalar.</li>
+  <li><b>Zaman senkronu:</b> Tüm sunucularda NTP/chrony kullanın. Farklı saatli loglarla olay sıralaması yapılamaz.</li>
+  <li><b>Saklama süresi:</b> Yasal ve kurumsal gereksinimlere göre belirlenir (ör. 5651 sayılı Kanun, KVKK, PCI DSS en az 1 yıl, son 3 ayı hemen erişilebilir).</li>
+  <li><b>Gizlilik:</b> Loglara parola, kart numarası veya kişisel veri yazmayın. Gerekirse maskeleyin.</li>
 </ul>
 
-<div class="antipattern"><b>❌ Anti-Pattern: "Her şeyi logla, sonra bakarız."</b> Filtresiz <code>-a always,exit -S all</code> gibi kurallar diski ve CPU'yu boğar, SIEM'i gürültüyle doldurur ve gerçek alarmları gömer (alarm yorgunluğu). Doğrusu: tehdit modelinden (1. ders) ve ATT&amp;CK tekniklerinden yola çıkan hedefli kurallar.</div>
+<div class="antipattern"><b>❌ Kaçınılacak yaklaşım (anti-pattern): "Her şeyi logla, sonra bakarız."</b> Filtresiz <code>-a always,exit -S all</code> gibi kurallar diski ve CPU'yu yorar. SIEM'i gürültüyle doldurur ve gerçek alarmları gizler (alarm yorgunluğu). Doğrusu: tehdit modeline (1. ders) ve ATT&amp;CK tekniklerine dayanan hedefli kurallardır.</div>
 <div class="ornek"><div class="ornek-baslik">Örnek — Journal bütünlüğünü doğrula</div>
 <p><b>Soru:</b> Forward Secure Sealing etkin bir sunucuda, log dosyalarının değiştirilip değiştirilmediğini nasıl kontrol edersin?</p>
 <pre><code>sudo journalctl --verify
 # Tipik çıktı (dosya adları makineye göre değişir):
 # PASS: /var/log/journal/.../system.journal
 # FAIL: /var/log/journal/.../user-1000.journal</code></pre>
-<p><b>Çözüm:</b> Her journal dosyası için ayrı satır basılır. <code>PASS</code>, dosyanın mühür zincirinin tutarlı olduğunu; <code>FAIL</code>, bir değişiklik ya da bozulma olduğunu gösterir. FAIL satırı görülürse dosyanın kopyası alınır, sonra olay olarak incelenir.</p>
-<div class="sonuc"><b>Sonuç:</b> Doğrulama, logun sonradan değiştirildiğini tespit etmenin hızlı bir yoludur; ama yalnızca mühürleme etkinse anlamlıdır.</div></div>
+<p><b>Çözüm:</b> Her journal dosyası için ayrı satır çıkar. <code>PASS</code>, mühür zincirinin tutarlı olduğunu gösterir. <code>FAIL</code>, dosyada bir değişiklik veya bozulma olduğunu gösterir. FAIL satırı görürseniz dosyanın kopyasını alın ve olay olarak inceleyin.</p>
+<div class="sonuc"><b>Sonuç:</b> Doğrulama, logun sonradan değiştirildiğini hızlıca tespit eder. Ancak yalnızca mühürleme etkinse anlamlıdır.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek — Parolanın loga sızmasını maskele</div>
 <p><b>Soru:</b> Bir uygulama giriş isteğini ham hâliyle logluyor. Aşağıdaki satırı, sır içermeyecek biçimde nasıl düzeltirsin?</p>
@@ -298,18 +298,18 @@ level: high</code></pre>
 Dec 08 10:14:22 app1 login[812]: user=ali password=S3cr3t!x ip=198.51.100.20
 # Sonra (maskelenmiş):
 Dec 08 10:14:22 app1 login[812]: user=ali password=**** ip=198.51.100.20</code></pre>
-<p><b>Çözüm:</b> Parola alanı, uygulama tarafında loglanmadan önce maskelenir (ör. yalnızca alanın var olduğu yazılır, değer atılır). Log toplayıcıda (rsyslog veya agent) ek bir maskeleme kuralı da tanımlanabilir; ama asıl düzeltme kaynağa yapılmalıdır, çünkü sır bir kez loglanınca her kopyada yaşar.</p>
-<div class="sonuc"><b>Sonuç:</b> Sır log dosyasına hiç yazılmamalıdır; maskeleme ikinci savunma hattıdır.</div></div>
+<p><b>Çözüm:</b> Uygulama, parola alanını loglamadan önce maskelemelidir. Örneğin yalnızca alanın var olduğunu yazar, değeri atar. Log toplayıcıda (rsyslog veya agent) ek bir maskeleme kuralı da tanımlanabilir. Asıl düzeltme kaynakta yapılır. Sır bir kez loglanınca her kopyada kalır.</p>
+<div class="sonuc"><b>Sonuç:</b> Sır log dosyasına hiç yazılmamalıdır. Maskeleme ikinci savunma hattıdır.</div></div>
 
-<p><b>Sahada — alarm kalitesi neden kritik?</b> Bir SOC (Security Operations Center, güvenlik operasyon merkezi) analistinin günde inceleyebileceği alarm sayısı sınırlıdır. Bir kuralın günde 500 kez tetiklendiğini, bunlardan yalnızca 2'sinin gerçek saldırı olduğunu düşün: kuralın <b>kesinliği</b> (precision) 2 / 500 = %0,4'tür. Analist kısa sürede bu kuralı "hep yanlış alarm veren kural" olarak görmeye başlar ve gerçek olay da gözden kaçar. Bu yüzden iyi tespit mühendisliği, kuralı eşik, istisna listesi (ör. Ansible sunucusunun IP'si) ve bağlamla (ör. başarısız denemelerden <i>sonra</i> başarılı giriş, Örnek 3) daraltmak demektir. Hedef, alarm başına harcanan dakikanın gerçekten değer üretmesidir.</p>
+<p><b>Sahada — alarm kalitesi neden kritik?</b> Bir SOC (Security Operations Center, güvenlik operasyon merkezi) analisti günde sınırlı sayıda alarm inceleyebilir. Bir kural günde 500 kez tetiklenir. Bunlardan yalnızca 2'si gerçek saldırıdır. Kuralın <b>kesinliği</b> (precision) 2 / 500 = %0,4'tür. Analist kısa sürede bu kuralı "hep yanlış alarm veren kural" olarak görür. Böylece gerçek bir olay da gözden kaçar. Bu nedenle kuralı daraltın: eşik koyun, istisna listesi (ör. Ansible sunucusunun IP'si) tanımlayın ve bağlam ekleyin (ör. başarısız denemelerden <i>sonra</i> başarılı giriş, Örnek 3). Hedef, her alarma harcanan dakikanın değer üretmesidir.</p>
 
 <h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
 <ul>
-  <li><b>Saat senkronizasyonunu ihmal etmek:</b> Sunucuların saatleri NTP (ör. chrony) ile eşitlenmemişse farklı makinelerden gelen olaylar yanlış sırada görünür ve olay zinciri kurulamaz. Logları mümkünse UTC ile tutmak da saat dilimi karışıklığını önler.</li>
-  <li><b>Logları yalnızca yerelde tutmak:</b> Sunucuyu ele geçiren root yetkili saldırgan yerel logları silebilir veya değiştirebilir; merkezi ve tercihen değiştirilemez (append-only) bir depoya anında iletmek gerekir.</li>
-  <li><b>Loglara sır yazmak:</b> Parola, oturum çerezi veya API anahtarı içeren istek gövdelerini loglamak, log sunucusunu yeni bir saldırı hedefine dönüştürür.</li>
-  <li><b>"Log var = izleniyor" sanmak:</b> Kimsenin bakmadığı, alarm üretmeyen log yalnızca olaydan sonra adli inceleme (forensics) için işe yarar; tespit için kural ve süreç gerekir.</li>
-  <li><b><code>-w</code> kuralını okuma denetimi sanmak:</b> <code>-p wa</code> yalnızca yazma ve öznitelik değişikliğini izler; dosyanın <i>okunmasını</i> görmek için <code>r</code> izni de eklenmelidir (ör. <code>/etc/shadow</code> için <code>-p rwa</code>).</li>
+  <li><b>Saat senkronizasyonunu ihmal etmek:</b> Sunucuların saatleri NTP (ör. chrony) ile eşitlenmezse farklı makinelerden gelen olaylar yanlış sırada görünür. Olay zinciri kurulamaz. Logları mümkünse UTC ile tutun. Böylece saat dilimi karışıklığı önlenir.</li>
+  <li><b>Logları yalnızca yerelde tutmak:</b> Sunucuyu ele geçiren root yetkili saldırgan yerel logları silebilir veya değiştirebilir. Logları merkezi ve tercihen değiştirilemez (append-only) bir depoya anında iletin.</li>
+  <li><b>Loglara sır yazmak:</b> Parola, oturum çerezi veya API anahtarı içeren istek gövdelerini loglamak, log sunucusunu yeni bir saldırı hedefi yapar.</li>
+  <li><b>"Log var = izleniyor" sanmak:</b> Kimsenin bakmadığı, alarm üretmeyen log yalnızca olaydan sonra adli inceleme (forensics) için işe yarar. Tespit için kural ve süreç gerekir.</li>
+  <li><b><code>-w</code> kuralını okuma denetimi sanmak:</b> <code>-p wa</code> yalnızca yazma ve öznitelik değişikliğini izler. Dosyanın <i>okunmasını</i> görmek için <code>r</code> iznini de eklemelisiniz (ör. <code>/etc/shadow</code> için <code>-p rwa</code>).</li>
 </ul>
 
 <h3>✍️ Çözümlü Örnekler</h3>
@@ -319,26 +319,26 @@ Dec 08 10:14:22 app1 login[812]: user=ali password=**** ip=198.51.100.20</code><
 <p><b>Çözüm:</b></p>
 <ol>
   <li>(a) sshd kimlik doğrulama olayları → <code>/var/log/auth.log</code> veya <code>journalctl -u ssh</code>; ayrıca <code>last</code> komutu (wtmp).</li>
-  <li>(b) Dosya erişimini kernel seviyesinde görmek gerekir → <b>auditd</b> (<code>-w /etc/shadow -p wa</code> kuralı önceden olmalı), <code>ausearch -k kimlik -i</code>. Kayıttaki <code>auid</code>, sudo kullanılmış olsa bile asıl kullanıcıyı, <code>exe</code> alanı programı gösterir.</li>
+  <li>(b) Dosya erişimini kernel seviyesinde görmek gerekir. Kaynak: <b>auditd</b>. Kuralın (<code>-w /etc/shadow -p wa</code>) önceden tanımlı olması gerekir. Arama: <code>ausearch -k kimlik -i</code>. Kayıttaki <code>auid</code> asıl kullanıcıyı gösterir, sudo kullanılmış olsa bile. <code>exe</code> alanı programı gösterir.</li>
   <li>(c) Uygulama logu → <code>/var/log/nginx/access.log</code> (durum kodu alanı).</li>
 </ol>
 <div class="sonuc"><b>Sonuç:</b> (a) auth.log/journald, (b) auditd, (c) nginx access log.</div>
-<div class="ipucu"><b>⚠️ Sık hata:</b> auditd kuralının olaydan <i>sonra</i> eklenmesi. Denetim geriye dönük çalışmaz; kritik dosya kuralları kurulumda tanımlanmalıdır.</div></div>
+<div class="ipucu"><b>⚠️ Dikkat:</b> auditd kuralını olaydan <i>sonra</i> eklemeyin. Denetim geriye dönük çalışmaz. Kritik dosya kurallarını kurulumda tanımlayın.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 2 (Orta) — auditd kuralı yaz ve yorumla</div>
 <p><b>Soru:</b> "Gerçek bir kullanıcı (UID ≥ 1000) tarafından başlatılan oturumlarda, kernel modülü yükleme veya kaldırma girişimlerini kaydet" kuralını yaz. <code>auid!=unset</code> neden gerekli?</p>
 <p><b>Çözüm:</b></p>
 <ol>
   <li>İlgili syscall'lar: <code>init_module</code>, <code>finit_module</code> (yükleme), <code>delete_module</code> (kaldırma).</li>
-  <li>64-bit sistemde mimari filtresi: <code>-F arch=b64</code> (32-bit çağrılar için ayrıca <code>b32</code> kuralı eklenir; aksi halde 32-bit ABI üzerinden atlatılabilir).</li>
+  <li>64-bit sistemde mimari filtresi: <code>-F arch=b64</code>. 32-bit çağrılar için ayrıca <code>b32</code> kuralı eklenir. Aksi halde 32-bit ABI üzerinden atlatılabilir.</li>
   <li>Kural: <code>-a always,exit -F arch=b64 -S init_module,finit_module,delete_module -F auid&gt;=1000 -F auid!=unset -k modul</code></li>
-  <li><code>auid</code>, oturum açılmamış sistem servisleri için "unset" (4294967295, yani 2³²−1) değerini taşır; bu değer 1000'den büyük olduğu için filtre olmadan servis süreçleri de "kullanıcı" gibi eşleşirdi.</li>
+  <li><code>auid</code>, oturum açmamış sistem servisleri için "unset" değerini taşır. Bu değer 4294967295 (2³²−1) demektir. 1000'den büyük olduğu için filtre olmadan servis süreçleri de "kullanıcı" gibi eşleşirdi.</li>
 </ol>
 <div class="sonuc"><b>Sonuç:</b> Kural yalnızca insan kullanıcı oturumlarından gelen modül işlemlerini, <code>modul</code> anahtarıyla kaydeder.</div>
 <div class="ipucu"><b>💡 İpucu:</b> <code>python3 -c "print(2**32-1)"</code> → 4294967295. auid'nin bu "işaretsiz −1" değeri, loglarda sıkça görülür ve "oturum yok" anlamına gelir.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 3 (Orta) — Brute-force tespiti (Python ile)</div>
-<p><b>Soru:</b> Aşağıdaki <code>auth.log</code> parçasında, 60 saniye içinde aynı IP'den ≥ 5 başarısız giriş olursa alarm üret; ayrıca çok sayıda hatadan sonra aynı IP'den <i>başarılı</i> giriş olursa "kritik" alarm ver.</p>
+<p><b>Soru:</b> Aşağıdaki <code>auth.log</code> parçasında, 60 saniye içinde aynı IP'den ≥ 5 başarısız giriş olursa alarm üret. Ayrıca çok sayıda hatadan sonra aynı IP'den <i>başarılı</i> giriş olursa "kritik" alarm ver.</p>
 <pre><code>Nov 27 10:00:01 web1 sshd[1201]: Failed password for invalid user admin from 203.0.113.7 port 51022 ssh2
 Nov 27 10:00:03 web1 sshd[1201]: Failed password for invalid user admin from 203.0.113.7 port 51024 ssh2
 Nov 27 10:00:04 web1 sshd[1203]: Failed password for root from 203.0.113.7 port 51030 ssh2
@@ -348,7 +348,7 @@ Nov 27 10:00:30 web1 sshd[1210]: Failed password for ali from 198.51.100.20 port
 Nov 27 10:00:41 web1 sshd[1210]: Accepted password for ali from 198.51.100.20 port 40100 ssh2
 Nov 27 10:01:02 web1 sshd[1215]: Failed password for root from 203.0.113.7 port 51060 ssh2
 Nov 27 10:01:05 web1 sshd[1216]: Accepted password for deploy from 203.0.113.7 port 51066 ssh2</code></pre>
-<p><b>Çözüm:</b> Her satırı düzenli ifadeyle (regex) ayrıştır, IP başına başarısız giriş zamanlarını tut, kayan pencerede say:</p>
+<p><b>Çözüm:</b> Her satırı düzenli ifadeyle (regex) ayrıştırın. IP başına başarısız giriş zamanlarını tutun. Kayan pencerede sayın:</p>
 <pre><code>import re, sys, collections
 from datetime import datetime
 pat = re.compile(r'^(\w+ +\d+ [\d:]+) \S+ sshd\[\d+\]: (Failed|Accepted) password for '
@@ -373,7 +373,7 @@ KRITIK: 203.0.113.7 cok sayida hatadan sonra 'deploy' ile GIRIS YAPTI (10:01:05)
 203.0.113.7 toplam hata: 6
 198.51.100.20 toplam hata: 1</code></pre>
 <div class="sonuc"><b>Sonuç:</b> 203.0.113.7 için 10:00:09'da brute-force alarmı, 10:01:05'te <code>deploy</code> hesabıyla başarılı giriş için kritik alarm. 198.51.100.20'nin tek hatası (kullanıcı parolayı bir kez yanlış yazmış) alarm üretmez.</div>
-<div class="ipucu"><b>⚠️ Sık hata:</b> Yalnızca başarısız girişlere bakmak. Asıl tehlikeli olay, hataların ardından gelen <b>başarılı</b> giriştir (ATT&amp;CK T1110 → T1078). Bu kritik alarmda <code>deploy</code> parolası değiştirilmeli, oturum incelenmeli, SSH'ta parola girişi kapatılmalıdır.</div></div>
+<div class="ipucu"><b>⚠️ Dikkat:</b> Yalnızca başarısız girişlere bakmayın. Asıl tehlikeli olay, hataların ardından gelen <b>başarılı</b> girişdir (ATT&amp;CK T1110 → T1078). Bu kritik alarmda <code>deploy</code> parolasını değiştirin, oturumu inceleyin ve SSH'ta parola girişini kapatın.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 4 (Orta) — Log depolama kapasitesi</div>
 <p><b>Soru:</b> 50 sunucunun her biri dakikada ortalama 2000 olay üretiyor, olay başına ortalama 250 bayt. (a) Günlük ham log hacmi? (b) 90 gün sıcak (hot) saklama için ham kapasite? (c) Arşivde 10:1 sıkıştırma ile 90 günlük hacim?</p>
@@ -385,37 +385,37 @@ KRITIK: 203.0.113.7 cok sayida hatadan sonra 'deploy' ile GIRIS YAPTI (10:01:05)
   <li>(c) 3,24 TB / 10 = <b>324 GB</b>.</li>
 </ol>
 <div class="sonuc"><b>Sonuç:</b> 36 GB/gün; 90 gün ham 3,24 TB; sıkıştırılmış ≈ 324 GB.</div>
-<div class="ipucu"><b>⚠️ Sık hata:</b> Günü 24 × 60 = 1440 dakika yerine 24 saatle çarpıp dakikayı unutmak. Ayrıca SIEM'de indeksleme ek yük getirir (çoğu zaman ham boyutun 1–1,5 katı); kapasite planında pay bırak.</div></div>
+<div class="ipucu"><b>⚠️ Dikkat:</b> Günü 24 × 60 = 1440 dakika yerine 24 saatle çarpıp dakikayı unutmayın. Ayrıca SIEM'de indeksleme ek yük getirir (çoğu zaman ham boyutun 1–1,5 katı). Kapasite planında pay bırakın.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 5 (Zor) — Olay zincirini ATT&amp;CK'e eşle</div>
 <p><b>Soru:</b> Bir sunucuda sırasıyla şu loglar görülüyor: (1) 300 başarısız SSH girişi, ardından <code>deploy</code> ile başarılı giriş; (2) <code>deploy</code> kullanıcısı <code>/home/deploy/.ssh/authorized_keys</code> dosyasına yeni anahtar ekliyor; (3) <code>crontab -e</code> ile her 5 dakikada bir çalışan iş ekleniyor; (4) <code>/var/log/auth.log</code> dosyasının boyutu aniden 0 oluyor. Her adımı taktik/teknikle eşle ve hangi kuralın neyi yakalayacağını yaz.</p>
 <p><b>Çözüm:</b></p>
 <ol>
   <li>(1) Credential Access — <b>T1110 Brute Force</b>; ardından Initial Access — <b>T1078 Valid Accounts</b>. Tespit: Örnek 3'teki korelasyon kuralı.</li>
-  <li>(2) Persistence — <b>T1098.004 SSH Authorized Keys</b>. Tespit: <code>-w /home -p wa</code> çok gürültülü olur; bunun yerine <code>authorized_keys</code> yollarını hedefleyen kural veya dosya bütünlük izleme (AIDE).</li>
+  <li>(2) Persistence — <b>T1098.004 SSH Authorized Keys</b>. Tespit: <code>-w /home -p wa</code> çok gürültülü olur. Bunun yerine <code>authorized_keys</code> yollarını hedefleyen kuralı veya dosya bütünlük izlemeyi (AIDE) kullanın.</li>
   <li>(3) Persistence — <b>T1053.003 Cron</b>. Tespit: <code>-w /var/spool/cron -p wa -k cron</code> ve <code>-w /etc/cron.d -p wa -k cron</code>.</li>
-  <li>(4) Defense Evasion — <b>T1070.002 Clear Linux System Logs</b>. Tespit: yerel log silinse de uzak SIEM'de kopya vardır; ayrıca "sunucudan log akışı kesildi" alarmı (heartbeat) ve auditd <code>-w /var/log -p wa</code> kayıtları.</li>
+  <li>(4) Defense Evasion — <b>T1070.002 Clear Linux System Logs</b>. Tespit: Yerel log silinse de uzak SIEM'de kopya vardır. Ayrıca "sunucudan log akışı kesildi" alarmı (heartbeat) ve auditd <code>-w /var/log -p wa</code> kayıtları kullanılır.</li>
 </ol>
 <div class="sonuc"><b>Sonuç:</b> T1110 → T1078 → T1098.004 → T1053.003 → T1070.002. Zincirin her halkası için bir kural, tek bir alarmın kaçırılmasını tolere edilebilir kılar.</div>
-<div class="ipucu"><b>💡 İpucu:</b> ATT&amp;CK Navigator'da kurallarını kapsadıkları tekniklere göre renklendir; boş kalan hücreler bir sonraki tespit çalışmanın yol haritasıdır.</div></div>
+<div class="ipucu"><b>💡 İpucu:</b> ATT&amp;CK Navigator'da kurallarınızı kapsadıkları tekniklere göre renklendirin. Boş kalan hücreler bir sonraki tespit çalışmanın yol haritasıdır.</div></div>
 <script type="application/json" class="quiz-data">{"title":"Log ve Denetim — Kendini Sına","intro":"journald, rsyslog, auditd, auid ve PRI kavramlarını bu beş soruyla kontrol et.","questions":[{"q":"journald ile rsyslog arasındaki temel fark hangisidir?","opts":["rsyslog yapılandırılmış ikili kayıt tutar; journald yalnızca metin yazar","journald yapılandırılmış ve ikili formatta tutar; rsyslog klasik metin tabanlı syslog'dur","İkisi de yalnızca kernel mesajlarını tutar","journald yalnızca ağ üzerinden çalışır"],"a":1,"explain":"Çoğu sistemde ikisi birlikte kullanılır: journald yerelde toplar, rsyslog metin dosyasına ya da uzak sunucuya iletir."},{"q":"auid alanı neyi gösterir?","opts":["Sürecin o anki uid değerini (sudo sonrası 0 olabilir)","Dosyanın sahibinin kimliğini","Her zaman 0 olan root kimliğini","Oturumu açan asıl kullanıcının kimliğini; sudo ile değişmez"],"a":3,"explain":"uid, sudo ile değişir; auid değişmez. Adli analizde 'kim yaptı' sorusunun cevabı auid'dir."},{"q":"-w /etc/shadow -p wa -k shadow kuralında 'a' harfi neyi izler?","opts":["Dosyanın öznitelik değişikliğini","Dosyanın okunmasını","Dosyanın çalıştırılmasını","Dosyanın silinmesini"],"a":0,"explain":"-p izinleri: r okuma, w yazma, x çalıştırma, a öznitelik değişikliği. Yalnızca wa seçildiğinde okuma denemeleri kaydedilmez."},{"q":"Audit kurallarında -e 2 satırı ne sağlar?","opts":["Kuralları çalışma anında gevşetir","Log dosyasını şifreler","Kuralları kilitler; değişiklik için yeniden başlatma gerekir","Log seviyesini debug yapar"],"a":2,"explain":"Root ele geçirilse bile kuralların çalışma anında değiştirilmesini zorlaştırır. Bedeli, meşru bir değişiklikte yeniden başlatmadır."},{"q":"PRI değeri 38 olan bir syslog mesajında facility ve severity nedir?","opts":["facility 6, severity 4","facility 3, severity 8","facility 38, severity 0","facility 4 (auth), severity 6 (info)"],"a":3,"explain":"PRI = facility x 8 + severity. 38 = 4 x 8 + 6."}]}</script>
 
 <div class="exercise-box"><h3 class="ex-title">📝 Ders Sonu Alıştırmaları</h3><ol>
-<li>journald ile rsyslog arasındaki iki farkı yaz.<details><summary>Cevabı göster</summary>journald yapılandırılmış (alan-değer), ikili formatta ve systemd ile bütünleşik çalışır; rsyslog düz metin dosyalarına yazar ve ağ iletimi (TCP/TLS, filtreler) konusunda daha esnektir. Çoğu sistemde journald → rsyslog → uzak sunucu birlikte kullanılır.</details></li>
+<li>journald ile rsyslog arasındaki iki farkı yaz.<details><summary>Cevabı göster</summary>journald yapılandırılmış (alan-değer) ve ikili formatta çalışır, systemd ile bütünleşiktir. rsyslog düz metin dosyalarına yazar. Ağ iletiminde (TCP/TLS, filtreler) daha esnektir. Çoğu sistemde journald, rsyslog ve uzak sunucu birlikte kullanılır.</details></li>
 <li><code>-w /etc/sudoers -p wa -k sudoers</code> kuralındaki her parçayı açıkla.<details><summary>Cevabı göster</summary><code>-w</code>: izlenecek yol; <code>-p wa</code>: yazma ve öznitelik değişikliği izinleri; <code>-k sudoers</code>: aramada kullanılacak anahtar (ausearch -k sudoers).</details></li>
 <li>auid ile uid arasındaki fark nedir? Neden adli analizde önemlidir?<details><summary>Cevabı göster</summary>uid sürecin o anki kimliğidir (sudo sonrası 0 olur); auid oturum açan asıl kullanıcıdır ve sudo/su ile değişmez. "Root bunu yaptı" yerine "ayse sudo ile yaptı" diyebilmeyi sağlar.</details></li>
-<li><code>-e 2</code> satırının faydası ve dezavantajı nedir?<details><summary>Cevabı göster</summary>Faydası: root yetkisi ele geçirilse bile audit kuralları çalışma anında kapatılamaz/değiştirilemez. Dezavantaj: meşru kural değişikliği için yeniden başlatma gerekir.</details></li>
-<li>Bir Sigma kuralının SIEM'e özel sorgudan avantajı nedir?<details><summary>Cevabı göster</summary>Ürün bağımsızdır; bir kez yazılır, farklı SIEM'lerin sorgu diline derlenir ve topluluk ile paylaşılabilir.</details></li>
+<li><code>-e 2</code> satırının faydası ve dezavantajı nedir?<details><summary>Cevabı göster</summary>Faydası: root yetkisi ele geçirilse bile audit kuralları çalışma anında kapatılamaz veya değiştirilemez. Dezavantaj: meşru kural değişikliği için yeniden başlatma gerekir.</details></li>
+<li>Bir Sigma kuralının SIEM'e özel sorgudan avantajı nedir?<details><summary>Cevabı göster</summary>Ürün bağımsızdır. Bir kez yazılır, farklı SIEM'lerin sorgu diline derlenir ve topluluk ile paylaşılabilir.</details></li>
 <li>30 sunucu × dakikada 1000 olay × 200 bayt için günlük hacmi hesapla.<details><summary>Cevabı göster</summary>30 × 1000 × 1440 × 200 = 8,64 × 10⁹ B ≈ 8,64 GB/gün.</details></li>
 <li>Logların uzak sunucuya iletilmesi hangi ATT&amp;CK tekniğine karşı doğrudan koruma sağlar?<details><summary>Cevabı göster</summary>T1070 Indicator Removal (özellikle T1070.002 log temizleme): yerel log silinse de merkezi kopya kalır.</details></li>
 <li>Alarm yorgunluğunu azaltmak için üç yöntem öner.<details><summary>Cevabı göster</summary>Tehdit modeline dayalı hedefli kurallar; bilinen meşru süreçler için istisna listeleri; korelasyon (tek olay yerine örüntü); önem derecesi ve eşik ayarı; düzenli kural gözden geçirme.</details></li>
 </ol></div>
 
-<div class="ozet-kutu"><b>📌 Özet:</b> syslog/rsyslog ve journald sistem ve uygulama olaylarını, auditd ise kernel'in gördüğü syscall ve dosya erişimlerini (auid ile asıl kullanıcıyı) kaydeder. auditd kuralları <code>-w</code> (dosya) ve <code>-a always,exit -S</code> (syscall) biçimindedir; <code>ausearch</code>/<code>aureport</code> ile sorgulanır. SIEM logları toplar, normalleştirir, korelasyonla alarma dönüştürür; Sigma ürün bağımsız kural formatıdır. Tespitler MITRE ATT&amp;CK tekniklerine eşlenerek boşluklar görülür. Loglar uzakta, değişmez, zaman senkronlu ve kişisel veriden arındırılmış saklanmalıdır.</div>
+<div class="ozet-kutu"><b>📌 Özet:</b> syslog/rsyslog ve journald sistem ve uygulama olaylarını kaydeder. auditd ise kernel'in gördüğü syscall ve dosya erişimlerini kaydeder. Her kayıtta auid ile asıl kullanıcı görünür. auditd kuralları <code>-w</code> (dosya) ve <code>-a always,exit -S</code> (syscall) biçimindedir. <code>ausearch</code> ve <code>aureport</code> ile sorgulanır. SIEM logları toplar, normalleştirir ve korelasyonla alarma dönüştürür. Sigma ürün bağımsız bir kural formatıdır. Tespitler MITRE ATT&amp;CK tekniklerine eşlenerek boşluklar görülür. Loglar uzakta, değişmez, zaman senkronlu ve kişisel veriden arındırılmış saklanmalıdır.</div>
 
 <div class="ders-nav"><a href="/blog/sistem/data8/">← 8. Secure Boot ve TPM</a><a href="/blog/sistem/">📚 Ders ana sayfası</a><a href="/blog/sistem/data10/">10. Sandboxing ve Konteynerler →</a></div>
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>

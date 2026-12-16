@@ -17,13 +17,13 @@
     <div class="container mt-5"><div class="post">
     <header class="post-header"><h2 class="post-title">17. Video İşleme: VideoCapture, VideoWriter ve FPS</h2></header>
     <article class="post-content" style="text-align:justify"><div class="container">
-<div class="hedef"><b>🎯 Bu derste öğrenecekleriniz</b>
+<div class="hedef"><b>🎯 Bu derste öğreneceksiniz</b>
 <ul>
-<li>Videonun bir <b>kare (frame)</b> dizisi olduğunu ve FPS, çözünürlük, codec kavramlarını,</li>
-<li><code>cv2.VideoCapture</code> ile dosyadan, webcam'den ve ağ akışından kare okumayı,</li>
-<li>Her kareyi işleyip <code>cv2.VideoWriter</code> ile kaydetmeyi; <b>FOURCC</b> codec kodlarını,</li>
-<li>Videonun özelliklerini okumayı (<code>CAP_PROP_*</code>), belirli bir kareye atlamayı,</li>
-<li>İşleme hızını (FPS) ölçmeyi ve <code>waitKey</code> gecikmesini doğru seçmeyi.</li>
+<li>Videonun bir <b>kare (frame)</b> dizisi olduğunu öğrenin. FPS, çözünürlük ve codec kavramlarını öğrenin.</li>
+<li><code>cv2.VideoCapture</code> ile dosyadan, webcam'den ve ağ akışından kare okuyun.</li>
+<li>Her kareyi işleyin ve <code>cv2.VideoWriter</code> ile kaydedin. <b>FOURCC</b> codec kodlarını öğrenin.</li>
+<li>Videonun özelliklerini okuyun (<code>CAP_PROP_*</code>). Belirli bir kareye atlayın.</li>
+<li>İşleme hızını (FPS) ölçün. <code>waitKey</code> gecikmesini doğru seçin.</li>
 </ul></div>
 
 <div class="viz-card">
@@ -44,26 +44,26 @@
   <div class="viz-caption">Video işleme = aynı görüntü işleme adımlarının her kareye bir döngü içinde uygulanması.</div>
 </div>
 
-<div class="sezgi"><b>💡 Sezgi / Neden önemli?</b> Video art arda gösterilen fotoğraflardır; önceki derslerdeki her işlem (eşikleme, blur, kenar) kare kare uygulanır: oku, işle, göster/kaydet. İki yeni zorluk: <b>zaman</b> (30 FPS'te kare başına 1000/30 ≈ 33 ms bütçe) ve <b>depolama</b> (ham video çok büyük, codec gerekir; Örnek 2).</div>
+<div class="sezgi"><b>💡 Sezgi / Neden önemli?</b> Video, art arda gösterilen fotoğraflardır. Önceki derslerdeki her işlem kare kare uygulanır: oku, işle, göster veya kaydet. İki yeni zorluk vardır. Birincisi <b>zaman</b>: 30 FPS'te kare başına 1000/30 ≈ 33 ms süre vardır. İkincisi <b>depolama</b>: ham video çok büyüktür ve codec gerekir (Örnek 2).</div>
 
 <h3>1. Temel Kavramlar</h3>
 <table>
 <tr><th>Terim</th><th>Anlamı</th></tr>
-<tr><td><b>Kare (frame)</b></td><td>Videodaki tek bir görüntü; OpenCV'de normal bir BGR NumPy dizisi</td></tr>
+<tr><td><b>Kare (frame)</b></td><td>Videodaki tek bir görüntü. OpenCV'de normal bir BGR NumPy dizisidir.</td></tr>
 <tr><td><b>FPS</b> (frames per second)</td><td>Saniyedeki kare sayısı: 24 (sinema), 25/30 (TV, webcam), 60+ (oyun, spor)</td></tr>
-<tr><td><b>Codec</b></td><td>Videoyu sıkıştıran/açan algoritma (H.264, MPEG-4, MJPEG…). Ardışık kareler çok benzediği için yalnızca <i>farkı</i> saklayarak büyük sıkıştırma sağlar</td></tr>
-<tr><td><b>Kapsayıcı (container)</b></td><td>Dosya biçimi: .mp4, .avi, .mkv. İçinde codec ile sıkıştırılmış video (ve ses) akışı bulunur</td></tr>
+<tr><td><b>Codec</b></td><td>Videoyu sıkıştıran ve açan algoritma (H.264, MPEG-4, MJPEG). Ardışık kareler çok benzerdir. Codec yalnızca <i>farkı</i> saklar. Bu sayede büyük sıkıştırma sağlanır.</td></tr>
+<tr><td><b>Kapsayıcı (container)</b></td><td>Dosya biçimi: .mp4, .avi, .mkv. İçinde codec ile sıkıştırılmış video (ve ses) akışı bulunur.</td></tr>
 <tr><td><b>FOURCC</b></td><td>Codec'i tanımlayan 4 karakterlik kod (ör. <code>'mp4v'</code>, <code>'XVID'</code>, <code>'MJPG'</code>)</td></tr>
 </table>
 
-<h4>Codec içeride ne yapıyor? — I, P ve B kareleri</h4>
+<h4>Codec içeride ne yapar? — I, P ve B kareleri</h4>
 <p>Modern codec'ler (H.264, H.265) kareleri üç türe ayırır:</p>
 <ul>
-<li><b>I-kare (intra, anahtar kare / keyframe):</b> Tek başına, JPEG'e benzer biçimde sıkıştırılmış tam bir resim. Başka hiçbir kareye ihtiyaç duymadan çözülebilir.</li>
-<li><b>P-kare (predicted):</b> Önceki bir kareye göre <b>tahmin</b> edilir. Görüntü küçük bloklara bölünür; her blok için "önceki karede bu bloğa en çok benzeyen yer neresi?" diye aranır ve yalnızca kayma miktarı (<b>hareket vektörü</b>, motion vector) ile küçük düzeltme farkı (residual) saklanır. Haber spikeri konuşurken arka plan hiç değişmediğinden, o bloklar için neredeyse hiç bit harcanmaz.</li>
-<li><b>B-kare (bi-directional):</b> Hem önceki hem sonraki kareye bakarak tahmin edilir; en az yer kaplayan türdür.</li>
+<li><b>I-kare (intra, anahtar kare / keyframe):</b> Tek başına, JPEG'e benzer şekilde sıkıştırılmış tam bir resimdir. Başka kareye ihtiyaç duymadan çözülür.</li>
+<li><b>P-kare (predicted):</b> Önceki bir kareye göre tahmin edilir. Görüntü küçük bloklara bölünür. Her blok için önceki karede en çok benzeyen yer aranır. Yalnızca kayma miktarı (<b>hareket vektörü</b>, motion vector) ve küçük düzeltme farkı (residual) saklanır. Haber spikeri konuşurken arka plan değişmez. Bu bloklar için neredeyse hiç bit harcanmaz.</li>
+<li><b>B-kare (bi-directional):</b> Hem önceki hem sonraki kareye bakılarak tahmin edilir. En az yer kaplayan türdür.</li>
 </ul>
-<p>Sonuç: bir P/B-kareyi göstermek için önceki anahtar kareden başlayıp aradaki kareleri çözmek gerekir; bu yüzden <code>cap.set(CAP_PROP_POS_FRAMES, k)</code> ile atlamak yavaş olabilir ve bazı biçimlerde tam kareye denk gelmeyebilir. Çok hareketli sahnelerde (konfeti, kar) bloklar eşleşmez ve aynı bit hızında görüntü bloklaşır.</p>
+<p>Sonuç olarak P ve B kareyi göstermek için önceki anahtar kareden başlamak gerekir. Aradaki kareler çözülür. Bu yüzden <code>cap.set(CAP_PROP_POS_FRAMES, k)</code> ile atlamak yavaş olabilir. Bazı biçimlerde tam kareye denk gelmeyebilir. Çok hareketli sahnelerde (konfeti, kar) bloklar eşleşmez. Aynı bit hızında görüntü bloklaşır.</p>
 
 <h3>2. Video Okuma — <code>cv2.VideoCapture</code></h3>
 <pre>
@@ -88,7 +88,7 @@ while True:
 cap.release()
 cv2.destroyAllWindows()
 </pre>
-<p><code>cv2.waitKey(ms)</code> iki iş yapar: pencereyi günceller ve en fazla <code>ms</code> milisaniye tuş bekler. <code>&amp; 0xFF</code> bazı sistemlerde dönen değerin üst bitlerini temizler. Dosya oynatırken <code>waitKey(1)</code> verirseniz video olabildiğince hızlı (hızlandırılmış) oynar.</p>
+<p><code>cv2.waitKey(ms)</code> iki iş yapar. Pencereyi günceller. En fazla <code>ms</code> milisaniye tuş bekler. <code>&amp; 0xFF</code> bazı sistemlerde dönen değerin üst bitlerini temizler. Dosya oynatırken <code>waitKey(1)</code> verirseniz video mümkün olduğunca hızlı oynar.</p>
 
 <h3>3. Video Özellikleri</h3>
 <pre>
@@ -103,12 +103,12 @@ print(f'{w}x{h}, {fps:.2f} FPS, {n} kare, süre ≈ {n / fps:.1f} s')
 cap.set(cv2.CAP_PROP_POS_FRAMES, int(10 * fps))
 ok, kare = cap.read()
 
-# Webcam çözünürlüğü istemek (kamera desteklemiyorsa yok sayılır)
+# Webcam çözünürlüğünü isteyin (kamera desteklemiyorsa yok sayılır)
 cam = cv2.VideoCapture(0)
 cam.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
 cam.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
 </pre>
-<p><b>Not:</b> <code>CAP_PROP_FRAME_COUNT</code> bazı biçimlerde tahmini değerdir ve webcam/canlı akışta anlamsızdır (0 veya −1). Kesin sayı gerekiyorsa kareleri okuyarak sayın.</p>
+<p><b>Not:</b> <code>CAP_PROP_FRAME_COUNT</code> bazı biçimlerde tahmini değerdir. Webcam veya canlı akışta anlamsızdır (0 veya −1). Kesin sayı gerekiyorsa kareleri okuyup sayın.</p>
 
 <h3>4. Video Yazma — <code>cv2.VideoWriter</code></h3>
 <pre>
@@ -131,16 +131,16 @@ while True:
     out.write(kenar_bgr)
 
 cap.release()
-out.release()          # release unutulursa dosya bozuk/eksik kalabilir!
+out.release()          # release unutulursa dosya bozuk veya eksik kalabilir!
 </pre>
 <table>
 <tr><th>FOURCC</th><th>Uzantı</th><th>Not</th></tr>
-<tr><td><code>mp4v</code></td><td>.mp4</td><td>MPEG-4 Part 2; pip ile kurulan OpenCV'de genelde çalışır</td></tr>
-<tr><td><code>avc1</code> / <code>H264</code></td><td>.mp4</td><td>En verimli; ancak OpenCV derlemesinde codec yoksa açılmaz</td></tr>
-<tr><td><code>XVID</code></td><td>.avi</td><td>Eski ama yaygın uyumlu</td></tr>
-<tr><td><code>MJPG</code></td><td>.avi</td><td>Her kare ayrı JPEG: hızlı, büyük dosya, kare kare düzenleme kolay</td></tr>
+<tr><td><code>mp4v</code></td><td>.mp4</td><td>MPEG-4 Part 2. pip ile kurulan OpenCV'de genellikle çalışır.</td></tr>
+<tr><td><code>avc1</code> / <code>H264</code></td><td>.mp4</td><td>En verimlisidir. OpenCV derlemesinde codec yoksa açılmaz.</td></tr>
+<tr><td><code>XVID</code></td><td>.avi</td><td>Eski ama yaygın uyumlu.</td></tr>
+<tr><td><code>MJPG</code></td><td>.avi</td><td>Her kare ayrı JPEG. Hızlıdır, dosya büyüktür. Kare kare düzenleme kolaydır.</td></tr>
 </table>
-<p>Testimizde aynı 60 karelik 320×240 sentetik video: mp4v 19 KB, XVID 25 KB, MJPG 98 KB tuttu (MJPG kareler arası benzerlikten yararlanmaz).</p>
+<p>Testimizde aynı 60 karelik 320×240 sentetik video kullanıldı. mp4v 19 KB, XVID 25 KB, MJPG 98 KB tuttu. MJPG kareler arası benzerlikten yararlanmaz.</p>
 
 <h3>5. FPS Ölçme ve Ekrana Yazma</h3>
 <pre>
@@ -162,21 +162,21 @@ while True:
         break
 cap.release(); cv2.destroyAllWindows()
 </pre>
-<p>Anlık FPS çok dalgalanır; daha kararlı bir değer için son N karenin ortalamasını veya üstel hareketli ortalamayı (<code>fps_ort = 0.9*fps_ort + 0.1*fps</code>) kullanın.</p>
+<p>Anlık FPS çok değişir. Daha kararlı bir değer için iki yol vardır. Son N karenin ortalamasını alın. Ya da üstel hareketli ortalamayı (<code>fps_ort = 0.9*fps_ort + 0.1*fps</code>) kullanın.</p>
 
 <h3>✍️ Çözümlü Örnekler</h3>
 
 <div class="ornek">
 <h4>Örnek 1 — Süre ve kare indeksi (kolay)</h4>
-<p><b>Soru:</b> Bir videoda 900 kare var ve FPS = 30. Süresi nedir? 24 FPS'lik başka bir videoda 12,5. saniyeye atlamak için hangi kare indeksi verilmelidir?</p>
+<p><b>Soru:</b> Bir videoda 900 kare var ve FPS 30. Süresi nedir? 24 FPS'lik başka bir videoda 12,5. saniyeye atlamak için hangi kare indeksi verilmelidir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Süre = kare / FPS = 900 / 30 = <b>30 s</b>.</li>
 <li>İndeks = süre × FPS = 12,5 s × 24 kare/s = <b>300</b>.</li>
-<li><code>cap.set(cv2.CAP_PROP_POS_FRAMES, 300)</code>.</li>
+<li><code>cap.set(cv2.CAP_PROP_POS_FRAMES, 300)</code> yazın.</li>
 </ol>
-<p><b>Sonuç:</b> 30 s; kare 300.</p>
-<div class="ipucu">⚠️ <code>read()</code> sonrası <code>CAP_PROP_POS_FRAMES</code> bir sonraki karenin indeksini gösterir (30'a atlayıp okuyunca 31 döner — testte doğrulandı).</div>
+<p><b>Sonuç:</b> 30 s. Kare 300.</p>
+<div class="ipucu">⚠️ <code>read()</code> çağrısından sonra <code>CAP_PROP_POS_FRAMES</code> bir sonraki karenin indeksini gösterir. 30'a atlayıp okuyunca 31 döner. Bu testte doğrulandı.</div>
 </div>
 
 <div class="ornek">
@@ -184,14 +184,14 @@ cap.release(); cv2.destroyAllWindows()
 <p><b>Soru:</b> 1280×720, 30 FPS renkli video sıkıştırmasız saniyede kaç bayt üretir? H.264 ile 5 Mbit/s'ye sıkıştırılırsa oran nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>Piksel sayısı: 1280 × 720 = 921 600. Kare başına: 921 600 × 3 kanal = 2 764 800 bayt (1 MiB = 1 048 576 bayt → ≈ 2,64 MiB).</li>
-<li>Saniyede: 2 764 800 × 30 = 82 944 000 bayt; 82 944 000 / 1 048 576 ≈ <b>79,1 MiB/s</b>.</li>
+<li>Piksel sayısı: 1280 × 720 = 921 600. Kare başına: 921 600 × 3 kanal = 2 764 800 bayt (1 MiB = 1 048 576 bayt, yani ≈ 2,64 MiB).</li>
+<li>Saniyede: 2 764 800 × 30 = 82 944 000 bayt. 82 944 000 / 1 048 576 ≈ <b>79,1 MiB/s</b>.</li>
 <li>Bit cinsinden: 82 944 000 × 8 = 663 552 000 bit/s = 663,552 Mbit/s (1 Mbit = 10<sup>6</sup> bit) ≈ 663,6.</li>
 <li>Oran: 663,552 / 5 ≈ <b>133 : 1</b>.</li>
-<li>60 s'lik H.264 klip: 5 Mbit/s × 60 = 300 Mbit; 300 / 8 = 37,5 MB; 37,5·10<sup>6</sup> / 1 048 576 ≈ 35,8 MiB.</li>
+<li>60 s'lik H.264 klip: 5 Mbit/s × 60 = 300 Mbit. 300 / 8 = 37,5 MB. 37,5·10<sup>6</sup> / 1 048 576 ≈ 35,8 MiB.</li>
 </ol>
-<p><b>Sonuç:</b> ≈ 79 MiB/s ham; codec ile ≈ 133 kat küçülme; 60 s ≈ 36 MiB.</p>
-<div class="ipucu">💡 Bu oranın mümkün olmasının sebebi zamansal fazlalıktır: ardışık kareler neredeyse aynıdır, codec yalnızca hareket eden kısmı kodlar.</div>
+<p><b>Sonuç:</b> Ham hâli ≈ 79 MiB/s. Codec ile yaklaşık 133 kat küçülür. 60 s ≈ 36 MiB.</p>
+<div class="ipucu">💡 Bu oran zamansal fazlalık sayesinde mümkündür. Ardışık kareler neredeyse aynıdır. Codec yalnızca hareket eden kısmı kodlar.</div>
 </div>
 
 <div class="ornek">
@@ -200,10 +200,10 @@ cap.release(); cv2.destroyAllWindows()
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Kare süresi = 1000 / FPS = 1000 / 30 ≈ 33,3 ms.</li>
-<li>Kalan süre = 33,3 − 20 = 13,3 → <code>waitKey(13)</code>.</li>
-<li>İşleme 45 ms ise 45 &gt; 33,3: en fazla 1000 / 45 ≈ 22,2 FPS elde edilir; <code>waitKey(1)</code> verilir ve video yavaş oynar (veya kare atlanır).</li>
+<li>Kalan süre = 33,3 − 20 = 13,3. <code>waitKey(13)</code> verin.</li>
+<li>İşleme 45 ms sürerse 45 &gt; 33,3 olur. En fazla 1000 / 45 ≈ 22,2 FPS elde edilir. <code>waitKey(1)</code> verin. Video yavaş oynar veya kare atlanır.</li>
 </ol>
-<p><b>Sonuç:</b> ≈ 13 ms; ikinci durumda gerçek zamanlı oynatma mümkün değil.</p>
+<p><b>Sonuç:</b> ≈ 13 ms. İkinci durumda gerçek zamanlı oynatma mümkün değildir.</p>
 <div class="ipucu">💡 Dinamik çözüm: <code>bekle = max(1, int(1000/fps − gecen_ms))</code>.</div>
 </div>
 
@@ -213,12 +213,12 @@ cap.release(); cv2.destroyAllWindows()
 <p><b>Çözüm:</b></p>
 <ol>
 <li>ASCII kodları: M = 77, J = 74, P = 80, G = 71.</li>
-<li>FOURCC = c1 + c2·2<sup>8</sup> + c3·2<sup>16</sup> + c4·2<sup>24</sup> (küçük uçlu — little endian).</li>
+<li>FOURCC = c1 + c2·2<sup>8</sup> + c3·2<sup>16</sup> + c4·2<sup>24</sup> (küçük uçlu, little endian).</li>
 <li>Değerler: M = 77, J = 74·256 = 18 944, P = 80·65 536 = 5 242 880, G = 71·16 777 216 = 1 191 182 336. Toplam: 77 + 18 944 + 5 242 880 + 1 191 182 336 = 1 196 444 237.</li>
 <li>Onaltılıkta (en yüksek bayt G): 0x47 (G) 0x50 (P) 0x4A (J) 0x4D (M) → <b>0x47504A4D</b>.</li>
 </ol>
-<p><b>Sonuç:</b> 0x47504A4D (Python'da doğrulandı). <code>cap.get(cv2.CAP_PROP_FOURCC)</code> ile okunan bir videonun codec'ini bu şekilde geri çözebilirsiniz: <code>''.join(chr((int(v) &gt;&gt; 8*i) &amp; 0xFF) for i in range(4))</code>.</p>
-<div class="ipucu">⚠️ <code>VideoWriter_fourcc('MJPG')</code> (yıldızsız) hata verir; fonksiyon 4 ayrı karakter ister, <code>*</code> stringi açar.</div>
+<p><b>Sonuç:</b> 0x47504A4D. Python'da doğrulandı. Okunan bir videonun codec'ini <code>cap.get(cv2.CAP_PROP_FOURCC)</code> ile alıp bu şekilde çözebilirsiniz: <code>''.join(chr((int(v) &gt;&gt; 8*i) &amp; 0xFF) for i in range(4))</code>.</p>
+<div class="ipucu">⚠️ <code>VideoWriter_fourcc('MJPG')</code> (yıldızsız) hata verir. Fonksiyon 4 ayrı karakter ister. <code>*</code> dizeyi açar.</div>
 </div>
 
 <div class="ornek">
@@ -226,20 +226,20 @@ cap.release(); cv2.destroyAllWindows()
 <p><b>Soru:</b> <code>VideoWriter('x.avi', MJPG, 30, (640, 480))</code> oluşturuldu, sonra 320×240 kareler yazıldı. Hata mesajı yok ama dosya oynamıyor. Neden? Gri kareler yazılsaydı ne olurdu?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>VideoWriter, kurulurken verilen boyutla <b>tam aynı</b> boyutta kareler bekler. Uymayan kareler sessizce atlanır.</li>
-<li>Testimizde dosya yalnızca 5,7 KB (başlık) oldu ve <code>CAP_PROP_FRAME_COUNT</code> = 0 okundu.</li>
+<li>VideoWriter, kurulurken verilen boyutla tam aynı boyutta kare bekler. Uymayan kareler sessizce atlanır.</li>
+<li>Testte dosya yalnızca 5,7 KB (başlık) oldu. <code>CAP_PROP_FRAME_COUNT</code> = 0 okundu.</li>
 <li>Gri (tek kanallı) kareler de varsayılan <code>isColor=True</code> yazıcıda aynı şekilde yazılmaz.</li>
-<li>Çözüm: <code>frame = cv2.resize(frame, (640, 480))</code>; gri için <code>cv2.cvtColor(g, cv2.COLOR_GRAY2BGR)</code> ya da <code>VideoWriter(..., isColor=False)</code>.</li>
+<li>Çözüm: <code>frame = cv2.resize(frame, (640, 480))</code> kullanın. Gri kare için <code>cv2.cvtColor(g, cv2.COLOR_GRAY2BGR)</code> kullanın. Ya da <code>VideoWriter(..., isColor=False)</code> yazın.</li>
 </ol>
-<p><b>Sonuç:</b> Boyut/kanal uyuşmazlığı → boş video. Kontrol listesi: <code>out.isOpened()</code>, boyut (G, Y) sırası, 3 kanal, uint8, en sonda <code>out.release()</code>.</p>
+<p><b>Sonuç:</b> Boyut veya kanal uyuşmazlığı boş video üretir. Kontrol listesi: <code>out.isOpened()</code>, boyut (G, Y) sırası, 3 kanal, uint8 ve en sonda <code>out.release()</code>.</p>
 <div class="ipucu">💡 Hata ayıklamak için ilk karede <code>assert frame.shape[1::-1] == (w, h)</code> yazın.</div>
 </div>
 
 <h3>6. Zaman Boyutunu Kullanmak</h3>
-<p>Video, tek tek fotoğraflardan fazlasıdır: ardışık kareler arasındaki <b>ilişki</b> de bilgi taşır. İki temel fikir:</p>
+<p>Video, tek tek fotoğraflardan fazlasıdır. Ardışık kareler arasındaki <b>ilişki</b> de bilgi taşır. İki temel fikir vardır:</p>
 <ul>
-<li><b>Kare farkı (frame differencing):</b> |kare<sub>t</sub> − kare<sub>t−1</sub>| görüntüsünde sabit sahne sıfıra yakın, hareket eden nesneler ise parlak çıkar. Eşikleyince en basit hareket dedektörü elde edilir. Sınırlama: tekdüze nesnede yalnızca kenarlar görünür; kamera sallanırsa her şey hareketli sayılır. Geliştirilmiş hâlleri: arka plan çıkarma (Ders 22), optik akış (Ders 23).</li>
-<li><b>Zamansal ortalama:</b> Sabit sahnenin N karesi ortalanırsa bağımsız sensör gürültüsünün standart sapması <b>√N</b> kat azalır; hareketli nesneler silikleşir (kalabalık meydandan "boş meydan" elde edilebilir).</li>
+<li><b>Kare farkı (frame differencing):</b> |kare<sub>t</sub> − kare<sub>t−1</sub>| görüntüsünde sabit sahne sıfıra yakındır. Hareket eden nesneler parlak çıkar. Eşikleme uygulanırsa en basit hareket dedektörü elde edilir. Sınırı vardır: tekdüze nesnede yalnızca kenarlar görünür. Kamera sallanırsa her şey hareketli sayılır. Geliştirilmiş yöntemler: arka plan çıkarma (Ders 22) ve optik akış (Ders 23).</li>
+<li><b>Zamansal ortalama:</b> Sabit sahnenin N karesi ortalanırsa bağımsız sensör gürültüsünün standart sapması <b>√N</b> kat azalır. Hareketli nesneler silikleşir. Kalabalık bir meydandan "boş meydan" elde edilebilir.</li>
 </ul>
 
 <div class="ornek">
@@ -248,47 +248,48 @@ cap.release(); cv2.destroyAllWindows()
 <p><b>Çözüm:</b></p>
 <ol>
 <li>σ<sub>ort</sub> = σ / √N = 10 / √16 = 10 / 4 = <b>2,5</b>.</li>
-<li>10 / √N &lt; 1 → √N &gt; 10 → N &gt; 10² = 100 (N = 100 tam 1,0 verir, "altında" değil) → en az <b>101</b> kare.</li>
+<li>10 / √N &lt; 1 → √N &gt; 10 → N &gt; 10² = 100. N = 100 için sonuç tam 1,0 olur, "altında" değildir. En az <b>101</b> kare gerekir.</li>
 <li>Süre = 101 / 30 = 3,37 → <b>3,4 s</b>.</li>
 </ol>
-<p><b>Sonuç:</b> 2,5; 101 kare (≈ 3,4 saniye). Kazanç azalan verimlidir: gürültüyü yarıya indirmek için kare sayısını 4 katına çıkarmak gerekir.</p>
-<div class="ipucu">⚠️ Ortalamayı <code>uint8</code> karelerle toplayarak almayın; taşma olur. <code>float32</code> biriktirici kullanın (ör. <code>cv2.accumulateWeighted</code>).</div>
+<p><b>Sonuç:</b> 2,5. 101 kare (≈ 3,4 saniye). Kazanç azalarak düşer. Gürültüyü yarıya indirmek için kare sayısını 4 katına çıkarmak gerekir.</p>
+<div class="ipucu">⚠️ Ortalamayı <code>uint8</code> karelerle toplayarak almayın. Taşma olur. <code>float32</code> biriktirici kullanın (ör. <code>cv2.accumulateWeighted</code>).</div>
 </div>
 
 <h3>⚠️ Sık Yapılan Hatalar ve Yanılgılar</h3>
 <ul>
-<li><b>"FPS'i <code>VideoWriter</code>'a yüksek verirsem video daha akıcı olur."</b> Hayır; yalnızca aynı kareler daha hızlı oynatılır, yani video hızlanır. Akıcılık kaydedilen kare sayısına bağlıdır.</li>
-<li><b>"Webcam 30 FPS diyorsa 30 FPS alırım."</b> Kötü ışıkta kamera pozlama süresini uzatır ve gerçek FPS düşer; ayrıca işleme süreniz de döngüyü yavaşlatır.</li>
-<li><b>Canlı akışta gecikme birikmesi:</b> Döngü kameradan yavaşsa kareler tampon belleğe (buffer) yığılır ve gösterilen görüntü saniyelerce geride kalır. İşlemi hızlandırmak, kare atlamak veya okumayı ayrı bir iş parçacığına (thread) almak gerekir.</li>
-<li><b>Hızlı nesnelerde bulanıklık ve eğilme:</b> Uzun pozlama hareket bulanıklığı (motion blur) yapar; birçok telefon/webcam sensörü satırları sırayla okuduğundan (rolling shutter) hızlı dönen pervaneler eğri görünür. Bunlar yazılım hatası değil, kayıt sürecinin özellikleridir.</li>
+<li><b>"FPS'i <code>VideoWriter</code>'a yüksek verirsem video daha akıcı olur."</b> Bu yanlıştır. Yalnızca aynı kareler daha hızlı oynatılır. Video hızlanır. Akıcılık kaydedilen kare sayısına bağlıdır.</li>
+<li><b>"Webcam 30 FPS diyorsa 30 FPS alırım."</b> Bu yanlıştır. Kötü ışıkta kamera pozlama süresini uzatır ve gerçek FPS düşer. İşleme süreniz de döngüyü yavaşlatır.</li>
+<li><b>Canlı akışta gecikme birikmesi:</b> Döngü kameradan yavaşsa kareler tampon belleğe (buffer) yığılır. Gösterilen görüntü saniyelerce geride kalır. İşlemi hızlandırın, kare atlayın veya okumayı ayrı bir iş parçacığına (thread) alın.</li>
+<li><b>Hızlı nesnelerde bulanıklık ve eğilme:</b> Uzun pozlama hareket bulanıklığı (motion blur) oluşturur. Birçok telefon ve webcam sensörü satırları sırayla okur (rolling shutter). Bu yüzden hızlı dönen pervaneler eğri görünür. Bunlar yazılım hatası değildir. Kayıt sürecinin özellikleridir.</li>
 </ul>
 
 <h3>Alıştırmalar</h3>
 <ol>
-<li>Webcam görüntüsünü gri olarak gösterin; 's' tuşuyla o anki kareyi PNG olarak kaydedin.
-<details class="cevap"><summary>Cevabı göster</summary>Döngüde <code>k = cv2.waitKey(1) &amp; 0xFF</code>; <code>if k == ord('s'): cv2.imwrite(f'kare_{sayac}.png', frame); sayac += 1</code>.</details></li>
+<li>Webcam görüntüsünü gri olarak gösterin. 's' tuşuyla o anki kareyi PNG olarak kaydedin.
+<details class="cevap"><summary>Cevabı göster</summary>Döngüde <code>k = cv2.waitKey(1) &amp; 0xFF</code> yazın; <code>if k == ord('s'): cv2.imwrite(f'kare_{sayac}.png', frame); sayac += 1</code>.</details></li>
 <li>Bir videonun her 30. karesini ayrı resim dosyası olarak kaydedin (küçük resim çıkarma).
 <details class="cevap"><summary>Cevabı göster</summary>Kare sayacı <code>i</code> tutun; <code>if i % 30 == 0: cv2.imwrite(f'thumb_{i:05d}.jpg', frame)</code>.</details></li>
 <li>Videoyu 2× hızlandırılmış olarak kaydedin (iki yöntem).
-<details class="cevap"><summary>Cevabı göster</summary>(a) Her kareyi yazıp yazıcının FPS'ini 2×fps yapın; (b) aynı FPS ile yalnızca çift indeksli kareleri yazın. (b) dosyayı da küçültür.</details></li>
+<details class="cevap"><summary>Cevabı göster</summary>(a) Her kareyi yazın ve yazıcının FPS değerini 2×fps yapın. (b) Aynı FPS ile yalnızca çift indeksli kareleri yazın. (b) dosyayı da küçültür.</details></li>
 <li>Videoyu ters (sondan başa) oynatın.
-<details class="cevap"><summary>Cevabı göster</summary>Kısa videolarda tüm kareleri listeye okuyup <code>for f in reversed(kareler)</code>; uzun videolarda <code>CAP_PROP_POS_FRAMES</code> ile geriye doğru atlamak mümkündür ama yavaştır.</details></li>
+<details class="cevap"><summary>Cevabı göster</summary>Kısa videolarda tüm kareleri listeye okuyun: <code>for f in reversed(kareler)</code>. Uzun videolarda <code>CAP_PROP_POS_FRAMES</code> ile geriye doğru atlamak mümkündür. Ama yavaştır.</details></li>
 <li>Webcam görüntüsünün solunu orijinal, sağını Canny kenarları olarak yan yana gösterin ve kaydedin.
-<details class="cevap"><summary>Cevabı göster</summary><code>yan = np.hstack((frame, cv2.cvtColor(cv2.Canny(frame,100,200), cv2.COLOR_GRAY2BGR)))</code>; VideoWriter boyutu <code>(2*w, h)</code> olmalı.</details></li>
-<li>Son 30 karenin ortalama FPS'ini ekrana yazan döngü yazın.
-<details class="cevap"><summary>Cevabı göster</summary><code>from collections import deque; zamanlar = deque(maxlen=30)</code>; her karede <code>zamanlar.append(time.perf_counter())</code>; <code>fps = (len(zamanlar)-1) / (zamanlar[-1]-zamanlar[0])</code>.</details></li>
+<details class="cevap"><summary>Cevabı göster</summary><code>yan = np.hstack((frame, cv2.cvtColor(cv2.Canny(frame,100,200), cv2.COLOR_GRAY2BGR)))</code>. VideoWriter boyutu <code>(2*w, h)</code> olmalıdır.</details></li>
+<li>Son 30 karenin ortalama FPS değerini ekrana yazan bir döngü yazın.
+<details class="cevap"><summary>Cevabı göster</summary><code>from collections import deque; zamanlar = deque(maxlen=30)</code>. Her karede <code>zamanlar.append(time.perf_counter())</code> çağırın. <code>fps = (len(zamanlar)-1) / (zamanlar[-1]-zamanlar[0])</code>.</details></li>
 </ol>
 
 <div class="ozet"><b>📌 Özet</b>
 <ul>
-<li>Video = kare dizisi; döngü: <code>ok, frame = cap.read()</code> → işle → göster/yaz → <code>waitKey</code>.</li>
-<li>Özellikler: <code>CAP_PROP_FRAME_WIDTH/HEIGHT/FPS/FRAME_COUNT/POS_FRAMES</code>; süre = kare/FPS.</li>
-<li>VideoWriter: FOURCC + FPS + (G, Y); kareler aynı boyut ve 3 kanal olmalı; sonunda <code>release()</code>.</li>
-<li>Gerçek zamanlılık: işleme süresi &lt; 1000/FPS ms olmalı.</li>
+<li>Video, kare dizisidir. Döngü: <code>ok, frame = cap.read()</code>, işle, göster veya yaz, <code>waitKey</code>.</li>
+<li>Özellikler: <code>CAP_PROP_FRAME_WIDTH/HEIGHT/FPS/FRAME_COUNT/POS_FRAMES</code>. Süre = kare / FPS.</li>
+<li>VideoWriter: FOURCC, FPS ve (G, Y) ister. Kareler aynı boyutta ve 3 kanallı olmalıdır. Sonunda <code>release()</code> çağırın.</li>
+<li>Gerçek zamanlı çalışma için işleme süresi 1000/FPS ms değerinden kısa olmalıdır.</li>
 </ul></div>
 
 <div class="ders-nav"><a href="/blog/imageprocessing/img_detect/index.html">← 16. Nesne Tespiti</a><a href="/blog/imageprocessing/index.html">📚 Ders Ana Sayfası</a><a href="/blog/imageprocessing/img_seg/index.html">18. Segmentasyon →</a></div>
-      </div></article></div></div>
+      </div>
+</article></div></div>
     <footer class="fixed-bottom">© Copyright 2025 Evrim Ersin Kangal.</footer>
   <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script><script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script></body>
 </html>

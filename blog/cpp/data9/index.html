@@ -79,7 +79,7 @@
           <div class="container">
 
 <div class="ozet-kutu">
-  <b>Sezgi / Neden önemli?</b> <b>Thread</b> (iş parçacığı), aynı süreç içinde aynı belleği paylaşarak bağımsız ilerleyen bir yürütme akışıdır. Çok çekirdekli işlemcide birden çok thread gerçekten aynı anda çalışır. Paylaşılan bellek hem güç hem tehlikedir: iki thread aynı değişkene en az biri yazarak, senkronizasyon olmadan erişirse <b>veri yarışı</b> (data race) oluşur ve bu C++'ta tanımsız davranıştır. Bu hafta thread oluşturmayı ve yarışları önleyen araçları (mutex, condition variable, atomic, future) görüyoruz.
+  <b>Sezgi / Neden önemli?</b> <b>Thread</b> (iş parçacığı), aynı süreç içinde aynı belleği paylaşarak bağımsız ilerleyen bir yürütme akışıdır. Çok çekirdekli işlemcide birden çok thread gerçekten aynı anda çalışır. Paylaşılan bellek hem güç hem tehlikedir. İki thread aynı değişkene erişir, en az biri yazarsa ve senkronizasyon yoksa <b>veri yarışı</b> (data race) oluşur. Bu C++'ta tanımsız davranıştır. Bu haftada thread oluşturmayı ve yarışları önleyen araçları görüyoruz: mutex, condition variable, atomic ve future.
 </div>
 
 <h3>1. <code>std::thread</code> — İş Parçacığı Oluşturma</h3>
@@ -97,11 +97,11 @@ int main() {
     std::thread t1(worker, 1, 5);
     std::thread t2(worker, 2, 5);
 
-    t1.join();          // ⚠ MUTLAKA: ya join() ya detach()
-    t2.join();           //   yoksa ~thread() std::terminate() çağırır
+    t1.join();          // ⚠ MUTLAKA: join() veya detach() çağırın
+    t2.join();          //   yoksa ~thread() std::terminate() çağırır
 }
 </pre>
-<p><code>join()</code>: thread bitene kadar bekle. <code>detach()</code>: thread'i serbest bırak, arka planda kendi başına çalışsın (artık beklenemez; kullandığı verinin ömrüne dikkat). Not: iki thread aynı anda <code>std::cout</code>'a yazdığı için satırlar karışık sırada (hatta bazen iç içe) görünebilir; çıktı sırası garanti değildir.</p>
+<p><code>join()</code>: thread bitene kadar bekler. <code>detach()</code>: thread'i serbest bırakır. Thread arka planda kendi başına çalışır. Artık beklenemez. Kullandığı verinin ömrüne dikkat edin. Not: İki thread aynı anda <code>std::cout</code>'a yazarsa satırlar karışık sırada görünebilir. Hatta bazen iç içe görünebilir. Çıktı sırası garanti değildir.</p>
 <div class="viz-card">
   <div class="viz-title">Şekil 2 — Zaman Ekseni: main, t1 ve t2</div>
   <svg class="viz-svg" viewBox="0 0 640 305" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Zaman yukarıdan aşağıya akar: main iki thread başlatır, t1 ve t2 paralel çalışır, main join noktasında bekler ve ikisi de bitince devam eder">
@@ -152,14 +152,14 @@ void worker(std::stop_token st, int id) {
 }
 
 int main() {
-    std::jthread t(worker, 1);          // ✅ otomatik join + iptal desteği
+    std::jthread t(worker, 1);          // ✅ otomatik join ve iptal desteği
     std::this_thread::sleep_for(1s);
-    t.request_stop();                    // kooperatif iptal (yıkıcı da zaten çağırır)
-}                                         // ~jthread → request_stop() + join() otomatik
+    t.request_stop();                    // işbirlikçi iptal (yıkıcı da zaten çağırır)
+}                                         // ~jthread → request_stop() ve join() otomatik
 </pre>
 
 <h3>3. <code>std::mutex</code> ve <code>scoped_lock</code></h3>
-<p><b>Mutex</b> (mutual exclusion), aynı anda yalnızca bir thread'in girebildiği bir kilittir. Kilit altında çalışan kod parçasına <b>kritik bölge</b> denir. Kilidi elle <code>lock()</code>/<code>unlock()</code> yapmak yerine RAII sarmalayıcılar kullanılır; böylece exception ya da erken <code>return</code> olsa da kilit mutlaka bırakılır.</p>
+<p><b>Mutex</b> (mutual exclusion), aynı anda yalnızca bir thread'in girebildiği bir kilittir. Kilit altında çalışan koda <b>kritik bölge</b> denir. Kilidi elle <code>lock()</code> ve <code>unlock()</code> ile yönetmek yerine RAII sarmalayıcıları kullanın. Böylece exception olsa da erken <code>return</code> olsa da kilit mutlaka bırakılır.</p>
 
 <pre>
 #include &lt;mutex&gt;
@@ -168,28 +168,28 @@ std::mutex m;
 int counter = 0;
 
 void increment() {
-    std::scoped_lock lock(m);            // ✅ RAII, exception safe (C++17)
+    std::scoped_lock lock(m);            // ✅ RAII, exception güvenli (C++17)
     ++counter;
 }                                          // ~scoped_lock → unlock
 
-// Birden fazla mutex: deadlock'tan kaçınan kilitleme
+// Birden fazla mutex: kilit sıralaması hatasını önleyen yöntem
 std::mutex m1, m2;
 void transfer() {
-    std::scoped_lock lk(m1, m2);         // std::lock algoritmasıyla ikisini birden al:
-                                         // ya hepsi alınır ya hiçbiri tutulmaz
+    std::scoped_lock lk(m1, m2);         // std::lock algoritmasıyla ikisini birden alır:
+                                         // ya ikisi birden alınır ya hiçbiri tutulmaz
     // kritik bölge
 }
 </pre>
 
 <table>
-  <tr><th>RAII Lock</th><th>Açıklama</th></tr>
-  <tr><td><code>std::scoped_lock</code></td><td>0-N mutex, deadlock-free (C++17, tercih)</td></tr>
+  <tr><th>RAII Kilidi</th><th>Açıklama</th></tr>
+  <tr><td><code>std::scoped_lock</code></td><td>0 ile N arasında mutex, deadlock olmaz (C++17, tercih edilen)</td></tr>
   <tr><td><code>std::lock_guard</code></td><td>Tek mutex, basit (C++11)</td></tr>
-  <tr><td><code>std::unique_lock</code></td><td>Esnek: defer, try, manuel unlock; cv ile gerekir</td></tr>
+  <tr><td><code>std::unique_lock</code></td><td>Esnek: erteleme, deneme, elle unlock. cv ile gerekir.</td></tr>
   <tr><td><code>std::shared_lock</code></td><td>Çoklu okuma kilidi (shared_mutex)</td></tr>
 </table>
 
-<h3>4. <code>shared_mutex</code> — Reader-Writer Lock</h3>
+<h3>4. <code>shared_mutex</code> — Okuyucu-Yazıcı Kilidi</h3>
 
 <pre>
 #include &lt;shared_mutex&gt;
@@ -198,18 +198,18 @@ std::shared_mutex sm;
 int data = 0;
 
 int read() {
-    std::shared_lock lk(sm);             // çoklu reader paralel
+    std::shared_lock lk(sm);             // çoklu okuyucu paralel çalışır
     return data;
 }
 
 void write(int x) {
-    std::unique_lock lk(sm);             // exclusive — kimse okuyamaz
+    std::unique_lock lk(sm);             // özel erişim — kimse okuyamaz
     data = x;
 }
 </pre>
 
-<h3>5. <code>condition_variable</code> — Producer-Consumer</h3>
-<p><b>Condition variable</b>, bir thread'in "koşul sağlanana kadar" CPU harcamadan uyumasını sağlar. <code>wait</code> çağrısı kilidi bırakıp uyur, uyandırılınca kilidi yeniden alır. Bu yüzden <code>wait</code>, serbestçe kilitlenip açılabilen <code>std::unique_lock</code> ister.</p>
+<h3>5. <code>condition_variable</code> — Üretici-Tüketici</h3>
+<p><b>Condition variable</b>, bir thread'in koşul sağlanana kadar CPU harcamadan uyumasını sağlar. <code>wait</code> çağrısı kilidi bırakır ve uyur. Uyandırılınca kilidi yeniden alır. Bu yüzden <code>wait</code>, serbestçe kilitlenip açılabilen <code>std::unique_lock</code> ister.</p>
 <div class="viz-card">
   <div class="viz-title">Şekil 3 — Producer, Kuyruk ve Consumer Arasında notify / wait</div>
   <svg class="viz-svg" viewBox="0 0 640 350" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Producer kuyruğa push eder ve notify_one gönderir, bekleyen consumer uyanıp kilidi yeniden alarak kuyruktan okur; producer bitince done = true yapıp notify_all ile kalan consumer'ları uyandırır">
@@ -269,18 +269,18 @@ void producer() {
 void consumer() {
     while (true) {
         std::unique_lock lk(m);
-        cv.wait(lk, [] { return !q.empty() || done; });   // predicate ile wait
+        cv.wait(lk, [] { return !q.empty() || done; });   // koşul (predicate) ile wait
         if (q.empty() &amp;&amp; done) break;
         int v = q.front();
         q.pop();
         lk.unlock();                      // kilidi erken bırak
-        process(v);                       // ağır iş kilit dışında
+        process(v);                       // ağır iş kilit dışında yapılır
     }
 }
 </pre>
 
 <div class="ozet-kutu">
-  <b>Predicate'li wait niçin?</b> <code>cv.wait()</code> "spurious wakeup" yaşar — hiçbir notify olmadan uyanabilir. Predicate'li form (<code>cv.wait(lk, p)</code>) bunu içeride <code>while(!p()) cv.wait(lk);</code> şeklinde döngüye alır.
+  <b>Koşullu wait neden?</b> <code>cv.wait()</code> "sahte uyanma" (spurious wakeup) yaşayabilir. Yani hiçbir notify olmadan uyanabilir. Koşullu form (<code>cv.wait(lk, p)</code>) bunu içeride <code>while(!p()) cv.wait(lk);</code> döngüsüne çevirir.
 </div>
 
 <h3>6. <code>std::async</code> ve <code>std::future</code></h3>
@@ -301,9 +301,9 @@ int main() {
     std::future&lt;int&gt; f1 = std::async(std::launch::async, slowCompute, 5);
     std::future&lt;int&gt; f2 = std::async(std::launch::async, slowCompute, 10);
 
-    // Paralel çalışıyorlar; .get() bloklar ve sonucu alır
-    int r1 = f1.get();           // blocks until ready
-    int r2 = f2.get();           // ≈ 1 sn, 2 sn değil
+    // Paralel çalışırlar. .get() bloklar ve sonucu alır.
+    int r1 = f1.get();           // sonuç hazır olana kadar bekler
+    int r2 = f2.get();           // yaklaşık 1 sn, 2 sn değil
     std::cout &lt;&lt; r1 + r2;        // 125
 }
 </pre>
@@ -327,11 +327,11 @@ int main() {
     std::future&lt;int&gt;  fu = pr.get_future();
     std::jthread t(worker, std::move(pr));
 
-    int v = fu.get();             // worker'dan gelen değer / exception
+    int v = fu.get();             // worker'dan gelen değer veya exception
 }
 </pre>
 
-<h3>8. <code>std::atomic</code> — Lock-free Sayaç</h3>
+<h3>8. <code>std::atomic</code> — Kilitsiz Sayaç</h3>
 
 <pre>
 #include &lt;atomic&gt;
@@ -342,21 +342,21 @@ void inc() {
     counter.fetch_add(1, std::memory_order_relaxed);   // x86'da tek talimat: lock xadd
 }
 
-// main() içinde — 100 thread × 1M increment, mutex'siz, doğru sonuç (#include &lt;cassert&gt;):
+// main() içinde — 100 thread × 1M artış, mutex yok, doğru sonuç (#include &lt;cassert&gt;):
 constexpr int N = 100, M = 1'000'000;
 std::vector&lt;std::jthread&gt; ts;
 for (int i = 0; i &lt; N; ++i)
     ts.emplace_back([] { for (int j = 0; j &lt; M; ++j) inc(); });
-ts.clear();                       // join all
+ts.clear();                       // hepsini join eder
 assert(counter == N * M);
 </pre>
 
 <div class="ozet-kutu">
-  <b>Atomic vs mutex:</b> Tek bir skaler (sayaç, bayrak) için atomic genelde tercih edilir; çekişmesiz durumda bile mutex kilitle/aç birkaç kat daha pahalıdır (kabaca ~5 ns'ye karşı ~20-30 ns; donanıma göre değişir). Karmaşık invariant koruyacaksan (örn. iki değişkenin tutarlılığı) mutex zorunlu. Bir sonraki hafta atomic'lerin memory ordering konusunu derinleştireceğiz.
+  <b>Atomic mi, mutex mi?</b> Tek bir skaler değer (sayaç, bayrak) için atomic genelde tercih edilir. Çekişme olmasa bile mutex kilitleme ve açma birkaç kat pahalıdır. Kabaca 5 ns'ye karşı 20-30 ns. Bu değer donanıma göre değişir. İki değişkenin tutarlılığı gibi karmaşık bir koşulu korumanız gerekiyorsa mutex zorunludur. Bir sonraki haftada atomic'lerin bellek sıralamasını (memory ordering) ayrıntılı göreceğiz.
 </div>
 
 <div class="anti-pattern">
-  <h4>YAYGIN HATA: Lock-then-block</h4>
+  <h4>YAYGIN HATA: Kilit tutarken engelleme</h4>
   <div class="bad">{
     std::scoped_lock lk(m);
     auto data = q.front(); q.pop();
@@ -367,41 +367,41 @@ assert(counter == N * M);
     std::scoped_lock lk(m);
     data = q.front(); q.pop();
 }
-expensive_io(data);              // ✅ kilit bırakıldı, IO paralel</div>
+expensive_io(data);              // ✅ kilit bırakıldı, IO paralel çalışır</div>
 </div>
 
 <div class="under-hood">
   <div class="uh-tag">UNDER THE HOOD</div>
-  <h4>std::thread'in OS karşılığı</h4>
-  <p>Linux'ta <code>std::thread</code> arkada <code>pthread_create</code> çağırır → kernel'de yeni bir <code>task_struct</code>, ayrı stack (default 8 MB), TLS alanı. Thread oluşturma kabaca ~10 µs sürer — kısa işler için her seferinde yeni thread açmak pahalıdır. <b>Thread pool</b>'lar bu maliyeti amorti eder: programın başında N thread oluşturulur, iş kuyruğundan beslenir. C++26 ile <code>std::execution</code> (P2300) sender/receiver modeli standarda giriyor; bugün <code>std::async</code>'in nasıl uygulanacağı derleyiciye bağlıdır (libstdc++ ve libc++ <code>launch::async</code> için her çağrıda yeni thread açar, MSVC ise Windows thread pool'unu kullanır). Üretim için <a href="https://github.com/taskflow/taskflow">Taskflow</a>, <a href="https://github.com/oneapi-src/oneTBB">oneTBB</a> ya da <a href="https://github.com/facebook/folly">folly::Executor</a> kullanılır. Hesaplama ağırlıklı işlerde thread sayısını <code>std::thread::hardware_concurrency()</code> (mantıksal çekirdek sayısı) civarında tutmak tipik tavsiyedir; fazlası yalnızca bağlam değiştirme (context switch) maliyeti ekler.</p>
+  <h4>std::thread'in işletim sistemi karşılığı</h4>
+  <p>Linux'ta <code>std::thread</code> arkada <code>pthread_create</code> çağırır. Kernel'de yeni bir <code>task_struct</code> oluşur. Ayrı bir stack (varsayılan 8 MB) ve TLS alanı oluşur. Thread oluşturma kabaca 10 µs sürer. Kısa işler için her seferinde yeni thread açmak pahalıdır. <b>Thread pool</b> bu maliyeti dağıtır. Programın başında N thread oluşturulur ve iş kuyruğundan beslenir. C++26 ile <code>std::execution</code> (P2300) sender/receiver modeli standarda girecek. Bugün <code>std::async</code> nasıl uygulanır, derleyiciye bağlıdır. libstdc++ ve libc++, <code>launch::async</code> için her çağrıda yeni thread açar. MSVC ise Windows thread pool'unu kullanır. Üretim ortamında <a href="https://github.com/taskflow/taskflow">Taskflow</a>, <a href="https://github.com/oneapi-src/oneTBB">oneTBB</a> veya <a href="https://github.com/facebook/folly">folly::Executor</a> kullanılır. Hesaplama ağırlıklı işlerde thread sayısını <code>std::thread::hardware_concurrency()</code> (mantıksal çekirdek sayısı) civarında tutmak tavsiye edilir. Fazlası yalnızca bağlam değiştirme (context switch) maliyeti ekler.</p>
 </div>
 
 <h3>✍️ Çözümlü Örnekler</h3>
 
-<h4>Örnek 1 (kolay) — <code>join</code> unutulursa?</h4>
+<h4>Örnek 1 (kolay) — <code>join</code> unutulursa ne olur?</h4>
 <p><b>Soru:</b> <code>int main(){ std::thread t([]{ std::cout &lt;&lt; "merhaba\n"; }); }</code> ne olur? <code>std::jthread</code> ile ne değişir?</p>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
   <li><code>main</code> biterken <code>t</code>'nin yıkıcısı çalışır.</li>
-  <li><code>t</code> hâlâ "joinable" (ne <code>join</code> ne <code>detach</code> edilmiş) → yıkıcı <code>std::terminate()</code> çağırır; program çöker ("terminate called without an active exception").</li>
-  <li><code>std::jthread</code>'in yıkıcısı ise önce <code>request_stop()</code>, sonra <code>join()</code> yapar → "merhaba" yazılır, program düzgün biter.</li>
+  <li><code>t</code> hâlâ joinable durumdadır. Ne <code>join</code> ne <code>detach</code> çağrılmıştır. Yıkıcı <code>std::terminate()</code> çağırır. Program çöker ("terminate called without an active exception").</li>
+  <li><code>std::jthread</code>'in yıkıcısı önce <code>request_stop()</code>, sonra <code>join()</code> çağırır. "merhaba" yazılır ve program düzgün biter.</li>
 </ol>
-<p><b>Sonuç:</b> <code>std::thread</code> ile çökme; <code>std::jthread</code> ile sorun yok.</p>
-<div class="ozet-kutu"><b>İpucu:</b> C++20 varsa varsayılan olarak <code>jthread</code> kullan. <code>detach()</code> ise "çözüm" değildir: <code>main</code> bitince thread zorla sonlanır ve yerel değişkenlere referans tutuyorsa sarkan referans oluşur.</div>
+<p><b>Sonuç:</b> <code>std::thread</code> ile program çöker. <code>std::jthread</code> ile sorun olmaz.</p>
+<div class="ozet-kutu"><b>İpucu:</b> C++20 varsa varsayılan olarak <code>jthread</code> kullanın. <code>detach()</code> bir çözüm değildir. <code>main</code> bitince thread zorla sonlanır. Yerel değişkenlere referans tutuyorsa sarkan referans oluşur.</div>
 
 <h4>Örnek 2 (orta) — Veri yarışını görmek</h4>
-<p><b>Soru:</b> İki thread, paylaşılan <code>int counter</code>'ı korumasız olarak 1.000.000'ar kez artırıyor. Aynı işi bir de <code>mutex</code> ve <code>std::atomic&lt;int&gt;</code> ile yapıyoruz. Beklenen değerler nedir?</p>
+<p><b>Soru:</b> İki thread, paylaşılan <code>int counter</code> değişkenini korumasız olarak 1.000.000 kez artırıyor. Aynı işi bir de <code>mutex</code> ve <code>std::atomic&lt;int&gt;</code> ile yapıyoruz. Beklenen değerler nedir?</p>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
-  <li>Doğru sonuç 2 × 1.000.000 = 2.000.000 olmalı.</li>
-  <li><code>++counter</code> aslında üç adımdır: <i>oku → 1 ekle → yaz</i>. İki thread aynı eski değeri okuyup ikisi de aynı yeni değeri yazarsa bir artış kaybolur.</li>
-  <li>Mutex, oku-ekle-yaz üçlüsünü kritik bölgeye alır; atomic ise donanımın bölünemez <code>fetch_add</code> komutunu kullanır.</li>
+  <li>Doğru sonuç 2 × 1.000.000 = 2.000.000 olmalıdır.</li>
+  <li><code>++counter</code> aslında üç adımdır: oku, 1 ekle, yaz. İki thread aynı eski değeri okuyup aynı yeni değeri yazarsa bir artış kaybolur.</li>
+  <li>Mutex, oku-ekle-yaz adımlarını kritik bölgeye alır. Atomic ise donanımın bölünemez <code>fetch_add</code> komutunu kullanır.</li>
 </ol>
-<p><b>Sonuç:</b> Denemede çıktı: <code>race=1999999 mutex=2000000 atomic=2000000</code>. Korumasız sürüm her çalıştırmada farklı (genelde 2.000.000'dan küçük) değer verebilir; daha da kötüsü bu tanımsız davranıştır.</p>
-<div class="ozet-kutu"><b>Sık hata:</b> "Bende doğru çıktı, demek ki sorun yok" demek. Yarışlar zamanlamaya bağlıdır; test etmek için <code>-fsanitize=thread</code> (ThreadSanitizer) kullan.</div>
+<p><b>Sonuç:</b> Denemede çıktı: <code>race=1999999 mutex=2000000 atomic=2000000</code>. Korumasız sürüm her çalıştırmada farklı bir değer verebilir. Genelde 2.000.000'dan küçüktür. Daha kötüsü, bu tanımsız davranıştır.</p>
+<div class="ozet-kutu"><b>Sık hata:</b> "Bende doğru çıktı çıkıyor, demek ki sorun yok" demek. Yarışlar zamanlamaya bağlıdır. Test etmek için <code>-fsanitize=thread</code> (ThreadSanitizer) kullanın.</div>
 
 <h4>Örnek 3 (orta) — 4 thread ile paralel toplam</h4>
-<p><b>Soru:</b> <code>v = {1, 2, …, 1.000.000}</code>; 4 thread her biri bir parçayı toplayıp <code>part[t]</code>'ye yazsın. Her parçanın toplamı ve genel toplam nedir?</p>
+<p><b>Soru:</b> <code>v = {1, 2, …, 1.000.000}</code>. 4 thread her biri bir parçayı toplayıp <code>part[t]</code> içine yazsın. Her parçanın toplamı ve genel toplam nedir?</p>
 <pre>
 const int T = 4;
 std::vector&lt;long long&gt; part(T);
@@ -411,7 +411,7 @@ std::vector&lt;long long&gt; part(T);
     for (int t = 0; t &lt; T; ++t)
         ts.emplace_back([&amp;, t] {
             auto b = v.begin() + t * chunk;
-            auto e = (t == T - 1) ? v.end() : b + chunk;  // son parça artığı alır
+            auto e = (t == T - 1) ? v.end() : b + chunk;  // son parça kalanı alır
             part[t] = std::accumulate(b, e, 0LL);
         });
 }                                                     // burada hepsi join edilir
@@ -419,55 +419,55 @@ std::vector&lt;long long&gt; part(T);
 <p><b>Adım adım çözüm:</b></p>
 <ol>
   <li>Parça 0: 1..250000 → 250000·250001/2 = 31.250.125.000.</li>
-  <li>Her sonraki parça 250000 sayı içerir ve her sayı 250000 büyüktür → toplam 250000·250000 = 62.500.000.000 artar: 93.750.125.000, 156.250.125.000, 218.750.125.000.</li>
-  <li>Genel toplam: n(n+1)/2 = 1.000.000·1.000.001/2 = <b>500.000.500.000</b> (dört parçanın toplamıyla aynı).</li>
+  <li>Her sonraki parça 250000 sayı içerir. Her sayı bir öncekinden 250000 büyüktür. Toplam her parçada 250000·250000 = 62.500.000.000 artar. Sonuç: 93.750.125.000, 156.250.125.000, 218.750.125.000.</li>
+  <li>Genel toplam: n(n+1)/2 = 1.000.000·1.000.001/2 = <b>500.000.500.000</b>. Bu, dört parçanın toplamıyla aynıdır.</li>
 </ol>
-<p><b>Sonuç:</b> 500000500000. Her thread <i>farklı</i> <code>part[t]</code> elemanına yazdığı için kilide gerek yok.</p>
-<div class="ozet-kutu"><b>Sık hata:</b> (1) <code>t</code>'yi referansla yakalamak (<code>[&amp;]</code>): döngü ilerledikçe <code>t</code> değişir, thread'ler yanlış parçayı toplar — <code>t</code>'yi kopya ile yakala. (2) Toplamı <code>int</code> ile yapmak: 5·10¹¹ <code>int</code>'e sığmaz, <code>0LL</code> başlangıç değeri şart.</div>
+<p><b>Sonuç:</b> 500000500000. Her thread farklı bir <code>part[t]</code> elemanına yazdığı için kilide gerek yoktur.</p>
+<div class="ozet-kutu"><b>Sık hata:</b> (1) <code>t</code>'yi referansla yakalamak (<code>[&amp;]</code>). Döngü ilerledikçe <code>t</code> değişir. Thread'ler yanlış parçayı toplar. <code>t</code>'yi kopya ile yakalayın. (2) Toplamı <code>int</code> ile yapmak. 5·10¹¹ <code>int</code>'e sığmaz. Başlangıç değeri <code>0LL</code> olmalıdır.</div>
 
 <h4>Örnek 4 (orta) — <code>async</code> ile süre hesabı</h4>
-<p><b>Soru:</b> <code>slowCompute</code> 1 saniye uyuyup <code>x*x</code> döndürüyor. Bölüm 6'daki kod ne yazdırır, ne kadar sürer? <code>std::launch::deferred</code> kullanılsaydı?</p>
+<p><b>Soru:</b> <code>slowCompute</code> 1 saniye uyuyup <code>x*x</code> döndürüyor. Bölüm 6'daki kod ne yazdırır ve ne kadar sürer? <code>std::launch::deferred</code> kullanılsaydı ne olurdu?</p>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
   <li>Sonuç: 5² + 10² = 25 + 100 = <b>125</b>.</li>
-  <li><code>launch::async</code>: iki iş ayrı thread'lerde <i>aynı anda</i> başlar; toplam süre ≈ max(1, 1) = <b>≈ 1 sn</b>.</li>
-  <li><code>launch::deferred</code>: iş, <code>get()</code> çağrılana kadar başlamaz ve çağıran thread'de çalışır; iki <code>get()</code> art arda → ≈ 1 + 1 = <b>≈ 2 sn</b>.</li>
+  <li><code>launch::async</code>: İki iş ayrı thread'lerde aynı anda başlar. Toplam süre yaklaşık max(1, 1) = <b>≈ 1 sn</b>.</li>
+  <li><code>launch::deferred</code>: İş, <code>get()</code> çağrılana kadar başlamaz. Çağıran thread'de çalışır. İki <code>get()</code> art arda çağrılırsa süre yaklaşık 1 + 1 = <b>≈ 2 sn</b> olur.</li>
 </ol>
-<p><b>Sonuç:</b> Her iki durumda 125; süre ≈1 sn ve ≈2 sn (200 ms'lik denemede 205 ms ve 410 ms ölçüldü).</p>
-<div class="ozet-kutu"><b>Sık hata:</b> Politika vermeden <code>std::async(f)</code> yazmak: derleyici deferred seçebilir ve paralellik kaybolur. Ayrıca dönen <code>future</code>'ı bir değişkene atamazsan, geçici nesnenin yıkıcısı işin bitmesini bekler — çağrı fiilen senkron olur.</div>
+<p><b>Sonuç:</b> Her iki durumda da sonuç 125'tir. Süre yaklaşık 1 sn ve 2 sn'dir. 200 ms'lik denemede 205 ms ve 410 ms ölçüldü.</p>
+<div class="ozet-kutu"><b>Sık hata:</b> Politika vermeden <code>std::async(f)</code> yazmak. Derleyici deferred seçebilir ve paralellik kaybolur. Dönen <code>future</code>'ı bir değişkene atamazsanız, geçici nesnenin yıkıcısı işin bitmesini bekler. Bu durumda çağrı fiilen senkron olur.</div>
 
 <h4>Örnek 5 (zor) — Deadlock ve çözümü</h4>
-<p><b>Soru:</b> Thread A: <code>lock(m1); lock(m2);</code> Thread B: <code>lock(m2); lock(m1);</code>. Neden program donabilir, nasıl düzeltilir?</p>
+<p><b>Soru:</b> Thread A: <code>lock(m1); lock(m2);</code>. Thread B: <code>lock(m2); lock(m1);</code>. Program neden donabilir ve nasıl düzeltilir?</p>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
   <li>A, <code>m1</code>'i alır. Tam o sırada B, <code>m2</code>'yi alır.</li>
-  <li>A <code>m2</code>'yi bekler (B'de), B <code>m1</code>'i bekler (A'da) → döngüsel bekleme = <b>deadlock</b>; ikisi de sonsuza kadar bekler.</li>
-  <li>Çözüm 1: Her yerde aynı sırayla kilitle (önce m1 sonra m2).</li>
-  <li>Çözüm 2: İki tarafta da <code>std::scoped_lock lk(m1, m2);</code> — kütüphane, birini alıp diğerini alamazsa elindekini bırakıp yeniden deneyen bir algoritma kullanır; sıra fark etmez.</li>
+  <li>A, B'nin tuttuğu <code>m2</code>'yi bekler. B, A'nın tuttuğu <code>m1</code>'i bekler. Bu döngüsel bekleme <b>deadlock</b>'tur. İkisi de sonsuza kadar bekler.</li>
+  <li>Çözüm 1: Her yerde aynı sırayla kilitleyin. Önce m1, sonra m2.</li>
+  <li>Çözüm 2: İki tarafta da <code>std::scoped_lock lk(m1, m2);</code> kullanın. Kütüphane, birini alıp diğerini alamazsa elindekini bırakır ve yeniden dener. Sıra önemli değildir.</li>
 </ol>
-<p><b>Sonuç:</b> Kilit sırası tutarsızlığı deadlock'a yol açar; <code>scoped_lock</code> ile birden çok kilidi tek seferde almak bunu önler.</p>
-<div class="ozet-kutu"><b>İpucu:</b> Deadlock her çalıştırmada oluşmaz — iki thread'in "tam yanlış anda" araya girmesi gerekir. Bu yüzden testte görünmeyip üretimde ortaya çıkar; kuralı tasarımda uygula.</div>
-<div class="quiz-box"><h3 class="quiz-title">🧠 Kendini Sına</h3><div class="quiz-intro">Bu bölümü anladın mı? Aşağıdaki 5 soruyu yanıtla.</div><div class="quiz-body"></div><div class="quiz-result"></div>
+<p><b>Sonuç:</b> Kilit sırası tutarsızlığı deadlock'a yol açar. <code>scoped_lock</code> ile birden çok kilidi tek seferde almak bunu önler.</p>
+<div class="ozet-kutu"><b>İpucu:</b> Deadlock her çalıştırmada oluşmaz. İki thread'in tam yanlış anda araya girmesi gerekir. Bu yüzden testte görülmeyebilir, ama üretimde ortaya çıkabilir. Kuralı tasarım aşamasında uygulayın.</div>
+<div class="quiz-box"><h3 class="quiz-title">🧠 Kendini Sına</h3><div class="quiz-intro">Bu bölümü anladınız mı? Aşağıdaki 5 soruyu yanıtlayın.</div><div class="quiz-body"></div><div class="quiz-result"></div>
 <script type="application/json" class="quiz-data">{"questions":[{"q":"Hangisi veri yarışı (data race) oluşturur?","opts":["İki thread aynı değişkene yalnızca okuma yapar","İki thread aynı değişkene eşzamanlı erişir, en az biri yazar ve senkronizasyon yoktur","Bir thread mutex kilitler, diğeri bekler","Bir thread join edilir ve sonra biter"],"correct":1,"explain":"Veri yarışı; en az biri yazan, senkronizasyonsuz iki eşzamanlı erişimdir. C++'ta tanımsız davranıştır. Yalnızca okuma veri yarışı değildir."},{"q":"Joinable bir <code>std::thread</code> nesnesi ne <code>join</code> ne de <code>detach</code> edilmeden yok edilirse ne olur?","opts":["Thread otomatik olarak join edilir","Hiçbir şey olmaz, yalnızca bir uyarı üretilir","<code>std::terminate</code> çağrılır","Thread sessizce detach edilir"],"correct":2,"explain":"Joinable thread'in yıkıcısı <code>std::terminate</code> çağırır. <code>std::jthread</code> ise yıkıcısında <code>request_stop()</code> ve <code>join()</code> yaparak bu sorunu önler."},{"q":"<code>std::scoped_lock lk(m1, m2);</code> ne sağlar?","opts":["İki mutex'i deadlock'a yol açmayacak şekilde birlikte alır","Yalnızca okuma (shared) kilidi alır","Kilidi yıkıcıda değil, ancak elle <code>unlock()</code> ile bırakır","Yeni bir thread başlatır"],"correct":0,"explain":"<code>scoped_lock</code>, birden çok mutex'i kütüphane algoritmasıyla birlikte alır; ikisini birden alamazsa elindekini bırakıp yeniden dener. Kilidi yıkıcısı açar."},{"q":"Thread A önce <code>m1</code>, sonra <code>m2</code> kilitliyor; Thread B önce <code>m2</code>, sonra <code>m1</code> kilitliyor. Bu kod hangi soruna yol açabilir?","opts":["Veri yarışı","Atomic taşması","Bellek sızıntısı","Deadlock (döngüsel bekleme)"],"correct":3,"explain":"A <code>m1</code>'i, B <code>m2</code>'yi alırsa her biri diğerinin kilidini bekler: döngüsel bekleme. Çözüm, kilitleri hep aynı sırayla almak ya da <code>std::scoped_lock</code> kullanmaktır."},{"q":"<code>cv.wait(lk, p)</code> biçimindeki predicate'li <code>wait</code> neden kullanılır?","opts":["Thread'i hızlandırmak için","Spurious wakeup'a karşı koşulu uyanınca yeniden kontrol etmek için","Mutex'i otomatik olarak açmak için","<code>notify_all</code> çağrısının yerini almak için"],"correct":1,"explain":"<code>wait</code> hiçbir notify olmadan uyanabilir. Predicate'li form bunu <code>while (!p()) cv.wait(lk);</code> döngüsüne çevirerek koşulu yeniden kontrol eder."}]}</script></div>
 
 <h3>🎓 Hafta 10 Alıştırmaları</h3>
 <ol>
-  <li>4 thread'le 1M-eleman vektörün toplamını paralel hesapla; tek thread'le karşılaştır.
-    <details><summary>Cevabı göster</summary>Örnek 3'teki kod. Toplam 500000500000 olmalı. 1M eleman küçük olduğundan thread oluşturma maliyeti kazancı yiyebilir; farkı görmek için eleman sayısını büyüt ve <code>-O2</code> ile ölç.</details></li>
-  <li><code>jthread</code> + <code>stop_token</code> ile cooperative cancel örneği yaz.
-    <details><summary>Cevabı göster</summary>Bölüm 2'deki şablon: döngü her turda <code>st.stop_requested()</code>'i kontrol eder. "Kooperatif" demek, thread'in zorla öldürülmemesi, kendisinin kontrol edip temizce çıkmasıdır.</details></li>
-  <li><code>shared_mutex</code> ile thread-safe LRU cache sınıfı.
-    <details><summary>Cevabı göster</summary>Dikkat: LRU'da <code>get()</code> bile listeyi günceller (elemanı başa taşır), yani <i>yazma</i>dır → <code>shared_lock</code> yetmez, <code>unique_lock</code> gerekir. <code>shared_lock</code> yalnızca gerçekten salt okuyan işlemler (ör. <code>size()</code>, <code>contains()</code>) için kullanılabilir.</details></li>
-  <li>Producer-consumer: 3 producer, 5 consumer, queue.
-    <details><summary>Cevabı göster</summary>Bölüm 5'teki kalıp; <code>done</code> yerine bitmiş producer sayısını tutan bir sayaç kullan: son producer bitince <code>notify_all()</code>. Consumer çıkış koşulu: <code>q.empty() &amp;&amp; bitenProducer == 3</code>.</details></li>
-  <li><code>std::async</code> ile parallel fibonacci.
-    <details><summary>Cevabı göster</summary><code>long fib(int n){ if (n &lt; 25) return fibSeq(n); auto f = std::async(std::launch::async, fib, n-1); long b = fib(n-2); return f.get() + b; }</code> — küçük n'de sıralı hesaba geç, yoksa binlerce thread açılır.</details></li>
-  <li><code>std::promise</code> ile asenkron pipeline (thread'ler arası mesaj).
-    <details><summary>Cevabı göster</summary>Aşama 1 thread'i <code>promise&lt;int&gt; p1</code>'e <code>set_value</code> yapar; aşama 2 <code>p1</code>'in future'ını <code>get()</code> ile bekler, işler ve <code>p2</code>'ye yazar; main <code>p2</code>'nin future'ını bekler. Bir promise yalnızca bir kez set edilebilir.</details></li>
-  <li><code>std::atomic&lt;int&gt;</code> ile counter; mutex versiyonu ile süre kıyasla.
-    <details><summary>Cevabı göster</summary>Örnek 2'deki üç sürümü <code>steady_clock</code> ile ölç. İkisi de doğru sonucu (2000000) verir; atomic genelde birkaç kat hızlıdır. Korumasız sürüm hızlıdır ama yanlıştır.</details></li>
-  <li>Deadlock yaratan 2 mutex sırasını yaz; <code>std::scoped_lock</code> ile düzelt.
-    <details><summary>Cevabı göster</summary>Örnek 5. Deadlock'u daha sık görmek için iki <code>lock</code> arasına <code>std::this_thread::sleep_for(1ms)</code> koy.</details></li>
+  <li>4 thread ile 1M elemanlık vektörün toplamını paralel hesaplayın. Tek thread ile karşılaştırın.
+    <details><summary>Cevabı göster</summary>Örnek 3'teki kod. Toplam 500000500000 olmalıdır. 1M eleman küçük olduğundan thread oluşturma maliyeti kazancı yiyebilir. Farkı görmek için eleman sayısını büyütün ve <code>-O2</code> ile ölçün.</details></li>
+  <li><code>jthread</code> ve <code>stop_token</code> ile işbirlikçi iptal örneği yazın.
+    <details><summary>Cevabı göster</summary>Bölüm 2'deki şablon: döngü her turda <code>st.stop_requested()</code> değerini kontrol eder. İşbirlikçi demek, thread'in zorla öldürülmemesi demektir. Thread kendisi kontrol eder ve temiz biçimde çıkar.</details></li>
+  <li><code>shared_mutex</code> ile thread-safe bir LRU cache sınıfı yazın.
+    <details><summary>Cevabı göster</summary>Dikkat: LRU'da <code>get()</code> bile listeyi günceller. Elemanı başa taşır. Yani bu bir yazma işlemidir. <code>shared_lock</code> yetmez, <code>unique_lock</code> gerekir. <code>shared_lock</code> yalnızca gerçekten salt okuyan işlemler için kullanılabilir. Örneğin <code>size()</code> veya <code>contains()</code>.</details></li>
+  <li>Üretici-tüketici örneği yazın: 3 üretici, 5 tüketici, bir kuyruk.
+    <details><summary>Cevabı göster</summary>Bölüm 5'teki kalıbı kullanın. <code>done</code> yerine bitmiş üretici sayısını tutan bir sayaç kullanın. Son üretici bitince <code>notify_all()</code> çağrılır. Tüketicinin çıkış koşulu: <code>q.empty() &amp;&amp; bitenProducer == 3</code>.</details></li>
+  <li><code>std::async</code> ile paralel fibonacci yazın.
+    <details><summary>Cevabı göster</summary><code>long fib(int n){ if (n &lt; 25) return fibSeq(n); auto f = std::async(std::launch::async, fib, n-1); long b = fib(n-2); return f.get() + b; }</code> Küçük n için sıralı hesaba geçin. Yoksa binlerce thread açılır.</details></li>
+  <li><code>std::promise</code> ile asenkron bir boru hattı (thread'ler arası mesaj) yazın.
+    <details><summary>Cevabı göster</summary>Aşama 1 thread'i <code>promise&lt;int&gt; p1</code> üzerine <code>set_value</code> yapar. Aşama 2, <code>p1</code>'in future'ını <code>get()</code> ile bekler, işler ve <code>p2</code>'ye yazar. Main, <code>p2</code>'nin future'ını bekler. Bir promise yalnızca bir kez set edilebilir.</details></li>
+  <li><code>std::atomic&lt;int&gt;</code> ile sayaç yazın. Mutex sürümüyle süreyi karşılaştırın.
+    <details><summary>Cevabı göster</summary>Örnek 2'deki üç sürümü <code>steady_clock</code> ile ölçün. İkisi de doğru sonucu (2000000) verir. Atomic genelde birkaç kat hızlıdır. Korumasız sürüm hızlıdır ama yanlıştır.</details></li>
+  <li>Deadlock yaratan iki mutex sırası yazın. Sonra <code>std::scoped_lock</code> ile düzeltin.
+    <details><summary>Cevabı göster</summary>Örnek 5. Deadlock'u daha sık görmek için iki <code>lock</code> arasına <code>std::this_thread::sleep_for(1ms)</code> ekleyin.</details></li>
 </ol>
 
 
@@ -477,7 +477,7 @@ std::vector&lt;long long&gt; part(T);
 </div>
 
           </div>
-        </article>
+</article>
       </div>
     </div>
 

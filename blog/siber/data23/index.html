@@ -85,25 +85,25 @@
 <div class="info-box">
 <b>Bu derste hedefler:</b>
 <ul>
-  <li>Paylaşılan sorumluluk modelini (shared responsibility) IaaS/PaaS/SaaS için açıklamak.</li>
-  <li>IAM politikalarını okuyup değerlendirmek; "en az yetki" (least privilege) ilkesine göre yeniden yazmak.</li>
-  <li>KMS ile anahtar yönetimi ve zarf şifrelemenin (envelope encryption) mantığını kavramak.</li>
-  <li>VPC sertleştirme (alt ağlar, güvenlik grupları, NACL, akış logları) temel kurallarını uygulamak.</li>
+  <li>Paylaşılan sorumluluk modelini (shared responsibility) IaaS, PaaS ve SaaS için açıklamak.</li>
+  <li>IAM politikalarını okumak ve değerlendirmek. "En az yetki" (least privilege) ilkesine göre yeniden yazmak.</li>
+  <li>KMS ile anahtar yönetimini ve zarf şifrelemenin (envelope encryption) mantığını kavramak.</li>
+  <li>VPC sertleştirme temel kurallarını uygulamak: alt ağlar, güvenlik grupları, NACL ve akış logları.</li>
   <li>Herkese açık S3 bucket hatasını ve SSRF ile metadata servisine erişim riskini <b>tespit etmek ve önlemek</b>.</li>
 </ul>
 </div>
 
 <h2>Sezgi: Bulut "başkasının bilgisayarı" mı?</h2>
-<p>Bulut, fiziksel sunucuları sizin yerinize bir sağlayıcının (AWS, Azure, GCP) işletmesidir. Sağlayıcı veri merkezinin
-kapısını, donanımı ve sanallaştırma katmanını korur; ama <b>sizin yapılandırmanızı</b> sizin yerinize doğru yapamaz.
-Raporlanan bulut ihlallerinin büyük çoğunluğu sağlayıcının hacklenmesinden değil, <b>müşterinin yanlış yapılandırmasından</b>
-(açık bırakılmış depolama, aşırı geniş yetki, sızdırılmış erişim anahtarı) kaynaklanır. Bulutta güvenlik bu yüzden büyük
-ölçüde <b>kimlik ve yapılandırma yönetimidir</b>.</p>
+<p>Bulut, fiziksel sunucuları bir sağlayıcının (AWS, Azure, GCP) sizin yerinize işletmesidir. Sağlayıcı veri merkezinin
+kapısını, donanımı ve sanallaştırma katmanını korur. Ancak <b>sizin yapılandırmanızı</b> sizin yerinize doğru yapamaz.
+Raporlanan bulut ihlallerinin büyük çoğunluğu, sağlayıcının hacklenmesinden değil, <b>müşterinin yanlış yapılandırmasından</b>
+kaynaklanır. Örnekler: açık bırakılmış depolama, aşırı geniş yetki ve sızdırılmış erişim anahtarı. Bu nedenle bulutta güvenlik
+büyük ölçüde <b>kimlik ve yapılandırma yönetimidir</b>.</p>
 
 <h2>1. Paylaşılan Sorumluluk Modeli</h2>
-<p>Özet cümle: Sağlayıcı <b>bulutun güvenliğinden</b> (security <i>of</i> the cloud), müşteri <b>buluttaki güvenlikten</b>
-(security <i>in</i> the cloud) sorumludur. Hizmet modeli soyutlaştıkça müşterinin payı küçülür ama <b>sıfırlanmaz</b>:
-veri, kimlikler ve erişim yetkileri her zaman müşterinindir.</p>
+<p>Özet: Sağlayıcı <b>bulutun güvenliğinden</b> (security <i>of</i> the cloud) sorumludur. Müşteri ise <b>buluttaki güvenlikten</b>
+(security <i>in</i> the cloud) sorumludur. Hizmet modeli soyutlaştıkça müşterinin payı küçülür. Ancak <b>sıfırlanmaz</b>.
+Veri, kimlikler ve erişim yetkileri her zaman müşterinindir.</p>
 
 <div class="viz-card">
   <div class="viz-title">📌 Şekil 1 — Hizmet modeline göre sorumluluk dağılımı</div>
@@ -136,17 +136,17 @@ veri, kimlikler ve erişim yetkileri her zaman müşterinindir.</p>
 </div>
 
 <h2>2. IAM — Kimlik ve Erişim Yönetimi</h2>
-<p><b>IAM</b> (Identity and Access Management), "kim (principal), hangi kaynakta (resource), hangi işlemi (action), hangi
-koşulda (condition) yapabilir" sorusunu yöneten servistir. Principal; bir kullanıcı, bir grup veya bir <b>rol</b>
-olabilir. <b>Rol</b>, kalıcı parolası/anahtarı olmayan, geçici kimlik bilgileriyle üstlenilen (assume) kimliktir; sunucular
-ve servisler için tercih edilen yöntem budur.</p>
+<p><b>IAM</b> (Identity and Access Management), şu soruyu yönetir: Kim (principal), hangi kaynakta (resource), hangi işlemi (action)
+ve hangi koşulda (condition) yapabilir? Principal bir kullanıcı, bir grup veya bir <b>rol</b> olabilir. <b>Rol</b>, kalıcı parolası
+veya anahtarı olmayan bir kimliktir. Rol, geçici kimlik bilgileriyle üstlenilir (assume). Sunucular ve servisler için tercih
+edilen yöntem budur.</p>
 
 <h3>Politika değerlendirme mantığı (AWS)</h3>
 <ol>
   <li>Varsayılan: <b>her şey reddedilir</b> (implicit deny).</li>
-  <li>Herhangi bir politikada eşleşen <b>açık Deny</b> varsa → <b>reddet</b> (her şeyi ezer).</li>
-  <li>Eşleşen bir <b>Allow</b> varsa → izin ver.</li>
-  <li>Hiçbiri yoksa → reddet.</li>
+  <li>Eşleşen bir <b>açık Deny</b> varsa <b>reddedin</b>. Açık Deny her şeyi ezer.</li>
+  <li>Eşleşen bir <b>Allow</b> varsa izin verin.</li>
+  <li>Hiçbiri yoksa reddedin.</li>
 </ol>
 
 <h3>Kötü politika örneği</h3>
@@ -158,7 +158,7 @@ ve servisler için tercih edilen yöntem budur.</p>
     "Resource": "*"
   }]
 }</pre>
-<p>Bu politika "rapor okuyan" bir uygulamaya verildiyse, uygulama hesaptaki <b>tüm</b> bucket'ları silebilir, politikalarını
+<p>Bu politika "rapor okuyan" bir uygulamaya verildiyse, uygulama hesaptaki <b>tüm</b> bucket'ları silebilir. Politikaları
 değiştirip herkese açabilir. Uygulama ele geçirilirse etki alanı tüm S3 olur.</p>
 
 <h3>En az yetkiye göre yeniden yazılmış hâli</h3>
@@ -177,58 +177,56 @@ değiştirip herkese açabilir. Uygulama ele geçirilirse etki alanı tüm S3 ol
     "Condition": {"StringLike": {"s3:prefix": ["aylik/*"]}}
   }]
 }</pre>
-<div class="tip-box"><b>Dikkat:</b> <code>s3:ListBucket</code> bucket ARN'ine (<code>arn:aws:s3:::isim</code>),
+<div class="tip-box"><b>Dikkat:</b> <code>s3:ListBucket</code> bucket ARN'ine (<code>arn:aws:s3:::isim</code>) uygulanır.
 <code>s3:GetObject</code> nesne ARN'ine (<code>arn:aws:s3:::isim/anahtar</code>) uygulanır. İkisini karıştırmak, politikanın
 sessizce işe yaramamasına yol açar.</div>
 
 <h3>IAM için savunma kontrol listesi</h3>
 <ul>
-  <li>Root hesabı günlük işte kullanma; root'a donanım MFA'sı tak, erişim anahtarı oluşturma.</li>
-  <li>İnsanlar için SSO + MFA; makineler için <b>roller</b> (uzun ömürlü erişim anahtarı yerine geçici kimlik).</li>
-  <li>Joker karakterlerden (<code>"*"</code>) kaçın; IAM Access Analyzer ile kullanılmayan yetkileri bulup buda.</li>
-  <li>Kaynak kodu ve container imajlarında gizli anahtar taraması yap (git-secrets, gitleaks); sızan anahtarı hemen iptal et.</li>
-  <li>Organizasyon düzeyinde koruma kuralları (AWS SCP, Azure Policy) ile ör. "CloudTrail kapatılamaz" kuralı koy.</li>
+  <li>Root hesabını günlük işte kullanmayın. Root hesabına donanım MFA'sı takın. Root için erişim anahtarı oluşturmayın.</li>
+  <li>İnsanlar için SSO ve MFA kullanın. Makineler için <b>roller</b> kullanın. Uzun ömürlü erişim anahtarı yerine geçici kimlik bilgisi tercih edin.</li>
+  <li>Joker karakterlerden (<code>"*"</code>) kaçının. IAM Access Analyzer ile kullanılmayan yetkileri bulun ve kaldırın.</li>
+  <li>Kaynak kodu ve container imajlarında gizli anahtar taraması yapın (git-secrets, gitleaks). Sızan anahtarı hemen iptal edin.</li>
+  <li>Organizasyon düzeyinde koruma kuralları uygulayın (AWS SCP, Azure Policy). Örnek: "CloudTrail kapatılamaz" kuralı.</li>
 </ul>
 
 <h2>3. KMS ve Şifreleme</h2>
-<p><b>KMS</b> (Key Management Service), şifreleme anahtarlarını donanım güvenlik modüllerinde (HSM) saklayan ve
-kullanımını IAM ile denetleyen servistir. Ana anahtar (KMS key) servisten <b>hiç çıkmaz</b>.</p>
-<p><b>Zarf şifreleme (envelope encryption):</b> Büyük veriyi doğrudan KMS'e göndermek yerine:</p>
+<p><b>KMS</b> (Key Management Service), şifreleme anahtarlarını donanım güvenlik modüllerinde (HSM) saklar. Kullanımını IAM ile
+denetler. Ana anahtar (KMS key) servisten <b>hiç çıkmaz</b>.</p>
+<p><b>Zarf şifreleme (envelope encryption):</b> Büyük veriyi doğrudan KMS'e göndermek yerine şu adımlar izlenir:</p>
 <ol>
-  <li>KMS'ten bir <b>veri anahtarı</b> (data key) istenir; KMS hem düz hâlini hem de ana anahtarla şifrelenmiş hâlini döner.</li>
-  <li>Veri, düz veri anahtarıyla yerelde (AES-256-GCM) şifrelenir; düz anahtar bellekten silinir.</li>
-  <li>Şifreli veri + <b>şifreli</b> veri anahtarı birlikte saklanır.</li>
-  <li>Çözmek için şifreli veri anahtarı KMS'e gönderilir; KMS IAM yetkisini kontrol eder, loglar ve düz anahtarı döner.</li>
+  <li>KMS'ten bir <b>veri anahtarı</b> (data key) isteyin. KMS hem düz hâlini hem de ana anahtarla şifrelenmiş hâlini döner.</li>
+  <li>Veriyi düz veri anahtarıyla yerelde (AES-256-GCM) şifreleyin. Ardından düz anahtarı bellekten silin.</li>
+  <li>Şifreli veriyi ve <b>şifreli</b> veri anahtarını birlikte saklayın.</li>
+  <li>Çözmek için şifreli veri anahtarını KMS'e gönderin. KMS, IAM yetkisini kontrol eder, işlemi loglar ve düz anahtarı döner.</li>
 </ol>
-<p>Kazanç: Her erişim CloudTrail'de loglanır; anahtar politikasını değiştirerek veriye erişimi tek noktadan kesebilirsiniz;
-anahtar döndürme (rotation) veriyi yeniden şifrelemeden yapılabilir.</p>
-<p><b>Neden doğrudan ana anahtarla şifrelemiyoruz?</b> Bir benzetme: bankanın ana kasası (KMS) çok güvenlidir ama
-her gün binlerce kişinin kasaya girip çıkması hem yavaş hem risklidir. Bunun yerine her müşteriye kendi küçük kilitli
-kutusu (veri anahtarı) verilir; kutunun anahtarı da ana kasada tutulan bir zarfın içinde saklanır. Teknik olarak da üç
-gerekçe vardır: (1) KMS'e gönderilebilecek veri boyutu sınırlıdır (AWS KMS'te doğrudan şifreleme en fazla 4 KB düz
-veri kabul eder), gigabaytlık dosyalar ağ üzerinden gönderilemez; (2) yerel AES şifreleme, her bayt için ağ çağrısı
-yapmaktan çok daha hızlıdır; (3) her nesne ayrı bir veri anahtarı kullandığı için bir veri anahtarının sızması yalnızca
-o nesneyi etkiler. Ana anahtar ise hiçbir zaman HSM'den çıkmaz ve her kullanımı loglanır.</p>
+<p>Kazanç: Her erişim CloudTrail'de loglanır. Anahtar politikasını değiştirerek veriye erişimi tek noktadan kesebilirsiniz.
+Anahtar döndürme (rotation) veriyi yeniden şifrelemeden yapılabilir.</p>
+<p><b>Neden doğrudan ana anahtarla şifrelemiyoruz?</b> Ana anahtar güvenlidir. Ancak her işlemde KMS'e çağrı yapmak yavaştır ve
+büyük veriyi ağ üzerinden göndermek mümkün değildir. Teknik gerekçeler şunlardır: (1) KMS'e gönderilebilecek veri boyutu sınırlıdır
+(AWS KMS'te doğrudan şifreleme en fazla 4 KB düz veri kabul eder). Gigabaytlık dosyalar ağ üzerinden gönderilemez. (2) Yerel AES
+şifreleme, her bayt için ağ çağrısı yapmaktan çok daha hızlıdır. (3) Her nesne ayrı bir veri anahtarı kullandığı için bir veri
+anahtarının sızması yalnızca o nesneyi etkiler. Ana anahtar ise hiçbir zaman HSM'den çıkmaz ve her kullanımı loglanır.</p>
 
 <h2>4. VPC Sertleştirme</h2>
 <p><b>VPC</b> (Virtual Private Cloud), bulutta size ayrılmış sanal ağdır.</p>
 <table>
   <tr><th>Bileşen</th><th>Tanım</th><th>İyi uygulama</th></tr>
-  <tr><td>Public / private subnet</td><td>İnternet geçidine rotası olan / olmayan alt ağ</td><td>Yalnızca yük dengeleyici public'te; uygulama ve veritabanı private'ta</td></tr>
-  <tr><td>Security Group</td><td>Örnek (instance) düzeyinde, <b>durum tutan</b> (stateful) izin listesi</td><td>Kaynak olarak IP yerine başka SG'ye referans ver; <code>0.0.0.0/0</code> yalnızca 443'te</td></tr>
-  <tr><td>Network ACL</td><td>Alt ağ düzeyinde, <b>durumsuz</b> (stateless), sıralı izin/ret kuralları</td><td>Geniş çaplı engelleme için ikinci katman</td></tr>
-  <tr><td>NAT Gateway</td><td>Private subnet'in dışarı çıkmasını sağlar, dışarıdan gelişi engeller</td><td>Çıkış trafiğini de gerekirse filtrele (egress kontrolü)</td></tr>
-  <tr><td>VPC Endpoint</td><td>S3/KMS gibi servislere internete çıkmadan erişim</td><td>Bucket politikasında "yalnızca bu endpoint'ten" koşulu</td></tr>
-  <tr><td>Flow Logs</td><td>Ağ akışlarının kaydı</td><td>SIEM'e (Ders 20) gönder, olağandışı çıkışları izle</td></tr>
+  <tr><td>Public / private subnet</td><td>İnternet geçidine rotası olan / olmayan alt ağ</td><td>Yalnızca yük dengeleyici public'te olsun. Uygulama ve veritabanı private'ta olsun</td></tr>
+  <tr><td>Security Group</td><td>Örnek (instance) düzeyinde, <b>durum tutan</b> (stateful) izin listesi</td><td>Kaynak olarak IP yerine başka SG'ye referans verin. <code>0.0.0.0/0</code> yalnızca 443'te kullanılsın</td></tr>
+  <tr><td>Network ACL</td><td>Alt ağ düzeyinde, <b>durumsuz</b> (stateless), sıralı izin ve ret kuralları</td><td>Geniş çaplı engelleme için ikinci katman</td></tr>
+  <tr><td>NAT Gateway</td><td>Private subnet'in dışarı çıkmasını sağlar, dışarıdan gelişi engeller</td><td>Çıkış trafiğini de gerekirse filtreleyin (egress kontrolü)</td></tr>
+  <tr><td>VPC Endpoint</td><td>S3 ve KMS gibi servislere internete çıkmadan erişim</td><td>Bucket politikasında "yalnızca bu endpoint'ten" koşulunu kullanın</td></tr>
+  <tr><td>Flow Logs</td><td>Ağ akışlarının kaydı</td><td>SIEM'e (Ders 20) gönderin. Olağandışı çıkışları izleyin</td></tr>
 </table>
-<div class="danger-box"><b>Klasik hata:</b> SSH (22) veya RDP (3389) için güvenlik grubunda kaynak <code>0.0.0.0/0</code>.
-İnternete açılan bu portlar dakikalar içinde otomatik parola denemelerine maruz kalır. Çözüm: Bastion/SSM Session
+<div class="danger-box"><b>Dikkat, klasik hata:</b> SSH (22) veya RDP (3389) için güvenlik grubunda kaynak <code>0.0.0.0/0</code> tanımlanır.
+İnternete açılan bu portlar dakikalar içinde otomatik parola denemelerine maruz kalır. Çözüm: Bastion veya SSM Session
 Manager gibi yönetimli erişim, VPN veya yalnızca yönetim IP'leri.</div>
 
 <h2>5. S3 Bucket Yanlış Yapılandırması</h2>
-<p>Yıllar boyunca milyonlarca kaydın sızdığı olayların ortak nedeni: Bucket'ın <b>herkese açık</b> (public) bırakılması.
-Açıklık şu yollardan oluşabilir: herkese okuma izni veren bucket politikası (<code>"Principal": "*"</code>), eski ACL
-ayarları ("AllUsers"/"AuthenticatedUsers" grubuna izin), statik site barındırma için yanlışlıkla açılan erişim.</p>
+<p>Yıllar boyunca milyonlarca kaydın sızdığı olayların ortak nedeni, bucket'ın <b>herkese açık</b> (public) bırakılmasıdır.
+Açıklık şu yollardan oluşabilir: Herkese okuma izni veren bucket politikası (<code>"Principal": "*"</code>). Eski ACL ayarları
+("AllUsers" veya "AuthenticatedUsers" grubuna izin). Statik site barındırma için yanlışlıkla açılan erişim.</p>
 
 <h3>Tespit edilmesi gereken tehlikeli politika</h3>
 <pre>{
@@ -242,11 +240,11 @@ ayarları ("AllUsers"/"AuthenticatedUsers" grubuna izin), statik site barındır
 
 <h3>Önleme ve tespit</h3>
 <ul>
-  <li><b>S3 Block Public Access</b>'i hesap düzeyinde açık tut (2023'ten beri yeni bucket'larda varsayılan açık).</li>
-  <li><b>Object Ownership = Bucket owner enforced</b>: ACL'leri devre dışı bırakır, erişimi yalnızca politikalara bırakır.</li>
-  <li>Varsayılan şifreleme (SSE-S3 veya SSE-KMS), sürümleme (versioning) ve gerekirse MFA Delete.</li>
-  <li>Sürekli denetim: AWS Config kuralları, IAM Access Analyzer, Security Hub/CSPM araçları "public bucket" uyarısı verir.</li>
-  <li>Dışarıya gerçekten içerik sunulacaksa bucket'ı açmak yerine CloudFront + Origin Access Control kullan.</li>
+  <li><b>S3 Block Public Access</b> ayarını hesap düzeyinde açık tutun. (2023'ten beri yeni bucket'larda varsayılan olarak açıktır.)</li>
+  <li><b>Object Ownership = Bucket owner enforced</b>: ACL'leri devre dışı bırakır. Erişim yalnızca politikalara bağlı kalır.</li>
+  <li>Varsayılan şifreleme (SSE-S3 veya SSE-KMS), sürümleme (versioning) ve gerekirse MFA Delete kullanın.</li>
+  <li>Sürekli denetim yapın: AWS Config kuralları, IAM Access Analyzer ve Security Hub/CSPM araçları "public bucket" uyarısı verir.</li>
+  <li>Dışarıya içerik sunacaksanız bucket'ı açmayın. Bunun yerine CloudFront ve Origin Access Control kullanın.</li>
 </ul>
 
 <pre># Kendi hesabınızda denetim (salt okunur komutlar)
@@ -257,11 +255,11 @@ aws s3api put-public-access-block --bucket musteri-yedekleri \
   --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true</pre>
 
 <h2>6. SSRF ve Metadata Servisi</h2>
-<p><b>SSRF</b> (Server-Side Request Forgery), uygulamanın kullanıcıdan aldığı bir URL'ye <b>sunucu tarafından</b> istek
-yapması ve bunun kötüye kullanılmasıdır (ör. "URL'den profil fotoğrafı yükle" özelliği). Bulutta özel bir tehlikesi
-vardır: Sanal makineler kendi yapılandırmalarını ve <b>rolün geçici kimlik bilgilerini</b> link-local adresteki
-<b>instance metadata servisinden</b> (IMDS, <code>169.254.169.254</code>) alır. SSRF'li bir uygulama bu adrese
-yönlendirilebilirse, rolün kimlik bilgileri sızabilir. 2019'daki büyük bir finans kurumu ihlali bu zincirle gerçekleşmiştir.</p>
+<p><b>SSRF</b> (Server-Side Request Forgery), uygulamanın kullanıcıdan aldığı bir URL'ye <b>sunucu tarafından</b> istek yapması ve
+bunun kötüye kullanılmasıdır. Örnek özellik: "URL'den profil fotoğrafı yükle". Bulutta özel bir tehlike vardır. Sanal makineler
+kendi yapılandırmalarını ve <b>rolün geçici kimlik bilgilerini</b>, link-local adresteki <b>instance metadata servisinden</b>
+(IMDS, <code>169.254.169.254</code>) alır. SSRF açığı olan bir uygulama bu adrese yönlendirilebilirse rolün kimlik bilgileri
+sızabilir. 2019'daki büyük bir finans kurumu ihlali bu zincirle gerçekleşmiştir.</p>
 
 <div class="viz-card">
   <div class="viz-title">📌 Şekil 2 — SSRF → IMDS riski ve IMDSv2 savunması</div>
@@ -284,74 +282,74 @@ yönlendirilebilirse, rolün kimlik bilgileri sızabilir. 2019'daki büyük bir 
 
 <h3>IMDSv2 neden korur?</h3>
 <ul>
-  <li>IMDSv1 basit bir GET isteğine yanıt verir; çoğu SSRF de tam olarak bunu yapabilir.</li>
+  <li>IMDSv1 basit bir GET isteğine yanıt verir. Çoğu SSRF tam olarak bunu yapabilir.</li>
   <li>IMDSv2'de önce <b>PUT</b> isteği ve özel bir başlıkla (<code>X-aws-ec2-metadata-token-ttl-seconds</code>) oturum
-  token'ı alınmalı, sonraki isteklerde bu token başlıkta gönderilmelidir. Tipik SSRF açıkları metodu ve başlıkları
+  token'ı alınmalıdır. Sonraki isteklerde bu token başlıkta gönderilmelidir. Tipik SSRF açıkları metodu ve başlıkları
   kontrol edemediği için bu adımı tamamlayamaz.</li>
-  <li><b>Hop limit = 1</b>: Token yanıtının IP TTL değeri 1 olur; paket bir ağ atlamasından (ör. container köprüsü,
+  <li><b>Hop limit = 1</b>: Token yanıtının IP TTL değeri 1 olur. Paket bir ağ atlamasından (ör. container köprüsü,
   proxy) sonra düşer.</li>
-  <li>IMDS istekleri <code>X-Forwarded-For</code> başlığı içeriyorsa token verilmez (proxy üzerinden gelme belirtisi).</li>
+  <li>IMDS istekleri <code>X-Forwarded-For</code> başlığı içeriyorsa token verilmez. Bu, proxy üzerinden gelme belirtisidir.</li>
 </ul>
 <pre># Kendi örneğinizde IMDSv2'yi zorunlu kılma
 aws ec2 modify-instance-metadata-options --instance-id i-0abc123 \
   --http-tokens required --http-put-response-hop-limit 1 --http-endpoint enabled</pre>
 
 <div class="info-box">
-<b>🌍 Gerçek dünyada — sızan anahtarın ömrü dakikalardır:</b> Herkese açık kod depolarına yanlışlıkla gönderilen
-bulut erişim anahtarları, otomatik tarayan botlar tarafından çok kısa sürede bulunur; tipik kötüye kullanım, hesapta
-pahalı sunucular açıp kripto para madenciliği yapmak veya veriyi kopyalamaktır. Bu yüzden kurumlar üç katmanlı çalışır:
+<b>🌍 Gerçek dünyada — sızan anahtar kısa sürede bulunur:</b> Herkese açık kod depolarına yanlışlıkla gönderilen
+bulut erişim anahtarları, otomatik tarayan botlar tarafından kısa sürede bulunur. Tipik kötüye kullanım, hesapta
+pahalı sunucular açıp kripto para madenciliği yapmak veya veriyi kopyalamaktır. Bu yüzden kurumlar üç katmanla çalışır:
 <b>önleme</b> (uzun ömürlü anahtar yerine roller ve SSO, commit öncesi gizli anahtar taraması),
 <b>tespit</b> (CloudTrail'in tüm bölgelerde açık olması, olağandışı API çağrıları ve yeni bölgede kaynak oluşturma için
 tehdit tespit servisleri ve SIEM alarmları, beklenmedik fatura artışı için bütçe uyarıları) ve <b>müdahale</b> (anahtarı
-devre dışı bırakma, anahtarla yapılan tüm çağrıları CloudTrail'den inceleme, oluşturulan kaynakları temizleme). Ayrıca
-altyapı artık çoğunlukla kodla (Terraform, CloudFormation — <i>Infrastructure as Code</i>) tanımlandığı için, "public
-bucket" veya "0.0.0.0/0 SSH" gibi hatalar dağıtımdan <b>önce</b>, kod incelemesi ve IaC tarama araçlarıyla yakalanabilir.
+devre dışı bırakma, anahtarla yapılan tüm çağrıları CloudTrail'den inceleme, oluşturulan kaynakları temizleme). Altyapı
+çoğunlukla kodla (Terraform, CloudFormation — <i>Infrastructure as Code</i>) tanımlandığı için "public bucket" veya
+"0.0.0.0/0 SSH" gibi hatalar dağıtımdan <b>önce</b> yakalanabilir. Bunun için kod incelemesi ve IaC tarama araçları kullanılır.
 </div>
 
 <div class="warn-box">
 <b>⚠️ Sık yapılan hatalar ve kavram yanılgıları</b>
 <ul>
-  <li><b>"Bulut sağlayıcı güvenliği hallediyor."</b> Paylaşılan sorumluluk modelinde kimlik, yetki, ağ erişimi ve veri her zaman müşterinindir; sağlayıcı yanlış yapılandırmanızı sizin yerinize düzeltmez.</li>
-  <li><b>"Şifreleme açık, veri güvende."</b> Depolama şifrelemesi diskin çalınmasına karşı korur; bucket herkese açıksa veya rol aşırı yetkiliyse, servis veriyi yetkili isteğe <i>otomatik olarak çözerek</i> sunar.</li>
-  <li><b>Tek bir hesapta her şeyi çalıştırmak:</b> Test, geliştirme ve üretim ortamları aynı hesapta olduğunda bir test sunucusunun ele geçirilmesi üretime uzanabilir. Ortamları ayrı hesaplara/aboneliklere bölmek, etki alanını sınırlamanın en güçlü yollarındandır.</li>
-  <li><b>Root/global yönetici hesabıyla günlük iş yapmak:</b> Bu hesabın parolası veya oturumu çalınırsa tüm organizasyon tehlikeye girer; günlük işler en az yetkili rollerle yapılmalıdır.</li>
-  <li><b>Logları "sonra açarız" diye ertelemek:</b> CloudTrail veya akış logları olay anında kapalıysa geriye dönük inceleme yapılamaz; neyin sızdığını bilememek, bildirim yükümlülüklerini de zorlaştırır.</li>
+  <li><b>"Bulut sağlayıcı güvenliği hallediyor."</b> Paylaşılan sorumluluk modelinde kimlik, yetki, ağ erişimi ve veri her zaman müşterinindir. Sağlayıcı yanlış yapılandırmanızı sizin yerinize düzeltmez.</li>
+  <li><b>"Şifreleme açık, veri güvende."</b> Depolama şifrelemesi diskin çalınmasına karşı korur. Bucket herkese açıksa veya rol aşırı yetkiliyse servis, veriyi yetkili isteğe <i>otomatik olarak çözerek</i> sunar.</li>
+  <li><b>Tek bir hesapta her şeyi çalıştırmak:</b> Test, geliştirme ve üretim ortamları aynı hesapta olursa bir test sunucusunun ele geçirilmesi üretime uzanabilir. Ortamları ayrı hesaplara veya aboneliklere bölmek, etki alanını sınırlamanın en güçlü yollarındandır.</li>
+  <li><b>Root veya global yönetici hesabıyla günlük iş yapmak:</b> Bu hesabın parolası veya oturumu çalınırsa tüm organizasyon tehlikeye girer. Günlük işler en az yetkili rollerle yapılmalıdır.</li>
+  <li><b>Logları "sonra açarız" diye ertelemek:</b> CloudTrail veya akış logları olay anında kapalıysa geriye dönük inceleme yapılamaz. Neyin sızdığını bilememek, bildirim yükümlülüklerini de zorlaştırır.</li>
 </ul>
 </div>
 
 <h2>✍️ Çözümlü Örnekler</h2>
 
 <h3>Örnek 1 (Kolay) — Sorumluluk kimde?</h3>
-<p><b>Soru:</b> Aşağıdakilerin sorumlusu kim: (a) RDS (yönetimli veritabanı) motorunun işletim sistemi yaması,
+<p><b>Soru:</b> Aşağıdakilerin sorumlusu kim? (a) RDS (yönetimli veritabanı) motorunun işletim sistemi yaması,
 (b) RDS'in internete açık olup olmadığı, (c) EC2 üzerindeki Ubuntu'nun yaması, (d) veri merkezinin yangın koruması.</p>
-<p><b>Çözüm:</b> (a) RDS PaaS'tır; altındaki işletim sistemi sağlayıcının → <b>sağlayıcı</b>. (b) Ağ erişimi ve "publicly
-accessible" ayarı müşteri yapılandırmasıdır → <b>müşteri</b>. (c) EC2 IaaS'tır, misafir işletim sistemi müşterinin →
-<b>müşteri</b>. (d) Fiziksel tesis → <b>sağlayıcı</b>.</p>
+<p><b>Çözüm:</b> (a) RDS bir PaaS hizmetidir. Altındaki işletim sistemi sağlayıcının sorumluluğundadır: <b>sağlayıcı</b>.
+(b) Ağ erişimi ve "publicly accessible" ayarı müşteri yapılandırmasıdır: <b>müşteri</b>. (c) EC2 bir IaaS hizmetidir. Misafir
+işletim sistemi müşterinindir: <b>müşteri</b>. (d) Fiziksel tesis: <b>sağlayıcı</b>.</p>
 <p><b>Sonuç:</b> Sağlayıcı: a, d · Müşteri: b, c.</p>
-<p><b>Sık hata:</b> "Yönetimli servis kullanıyorum, güvenlik tamamen sağlayıcıda" sanmak. Erişim ve veri her zaman müşterinin.</p>
+<p><b>Sık hata:</b> Yönetimli servis kullanmanın güvenliği tamamen sağlayıcıya bıraktığını sanmak. Erişim ve veri her zaman müşterinindir.</p>
 
 <h3>Örnek 2 (Orta) — Politika değerlendirme</h3>
 <p><b>Soru:</b> Bir role iki politika bağlı:</p>
 <pre>P1: Allow  s3:*            Resource: arn:aws:s3:::proje-*/*
 P2: Deny   s3:DeleteObject Resource: *</pre>
-<p>Rol şu üç isteği yapıyor; sonuçlar ne olur? (i) <code>GetObject proje-a/x.csv</code>
+<p>Rol şu üç isteği yapıyor. Sonuçlar ne olur? (i) <code>GetObject proje-a/x.csv</code>
 (ii) <code>DeleteObject proje-a/x.csv</code> (iii) <code>GetObject muhasebe/y.csv</code></p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>(i) P2 eşleşmez (işlem farklı). P1 eşleşir (<code>proje-*</code> → proje-a). → <b>İzin</b>.</li>
-  <li>(ii) P2 açık Deny ile eşleşir → diğer her şeye bakılmaksızın <b>Ret</b>.</li>
-  <li>(iii) P2 eşleşmez; P1 kaynağı eşleşmez (muhasebe ≠ proje-*). Hiç Allow yok → <b>örtük ret</b>.</li>
+  <li>(i) P2 eşleşmez, çünkü işlem farklıdır. P1 eşleşir (<code>proje-*</code> → proje-a). → <b>İzin</b>.</li>
+  <li>(ii) P2 açık Deny ile eşleşir. Diğer politikalara bakılmadan <b>Ret</b>.</li>
+  <li>(iii) P2 eşleşmez. P1'in kaynağı da eşleşmez (muhasebe ≠ proje-*). Hiç Allow yoktur. → <b>örtük ret</b>.</li>
 </ol>
 <p><b>Sonuç:</b> İzin, Ret (açık), Ret (örtük).</p>
-<p><b>Sık hata:</b> "Allow da var Deny de var, ilk yazılan kazanır" sanmak. Sıra önemsizdir; açık Deny her zaman kazanır.</p>
+<p><b>Sık hata:</b> Hem Allow hem Deny varsa ilk yazılan kazanır sanmak. Sıra önemli değildir. Açık Deny her zaman kazanır.</p>
 
 <h3>Örnek 3 (Orta) — En az yetkiye indirgeme</h3>
-<p><b>Soru:</b> Bir Lambda fonksiyonu yalnızca <code>siparisler</code> DynamoDB tablosuna kayıt ekliyor ve bir KMS
+<p><b>Soru:</b> Bir Lambda fonksiyonu yalnızca <code>siparisler</code> DynamoDB tablosuna kayıt ekliyor. Ayrıca bir KMS
 anahtarıyla şifreli veri yazıyor. Mevcut politikası <code>"Action": "*", "Resource": "*"</code>. Düzeltin.</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>Gerçekten kullanılan işlemleri belirle (CloudTrail logları / Access Analyzer politika üretimi): <code>dynamodb:PutItem</code>, <code>kms:GenerateDataKey</code>.</li>
-  <li>Kaynakları ARN ile daralt.</li>
+  <li>Gerçekten kullanılan işlemleri belirleyin (CloudTrail logları veya Access Analyzer politika üretimi): <code>dynamodb:PutItem</code>, <code>kms:GenerateDataKey</code>.</li>
+  <li>Kaynakları ARN ile daraltın.</li>
 </ol>
 <pre>{
   "Version": "2012-10-17",
@@ -362,41 +360,41 @@ anahtarıyla şifreli veri yazıyor. Mevcut politikası <code>"Action": "*", "Re
      "Resource": "arn:aws:kms:eu-central-1:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab"}
   ]
 }</pre>
-<p><b>Sonuç:</b> Fonksiyon ele geçirilse bile yalnızca o tabloya kayıt ekleyebilir; okuyamaz, silemez, başka servise dokunamaz.</p>
-<p><b>Sık hata:</b> Önce "çalışsın diye" geniş yetki verip sonra daraltmayı unutmak. Geliştirme ortamında bile dar başla, logdan genişlet.</p>
+<p><b>Sonuç:</b> Fonksiyon ele geçirilse bile yalnızca o tabloya kayıt ekleyebilir. Okuyamaz, silemez ve başka servise dokunamaz.</p>
+<p><b>Sık hata:</b> Önce "çalışsın diye" geniş yetki verip sonra daraltmayı unutmak. Geliştirme ortamında bile dar başlayın, logdan genişletin.</p>
 
 <h3>Örnek 4 (Orta) — Public bucket tespiti</h3>
-<p><b>Soru:</b> Bir denetim aracı şu bulguyu verdi: Bucket <code>pazarlama-gorseller</code> → <code>IsPublic: true</code>,
-bucket <code>musteri-yedekleri</code> → <code>IsPublic: true</code>. Hangisi için ne yaparsınız?</p>
+<p><b>Soru:</b> Bir denetim aracı şu bulguyu verdi: Bucket <code>pazarlama-gorseller</code> → <code>IsPublic: true</code>.
+Bucket <code>musteri-yedekleri</code> → <code>IsPublic: true</code>. Hangisi için ne yaparsınız?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>Veri sınıflandırması: Pazarlama görselleri zaten web sitesinde yayınlanıyor olabilir; yedekler kesinlikle gizli.</li>
-  <li><code>musteri-yedekleri</code>: Olay olarak ele al. Hemen Block Public Access'i aç; S3 sunucu erişim logları /
-  CloudTrail veri olaylarıyla dışarıdan erişim olup olmadığını incele; erişim varsa KVKK kapsamında ihlal bildirimi
-  sürecini başlat (Ders 21).</li>
-  <li><code>pazarlama-gorseller</code>: Herkese açık olması iş ihtiyacıysa bile, bucket'ı kapatıp CloudFront + OAC
-  üzerinden sun; böylece listeleme ve doğrudan erişim kapanır.</li>
+  <li>Veri sınıflandırması: Pazarlama görselleri zaten web sitesinde yayımlanıyor olabilir. Yedekler ise kesinlikle gizlidir.</li>
+  <li><code>musteri-yedekleri</code>: Olay olarak ele alın. Hemen Block Public Access'i açın. S3 sunucu erişim logları ve
+  CloudTrail veri olaylarıyla dışarıdan erişim olup olmadığını inceleyin. Erişim varsa KVKK kapsamında ihlal bildirimi
+  sürecini başlatın (Ders 21).</li>
+  <li><code>pazarlama-gorseller</code>: Herkese açık olması iş ihtiyacıysa bile bucket'ı kapatın. İçeriği CloudFront ve OAC
+  üzerinden sunun. Böylece listeleme ve doğrudan erişim kapanır.</li>
 </ol>
-<p><b>Sonuç:</b> Aynı bulgu, veriye göre farklı önceliktedir: yedekler kritik olay, görseller mimari iyileştirme.</p>
-<p><b>Sık hata:</b> Bucket'ı kapatıp logları incelemeyi unutmak: Veri önceden indirildiyse bu bilinmeli.</p>
+<p><b>Sonuç:</b> Aynı bulgu, veriye göre farklı önceliktedir. Yedekler kritik olaydır. Görseller ise mimari iyileştirmedir.</p>
+<p><b>Sık hata:</b> Bucket'ı kapatıp logları incelemeyi unutmak. Veri önceden indirildiyse bu bilinmelidir.</p>
 
 <h3>Örnek 5 (Zor) — SSRF savunmasını katmanlamak</h3>
 <p><b>Soru:</b> EC2 üzerindeki bir uygulamada "URL'den resim içe aktar" özelliği var. Güvenlik ekibi SSRF riski
 olduğunu düşünüyor. Uygulamayı ve altyapıyı nasıl korursunuz?</p>
 <p><b>Çözüm (katman katman):</b></p>
 <ol>
-  <li><b>Uygulama:</b> Yalnızca <code>https</code> şemasına izin ver; hedef alan adlarını izin listesiyle sınırla. Alan adını
-  çözümledikten <b>sonra</b> IP'yi kontrol et: özel (10/8, 172.16/12, 192.168/16), loopback (127/8) ve link-local
-  (169.254/16) aralıklarını reddet. Yönlendirmeleri (redirect) takip etme ya da her adımda yeniden denetle.</li>
-  <li><b>Ağ:</b> Uygulamanın dışarı çıkışını yalnızca bir egress proxy üzerinden ve izin listesiyle yap.</li>
-  <li><b>Örnek (instance):</b> IMDSv2'yi zorunlu kıl (<code>http-tokens required</code>), hop limit 1; metadata
-  gerekmiyorsa endpoint'i tamamen kapat.</li>
-  <li><b>Kimlik:</b> Örneğin rolünü en az yetkiye indir (Örnek 3); böylece kimlik bilgisi sızsa bile etki küçük kalır.</li>
-  <li><b>Tespit:</b> GuardDuty, örnek rolünün kimlik bilgilerinin AWS dışından kullanılmasını tespit edebilir; uyarıyı SOC'a bağla.</li>
+  <li><b>Uygulama:</b> Yalnızca <code>https</code> şemasına izin verin. Hedef alan adlarını izin listesiyle sınırlayın. Alan
+  adını çözümledikten <b>sonra</b> IP'yi kontrol edin. Özel (10/8, 172.16/12, 192.168/16), loopback (127/8) ve link-local
+  (169.254/16) aralıklarını reddedin. Yönlendirmeleri (redirect) takip etmeyin veya her adımda yeniden denetleyin.</li>
+  <li><b>Ağ:</b> Uygulamanın dış trafiğini yalnızca bir egress proxy üzerinden ve izin listesiyle yapın.</li>
+  <li><b>Örnek (instance):</b> IMDSv2'yi zorunlu kılın (<code>http-tokens required</code>) ve hop limit 1 yapın. Metadata
+  gerekmiyorsa endpoint'i tamamen kapatın.</li>
+  <li><b>Kimlik:</b> Rolü en az yetkiye indirin (Örnek 3). Böylece kimlik bilgisi sızsa bile etki küçük kalır.</li>
+  <li><b>Tespit:</b> GuardDuty, örnek rolünün kimlik bilgilerinin AWS dışından kullanıldığını tespit edebilir. Uyarıyı SOC'a bağlayın.</li>
 </ol>
-<p><b>Sonuç:</b> Tek bir önlem yerine beş katman; herhangi biri aşılsa bile diğerleri zinciri kırar.</p>
-<p><b>Sık hata:</b> Kullanıcı girdisinde "169.254" metnini aramak. Alternatif IP gösterimleri ve DNS ile bu kolayca
-atlanır; kontrol, <b>çözümlenmiş IP</b> üzerinde yapılmalıdır.</p>
+<p><b>Sonuç:</b> Tek bir önlem yerine beş katman vardır. Herhangi biri aşılsa bile diğerleri zinciri kırar.</p>
+<p><b>Sık hata:</b> Kullanıcı girdisinde "169.254" metnini aramak. Alternatif IP gösterimleri ve DNS ile bu kontrol kolayca
+atlanır. Kontrol, <b>çözümlenmiş IP</b> üzerinde yapılmalıdır.</p>
 
 <h2>Alıştırmalar</h2>
 <ol>
@@ -406,37 +404,38 @@ atlanır; kontrol, <b>çözümlenmiş IP</b> üzerinde yapılmalıdır.</p>
   <li>Bir politikada aynı işlem için hem Allow hem açık Deny eşleşirse sonuç nedir?
     <details><summary>Cevabı göster</summary>Ret. Açık Deny her zaman Allow'u ezer.</details></li>
   <li>Security Group ile Network ACL arasındaki iki farkı yazın.
-    <details><summary>Cevabı göster</summary>SG örnek düzeyinde ve stateful (dönüş trafiğine otomatik izin), yalnızca
-    izin kuralı içerir; NACL alt ağ düzeyinde ve stateless, izin ve ret kuralları sıralı değerlendirilir.</details></li>
+    <details><summary>Cevabı göster</summary>SG örnek düzeyindedir ve stateful'dır (dönüş trafiğine otomatik izin verir). Yalnızca
+    izin kuralı içerir. NACL alt ağ düzeyindedir ve stateless'tır. İzin ve ret kuralları sıralı değerlendirilir.</details></li>
   <li>Zarf şifrelemede veriyi şifreleyen anahtar nerede saklanır?
-    <details><summary>Cevabı göster</summary>Veri anahtarının yalnızca KMS ana anahtarıyla <b>şifrelenmiş</b> hâli verinin
-    yanında saklanır; düz hâli kullanıldıktan sonra bellekten silinir. Ana anahtar KMS'ten hiç çıkmaz.</details></li>
+    <details><summary>Cevabı göster</summary>Veri anahtarının yalnızca KMS ana anahtarıyla <b>şifrelenmiş</b> hâli, verinin
+    yanında saklanır. Düz hâli kullanıldıktan sonra bellekten silinir. Ana anahtar KMS'ten hiç çıkmaz.</details></li>
   <li>IMDSv2'nin SSRF'e karşı koruma sağlamasının iki teknik nedeni nedir?
-    <details><summary>Cevabı göster</summary>(1) Token almak için özel başlıklı PUT isteği gerekir; tipik SSRF GET ile
-    sınırlıdır. (2) Hop limit 1 sayesinde token yanıtı bir ağ atlamasından öteye ulaşmaz; ayrıca X-Forwarded-For
-    içeren isteklere token verilmez.</details></li>
-  <li>Bir geliştirici erişim anahtarını yanlışlıkla herkese açık bir GitHub deposuna yükledi. İlk üç adım?
-    <details><summary>Cevabı göster</summary>(1) Anahtarı hemen devre dışı bırak/sil (repodan silmek yetmez, geçmişte
-    kalır). (2) CloudTrail ile anahtarın sızdıktan sonra ne için kullanıldığını incele. (3) Oluşturulan kaynakları
-    temizle, gerekirse olay müdahalesi başlat; kalıcı çözüm olarak uzun ömürlü anahtar yerine roller ve gizli anahtar taraması kullan.</details></li>
+    <details><summary>Cevabı göster</summary>(1) Token almak için özel başlıklı PUT isteği gerekir. Tipik SSRF yalnızca GET ile
+    sınırlıdır. (2) Hop limit 1 sayesinde token yanıtı bir ağ atlamasından öteye ulaşmaz. Ayrıca X-Forwarded-For içeren
+    isteklere token verilmez.</details></li>
+  <li>Bir geliştirici erişim anahtarını yanlışlıkla herkese açık bir GitHub deposuna yükledi. İlk üç adım nedir?
+    <details><summary>Cevabı göster</summary>(1) Anahtarı hemen devre dışı bırakın veya silin. Repodan silmek yetmez, çünkü anahtar
+    geçmişte kalır. (2) CloudTrail ile anahtarın sızdıktan sonra ne için kullanıldığını inceleyin. (3) Oluşturulan kaynakları
+    temizleyin ve gerekirse olay müdahalesi başlatın. Kalıcı çözüm olarak uzun ömürlü anahtar yerine roller ve gizli anahtar
+    taraması kullanın.</details></li>
 </ol>
 
 <div class="tip-box">
 <b>📌 Özet</b>
 <ul>
-  <li>Sağlayıcı bulutun, müşteri buluttakinin güvenliğinden sorumludur; veri ve erişim her zaman müşteride.</li>
-  <li>IAM: varsayılan ret, açık Deny her şeyi ezer; joker karakterlerden kaçın, makineler için roller kullan.</li>
-  <li>KMS + zarf şifreleme: ana anahtar HSM'de kalır, her kullanım loglanır.</li>
-  <li>VPC: veritabanları private subnet'te, SSH/RDP internete kapalı, akış logları SIEM'de.</li>
-  <li>S3: Block Public Access açık, ACL'ler kapalı, sürekli denetim.</li>
-  <li>SSRF'e karşı: girdi doğrulama + egress kontrolü + IMDSv2 + en az yetkili rol + tespit.</li>
+  <li>Sağlayıcı bulutun, müşteri buluttakinin güvenliğinden sorumludur. Veri ve erişim her zaman müşteridedir.</li>
+  <li>IAM: varsayılan ret, açık Deny her şeyi ezer. Joker karakterlerden kaçının, makineler için roller kullanın.</li>
+  <li>KMS ve zarf şifreleme: ana anahtar HSM'de kalır, her kullanım loglanır.</li>
+  <li>VPC: veritabanları private subnet'te olur. SSH ve RDP internete kapalıdır. Akış logları SIEM'de tutulur.</li>
+  <li>S3: Block Public Access açık, ACL'ler kapalı, sürekli denetim yapılır.</li>
+  <li>SSRF'e karşı girdi doğrulama, egress kontrolü, IMDSv2, en az yetkili rol ve tespit birlikte kullanılır.</li>
 </ul>
 </div>
 
 <hr>
 <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:18px 0 60px;"><a href="/blog/siber/data22/index.html">← Ders 22</a><a href="/blog/siber/index.html">📚 Siber Güvenlik ana sayfası</a><a href="/blog/siber/data24/index.html">Ders 24 →</a></div>
             </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

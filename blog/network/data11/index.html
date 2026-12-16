@@ -88,122 +88,121 @@
       <header class="post-header">
         <h2 class="post-title">11. Ağ Güvenliği ve VPN</h2>
       </header>
-        <article class="post-content" style="text-align:justify">
-            <div class="container">
+        <article class="post-content" style="text-align:justify">            <div class="container">
 
 <div class="goal-box">
 <b>🎯 Bu derste öğreneceklerin</b>
 <ul>
 <li>Güvenliğin temel hedeflerini (CIA üçlüsü) ve tipik ağ saldırılarını tanımak,</li>
-<li>Güvenlik duvarı türlerini ve <b>ACL</b> kurallarının işlenme sırasını uygulamak, wildcard maske hesaplamak,</li>
-<li>Simetrik/asimetrik şifreleme, özet (hash) ve Diffie-Hellman anahtar değişimini açıklamak,</li>
-<li>IPsec (AH, ESP, IKE; taşıma/tünel modu) ve ek yük hesabını yapmak,</li>
+<li>Güvenlik duvarı türlerini tanımak ve <b>ACL</b> kurallarının işlenme sırasını uygulamak, wildcard maske hesaplamak,</li>
+<li>Simetrik ve asimetrik şifrelemeyi, özet (hash) fonksiyonunu ve Diffie-Hellman anahtar değişimini açıklamak,</li>
+<li>IPsec'i (AH, ESP, IKE; taşıma ve tünel modu) açıklamak ve ek yük hesabını yapmak,</li>
 <li>TLS el sıkışmasını ve VPN türlerini karşılaştırmak.</li>
 </ul>
 </div>
 
-<h2>Sezgi</h2>
-<p>İnternet, tasarlandığında güvenilir akademik kullanıcılar için düşünülmüştü: IP, TCP, DNS, SMTP başlangıçta hiçbir şifreleme veya kimlik doğrulama içermez. Bu yüzden güvenlik sonradan <b>katmanlara eklenmiştir</b>: ağ katmanında IPsec, taşıma/uygulama arasında TLS, sınırda güvenlik duvarları. Bir binanın güvenliği gibi düşün: kapıda güvenlik görevlisi (firewall), kapalı zarflar (şifreleme), mühür (bütünlük) ve kimlik kartı (kimlik doğrulama).</p>
+<h2>Genel Bakış</h2>
+<p>İnternet tasarlandığında güvenilir akademik kullanıcılar için düşünülmüştü. IP, TCP, DNS ve SMTP başlangıçta şifreleme ya da kimlik doğrulama içermez. Bu yüzden güvenlik sonradan katmanlara eklenmiştir. Ağ katmanında IPsec, taşıma ve uygulama katmanı arasında TLS, sınırda ise güvenlik duvarları kullanılır. Her biri farklı bir iş yapar. Güvenlik duvarı trafiği denetler. Şifreleme veriyi okunmaz hale getirir. Bütünlük kodu değişikliği tespit eder. Kimlik doğrulama karşı tarafın kim olduğunu doğrular.</p>
 
 <h2>1. Temel hedefler ve tehditler</h2>
 <ul>
-<li><b>Gizlilik</b> (Confidentiality): Veriyi yalnızca yetkili kişiler okuyabilir → şifreleme.</li>
-<li><b>Bütünlük</b> (Integrity): Veri yolda değiştirilmemiştir → hash, MAC/HMAC.</li>
-<li><b>Erişilebilirlik</b> (Availability): Hizmet çalışır durumdadır → DoS koruması, yedeklilik.</li>
-<li>Ek olarak: <b>kimlik doğrulama</b> (authentication — karşı taraf iddia ettiği kişi mi?) ve <b>inkâr edilemezlik</b> (non-repudiation — dijital imza).</li>
+<li><b>Gizlilik</b> (Confidentiality): Veriyi yalnızca yetkili kişiler okuyabilir. Bunu şifreleme sağlar.</li>
+<li><b>Bütünlük</b> (Integrity): Veri yolda değiştirilmemiştir. Bunu hash ve MAC/HMAC sağlar.</li>
+<li><b>Erişilebilirlik</b> (Availability): Hizmet çalışır durumdadır. Bunu DoS koruması ve yedeklilik sağlar.</li>
+<li>Ek olarak: <b>kimlik doğrulama</b> (authentication) karşı tarafın iddia ettiği kişi olup olmadığını denetler. <b>İnkâr edilemezlik</b> (non-repudiation) dijital imza ile sağlanır.</li>
 </ul>
 <table>
 <tr><th>Saldırı</th><th>Nasıl çalışır?</th><th>Savunma</th></tr>
-<tr><td>Dinleme (sniffing)</td><td>Şifresiz trafiği yakalamak</td><td>TLS, IPsec, SSH</td></tr>
-<tr><td>Ortadaki adam (MITM)</td><td>İki taraf arasına girip trafiği okumak/değiştirmek</td><td>Sertifika doğrulama, karşılıklı kimlik doğrulama</td></tr>
-<tr><td>ARP zehirleme (spoofing)</td><td>Sahte ARP yanıtıyla ağ geçidinin MAC'ini taklit etmek</td><td>Dynamic ARP Inspection, statik ARP</td></tr>
-<tr><td>IP sahteciliği (spoofing)</td><td>Kaynak IP'yi sahte yazmak</td><td>Giriş filtreleme (BCP 38, uRPF)</td></tr>
-<tr><td>SYN seli (SYN flood)</td><td>Binlerce yarım açık bağlantıyla sunucu tablosunu doldurmak</td><td>SYN cookie, hız sınırlama</td></tr>
-<tr><td>DDoS / yansıtma-yükseltme</td><td>Botnet; küçük sorguya büyük yanıt veren sunucuları (DNS, NTP) sahte kaynakla kullanmak</td><td>Trafik temizleme (scrubbing), anycast, açık çözücüleri kapatmak</td></tr>
-<tr><td>DNS önbellek zehirleme</td><td>Çözücüye sahte kayıt yerleştirmek</td><td>DNSSEC, rastgele kaynak port/ID</td></tr>
-<tr><td>Port tarama</td><td>Açık servisleri keşfetmek (nmap)</td><td>Gereksiz portları kapatmak, IDS</td></tr>
+<tr><td>Dinleme (sniffing)</td><td>Şifresiz trafiği yakalar</td><td>TLS, IPsec, SSH</td></tr>
+<tr><td>Ortadaki adam (MITM)</td><td>İki taraf arasına girer. Trafiği okur veya değiştirir.</td><td>Sertifika doğrulama, karşılıklı kimlik doğrulama</td></tr>
+<tr><td>ARP zehirleme (spoofing)</td><td>Sahte ARP yanıtıyla ağ geçidinin MAC adresini taklit eder</td><td>Dynamic ARP Inspection, statik ARP</td></tr>
+<tr><td>IP sahteciliği (spoofing)</td><td>Kaynak IP adresini sahte yazar</td><td>Giriş filtreleme (BCP 38, uRPF)</td></tr>
+<tr><td>SYN seli (SYN flood)</td><td>Binlerce yarım açık bağlantıyla sunucu tablosunu doldurur</td><td>SYN cookie, hız sınırlama</td></tr>
+<tr><td>DDoS / yansıtma-yükseltme</td><td>Botnet kullanır. Küçük sorguya büyük yanıt veren sunucuları (DNS, NTP) sahte kaynakla kullanır.</td><td>Trafik temizleme (scrubbing), anycast, açık çözücüleri kapatmak</td></tr>
+<tr><td>DNS önbellek zehirleme</td><td>Çözücüye sahte kayıt yerleştirir</td><td>DNSSEC, rastgele kaynak port ve ID</td></tr>
+<tr><td>Port tarama</td><td>Açık servisleri keşfeder (nmap)</td><td>Gereksiz portları kapatmak, IDS</td></tr>
 </table>
 
 <h2>2. Güvenlik duvarları (firewall)</h2>
 <table>
 <tr><th>Tür</th><th>Neye bakar?</th><th>Not</th></tr>
-<tr><td>Paket filtreleme (durumsuz)</td><td>Her paketin IP, port, protokol bilgisi</td><td>Hızlı; bağlantı bağlamını bilmez (router ACL'leri)</td></tr>
-<tr><td>Durum bilgili (stateful)</td><td>Bağlantı tablosu: dönüş trafiği otomatik izinli</td><td>Günümüzün standardı</td></tr>
-<tr><td>Uygulama katmanı / proxy</td><td>HTTP, DNS içeriği</td><td>Ayrıntılı ama yavaş; WAF (Web Application Firewall)</td></tr>
+<tr><td>Paket filtreleme (durumsuz)</td><td>Her paketin IP, port ve protokol bilgisi</td><td>Hızlıdır. Bağlantı bağlamını bilmez (router ACL'leri).</td></tr>
+<tr><td>Durum bilgili (stateful)</td><td>Bağlantı tablosu. Dönüş trafiğine otomatik izin verir.</td><td>Günümüzün standardı</td></tr>
+<tr><td>Uygulama katmanı / proxy</td><td>HTTP ve DNS içeriği</td><td>Ayrıntılıdır ama yavaştır. WAF (Web Application Firewall) bu türdendir.</td></tr>
 <tr><td>Yeni nesil (NGFW)</td><td>Uygulama tanıma, IPS, kullanıcı kimliği, TLS inceleme</td><td>L3–L7 birleşik</td></tr>
 </table>
-<p><b>DMZ</b> (Demilitarized Zone): İnternete açık sunucuların (web, mail) konduğu, iç ağdan ayrı tutulan ara bölge. <b>IDS</b> (Intrusion Detection System) saldırıyı tespit edip uyarır; <b>IPS</b> (Intrusion Prevention System) ayrıca engeller.</p>
+<p><b>DMZ</b> (Demilitarized Zone), İnternete açık sunucuların (web, mail) yerleştirildiği ve iç ağdan ayrı tutulan ara bölgedir. <b>IDS</b> (Intrusion Detection System) saldırıyı tespit eder ve uyarır. <b>IPS</b> (Intrusion Prevention System) ise saldırıyı ayrıca engeller.</p>
 
 <h3>ACL (Access Control List) kuralları</h3>
 <ol>
-<li>Kurallar <b>yukarıdan aşağı</b> sırayla denenir; <b>ilk eşleşen</b> kural uygulanır, gerisine bakılmaz.</li>
-<li>Hiçbiri eşleşmezse listenin sonundaki görünmez <b>"deny any" (örtük reddet)</b> uygulanır.</li>
-<li>Bu yüzden <b>özel kurallar üste, genel kurallar alta</b> yazılır.</li>
+<li>Kurallar <b>yukarıdan aşağıya</b> sırayla denenir. <b>İlk eşleşen</b> kural uygulanır. Sonraki kurallara bakılmaz.</li>
+<li>Hiçbir kural eşleşmezse listenin sonundaki görünmez <b>"deny any" (örtük reddet)</b> uygulanır.</li>
+<li>Bu nedenle <b>özel kurallar üste, genel kurallar alta</b> yazılır.</li>
 </ol>
-<p>Cisco ACL'lerinde maske yerine <b>wildcard maske</b> kullanılır: 0 = "bu bit eşleşmeli", 1 = "önemsiz". Wildcard = 255.255.255.255 − alt ağ maskesi. Standart ACL (1–99) yalnızca kaynak IP'ye bakar → hedefe yakın uygulanır; genişletilmiş ACL (100–199) kaynak/hedef IP, protokol ve porta bakar → kaynağa yakın uygulanır.</p>
+<p>Cisco ACL'lerinde maske yerine <b>wildcard maske</b> kullanılır. 0 bit, eşleşmesi gereken bit demektir. 1 bit ise önemsiz bit demektir. Wildcard = 255.255.255.255 − alt ağ maskesi. Standart ACL (1–99) yalnızca kaynak IP'ye bakar. Hedefe yakın uygulanır. Genişletilmiş ACL (100–199) kaynak ve hedef IP'ye, protokole ve porta bakar. Kaynağa yakın uygulanır.</p>
 <pre>access-list 110 permit tcp 192.168.10.0 0.0.0.255 any eq 443
 access-list 110 deny   tcp any host 10.0.0.5 eq 22
 access-list 110 permit ip  any any</pre>
 
 <h2>3. Kriptografi temelleri</h2>
 <ul>
-<li><b>Simetrik şifreleme:</b> Aynı gizli anahtar ile şifrele/çöz. Hızlı (AES-128/256, ChaCha20). Sorun: anahtarı güvenle paylaşmak.</li>
-<li><b>Asimetrik (açık anahtarlı) şifreleme:</b> Açık anahtar ile şifrelenen yalnızca özel anahtar ile çözülür (RSA, ECC). Yavaş; anahtar değişimi ve dijital imza için kullanılır.</li>
-<li><b>Özet fonksiyonu</b> (hash): Her girdiden sabit uzunlukta "parmak izi" üretir, geri döndürülemez (SHA-256). <b>HMAC</b>: anahtarlı hash → bütünlük + kimlik doğrulama.</li>
-<li><b>Dijital sertifika:</b> Bir açık anahtarın kime ait olduğunu bir <b>Sertifika Otoritesi</b>nin (CA) imzasıyla belgeleyen X.509 belgesi.</li>
-<li><b>Diffie-Hellman (DH):</b> İki tarafın güvensiz kanal üzerinden, anahtarı hiç göndermeden ortak gizli değer üretmesi: açık \(p, g\); Ayşe \(A = g^a \bmod p\), Bora \(B = g^b \bmod p\) gönderir; ikisi de \(K = B^a = A^b = g^{ab} \bmod p\) hesaplar.</li>
+<li><b>Simetrik şifreleme:</b> Aynı gizli anahtarla şifreleme ve çözme yapılır. Hızlıdır (AES-128/256, ChaCha20). Sorun, anahtarı güvenle paylaşmaktır.</li>
+<li><b>Asimetrik (açık anahtarlı) şifreleme:</b> Açık anahtarla şifrelenen veri yalnızca özel anahtarla çözülür (RSA, ECC). Yavaştır. Anahtar değişimi ve dijital imza için kullanılır.</li>
+<li><b>Özet fonksiyonu</b> (hash): Her girdiden sabit uzunlukta bir "parmak izi" üretir. Bu işlem geri döndürülemez (SHA-256). <b>HMAC</b> anahtarlı bir hash'tir. Bütünlük ve kimlik doğrulama sağlar.</li>
+<li><b>Dijital sertifika:</b> Bir açık anahtarın kime ait olduğunu, bir <b>Sertifika Otoritesi</b> (CA) imzasıyla belgeleyen X.509 belgesidir.</li>
+<li><b>Diffie-Hellman (DH):</b> İki taraf, anahtarı göndermeden güvensiz kanal üzerinden ortak gizli değer üretir. Açık değerler \(p, g\) şeklindedir. Ayşe \(A = g^a \bmod p\), Bora \(B = g^b \bmod p\) gönderir. İkisi de \(K = B^a = A^b = g^{ab} \bmod p\) değerini hesaplar.</li>
 </ul>
 
 <h2>4. IPsec</h2>
-<p>IP katmanında güvenlik sağlayan protokol takımı; üstündeki tüm trafiği (TCP, UDP, ICMP) korur.</p>
+<p>IPsec, IP katmanında güvenlik sağlayan protokol takımıdır. Üstündeki tüm trafiği (TCP, UDP, ICMP) korur.</p>
 <table>
 <tr><th>Bileşen</th><th>Görev</th></tr>
-<tr><td><b>AH</b> (Authentication Header, IP proto 51)</td><td>Bütünlük + kimlik doğrulama (dış IP başlığı dahil); <b>şifreleme yok</b>. NAT ile uyumsuz.</td></tr>
-<tr><td><b>ESP</b> (Encapsulating Security Payload, IP proto 50)</td><td>Şifreleme + bütünlük + kimlik doğrulama. Pratikte hep ESP kullanılır.</td></tr>
-<tr><td><b>IKE</b> (Internet Key Exchange, UDP 500 / NAT-T 4500)</td><td>Tarafların kimliğini doğrular, DH ile anahtar üretir, <b>SA</b> (Security Association — tek yönlü güvenlik parametreleri anlaşması) kurar. IKEv2 güncel sürüm.</td></tr>
+<tr><td><b>AH</b> (Authentication Header, IP proto 51)</td><td>Bütünlük ve kimlik doğrulama sağlar. Dış IP başlığı da kapsamdadır. <b>Şifreleme yoktur.</b> NAT ile uyumsuzdur.</td></tr>
+<tr><td><b>ESP</b> (Encapsulating Security Payload, IP proto 50)</td><td>Şifreleme, bütünlük ve kimlik doğrulama sağlar. Pratikte hep ESP kullanılır.</td></tr>
+<tr><td><b>IKE</b> (Internet Key Exchange, UDP 500 / NAT-T 4500)</td><td>Tarafların kimliğini doğrular. DH ile anahtar üretir. <b>SA</b> (Security Association, tek yönlü güvenlik parametreleri anlaşması) kurar. IKEv2 güncel sürümdür.</td></tr>
 </table>
 <ul>
-<li><b>Taşıma modu</b> (transport): Orijinal IP başlığı korunur, yalnızca yük (TCP/UDP + veri) korunur. Uç–uç (host-host) kullanım.</li>
-<li><b>Tünel modu</b> (tunnel): Tüm orijinal paket şifrelenir ve <b>yeni bir IP başlığı</b> eklenir. Site–site VPN'lerde (ağ geçidi–ağ geçidi) kullanılır; iç adresler gizlenir.</li>
+<li><b>Taşıma modu</b> (transport): Orijinal IP başlığı korunur. Yalnızca yük (TCP/UDP ve veri) korunur. Uçtan uca (host-host) kullanılır.</li>
+<li><b>Tünel modu</b> (tunnel): Tüm orijinal paket şifrelenir ve <b>yeni bir IP başlığı</b> eklenir. Site–site VPN'lerde (ağ geçidi–ağ geçidi) kullanılır. İç adresler gizlenir.</li>
 </ul>
 <pre>Taşıma: [IP][ESP başlık][ TCP | Veri | ESP kuyruk ][ICV]
 Tünel : [Yeni IP][ESP başlık][ Orij. IP | TCP | Veri | ESP kuyruk ][ICV]
                               └──────── şifreli ─────────┘</pre>
-<p>ESP alanları: SPI + sıra no = 8 bayt başlık; AES-CBC için 16 bayt <b>IV</b> (başlatma vektörü); şifrelenen kısım + 2 bayt kuyruk (pad uzunluğu, next header) 16'nın katına <b>dolgu</b> ile tamamlanır; sonda bütünlük değeri <b>ICV</b> (HMAC-SHA1-96 için 12 bayt).</p>
+<p>ESP alanları şöyledir. SPI ve sıra numarası 8 bayt başlık oluşturur. AES-CBC için 16 bayt <b>IV</b> (başlatma vektörü) kullanılır. Şifrelenen kısım, 2 bayt kuyruk (pad uzunluğu, next header) ile birlikte 16'nın katına <b>dolgu</b> ile tamamlanır. Paketin sonunda <b>ICV</b> bütünlük değeri bulunur. HMAC-SHA1-96 için bu değer 12 bayttır.</p>
 
 <h2>5. SSL/TLS</h2>
-<p><b>TLS</b> (Transport Layer Security), TCP üzerinde uygulama verisini şifreler (HTTPS, IMAPS, SMTPS). SSL eski adıdır; SSL 2.0/3.0 ve TLS 1.0/1.1 güvensiz kabul edilir.</p>
+<p><b>TLS</b> (Transport Layer Security), TCP üzerinde uygulama verisini şifreler (HTTPS, IMAPS, SMTPS). SSL eski adıdır. SSL 2.0/3.0 ve TLS 1.0/1.1 güvensiz kabul edilir.</p>
 <ol>
-<li><b>ClientHello:</b> Desteklenen sürümler, şifre takımları (cipher suite), rastgele sayı, (TLS 1.3'te) DH anahtar payı.</li>
-<li><b>ServerHello + Sertifika:</b> Seçilen takım, sunucunun sertifikası ve DH payı.</li>
+<li><b>ClientHello:</b> İstemci, desteklediği sürümleri, şifre takımlarını (cipher suite) ve rastgele bir sayı gönderir. TLS 1.3'te DH anahtar payını da ekler.</li>
+<li><b>ServerHello + Sertifika:</b> Sunucu seçilen takımı, kendi sertifikasını ve DH payını gönderir.</li>
 <li>İstemci sertifika zincirini CA'ya kadar doğrular ve alan adını kontrol eder.</li>
-<li>İki taraf DH ile ortak gizli değeri, ondan da simetrik oturum anahtarlarını türetir; <b>Finished</b> mesajları ile el sıkışmanın bütünlüğü doğrulanır.</li>
+<li>İki taraf DH ile ortak gizli değeri üretir. Bu değerden simetrik oturum anahtarlarını türetir. <b>Finished</b> mesajlarıyla el sıkışmanın bütünlüğü doğrulanır.</li>
 </ol>
-<p><b>TLS 1.2</b> el sıkışması 2 RTT, <b>TLS 1.3</b> 1 RTT (tekrar bağlantıda 0-RTT) sürer. TLS 1.3 yalnızca <b>ileri gizlilik</b> (forward secrecy — sunucunun özel anahtarı ileride çalınsa bile eski oturumlar çözülemez) sağlayan (EC)DHE anahtar değişimine izin verir.</p>
+<p><b>TLS 1.2</b> el sıkışması 2 RTT sürer. <b>TLS 1.3</b> ise 1 RTT sürer. Tekrar bağlantıda 0-RTT kullanılabilir. TLS 1.3 yalnızca <b>ileri gizlilik</b> (forward secrecy) sağlayan (EC)DHE anahtar değişimine izin verir. İleri gizlilik, sunucunun özel anahtarı ileride çalınsa bile eski oturumların çözülemeyeceği anlamına gelir.</p>
 
 <h2>6. VPN (Virtual Private Network)</h2>
 <table>
 <tr><th>Tür</th><th>Kullanım</th><th>Teknoloji</th></tr>
-<tr><td>Site–site</td><td>İki şube ağını İnternet üzerinden birleştirmek</td><td>IPsec tünel modu, GRE over IPsec</td></tr>
-<tr><td>Uzaktan erişim (remote access)</td><td>Evdeki çalışanı şirket ağına bağlamak</td><td>IPsec/IKEv2, SSL VPN (OpenVPN, AnyConnect), WireGuard</td></tr>
-<tr><td>SSL VPN (clientless)</td><td>Tarayıcı üzerinden belirli uygulamalara erişim</td><td>TLS/HTTPS portalı</td></tr>
+<tr><td>Site–site</td><td>İki şube ağını İnternet üzerinden birleştirir</td><td>IPsec tünel modu, GRE over IPsec</td></tr>
+<tr><td>Uzaktan erişim (remote access)</td><td>Evdeki çalışanı şirket ağına bağlar</td><td>IPsec/IKEv2, SSL VPN (OpenVPN, AnyConnect), WireGuard</td></tr>
+<tr><td>SSL VPN (clientless)</td><td>Tarayıcı üzerinden belirli uygulamalara erişim sağlar</td><td>TLS/HTTPS portalı</td></tr>
 </table>
-<p><b>Bölünmüş tünel</b> (split tunneling): Yalnızca şirket trafiği VPN'den, geri kalanı doğrudan İnternete gider; bant genişliği tasarrufu sağlar ama güvenlik politikasını zayıflatabilir.</p>
+<p><b>Bölünmüş tünel</b> (split tunneling): Yalnızca şirket trafiği VPN'den geçer. Geri kalan trafik doğrudan İnternete gider. Bu bant genişliği tasarrufu sağlar. Ancak güvenlik politikasını zayıflatabilir.</p>
 
 <h3>Katmanlara göre güvenlik: Hangi mekanizma neyi korur?</h3>
-<p>Bu derste gördüğün mekanizmalar, Ders 1'deki katman modelinin farklı seviyelerinde çalışır ve her biri yalnızca kendi katmanının üstündeki veriyi korur:</p>
+<p>Bu derste gördüğünüz mekanizmalar, Ders 1'deki katman modelinin farklı seviyelerinde çalışır. Her mekanizma yalnızca kendi katmanının üstündeki veriyi korur.</p>
 <table>
 <tr><th>Katman</th><th>Mekanizma</th><th>Korunan</th><th>Açıkta kalan</th></tr>
-<tr><td>Uygulama / TLS</td><td>HTTPS, IMAPS, SSH</td><td>Uygulama verisi, URL yolu, çerezler</td><td>IP adresleri, portlar, (çoğunlukla) alan adı (SNI)</td></tr>
-<tr><td>Ağ</td><td>IPsec (tünel modu)</td><td>Orijinal paketin tamamı, iç IP adresleri dahil</td><td>Ağ geçitlerinin dış IP'leri</td></tr>
+<tr><td>Uygulama / TLS</td><td>HTTPS, IMAPS, SSH</td><td>Uygulama verisi, URL yolu, çerezler</td><td>IP adresleri, portlar ve çoğunlukla alan adı (SNI)</td></tr>
+<tr><td>Ağ</td><td>IPsec (tünel modu)</td><td>Orijinal paketin tamamı, iç IP adresleri dahil</td><td>Ağ geçitlerinin dış IP adresleri</td></tr>
 <tr><td>Veri bağlantı</td><td>WPA2/WPA3, 802.1AE (MACsec)</td><td>Tek bir bağlantı (ör. telefon ↔ erişim noktası)</td><td>Erişim noktasından sonraki yol</td></tr>
 </table>
-<p>Benzetme: TLS mektubun kendisini şifreli yazmak, IPsec tünel modu mektubu kilitli bir kutuya koyup kutunun üzerine yalnızca şubelerin adresini yazmak, Wi-Fi şifrelemesi ise mektubu sadece evden postaneye kadar kilitli bir çantada taşımaktır. Bu yüzden şifreli bir Wi-Fi ağında bile hassas veri için TLS gerekir; gerçek sistemler de katmanları birlikte kullanır.</p>
+<p>TLS, mesajın kendisini şifreler. IPsec tünel modu, orijinal paketi yeni bir paketin içine koyar. Dış paket yalnızca ağ geçitlerinin adreslerini taşır. Wi-Fi şifrelemesi ise yalnızca kablosuz bağlantıyı korur. Yani telefon ile erişim noktası arasını. Erişim noktasından sonraki yol korunmaz. Bu nedenle şifreli bir Wi-Fi ağında bile hassas veri için TLS gerekir. Gerçek sistemler katmanları birlikte kullanır.</p>
 <h3>Sık yapılan kavram yanılgıları</h3>
 <ul>
-<li><b>"Şifreleme bütünlüğü de sağlar."</b> Şifreleme okunmayı engeller ama değişikliği her zaman fark ettirmez; bütünlük için HMAC veya AES-GCM gibi kimlik doğrulamalı şifreleme gerekir (ESP'deki ICV alanı bu yüzden vardır).</li>
-<li><b>"Güvenlik duvarı varsa iç ağdaki tehditlere karşı korunuyoruz."</b> Sınırdaki duvar yalnızca içinden geçen trafiği görür; iç ağdaki iki cihaz arasındaki trafik ve ele geçirilmiş bir iç cihaz için iç segmentasyon ve uç nokta koruması gerekir.</li>
-<li><b>"Açık anahtarın gizli tutulması gerekir."</b> Açık anahtar herkesle paylaşılabilir; gizli kalması gereken özel anahtardır. Asıl sorun, açık anahtarın gerçekten iddia edilen kişiye ait olduğundan emin olmaktır; sertifikalar bunu çözer.</li>
+<li><b>"Şifreleme bütünlüğü de sağlar."</b> Şifreleme okunmayı engeller. Ancak değişikliği her zaman fark ettirmez. Bütünlük için HMAC veya AES-GCM gibi kimlik doğrulamalı şifreleme gerekir. ESP'deki ICV alanı bu nedenle vardır.</li>
+<li><b>"Güvenlik duvarı varsa iç ağdaki tehditlere karşı korunuyoruz."</b> Sınırdaki güvenlik duvarı yalnızca içinden geçen trafiği görür. İç ağdaki iki cihaz arasındaki trafiği sınır duvarı görmez. Ele geçirilmiş bir iç cihaz için iç segmentasyon ve uç nokta koruması gerekir.</li>
+<li><b>"Açık anahtarın gizli tutulması gerekir."</b> Açık anahtar herkesle paylaşılabilir. Gizli kalması gereken, özel anahtardır. Asıl sorun, açık anahtarın iddia edilen kişiye ait olduğundan emin olmaktır. Sertifikalar bunu çözer.</li>
 </ul>
 
 <h2>✍️ Çözümlü Örnekler</h2>
@@ -223,16 +222,16 @@ Tünel : [Yeni IP][ESP başlık][ Orij. IP | TCP | Veri | ESP kuyruk ][ICV]
 
 <div class="ex-box">
 <h4>Örnek 2 (orta) — ACL değerlendirme</h4>
-<p><b>Soru:</b> Yukarıdaki ACL 110 (1: 192.168.10.0/24'ten her yere 443 izin; 2: her yerden 10.0.0.5'e 22 reddet; 3: her şeye izin) router'ın iç arayüzüne "in" yönünde uygulanmış. Paketler: (a) 192.168.10.7 → 10.0.0.5:22 TCP, (b) 192.168.10.7 → 8.8.8.8:443 TCP, (c) 192.168.20.3 → 10.0.0.5:22 TCP, (d) 192.168.20.3 → 8.8.8.8:53 UDP.</p>
+<p><b>Soru:</b> Yukarıdaki ACL 110, router'ın iç arayüzüne "in" yönünde uygulanmıştır. Kurallar şunlardır: 1) 192.168.10.0/24 ağından her yere 443 izin ver. 2) Her yerden 10.0.0.5'e 22 reddet. 3) Her şeye izin ver. Paketler: (a) 192.168.10.7 → 10.0.0.5:22 TCP, (b) 192.168.10.7 → 8.8.8.8:443 TCP, (c) 192.168.20.3 → 10.0.0.5:22 TCP, (d) 192.168.20.3 → 8.8.8.8:53 UDP.</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>(a) Kural 1: port 22 ≠ 443 ✘; kural 2: hedef 10.0.0.5:22 ✔ → <b>deny</b>.</li>
-<li>(b) Kural 1 ✔ → <b>permit</b>.</li>
-<li>(c) Kural 1: kaynak 192.168.20.x ✘; kural 2 ✔ → <b>deny</b>.</li>
-<li>(d) Kural 1 ✘ (UDP), kural 2 ✘, kural 3 ✔ → <b>permit</b>.</li>
+<li>(a) Kural 1: port 22 ≠ 443, eşleşmez. Kural 2: hedef 10.0.0.5:22, eşleşir → <b>deny</b>.</li>
+<li>(b) Kural 1 eşleşir → <b>permit</b>.</li>
+<li>(c) Kural 1: kaynak 192.168.20.x, eşleşmez. Kural 2 eşleşir → <b>deny</b>.</li>
+<li>(d) Kural 1 eşleşmez (UDP). Kural 2 eşleşmez. Kural 3 eşleşir → <b>permit</b>.</li>
 </ol>
 <div class="ex-res"><b>Sonuç:</b> deny, permit, deny, permit.</div>
-<p><b>⚠️ Sık hata:</b> Kural 3'ü (permit ip any any) en üste yazmak: Bu durumda her şey ilk kuralda izinli olur ve SSH engeli hiç çalışmaz.</p>
+<p><b>⚠️ Sık hata:</b> Kural 3'ü (permit ip any any) en üste yazmak. Bu durumda her trafik ilk kuralla izinli olur. SSH engeli hiç çalışmaz.</p>
 </div>
 
 <div class="ex-box">
@@ -240,42 +239,42 @@ Tünel : [Yeni IP][ESP başlık][ Orij. IP | TCP | Veri | ESP kuyruk ][ICV]
 <p><b>Soru:</b> p = 23, g = 5. Ayşe a = 6, Bora b = 15 seçiyor. Açık değerler ve ortak anahtar nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>A = 5⁶ mod 23: 5² = 25 ≡ 2; 5⁴ ≡ 4; 5⁶ = 5⁴·5² ≡ 4·2 = 8 → A = 8.</li>
-<li>B = 5¹⁵ mod 23: 5⁸ ≡ 16, 5¹⁵ = 5⁸·5⁴·5²·5 ≡ 16·4·2·5 = 640 ≡ 640 − 27·23 = 19 → B = 19.</li>
+<li>A = 5⁶ mod 23. 5² = 25 ≡ 2. 5⁴ ≡ 4. 5⁶ = 5⁴·5² ≡ 4·2 = 8. Dolayısıyla A = 8.</li>
+<li>B = 5¹⁵ mod 23. 5⁸ ≡ 16. 5¹⁵ = 5⁸·5⁴·5²·5 ≡ 16·4·2·5 = 640 ≡ 640 − 27·23 = 19. Dolayısıyla B = 19.</li>
 <li>Ayşe: K = 19⁶ mod 23 = 2. Bora: K = 8¹⁵ mod 23 = 2.</li>
 </ol>
-<div class="ex-res"><b>Sonuç:</b> A = 8, B = 19, ortak anahtar K = 2. Dinleyici yalnızca 23, 5, 8, 19'u görür.</div>
-<p><b>💡 İpucu:</b> DH tek başına kimlik doğrulamaz; MITM saldırgan iki tarafla ayrı ayrı DH yapabilir. Bu yüzden TLS/IKE'de DH değerleri sertifika veya ön paylaşımlı anahtarla imzalanır.</p>
+<div class="ex-res"><b>Sonuç:</b> A = 8, B = 19, ortak anahtar K = 2. Dinleyici yalnızca 23, 5, 8 ve 19 değerlerini görür.</div>
+<p><b>💡 İpucu:</b> DH tek başına kimlik doğrulamaz. MITM saldırganı iki tarafla ayrı ayrı DH yapabilir. Bu nedenle TLS ve IKE'de DH değerleri sertifika veya ön paylaşımlı anahtarla imzalanır.</p>
 </div>
 
 <div class="ex-box">
 <h4>Örnek 4 (zor) — IPsec ESP ek yükü</h4>
-<p><b>Soru:</b> 1400 baytlık bir IPv4 paketi (20 IP + 20 TCP + 1360 veri) ESP ile korunacak: AES-CBC (16 bayt blok, 16 bayt IV), HMAC-SHA1-96 (12 bayt ICV). Tünel ve taşıma modunda yeni paket boyu nedir?</p>
+<p><b>Soru:</b> 1400 baytlık bir IPv4 paketi (20 IP + 20 TCP + 1360 veri) ESP ile korunacaktır. Kullanılan AES-CBC 16 bayt blok ve 16 bayt IV kullanır. HMAC-SHA1-96 ise 12 bayt ICV üretir. Tünel ve taşıma modunda yeni paket boyu nedir?</p>
 <p><b>Çözüm (tünel):</b></p>
 <ol>
-<li>Şifrelenecek: orijinal paket 1400 + 2 bayt kuyruk = 1402 → 16'nın katına: 1408 → dolgu 6 bayt.</li>
+<li>Şifrelenecek kısım: orijinal paket 1400 + 2 bayt kuyruk = 1402. 16'nın katına tamamlanınca 1408 olur. Dolgu 6 bayttır.</li>
 <li>Toplam = yeni IP 20 + ESP başlık 8 + IV 16 + 1408 + ICV 12 = 1464 bayt.</li>
-<li>Ek yük = 64 bayt (≈ %4,6).</li>
+<li>Ek yük = 64 bayt (yaklaşık %4,6).</li>
 </ol>
 <p><b>Çözüm (taşıma):</b></p>
 <ol>
-<li>Şifrelenecek: TCP+veri 1380 + 2 = 1382 → 1392 → dolgu 10 bayt.</li>
-<li>Toplam = IP 20 + 8 + 16 + 1392 + 12 = 1448 bayt (ek yük 48 bayt).</li>
+<li>Şifrelenecek kısım: TCP ve veri 1380 + 2 = 1382. 16'nın katına tamamlanınca 1392 olur. Dolgu 10 bayttır.</li>
+<li>Toplam = IP 20 + 8 + 16 + 1392 + 12 = 1448 bayt. Ek yük 48 bayttır.</li>
 </ol>
-<div class="ex-res"><b>Sonuç:</b> Tünel 1464, taşıma 1448 bayt. 1500 MTU'ya sığar; ama bu mod ek yükü yaklaşık 64 bayt olduğundan 1438 baytı aşan iç paketler parçalanır → VPN'lerde MSS'i düşürmek (ör. 1360) yaygındır.</div>
+<div class="ex-res"><b>Sonuç:</b> Tünel 1464 bayt, taşıma 1448 bayttır. Her ikisi de 1500 MTU'ya sığar. Ancak tünel modunun ek yükü yaklaşık 64 bayttır. Bu nedenle 1436 bayttan büyük iç paketler parçalanır. Bu yüzden VPN'lerde MSS değeri düşürülür (ör. 1360). Bu uygulama yaygındır.</div>
 </div>
 
 <div class="ex-box">
 <h4>Örnek 5 (orta) — HTTPS gecikmesi ve kaba kuvvet</h4>
-<p><b>Soru:</b> (a) RTT = 40 ms iken HTTPS ile ilk yanıt baytına kadar geçen süre TLS 1.2 ve 1.3'te ne olur? (b) Saniyede 10¹² anahtar deneyen bir saldırgan 56 bit DES ve 128 bit AES anahtar uzayını ne kadar sürede tarar?</p>
+<p><b>Soru:</b> (a) RTT = 40 ms iken HTTPS ile ilk yanıt baytına kadar geçen süre, TLS 1.2 ve 1.3'te ne olur? (b) Saniyede 10¹² anahtar deneyen bir saldırgan, 56 bit DES ve 128 bit AES anahtar uzayını ne kadar sürede tarar?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>(a) TCP 1 RTT + TLS 1.2 2 RTT + HTTP istek 1 RTT = 4 RTT = 160 ms. TLS 1.3: 1 + 1 + 1 = 3 RTT = 120 ms.</li>
-<li>(b) DES: 2⁵⁶ / 10¹² ≈ 7,2×10⁴ s ≈ 20 saat (ortalama yarısı ≈ 10 saat).</li>
-<li>AES-128: 2¹²⁸ / 10¹² ≈ 3,4×10²⁶ s ≈ 1,08×10¹⁹ yıl (evrenin yaşının ~10⁹ katı).</li>
+<li>(a) TCP 1 RTT + TLS 1.2 2 RTT + HTTP istek 1 RTT = 4 RTT = 160 ms. TLS 1.3 için 1 + 1 + 1 = 3 RTT = 120 ms.</li>
+<li>(b) DES: 2⁵⁶ / 10¹² ≈ 7,2×10⁴ s ≈ 20 saat. Ortalama yarısı yaklaşık 10 saattir.</li>
+<li>AES-128: 2¹²⁸ / 10¹² ≈ 3,4×10²⁶ s ≈ 1,08×10¹⁹ yıl. Bu, evrenin yaşının yaklaşık 10⁹ katıdır.</li>
 </ol>
-<div class="ex-res"><b>Sonuç:</b> 160 ms / 120 ms; DES bir günde kırılır, AES-128 kaba kuvvetle pratikte kırılamaz.</div>
-<p><b>⚠️ Sık hata:</b> Anahtar uzunluğunu iki katına çıkarmanın süreyi iki katına çıkardığını sanmak: 1 bit eklemek süreyi 2 katına çıkarır; 72 bit eklemek 2⁷² katına.</p>
+<div class="ex-res"><b>Sonuç:</b> 160 ms ve 120 ms. DES bir günde kırılır. AES-128 kaba kuvvetle pratikte kırılamaz.</div>
+<p><b>⚠️ Sık hata:</b> Anahtar uzunluğunu iki katına çıkarmanın süreyi iki katına çıkardığını sanmak. Oysa 1 bit eklemek süreyi 2 katına çıkarır. 72 bit eklemek ise süreyi 2⁷² katına çıkarır.</p>
 </div>
 
 <h2>Python ile doğrulama</h2>
@@ -309,27 +308,27 @@ for pk in [('tcp','192.168.10.7','10.0.0.5',22), ('tcp','192.168.10.7','8.8.8.8'
 
 <h2>Alıştırmalar</h2>
 <ol>
-<li>AH neden NAT ile birlikte çalışmaz? <details class="ans"><summary>Cevabı göster</summary>AH, dış IP başlığını da bütünlük hesabına katar; NAT kaynak IP'yi değiştirince bütünlük kontrolü başarısız olur.</details></li>
-<li>Bir ACL'de yalnızca <code>deny tcp any any eq 23</code> satırı varsa ne olur? <details class="ans"><summary>Cevabı göster</summary>Telnet reddedilir; sondaki örtük "deny any" nedeniyle diğer tüm trafik de reddedilir. Sonuna <code>permit ip any any</code> eklenmelidir.</details></li>
-<li>p = 23, g = 5, a = 4, b = 3 için ortak DH anahtarı? <details class="ans"><summary>Cevabı göster</summary>A = 5⁴ mod 23 = 4, B = 5³ mod 23 = 10; K = 10⁴ mod 23 = 18 = 4³ mod 23 = 18.</details></li>
-<li>Site–site VPN için IPsec'in hangi modu kullanılır? Neden? <details class="ans"><summary>Cevabı göster</summary>Tünel modu; ağ geçitleri arası taşınan tüm orijinal paket (iç IP adresleri dahil) şifrelenir ve yeni dış IP başlığı ağ geçitlerinin genel adreslerini taşır.</details></li>
-<li>DNS yansıtma saldırısında 60 baytlık sorgu 3000 baytlık yanıt üretiyorsa, 100 Mbps sahte sorgu kurbana ne kadar trafik yollar? <details class="ans"><summary>Cevabı göster</summary>Yükseltme oranı 3000/60 = 50 → 5 Gbps.</details></li>
+<li>AH neden NAT ile birlikte çalışmaz? <details class="ans"><summary>Cevabı göster</summary>AH, dış IP başlığını da bütünlük hesabına katar. NAT kaynak IP'yi değiştirince bütünlük kontrolü başarısız olur.</details></li>
+<li>Bir ACL'de yalnızca <code>deny tcp any any eq 23</code> satırı varsa ne olur? <details class="ans"><summary>Cevabı göster</summary>Telnet reddedilir. Sondaki örtük "deny any" nedeniyle diğer tüm trafik de reddedilir. Sonuna <code>permit ip any any</code> eklenmelidir.</details></li>
+<li>p = 23, g = 5, a = 4, b = 3 için ortak DH anahtarı nedir? <details class="ans"><summary>Cevabı göster</summary>A = 5⁴ mod 23 = 4, B = 5³ mod 23 = 10. K = 10⁴ mod 23 = 18 ve 4³ mod 23 = 18.</details></li>
+<li>Site–site VPN için IPsec'in hangi modu kullanılır? Neden? <details class="ans"><summary>Cevabı göster</summary>Tünel modu. Ağ geçitleri arasında taşınan tüm orijinal paket (iç IP adresleri dahil) şifrelenir. Yeni dış IP başlığı ağ geçitlerinin genel adreslerini taşır.</details></li>
+<li>DNS yansıtma saldırısında 60 baytlık sorgu 3000 baytlık yanıt üretiyorsa, 100 Mbps sahte sorgu kurbana ne kadar trafik yollar? <details class="ans"><summary>Cevabı göster</summary>Yükseltme oranı 3000/60 = 50. Sonuç 5 Gbps.</details></li>
 </ol>
 
 <div class="tip-box">
 <b>📌 Özet</b>
 <ul>
-<li>CIA: gizlilik, bütünlük, erişilebilirlik; saldırılar her katmanda vardır (ARP zehirleme, SYN seli, DNS zehirleme…).</li>
-<li>ACL: yukarıdan aşağı, ilk eşleşme, sonda örtük deny; wildcard = 255.255.255.255 − maske.</li>
-<li>Simetrik hızlı, asimetrik anahtar dağıtımı/imza için; DH ortak anahtarı göndermeden üretir.</li>
-<li>IPsec: AH (bütünlük), ESP (şifreleme+bütünlük), IKE (anahtar); taşıma vs tünel modu.</li>
-<li>TLS 1.3: 1 RTT, zorunlu ileri gizlilik. VPN: site–site, uzaktan erişim, SSL VPN.</li>
+<li>CIA: gizlilik, bütünlük, erişilebilirlik. Saldırılar her katmanda vardır (ARP zehirleme, SYN seli, DNS zehirleme vb.).</li>
+<li>ACL: yukarıdan aşağıya, ilk eşleşme, sonda örtük deny. Wildcard = 255.255.255.255 − maske.</li>
+<li>Simetrik şifreleme hızlıdır. Asimetrik şifreleme anahtar dağıtımı ve imza için kullanılır. DH, ortak anahtarı göndermeden üretir.</li>
+<li>IPsec: AH (bütünlük), ESP (şifreleme ve bütünlük), IKE (anahtar). Taşıma ve tünel modu vardır.</li>
+<li>TLS 1.3: 1 RTT ve zorunlu ileri gizlilik. VPN türleri: site–site, uzaktan erişim, SSL VPN.</li>
 </ul>
 </div>
 
 <div class="nav-lessons"><a href="/blog/network/data10/index.html">&larr; Önceki ders (10)</a><a href="/blog/network/index.html">Ders ana sayfası</a><a href="/blog/network/data12/index.html">Sonraki ders (12) &rarr;</a></div>
             </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

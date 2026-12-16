@@ -147,15 +147,15 @@
 <div class="hedef-kutu">
 <b>🎯 Bu derste öğreneceklerin</b>
 <ul>
-  <li>Ham PDO → Query Builder → ORM: her katmanın çözdüğü problem</li>
-  <li>Akıcı (fluent) API ile <code>where</code>, <code>join</code>, <code>orderBy</code>, <code>limit</code> kullanımı</li>
-  <li>ORM (Object-Relational Mapping) kavramı; Active Record (Eloquent) ile Data Mapper (Doctrine) farkı</li>
-  <li>İlişki tanımları (1-1, 1-N, N-N) ve N+1 sorgu problemi; eager loading (<code>with()</code>) ile çözüm</li>
+  <li>Ham PDO → Query Builder → ORM: her katmanın çözdüğü problem.</li>
+  <li>Akıcı (fluent) API ile <code>where</code>, <code>join</code>, <code>orderBy</code> ve <code>limit</code> kullanımı.</li>
+  <li>ORM (Object-Relational Mapping) kavramı. Active Record (Eloquent) ile Data Mapper (Doctrine) farkı.</li>
+  <li>İlişki tanımları (1-1, 1-N, N-N) ve N+1 sorgu problemi. <code>with()</code> ile eager loading çözümü.</li>
 </ul>
 </div>
 
-<h3>1. Sezgi: Neden ham SQL yetmiyor?</h3>
-<p>22. derste PDO ile hazırlanmış sorgular yazdık. Küçük projelerde bu yeterlidir. Ancak proje büyüdükçe: (1) Filtreye göre koşullu <code>WHERE</code> parçalarını string birleştirerek oluşturmak hata yapmaya açıktır. (2) Her tablo için aynı CRUD kodunu tekrar yazarız. (3) Veritabanından gelen dizileri (<code>$satir['ad']</code>) uygulamanın nesnelerine elle dönüştürürüz. <b>Query Builder</b>, SQL'i PHP metod zinciriyle güvenli biçimde kurar; <b>ORM</b> ise bir adım öteye geçip tablo satırlarını <b>nesnelere</b>, yabancı anahtarları (foreign key) <b>ilişkilere</b> eşler. Bedeli: soyutlamanın arkasında hangi SQL'in çalıştığını bilmezsen ciddi performans sorunları (N+1) yaşanır.</p>
+<h3>1. Temel fikir: Neden ham SQL yetmiyor?</h3>
+<p>22. derste PDO ile hazırlanmış sorgular yazdık. Küçük projelerde bu yeterlidir. Proje büyüdükçe üç sorun ortaya çıkar. (1) Filtreye göre koşullu <code>WHERE</code> parçalarını metin birleştirmeyle oluşturmak hataya açıktır. (2) Her tablo için aynı CRUD kodu tekrar yazılır. (3) Veritabanından gelen diziler (<code>$satir['ad']</code>) elle uygulama nesnelerine dönüştürülür. <b>Query Builder</b>, SQL'i PHP metod zinciriyle güvenli biçimde kurar. <b>ORM</b> ise bir adım öteye geçer: tablo satırlarını <b>nesnelere</b>, yabancı anahtarları (foreign key) <b>ilişkilere</b> eşler. Bedeli: Soyutlamanın arkasında çalışan SQL'i bilmezseniz ciddi performans sorunları (N+1) yaşarsınız.</p>
 
 <table>
   <tr><th>Katman</th><th>Örnek</th><th>Artı</th><th>Eksi</th></tr>
@@ -165,7 +165,7 @@
 </table>
 
 <h3>2. Query Builder</h3>
-<p>Laravel'in Query Builder'ı (<code>illuminate/database</code> paketiyle Laravel dışında da kullanılabilir) üzerinden örnekler:</p>
+<p>Laravel'in Query Builder'ı örnek alınır. Bu yapı <code>illuminate/database</code> paketiyle Laravel dışında da kullanılabilir:</p>
 <pre><code>&lt;?php
 use Illuminate\Database\Capsule\Manager as DB;
 
@@ -177,7 +177,7 @@ $urunler = DB::table('urunler')
     -&gt;orderBy('fiyat', 'desc')
     -&gt;limit(20)-&gt;offset(40)
     -&gt;get();</code></pre>
-<p>Üretilen SQL (değerler <code>?</code> ile bağlanır, SQL enjeksiyonu olmaz):</p>
+<p>Üretilen SQL. Değerler <code>?</code> ile bağlanır, bu nedenle SQL enjeksiyonu olmaz:</p>
 <pre><code>select `id`, `ad`, `fiyat` from `urunler`
 where `aktif` = ? and `fiyat` &gt;= ? and `kategori_id` in (?, ?)
 order by `fiyat` desc limit 20 offset 40
@@ -199,17 +199,17 @@ $rapor = DB::table('siparisler as s')
     -&gt;get();</code></pre>
 <div class="anti-pattern">
   <h4>⚠️ raw ifadelerde dikkat</h4>
-  <p><code>DB::raw</code>, <code>whereRaw</code>, <code>orderByRaw</code> içine yazılan metin <b>olduğu gibi</b> SQL'e girer. Kullanıcı girdisi koyarsan Query Builder seni korumaz.</p>
+  <p><code>DB::raw</code>, <code>whereRaw</code> ve <code>orderByRaw</code> içine yazılan metin <b>olduğu gibi</b> SQL'e girer. Kullanıcı girdisi koyarsanız Query Builder sizi korumaz.</p>
   <div class="bad">$q->orderByRaw($_GET['sort']);                       // SQL enjeksiyonu</div>
   <div class="good">$izinli = ['ad', 'fiyat']; $s = in_array($_GET['sort'] ?? '', $izinli, true) ? $_GET['sort'] : 'ad';
 $q->orderBy($s);   // ya da whereRaw('fiyat > ?', [$min]) ile bağlama</div>
 </div>
 
 <h3>3. ORM: Active Record ve Data Mapper</h3>
-<p><b>ORM</b>, nesne yönelimli kod ile ilişkisel veritabanı arasındaki "uyumsuzluğu" kapatan katmandır: bir tablo ↔ bir sınıf, bir satır ↔ bir nesne, bir sütun ↔ bir özellik.</p>
+<p><b>ORM</b>, nesne yönelimli kod ile ilişkisel veritabanı arasındaki uyumsuzluğu giderir. Bir tablo bir sınıfa, bir satır bir nesneye, bir sütun bir özelliğe karşılık gelir.</p>
 <div class="compare-grid">
-  <div class="compare-cell" style="background:#E3F2FD"><b>Active Record (Eloquent)</b>Model nesnesi hem veriyi taşır hem de kendini kaydeder: <code>$urun-&gt;save()</code>. Basit, hızlı geliştirme. Model veritabanına sıkı bağlıdır; test ve büyük alan modellerinde zorlaşabilir.<small>Laravel, Yii, Rails</small></div>
-  <div class="compare-cell" style="background:#E8F5E9"><b>Data Mapper (Doctrine)</b>Entity sade bir PHP nesnesidir, veritabanını bilmez. Kaydetme işini ayrı bir <i>EntityManager</i> yapar: <code>$em-&gt;persist($urun); $em-&gt;flush();</code>. Daha esnek ve test edilebilir, daha çok yapılandırma.<small>Symfony, Hibernate (Java)</small></div>
+  <div class="compare-cell" style="background:#E3F2FD"><b>Active Record (Eloquent)</b>Model nesnesi hem veriyi taşır hem de kendini kaydeder: <code>$urun-&gt;save()</code>. Geliştirme hızlıdır. Model veritabanına sıkı bağlıdır. Test ve büyük modellerde zorlaşabilir.<small>Laravel, Yii, Rails</small></div>
+  <div class="compare-cell" style="background:#E8F5E9"><b>Data Mapper (Doctrine)</b>Entity, veritabanını bilmeyen sade bir PHP nesnesidir. Kaydetme işini ayrı bir <i>EntityManager</i> yapar: <code>$em-&gt;persist($urun); $em-&gt;flush();</code>. Daha esnektir ve test edilebilir. Daha fazla yapılandırma gerektirir.<small>Symfony, Hibernate (Java)</small></div>
 </div>
 
 <h4>Eloquent örneği</h4>
@@ -269,7 +269,7 @@ $bulunan = $em-&gt;getRepository(Urun::class)-&gt;findOneBy(['ad' =&gt; 'Kalem']
 </table>
 
 <h3>5. N+1 problemi ve eager loading</h3>
-<p><b>Tembel yükleme</b> (lazy loading): İlişkiye ilk erişildiği anda ORM o ilişki için ayrı bir sorgu çalıştırır. Tek nesnede sorun yok; ama bir döngüde 100 nesnenin ilişkisine erişirsen <b>1 (liste) + 100 (her biri için ilişki) = 101 sorgu</b> çalışır. Buna <b>N+1 problemi</b> denir.</p>
+<p><b>Tembel yükleme</b> (lazy loading): İlişkiye ilk erişildiğinde ORM o ilişki için ayrı bir sorgu çalıştırır. Tek nesnede sorun yoktur. Ancak bir döngüde 100 nesnenin ilişkisine erişirseniz <b>1 (liste) + 100 (her biri için ilişki) = 101 sorgu</b> çalışır. Buna <b>N+1 problemi</b> denir.</p>
 <pre><code>&lt;?php
 // KÖTÜ: 1 + N sorgu
 $urunler = Urun::all();                       // SELECT * FROM urunler           (1 sorgu)
@@ -293,10 +293,10 @@ foreach ($urunler as $u) echo $u-&gt;kategori-&gt;ad;   // ek sorgu yok</code></
   </svg>
 </div>
 <ul>
-  <li>İç içe ilişki: <code>Siparis::with('kalemler.urun')</code>. Birden çok: <code>with(['kategori', 'etiketler'])</code>.</li>
-  <li>Sadece sayı gerekiyorsa: <code>Kategori::withCount('urunler')</code> → her kategoride <code>urunler_count</code> (tek sorguda alt sorgu).</li>
-  <li>Geliştirmede N+1'i yakalamak: <code>Model::preventLazyLoading()</code> (Laravel) lazy yüklemede istisna fırlatır; sorgu loglarını izlemek de işe yarar.</li>
-  <li>Doctrine'de karşılığı DQL'de <code>JOIN ... </code> + <code>addSelect</code> (fetch join) ya da <code>fetch: 'EAGER'</code>.</li>
+  <li>İç içe ilişki: <code>Siparis::with('kalemler.urun')</code>. Birden çok ilişki: <code>with(['kategori', 'etiketler'])</code>.</li>
+  <li>Yalnızca sayı gerekiyorsa: <code>Kategori::withCount('urunler')</code>. Her kategoride <code>urunler_count</code> oluşur (tek sorguda alt sorgu).</li>
+  <li>Geliştirmede N+1'i yakalamak için <code>Model::preventLazyLoading()</code> (Laravel) kullanın. Lazy yüklemede istisna fırlatır. Sorgu loglarını izlemek de işe yarar.</li>
+  <li>Doctrine'de karşılığı DQL içinde <code>JOIN ...</code> ve <code>addSelect</code> (fetch join) ya da <code>fetch: 'EAGER'</code> kullanmaktır.</li>
 </ul>
 
 <h3>✍️ Çözümlü Örnekler</h3>
@@ -306,27 +306,27 @@ foreach ($urunler as $u) echo $u-&gt;kategori-&gt;ad;   // ek sorgu yok</code></
 <p><b>Soru:</b> Aşağıdaki zincir hangi SQL'i ve bağlanan değerleri üretir?</p>
 <pre><code>&lt;?php
 DB::table('kullanicilar')-&gt;where('rol', 'admin')-&gt;orWhere('puan', '&gt;', 90)-&gt;orderBy('ad')-&gt;first();</code></pre>
-<p><b>Çözüm:</b> <code>where</code> → <code>rol = ?</code>, <code>orWhere</code> → <code>or puan &gt; ?</code>, <code>first()</code> → <code>limit 1</code>.</p>
+<p><b>Çözüm:</b> <code>where</code> → <code>rol = ?</code>. <code>orWhere</code> → <code>or puan &gt; ?</code>. <code>first()</code> → <code>limit 1</code>.</p>
 <pre><code>select * from `kullanicilar` where `rol` = ? or `puan` &gt; ? order by `ad` asc limit 1
 -- [ "admin", 90 ]</code></pre>
-<div class="ipucu">💡 <code>where(A)-&gt;orWhere(B)-&gt;where(C)</code> → <code>A or B and C</code>; SQL'de AND önceliklidir, yani <code>A or (B and C)</code>. Gruplamak için closure kullan: <code>-&gt;where(fn($q) =&gt; $q-&gt;where(A)-&gt;orWhere(B))-&gt;where(C)</code> → <code>(A or B) and C</code>.</div>
+<div class="ipucu">💡 <code>where(A)-&gt;orWhere(B)-&gt;where(C)</code> → <code>A or B and C</code>. SQL'de AND önceliklidir, yani <code>A or (B and C)</code>. Gruplamak için closure kullanın: <code>-&gt;where(fn($q) =&gt; $q-&gt;where(A)-&gt;orWhere(B))-&gt;where(C)</code> → <code>(A or B) and C</code>.</div>
 </div>
 
 <div class="ornek">
 <h4>Örnek 2 (kolay) — Sorgu say</h4>
-<p><b>Soru:</b> 50 sipariş listeleniyor; her siparişte müşteri adı ve kalem sayısı gösteriliyor. <code>Siparis::all()</code> ile ve <code>Siparis::with('musteri')-&gt;withCount('kalemler')-&gt;get()</code> ile kaç sorgu çalışır?</p>
+<p><b>Soru:</b> 50 sipariş listeleniyor. Her siparişte müşteri adı ve kalem sayısı gösteriliyor. <code>Siparis::all()</code> ile ve <code>Siparis::with('musteri')-&gt;withCount('kalemler')-&gt;get()</code> ile kaç sorgu çalışır?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>Lazy: 1 (siparişler) + 50 (müşteri) + 50 (kalemleri sayma için <code>$s-&gt;kalemler-&gt;count()</code> her biri bir sorgu) = <b>101</b>.</li>
-  <li>Eager: 1 (siparişler, <code>withCount</code> alt sorgu olarak aynı sorguda) + 1 (müşteriler <code>WHERE id IN (...)</code>) = <b>2</b>.</li>
+  <li>Lazy: 1 (siparişler) + 50 (müşteri) + 50 (kalemleri saymak için <code>$s-&gt;kalemler-&gt;count()</code>, her biri bir sorgu) = <b>101</b>.</li>
+  <li>Eager: 1 (siparişler, <code>withCount</code> alt sorgu olarak aynı sorguda) + 1 (müşteriler, <code>WHERE id IN (...)</code>) = <b>2</b>.</li>
 </ol>
-<div class="ipucu">💡 <code>$s-&gt;kalemler-&gt;count()</code> tüm kalemleri yükleyip PHP'de sayar; <code>$s-&gt;kalemler()-&gt;count()</code> (parantezli) SQL'de <code>COUNT(*)</code> yapar ama yine her sipariş için ayrı sorgudur. Listelerde <code>withCount</code> kullan.</div>
+<div class="ipucu">💡 <code>$s-&gt;kalemler-&gt;count()</code> tüm kalemleri yükleyip PHP'de sayar. <code>$s-&gt;kalemler()-&gt;count()</code> (parantezli) SQL'de <code>COUNT(*)</code> çalıştırır. İkisi de her sipariş için ayrı sorgu üretir. Listelerde <code>withCount</code> kullanın.</div>
 </div>
 
 <div class="ornek">
 <h4>Örnek 3 (orta) — Mass assignment</h4>
-<p><b>Soru:</b> <code>Kullanici::create($_POST)</code> kodunda <code>$fillable</code> yerine <code>protected $guarded = [];</code> yazılmış. Saldırgan formda <code>rol=admin</code> alanını eklerse ne olur? Düzelt.</p>
-<p><b>Çözüm:</b> <code>$guarded = []</code> tüm sütunların toplu atanabilir olduğu anlamına gelir; <code>rol</code> sütunu da doldurulur → saldırgan kendini admin yapar. Düzeltme:</p>
+<p><b>Soru:</b> <code>Kullanici::create($_POST)</code> kodunda <code>$fillable</code> yerine <code>protected $guarded = [];</code> yazılmış. Saldırgan formda <code>rol=admin</code> alanını eklerse ne olur? Düzeltin.</p>
+<p><b>Çözüm:</b> <code>$guarded = []</code>, tüm sütunların toplu atanabilir olduğu anlamına gelir. <code>rol</code> sütunu da doldurulur. Saldırgan kendini admin yapar. Düzeltme:</p>
 <pre><code>&lt;?php
 class Kullanici extends Model {
     protected $fillable = ['ad', 'eposta', 'sifre'];   // yalnızca bunlar toplu atanır
@@ -334,12 +334,12 @@ class Kullanici extends Model {
 $veri = array_intersect_key($_POST, array_flip(['ad', 'eposta', 'sifre']));
 $veri['sifre'] = password_hash($veri['sifre'] ?? '', PASSWORD_DEFAULT);
 Kullanici::create($veri);</code></pre>
-<div class="ipucu">💡 İki katmanlı savunma: controller'da beyaz listeyle seç, modelde <code>$fillable</code> tanımla. 24. dersteki PATCH örneğindeki açığın ORM'deki karşılığıdır.</div>
+<div class="ipucu">💡 İki katmanlı savunma uygulayın. Controller'da beyaz listeyle seçim yapın. Modelde <code>$fillable</code> tanımlayın. Bu, 24. dersteki PATCH örneğindeki açığın ORM'deki karşılığıdır.</div>
 </div>
 
 <div class="ornek">
 <h4>Örnek 4 (orta) — N-N ilişki sorgusu</h4>
-<p><b>Soru:</b> "indirim" etiketine sahip, stokta olan ürünleri kategori adlarıyla, N+1 olmadan listele.</p>
+<p><b>Soru:</b> "indirim" etiketine sahip, stokta olan ürünleri kategori adlarıyla, N+1 olmadan listeleyin.</p>
 <pre><code>&lt;?php
 $urunler = Urun::with('kategori')
     -&gt;whereHas('etiketler', fn($q) =&gt; $q-&gt;where('ad', 'indirim'))
@@ -347,13 +347,13 @@ $urunler = Urun::with('kategori')
     -&gt;orderBy('fiyat')
     -&gt;get();
 foreach ($urunler as $u) echo "{$u-&gt;ad} ({$u-&gt;kategori-&gt;ad})\n";</code></pre>
-<p><b>Açıklama:</b> <code>whereHas</code> pivot tablo üzerinden bir <code>EXISTS (select * from etiketler inner join urun_etiket ... where ad = ?)</code> alt sorgusu üretir; <code>with('kategori')</code> kategorileri tek ek sorguda getirir. Toplam <b>2 sorgu</b>.</p>
-<div class="ipucu">💡 <code>whereHas</code> filtreler, <code>with</code> yükler; ikisi farklı işlerdir. Filtrelenen ilişkiyi de yüklemek istiyorsan <code>with(['etiketler' =&gt; fn($q) =&gt; $q-&gt;where('ad', 'indirim')])</code> ekle (veya <code>withWhereHas</code>).</div>
+<p><b>Açıklama:</b> <code>whereHas</code>, pivot tablo üzerinden bir <code>EXISTS (select * from etiketler inner join urun_etiket ... where ad = ?)</code> alt sorgusu üretir. <code>with('kategori')</code>, kategorileri tek ek sorguda getirir. Toplam: <b>2 sorgu</b>.</p>
+<div class="ipucu">💡 <code>whereHas</code> filtreler, <code>with</code> yükler. İkisi farklı işlerdir. Filtrelenen ilişkiyi de yüklemek istiyorsanız <code>with(['etiketler' =&gt; fn($q) =&gt; $q-&gt;where('ad', 'indirim')])</code> ekleyin. Ya da <code>withWhereHas</code> kullanın.</div>
 </div>
 
 <div class="ornek">
 <h4>Örnek 5 (zor) — Transaction ile sipariş</h4>
-<p><b>Soru:</b> Sipariş oluşturulurken (1) sipariş kaydı eklensin, (2) her kalem için stok düşülsün; stok yetmezse <b>hiçbir</b> değişiklik kalmasın. 3 kalemli bir siparişte 2. kalemde stok yetmezse veritabanının son durumu ne olur?</p>
+<p><b>Soru:</b> Sipariş oluşturulurken (1) sipariş kaydı eklenir. (2) Her kalem için stok düşülür. Stok yetmezse <b>hiçbir</b> değişiklik kalmamalıdır. 3 kalemli bir siparişte 2. kalemde stok yetmezse veritabanının son durumu ne olur?</p>
 <pre><code>&lt;?php
 DB::transaction(function () use ($kullaniciId, $sepet) {
     $s = Siparis::create(['kullanici_id' =&gt; $kullaniciId, 'durum' =&gt; 'yeni']);
@@ -365,23 +365,23 @@ DB::transaction(function () use ($kullaniciId, $sepet) {
     }
     return $s;
 });</code></pre>
-<p><b>Adımlar:</b> Sipariş eklenir → 1. kalemin stoğu düşer → 2. kalemde istisna fırlar → <code>DB::transaction</code> istisnayı yakalayıp <b>ROLLBACK</b> yapar ve istisnayı yeniden fırlatır. <b>Sonuç:</b> Sipariş kaydı yok, 1. ürünün stoğu eski hâlinde; sanki hiç denenmemiş gibi.</p>
-<div class="ipucu">💡 <code>lockForUpdate</code> iki kullanıcının aynı anda son ürünü almasını (race condition) önler: ikinci transaction, ilki bitene kadar o satırı bekler. Fiyatı sipariş kalemine kopyalamak, ürün fiyatı sonradan değişince geçmiş siparişlerin bozulmamasını sağlar.</div>
+<p><b>Adımlar:</b> Sipariş eklenir. 1. kalemin stoğu düşer. 2. kalemde istisna fırlatılır. <code>DB::transaction</code> istisnayı yakalar, <b>ROLLBACK</b> yapar ve istisnayı yeniden fırlatır. <b>Sonuç:</b> Sipariş kaydı yoktur. 1. ürünün stoğu eski değerindedir. İşlem hiç denenmemiş gibidir.</p>
+<div class="ipucu">💡 <code>lockForUpdate</code>, iki kullanıcının aynı anda son ürünü almasını (race condition) önler. İkinci transaction, ilki bitene kadar o satırı bekler. Fiyatı sipariş kalemine kopyalamak, ürün fiyatı sonradan değişse bile geçmiş siparişleri korur.</div>
 </div>
 
 
 <h3>📝 Alıştırmalar</h3>
 <ol>
-  <li>Her kategoriyi ürün sayısıyla, ürün sayısına göre azalan listeleyen Eloquent sorgusunu yaz.
+  <li>Her kategoriyi ürün sayısıyla birlikte, ürün sayısına göre azalan sırada listeleyen Eloquent sorgusunu yazın.
     <details><summary>Cevabı göster</summary><code>Kategori::withCount('urunler')-&gt;orderByDesc('urunler_count')-&gt;get();</code></details>
   </li>
   <li><code>Siparis::with('kalemler.urun.kategori')-&gt;get()</code> en fazla kaç sorgu çalıştırır?
-    <details><summary>Cevabı göster</summary>4: siparişler, kalemler, ürünler, kategoriler (her seviye için bir <code>IN</code> sorgusu).</details>
+    <details><summary>Cevabı göster</summary>4. Siparişler, kalemler, ürünler ve kategoriler. Her seviye için bir <code>IN</code> sorgusu çalışır.</details>
   </li>
   <li>Doctrine'de <code>flush()</code> çağrılmazsa <code>persist()</code> edilen nesne veritabanına yazılır mı?
-    <details><summary>Cevabı göster</summary>Hayır. persist yalnızca nesneyi Unit of Work'e kaydeder; SQL, flush'ta toplu olarak çalışır.</details>
+    <details><summary>Cevabı göster</summary>Hayır. persist yalnızca nesneyi Unit of Work'e kaydeder. SQL, flush sırasında toplu olarak çalışır.</details>
   </li>
-  <li>Ürün–etiket N-N ilişkisi için pivot tabloyu SQL ile tanımla.
+  <li>Ürün–etiket N-N ilişkisi için pivot tabloyu SQL ile tanımlayın.
     <details><summary>Cevabı göster</summary><code>CREATE TABLE urun_etiket (urun_id INT NOT NULL, etiket_id INT NOT NULL, PRIMARY KEY (urun_id, etiket_id), FOREIGN KEY (urun_id) REFERENCES urunler(id) ON DELETE CASCADE, FOREIGN KEY (etiket_id) REFERENCES etiketler(id) ON DELETE CASCADE);</code></details>
   </li>
 </ol>
@@ -389,11 +389,11 @@ DB::transaction(function () use ($kullaniciId, $sepet) {
 <div class="ozet-kutu">
 <b>📌 Özet</b>
 <ul>
-  <li>Query Builder: metod zinciriyle güvenli, dinamik SQL; değerler otomatik bağlanır (raw metodlar hariç).</li>
-  <li>ORM: tablo ↔ sınıf, satır ↔ nesne, FK ↔ ilişki. Active Record (Eloquent: <code>$m-&gt;save()</code>) vs Data Mapper (Doctrine: <code>persist</code> + <code>flush</code>).</li>
+  <li>Query Builder: metod zinciriyle güvenli, dinamik SQL. Değerler otomatik bağlanır (raw metotlar hariç).</li>
+  <li>ORM: tablo ↔ sınıf, satır ↔ nesne, FK ↔ ilişki. Active Record (Eloquent: <code>$m-&gt;save()</code>) ile Data Mapper (Doctrine: <code>persist</code> ve <code>flush</code>) farklı yaklaşımlardır.</li>
   <li>İlişkiler: <code>hasOne</code>, <code>hasMany</code>, <code>belongsTo</code>, <code>belongsToMany</code> (pivot).</li>
-  <li>N+1: döngüde lazy ilişki erişimi → 1+N sorgu. Çözüm: <code>with()</code>, <code>withCount()</code>.</li>
-  <li><code>$fillable</code> ile mass assignment'ı sınırla; çok adımlı yazmaları transaction içinde yap.</li>
+  <li>N+1: döngüde lazy ilişki erişimi → 1+N sorgu. Çözüm: <code>with()</code> ve <code>withCount()</code>.</li>
+  <li><code>$fillable</code> ile mass assignment'ı sınırlayın. Çok adımlı yazmaları transaction içinde yapın.</li>
 </ul>
 </div>
 
@@ -404,7 +404,7 @@ DB::transaction(function () use ($kullaniciId, $sepet) {
 </div>
 
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

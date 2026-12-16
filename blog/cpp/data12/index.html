@@ -78,17 +78,17 @@
 
 <h3>1. Modül Niçin?</h3>
 
-<p>Bir orta büyüklükteki C++ projesinde 100 .cpp dosyası, her biri ortalama 50 header'ı include eder; her header da kendi içinde 10-20 başka header'ı çeker. Sonuç: her .cpp için <b>preprocessor 200.000+ satır</b> üretir. <code>iostream</code> tek başına ~25.000 satırdır. Tüm bu metin her TU için baştan ayrıştırılır, sonra <code>-O2</code> optimizasyonu yapılır.</p>
+<p>Orta büyüklükteki bir C++ projesinde 100 .cpp dosyası vardır. Her dosya ortalama 50 header dosyasını include eder. Her header da kendi içinde 10-20 başka header dosyasını çeker. Sonuç: her .cpp dosyası için <b>önişlemci 200.000+ satır</b> üretir. <code>iostream</code> tek başına yaklaşık 25.000 satırdır. Derleyici bu metnin tamamını her çeviri birimi (TU) için baştan ayrıştırır. Sonra <code>-O2</code> optimizasyonunu uygular.</p>
 
 <div class="ozet-kutu">
-  <b>Sezgi:</b> <code>#include</code> bir "kopyala-yapıştır"tır: önişlemci header'ın metnini olduğu gibi .cpp'nin içine yapıştırır ve derleyici bu metni her .cpp için yeniden okur. <b>Modül</b> ise derleyicinin bir kez anlayıp özetini kaydettiği bir birimdir; <code>import</code> eden dosya bu hazır özeti okur. Ek kazanç: modül neyi dışarı açacağını <code>export</code> ile açıkça seçer, makrolar ve iç yardımcılar dışarı sızmaz.
+  <b>Temel fikir:</b> <code>#include</code> header dosyasının metnini .cpp dosyasının içine olduğu gibi kopyalar. Derleyici bu metni her .cpp dosyası için yeniden okur. <b>Modül</b> (module) ise derleyicinin bir kez işleyip özetini kaydettiği birimdir. <code>import</code> yapan dosya bu hazır özeti okur. Ayrıca modül, dışarı açılacak öğeleri <code>export</code> ile açıkça seçer. Makrolar ve iç yardımcılar dışarı sızmaz.
 </div>
 
-<p>Modüller bu israfı keser:</p>
+<p>Modüller bu israfı azaltır:</p>
 <ol>
-  <li>Modül arayüzü <b>bir kez</b> ayrıştırılır → BMI (Binary Module Interface) dosyasına yazılır</li>
-  <li>Onu <code>import</code> eden TU'lar BMI'ı doğrudan bellek/disk'ten yükler</li>
-  <li>Macro tanımları modül içinde kalır (sızmaz); <code>import</code> sırası sonucu değiştirmez (header'larda include sırası önemli olabiliyordu)</li>
+  <li>Modül arayüzü <b>bir kez</b> ayrıştırılır. Sonuç BMI (Binary Module Interface) dosyasına yazılır.</li>
+  <li>Onu <code>import</code> eden TU'lar BMI'ı bellekten veya diskten doğrudan yükler.</li>
+  <li>Makro tanımları modül içinde kalır ve dışarı sızmaz. <code>import</code> sırası sonucu değiştirmez. Header dosyalarında ise include sırası önemli olabiliyordu.</li>
 </ol>
 
 <h3>2. Modül Anatomisi</h3>
@@ -98,7 +98,7 @@
 export module math;
 
 export int square(int x) { return x * x; }
-export constexpr double pi = 3.14159265358979;   // sabitler için constexpr tercih et
+export constexpr double pi = 3.14159265358979;   // sabitler için constexpr tercih edin
 
 namespace detail {                       // export edilmemiş, modül içi
     int helper(int x) { return x + 1; }
@@ -126,14 +126,14 @@ int main() {
   <tr><td>Module Interface</td><td>Dış arayüz</td><td><code>export module M;</code></td></tr>
   <tr><td>Module Implementation</td><td>İç tanımlar</td><td><code>module M;</code></td></tr>
   <tr><td>Module Partition</td><td>Büyük modülü parçalara bölme; dışarıdan yalnızca <code>M</code> import edilir</td><td><code>export module M:part;</code> (arayüz) / <code>module M:part;</code> (iç)</td></tr>
-  <tr><td>Header Unit</td><td>Eski header'ı modül gibi</td><td><code>import &lt;vector&gt;;</code></td></tr>
-  <tr><td>Global Module Fragment</td><td>Modül bildiriminden önce, eski usul <code>#include</code>'ların yeri; buradaki tanımlar modüle "ait" olmaz</td><td><code>module;</code> ile başlar</td></tr>
+  <tr><td>Header Unit</td><td>Eski header dosyasını modül gibi kullanma</td><td><code>import &lt;vector&gt;;</code></td></tr>
+  <tr><td>Global Module Fragment</td><td>Modül bildiriminden önce gelir; eski usul <code>#include</code> satırlarının yeri. Buradaki tanımlar modüle ait olmaz</td><td><code>module;</code> ile başlar</td></tr>
 </table>
 
 <pre>
 // math.cppm
 module;                                  // global module fragment
-#include &lt;cmath&gt;                          // legacy header'lar buraya
+#include &lt;cmath&gt;                          // eski header dosyaları buraya
 export module math;                      // arayüz başlar
 
 export double sqrt2 = std::sqrt(2.0);
@@ -149,7 +149,7 @@ project(my_app CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-set(CMAKE_CXX_SCAN_FOR_MODULES ON)       # modül-aware build (C++20+ için zaten varsayılan)
+set(CMAKE_CXX_SCAN_FOR_MODULES ON)       # modül destekli build (C++20 ve üstünde zaten varsayılan)
 # Not: "import std;" için CMake 3.30+ ve deneysel CMAKE_CXX_MODULE_STD ayarı gerekir.
 
 add_library(math)
@@ -167,24 +167,24 @@ target_link_libraries(app PRIVATE math)
 
 <table>
   <tr><th>Build Tool</th><th>Açıklama</th><th>Modül Desteği</th></tr>
-  <tr><td><b>CMake</b></td><td>De facto standard, sürüm 3.28+</td><td>✅ Ninja generator ile</td></tr>
+  <tr><td><b>CMake</b></td><td>De facto standart, sürüm 3.28+</td><td>✅ Ninja generator ile</td></tr>
   <tr><td><b>Meson</b></td><td>Hızlı, modern, Python tabanlı</td><td>⚠ deneysel</td></tr>
   <tr><td><b>Bazel</b></td><td>Google, monorepo, hermetic</td><td>⚠ kısmi</td></tr>
   <tr><td><b>Buck2</b></td><td>Meta, hızlı remote build</td><td>⚠ kısmi</td></tr>
-  <tr><td><b>Make</b></td><td>Eski dostluk</td><td>❌ manuel</td></tr>
+  <tr><td><b>Make</b></td><td>Eski ve yaygın</td><td>❌ manuel</td></tr>
   <tr><td><b>xmake</b></td><td>Lua tabanlı, kolay</td><td>✅</td></tr>
 </table>
-
-<h3>6. Paket Yöneticileri</h3>
 
 <table>
   <tr><th>Tool</th><th>Açıklama</th></tr>
   <tr><td><b>vcpkg</b></td><td>Microsoft; 2000+ paket; <code>vcpkg install fmt</code></td></tr>
   <tr><td><b>Conan</b></td><td>Python tabanlı; recipe formatı; build profilleri</td></tr>
-  <tr><td><b>Hunter</b></td><td>CMake odaklı, ExternalProject altyapı</td></tr>
-  <tr><td><b>FetchContent</b></td><td>CMake yerleşik; git'ten çek + build</td></tr>
+  <tr><td><b>Hunter</b></td><td>CMake odaklı, ExternalProject altyapısı</td></tr>
+  <tr><td><b>FetchContent</b></td><td>CMake yerleşik; git'ten çeker ve build eder</td></tr>
   <tr><td><b>spack</b></td><td>HPC/bilim hesaplama; çoklu sürüm</td></tr>
 </table>
+
+<h3>6. Paket Yöneticileri</h3>
 
 <pre>
 # vcpkg ile fmt kütüphanesi:
@@ -229,7 +229,7 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Yapı: hedef-tabanlı (modern)
+# Yapı: hedef tabanlı (modern)
 add_library(mylib src/foo.cpp src/bar.cpp)
 target_include_directories(mylib PUBLIC include)
 target_compile_features(mylib PUBLIC cxx_std_23)
@@ -255,12 +255,12 @@ install(DIRECTORY include/ DESTINATION include)
 <h3>9. Modüllerin Mevcut Sınırları (2026 itibarıyla)</h3>
 
 <ul>
-  <li><b>gcc 14+, clang 18+, MSVC 19.40+</b> tam desteğe yakın; 2-3 yıl içinde stabilleşeceği bekleniyor</li>
-  <li>Boost ve diğer büyük kütüphaneler hâlâ header tabanlı; modül "header unit"i ile aşılır</li>
-  <li>Build sistemleri yeni öğreniyor — Ninja en olgunu</li>
-  <li>Cross-modül template instantiation hâlâ tartışmalı detay</li>
+  <li><b>gcc 14+, clang 18+, MSVC 19.40+</b> tam desteğe yakındır. 2-3 yıl içinde kararlı hale gelmesi bekleniyor.</li>
+  <li>Boost ve diğer büyük kütüphaneler hâlâ header tabanlıdır. Modül "header unit" özelliğiyle bu durum aşılır.</li>
+  <li>Build sistemleri modülleri yeni destekliyor. Ninja en olgun olanıdır.</li>
+  <li>Modüller arası template örnekleme hâlâ tartışmalı bir konudur.</li>
 </ul>
-<p>Modül sınırlarından biri, header tabanlı büyük kütüphanelerin modül olarak paketlenmemesidir. Bu durumda yaygın yol, kütüphaneyi <code>#include</code> ile kullanıp yalnızca CMake hedefine bağlamaktır. Aşağıdaki yapılandırma metni bu iki dünyanın bir arada nasıl kurulacağını gösterir.</p>
+<p>Bir sınır da şudur: header tabanlı büyük kütüphaneler çoğunlukla modül olarak paketlenmemiştir. Bu durumda yaygın yol, kütüphaneyi <code>#include</code> ile kullanmak ve yalnızca CMake hedefine bağlamaktır. Aşağıdaki yapılandırma, iki yaklaşımın birlikte nasıl kurulacağını gösterir.</p>
 
 <pre>
 # CMakeLists.txt — modül (geo) + header-only Boost birlikte
@@ -280,7 +280,7 @@ target_link_libraries(geo PUBLIC Boost::headers)  # bağımlılık hedefe bağla
 add_executable(app main.cpp)
 target_link_libraries(app PRIVATE geo)
 </pre>
-<p><b>Çıktı:</b> Bu bir yapılandırma örneğidir; tek başına çalıştırılıp bir çıktı üretmez. Amaç: modül arayüzünü kütüphane hedefine koymak ve header tabanlı bağımlılığı <code>Boost::headers</code> ile hedefe bağlamaktır. Modüllerin derlenebilirliği için derleyici ve CMake sürümünü kontrol et.</p>
+<p><b>Çıktı:</b> Bu bir yapılandırma örneğidir. Tek başına çalıştırılıp bir çıktı üretmez. Amaç, modül arayüzünü kütüphane hedefine koymak ve header tabanlı bağımlılığı <code>Boost::headers</code> ile hedefe bağlamaktır. Modüllerin derlenebilmesi için derleyici ve CMake sürümünü kontrol edin.</p>
 
 <div class="anti-pattern">
   <h4>YAYGIN HATA: Modül arayüzünde implementation</h4>
@@ -289,8 +289,8 @@ export module foo;
 export int compute() {
     // 1000 satırlık karmaşık iş
 }
-// → gövdedeki her küçük değişiklik arayüz birimini (ve BMI'ı) değiştirir;
-//   bu modülü import eden TÜM dosyalar yeniden derlenir</div>
+// → Gövdedeki küçük bir değişiklik bile arayüz birimini ve BMI'ı değiştirir.
+//   Bu modülü import eden tüm dosyalar yeniden derlenir.</div>
   <div class="good">// foo.cppm
 export module foo;
 export int compute();          // sadece deklarasyon
@@ -305,7 +305,8 @@ int compute() {
 <div class="under-hood">
   <div class="uh-tag">UNDER THE HOOD</div>
   <h4>BMI dosyalarının iç yapısı</h4>
-  <p>Bir <code>.cppm</code> derlendiğinde compiler <i>BMI</i> (Binary Module Interface) üretir; bu, derlenmiş AST'in serileştirilmiş halini içerir — fonksiyon imzaları, sınıf yapıları, template tanımları, namespace bilgisi. <b>gcc</b> bunu <code>.gcm</code>, <b>clang</b> <code>.pcm</code>, <b>MSVC</b> <code>.ifc</code> uzantılarıyla saklar; her derleyici kendi formatına sahiptir, taşınabilir değil. <code>import math;</code> ifadesi geçen TU'da derleyici doğrudan BMI'ı yükler — önişlemci, parser ve sözdizim analizi adımları atlanır. Build sistemi (CMake + Ninja) modüller arası bağımlılığı çözmek için <i>module dependency scanner</i> çalıştırır: her .cppm/.cpp dosyasındaki <code>import</code>/<code>export module</code> ifadelerini tarar, doğru build sırasını belirler. Bu yüzden eski Make ile modüller zordur — Make önceden bağımlılık grafiğine sahip değildir; Ninja dinamik dep dosyaları okuyabildiği için modüllerle iyi çalışır.</p>
+  <p>Bir <code>.cppm</code> dosyası derlendiğinde derleyici <i>BMI</i> (Binary Module Interface) üretir. BMI, derlenmiş AST'nin serileştirilmiş halidir. Fonksiyon imzalarını, sınıf yapılarını, template tanımlarını ve namespace bilgisini içerir. <b>gcc</b> bunu <code>.gcm</code>, <b>clang</b> <code>.pcm</code>, <b>MSVC</b> <code>.ifc</code> uzantısıyla saklar. Her derleyicinin formatı kendine özgüdür ve taşınabilir değildir.</p>
+  <p><code>import math;</code> ifadesi geçen TU'da derleyici BMI'ı doğrudan yükler. Önişlemci, ayrıştırıcı ve sözdizim analizi adımları atlanır. Build sistemi, modüller arası bağımlılığı çözmek için <i>module dependency scanner</i> çalıştırır. Bu tarayıcı her .cppm ve .cpp dosyasındaki <code>import</code> ve <code>export module</code> satırlarını tarar. Böylece doğru build sırasını belirler. Make, önceden bağımlılık grafiğine sahip olmadığı için modüllerle zordur. Ninja ise dinamik bağımlılık dosyalarını okuyabildiği için modüllerle iyi çalışır.</p>
 <div class="viz-card">
   <div class="viz-title">Şekil 2 — Modül Bağımlılık Grafı ve Derleme Sırası</div>
   <svg class="viz-svg" viewBox="0 0 640 315" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="math:basic ve math:advanced partition'ları önce (sıra 1) derlenir, ikisi de math birincil arayüzüne bağlanır (sıra 2), main.cpp en sonda math'ı import eder (sıra 3). BMI uzantıları gcc .gcm, clang .pcm, MSVC .ifc">
@@ -336,14 +337,14 @@ int compute() {
 <p><b>Adım adım çözüm:</b></p>
 <ol>
   <li><code>export</code> ile işaretlenenler modülün dış arayüzüdür: <code>square</code>, <code>pi</code>, <code>helper_user</code>.</li>
-  <li><code>detail::helper</code> export edilmemiştir; modülün içinden (ör. <code>helper_user</code>'ın gövdesinden) kullanılabilir, ama dışarıdan adı <b>görünmez</b> → <code>detail::helper(1)</code> derleme hatası ("undeclared identifier").</li>
-  <li><code>helper_user(4)</code> çağrılabilir ve dolaylı olarak <code>helper</code>'ı çalıştırır → 5.</li>
+  <li><code>detail::helper</code> export edilmemiştir. Modülün içinden kullanılabilir, ama dışarıdan adı <b>görünmez</b>. <code>detail::helper(1)</code> derleme hatası verir ("undeclared identifier").</li>
+  <li><code>helper_user(4)</code> çağrılabilir. Bu fonksiyon dolaylı olarak <code>helper</code>'ı çalıştırır. Sonuç 5'tir.</li>
 </ol>
-<p><b>Sonuç:</b> İlk üçü kullanılabilir; <code>detail::helper</code> kullanılamaz. <code>square(5) == 25</code>, <code>helper_user(4) == 5</code>.</p>
-<div class="ozet-kutu"><b>İpucu:</b> Header'larda "iç" fonksiyonları gizlemek için <code>detail</code> namespace'i sadece bir <i>gelenekti</i>; modülde ise gerçekten erişilemez hale gelir.</div>
+<p><b>Sonuç:</b> İlk üç öğe kullanılabilir. <code>detail::helper</code> kullanılamaz. <code>square(5) == 25</code>, <code>helper_user(4) == 5</code>.</p>
+<div class="ozet-kutu"><b>İpucu:</b> Header dosyalarında iç fonksiyonları gizlemek için <code>detail</code> namespace'i yalnızca bir gelenektir. Modülde ise bu öğeler gerçekten erişilemez olur.</div>
 
 <h4>Örnek 2 (orta) — Partition'larla modülü bölmek</h4>
-<p><b>Soru:</b> <code>math</code> modülünü <code>math:basic</code> (square) ve <code>math:advanced</code> (sqrt2) parçalarına böl; kullanıcı yalnızca <code>import math;</code> yazsın.</p>
+<p><b>Soru:</b> <code>math</code> modülünü <code>math:basic</code> (square) ve <code>math:advanced</code> (sqrt2) parçalarına böl. Kullanıcı yalnızca <code>import math;</code> yazsın.</p>
 <pre>
 // math-basic.cppm
 export module math:basic;
@@ -362,15 +363,15 @@ export import :advanced;
 </pre>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
-  <li>Partition adı <code>modül:parça</code> biçimindedir ve yalnızca aynı modülün içinden <code>import :parça;</code> ile alınabilir.</li>
-  <li>Birincil arayüz <code>export import :basic;</code> yazmazsa, <code>square</code> dışarı görünmez (partition'ın export'ları ancak birincil arayüz yeniden export ederse dışarı çıkar).</li>
-  <li>Kullanıcı: <code>import math;</code> → <code>square</code> ve <code>sqrt2</code> görünür. <code>import math:basic;</code> yazmak ise <b>hatadır</b>.</li>
+  <li>Partition adı <code>modül:parça</code> biçimindedir. Yalnızca aynı modülün içinden <code>import :parça;</code> ile alınabilir.</li>
+  <li>Birincil arayüz <code>export import :basic;</code> yazmazsa <code>square</code> dışarı görünmez. Partition'ın export'ları ancak birincil arayüz bunları yeniden dışa açarsa çıkar.</li>
+  <li>Kullanıcı <code>import math;</code> yazar. <code>square</code> ve <code>sqrt2</code> görünür. <code>import math:basic;</code> yazmak ise <b>hatadır</b>.</li>
 </ol>
-<p><b>Sonuç:</b> Üç dosya; kullanıcı tarafında tek <code>import math;</code>.</p>
-<div class="ozet-kutu"><b>Sık hata:</b> Her arayüz partition'ının birincil arayüzde (doğrudan ya da dolaylı) export-import edilmesi gerekir; unutulursa program "ill-formed, no diagnostic required" (hatalı, derleyici uyarmak zorunda değil) sayılır.</div>
+<p><b>Sonuç:</b> Üç dosya yazılır. Kullanıcı tarafında tek satır yeterlidir: <code>import math;</code>.</p>
+<div class="ozet-kutu"><b>Sık hata:</b> Her arayüz partition'ı birincil arayüzde (doğrudan veya dolaylı) export import edilmelidir. Unutulursa program "ill-formed, no diagnostic required" sayılır. Yani hatalıdır ve derleyici bunu uyarmak zorunda değildir.</div>
 
 <h4>Örnek 3 (orta) — <code>#include</code> nereye yazılır?</h4>
-<p><b>Soru:</b> Aşağıdaki iki sürümden hangisi doğru, neden?</p>
+<p><b>Soru:</b> Aşağıdaki iki sürümden hangisi doğrudur? Neden?</p>
 <pre>
 // (A)                              // (B)
 module;                             export module math;
@@ -380,54 +381,54 @@ export double r2() { return std::sqrt(2.0); }
 </pre>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
-  <li>(B)'de <code>#include</code> modül bildiriminden <i>sonra</i>; yani <code>&lt;cmath&gt;</code>'in tüm bildirimleri <code>math</code> modülüne "ait" (attached) hale gelir. Aynı fonksiyonlar programın başka yerinde global modülde de bildirildiğinden çakışma/ODR sorunları ve garip bağlama hataları doğar.</li>
-  <li>(A)'da <code>module;</code> ile açılan <b>global module fragment</b> içinde include edilir; bildirimler normal (global modül) kalır, modül yalnızca kullanır.</li>
+  <li>(B) sürümünde <code>#include</code> modül bildiriminden <i>sonra</i> gelir. Bu durumda <code>&lt;cmath&gt;</code> içindeki tüm bildirimler <code>math</code> modülüne ait olur. Aynı fonksiyonlar programın başka yerinde global modülde de bildirildiği için çakışma ve ODR sorunları ortaya çıkar.</li>
+  <li>(A) sürümünde <code>#include</code>, <code>module;</code> ile açılan <b>global module fragment</b> içinde yer alır. Bildirimler global modülde kalır. Modül bunları yalnızca kullanır.</li>
 </ol>
-<p><b>Sonuç:</b> (A) doğru. Eski usul header'lar ya global module fragment'a ya da <code>import &lt;cmath&gt;;</code> (header unit) / <code>import std;</code> şeklinde alınmalı.</p>
-<div class="ozet-kutu"><b>İpucu:</b> Global module fragment'ta yalnızca önişlemci direktifleri (<code>#include</code>, <code>#define</code>) bulunabilir.</div>
+<p><b>Sonuç:</b> (A) doğrudur. Eski usul header dosyaları ya global module fragment içinde include edilmeli ya da <code>import &lt;cmath&gt;;</code> (header unit) veya <code>import std;</code> ile alınmalıdır.</p>
+<div class="ozet-kutu"><b>İpucu:</b> Global module fragment içinde yalnızca önişlemci direktifleri bulunabilir. Örnek: <code>#include</code> ve <code>#define</code>.</div>
 
 <h4>Örnek 4 (orta) — Ne kadar metin ayrıştırılır?</h4>
-<p><b>Soru:</b> 100 .cpp dosyası her biri, önişlem sonrası 200.000 satıra ulaşan header'ları include ediyor; bu satırların 190.000'i ortak kütüphane header'larından geliyor. Bu ortak kısım tek bir modül olarak verilse, derleyicinin ayrıştırdığı toplam satır yaklaşık ne kadar azalır?</p>
+<p><b>Soru:</b> 100 .cpp dosyasının her biri, önişlem sonrası 200.000 satıra ulaşan header dosyalarını include ediyor. Bu satırların 190.000'i ortak kütüphane header dosyalarından gelir. Bu ortak kısım tek bir modül olarak verilirse, ayrıştırılan toplam satır yaklaşık ne kadar azalır?</p>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
-  <li>Header'larla: 100 × 200.000 = <b>20.000.000</b> satır.</li>
-  <li>Modülle: ortak kısım bir kez ayrıştırılır (190.000) + her dosyanın kendine özgü kısmı 100 × 10.000 = 1.000.000 → toplam <b>1.190.000</b> satır (BMI yükleme maliyeti ihmal edilirse).</li>
+  <li>Header dosyalarıyla: 100 × 200.000 = <b>20.000.000</b> satır.</li>
+  <li>Modülle: Ortak kısım bir kez ayrıştırılır (190.000 satır). Her dosyanın kendine özgü kısmı 100 × 10.000 = 1.000.000 satırdır. Toplam <b>1.190.000</b> satır. BMI yükleme maliyeti ihmal edilir.</li>
   <li>Oran: 20.000.000 / 1.190.000 ≈ <b>16,8 kat</b> daha az ayrıştırma.</li>
 </ol>
-<p><b>Sonuç:</b> Ayrıştırılan metin ≈ 17 kat azalır.</p>
-<div class="ozet-kutu"><b>Dikkat:</b> Gerçek derleme süresi bu kadar düşmez: optimizasyon ve kod üretimi değişmez, BMI okumanın da maliyeti vardır. Raporlanan pratik hızlanmalar projeye göre genelde birkaç kat düzeyindedir.</div>
+<p><b>Sonuç:</b> Ayrıştırılan metin yaklaşık 17 kat azalır.</p>
+<div class="ozet-kutu"><b>Dikkat:</b> Gerçek derleme süresi bu kadar düşmez. Optimizasyon ve kod üretimi değişmez. BMI okumanın da bir maliyeti vardır. Raporlanan pratik hızlanmalar projeye göre genelde birkaç kat düzeyindedir.</div>
 
 <h4>Örnek 5 (zor) — Hangi dosyalar yeniden derlenir?</h4>
-<p><b>Soru:</b> <code>foo.cppm</code> (arayüz: <code>export int compute();</code>), <code>foo.cpp</code> (<code>module foo;</code> + gövde), ve <code>foo</code>'yu import eden <code>a.cpp</code>, <code>b.cpp</code>, <code>c.cpp</code> var. (i) <code>compute</code>'un gövdesi değişirse (ii) arayüze yeni <code>export int other();</code> eklenirse ne yeniden derlenir?</p>
+<p><b>Soru:</b> <code>foo.cppm</code> (arayüz: <code>export int compute();</code>), <code>foo.cpp</code> (<code>module foo;</code> ve gövde) ve <code>foo</code>'yu import eden <code>a.cpp</code>, <code>b.cpp</code>, <code>c.cpp</code> dosyaları var. (i) <code>compute</code>'un gövdesi değişirse, (ii) arayüze yeni <code>export int other();</code> eklenirse ne yeniden derlenir?</p>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
-  <li>(i) Yalnızca <code>foo.cpp</code> değişti; BMI aynı kaldı → sadece <code>foo.cpp</code> derlenir + yeniden link. <b>1 dosya.</b></li>
-  <li>(ii) <code>foo.cppm</code> değişti → yeni BMI → onu import eden her şey yeniden derlenir: <code>foo.cppm</code>, <code>foo.cpp</code> (implementation unit arayüzü örtük import eder), <code>a</code>, <code>b</code>, <code>c</code>. <b>5 dosya.</b></li>
+  <li>(i) Yalnızca <code>foo.cpp</code> değişti. BMI aynı kaldı. Yalnızca <code>foo.cpp</code> derlenir ve yeniden bağlanır. <b>1 dosya.</b></li>
+  <li>(ii) <code>foo.cppm</code> değişti. Yeni BMI oluşur. Onu import eden her dosya yeniden derlenir: <code>foo.cppm</code>, <code>foo.cpp</code> (implementation unit arayüzü örtük olarak import eder), <code>a</code>, <code>b</code> ve <code>c</code>. <b>5 dosya.</b></li>
   <li>Gövde arayüzde olsaydı (anti-pattern), (i) durumu da (ii) kadar pahalı olurdu.</li>
 </ol>
-<p><b>Sonuç:</b> (i) 1 dosya; (ii) 5 dosya. Arayüzü küçük ve kararlı, gövdeleri implementation unit'te tut.</p>
-<div class="ozet-kutu"><b>İpucu:</b> Bu, header/.cpp ayrımının modül dünyasındaki karşılığıdır. Fark: template ve <code>inline</code>/<code>constexpr</code> fonksiyonlar arayüzde kalmak zorundadır, çünkü import eden taraf onları örneklemek/inline etmek için gövdeyi görmelidir.</div>
-<div class="quiz-box"><h3 class="quiz-title">🧠 Kendini Sına</h3><div class="quiz-intro">Bu bölümü anladın mı? Aşağıdaki 5 soruyu yanıtla.</div><div class="quiz-body"></div><div class="quiz-result"></div>
+<p><b>Sonuç:</b> (i) 1 dosya; (ii) 5 dosya. Arayüzü küçük ve kararlı tutun. Gövdeleri implementation unit içinde yazın.</p>
+<div class="ozet-kutu"><b>İpucu:</b> Bu, header ve .cpp ayrımının modül dünyasındaki karşılığıdır. Fark şudur: template, <code>inline</code> ve <code>constexpr</code> fonksiyonlar arayüzde kalmak zorundadır. Import eden taraf bunları örneklemek veya inline etmek için gövdeyi görmelidir.</div>
+<div class="quiz-box"><h3 class="quiz-title">🧠 Kendini Sına</h3><div class="quiz-intro">Bu bölümü anladınız mı? Aşağıdaki 5 soruyu yanıtlayın.</div><div class="quiz-body"></div><div class="quiz-result"></div>
 <script type="application/json" class="quiz-data">{"questions":[{"q":"Bir modül arayüzünde dışarıya açılan bir fonksiyon hangi anahtar kelimeyle işaretlenir?","opts":["<code>static</code>","<code>extern</code>","<code>public</code>","<code>export</code>"],"correct":3,"explain":"Modülden dışarı açılacak her isim <code>export</code> ile işaretlenir. Diğer anahtar kelimeler modül dışa aktarımı için kullanılmaz."},{"q":"Bir modülde <code>export</code> edilmemiş bir isim nerede kullanılabilir?","opts":["Modül içinde (implementation dahil) kullanılabilir; dışarıdan adı görünmez","Modül dışında, ama yalnızca <code>import</code> satırından sonra","Hiçbir yerde kullanılamaz","Her yerde görünür, export zorunlu değildir"],"correct":0,"explain":"Örnek 1'deki <code>detail::helper</code> gibi isimler modül içinde kullanılır, ama <code>import</code> eden dosyadan adıyla çağrılamaz."},{"q":"Bir modülün partition'ları için hangisi doğrudur?","opts":["Kullanıcı <code>import math:basic;</code> yazarak partition'ı doğrudan alır","Birincil arayüz <code>export import :basic;</code> ile partition'ı yeniden dışa açmazsa partition'ın export'ları dışarı çıkmaz","Partition'lar yalnızca header dosyası olarak yazılabilir","Partition'lar modül dışından hiçbir zaman import edilemez"],"correct":1,"explain":"Kullanıcı yalnızca <code>import math;</code> yazar. Partition'ın export'ları birincil arayüz üzerinden dışarı çıkar; <code>import math:basic;</code> ise hatadır."},{"q":"100 .cpp dosyası her biri 200.000 satırlık header'lar kullanıyor; 190.000 satır ortak. Bu ortak kısım tek bir modül olur ve her dosyanın özgü kısmı 10.000 satır kalırsa, ayrıştırılan toplam satır (BMI maliyeti hariç) kaçtır?","opts":["20.000.000","19.000.000","1.190.000","2.000.000"],"correct":2,"explain":"Ortak kısım bir kez: 190.000. Özgü kısımlar: 100 × 10.000 = 1.000.000. Toplam 1.190.000. Header'larla ise 20.000.000 satır ayrıştırılır."},{"q":"<code>foo.cppm</code> arayüzünde <code>export int compute();</code> bulunuyor ve yalnızca <code>foo.cpp</code> içindeki <code>compute</code> gövdesi değiştiriliyor. Hangi dosyalar yeniden derlenir?","opts":["Yalnızca <code>foo.cpp</code>","<code>foo.cppm</code>, <code>foo.cpp</code> ve <code>foo</code>'yu import eden tüm dosyalar","Yalnızca <code>foo</code>'yu import eden dosyalar","Tüm proje"],"correct":0,"explain":"Arayüz (BMI) değişmediği için import eden dosyaların yeniden derlenmesi gerekmez. Gövdeyi arayüzden ayırmanın amacı tam olarak budur."}]}</script></div>
 
 <h3>🎓 Hafta 13 Alıştırmaları</h3>
 <ol>
-  <li>Basit bir <code>math.cppm</code> yaz, <code>import math;</code> ile main.cpp'de kullan, gcc 14 ya da clang 18 ile derle.
-    <details><summary>Cevabı göster</summary>GCC: <code>g++ -std=c++20 -fmodules-ts math.cppm main.cpp -o app</code> (arayüz önce gelmeli; BMI <code>gcm.cache/</code>'e yazılır). Clang: <code>clang++ -std=c++20 --precompile math.cppm -o math.pcm</code>, sonra <code>clang++ -std=c++20 -fmodule-file=math=math.pcm main.cpp math.pcm -o app</code>. (Apple'ın Xcode clang'ı standart modülleri desteklemeyebilir; Homebrew LLVM kullan.)</details></li>
-  <li>Modül partition: <code>math:basic</code> ve <code>math:advanced</code> ayrı dosyalarda; <code>math</code> hepsini export etsin.
-    <details><summary>Cevabı göster</summary>Örnek 2. Partition'lar birincil arayüzden önce derlenmelidir (CMake bunu tarayıcıyla otomatik yapar).</details></li>
-  <li>Header unit ile <code>import &lt;vector&gt;;</code> kullan; tek dosya derleme hızını ölç.
-    <details><summary>Cevabı göster</summary>GCC: önce <code>g++ -std=c++20 -fmodules-ts -x c++-system-header vector</code> ile header unit'i üret, sonra kullan. <code>time</code> ile <code>#include</code> sürümüyle karşılaştır; tek dosyada fark küçük, çok dosyada belirgindir (header unit bir kez üretilir).</details></li>
-  <li>CMake 3.28 ile küçük bir modüler proje kur; <code>build/</code> içindeki .pcm/.gcm dosyalarını incele.
-    <details><summary>Cevabı göster</summary>Bölüm 4'teki CMakeLists + <code>cmake -G Ninja -B build &amp;&amp; cmake --build build</code>. <code>build/</code> altında BMI'ların yanında tarayıcının ürettiği <code>.ddi</code> (bağımlılık bilgisi) JSON dosyalarını da görürsün.</details></li>
-  <li>vcpkg ile <code>fmt</code> kur, <code>std::format</code> ile karşılaştır.
-    <details><summary>Cevabı göster</summary>Söz dizimi neredeyse aynı (<code>fmt::format("{} {}", a, b)</code> ↔ <code>std::format</code>); <code>std::format</code> fmt'den standartlaştırıldı. fmt daha fazla özellik (renkli çıktı, eski derleyici desteği) sunar ve genelde daha hızlı güncellenir.</details></li>
-  <li>Conan recipe yaz: kendi mini kütüphaneni paketle.
-    <details><summary>Cevabı göster</summary><code>conan new cmake_lib -d name=mylib -d version=0.1</code> şablon <code>conanfile.py</code> üretir (<code>build()</code>, <code>package()</code>, <code>package_info()</code>); <code>conan create .</code> paketler ve testini çalıştırır.</details></li>
-  <li>Sanitizer + warning'leri tüm hedeflerde aktif eden <code>cmake/CompilerWarnings.cmake</code> yaz.
-    <details><summary>Cevabı göster</summary><code>function(set_project_warnings tgt) target_compile_options(${tgt} PRIVATE $&lt;$&lt;CXX_COMPILER_ID:MSVC&gt;:/W4 /permissive-&gt; $&lt;$&lt;NOT:$&lt;CXX_COMPILER_ID:MSVC&gt;&gt;:-Wall -Wextra -Wpedantic -Wshadow -Wconversion&gt;) endfunction()</code>; ana CMakeLists'te <code>include(cmake/CompilerWarnings.cmake)</code> ve her hedef için çağır. Sanitizer kısmı Bölüm 8'deki generator expression ile.</details></li>
-  <li>FetchContent ile <a href="https://github.com/google/googletest">googletest</a> ekle ve test yaz.
-    <details><summary>Cevabı göster</summary><code>include(FetchContent) FetchContent_Declare(googletest GIT_REPOSITORY https://github.com/google/googletest.git GIT_TAG v1.15.2) FetchContent_MakeAvailable(googletest)</code>; ardından <code>add_executable(tests t.cpp)</code>, <code>target_link_libraries(tests GTest::gtest_main)</code>, <code>include(GoogleTest) gtest_discover_tests(tests)</code>.</details></li>
+  <li>Basit bir <code>math.cppm</code> yazın. <code>main.cpp</code> içinde <code>import math;</code> ile kullanın. gcc 14 veya clang 18 ile derleyin.
+    <details><summary>Cevabı göster</summary>GCC: <code>g++ -std=c++20 -fmodules-ts math.cppm main.cpp -o app</code> (arayüz önce gelmeli; BMI <code>gcm.cache/</code> içine yazılır). Clang: <code>clang++ -std=c++20 --precompile math.cppm -o math.pcm</code>, sonra <code>clang++ -std=c++20 -fmodule-file=math=math.pcm main.cpp math.pcm -o app</code>. (Apple'ın Xcode clang'ı standart modülleri desteklemeyebilir. Homebrew LLVM kullanın.)</details></li>
+  <li>Modül partition'ı oluşturun: <code>math:basic</code> ve <code>math:advanced</code> ayrı dosyalarda olsun. <code>math</code> hepsini export etsin.
+    <details><summary>Cevabı göster</summary>Örnek 2. Partition'lar birincil arayüzden önce derlenmelidir. CMake bunu tarayıcıyla otomatik yapar.</details></li>
+  <li>Header unit ile <code>import &lt;vector&gt;;</code> kullanın. Tek dosya derleme süresini ölçün.
+    <details><summary>Cevabı göster</summary>GCC: önce <code>g++ -std=c++20 -fmodules-ts -x c++-system-header vector</code> ile header unit'i üretin, sonra kullanın. <code>time</code> ile <code>#include</code> sürümüyle karşılaştırın. Tek dosyada fark küçüktür. Çok dosyada fark belirgindir, çünkü header unit bir kez üretilir.</details></li>
+  <li>CMake 3.28 ile küçük bir modüler proje kurun. <code>build/</code> içindeki .pcm ve .gcm dosyalarını inceleyin.
+    <details><summary>Cevabı göster</summary>Bölüm 4'teki CMakeLists dosyasını ve <code>cmake -G Ninja -B build &amp;&amp; cmake --build build</code> komutunu kullanın. <code>build/</code> altında BMI dosyalarının yanında, tarayıcının ürettiği <code>.ddi</code> (bağımlılık bilgisi) JSON dosyalarını da görürsünüz.</details></li>
+  <li>vcpkg ile <code>fmt</code> kurun. <code>std::format</code> ile karşılaştırın.
+    <details><summary>Cevabı göster</summary>Söz dizimi neredeyse aynıdır: <code>fmt::format("{} {}", a, b)</code> ile <code>std::format</code>. <code>std::format</code>, fmt'den standartlaştırılmıştır. fmt daha fazla özellik sunar (renkli çıktı, eski derleyici desteği). Genelde daha hızlı güncellenir.</details></li>
+  <li>Conan recipe yazın. Kendi küçük kütüphanenizi paketleyin.
+    <details><summary>Cevabı göster</summary><code>conan new cmake_lib -d name=mylib -d version=0.1</code> komutu şablon <code>conanfile.py</code> üretir (<code>build()</code>, <code>package()</code>, <code>package_info()</code>). <code>conan create .</code> paketler ve testini çalıştırır.</details></li>
+  <li><code>cmake/CompilerWarnings.cmake</code> dosyasını yazın. Bu dosya sanitizer ve uyarıları tüm hedeflerde etkinleştirsin.
+    <details><summary>Cevabı göster</summary><code>function(set_project_warnings tgt) target_compile_options(${tgt} PRIVATE $&lt;$&lt;CXX_COMPILER_ID:MSVC&gt;:/W4 /permissive-&gt; $&lt;$&lt;NOT:$&lt;CXX_COMPILER_ID:MSVC&gt;&gt;:-Wall -Wextra -Wpedantic -Wshadow -Wconversion&gt;) endfunction()</code>. Ana CMakeLists dosyasında <code>include(cmake/CompilerWarnings.cmake)</code> yazın ve her hedef için çağırın. Sanitizer kısmı Bölüm 8'deki generator expression ile yapılır.</details></li>
+  <li>FetchContent ile <a href="https://github.com/google/googletest">googletest</a> ekleyin ve test yazın.
+    <details><summary>Cevabı göster</summary><code>include(FetchContent) FetchContent_Declare(googletest GIT_REPOSITORY https://github.com/google/googletest.git GIT_TAG v1.15.2) FetchContent_MakeAvailable(googletest)</code>. Ardından <code>add_executable(tests t.cpp)</code>, <code>target_link_libraries(tests GTest::gtest_main)</code> ve <code>include(GoogleTest) gtest_discover_tests(tests)</code> yazın.</details></li>
 </ol>
 
 
@@ -437,7 +438,7 @@ export double r2() { return std::sqrt(2.0); }
 </div>
 
           </div>
-        </article>
+</article>
       </div>
     </div>
 

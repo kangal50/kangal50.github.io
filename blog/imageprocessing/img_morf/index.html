@@ -21,10 +21,10 @@
 <div class="goal-box">
 <b>🎯 Bu derste öğreneceklerin</b>
 <ul>
-  <li>Yapısal eleman (structuring element) kavramı ve <code>cv2.getStructuringElement</code></li>
-  <li>İki temel işlem: aşındırma (<code>erode</code>) ve genişletme (<code>dilate</code>)</li>
-  <li>Bunlardan türeyenler: açma (opening), kapama (closing), gradyan, top-hat, black-hat — <code>cv2.morphologyEx</code></li>
-  <li>Küçük ikili (binary) matrisler üzerinde işlemleri elle hesaplamak</li>
+  <li>Yapısal eleman (structuring element) kavramını ve <code>cv2.getStructuringElement</code> fonksiyonunu</li>
+  <li>İki temel işlemi: aşındırma (<code>erode</code>) ve genişletme (<code>dilate</code>)</li>
+  <li>Bu iki işlemden türeyen işlemleri: açma (opening), kapama (closing), gradyan, top-hat ve black-hat (<code>cv2.morphologyEx</code>)</li>
+  <li>Küçük ikili (binary) matrisler üzerinde işlemleri elle hesaplamayı</li>
 </ul>
 </div>
 
@@ -55,11 +55,11 @@
 
 <div class="intuition-box">
 <b>💡 Sezgi</b><br>
-Eşikleme sonrası maskeler nadiren temizdir: beyaz gürültü noktaları, nesnelerde delikler, yapışık nesneler. <b>Morfolojik işlemler</b> şekil üzerinde çalışan silgi ve kalem gibidir: erosion ince parçaları siler, dilation boşlukları doldurur; ikisi sırayla (opening/closing) nesne boyutunu bozmadan detayları temizler.
+Eşikleme sonrası maskeler genellikle temiz değildir. Beyaz gürültü noktaları, nesnelerdeki delikler ve birbirine yapışık nesneler kalır. <b>Morfolojik işlemler</b> şekil üzerinde çalışır. Aşındırma ince parçaları siler. Genişletme boşlukları doldurur. İkisini sırayla uygulamak (açma, kapama) nesne boyutunu bozmadan detayları temizler.
 </div>
 
 <h3>1. Yapısal Eleman (Kernel)</h3>
-<p><b>Yapısal eleman</b>, işlemin "hangi komşulara bakılacağını" belirleyen küçük ikili bir şablondur. Şekli sonuç kenarlarının şeklini belirler.</p>
+<p><b>Yapısal eleman</b>, işlemin hangi komşulara bakacağını belirleyen küçük bir ikili şablondur. Şablonun şekli, sonuç kenarlarının şeklini belirler.</p>
 <pre>
 import cv2
 import numpy as np
@@ -79,36 +79,36 @@ print(elips)
 #  [0 0 1 0 0]]
 </pre>
 
-<h3>2. Erosion (Aşındırma)</h3>
-<p>Bir piksel, yapısal elemanın kapsadığı <b>tüm</b> pikseller beyazsa beyaz kalır; aksi halde siyah olur. Gri görüntüde bu, pencere içindeki <b>minimum</b> değeri almaktır.</p>
+<h3>2. Aşındırma (Erosion)</h3>
+<p>Bir piksel beyaz kalır. Bunun için yapısal elemanın kapsadığı <b>tüm</b> pikseller beyaz olmalıdır. Aksi halde piksel siyah olur. Gri görüntüde bu, pencere içindeki <b>en küçük</b> değeri almak demektir.</p>
 <pre>
 img = cv2.imread('maske.png', 0)
 kernel = np.ones((3, 3), np.uint8)
 ince = cv2.erode(img, kernel, iterations=1)
 </pre>
-<h3>3. Dilation (Genişletme)</h3>
-<p>Yapısal elemanın kapsadığı piksellerden <b>en az biri</b> beyazsa piksel beyaz olur. Gri görüntüde pencere içindeki <b>maksimum</b>.</p>
+<h3>3. Genişletme (Dilation)</h3>
+<p>Yapısal elemanın kapsadığı piksellerden <b>en az biri</b> beyazsa piksel beyaz olur. Gri görüntüde pencere içindeki <b>en büyük</b> değer alınır.</p>
 <pre>
 kalin = cv2.dilate(img, kernel, iterations=2)    # iki kez genişlet
 </pre>
 
-<h4>Küme bakışı: "sığar mı?" ve "değer mi?"</h4>
-<p>Beyaz pikseller bir küme (nesne), yapısal eleman merkezli bir şablondur; şablon görüntü üzerinde gezdirilir:</p>
+<h4>Küme bakışı: sığar mı, değer mi?</h4>
+<p>Beyaz pikseller bir küme (nesne) oluşturur. Yapısal eleman bir şablondur ve görüntü üzerinde gezdirilir.</p>
 <ul>
-<li><b>Erosion:</b> Şablon <b>tamamen nesnenin içine sığıyorsa</b> merkez beyaz olur ("taşar mı?" sorusu).</li>
-<li><b>Dilation:</b> Şablon nesneye <b>en az bir noktadan değiyorsa</b> merkez beyaz olur.</li>
+<li><b>Aşındırma:</b> Şablon nesnenin içine <b>tamamen sığıyorsa</b> merkez beyaz olur. Yani şablon nesneden taşıp taşmadığına bakılır.</li>
+<li><b>Genişletme:</b> Şablon nesneye <b>en az bir noktadan değiyorsa</b> merkez beyaz olur.</li>
 </ul>
-<p>İkisi <b>ikizdir</b> (dualite): nesneyi aşındırmak, arka planı genişletmekle aynıdır (simetrik eleman için); siyah-beyazı tersleyip dilation yapıp tekrar terslemek erosion verir.</p>
-<p><b>"Yuvarlanan top" sezgisi:</b> Opening, şablonun nesnenin <i>içinde</i> gezebildiği konumların birleşimidir: sığamadığı dar çıkıntılar, köprüler ve noktalar silinir. Closing aynı fikri arka plana uygular: dar boşluklar ve delikler dolar. Sonuç: ikisi de <b>idempotenttir</b> (ikinci kez uygulamak sonucu değiştirmez); daha çok temizlik için daha büyük eleman veya <code>iterations</code> (erosion'u k kez, sonra dilation'ı k kez uygular) gerekir.</p>
+<p>İkisi birbirinin ikizidir (dualite). Simetrik bir eleman için nesneyi aşındırmak, arka planı genişletmekle aynıdır. Siyah ile beyazı ters çevirin, genişletme yapın, sonra tekrar ters çevirin. Bu işlem aşındırma sonucunu verir.</p>
+<p><b>Sığma sezgisi:</b> Açma, şablonun nesnenin içinde gezebildiği konumların birleşimidir. Şablonun sığamadığı dar çıkıntılar, köprüler ve noktalar silinir. Kapama aynı fikri arka plana uygular. Dar boşluklar ve delikler dolar. İkisi de idempotenttir: İkinci kez uygulamak sonucu değiştirmez. Daha fazla temizlik için daha büyük bir eleman veya daha fazla <code>iterations</code> kullanın. <code>iterations</code> değeri k ise işlem aşındırmayı k kez, sonra genişletmeyi k kez uygular.</p>
 
-<h3>4. Türetilmiş İşlemler — <code>cv2.morphologyEx</code></h3>
+<h3>4. Türetilmiş İşlemler: <code>cv2.morphologyEx</code></h3>
 <table>
   <tr><th>İşlem</th><th>Tanım</th><th>Ne işe yarar?</th><th>Bayrak</th></tr>
-  <tr><td><b>Opening</b> (açma)</td><td>erode → dilate</td><td>Küçük beyaz gürültü noktalarını siler, nesne boyutunu korur</td><td><code>MORPH_OPEN</code></td></tr>
-  <tr><td><b>Closing</b> (kapama)</td><td>dilate → erode</td><td>Nesne içindeki küçük siyah delikleri/çatlakları doldurur</td><td><code>MORPH_CLOSE</code></td></tr>
-  <tr><td><b>Gradient</b></td><td>dilate − erode</td><td>Nesnenin dış hatlarını (kontur) verir</td><td><code>MORPH_GRADIENT</code></td></tr>
-  <tr><td><b>Top-hat</b></td><td>görüntü − opening</td><td>Arka plandan daha parlak küçük detaylar</td><td><code>MORPH_TOPHAT</code></td></tr>
-  <tr><td><b>Black-hat</b></td><td>closing − görüntü</td><td>Arka plandan daha koyu küçük detaylar</td><td><code>MORPH_BLACKHAT</code></td></tr>
+  <tr><td><b>Opening</b> (açma)</td><td>aşındırma → genişletme</td><td>Küçük beyaz gürültü noktalarını siler, nesne boyutunu korur</td><td><code>MORPH_OPEN</code></td></tr>
+  <tr><td><b>Closing</b> (kapama)</td><td>genişletme → aşındırma</td><td>Nesne içindeki küçük siyah delikleri ve çatlakları doldurur</td><td><code>MORPH_CLOSE</code></td></tr>
+  <tr><td><b>Gradient</b> (gradyan)</td><td>genişletme − aşındırma</td><td>Nesnenin dış hatlarını (kontur) verir</td><td><code>MORPH_GRADIENT</code></td></tr>
+  <tr><td><b>Top-hat</b></td><td>görüntü − açma</td><td>Arka plandan daha parlak küçük detaylar</td><td><code>MORPH_TOPHAT</code></td></tr>
+  <tr><td><b>Black-hat</b></td><td>kapama − görüntü</td><td>Arka plandan daha koyu küçük detaylar</td><td><code>MORPH_BLACKHAT</code></td></tr>
 </table>
 <pre>
 acma    = cv2.morphologyEx(img, cv2.MORPH_OPEN,     kernel)
@@ -117,7 +117,7 @@ gradyan = cv2.morphologyEx(img, cv2.MORPH_GRADIENT, kernel)
 tophat  = cv2.morphologyEx(img, cv2.MORPH_TOPHAT,   cv2.getStructuringElement(cv2.MORPH_RECT, (15, 15)))
 </pre>
 
-<h3>5. Tipik Akış: Eşikle → Temizle → Say</h3>
+<h3>5. Tipik Akış: Eşikle, Temizle, Say</h3>
 <pre>
 gri = cv2.imread('hucreler.png', 0)
 _, ikili = cv2.threshold(gri, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
@@ -127,20 +127,20 @@ temiz = cv2.morphologyEx(temiz, cv2.MORPH_CLOSE, k)     # delikleri doldur
 n, etiketler = cv2.connectedComponents(temiz)
 print('Nesne sayısı:', n - 1)                            # 0 = arka plan
 </pre>
-<p><b>Not:</b> OpenCV morfolojide <b>beyaz (≠0) = nesne</b>, siyah = arka plan kabul eder. Nesnelerin siyah olduğu bir maskede önce <code>cv2.bitwise_not</code> ile tersle; yoksa erode/dilate ters etki yapar.</p>
+<p><b>Not:</b> OpenCV morfolojide beyaz (≠0) pikselleri nesne, siyah pikselleri arka plan kabul eder. Nesneleri siyah olan bir maskede önce <code>cv2.bitwise_not</code> ile tersleyin. Aksi halde aşındırma ve genişletme ters etki yapar.</p>
 
 <h3>✍️ Çözümlü Örnekler</h3>
-<p>Örneklerde 1 = beyaz (nesne), 0 = siyah; yapısal eleman 3×3 kare; her piksel için 3×3 komşuluk tek tek taranır (erosion: hepsi 1 mi? dilation: en az biri 1 mi?).</p>
+<p>Örneklerde 1 beyazı (nesne), 0 siyahı gösterir. Yapısal eleman 3×3 karedir. Her piksel için 3×3 komşuluk tek tek taranır. Aşındırmada komşuluğun hepsi 1 mi, genişletmede en az biri 1 mi diye bakılır.</p>
 
 <div class="ex-box">
-<h4>Örnek 1 (kolay) — 3×3 karenin erosion'u</h4>
-<p><b>Soru:</b> 7×7 görüntüde (1..3, 1..3) bölgesinde 3×3'lük beyaz bir kare var. Erosion sonrası ne kalır?</p>
+<h4>Örnek 1 (kolay): 3×3 karenin aşındırması</h4>
+<p><b>Soru:</b> 7×7 görüntüde (1..3, 1..3) bölgesinde 3×3'lük beyaz bir kare var. Aşındırma sonrası ne kalır?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>Bir pikselin beyaz kalması için 3×3 komşuluğunun tamamı beyaz olmalı.</li>
-  <li>(1,1): komşuluk satır 0–2, sütun 0–2 → satır 0 siyah → minimum 0 → <b>0</b>. (1,2): komşuluk satır 0–2 → yine satır 0 siyah → <b>0</b>. (2,1): komşuluk sütun 0–2 → sütun 0 siyah → <b>0</b>.</li>
-  <li>(2,2): komşuluk satır 1–3, sütun 1–3 → 9 pikselin hepsi 1 → <b>1</b>.</li>
-  <li>Karenin diğer 8 pikseli dışarıdaki siyaha komşu → 0; kare dışındaki pikseller zaten 0.</li>
+  <li>Bir pikselin beyaz kalması için 3×3 komşuluğunun tamamı beyaz olmalıdır.</li>
+  <li>(1,1): Komşuluk satır 0–2, sütun 0–2. Satır 0 siyahtır. Minimum 0 olur, sonuç <b>0</b>. (1,2): Komşuluk satır 0–2 içerir, yine satır 0 siyahtır. Sonuç <b>0</b>. (2,1): Komşuluk sütun 0–2 içerir, sütun 0 siyahtır. Sonuç <b>0</b>.</li>
+  <li>(2,2): Komşuluk satır 1–3, sütun 1–3. Dokuz pikselin hepsi 1. Sonuç <b>1</b>.</li>
+  <li>Karenin diğer 8 pikseli dışarıdaki siyaha komşudur. Sonuç 0 olur. Kare dışındaki pikseller zaten 0'dır.</li>
 </ol>
 <pre>
 Giriş             Erode
@@ -152,19 +152,19 @@ Giriş             Erode
 0 0 0 0 0 0 0     0 0 0 0 0 0 0
 0 0 0 0 0 0 0     0 0 0 0 0 0 0
 </pre>
-<p><b>Sonuç:</b> Tek piksel (2,2). Kenar uzunluğu 3 → 3 − 2 = 1 oldu.</p>
-<div class="tip">💡 <b>İpucu:</b> k×k kare eleman, her yönden (k−1)/2 piksel soyar. a×a kare → (a−k+1)×(a−k+1).</div>
+<p><b>Sonuç:</b> Tek piksel kalır: (2,2). Kenar uzunluğu 3 idi. Yeni uzunluk 3 − 2 = 1 olur.</p>
+<div class="tip">💡 <b>İpucu:</b> k×k kare eleman her yönden (k−1)/2 piksel siler. a×a kare sonucunda (a−k+1)×(a−k+1) olur.</div>
 </div>
 
 <div class="ex-box">
-<h4>Örnek 2 (kolay) — Aynı karenin dilation'u</h4>
-<p><b>Soru:</b> Aynı 3×3 kare dilation ile hangi boyuta gelir?</p>
+<h4>Örnek 2 (kolay): Aynı karenin genişletmesi</h4>
+<p><b>Soru:</b> Aynı 3×3 kare genişletme ile hangi boyuta gelir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>Bir piksel, 3×3 komşuluğunda en az bir 1 varsa 1 olur (maksimum).</li>
-  <li>(0,0): komşuluk satır 0–1, sütun 0–1 içinde (1,1) = 1 → <b>1</b>. (4,4): komşuluk 3–5 içinde (3,3) = 1 → <b>1</b>.</li>
-  <li>(0,5): komşuluk satır 0–1, sütun 4–6 → hepsi 0 → <b>0</b>. (5,5): komşuluk 4–6 → hepsi 0 → <b>0</b>.</li>
-  <li>Satır/sütun 0..4 beyaz → 5×5 = 25 piksel.</li>
+  <li>Bir piksel, 3×3 komşuluğunda en az bir 1 varsa 1 olur. Bu işlem maksimum değeri alır.</li>
+  <li>(0,0): Komşuluk satır 0–1, sütun 0–1 içindedir. (1,1) = 1 olduğu için sonuç <b>1</b>. (4,4): Komşuluk 3–5 içindedir. (3,3) = 1 olduğu için sonuç <b>1</b>.</li>
+  <li>(0,5): Komşuluk satır 0–1, sütun 4–6. Hepsi 0 olduğu için sonuç <b>0</b>. (5,5): Komşuluk 4–6. Hepsi 0 olduğu için sonuç <b>0</b>.</li>
+  <li>Satır ve sütun 0..4 beyaz olur. Bu 5×5 = 25 pikseldir.</li>
 </ol>
 <pre>
 Giriş             Dilate
@@ -176,17 +176,17 @@ Giriş             Dilate
 0 0 0 0 0 0 0     0 0 0 0 0 0 0
 0 0 0 0 0 0 0     0 0 0 0 0 0 0
 </pre>
-<p><b>Sonuç:</b> 3×3 (9 piksel) → 5×5 (25 piksel).</p>
-<div class="tip">⚠️ <b>Sık hata:</b> Erosion ve dilation'ı ardışık uygulayınca her zaman orijinale dönüleceğini sanmak. Opening/closing orijinali yalnızca "pürüzsüz" şekiller için korur; ince parçalar/delikler kalıcı olarak değişir.</div>
+<p><b>Sonuç:</b> 3×3 (9 piksel) kare 5×5 (25 piksel) olur.</p>
+<div class="tip">⚠️ <b>Dikkat:</b> Aşındırma ve genişletmeyi art arda uygulamak orijinal görüntüye geri dönmez. Açma ve kapama, yalnızca düzgün şekiller için orijinali korur. İnce parçalar ve delikler kalıcı olarak değişir.</div>
 </div>
 
 <div class="ex-box">
-<h4>Örnek 3 (orta) — Opening ile gürültü silme</h4>
-<p><b>Soru:</b> Yukarıdaki 3×3 kareye ek olarak (5,5)'te tek bir beyaz gürültü pikseli var. Opening sonucu nedir?</p>
+<h4>Örnek 3 (orta): Açma ile gürültü silme</h4>
+<p><b>Soru:</b> Yukarıdaki 3×3 kareye ek olarak (5,5) konumunda tek bir beyaz gürültü pikseli var. Açma sonucu nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li><b>Erode:</b> Kare → tek piksel (2,2) (Örnek 1). Gürültü (5,5): komşuluğundaki 8 piksel siyah → minimum 0 → silinir.</li>
-  <li><b>Dilate:</b> (2,2) → komşuluğundaki 9 piksel 1 olur (satır/sütun 1..3). (5,5) silindiği için çevresine hiçbir şey yayılmaz → gürültü geri gelmez.</li>
+  <li><b>Aşındırma:</b> Kare, tek piksele (2,2) iner (Örnek 1). Gürültü (5,5) için komşuluğundaki 8 piksel siyahtır. Minimum 0 olur ve gürültü silinir.</li>
+  <li><b>Genişletme:</b> (2,2) noktasının komşuluğundaki 9 piksel 1 olur (satır ve sütun 1..3). Gürültü silindiği için çevresine bir şey yayılmaz. Gürültü geri gelmez.</li>
 </ol>
 <pre>
 Giriş           Erode           Dilate
@@ -198,17 +198,17 @@ Giriş           Erode           Dilate
 0 0 0 0 0 1 0   0 0 0 0 0 0 0   0 0 0 0 0 0 0
 0 0 0 0 0 0 0   0 0 0 0 0 0 0   0 0 0 0 0 0 0
 </pre>
-<p><b>Sonuç:</b> Kare aynen geri geldi (9 piksel), gürültü yok oldu.</p>
-<div class="tip">💡 <b>İpucu:</b> Opening, yapısal elemandan <b>küçük</b> beyaz yapıları siler. Eleman çok büyük seçilirse gerçek nesneler de kaybolur.</div>
+<p><b>Sonuç:</b> Kare aynen geri gelir (9 piksel). Gürültü yok olur.</p>
+<div class="tip">💡 <b>İpucu:</b> Açma, yapısal elemandan <b>küçük</b> beyaz yapıları siler. Eleman çok büyük seçilirse gerçek nesneler de kaybolur.</div>
 </div>
 
 <div class="ex-box">
-<h4>Örnek 4 (orta) — Closing ile delik doldurma</h4>
-<p><b>Soru:</b> 9×9 görüntüde 5×5 beyaz kare var (2..6), ortasında (4,4) tek siyah delik. Closing sonucu?</p>
+<h4>Örnek 4 (orta): Kapama ile delik doldurma</h4>
+<p><b>Soru:</b> 9×9 görüntüde 5×5 beyaz kare var (2..6). Kare ortasında (4,4) konumunda tek bir siyah delik var. Kapama sonucu nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li><b>Dilate:</b> Delik (4,4): komşuluğunda (3,3) = 1 var → <b>1</b>. Kare satır/sütun 1..7'ye büyür (7×7 = 49 piksel).</li>
-  <li><b>Erode:</b> (1,1): komşuluk satır/sütun 0'ı içerir (siyah) → 0. (2,2): komşuluk 1..3, hepsi 1 → 1. Böylece 2..6 → 5×5 = 25 piksel; delik artık dolu olduğu için geri açılmaz.</li>
+  <li><b>Genişletme:</b> Delik (4,4) için komşuluğunda (3,3) = 1 vardır. Sonuç <b>1</b> olur. Kare satır ve sütun 1..7'ye büyür (7×7 = 49 piksel).</li>
+  <li><b>Aşındırma:</b> (1,1) noktasının komşuluğu satır ve sütun 0'ı içerir. Bu satır siyahtır, sonuç 0 olur. (2,2) noktasının komşuluğu 1..3 aralığındadır ve hepsi 1'dir. Sonuç 1 olur. Böylece kare 2..6 aralığına döner: 5×5 = 25 piksel. Delik dolu olduğu için geri açılmaz.</li>
 </ol>
 <pre>
 Satır 4 (delik satırı), sütun 0..8
@@ -221,53 +221,53 @@ Giriş    0 0 0 0 0 0 0 0 0
 Dilate   0 1 1 1 1 1 1 1 0   (komşuluk satır 2'yi görür)
 Erode    0 0 0 0 0 0 0 0 0   (komşuluk satır 0 siyah)
 </pre>
-<p><b>Sonuç:</b> Deliksiz 5×5 kare (25 piksel).</p>
-<div class="tip">⚠️ <b>Sık hata:</b> Nesne görüntünün kenarına değiyorsa closing/erosion kenarda beklenmedik sonuç verebilir; OpenCV erode'da görüntü dışını "beyaz" (maksimum) kabul eder. Gerekirse önce <code>cv2.copyMakeBorder</code> ile siyah kenarlık ekle.</div>
+<p><b>Sonuç:</b> Deliksiz 5×5 kare (25 piksel) kalır.</p>
+<div class="tip">⚠️ <b>Dikkat:</b> Nesne görüntünün kenarına değiyorsa kapama ve aşındırma kenarda beklenmedik sonuç verebilir. OpenCV aşındırmada görüntü dışını beyaz (maksimum) kabul eder. Gerekirse önce <code>cv2.copyMakeBorder</code> ile siyah kenarlık ekleyin.</div>
 </div>
 
 <div class="ex-box">
-<h4>Örnek 5 (zor) — Morfolojik gradyan = kontur</h4>
-<p><b>Soru:</b> Örnek 4'teki (delikli) 5×5 kareye <code>MORPH_GRADIENT</code> uygulanırsa sonuç nasıl görünür, kaç beyaz piksel olur?</p>
+<h4>Örnek 5 (zor): Morfolojik gradyan ve kontur</h4>
+<p><b>Soru:</b> Örnek 4'teki delikli 5×5 kareye <code>MORPH_GRADIENT</code> uygulanırsa sonuç nasıl görünür? Kaç beyaz piksel olur?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>Dilate: 7×7 dolu kare (satır/sütun 1..7) → 49 piksel. (Delik dilation'da dolar.)</li>
-  <li>Erode (orijinal, delikli kare): iç 3×3 bölgedeki (3..5) her pikselin komşuluğu (4,4) deliğini içerir → minimum 0. Örn. (3,3): komşuluk 2..4 içinde (4,4) = 0 → 0; (5,5): komşuluk 4..6 içinde (4,4) = 0 → 0. Kenar pikselleri zaten siyaha komşu → erode tamamen siyah (0 piksel).</li>
-  <li>Gradyan = dilate − erode, piksel piksel: örn. (4,4): 1 − 0 = 1; (1,1): 1 − 0 = 1. Toplam 49 − 0 = <b>49</b> beyaz piksel: tamamen dolu 7×7 kare.</li>
+  <li>Genişletme: 7×7 dolu kare oluşur (satır ve sütun 1..7). Bu 49 pikseldir. Delik genişletmede dolar.</li>
+  <li>Aşındırma (orijinal, delikli kare): İç 3×3 bölgedeki (3..5) her pikselin komşuluğu (4,4) deliğini içerir. Minimum 0 olur. Örneğin (3,3) noktasının komşuluğu 2..4 aralığındadır ve (4,4) = 0 içerir. Sonuç 0. (5,5) noktası için de aynı durum geçerlidir. Kenar pikselleri zaten siyaha komşudur. Aşındırma tamamen siyah olur, yani 0 beyaz piksel kalır.</li>
+  <li>Gradyan = genişletme − aşındırma, piksel piksel hesaplanır. Örneğin (4,4): 1 − 0 = 1. (1,1): 1 − 0 = 1. Toplam 49 − 0 = <b>49</b> beyaz piksel olur. Sonuç tamamen dolu 7×7 karedir.</li>
 </ol>
-<p><b>Sonuç:</b> Delik yüzünden içi boş bir "çerçeve" yerine dolu 7×7 blok çıkar. Deliksiz bir 5×5 karede ise erode 3×3 olurdu ve gradyan 49 − 9 = 40 piksellik kalın bir çerçeve (kontur) verirdi.</p>
-<div class="tip">💡 <b>İpucu:</b> Gradyan almadan önce closing ile delikleri kapatmak daha temiz kontur verir. Gradyan çerçeve kalınlığı = 2·(k−1)/2 = k−1 piksel (3×3 için 2).</div>
+<p><b>Sonuç:</b> Delik yüzünden içi boş bir çerçeve oluşmaz. Dolu 7×7 blok çıkar. Deliksiz bir 5×5 karede aşındırma 3×3 olur. Gradyan 49 − 9 = 40 piksellik kalın bir çerçeve (kontur) verir.</p>
+<div class="tip">💡 <b>İpucu:</b> Gradyan almadan önce kapama ile delikleri kapatın. Bu, daha temiz bir kontur verir. Gradyan çerçeve kalınlığı k−1 pikseldir. 3×3 eleman için kalınlık 2 olur.</div>
 </div>
 
 <h3>⚠️ Kavram Yanılgıları</h3>
 <ul>
-  <li><b>"Erosion ve dilation birbirinin tersidir."</b> Tersi değildir; birbirini <i>geri almaz</i>. Erosion'un sildiği küçük nesne dilation ile geri gelmez, closing'in doldurduğu delik erosion ile geri açılmaz. Opening ve closing'in işe yaramasının sebebi tam da bu bilgi kaybıdır.</li>
-  <li><b>"Yapısal eleman şekli önemsizdir."</b> Kare eleman köşeli, elips eleman yuvarlak sonuç üretir; yatay bir çizgi eleman (ör. 15×1) yalnızca yatay yapıları korur. Tabloların yatay ve dikey çizgilerini ayrı ayrı çıkarmak bu fikirle yapılır.</li>
-  <li><b>Morfolojiyi yalnızca ikili görüntülere özgü sanmak:</b> Gri görüntüde erosion minimum, dilation maksimum filtresi gibi çalışır; top-hat ile düzensiz arka plan aydınlatmasını gidermek bunun tipik bir kullanımıdır.</li>
+  <li><b>"Aşındırma ve genişletme birbirinin tersidir."</b> Bu doğru değildir. Birbirini geri almazlar. Aşındırmanın sildiği küçük nesne, genişletme ile geri gelmez. Kapamanın doldurduğu delik, aşındırma ile geri açılmaz. Açma ve kapamanın işe yaramasının nedeni bu bilgi kaybıdır.</li>
+  <li><b>"Yapısal elemanın şekli önemsizdir."</b> Kare eleman köşeli, elips eleman yuvarlak sonuç üretir. Yatay bir çizgi eleman (ör. 15×1) yalnızca yatay yapıları korur. Tabloların yatay ve dikey çizgileri bu yöntemle ayrı ayrı çıkarılır.</li>
+  <li><b>"Morfoloji yalnızca ikili görüntülere uygulanır."</b> Gri görüntüde aşındırma minimum, genişletme maksimum filtresi gibi çalışır. Top-hat ile düzensiz arka plan aydınlatmasını gidermek bunun tipik bir kullanımıdır.</li>
 </ul>
-<p><b>🌍 Gerçek dünya:</b> OCR'de harf kopukluklarını kapatmak ve lekeleri silmek, mikroskopta değen hücreleri ayırıp saymak, devre kartlarında iz hatası tespiti, parmak izi inceltme, plaka tanımada karakter bölgesini bulmak ve arka plan çıkarma sonrası maske temizliği (Ders 22).</p>
+<p><b>🌍 Gerçek dünya:</b> OCR'de harf kopukluklarını kapatmak ve lekeleri silmek. Mikroskopta değen hücreleri ayırıp saymak. Devre kartlarında iz hatası tespit etmek. Parmak izi inceltmek. Plaka tanımada karakter bölgesini bulmak. Arka plan çıkarma sonrası maske temizliği (Ders 22).</p>
 
 <h3>📝 Alıştırmalar</h3>
 <ol>
-  <li>7×7'lik beyaz kareye 3×3 eleman ile 2 iterasyon erosion uygulanırsa kaç×kaç kalır?
-    <details><summary>Cevabı göster</summary>Her iterasyon 2 azaltır: 7 → 5 → 3. Sonuç 3×3.</details></li>
-  <li>Taranmış bir metinde harfler kopuk görünüyor. Hangi işlem?
-    <details><summary>Cevabı göster</summary>Harfler beyazsa dilation veya closing; harfler siyahsa önce tersle (bitwise_not).</details></li>
+  <li>7×7'lik beyaz kareye 3×3 eleman ile 2 iterasyon aşındırma uygulanırsa kare kaça kaça kalır?
+    <details><summary>Cevabı göster</summary>Her iterasyon boyutu 2 azaltır: 7 → 5 → 3. Sonuç 3×3.</details></li>
+  <li>Taranmış bir metinde harfler kopuk görünüyor. Hangi işlemi kullanırsınız?
+    <details><summary>Cevabı göster</summary>Harfler beyazsa genişletme veya kapama kullanın. Harfler siyahsa önce ters çevirin (bitwise_not).</details></li>
   <li>Opening ile closing arasındaki farkı tek cümleyle açıklayın.
-    <details><summary>Cevabı göster</summary>Opening (erode→dilate) küçük beyaz parçaları siler; closing (dilate→erode) küçük siyah delikleri doldurur.</details></li>
+    <details><summary>Cevabı göster</summary>Opening (aşındırma → genişletme) küçük beyaz parçaları siler. Closing (genişletme → aşındırma) küçük siyah delikleri doldurur.</details></li>
   <li>Birbirine ince bir köprüyle bağlı iki daireyi ayırmak için ne yaparsınız?
-    <details><summary>Cevabı göster</summary>Köprü kalınlığından büyük bir elemanla erosion (veya opening); sonra connectedComponents ile say.</details></li>
-  <li>Düzensiz aydınlatılmış bir belgede koyu yazıları belirginleştirmek için hangi işlem?
-    <details><summary>Cevabı göster</summary>Black-hat (closing − görüntü) büyük bir elemanla; koyu ve ince yapıları öne çıkarır.</details></li>
+    <details><summary>Cevabı göster</summary>Köprü kalınlığından büyük bir elemanla aşındırma (veya açma) yapın. Sonra connectedComponents ile sayın.</details></li>
+  <li>Düzensiz aydınlatılmış bir belgede koyu yazıları belirginleştirmek için hangi işlemi kullanırsınız?
+    <details><summary>Cevabı göster</summary>Büyük bir elemanla black-hat (kapama − görüntü) kullanın. Bu işlem koyu ve ince yapıları öne çıkarır.</details></li>
 </ol>
 
 <div class="summary-box">
 <b>📌 Özet</b>
 <ul>
-  <li>Morfoloji ikili (ve gri) görüntülerde şekil üzerinde çalışır; OpenCV'de nesne = beyaz.</li>
-  <li><b>Erode</b> = minimum (küçültür), <b>Dilate</b> = maksimum (büyütür).</li>
-  <li><b>Opening</b> = erode→dilate (gürültü siler), <b>Closing</b> = dilate→erode (delik doldurur).</li>
-  <li><b>Gradient</b> = dilate − erode (kontur), <b>Top-hat/Black-hat</b> küçük parlak/koyu detaylar.</li>
-  <li>Yapısal elemanın boyutu ve şekli sonucun ne kadar ve nasıl değişeceğini belirler.</li>
+  <li>Morfoloji, ikili ve gri görüntülerde şekil üzerinde çalışır. OpenCV'de nesne beyazdır.</li>
+  <li><b>Aşındırma</b> = minimum (küçültür). <b>Genişletme</b> = maksimum (büyütür).</li>
+  <li><b>Açma</b> = aşındırma → genişletme (gürültü siler). <b>Kapama</b> = genişletme → aşındırma (delik doldurur).</li>
+  <li><b>Gradyan</b> = genişletme − aşındırma (kontur). <b>Top-hat</b> ve <b>black-hat</b> küçük parlak ve koyu detayları verir.</li>
+  <li>Yapısal elemanın boyutu ve şekli, sonucun ne kadar ve nasıl değişeceğini belirler.</li>
 </ul>
 </div>
 
@@ -277,7 +277,8 @@ Erode    0 0 0 0 0 0 0 0 0   (komşuluk satır 0 siyah)
   <a href="/blog/imageprocessing/img_grad/index.html">13. Kenar Bulma →</a>
 </div>
 
-      </div></article></div></div>
+      </div>
+</article></div></div>
     <footer class="fixed-bottom">© Copyright 2025 Evrim Ersin Kangal.</footer>
   <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script><script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script></body>
 </html>

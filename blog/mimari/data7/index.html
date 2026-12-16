@@ -186,9 +186,9 @@
   <div class="viz-caption">Single-cycle CPU: her saat döngüsünde 1 komut. PC → Instr Mem → Regs → ALU → Data Mem. Control Unit sarı — tüm bloklara sinyal gönderir.</div>
 </div>
 
-<p>CPU'nun iç yapısı = <b>datapath + control unit</b>. Datapath veriyi taşır (register, ALU, bellek); control unit "ne yapacaksın?" komutunu verir.</p>
+<p>CPU'nun iç yapısı = <b>datapath + control unit</b>. Datapath veriyi taşır (register, ALU, bellek). Control unit hangi işlemin yapılacağını belirler.</p>
 
-<div class="sezgi-kutu"><b>🧭 Sezgi — Neden önemli?</b> Datapath bir fabrikanın makineleri, control unit ise vardiya amiridir: makineler (ALU, bellek, register file) hep aynıdır; her komut için yalnızca "hangi makine açık, veri hangi yoldan geçsin" kararları değişir. Terimler: <b>datapath</b> = veriyi taşıyan ve işleyen birimler ile aralarındaki yollar; <b>kontrol sinyali</b> = bir MUX'un hangi girişi seçeceğini ya da bir birimin yazıp yazmayacağını belirleyen 1–2 bitlik sinyal; <b>kritik yol</b> (critical path) = bir saat döngüsünde sinyalin geçmek zorunda olduğu en uzun gecikme zinciri — saat periyodunu o belirler.</div>
+<div class="sezgi-kutu"><b>🧭 Sezgi — Neden önemli?</b> Datapath, veriyi taşıyan ve işleyen birimlerdir. Control unit, bu birimlere ne yapacaklarını söyleyen birimdir. Birimler (ALU, bellek, register file) her komutta aynıdır. Komuta göre değişen şey, hangi birimin çalışacağı ve verinin hangi yoldan geçeceğidir. Terimler: <b>datapath</b> = veriyi taşıyan ve işleyen birimler ile aralarındaki yollar; <b>kontrol sinyali</b> = bir MUX'un hangi girişi seçeceğini ya da bir birimin yazıp yazmayacağını belirleyen 1–2 bitlik sinyal; <b>kritik yol</b> (critical path) = bir saat döngüsünde sinyalin geçmek zorunda olduğu en uzun gecikme zinciri. Saat periyodu bu yol ile belirlenir.</div>
 
 <h3>1. CPU'nun 5 Temel Bloğu</h3>
 
@@ -200,9 +200,9 @@
   <li><b>Data Memory</b> — veri bölgesi (load/store için)</li>
 </ol>
 
-<p>Bu blokların sayıları ve port adetleri rastgele değildir; ISA'dan doğrudan türetilir. Register file'ın <b>2 okuma + 1 yazma</b> portu olmasının nedeni, en "kalabalık" komut olan R-type'ın (ör. <code>ADD x5, x6, x7</code>) aynı döngüde iki kaynak register okuyup bir hedef register'a yazmasıdır. Okuma portlarına rs1 ve rs2 alanları (5'er bit) doğrudan bağlanır; 5 bitlik bir adres 32 register'dan birini seçer. Yazma ise yalnızca <b>RegWrite</b> sinyali 1 olduğunda ve saat kenarında gerçekleşir; böylece store veya branch gibi sonuç üretmeyen komutlar register'ları yanlışlıkla bozmaz.</p>
+<p>Bu blokların sayıları ve port sayıları rastgele seçilmez; ISA'dan doğrudan türetilir. Register file'da <b>2 okuma + 1 yazma</b> portu vardır. Bunun nedeni, en çok kaynak kullanan komut olan R-type'ın (ör. <code>ADD x5, x6, x7</code>) aynı döngüde iki kaynak register okuyup bir hedef register'a yazmasıdır. Okuma portlarına rs1 ve rs2 alanları (5'er bit) doğrudan bağlanır; 5 bitlik bir adres 32 register'dan birini seçer. Yazma yalnızca <b>RegWrite</b> sinyali 1 olduğunda ve saat kenarında yapılır. Böylece store veya branch gibi sonuç üretmeyen komutlar register'ları yanlışlıkla bozmaz.</p>
 
-<p>Blokların arasında iki yardımcı eleman daha vardır: <b>PC + 4 toplayıcısı</b> (bir sonraki komutun adresini hazırlar) ve <b>MUX</b>'lar (multiplexer, çoklayıcı). MUX, demiryolundaki makas gibidir: iki ray (veri yolu) gelir, kontrol sinyali hangisinin geçeceğini seçer. Örneğin ALU'nun ikinci girişindeki MUX, değerin register'dan mı yoksa komuttaki immediate'tan mı geleceğine karar verir. Datapath'teki "esneklik" tamamen bu makaslardan gelir.</p>
+<p>Blokların arasında iki yardımcı eleman daha vardır: <b>PC + 4 toplayıcısı</b> (bir sonraki komutun adresini hazırlar) ve <b>MUX</b>'lar (multiplexer, çoklayıcı). MUX, birden fazla girişten birini seçen devredir. Kontrol sinyali hangi girişin geçeceğini belirler. Örneğin ALU'nun ikinci girişindeki MUX, değerin register'dan mı yoksa komuttaki immediate'tan mı geleceğine karar verir. Datapath'teki esneklik bu MUX'lardan gelir.</p>
 
 <h3>2. Bir ADD Komutunun Yolu</h3>
 
@@ -217,7 +217,7 @@ Adım 5 (Write):  Sonuç x5'e yazılır
 Adım 6 (Next):   PC = PC + 4
 </pre>
 
-<p>Adımları sırayla yazmak anlamayı kolaylaştırır, ama tek-cycle bir CPU'da bunlar ayrı saat döngüleri değildir: tüm devre <b>tek bir saat periyodu</b> içinde soldan sağa "akar". PC + 4 hesabı da ALU'yu beklemez, fetch ile paralel olarak ayrı bir toplayıcıda yapılır. Saat kenarı geldiğinde iki şey aynı anda olur: sonuç x5'e yazılır ve PC yeni değerine güncellenir.</p>
+<p>Adımları sırayla yazmak anlamayı kolaylaştırır. Ancak tek-cycle bir CPU'da bunlar ayrı saat döngüleri değildir. Tüm devre <b>tek bir saat periyodu</b> içinde çalışır. PC + 4 hesabı ALU'yu beklemez; fetch ile paralel olarak ayrı bir toplayıcıda yapılır. Saat kenarı geldiğinde iki işlem aynı anda gerçekleşir: sonuç x5'e yazılır ve PC yeni değerine güncellenir.</p>
 
 <h3>3. LW (Load Word) Komutu</h3>
 
@@ -231,15 +231,15 @@ Memory: Data Mem[adres] = 4 byte oku
 Write: okunan değer x5'e
 </pre>
 
-<p>ADD ile karşılaştırınca iki önemli fark görülür. Birincisi, ALU'nun ikinci girişi artık bir register değil, komuttaki 12-bitlik offset'in işaret genişletilmiş (sign-extended) hâlidir; yani ALU burada "hesap makinesi" olarak değil, <b>adres hesaplayıcı</b> olarak çalışır. İkincisi, register'a yazılan değer ALU'dan değil, Data Memory'den gelir. Aynı donanım, yalnızca MUX'ların konumu değiştirilerek iki farklı işi yapmış olur.</p>
+<p>ADD ile iki önemli fark vardır. Birincisi, ALU'nun ikinci girişi register değil, komuttaki 12 bitlik offset'in işaret genişletilmiş (sign-extended) hâlidir. Bu durumda ALU adres hesaplayıcı olarak çalışır. İkincisi, register'a yazılan değer ALU'dan değil, Data Memory'den gelir. Aynı donanım, yalnızca MUX'ların konumu değiştirilerek iki farklı işi yapar.</p>
 
-<p>Bu, tek-cycle tasarımın temel zaafını da gösterir: LW, beş birimin hepsinden <b>sırayla</b> geçen en uzun komuttur. Saat periyodu tüm komutlar için aynı olmak zorunda olduğundan, en yavaş komuta göre ayarlanır. <b>Mini-örnek:</b> gecikmeler IMEM 200 ps, register okuma 100 ps, ALU 200 ps, DMEM 200 ps, register yazma 100 ps olsun. LW = 200 + 100 + 200 + 200 + 100 = <b>800 ps</b>, ADD (bellek aşaması yok) = 600 ps. Ama saat 800 ps'ye ayarlanmak zorundadır, yani en fazla 1 / 800 ps = 1,25 GHz; ADD her döngüde 200 ps'yi boşa harcar.</p>
+<p>Bu, tek-cycle tasarımın temel zayıflığını gösterir: LW, beş birimin hepsinden <b>sırayla</b> geçen en uzun komuttur. Tüm komutlar aynı periyotta bitmek zorunda olduğundan saat, en yavaş komuta göre ayarlanır. <b>Mini-örnek:</b> Gecikmeler: IMEM 200 ps, register okuma 100 ps, ALU 200 ps, DMEM 200 ps, register yazma 100 ps. LW = 200 + 100 + 200 + 200 + 100 = <b>800 ps</b>. ADD (bellek aşaması yok) = 600 ps. Saat 800 ps'ye ayarlanmak zorundadır. Bu, en fazla 1 / 800 ps = 1,25 GHz demektir. ADD her döngüde 200 ps'yi boşa harcar.</p>
 
-<p class="co-ipucu">⚠️ <b>Dikkat:</b> "Tek-cycle CPU, CPI = 1 olduğu için en hızlı tasarımdır" yanılgısı yaygındır. CPI gerçekten 1'dir, ama döngü süresi uzun olduğu için toplam süre (komut sayısı × CPI × döngü süresi) pipeline'lı tasarıma göre kötüdür.</p>
+<p class="co-ipucu">⚠️ <b>Dikkat:</b> "Tek-cycle CPU, CPI = 1 olduğu için en hızlı tasarımdır" yanılgısı yaygındır. CPI gerçekten 1'dir, ama döngü süresi uzun olduğu için toplam süre (komut sayısı × CPI × döngü süresi) pipeline'lı tasarıma göre daha kötüdür.</p>
 
-<p><b>SW ve immediate üreteci:</b> <code>SW x5, 8(x6)</code> komutu LW ile aynı adres hesabını yapar (ALU: x6 + 8), ama bu kez register file'dan <i>iki</i> değer okunur: x6 adres tabanı, x5 ise data memory'nin yazma girişine giden veridir. Bellek yazılır, register file'a hiçbir şey yazılmaz. Bu iki komutta da offset'i komut bitlerinden çıkaran küçük bir blok çalışır: <b>immediate üreteci</b> (immediate generator). Bu blok opcode'a bakarak immediate bitlerini I, S veya B formatına göre doğru yerlerden toplar (Ders 5'te S-type'ta immediate'ın iki parçaya bölündüğünü görmüştük) ve sonucu 32 bite <b>işaret genişletir</b>. Böylece <code>LW x5, -4(x6)</code> gibi negatif offset'ler de doğru çalışır.</p>
+<p><b>SW ve immediate üreteci:</b> <code>SW x5, 8(x6)</code> komutu LW ile aynı adres hesabını yapar (ALU: x6 + 8). Bu kez register file'dan <i>iki</i> değer okunur: x6 adres tabanıdır, x5 ise data memory'nin yazma girişine giden veridir. Bellek yazılır, register file'a hiçbir şey yazılmaz. Bu iki komutta offset'i komut bitlerinden çıkaran küçük bir blok çalışır: <b>immediate üreteci</b> (immediate generator). Bu blok opcode'a bakarak immediate bitlerini I, S veya B formatına göre doğru yerlerden toplar (Ders 5'te S-type'ta immediate'ın iki parçaya bölündüğünü görmüştük). Sonucu 32 bite <b>işaret genişletir</b>. Böylece <code>LW x5, -4(x6)</code> gibi negatif offset'ler de doğru çalışır.</p>
 
-<h3>4. ALU — Tüm Aritmetiğin Kalbi</h3>
+<h3>4. ALU — Tüm Aritmetiğin Merkezi</h3>
 
 <pre>
 ALU girdisi:
@@ -254,13 +254,13 @@ ALU girdisi:
 İç yapı: Ripple-carry adder + mantık kapı dizileri + MUX
 </pre>
 
-<p>ALU içinde her işlem için ayrı bir devre vardır (AND kapıları, OR kapıları, toplayıcı); hepsi aynı anda hesap yapar, en sondaki MUX ise op koduna göre <b>hangi sonucun çıkacağını seçer</b>. Çıkarma için ayrı bir devre gerekmez: ikiye tümleyen aritmetikte A − B = A + (~B) + 1 olduğundan, toplayıcının B girişindeki bitler tersine çevrilir ve elde girişine (carry-in) 1 verilir.</p>
+<p>ALU içinde her işlem için ayrı bir devre vardır (AND kapıları, OR kapıları, toplayıcı). Hepsi aynı anda hesap yapar. En sondaki MUX ise op koduna göre <b>hangi sonucun çıkacağını seçer</b>. Çıkarma için ayrı devre gerekmez. İkiye tümleyen aritmetikte A − B = A + (~B) + 1'dir. Bu nedenle toplayıcının B girişindeki bitler tersine çevrilir ve elde girişine (carry-in) 1 verilir.</p>
 
-<p><b>Zero flag</b>, sonucun tüm bitleri 0 ise 1 olan tek bitlik bir çıkıştır (32 bitin NOR'u). Branch komutları bunu kullanır: <code>BEQ x5, x6, L</code> için ALU x5 − x6'yı hesaplar; sonuç 0 ise (Zero = 1) iki değer eşittir ve dal alınır. Örneğin x5 = x6 = 6 ise 6 + (~6) + 1 = 0 → Zero = 1.</p>
+<p><b>Zero flag</b>, sonucun tüm bitleri 0 ise 1 olan tek bitlik bir çıkıştır (32 bitin NOR'u). Branch komutları bunu kullanır. <code>BEQ x5, x6, L</code> için ALU x5 − x6 hesaplar. Sonuç 0 ise (Zero = 1) iki değer eşittir ve dal alınır. Örnek: x5 = x6 = 6 ise 6 + (~6) + 1 = 0, yani Zero = 1.</p>
 
 <h3>5. Control Unit</h3>
 
-<p>Opcode'u girdi alır, datapath'e kontrol sinyali üretir:</p>
+<p>Opcode'u girdi alır ve datapath'e kontrol sinyali üretir:</p>
 
 <pre>
 RegWrite     — register file'a yaz
@@ -272,7 +272,7 @@ MemtoReg     — register'a yazılacak değer ALU'dan mı (0) bellekten mi (1)
 ALUOp [1:0]  — ALU control'e ipucu: 00 topla, 01 çıkar, 10 funct3/funct7'ye bak
 </pre>
 
-<p>Control unit aslında bir <b>doğruluk tablosudur</b> (kombinasyonel devre): girişi opcode, çıkışı bu sinyallerdir. Dört temel komut türü için tablo şöyledir (X = "önemsiz", çünkü o sinyalin seçtiği değer zaten kullanılmaz):</p>
+<p>Control unit bir <b>doğruluk tablosudur</b> (kombinasyonel devre). Girişi opcode, çıkışı bu sinyallerdir. Dört temel komut türü için tablo şöyledir (X = önemsiz; o sinyalin seçtiği değer kullanılmaz):</p>
 
 <table>
   <tr><th>Komut</th><th>RegWrite</th><th>ALUSrc</th><th>MemRead</th><th>MemWrite</th><th>Branch</th><th>MemtoReg</th><th>ALUOp</th></tr>
@@ -282,11 +282,11 @@ ALUOp [1:0]  — ALU control'e ipucu: 00 topla, 01 çıkar, 10 funct3/funct7'ye 
   <tr><td>BEQ</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>X</td><td>01</td></tr>
 </table>
 
-<p>Tabloyu satır satır "okuyabilmek" önemlidir. SW'de RegWrite = 0'dır, çünkü store bir register'a yazmaz; bu yüzden MemtoReg'in ne olduğu önemsizdir. BEQ'de ALUOp = 01 (çıkar) seçilir ki ALU iki register'ı karşılaştırabilsin; PC'nin dal hedefine gitmesi için ise <code>Branch AND Zero</code> = 1 olmalıdır. Bu yapı <b>iki seviyeli</b> kontrol olarak adlandırılır: ana control unit yalnızca 2 bitlik ALUOp üretir, ayrı küçük bir "ALU control" birimi de ALUOp ile funct3/funct7'yi birleştirerek ALU'ya giden 4 bitlik asıl işlem kodunu belirler.</p>
+<p>Tabloyu satır satır okumak önemlidir. SW'de RegWrite = 0'dır, çünkü store bir register'a yazmaz; bu yüzden MemtoReg'in değeri önemsizdir. BEQ'de ALUOp = 01 (çıkar) seçilir, böylece ALU iki register'ı karşılaştırır. PC'nin dal hedefine gitmesi için ise <code>Branch AND Zero</code> = 1 olmalıdır. Bu yapıya <b>iki seviyeli</b> kontrol denir. Ana control unit yalnızca 2 bitlik ALUOp üretir. Ayrı küçük bir "ALU control" birimi ise ALUOp ile funct3/funct7'yi birleştirir ve ALU'ya giden 4 bitlik işlem kodunu belirler.</p>
 
-<p class="co-ipucu">⚠️ <b>Dikkat:</b> X (önemsiz) değeri "0 yazılabilir" demek değil, "0 da 1 de olsa sonuç değişmez" demektir. Ama RegWrite ve MemWrite gibi <b>durum değiştiren</b> sinyaller asla X olamaz; yanlışlıkla 1 olurlarsa register veya bellek bozulur.</p>
+<p class="co-ipucu">⚠️ <b>Dikkat:</b> X (önemsiz) değeri "0 yazılabilir" anlamına gelmez. "0 da 1 de olsa sonuç değişmez" anlamına gelir. RegWrite ve MemWrite gibi <b>durum değiştiren</b> sinyaller asla X olamaz. Yanlışlıkla 1 olurlarsa register veya bellek bozulur.</p>
 
-<p><b>İki katmanlı kontrol — ALU control:</b> Ana control unit yalnızca opcode'a bakar ve 2 bitlik ALUOp üretir. Hangi ALU işleminin yapılacağına, ALUOp ile komutun funct3/funct7 alanlarını birlikte okuyan küçük ikinci bir devre karar verir:</p>
+<p><b>İki katmanlı kontrol — ALU control:</b> Ana control unit yalnızca opcode'a bakar ve 2 bitlik ALUOp üretir. Hangi ALU işleminin yapılacağına, ALUOp ile komutun funct3/funct7 alanlarını birlikte okuyan ikinci bir devre karar verir:</p>
 <table>
   <tr><th>ALUOp</th><th>funct7</th><th>funct3</th><th>Komut</th><th>ALU işlemi (op)</th></tr>
   <tr><td>00</td><td>X</td><td>X</td><td>LW / SW</td><td>ADD (2) — adres hesabı</td></tr>
@@ -296,23 +296,23 @@ ALUOp [1:0]  — ALU control'e ipucu: 00 topla, 01 çıkar, 10 funct3/funct7'ye 
   <tr><td>10</td><td>0000000</td><td>111</td><td>AND</td><td>AND (0)</td></tr>
   <tr><td>10</td><td>0000000</td><td>110</td><td>OR</td><td>OR (1)</td></tr>
 </table>
-<p><b>Neden böyle bölünmüş?</b> Tek büyük bir tablo opcode, funct3 ve funct7'nin bütün kombinasyonlarına bakmak zorunda kalırdı. Bölünmüş tasarımda ana kontrol küçük kalır, ALU control ise yalnızca birkaç bite bakar. Her iki devre de daha küçük ve hızlıdır; ayrıca yeni bir R-type komut eklemek sadece ALU control tablosuna bir satır eklemek anlamına gelir.</p>
+<p><b>Neden bölünmüş?</b> Tek büyük bir tablo, opcode, funct3 ve funct7'nin tüm kombinasyonlarına bakmak zorunda kalırdı. Bölünmüş tasarımda ana kontrol küçük kalır, ALU control ise yalnızca birkaç bite bakar. İki devre de daha küçük ve hızlıdır. Yeni bir R-type komut eklemek için yalnızca ALU control tablosuna bir satır eklenir.</p>
 
-<div class="ozet-kutu"><b>💡 Özet:</b> CPU = PC + IMEM + Regs + ALU + DMEM, hepsini Control Unit orkestra eder. Her komut bu blokların farklı bir akışı. Tek-cycle basit ama yavaş; 5 aşamalı pipeline ile throughput ideal olarak 5x'e kadar artar (sonraki ders).</div>
+<div class="ozet-kutu"><b>💡 Özet:</b> CPU = PC + IMEM + Register'lar + ALU + DMEM. Control Unit bu birimleri yönetir. Her komut bu birimlerin farklı bir akışını izler. Tek-cycle tasarım basittir ama yavaştır. 5 aşamalı pipeline ile throughput ideal olarak 5 kata kadar artar (sonraki ders).</div>
 
 <div class="under-hood">
   <div class="uh-tag">UNDER THE HOOD</div>
-  <h4>Harvard vs Von Neumann cache düzeyinde</h4>
-  <p>Diyagramda Instruction Memory ve Data Memory ayrı duruyor — bu aslında Harvard. Modern CPU'larda ana RAM Von Neumann (tek bellek), ama <b>L1 cache seviyesinde Harvard</b>: L1-I (instruction) ve L1-D (data) ayrı. Bu sayede CPU aynı anda hem komut okur hem veri erişir. L2+ tek birleşik cache (unified).</p>
-  <p><b>Register File kritik tasarım:</b> 2 okuma + 1 yazma portu = 3-port SRAM. Her port bağımsız adres decoder içerir. Modern CPU'da 32 değil 100+ fiziksel register var (<b>register renaming</b>). ISA'da görünen x5, aslında içteki PRF-234 gibi olabilir — OoO execution için.</p>
-  <p><b>ALU'nun iç hızı:</b> Ripple-carry adder O(n) gecikme (her bit önceki carry'yi bekler). <b>Carry-lookahead adder</b> paralel hesapla O(log n)'e düşürür. <b>Kogge-Stone</b>, <b>Brent-Kung</b> modern yaklaşımlar. 64-bit toplam ~200 pikosaniye.</p>
+  <h4>Harvard ve Von Neumann: cache düzeyinde</h4>
+  <p>Diyagramda Instruction Memory ve Data Memory ayrı duruyor. Bu, Harvard mimarisidir. Modern CPU'larda ana RAM Von Neumann yapıdadır (tek bellek). Ancak <b>L1 cache düzeyinde Harvard</b> yapı kullanılır: L1-I (komut) ve L1-D (veri) ayrıdır. Böylece CPU aynı anda hem komut okuyabilir hem veri erişebilir. L2 ve üstü tek birleşik cache'dir (unified).</p>
+  <p><b>Register File tasarımı:</b> 2 okuma + 1 yazma portu, 3 portlu SRAM anlamına gelir. Her port bağımsız bir adres decoder içerir. Modern CPU'da 32 değil 100'den fazla fiziksel register vardır (<b>register renaming</b>). ISA'da görünen x5, içeride PRF-234 gibi farklı bir fiziksel register olabilir. Bu, out-of-order çalıştırma içindir.</p>
+  <p><b>ALU hızı:</b> Ripple-carry toplayıcının gecikmesi O(n)'dir; her bit önceki elde değerini bekler. <b>Carry-lookahead toplayıcı</b> elde hesabını paralel yaparak gecikmeyi O(log n) seviyesine indirir. <b>Kogge-Stone</b> ve <b>Brent-Kung</b> modern yaklaşımlardır. 64 bitlik toplama yaklaşık 200 pikosaniye sürer.</p>
 </div>
 
 <h3>✍️ Çözümlü Örnekler</h3>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 1 (Kolay) — Kontrol sinyali tablosu</div>
-  <p><b>Soru:</b> Tek-cycle RISC-V datapath'inde ADD, LW, SW, BEQ için kontrol sinyallerini doldur.</p>
+  <p><b>Soru:</b> Tek-cycle RISC-V datapath'inde ADD, LW, SW, BEQ için kontrol sinyallerini doldurun.</p>
   <table>
     <tr><th>Komut</th><th>ALUSrc</th><th>MemtoReg</th><th>RegWrite</th><th>MemRead</th><th>MemWrite</th><th>Branch</th><th>ALUOp</th></tr>
     <tr><td>ADD (R)</td><td>0</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td><td>10</td></tr>
@@ -320,13 +320,13 @@ ALUOp [1:0]  — ALU control'e ipucu: 00 topla, 01 çıkar, 10 funct3/funct7'ye 
     <tr><td>SW</td><td>1</td><td>X</td><td>0</td><td>0</td><td>1</td><td>0</td><td>00</td></tr>
     <tr><td>BEQ</td><td>0</td><td>X</td><td>0</td><td>0</td><td>0</td><td>1</td><td>01</td></tr>
   </table>
-  <p><b>Gerekçe:</b> ALUSrc = 1 → ALU'nun 2. girişi immediate (LW/SW adres hesabı için). MemtoReg = 1 → register'a yazılacak değer bellekten gelir (yalnızca LW). ALUOp = 00 → topla (adres), 01 → çıkar (BEQ karşılaştırması), 10 → funct3/funct7'ye bak (R-type).</p>
-  <p class="co-ipucu"><b>💡 İpucu:</b> "X" (don't care) = sonucu etkilemeyen sinyal. SW ve BEQ register'a yazmadığı (RegWrite = 0) için MemtoReg'in değeri önemsizdir.</p>
+  <p><b>Gerekçe:</b> ALUSrc = 1 → ALU'nun 2. girişi immediate'tır (LW/SW adres hesabı için). MemtoReg = 1 → register'a yazılacak değer bellekten gelir (yalnızca LW). ALUOp = 00 → topla (adres); 01 → çıkar (BEQ karşılaştırması); 10 → funct3/funct7'ye bak (R-type).</p>
+  <p class="co-ipucu"><b>💡 İpucu:</b> "X" (önemsiz), sonucu etkilemeyen sinyal demektir. SW ve BEQ register'a yazmaz (RegWrite = 0). Bu yüzden MemtoReg'in değeri bu iki komutta önemsizdir.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 2 (Orta) — Kritik yol ve saat frekansı</div>
-  <p><b>Soru:</b> Gecikmeler: Instr Mem 200 ps, Register okuma 100 ps, ALU 200 ps, Data Mem 200 ps, Register yazma 100 ps (MUX ve PC gecikmelerini ihmal et). Her komut tipinin süresi ve tek-cycle CPU'nun saat frekansı nedir?</p>
+  <p><b>Soru:</b> Gecikmeler: Instr Mem 200 ps, Register okuma 100 ps, ALU 200 ps, Data Mem 200 ps, Register yazma 100 ps (MUX ve PC gecikmelerini ihmal edin). Her komut türünün süresini ve tek-cycle CPU'nun saat frekansını bulun.</p>
 <pre>
 Komut  IMEM  RegRd  ALU   DMEM  RegWr   Toplam
 R      200   100    200    -    100     600 ps
@@ -335,23 +335,23 @@ SW     200   100    200   200    -      700 ps
 BEQ    200   100    200    -     -      500 ps
 </pre>
   <p class="co-sonuc"><b>Sonuç:</b> Saat periyodu en uzun komuta (LW) göre seçilir: 800 ps → f = 1 / 800 ps = 1,25 GHz.</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Ortalama komut süresini periyot sanmak. Tek-cycle tasarımda <i>her</i> komut tam bir periyot sürer, kısa olanlar da 800 ps bekler.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Ortalama komut süresini periyot sanmak. Tek-cycle tasarımda <i>her</i> komut tam bir periyot sürer. Kısa komutlar da 800 ps bekler.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 3 (Orta) — Tek-cycle tasarımın israfı</div>
-  <p><b>Soru:</b> Komut karışımı: %25 LW, %10 SW, %45 R-type, %20 BEQ. Her komut kendi süresi kadar sürebilseydi (değişken saat) ortalama süre ne olurdu? Tek-cycle'a göre kazanç?</p>
+  <p><b>Soru:</b> Komut karışımı: %25 LW, %10 SW, %45 R-type, %20 BEQ. Her komut kendi süresi kadar sürseydi (değişken saat) ortalama süre ne olurdu? Tek-cycle'a göre kazanç nedir?</p>
   <ol>
     <li>Ortalama = 0,25×800 + 0,10×700 + 0,45×600 + 0,20×500 = 200 + 70 + 270 + 100 = 640 ps.</li>
     <li>Tek-cycle: her komut 800 ps.</li>
     <li>Oran: 800 / 640 = 1,25.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> Komut başına ortalama 640 ps; tek-cycle tasarım %25 daha yavaş. Pipeline (Ders 8) bu israfı farklı bir yoldan giderir.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> Komut başına ortalama 640 ps. Tek-cycle tasarım %25 daha yavaştır. Pipeline (Ders 8) bu israfı farklı bir yolla giderir.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 4 (Orta) — BEQ'nun datapath'teki yolu</div>
-  <p><b>Soru:</b> PC = 0x100, x5 = x6 = 7. <code>BEQ x5, x6, 16</code> çalışınca yeni PC nedir? x6 = 8 olsaydı?</p>
+  <p><b>Soru:</b> PC = 0x100, x5 = x6 = 7. <code>BEQ x5, x6, 16</code> çalıştığında yeni PC nedir? x6 = 8 olsaydı?</p>
   <ol>
     <li>Register file x5 ve x6'yı okur (7, 7).</li>
     <li>ALU çıkarma yapar: 7 − 7 = 0 → Zero = 1.</li>
@@ -359,12 +359,12 @@ BEQ    200   100    200    -     -      500 ps
     <li>x6 = 8 olsaydı: 7 − 8 = −1 ≠ 0 → Zero = 0 → PC = PC + 4 = 0x104.</li>
   </ol>
   <p class="co-sonuc"><b>Sonuç:</b> Eşitse 0x110, değilse 0x104.</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Offset'i PC+4'e eklemek. RISC-V'da branch hedefi <b>branch komutunun kendi PC'sine</b> göre hesaplanır.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Offset'i PC + 4'e eklemek. RISC-V'da branch hedefi <b>branch komutunun kendi PC'sine</b> göre hesaplanır.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 5 (Kolay) — ALU'da çıkarma</div>
-  <p><b>Soru:</b> 4-bit ALU 5 − 3'ü toplayıcıyla nasıl hesaplar?</p>
+  <p><b>Soru:</b> 4-bit bir ALU, 5 − 3 işlemini toplayıcıyla nasıl hesaplar?</p>
 <pre>
 5 − 3 = 5 + (~3) + 1
   5   = 0101
@@ -373,63 +373,63 @@ BEQ    200   100    200    -     -      500 ps
  ----------------
       1 0010      → taşan bit atılır → 0010 = 2 ✓
 </pre>
-  <p class="co-sonuc"><b>Sonuç:</b> 0010 = 2. Aynı toplayıcı + B'yi tersleyen XOR'lar + Cin = 1 → ADD ve SUB tek devrede.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> 0010 = 2. Aynı toplayıcı, B'yi tersleyen XOR kapıları ve Cin = 1 ile hem ADD hem SUB yapılır.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 6 (Zor) — Çok döngülü (multi-cycle) tasarım her zaman kazandırır mı?</div>
-  <p><b>Soru:</b> Örnek 2'deki gecikmeleri kullanarak <b>çok döngülü</b> bir tasarım düşün: her blok (IMEM, RegRd, ALU, DMEM, RegWr) ayrı bir saat döngüsünde çalışıyor; saat periyodu en yavaş bloğa göre 200 ps. LW 5, SW 4, R-type 4, BEQ 3 döngü sürüyor. Örnek 3'teki komut karışımıyla (%25 LW, %10 SW, %45 R, %20 BEQ) ortalama komut süresi nedir?</p>
+  <p><b>Soru:</b> Örnek 2'deki gecikmeleri kullanarak <b>çok döngülü</b> bir tasarım düşünün. Her blok (IMEM, RegRd, ALU, DMEM, RegWr) ayrı bir saat döngüsünde çalışır. Saat periyodu en yavaş bloğa göre 200 ps'dir. LW 5, SW 4, R-type 4, BEQ 3 döngü sürer. Örnek 3'teki komut karışımıyla (%25 LW, %10 SW, %45 R, %20 BEQ) ortalama komut süresi nedir?</p>
   <ol>
     <li>Ortalama CPI = 0,25×5 + 0,10×4 + 0,45×4 + 0,20×3 = 1,25 + 0,40 + 1,80 + 0,60 = 4,05.</li>
     <li>Ortalama süre = 4,05 × 200 ps = 810 ps.</li>
     <li>Tek-cycle: 800 ps (Örnek 2).</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> Çok döngülü tasarım bu sayılarla 810 ps ile tek-cycle tasarımdan (800 ps) biraz <i>daha yavaştır</i>.</p>
-  <p class="co-ipucu"><b>💡 Neden?</b> Register okuma ve yazma 100 ps sürüyor, ama her biri 200 ps'lik tam bir döngü harcıyor; kazanılan zaman bu boşluklarla geri kaybediliyor. Aşamaların gecikmesi dengeli olmadığında işi parçalara bölmek kendiliğinden hız getirmez. Bu "dengeli aşama" fikri, pipeline tasarımında (Ders 8) da belirleyici olacak.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> Çok döngülü tasarım 810 ps sürer. Bu, tek-cycle tasarımın 800 ps süresinden biraz <i>daha yavaştır</i>.</p>
+  <p class="co-ipucu"><b>💡 Neden?</b> Register okuma ve yazma 100 ps sürer, ama her biri 200 ps'lik tam bir döngü harcar. Kazanılan zaman bu boşluklarla geri kaybedilir. Aşamaların gecikmesi dengeli değilse işi parçalara bölmek tek başına hız kazandırmaz. Bu "dengeli aşama" fikri pipeline tasarımında (Ders 8) da belirleyici olacak.</p>
 </div>
 
-<p><b>Sahada control unit:</b> Burada gördüğümüz, sinyalleri doğrudan kapılarla üreten <b>sabit kablolu</b> (hardwired) kontroldür; RISC işlemcilerin çoğu böyle çalışır. Karmaşık CISC komutları ise içeride bir <b>mikrokod</b> (microcode) belleğinden okunan küçük adımlara bölünebilir: kontrol sinyalleri bir doğruluk tablosu yerine, çip içindeki küçük bir "program" tarafından üretilir. Modern x86 işlemcilerde sık kullanılan komutlar doğrudan çözülür, nadir ve karmaşık olanlar mikrokoddan gelir. Mikrokodun pratik bir yararı da güncellenebilmesidir: işlemci üreticileri bazı donanım hatalarını ve güvenlik açıklarını, işletim sistemi ya da BIOS ile dağıtılan mikrokod güncellemeleriyle hafifletebilir.</p>
+<p><b>Gerçek işlemcilerde control unit:</b> Burada gördüğümüz, sinyalleri doğrudan kapılarla üreten <b>sabit kablolu</b> (hardwired) kontroldür. RISC işlemcilerin çoğu böyle çalışır. Karmaşık CISC komutları ise içeride <b>mikrokod</b> (microcode) belleğinden okunan küçük adımlara bölünebilir. Bu durumda kontrol sinyalleri bir doğruluk tablosu yerine çip içindeki küçük bir programdan üretilir. Modern x86 işlemcilerde sık kullanılan komutlar doğrudan çözülür. Nadir ve karmaşık olanlar mikrokoddan gelir. Mikrokodun pratik bir yararı güncellenebilmesidir. İşlemci üreticileri bazı donanım hatalarını ve güvenlik açıklarını, işletim sistemi ya da BIOS ile dağıtılan mikrokod güncellemeleriyle azaltabilir.</p>
 
 <h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
 <ul>
-  <li><b>"Adım adım anlatılıyor, demek ki adımlar sırayla farklı döngülerde çalışır":</b> Tek-cycle tasarımda bütün bloklar aynı periyot içinde çalışır; sinyaller devrede soldan sağa yayılır.</li>
-  <li><b>Data memory'yi her komutta kullanılıyor sanmak:</b> Yalnızca load/store komutları bellek erişimi yapar; R-type ve BEQ komutlarında DMEM boşta kalır.</li>
-  <li><b>BEQ'nun sonucu bir register'a yazdığını düşünmek:</b> BEQ, ALU'yu yalnızca Zero bayrağını üretmek için kullanır; RegWrite = 0'dır.</li>
-  <li><b>ALUSrc ile MemtoReg'i karıştırmak:</b> ALUSrc ALU'nun <i>girişini</i> (register mi, immediate mi), MemtoReg ise register file'a yazılacak <i>sonucu</i> (ALU mu, bellek mi) seçer.</li>
+  <li><b>"Adım adım anlatılıyor, demek ki adımlar sırayla farklı döngülerde çalışır":</b> Tek-cycle tasarımda tüm bloklar aynı periyot içinde çalışır. Sinyaller devrede soldan sağa yayılır.</li>
+  <li><b>Data memory her komutta kullanılır sanmak:</b> Yalnızca load/store komutları bellek erişimi yapar. R-type ve BEQ komutlarında DMEM boşta kalır.</li>
+  <li><b>BEQ'nun sonucu bir register'a yazdığını düşünmek:</b> BEQ, ALU'yu yalnızca Zero bayrağını üretmek için kullanır. RegWrite = 0'dır.</li>
+  <li><b>ALUSrc ile MemtoReg'i karıştırmak:</b> ALUSrc, ALU'nun <i>girişini</i> (register mi, immediate mi) seçer. MemtoReg ise register file'a yazılacak <i>sonucu</i> (ALU mu, bellek mi) seçer.</li>
 </ul>
 
 <h3>🎓 Ders Sonu Alıştırmaları</h3>
 <ol>
   <li><b>PC Rolü:</b> PC ne saklar?
-    <details><summary><b>Cevabı göster</b></summary>Bir sonraki çalıştırılacak komutun bellek adresi.</details>
+    <details><summary><b>Cevabı göster</b></summary>Bir sonraki çalıştırılacak komutun bellek adresini.</details>
   </li>
-  <li><b>Register File Portu:</b> RISC-V register file kaç okuma kaç yazma portu?
+  <li><b>Register File Portu:</b> RISC-V register file kaç okuma, kaç yazma portuna sahiptir?
     <details><summary><b>Cevabı göster</b></summary>2 okuma (rs1, rs2) + 1 yazma (rd).</details>
   </li>
-  <li><b>ALU Op:</b> ADD ve SUB ALU içinde nasıl yapılır?
-    <details><summary><b>Cevabı göster</b></summary>SUB = A + (-B) = A + ~B + 1. Aynı adder, sadece B tersi + carry-in=1.</details>
+  <li><b>ALU İşlemi:</b> ADD ve SUB ALU içinde nasıl yapılır?
+    <details><summary><b>Cevabı göster</b></summary>SUB = A + (~B) + 1. Aynı toplayıcı kullanılır; B tersine çevrilir ve carry-in = 1 verilir.</details>
   </li>
   <li><b>Branch:</b> BEQ x5, x6, label nasıl çalışır?
-    <details><summary><b>Cevabı göster</b></summary>ALU x5-x6 yapar, zero flag aktifse PC = PC + offset.</details>
+    <details><summary><b>Cevabı göster</b></summary>ALU x5 − x6 hesaplar. Zero flag aktifse PC = PC + offset olur.</details>
   </li>
-  <li><b>LW Adım:</b> LW x5, 8(x6) kaç datapath bloğu kullanır?
-    <details><summary><b>Cevabı göster</b></summary>Fetch+IMEM, Regs (x6), ALU (+8), DMEM (oku), Regs (x5 yaz).</details>
+  <li><b>LW Adımları:</b> LW x5, 8(x6) kaç datapath bloğu kullanır?
+    <details><summary><b>Cevabı göster</b></summary>Fetch + IMEM, Regs (x6 okur), ALU (+8), DMEM (oku), Regs (x5 yazar).</details>
   </li>
-  <li><b>Control Signals:</b> Bir ADD komutunda MemRead 0 mı 1 mi?
-    <details><summary><b>Cevabı göster</b></summary>0. Bellek okunmaz, sadece register.</details>
+  <li><b>Kontrol Sinyalleri:</b> Bir ADD komutunda MemRead 0 mı, 1 mi?
+    <details><summary><b>Cevabı göster</b></summary>0. Bellek okunmaz, yalnızca register kullanılır.</details>
   </li>
-  <li><b>Tek-Cycle Sorun:</b> Her komut 1 cycle. Sorun nedir?
-    <details><summary><b>Cevabı göster</b></summary>Saat frekansı en yavaş komuta göre sınırlanır (LW). Diğerleri beklemede geçer.</details>
+  <li><b>Tek-Cycle Sorunu:</b> Her komut 1 döngü sürer. Sorun nedir?
+    <details><summary><b>Cevabı göster</b></summary>Saat frekansı en yavaş komuta (LW) göre sınırlanır. Diğer komutlar bekleyerek geçer.</details>
   </li>
-  <li><b>Pipeline Teasers:</b> Pipeline neden tek-cycle'dan hızlı?
-    <details><summary><b>Cevabı göster</b></summary>Her aşamayı farklı komut için kullan → 5 aşama paralel → throughput 5x.</details>
+  <li><b>Pipeline:</b> Pipeline neden tek-cycle'dan hızlıdır?
+    <details><summary><b>Cevabı göster</b></summary>Her aşama farklı bir komut için kullanılır. 5 aşama paralel çalışır, throughput 5 kat artar.</details>
   </li>
 </ol>
 
 
 <div class="ders-nav"><a href="/blog/mimari/data6/">← 6. Assembly</a><a href="/blog/mimari/">📚 Ders ana sayfası</a><a href="/blog/mimari/data8/">8. Pipelining →</a></div>
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

@@ -109,7 +109,7 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> 2018, NLP'de "ImageNet anı": GPT (Haziran) ve BERT (Ekim) önceden eğitilmiş büyük Transformer'ın tüm dil görevlerini ezeceğini gösterdi. <b>BERT</b> encoder-only — çift yönlü bağlamla anlama. <b>GPT</b> decoder-only — otoregresif üretim. Bu modülde her ikisinin pre-training hedeflerini, fine-tuning akışını, GPT örnekleme stratejilerini (sıcaklık, top-k, top-p), ölçek yasalarını, in-context learning'i ve modern LLM evrenini inceleyeceğiz.
+<b>Özet:</b> 2018, NLP'de "ImageNet anı" olarak bilinen dönüm noktasıdır. GPT (Haziran) ve BERT (Ekim), önceden eğitilmiş büyük bir Transformer'ın dil görevlerinde önceki yöntemleri geride bıraktığını gösterdi. <b>BERT</b> yalnızca encoder kullanır ve çift yönlü bağlamla anlar. <b>GPT</b> yalnızca decoder kullanır ve metni adım adım üretir. Bu modülde iki modelin ön eğitim hedeflerini, fine-tuning akışını, GPT örnekleme yöntemlerini (sıcaklık, top-k, top-p), ölçek yasalarını, in-context learning'i ve modern LLM'leri inceleyeceğiz.
 </div>
 
 <!-- ===================================================== -->
@@ -117,36 +117,36 @@
 <!-- ===================================================== -->
 <h2>22.1) Pre-Training: NLP'nin "ImageNet Anı"</h2>
 
-<p>Önceleri her görev için sıfırdan model: sentiment için bir LSTM, NER için başka bir LSTM, çeviri için seq2seq... 2018'de paradigm değişti:</p>
+<p>2018 öncesinde her görev için sıfırdan bir model eğitilirdi. Duygu analizi için bir LSTM, adlandırılmış varlık tanıma (NER) için başka bir LSTM, çeviri için seq2seq modeli kullanılırdı. 2018'de bu yaklaşım değişti:</p>
 
 <ol>
-<li><b>Pre-training:</b> Büyük Transformer'ı <b>etiketsiz</b> büyük veride (Wikipedia + kitaplar) self-supervised eğit. Hedef: kelimeyi/cümleyi tahmin etmek.</li>
-<li><b>Fine-tuning:</b> Aynı model'i küçük etiketli veride aşağı görev (sentiment, NER, QA) için ayarla.</li>
+<li><b>Pre-training (ön eğitim):</b> Büyük Transformer'ı <b>etiketsiz</b> büyük veriyle (Wikipedia ve kitaplar) self-supervised yöntemle eğitin. Hedef, kelimeyi veya cümleyi tahmin etmektir.</li>
+<li><b>Fine-tuning (ince ayar):</b> Aynı modeli küçük etiketli veriyle, hedef görev için (duygu analizi, NER, soru-cevap) ayarlayın.</li>
 </ol>
 
-<div class="tip-box"><b>Sezgi:</b> <b>Self-supervised</b> (kendi kendini denetleyen) öğrenme, etiketi verinin kendisinden üretmek demektir: cümleden bir kelimeyi saklayıp modele tahmin ettirirsen doğru cevap zaten elindedir — insan etiketine gerek yoktur. Böylece milyarlarca kelimelik metin "bedava" eğitim verisine dönüşür.</div>
+<div class="tip-box"><b>Sezgi:</b> <b>Self-supervised</b> (kendi kendini denetleyen) öğrenmede etiket, verinin kendisinden üretilir. Cümlede bir kelimeyi gizleyip modele tahmin ettirirsek doğru cevap zaten metindedir. İnsan etiketi gerekmez. Bu yüzden milyarlarca kelimelik metin eğitim verisine dönüşür.</div>
 
-<p>Sonuç: tek model 11 NLP benchmark'ında SOTA (BERT makalesi). Modül 15'teki transfer learning'in NLP'ye yansıması — ama burada veriler <b>kendi kendini denetleyen</b> (kelime maskeleme, sıradaki kelime).</p>
+<p>Sonuç: Tek bir model 11 NLP benchmark'ında SOTA (en iyi) sonucu elde etti (BERT makalesi). Modül 15'teki transfer learning, NLP'ye uygulanmış hâlidir. Ancak burada veriler <b>kendi kendini denetler</b> (kelime maskeleme, sıradaki kelime).</p>
 
 <!-- ===================================================== -->
 <!-- 22.2 BERT MİMARİSİ                                     -->
 <!-- ===================================================== -->
 <h3>Önce Metni Parçalamak: Alt-Kelime Tokenizasyonu</h3>
-<p>BERT ve GPT metni doğrudan harflerle ya da tam kelimelerle değil, <b>alt-kelime</b> (subword) parçalarıyla işler. Neden? İki uç da sorunludur: her kelimeyi ayrı bir token yapmak sözlüğü devasa büyütür ve eğitimde hiç görülmemiş kelimeler (yazım hataları, yeni isimler) "bilinmeyen" kalır; her harfi token yapmak ise dizileri çok uzatır ve attention'ın $O(T^2)$ maliyetini artırır. Alt-kelime yöntemleri (BERT'te WordPiece, GPT'de BPE türevleri) sık geçen kelimeleri tek parça bırakır, nadir kelimeleri sık geçen parçalara böler.</p>
-<p>Türkçe gibi eklemeli dillerde bu özellikle önemlidir: "evlerimizden" kelimesi, sözlükte tek parça olarak bulunmasa bile örneğin <code>ev</code> + <code>##ler</code> + <code>##imiz</code> + <code>##den</code> gibi parçalara ayrılabilir (<code>##</code>, WordPiece'te "önceki parçanın devamı" işaretidir). Gerçek bölünme, tokenizer'ın eğitildiği veriden öğrenilen sözlüğe bağlıdır. Pratik bir sonuç: aynı metin, İngilizce ağırlıklı verilerle eğitilmiş bir tokenizer'da Türkçe için genellikle daha <i>fazla</i> token'a bölünür; bu da aynı bağlam penceresine daha az Türkçe metin sığması demektir.</p>
+<p>BERT ve GPT metni harf harf ya da tam kelime olarak işlemez. Metni <b>alt-kelime</b> (subword) parçalarına böler. Neden? İki uç yöntem de sorunludur. Her kelimeyi ayrı bir token yaparsak sözlük çok büyür. Eğitimde hiç görülmemiş kelimeler (yazım hataları, yeni isimler) "bilinmeyen" kalır. Her harfi token yaparsak diziler çok uzar ve attention'ın $O(T^2)$ maliyeti artar. Alt-kelime yöntemleri (BERT'te WordPiece, GPT'de BPE türevleri) sık geçen kelimeleri tek parça bırakır. Nadir kelimeleri ise sık geçen parçalara böler.</p>
+<p>Türkçe gibi eklemeli dillerde bu özellikle önemlidir. "evlerimizden" kelimesi sözlükte tek parça değilse <code>ev</code> + <code>##ler</code> + <code>##imiz</code> + <code>##den</code> gibi parçalara ayrılabilir (<code>##</code>, WordPiece'te "önceki parçanın devamı" anlamına gelir). Gerçek bölünme, tokenizer'ın eğitildiği veriden öğrenilen sözlüğe bağlıdır. Pratik sonuç şudur: İngilizce ağırlıklı veriyle eğitilmiş bir tokenizer, aynı Türkçe metni <i>daha fazla</i> token'a böler. Bu da aynı bağlam penceresine daha az Türkçe metin sığması demektir.</p>
 
 <h2>22.2) BERT: Çift Yönlü Encoder</h2>
 
-<p>Modül 21'in <b>encoder yığını</b> + iki özel token + iki pre-training görevi.</p>
+<p>BERT, Modül 21'deki <b>encoder yığınını</b> kullanır. Ayrıca iki özel token ve iki ön eğitim görevi içerir.</p>
 
 <p>Girdi formatı:</p>
 
 <pre>[CLS] cümle_A_token1 ... cümle_A_tokenN [SEP] cümle_B_token1 ... cümle_B_tokenM [SEP]</pre>
 
 <ul>
-<li><b>[CLS]</b>: cümle/çift sınıflama için "pooler" token</li>
-<li><b>[SEP]</b>: cümle ayırıcı (NSP için)</li>
-<li><b>Segment embedding</b>: cümle A vs B ayrımı</li>
+<li><b>[CLS]</b>: Cümle veya cümle çifti sınıflandırması için "pooler" token'ı</li>
+<li><b>[SEP]</b>: Cümle ayırıcı (NSP için)</li>
+<li><b>Segment embedding</b>: Cümle A ile cümle B'yi ayırır</li>
 <li><b>Position embedding</b>: 512 token'a kadar (öğrenilebilir)</li>
 </ul>
 
@@ -163,22 +163,22 @@
 
 <h3>Görev 1: Masked Language Modeling (MLM)</h3>
 
-<p>Cümlenin %15 token'ı rastgele kapatılır:</p>
+<p>Cümlenin token'larının %15'i rastgele gizlenir:</p>
 
 <ul>
-<li>%80 → <code>[MASK]</code> ile değiştir</li>
-<li>%10 → rastgele başka kelime</li>
-<li>%10 → olduğu gibi bırak</li>
+<li>%80 → <code>[MASK]</code> ile değiştirin</li>
+<li>%10 → rastgele başka bir kelimeyle değiştirin</li>
+<li>%10 → olduğu gibi bırakın</li>
 </ul>
 
-<p>Model bu kapatılmış token'ı tahmin etmeyi öğrenir. <b>Çift yönlü</b> dikkat sayesinde sol+sağ bağlamı kullanır.</p>
+<p>Model gizlenen token'ı tahmin etmeyi öğrenir. <b>Çift yönlü</b> dikkat sayesinde hem sol hem sağ bağlamı kullanır.</p>
 
 <pre>Girdi:  "Bugün hava çok [MASK] ve güneşli."
 Hedef:  [MASK] = "güzel"</pre>
 
 <h3>22.3 — MLM Sayısal Örnek</h3>
 
-<p>BERT [MASK] pozisyonunda tüm sözlük üzerinde bir <b>logit</b> (softmax öncesi ham skor) üretir. Top-5 aday:</p>
+<p>BERT, [MASK] konumunda tüm sözlük için bir <b>logit</b> (softmax öncesi ham skor) üretir. En iyi 5 aday:</p>
 
 <table>
 <tr><th>Aday</th><th>Logit</th><th>Softmax (T=1)</th></tr>
@@ -189,15 +189,15 @@ Hedef:  [MASK] = "güzel"</pre>
 <tr><td>"masa"</td><td>−2.0</td><td>0.001</td></tr>
 </table>
 
-<p>Cross-entropy kayıp (gerçek "güzel"): $\mathcal{L} = -\log(0.639) \approx 0.447$.</p>
-<p style="font-size:0.9em;color:#555;">Not: Basitlik için softmax yalnızca bu 5 aday üzerinden hesaplandı. Gerçekte payda tüm sözlüğü (~30K token) kapsar; bu yüzden gerçek olasılıklar biraz daha küçük olur.</p>
+<p>Cross-entropy kaybı (gerçek cevap "güzel"): $\mathcal{L} = -\log(0.639) \approx 0.447$.</p>
+<p style="font-size:0.9em;color:#555;">Not: Hesap kolaylığı için softmax yalnızca bu 5 aday üzerinden hesaplandı. Gerçekte payda tüm sözlüğü (~30K token) kapsar. Bu yüzden gerçek olasılıklar biraz daha küçüktür.</p>
 
 <h3>Görev 2: Next Sentence Prediction (NSP)</h3>
 
-<p>İki cümle verili, "B gerçekten A'yı takip ediyor mu?" — ikili sınıflama. <b>[CLS]</b> token'ının çıkışı küçük bir FC katmanından geçirilir.</p>
+<p>İki cümle verilir. Model, B cümlesinin gerçekten A'yı izleyip izlemediğini tahmin eder. Bu ikili sınıflandırmadır. <b>[CLS]</b> token'ının çıktısı küçük bir FC katmanından geçirilir.</p>
 
 <div class="warn-box">
-<b>NSP'nin sonu:</b> RoBERTa (2019) NSP'nin pek faydalı olmadığını gösterdi → çıkardı. Modern BERT türevleri (DeBERTa, ELECTRA) yalnızca MLM (veya varyantları) kullanır.
+<b>NSP'nin sonu:</b> RoBERTa (2019), NSP'nin çok faydalı olmadığını gösterdi. Bu yüzden NSP kaldırıldı. Modern BERT türevleri (DeBERTa, ELECTRA) yalnızca MLM veya onun varyantlarını kullanır.
 </div>
 
 <!-- ===================================================== -->
@@ -205,7 +205,7 @@ Hedef:  [MASK] = "güzel"</pre>
 <!-- ===================================================== -->
 <h2>22.4) BERT Fine-Tuning: Görev Adaptasyonu</h2>
 
-<p>Önceden eğitilmiş BERT + küçük görev başlığı (head) → küçük etiketli veride yeniden eğit. 4 ana paradigma:</p>
+<p>Ön eğitimli BERT'e küçük bir görev başlığı (head) eklenir. Sonra model küçük etiketli veriyle yeniden eğitilir. Dört ana paradigma vardır:</p>
 
 <div class="viz-card">
   <div class="viz-title">🎯 Şekil 1 — BERT Fine-Tuning Şablonları</div>
@@ -280,19 +280,19 @@ Hedef:  [MASK] = "güzel"</pre>
 <!-- ===================================================== -->
 <h2>22.5) GPT: Otoregresif Decoder</h2>
 
-<p>Modül 21'in <b>decoder yığını</b> (cross-attention'sız, çünkü encoder yok). Causal mask ile her token sadece geçmişi görür.</p>
+<p>GPT, Modül 21'deki <b>decoder yığınını</b> kullanır. Encoder olmadığı için cross-attention yoktur. Causal mask sayesinde her token yalnızca kendisinden önceki token'ları görür.</p>
 
 <p>Eğitim hedefi:</p>
 
 $$\boxed{\;\mathcal{L} = -\sum_{t=1}^{T} \log P(x_t \mid x_1, ..., x_{t-1})\;}$$
 
-<p>"Bir sonraki token'ın olasılığını maksimize et" — sade ama güçlü.</p>
+<p>Hedef şudur: Bir sonraki token'ın olasılığını en üst düzeye çıkarın. Yöntem basittir, ama güçlüdür.</p>
 
 <table>
 <tr><th>Model</th><th>Yıl</th><th>Param</th><th>Eğitim verisi</th></tr>
 <tr><td>GPT-1</td><td>2018</td><td>117M</td><td>BookCorpus (5GB)</td></tr>
 <tr><td>GPT-2</td><td>2019</td><td>1.5B</td><td>WebText (40GB)</td></tr>
-<tr><td>GPT-3</td><td>2020</td><td>175B</td><td>~570GB filtered</td></tr>
+<tr><td>GPT-3</td><td>2020</td><td>175B</td><td>~570GB filtrelenmiş</td></tr>
 <tr><td>GPT-4</td><td>2023</td><td>~1.7T (MoE, resmî olmayan tahmin)</td><td>~13T token (tahmin)</td></tr>
 <tr><td>LLaMA-3 (Meta)</td><td>2024</td><td>8B – 405B</td><td>15T token</td></tr>
 </table>
@@ -302,20 +302,20 @@ $$\boxed{\;\mathcal{L} = -\sum_{t=1}^{T} \log P(x_t \mid x_1, ..., x_{t-1})\;}$$
 <!-- ===================================================== -->
 <h2>22.6) GPT Çıkarımı: Sıcaklık, Top-k, Top-p</h2>
 
-<p>Her adımda model bir <b>olasılık dağılımı</b> verir; bir token seçmek lazım.</p>
+<p>Her adımda model bir <b>olasılık dağılımı</b> verir. Bu dağılımdan bir token seçmeniz gerekir.</p>
 
 <h3>Greedy</h3>
-<p>$\mathrm{argmax}$. Tekrarlayıcı, sıkıcı.</p>
+<p>$\mathrm{argmax}$ her adımda en olası token'ı seçer. Sonuç tekrarlayıcı ve sıkıcı olur.</p>
 
 <h3>Sıcaklık ($T$)</h3>
 
 $$P_i = \dfrac{\exp(z_i / T)}{\sum_j \exp(z_j / T)}$$
 
-<p>$T<1$: dağılım keskinleşir → güvenli ama tekrarlı. $T>1$: yumuşar → yaratıcı ama tutarsız. Tipik 0.7-1.0.</p>
+<p>$T<1$: Dağılım keskinleşir. Sonuç güvenli ama tekrarlı olur. $T>1$: Dağılım yumuşar. Sonuç yaratıcı ama tutarsız olabilir. Tipik değer 0.7-1.0 arasıdır.</p>
 
 <h3>22.6 — Sıcaklık Sayısal Örnek</h3>
 
-<p>Logit $z = (2.0, 1.0, 0.5, 0.1)$:</p>
+<p>Logitler $z = (2.0, 1.0, 0.5, 0.1)$:</p>
 
 <table>
 <tr><th>Token</th><th>$T=0.7$</th><th>$T=1.0$</th><th>$T=1.5$</th></tr>
@@ -325,13 +325,13 @@ $$P_i = \dfrac{\exp(z_i / T)}{\sum_j \exp(z_j / T)}$$
 <tr><td>D (logit 0.1)</td><td>0.047</td><td>0.086</td><td>0.130</td></tr>
 </table>
 
-<p>$T \to 0$: argmax. $T \to \infty$: uniform.</p>
+<p>$T \to 0$ olduğunda argmax elde edilir. $T \to \infty$ olduğunda dağılım uniform olur.</p>
 
 <h3>Top-k Sampling</h3>
-<p>Sadece en yüksek $k$ aday tutulur, diğerleri atılır, kalanlar yeniden normalize. Örneğin $k=2$: A ve B kalır, C ve D atılır.</p>
+<p>Yalnızca en yüksek $k$ aday tutulur. Diğerleri atılır. Kalan adaylar yeniden normalize edilir. Örneğin $k=2$ ise A ve B kalır, C ve D atılır.</p>
 
 <h3>Top-p (Nucleus) Sampling</h3>
-<p>Olasılığı en yüksek token'ları toplam $p$'ye ulaşana kadar topla. Örneğin $p=0.9$ ile $T=1$ dağılımında:</p>
+<p>Olasılığı en yüksek token'lar, toplamları $p$ değerine ulaşana kadar alınır. Örneğin $p=0.9$ ve $T=1$ dağılımında:</p>
 
 <table>
 <tr><th>Token</th><th>$P$</th><th>Kümül</th><th>Tutuldu?</th></tr>
@@ -342,7 +342,7 @@ $$P_i = \dfrac{\exp(z_i / T)}{\sum_j \exp(z_j / T)}$$
 </table>
 
 <div class="success-box">
-<b>Top-p tercih sebebi:</b> Top-k her durumda aynı sayıda aday tutar. Top-p adaptif: dağılım sivri olunca az aday, yayık olunca çok aday → daha doğal.
+<b>Top-p tercih sebebi:</b> Top-k her durumda aynı sayıda aday tutar. Top-p ise uyarlanır. Dağılım sivri olduğunda az aday, yayık olduğunda çok aday tutar. Bu da sonucu daha doğal yapar.
 </div>
 
 <!-- ===================================================== -->
@@ -350,11 +350,11 @@ $$P_i = \dfrac{\exp(z_i / T)}{\sum_j \exp(z_j / T)}$$
 <!-- ===================================================== -->
 <h2>22.7) Scaling Laws: "Daha Büyük Daha İyi" Yasası</h2>
 
-<p>Kaplan et al. (2020), Hoffmann et al. (Chinchilla, 2022) ölçtüler:</p>
+<p>Kaplan ve ark. (2020) ile Hoffmann ve ark. (Chinchilla, 2022) bu ilişkiyi ölçtü:</p>
 
 $$\mathcal{L}(N, D) = \mathcal{L}_\infty + \left(\dfrac{N_c}{N}\right)^a + \left(\dfrac{D_c}{D}\right)^b$$
 
-<p>$N$ parametre sayısı, $D$ token sayısı. Loss hem model hem veri ölçeği ile <b>güç yasası</b> şeklinde düşer.</p>
+<p>$N$ parametre sayısıdır, $D$ token sayısıdır. Kayıp, hem model hem veri ölçeğiyle <b>güç yasası</b> şeklinde düşer.</p>
 
 <div class="viz-card">
   <div class="viz-title">📉 Şekil 2 — Test Loss vs Model Boyutu (log-log)</div>
@@ -401,7 +401,7 @@ $$\mathcal{L}(N, D) = \mathcal{L}_\infty + \left(\dfrac{N_c}{N}\right)^a + \left
 </div>
 
 <div class="info-box">
-<b>Chinchilla yasası (2022):</b> Optimal eğitim için $D \approx 20 N$ (token / parametre). GPT-3 (175B param, 300B token) <b>aşırı büyük</b>; aynı hesap bütçesiyle 70B param + 1.4T token daha iyi. Bu, LLaMA-1 (7B model 1T token, 65B model 1.4T token — küçük modellerde Chinchilla oranının bile üstünde veri) ve Mistral'in tasarımına temel oldu.
+<b>Chinchilla yasası (2022):</b> Optimal eğitim için $D \approx 20 N$ (token / parametre) olmalıdır. GPT-3 (175B param, 300B token) <b>aşırı büyüktür</b>. Aynı hesap bütçesiyle 70B param ve 1.4T token daha iyi sonuç verir. Bu ilke, LLaMA-1 (7B model 1T token, 65B model 1.4T token; küçük modellerde Chinchilla oranının bile üstünde veri) ve Mistral'in tasarımına temel oldu.
 </div>
 
 <!-- ===================================================== -->
@@ -409,20 +409,20 @@ $$\mathcal{L}(N, D) = \mathcal{L}_\infty + \left(\dfrac{N_c}{N}\right)^a + \left
 <!-- ===================================================== -->
 <h2>22.8) In-Context Learning ve Prompting</h2>
 
-<p>GPT-3 (2020) keşfetti: <b>parametre güncellemeden</b>, sadece prompt içinde örnek vererek model yeni görevleri çözebiliyor:</p>
+<p>GPT-3 (2020) şunu gösterdi: Model, <b>parametreleri güncellemeden</b>, yalnızca prompt içinde örnek vererek yeni görevleri çözebilir:</p>
 
 <table>
 <tr><th>Mod</th><th>Açıklama</th><th>Örnek</th></tr>
-<tr><td>Zero-shot</td><td>Sadece talimat</td><td>"Türkçe'ye çevir: dog →"</td></tr>
+<tr><td>Zero-shot</td><td>Yalnızca talimat</td><td>"Türkçe'ye çevir: dog →"</td></tr>
 <tr><td>One-shot</td><td>1 örnek + soru</td><td>"cat → kedi. dog →"</td></tr>
 <tr><td>Few-shot</td><td>Birkaç örnek</td><td>"cat → kedi. fish → balık. dog →"</td></tr>
 </table>
 
-<p>Sezgi: model pre-training'de o kadar çok "talimat takibi" gördü ki, prompt'taki kalıbı algılayıp <b>zımnen ekstrapolasyon</b> yapıyor. Hâlâ aktif araştırma alanı.</p>
+<p>Sezgi: Model ön eğitimde çok sayıda "talimat takibi" örneği görmüştür. Bu yüzden prompt'taki kalıbı tanır ve <b>örtük olarak</b> genelleme yapar. Bu alan hâlâ aktif araştırılmaktadır.</p>
 
 <h3>Chain-of-Thought (CoT)</h3>
 
-<p>Wei et al. (2022): "düşünce zincirini" prompt'a ekle → akıl yürütme görevlerinde dramatik iyileşme:</p>
+<p>Wei ve ark. (2022): Prompt'a "düşünce zinciri" eklenirse akıl yürütme görevlerinde belirgin iyileşme olur:</p>
 
 <pre>Soru: 23 + 47 = ?
 Standart:    "70"
@@ -430,22 +430,22 @@ CoT:         "Birler basamağı: 3+7=10, elde 1.
               Onlar basamağı: 2+4+1=7.
               Sonuç: 70."</pre>
 
-<p>Büyük modellerde bu CoT prompt'u doğruluğu %20-40 artırdı. Modern modeller (GPT-4, Claude) bunu <b>otomatik</b> yapar.</p>
+<p>Büyük modellerde bu CoT prompt'u doğruluğu %20-40 artırdı. Modern modeller (GPT-4, Claude) bu adımı <b>otomatik</b> olarak yapar.</p>
 
 <!-- ===================================================== -->
 <!-- 22.9 RLHF                                              -->
 <!-- ===================================================== -->
 <h2>22.9) RLHF — İnsan Geri Bildirimi ile Hizalama</h2>
 
-<p>Ham GPT-3 her şeyi tahmin etmeye çalışır — <b>yardımcı olmaya değil</b>. ChatGPT'nin sırrı: <b>RLHF</b> (Reinforcement Learning from Human Feedback). Üç aşama:</p>
+<p>Ham GPT-3, metnin devamını tahmin etmeye çalışır. Ama <b>yardımcı olmaz</b>. ChatGPT'yi farklı kılan yöntem <b>RLHF</b>'dir (Reinforcement Learning from Human Feedback). Üç aşaması vardır:</p>
 
 <ol>
-<li><b>SFT (Supervised Fine-Tune):</b> İnsan yazılı (prompt, cevap) çiftleriyle modele "iyi cevap nasıl verilir" öğret.</li>
-<li><b>Reward Model:</b> İnsan iki cevabı sıralar; bu sıralamayı tahmin eden bir RM eğit.</li>
-<li><b>PPO:</b> SFT modelini RM puanını maksimize edecek şekilde RL ile güncelle.</li>
+<li><b>SFT (Supervised Fine-Tune):</b> İnsanların yazdığı (prompt, cevap) çiftleriyle modele iyi cevap vermeyi öğretin.</li>
+<li><b>Reward Model:</b> İnsanlar iki cevabı sıralar. Bu sıralamayı tahmin eden bir RM eğitin.</li>
+<li><b>PPO:</b> SFT modelini, RM puanını en üst düzeye çıkaracak şekilde RL ile güncelleyin.</li>
 </ol>
 
-<p>Sonuç: aynı boyut model, çok daha "insanlaştırılmış", reddedilmesi gereken talimatları reddeden, faydalı çıktılar veren ürün.</p>
+<p>Sonuç: Aynı boyuttaki model, insan tercihlerine çok daha uygun çalışır. Reddetmesi gereken talimatları reddeder ve faydalı çıktılar verir.</p>
 
 <!-- ===================================================== -->
 <!-- 22.10 MODERN LANDSCAPE                                 -->
@@ -463,7 +463,7 @@ CoT:         "Birler basamağı: 3+7=10, elde 1.
 <tr><td>DeepSeek-V3</td><td>DeepSeek</td><td>671B (MoE, 37B aktif)</td><td>Evet</td><td>Verimli</td></tr>
 </table>
 
-<p>Trendler: <b>MoE</b> (Mixture of Experts) ile parametreyi büyütüp aktif kullanımı sabit tut, <b>uzun bağlam</b> (RoPE/NTK genişletme), <b>multimodal</b> (görüntü+metin+ses), <b>tool use</b> (kod yürütme, web arama).</p>
+<p>Öne çıkan eğilimler şunlardır: <b>MoE</b> (Mixture of Experts) ile parametre sayısı artırılır, ama her adımda kullanılan parametre sabit tutulur. <b>Uzun bağlam</b> (RoPE/NTK genişletme) desteklenir. <b>Multimodal</b> modeller görüntü, metin ve ses birlikte işler. <b>Tool use</b> ile modeller kod çalıştırır ve web'de arama yapar.</p>
 
 <!-- ===================================================== -->
 <!-- 22.11 PYTORCH                                          -->
@@ -554,103 +554,103 @@ def sample(logits, temperature=1.0, top_k=None, top_p=None):
 <!-- ===================================================== -->
 <h2 id="cozumlu-ornekler">✍️ Çözümlü Örnekler</h2>
 
-<div class="info-box"><b>Örnek 1 (Kolay) — MLM maskeleme sayıları</b><br><b>Soru:</b> 200 token'lık bir eğitim dizisine BERT'in MLM kuralı uygulanıyor. Kaç token tahmin hedefi olur; bunların kaçı <code>[MASK]</code>, kaçı rastgele kelime, kaçı değişmeden kalır? Neden hepsi <code>[MASK]</code> yapılmaz?</div>
+<div class="info-box"><b>Örnek 1 (Kolay) — MLM maskeleme sayıları</b><br><b>Soru:</b> 200 token'lık bir eğitim dizisine BERT'in MLM kuralı uygulanıyor. Kaç token tahmin hedefi olur? Bunların kaçı <code>[MASK]</code>, kaçı rastgele kelime, kaçı değişmeden kalır? Neden hepsi <code>[MASK]</code> yapılmaz?</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>Hedef token: $0.15 \times 200 = 30$.</li>
-<li><code>[MASK]</code>: $0.8 \times 30 = 24$; rastgele: $0.1 \times 30 = 3$; değişmeden: $0.1 \times 30 = 3$.</li>
-<li>Gerekçe: fine-tuning ve kullanım sırasında girdide <code>[MASK]</code> token'ı hiç yoktur. Hepsi maskelenseydi model yalnızca <code>[MASK]</code> görünen yerlerde iyi temsil üretmeyi öğrenirdi (ön eğitim/kullanım uyuşmazlığı).</li>
+<li><code>[MASK]</code>: $0.8 \times 30 = 24$. Rastgele: $0.1 \times 30 = 3$. Değişmeden: $0.1 \times 30 = 3$.</li>
+<li>Gerekçe: Fine-tuning ve kullanım sırasında girdide <code>[MASK]</code> token'ı hiç yoktur. Hepsi maskelenseydi model yalnızca <code>[MASK]</code> görünen yerlerde iyi temsil üretmeyi öğrenirdi (ön eğitim ve kullanım uyuşmazlığı).</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> 30 hedef → 24 / 3 / 3. Kayıp yalnızca bu 30 konumda hesaplanır; diğer 170 token kayba girmez.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> "%15'in %80'i" yerine "tüm token'ların %80'i maskelenir" sanmak. Ayrıca değişmeden bırakılan 3 token da <b>tahmin hedefidir</b> — model hangisinin bozulduğunu bilmediği için her token'ı ciddiye almak zorundadır.</div>
+<div class="success-box"><b>Sonuç:</b> 30 hedef, 24 / 3 / 3 olarak ayrılır. Kayıp yalnızca bu 30 konumda hesaplanır. Diğer 170 token kayba girmez.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> "%15'in %80'i" yerine "tüm token'ların %80'i maskelenir" sanmak. Ayrıca değişmeden bırakılan 3 token da <b>tahmin hedefidir</b>. Model hangi token'ın bozulduğunu bilmediği için her token'ı ciddiye almak zorundadır.</div>
 
-<div class="info-box"><b>Örnek 2 (Kolay) — Causal LM kaybı ve perplexity</b><br><b>Soru:</b> GPT, 3 token'lık bir cümlede doğru token'lara sırasıyla $0.5$, $0.25$, $0.8$ olasılık veriyor. Toplam kayıp, ortalama kayıp ve perplexity nedir?</div>
+<div class="info-box"><b>Örnek 2 (Kolay) — Causal LM kaybı ve perplexity</b><br><b>Soru:</b> GPT, 3 token'lık bir cümlede doğru token'lara sırasıyla $0.5$, $0.25$ ve $0.8$ olasılık veriyor. Toplam kayıp, ortalama kayıp ve perplexity nedir?</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>$-\ln 0.5 = 0.693$, $-\ln 0.25 = 1.386$, $-\ln 0.8 = 0.223$.</li>
 <li>Toplam: $\mathcal{L} = 0.693 + 1.386 + 0.223 = 2.303$ (ilginç: $= -\ln(0.5 \cdot 0.25 \cdot 0.8) = -\ln 0.1$).</li>
 <li>Ortalama: $2.303 / 3 = 0.768$.</li>
-<li><b>Perplexity</b> (şaşkınlık; modelin her adımda kaç seçenek arasında "kararsız kaldığının" ölçüsü) $= e^{0.768} \approx 2.15$.</li>
+<li><b>Perplexity</b> (şaşkınlık; modelin her adımda kaç seçenek arasında kararsız kaldığının ölçüsü) $= e^{0.768} \approx 2.15$.</li>
 </ol>
 <div class="success-box"><b>Sonuç:</b> Toplam 2.303, ortalama 0.768 nat/token, perplexity ≈ 2.15.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Perplexity'yi toplam kayıpla ($e^{2.303}=10$) hesaplamak. Token başına <b>ortalama</b> kayıp kullanılır; aksi hâlde uzun cümleler hep "daha kötü" görünür.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Perplexity'yi toplam kayıpla hesaplamak ($e^{2.303}=10$). Token başına <b>ortalama</b> kayıp kullanılır. Aksi hâlde uzun cümleler hep "daha kötü" görünür.</div>
 
-<div class="info-box"><b>Örnek 3 (Orta) — Sıcaklık + top-k + top-p</b><br><b>Soru:</b> Logitler $z = (2.0, 1.0, 0.5, 0.1)$. (a) $T=1$, top-k ($k=2$) sonrası dağılım nedir? (b) $T=0.7$, top-p ($p=0.8$) hangi token'ları tutar ve yeniden normalize edilmiş olasılıklar nedir?</div>
+<div class="info-box"><b>Örnek 3 (Orta) — Sıcaklık + top-k + top-p</b><br><b>Soru:</b> Logitler $z = (2.0, 1.0, 0.5, 0.1)$. (a) $T=1$ ve top-k ($k=2$) sonrası dağılım nedir? (b) $T=0.7$ ve top-p ($p=0.8$) hangi token'ları tutar? Yeniden normalize edilmiş olasılıklar nedir?</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>(a) $T=1$ dağılımı (tablodan): $(0.575, 0.211, 0.128, 0.086)$. En iyi 2: A, B → toplam $0.786$.</li>
-<li>Yeniden normalize: $0.575/0.786 = 0.731$, $0.211/0.786 = 0.269$ (aynen $\mathrm{softmax}(2,1)$'e eşittir).</li>
-<li>(b) $T=0.7$ dağılımı: $(0.703, 0.168, 0.082, 0.047)$. Kümülatif: $0.703 &lt; 0.8$, $0.871 \ge 0.8$ → A ve B tutulur.</li>
+<li>(a) $T=1$ dağılımı (tablodan): $(0.575, 0.211, 0.128, 0.086)$. En iyi 2 aday A ve B'dir. Toplamları $0.786$.</li>
+<li>Yeniden normalize: $0.575/0.786 = 0.731$, $0.211/0.786 = 0.269$. Bu, $\mathrm{softmax}(2,1)$ ile aynıdır.</li>
+<li>(b) $T=0.7$ dağılımı: $(0.703, 0.168, 0.082, 0.047)$. Kümülatif toplam: $0.703 &lt; 0.8$, $0.871 \ge 0.8$. Bu yüzden A ve B tutulur.</li>
 <li>Normalize: $0.703/0.871 = 0.807$, $0.168/0.871 = 0.193$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> (a) A: 0.731, B: 0.269. (b) A: 0.807, B: 0.193 (C, D elenir).</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Top-p'de eşiği geçtiren token'ı atmak. Kural: kümülatif toplamı $p$'ye <b>ulaştıran</b> token dahil edilir (bu yüzden 22.6 tablosunda C tutulmuştur). Sıcaklık, top-k/top-p'den <b>önce</b> uygulanır.</div>
+<div class="success-box"><b>Sonuç:</b> (a) A: 0.731, B: 0.269. (b) A: 0.807, B: 0.193. C ve D elenir.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Top-p'de eşiği geçiren token'ı atmak. Kural: Kümülatif toplamı $p$ değerine <b>ulaştıran</b> token dahil edilir. Bu yüzden 22.6 tablosunda C tutulmuştur. Sıcaklık, top-k ve top-p'den <b>önce</b> uygulanır.</div>
 
-<div class="info-box"><b>Örnek 4 (Orta) — BERT-base parametre sayımı</b><br><b>Soru:</b> BERT-base: sözlük $V=30522$, $d=768$, 12 katman, FFN iç boyutu 3072, 512 pozisyon, 2 segment. "110M" sayısını doğrulayın.</div>
+<div class="info-box"><b>Örnek 4 (Orta) — BERT-base parametre sayımı</b><br><b>Soru:</b> BERT-base için sözlük $V=30522$, $d=768$, 12 katman, FFN iç boyutu 3072, 512 pozisyon ve 2 segmenttir. "110M" sayısını doğrulayın.</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>Embedding: token $30522 \cdot 768 = 23\,440\,896$; pozisyon $512 \cdot 768 = 393\,216$; segment $2 \cdot 768 = 1536$; LayerNorm $1536$ → $23\,837\,184$.</li>
+<li>Embedding: token $30522 \cdot 768 = 23\,440\,896$; pozisyon $512 \cdot 768 = 393\,216$; segment $2 \cdot 768 = 1536$; LayerNorm $1536$. Toplam: $23\,837\,184$.</li>
 <li>Bir katmanda attention: $4(768^2 + 768) = 2\,362\,368$.</li>
 <li>FFN: $768 \cdot 3072 + 3072 + 3072 \cdot 768 + 768 = 4\,722\,432$.</li>
-<li>İki LayerNorm: $2 \cdot 2 \cdot 768 = 3072$ → katman başına $7\,087\,872$; 12 katman: $85\,054\,464$.</li>
+<li>İki LayerNorm: $2 \cdot 2 \cdot 768 = 3072$. Katman başına toplam $7\,087\,872$. 12 katman için: $85\,054\,464$.</li>
 <li>Pooler ([CLS] üstündeki $768\times768$ katman): $590\,592$.</li>
 <li>Toplam: $23\,837\,184 + 85\,054\,464 + 590\,592 = 109\,482\,240$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> ≈ 109.5 M ≈ "110M" ✓. Parametrelerin ~%22'si yalnızca embedding tablosundadır.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> FFN'i unutmak. Transformer katmanında parametrelerin <b>üçte ikisi</b> FFN'dedir ($8d^2$ vs attention'ın $4d^2$'si).</div>
+<div class="success-box"><b>Sonuç:</b> ≈ 109.5 M ≈ "110M" ✓. Parametrelerin yaklaşık %22'si yalnızca embedding tablosundadır.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> FFN'i unutmak. Transformer katmanında parametrelerin <b>üçte ikisi</b> FFN'dedir ($8d^2$, attention'ın $4d^2$'sine karşılık).</div>
 
 <div class="info-box"><b>Örnek 5 (Zor) — Chinchilla bütçe hesabı</b><br><b>Soru:</b> Eğitim hesabı yaklaşık $C \approx 6ND$ FLOP'tur ($N$ parametre, $D$ token). (a) 7B parametreli bir model Chinchilla-optimal eğitilirse kaç token ve kaç FLOP gerekir? (b) $C = 10^{23}$ FLOP bütçesiyle optimal $N$ ve $D$ nedir?</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>(a) $D = 20N = 20 \cdot 7\times10^9 = 1.4\times10^{11}$ token (140B).</li>
 <li>$C = 6 \cdot 7\times10^9 \cdot 1.4\times10^{11} = 5.88\times10^{21}$ FLOP.</li>
-<li>(b) $D = 20N$ yerine koy: $C = 6N \cdot 20N = 120N^2$ → $N = \sqrt{10^{23}/120} \approx 2.89\times10^{10}$ (≈29B).</li>
+<li>(b) $D = 20N$ değerini yerine koyun: $C = 6N \cdot 20N = 120N^2$. Buradan $N = \sqrt{10^{23}/120} \approx 2.89\times10^{10}$ (≈29B).</li>
 <li>$D = 20N \approx 5.77\times10^{11}$ token (≈577B).</li>
 </ol>
 <div class="success-box"><b>Sonuç:</b> (a) 140B token, ≈5.9×10<sup>21</sup> FLOP. (b) ≈29B parametre, ≈577B token.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Chinchilla-optimal'i "en iyi model" sanmak. O, <b>sabit eğitim bütçesi</b> için en düşük kaybı verir. Çıkarım (inference) maliyeti önemliyse daha küçük modeli çok daha fazla token ile eğitmek (LLaMA-3 8B: 15T token) pratikte tercih edilir.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Chinchilla-optimal modeli "en iyi model" sanmak. Bu model, <b>sabit eğitim bütçesi</b> için en düşük kaybı verir. Çıkarım (inference) maliyeti önemliyse daha küçük bir modeli çok daha fazla token ile eğitmek tercih edilir (LLaMA-3 8B: 15T token).</div>
 
 <!-- ===================================================== -->
 <!-- BÖLÜM SONU                                             -->
 <!-- ===================================================== -->
 <h3>Sık Yapılan Hatalar / Kavram Yanılgıları</h3>
 <ul>
-<li><b>"Dil modeli bir bilgi veritabanıdır."</b> GPT tipi modeller bir sonraki token'ın olasılığını tahmin eder; akıcı ve kendinden emin görünen ama yanlış bilgi üretebilirler (halüsinasyon). Kritik bilgiler kaynağından doğrulanmalıdır.</li>
-<li><b>Kelime sayısı ile token sayısını eşitlemek.</b> Bağlam uzunluğu, maliyet ve hız token cinsinden ölçülür; bir kelime birden fazla token olabilir (bkz. tokenizasyon kutusu).</li>
-<li><b>"Sıcaklık 0 = model doğru cevabı verir."</b> Sıcaklık yalnızca örnekleme rastlantısallığını ayarlar. $T \to 0$ en olası token'ı seçer; en olası olan doğru olmak zorunda değildir.</li>
-<li><b>Fine-tuning'de büyük LR kullanmak.</b> BERT ince ayarında tipik LR $2\times10^{-5}$–$5\times10^{-5}$ civarıdır; sıfırdan eğitimdeki gibi $10^{-3}$ kullanmak önceden öğrenilmiş bilgiyi hızla bozar (Modül 15'teki catastrophic forgetting).</li>
+<li><b>"Dil modeli bir bilgi veritabanıdır."</b> GPT tipi modeller bir sonraki token'ın olasılığını tahmin eder. Akıcı ve kendinden emin görünen ama yanlış bilgi üretebilirler (halüsinasyon). Kritik bilgiler kaynağından doğrulanmalıdır.</li>
+<li><b>Kelime sayısını token sayısıyla eşitlemek.</b> Bağlam uzunluğu, maliyet ve hız token cinsinden ölçülür. Bir kelime birden fazla token olabilir (bkz. tokenizasyon kutusu).</li>
+<li><b>"Sıcaklık 0 = model doğru cevabı verir."</b> Sıcaklık yalnızca örnekleme rastgeleliğini ayarlar. $T \to 0$ en olası token'ı seçer. En olası token ise doğru olmak zorunda değildir.</li>
+<li><b>Fine-tuning'de büyük LR kullanmak.</b> BERT ince ayarında tipik LR $2\times10^{-5}$–$5\times10^{-5}$ aralığındadır. Sıfırdan eğitimdeki gibi $10^{-3}$ kullanmak önceden öğrenilmiş bilgiyi hızla bozar (Modül 15'teki catastrophic forgetting).</li>
 </ul>
 
 <div class="info-box">
-<b>Sahada:</b> BERT tipi encoder modeller bugün hâlâ arama sistemlerinde sorgu-belge eşleştirme, e-posta ve destek taleplerinin otomatik sınıflandırılması, belgelerden varlık (kişi, kurum, tarih) çıkarma gibi "anlama" görevlerinde, düşük maliyetleri sayesinde yaygın olarak kullanılır. GPT tipi decoder modeller ise sohbet asistanları, kod tamamlama, metin özetleme ve taslak yazma gibi "üretme" görevlerinin temelidir. Birçok gerçek sistem ikisini birlikte kullanır: önce bir encoder ilgili belgeleri bulur, sonra bir decoder bu belgelere dayanarak cevap üretir.
+<b>Sahada:</b> BERT tipi encoder modeller, düşük maliyetleri sayesinde hâlâ yaygın kullanılır. Arama sistemlerinde sorgu-belge eşleştirme, e-posta ve destek taleplerinin otomatik sınıflandırılması ve belgelerden varlık (kişi, kurum, tarih) çıkarma gibi "anlama" görevlerinde kullanılırlar. GPT tipi decoder modeller ise sohbet asistanları, kod tamamlama, metin özetleme ve taslak yazma gibi "üretme" görevlerinin temelidir. Birçok gerçek sistem ikisini birlikte kullanır. Önce bir encoder ilgili belgeleri bulur. Sonra bir decoder bu belgelere dayanarak cevap üretir.
 </div>
 
 <h3>Alıştırmalar</h3>
 <ol>
-<li>512 token'lık bir diziye BERT'in MLM kuralı uygulanırsa (yuvarlayarak) kaç hedef token olur ve kaçı <code>[MASK]</code> ile değiştirilir? <i>(Cevap: $0.15\cdot512 \approx 77$ hedef; bunların $\approx 0.8\cdot77 \approx 62$'si <code>[MASK]</code>.)</i></li>
-<li>Bir model iki token'lık cümlede doğru token'lara $0.5$ ve $0.5$ olasılık veriyor. Perplexity kaçtır? <i>(Cevap: ortalama kayıp $\ln 2$ → perplexity $e^{\ln2} = 2$; model her adımda "iki seçenek arasında kararsız" gibidir.)</i></li>
-<li>22.6'daki logitlerle $T = 0.5$ için A token'ının olasılığı nedir? <i>(Cevap: $z/T = (4, 2, 1, 0.2)$ → A $\approx 0.828$.)</i></li>
+<li>512 token'lık bir diziye BERT'in MLM kuralı uygulanırsa (yuvarlayarak) kaç hedef token olur? Bunların kaçı <code>[MASK]</code> ile değiştirilir? <i>(Cevap: $0.15\cdot512 \approx 77$ hedef; bunların $\approx 0.8\cdot77 \approx 62$'si <code>[MASK]</code>.)</i></li>
+<li>Bir model, iki token'lık cümlede doğru token'lara $0.5$ ve $0.5$ olasılık veriyor. Perplexity kaçtır? <i>(Cevap: ortalama kayıp $\ln 2$, perplexity $e^{\ln2} = 2$. Model her adımda iki seçenek arasında kararsızdır.)</i></li>
+<li>22.6'daki logitlerle $T = 0.5$ için A token'ının olasılığı nedir? <i>(Cevap: $z/T = (4, 2, 1, 0.2)$, A $\approx 0.828$.)</i></li>
 </ol>
 
 <h2>📋 Bölüm Özeti</h2>
 
 <table>
 <tr><th>Konu</th><th>Anahtar fikir</th><th>Not</th></tr>
-<tr><td>BERT</td><td>encoder-only + MLM</td><td>Anlama, sınıflama, NER, QA</td></tr>
-<tr><td>GPT</td><td>decoder-only + causal LM</td><td>Üretim, chat, kod</td></tr>
-<tr><td>MLM</td><td>%15 token kapat, tahmin et</td><td>Çift yönlü bağlam kullanımı</td></tr>
+<tr><td>BERT</td><td>encoder-only + MLM</td><td>Anlama, sınıflandırma, NER, QA</td></tr>
+<tr><td>GPT</td><td>decoder-only + causal LM</td><td>Üretim, sohbet, kod</td></tr>
+<tr><td>MLM</td><td>%15 token gizle, tahmin et</td><td>Çift yönlü bağlam kullanımı</td></tr>
 <tr><td>Causal LM</td><td>$P(x_t \mid x_{&lt;t})$</td><td>Tek hedef, ölçeklenebilir</td></tr>
-<tr><td>Fine-tuning</td><td>Pretrained + küçük head</td><td>Az veriyle yüksek skor</td></tr>
+<tr><td>Fine-tuning</td><td>Ön eğitimli model + küçük head</td><td>Az veriyle yüksek skor</td></tr>
 <tr><td>Sıcaklık</td><td>$P_i = e^{z_i/T}/\sum e^{z_j/T}$</td><td>Çeşitlilik kontrolü</td></tr>
-<tr><td>Top-p (nucleus)</td><td>Kümülatif olasılığı $\ge p$ yapan en küçük kümeyi tut</td><td>Adaptif çeşitlilik</td></tr>
-<tr><td>Scaling laws</td><td>$L \propto N^{-a}$ + $D^{-b}$</td><td>"Büyük olmak" işe yarıyor</td></tr>
+<tr><td>Top-p (nucleus)</td><td>Kümülatif olasılığı $\ge p$ yapan en küçük kümeyi tut</td><td>Uyarlanır çeşitlilik</td></tr>
+<tr><td>Scaling laws</td><td>$L \propto N^{-a}$ + $D^{-b}$</td><td>Büyük model daha iyi sonuç verir</td></tr>
 <tr><td>Chinchilla</td><td>Optimal $D \approx 20N$</td><td>LLaMA tasarımının temeli</td></tr>
-<tr><td>In-context learning</td><td>Prompt'taki örneklerden öğren</td><td>Param güncelleme yok</td></tr>
-<tr><td>RLHF</td><td>SFT + RM + PPO</td><td>ChatGPT'nin "kişiliği"</td></tr>
+<tr><td>In-context learning</td><td>Prompt'taki örneklerden öğrenme</td><td>Parametre güncellenmez</td></tr>
+<tr><td>RLHF</td><td>SFT + RM + PPO</td><td>ChatGPT'nin insan tercihlerine uyumu</td></tr>
 </table>
 
 <div class="info-box">
-<b>Sonraki Bölüm:</b> Modül 23'te <b>Vision Transformer (ViT)</b>'ye geçeceğiz: Transformer'ı görüntülere uygulamak — patch embedding, [CLS] token, ImageNet'te ResNet'i geçen mimari. Modülün sonunda CNN ve Transformer'ın görüntüde bir araya geldiği modern yaklaşımları göreceğiz.
+<b>Sonraki Bölüm:</b> Modül 23'te <b>Vision Transformer (ViT)</b>'ye geçeceğiz. Transformer'ı görüntülere uygulayacağız: patch embedding, [CLS] token ve ImageNet'te ResNet'i geçen mimari. Modülün sonunda CNN ve Transformer'ın görüntüde bir araya geldiği modern yaklaşımları göreceğiz.
 </div>
 
 <p style="margin-top:32px;">
@@ -662,7 +662,7 @@ def sample(logits, temperature=1.0, top_k=None, top_p=None):
 </p>
 
             </div>
-        </article>
+</article>
       </div>
     </div>
 

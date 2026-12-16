@@ -35,14 +35,14 @@
 </div>
 
 <h3>Giriş</h3>
-Image pyramid, aynı görüntünün <b>farklı çözünürlüklerdeki versiyonlarının kümesidir</b>. Çok ölçekli analiz, image blending, object detection için kullanılır.
+Image pyramid, aynı görüntünün <b>farklı çözünürlüklerdeki sürümlerinin kümesidir</b>. Çok ölçekli analiz, image blending ve object detection için kullanılır.
 
 <div class="sezgi">
-<b>💡 Sezgi / Neden önemli?</b> 50×50'lik bir şablon, görüntüdeki 200×200'lük nesneyi kaçırır; görüntüyü küçülterek bir seviyede aynı ölçeğe denk getiririz. Kaba seviyede hızlı arayıp ince seviyede düzeltmek (<b>coarse-to-fine</b>) hesabı da hızlandırır.
+<b>💡 Sezgi / Neden önemli?</b> 50×50 boyutlu bir şablon, 200×200 boyutlu bir nesneyi bulamaz. Görüntüyü küçültürsek nesne şablonla aynı ölçeğe gelir. Kaba seviyede hızlı arama yapıp ince seviyede sonucu düzeltmek (<b>coarse-to-fine</b>) hesabı hızlandırır.
 <ul style="margin-top:8px">
-<li><b>Seviye (level):</b> Piramidin her katı. Level 0 orijinaldir; her üst seviye genişlik ve yükseklikte yarı boyuttadır (piksel sayısı ¼).</li>
-<li><b>Gaussian piramit:</b> Önce Gauss filtresiyle yumuşat, sonra her iki satır/sütundan birini at. Yumuşatma, küçültmede oluşan <b>örtüşmeyi (aliasing</b> — yüksek frekansların sahte desenlere dönüşmesi) önler.</li>
-<li><b>Laplacian piramit:</b> Her seviyede "Gaussian seviyesi − bir üst seviyenin büyütülmüşü" farkı; yani o ölçekte <i>kaybolan detaylar</i> (kenarlar, doku). Son seviye ile birlikte saklanırsa orijinal görüntü <b>kayıpsız</b> geri kurulabilir.</li>
+<li><b>Seviye (level):</b> Piramidin her katı. Level 0 orijinal görüntüdür. Her üst seviyenin genişliği ve yüksekliği yarıya iner. Piksel sayısı ¼ olur.</li>
+<li><b>Gaussian piramit:</b> Önce Gauss filtresiyle görüntüyü yumuşatın. Sonra her iki satır ve sütundan birini atın. Yumuşatma, <b>örtüşmeyi (aliasing</b> — yüksek frekansların sahte desenlere dönüşmesi) önler.</li>
+<li><b>Laplacian piramit:</b> Her seviyede "Gaussian seviyesi − bir üst seviyenin büyütülmüşü" farkını tutar. Bu fark, o ölçekte kaybolan detayları (kenarlar, doku) gösterir. Son seviye ile birlikte saklanırsa orijinal görüntü <b>kayıpsız</b> geri kurulabilir.</li>
 </ul>
 </div>
 
@@ -127,17 +127,17 @@ buyutulmus = cv2.pyrUp(level2)
 h, w = level1.shape[:2]
 geri = cv2.pyrUp(level2, dstsize=(w, h))   # dstsize = (genişlik, yükseklik)
 </pre>
-<p><b>Dikkat:</b> <code>pyrDown</code> ardından <code>pyrUp</code> orijinali <b>geri getirmez</b>; atılan yüksek frekans bilgisi kaybolmuştur. Bu kaybolan bilgiyi saklayan yapı Laplacian piramittir.</p>
+<p><b>Dikkat:</b> <code>pyrDown</code> ardından <code>pyrUp</code> orijinali <b>geri getirmez</b>. Atılan yüksek frekans bilgisi kaybolmuştur. Bu kaybolan bilgiyi saklayan yapı Laplacian piramittir.</p>
 
 <h4>Neden önce bulanıklaştırıyoruz? — Örnekleme ve aliasing</h4>
-<p>Bir deseni temsil etmek için periyot başına <b>en az 2 örnek</b> gerekir (<b>Nyquist kriteri</b>). Periyodu 2 piksel olan siyah-beyaz çizgilerde her ikinci pikseli atarsan yalnızca siyahlar (veya beyazlar) kalır ve desen düz alana dönüşür; periyodu 3 piksel olan desen yarıya indirilince var olmayan, geniş aralıklı sahte bir desene dönüşür. Çözüm: küçültmeden <b>önce</b> ince ayrıntıyı Gauss ile silmek; bilgi kaybolur ama yanlış bilgi oluşmaz (Fourier dersindeki alçak geçiren filtre).</p>
+<p>Bir deseni temsil etmek için periyot başına <b>en az 2 örnek</b> gerekir (<b>Nyquist kriteri</b>). Periyodu 2 piksel olan siyah-beyaz çizgilerde her ikinci pikseli atarsanız yalnızca siyahlar (veya beyazlar) kalır. Desen düz alana dönüşür. Periyodu 3 piksel olan desen yarıya indirilirse, var olmayan ve geniş aralıklı sahte bir desen oluşur. Çözüm: küçültmeden <b>önce</b> ince ayrıntıyı Gauss ile silin. Bilgi kaybolur, ama yanlış bilgi oluşmaz. Bu, Fourier dersindeki alçak geçiren filtredir.</p>
 
 <h4>Laplacian seviyeleri neden "frekans bantları"dır?</h4>
-<p>G<sub>i</sub> belli bir frekansın altındakileri, pyrUp(G<sub>i+1</sub>) yaklaşık yarısı kadar frekansın altındakileri içerir; farkları bu iki sınır <b>arasındaki</b> bandı verir (band-pass). L<sub>0</sub> en ince doku/gürültü, üst seviyeler giderek kaba yapılar, en küçük Gaussian seviyesi genel renk ve aydınlıktır. İki Gauss bulanıklığının farkı (DoG), Laplacian of Gaussian'a (LoG) yakındır; SIFT'in DoG piramidi bu fikre dayanır.</p>
+<p>G<sub>i</sub>, belli bir frekansın altındaki bileşenleri içerir. pyrUp(G<sub>i+1</sub>) ise yaklaşık yarı frekansın altındaki bileşenleri içerir. Farkları bu iki sınır <b>arasındaki</b> bandı verir (band-pass). L<sub>0</sub> en ince doku ve gürültüdür. Üst seviyeler giderek kaba yapıları gösterir. En küçük Gaussian seviyesi genel renk ve aydınlığı içerir. İki Gauss bulanıklığının farkı (DoG), Laplacian of Gaussian'a (LoG) yakındır. SIFT'in DoG piramidi bu fikre dayanır.</p>
 
 <h3>3. Laplacian Pyramid</h3>
 Gaussian pyramid'in farklarını içerir: L<sub>i</sub> = G<sub>i</sub> − pyrUp(G<sub>i+1</sub>). Image blending ve sıkıştırma için kullanılır.
-<p><b>Önemli düzeltme:</b> Fark değerleri <b>negatif</b> olabilir. Görüntü <code>uint8</code> iken <code>cv2.subtract</code> negatifleri 0'a kırpar ve geri kurulumda hata oluşur (testimizde 32 gri seviyeye kadar sapma). Bu yüzden piramidi <code>float32</code> ile kurun; o zaman geri kurulum hatası 0 olur.</p>
+<p><b>Önemli düzeltme:</b> Fark değerleri <b>negatif</b> olabilir. Görüntü <code>uint8</code> ise <code>cv2.subtract</code> negatif değerleri 0'a kırpar. Geri kurulumda hata oluşur. Testimizde sapma 32 gri seviyeye kadar çıktı. Bu yüzden piramidi <code>float32</code> ile kurun. Bu durumda geri kurulum hatası 0 olur.</p>
 <pre>
 import cv2
 import numpy as np
@@ -166,7 +166,7 @@ sonuc = np.clip(r, 0, 255).astype(np.uint8)   # orijinalle aynı
 </pre>
 
 <h3>4. Pyramid ile Image Blending</h3>
-İki görüntüyü kusursuzca birleştirmenin en iyi yolu — Laplacian pyramid blending.
+İki görüntüyü kusursuz biçimde birleştirmenin en iyi yollarından biri Laplacian pyramid blending'dir.
 <pre>
 import cv2
 import numpy as np
@@ -213,26 +213,26 @@ cv2.imshow('Pyramid blending', ls_)
 cv2.waitKey(0)
 cv2.destroyAllWindows()
 </pre>
-<p><b>Neden işe yarıyor?</b> Düşük frekanslar küçük seviyelerde birleştirilir, büyütülünce geniş ve yumuşak geçiş verir; yüksek frekanslar büyük seviyelerde birleştirilir, dikiş keskin kalır ama renk sıçraması görünmez.</p>
-<p>Tek geçiş genişliğinde dar geçiş renk farkını sert çizgi, geniş geçiş ise ince dokularda "hayalet" (ghosting) yapar. Piramit her banda kendi ölçeğine uygun genişlik verir: kaba yapılar geniş, ince yapılar dar bölgede karışır.</p>
+<p><b>Neden işe yarıyor?</b> Düşük frekanslar küçük seviyelerde birleştirilir. Büyütüldüğünde geniş ve yumuşak bir geçiş oluşur. Yüksek frekanslar büyük seviyelerde birleştirilir. Dikiş keskin kalır, ama renk sıçraması görünmez.</p>
+<p>Tek geçiş genişliği kullanılırsa, dar geçiş renk farkını sert bir çizgi yapar. Geniş geçiş ise ince dokularda "hayalet" (ghosting) oluşturur. Piramit her banda kendi ölçeğine uygun genişlik verir. Kaba yapılar geniş, ince yapılar dar bölgede karışır.</p>
 
 <h4>🌍 Gerçek dünyada piramitler</h4>
 <ul>
-<li><b>Optik akış (Lucas–Kanade):</b> Büyük hareketler önce küçük seviyede, birkaç piksellik küçük kaymalar olarak bulunur; sonra her seviyede iyileştirilir (coarse-to-fine).</li>
-<li><b>Harita ve mikroskop görüntüleyiciler:</b> Yakınlaştırdıkça daha ayrıntılı seviyeden karo (tile) yüklenir; dev bir görüntünün tamamı belleğe alınmaz.</li>
-<li><b>Mipmap:</b> 3B oyunlarda uzaktaki dokular önceden küçültülmüş seviyelerden okunur; aliasing ve titreşme önlenir.</li>
+<li><b>Optik akış (Lucas–Kanade):</b> Büyük hareketler önce küçük seviyede, birkaç piksellik küçük kaymalar olarak bulunur. Sonra her seviyede iyileştirilir (coarse-to-fine).</li>
+<li><b>Harita ve mikroskop görüntüleyiciler:</b> Yakınlaştırdıkça daha ayrıntılı seviyeden karo (tile) yüklenir. Büyük bir görüntünün tamamı belleğe alınmaz.</li>
+<li><b>Mipmap:</b> 3B oyunlarda uzaktaki dokular önceden küçültülmüş seviyelerden okunur. Aliasing ve titreşme önlenir.</li>
 <li><b>Panorama ve HDR:</b> Dikiş gizleme ve pozlama birleştirme (exposure fusion) Laplacian piramidiyle yapılır.</li>
 </ul>
 
 <h4>⚠️ Sık yapılan hatalar</h4>
 <ul>
-<li>pyrUp'ın "kaybolan detayı geri getirdiğini" sanmak; yalnızca enterpolasyon yapar.</li>
-<li>Laplacian seviyelerini görüntülerken negatif değerleri unutmak: göstermek için 128 eklemek veya normalize etmek gerekir; aksi halde neredeyse tamamen siyah görünür.</li>
-<li>Keyfi şekilli bir maskeyle (ör. yüz bölgesi) karıştırırken maskeyi yalnızca en büyük seviyede uygulamak: maskenin de kendi Gaussian piramidi kurulmalı ve her seviyede L = M<sub>i</sub>·LA<sub>i</sub> + (1 − M<sub>i</sub>)·LB<sub>i</sub> kullanılmalıdır. (Yukarıdaki kodda her seviyede sol/sağ yarıyı ayrı ayrı seçmek, düz bir dikey sınır için bunun basit bir karşılığıdır.)</li>
+<li>pyrUp'ın kaybolan detayı geri getirdiğini sanmak. pyrUp yalnızca enterpolasyon yapar.</li>
+<li>Laplacian seviyelerini gösterirken negatif değerleri unutmak. Göstermek için 128 eklemek veya normalize etmek gerekir. Aksi halde görüntü neredeyse tamamen siyah görünür.</li>
+<li>Keyfi şekilli bir maskeyle (ör. yüz bölgesi) karıştırırken maskeyi yalnızca en büyük seviyede uygulamak. Maskenin de kendi Gaussian piramidi kurulmalıdır. Her seviyede L = M<sub>i</sub>·LA<sub>i</sub> + (1 − M<sub>i</sub>)·LB<sub>i</sub> kullanılmalıdır. Yukarıdaki kodda her seviyede sol ve sağ yarıyı ayrı seçmek, düz bir dikey sınır için bunun basit bir karşılığıdır.</li>
 </ul>
 
 <h3>5. Multi-Scale Object Detection</h3>
-<p>Aşağıdaki üreteç (generator) görüntüyü her adımda <code>scale</code> oranında küçültür. Burada ölçek 2 yerine 1,5 seçildi: daha sık ölçek adımı, nesnenin bir seviyede şablona yakın boyutta yakalanma ihtimalini artırır.</p>
+<p>Aşağıdaki üreteç (generator) görüntüyü her adımda <code>scale</code> oranında küçültür. Burada ölçek 2 yerine 1,5 seçildi. Daha sık ölçek adımı, nesnenin bir seviyede şablona yakın boyutta yakalanma ihtimalini artırır.</p>
 <pre>
 def goz_at_pyramid(img, scale=1.5, min_size=(30, 30)):
     yield img
@@ -262,21 +262,21 @@ for scaled in goz_at_pyramid(img):
 <li>Toplam: 307 200 + 76 800 = 384 000; + 19 200 = 403 200; + 4 800 = 408 000; + 1 200 = 409 200.</li>
 <li>Oran: 409 200 / 307 200 ≈ 1,332. Genel olarak 1 + ¼ + 1/16 + … → 1/(1 − ¼) = 4/3.</li>
 </ol>
-<p><b>Sonuç:</b> Piramit orijinalin yalnızca ≈ %33 fazlası kadar yer kaplar. (Kodda <code>shape</code> ile doğrulandı: (240, 320, 3), (120, 160, 3) …)</p>
-<div class="ipucu">⚠️ <code>shape</code> (yükseklik, genişlik, kanal) sırasındadır; 640×480 görüntü için <code>(480, 640, 3)</code> yazdırılır.</div>
+<p><b>Sonuç:</b> Piramit, orijinalin yalnızca ≈ %33 fazlası kadar yer kaplar. (Kodda <code>shape</code> ile doğrulandı: (240, 320, 3), (120, 160, 3) …)</p>
+<div class="ipucu">⚠️ <code>shape</code> (yükseklik, genişlik, kanal) sırasındadır. 640×480 görüntü için <code>(480, 640, 3)</code> yazdırılır.</div>
 </div>
 
 <div class="ornek">
 <h4>Örnek 2 — Tek sayılı boyut tuzağı</h4>
-<p><b>Soru:</b> 75 (genişlik) × 101 (yükseklik) bir görüntüye <code>pyrDown</code> sonra <code>pyrUp</code> uygulanıyor. Sonuç boyutu nedir? Laplacian farkında neden hata alınır?</p>
+<p><b>Soru:</b> 75 (genişlik) × 101 (yükseklik) bir görüntüye <code>pyrDown</code>, sonra <code>pyrUp</code> uygulanıyor. Sonuç boyutu nedir? Laplacian farkında neden hata alınır?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li><code>pyrDown</code> çıktı boyutu ⌈n/2⌉ (yani (n+1)//2, tam sayı bölme): genişlik ⌈75/2⌉ = 38, yükseklik ⌈101/2⌉ = 51.</li>
+<li><code>pyrDown</code> çıktı boyutu ⌈n/2⌉ tir (yani (n+1)//2, tam sayı bölme). Genişlik ⌈75/2⌉ = 38. Yükseklik ⌈101/2⌉ = 51.</li>
 <li><code>pyrUp</code> varsayılan olarak tam 2 katı alır: 76 × 102.</li>
-<li>76×102 ile 75×101 dizileri çıkarılamaz → OpenCV "sizes do not match" hatası verir.</li>
+<li>76×102 ile 75×101 dizileri çıkarılamaz. OpenCV "sizes do not match" hatası verir.</li>
 </ol>
 <p><b>Sonuç:</b> 76×102. Çözüm: <code>cv2.pyrUp(G1, dstsize=(75, 101))</code>. (venv'de doğrulandı: (51, 38) → (102, 76).)</p>
-<div class="ipucu">💡 <code>cv2.resize</code> ile sonradan uydurmak da çalışır ama <code>dstsize</code> daha temiz ve doğrudur.</div>
+<div class="ipucu">💡 <code>cv2.resize</code> ile sonradan boyut uydurmak da çalışır. Ancak <code>dstsize</code> daha temiz ve doğrudur.</div>
 </div>
 
 <div class="ornek">
@@ -284,14 +284,14 @@ for scaled in goz_at_pyramid(img):
 <p><b>Soru:</b> <code>pyrDown</code> her yönde 1-B çekirdek <code>[1, 4, 6, 4, 1] / 16</code> kullanır. Satır <code>[0, 0, 0, 0, 160, 160, 160, 160]</code> için indeks 2 ve 4'teki yumuşatılmış değeri hesaplayın.</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>Ağırlık toplamı: 1 + 4 + 6 + 4 + 1 = 16 → bölme 16'ya.</li>
-<li>İndeks 2 → komşular (0..4): 0,0,0,0,160 → (1·0 + 4·0 + 6·0 + 4·0 + 1·160)/16 = 160/16 = <b>10</b>.</li>
-<li>İndeks 4 → komşular (2..6): 0,0,160,160,160 → (1·0 + 4·0 + 6·160 + 4·160 + 1·160)/16 = (960 + 640 + 160)/16 = 1760/16 = <b>110</b>.</li>
-<li>Uçlar (kenar yansıtmalı, OpenCV varsayılanı): indeks 0 komşuları (yansıyan) 0,0,0,0,0 → <b>0</b>; indeks 6 komşuları (4..8, 8 → 6'ya yansır) 160,160,160,160,160 → 16·160/16 = <b>160</b>.</li>
-<li>Çift indeksler (0, 2, 4, 6) tutulur, tekler atılır → [0, 10, 110, 160]; boyut yarıya iner.</li>
+<li>Ağırlık toplamı: 1 + 4 + 6 + 4 + 1 = 16. Bölme 16 ile yapılır.</li>
+<li>İndeks 2 için komşular (0..4): 0, 0, 0, 0, 160. Hesap: (1·0 + 4·0 + 6·0 + 4·0 + 1·160)/16 = 160/16 = <b>10</b>.</li>
+<li>İndeks 4 için komşular (2..6): 0, 0, 160, 160, 160. Hesap: (1·0 + 4·0 + 6·160 + 4·160 + 1·160)/16 = (960 + 640 + 160)/16 = 1760/16 = <b>110</b>.</li>
+<li>Uçlar (kenar yansıtmalı, OpenCV varsayılanı): indeks 0 için komşular (yansıyan) 0, 0, 0, 0, 0. Sonuç <b>0</b>. İndeks 6 için komşular (4..8; 8, 6'ya yansır) 160, 160, 160, 160, 160. Sonuç 16·160/16 = <b>160</b>.</li>
+<li>Çift indeksler (0, 2, 4, 6) tutulur, tek indeksler atılır. Sonuç [0, 10, 110, 160]. Boyut yarıya iner.</li>
 </ol>
-<p><b>Sonuç:</b> Keskin 0→160 basamağı, küçük seviyede 0 → 10 → 110 → 160 gibi yumuşak bir geçişe dönüşür. Ağırlıkların toplamı 16/16 = 1 olduğu için ortalama parlaklık korunur.</p>
-<div class="ipucu">⚠️ Yumuşatmadan sadece <code>img[::2, ::2]</code> ile küçültmek, ince desenlerde (çizgili gömlek, tuğla duvar) sahte desen (aliasing / moiré) oluşturur.</div>
+<p><b>Sonuç:</b> Keskin 0→160 basamağı, küçük seviyede 0 → 10 → 110 → 160 şeklinde yumuşak bir geçişe dönüşür. Ağırlıkların toplamı 16/16 = 1 olduğu için ortalama parlaklık korunur.</p>
+<div class="ipucu">⚠️ Yumuşatma yapmadan yalnızca <code>img[::2, ::2]</code> ile küçültmek, ince desenlerde (çizgili gömlek, tuğla duvar) sahte desen (aliasing / moiré) oluşturur.</div>
 </div>
 
 <div class="ornek">
@@ -300,11 +300,11 @@ for scaled in goz_at_pyramid(img):
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Gerçek fark: L = 100 − 130 = <b>−30</b>.</li>
-<li><code>uint8</code> + <code>cv2.subtract</code>: negatif → 0'a kırpılır, L = 0. Geri kurulum: 130 + 0 = <b>130</b> (30 birim hata).</li>
-<li><code>float32</code>: L = −30 saklanır. Geri kurulum: 130 + (−30) = <b>100</b> ✓.</li>
+<li><code>uint8</code> ve <code>cv2.subtract</code> ile: negatif değer 0'a kırpılır. L = 0. Geri kurulum: 130 + 0 = <b>130</b>. Hata 30 birimdir.</li>
+<li><code>float32</code> ile: L = −30 saklanır. Geri kurulum: 130 + (−30) = <b>100</b> ✓.</li>
 </ol>
-<p><b>Sonuç:</b> Float ile hata 0; uint8 ile hatalı. Rastgele dokulu 640×480 test görüntüsünde uint8 yöntemi en fazla 32 birim, float yöntemi 0 hata verdi.</p>
-<div class="ipucu">⚠️ NumPy ile <code>uint8 − uint8</code> yaparsanız bu kez kırpma değil <b>taşma</b> olur (100−130 = 226). İkisi de yanlıştır.</div>
+<p><b>Sonuç:</b> Float ile hata 0 olur. uint8 ile hata oluşur. Rastgele dokulu 640×480 test görüntüsünde uint8 yöntemi en fazla 32 birim, float yöntemi ise 0 hata verdi.</p>
+<div class="ipucu">⚠️ NumPy ile <code>uint8 − uint8</code> yaparsanız kırpma olmaz, <b>taşma</b> olur (100−130 = 226). İkisi de yanlıştır.</div>
 </div>
 
 <div class="ornek">
@@ -312,12 +312,12 @@ for scaled in goz_at_pyramid(img):
 <p><b>Soru:</b> 512×512 iki görüntü N = 5 seviyeyle karıştırılıyor. En küçük seviye kaç piksel? Bu seviyedeki 1 piksellik dikiş, orijinal ölçekte yaklaşık kaç piksel genişliğinde bir geçişe yayılır? N = 2 seçilseydi ne olurdu?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>512 / 2<sup>5</sup> = 16 → en küçük seviye 16×16.</li>
-<li>Bu seviyede 1 piksel, orijinalde 2<sup>5</sup> = 32 piksele karşılık gelir; pyrUp'ların Gauss yumuşatması da eklenince renk geçişi onlarca piksele yayılır (kırmızı/mavi düz renklerle yaptığımız denemede geçiş bölgesi ≈ 56 piksel genişliğindeydi).</li>
-<li>N = 2: en küçük seviye 128×128, geçiş yalnızca ≈ 6 piksel (aynı denemede) → renk farkı büyükse dikiş belirgin kalır.</li>
+<li>512 / 2<sup>5</sup> = 16. En küçük seviye 16×16 piksel olur.</li>
+<li>Bu seviyede 1 piksel, orijinalde 2<sup>5</sup> = 32 piksele karşılık gelir. pyrUp'ların Gauss yumuşatması da eklenince renk geçişi onlarca piksele yayılır. Kırmızı ve mavi düz renklerle yapılan denemede geçiş bölgesi ≈ 56 piksel genişliğindeydi.</li>
+<li>N = 2 için en küçük seviye 128×128 olur. Aynı denemede geçiş yalnızca ≈ 6 piksel oldu. Renk farkı büyükse dikiş belirgin kalır.</li>
 </ol>
-<p><b>Sonuç:</b> 16×16; geniş, yumuşak geçiş. Seviye sayısı arttıkça düşük frekanslı (renk/aydınlık) geçiş genişler.</p>
-<div class="ipucu">💡 Görüntü kenarlarının 2<sup>N</sup>'e bölünebilir olması (ör. 512 = 2<sup>9</sup>) boyut uyuşmazlığı sorunlarını tamamen ortadan kaldırır.</div>
+<p><b>Sonuç:</b> En küçük seviye 16×16 pikseldir. Geçiş geniş ve yumuşaktır. Seviye sayısı arttıkça düşük frekanslı (renk ve aydınlık) geçiş genişler.</p>
+<div class="ipucu">💡 Görüntü kenarlarının 2<sup>N</sup>'e bölünebilir olması (ör. 512 = 2<sup>9</sup>) boyut uyuşmazlığı sorunlarını ortadan kaldırır.</div>
 </div>
 
 <details style="background:#f8f9fa;border-left:4px solid #6a1b9a;padding:12px 16px;margin:14px 0;border-radius:4px;">
@@ -356,26 +356,27 @@ for scaled in goz_at_pyramid(img):
     <details class="cevap"><summary>Cevabı göster</summary><code>h, w = img.shape[:2]; geri = cv2.pyrUp(cv2.pyrDown(img), dstsize=(w, h)); fark = cv2.absdiff(img, geri); print(fark.mean())</code> — fark kenarlarda büyüktür; görüntü bulanıklaşmıştır.</details>
   </li>
   <li><b>Blending:</b> İki resmi Laplacian pyramid blending ile birleştirin.
-    <details><summary>İpucu</summary>Yukarıdaki tam kodu kullan.</details>
-    <details class="cevap"><summary>Cevabı göster</summary>Bölüm 4'teki float32 kodu; iki görüntüyü önce aynı boyuta (ör. 512×512) getirin ve sonucu <code>np.hstack</code> ile yapılan sert birleştirmeyle karşılaştırın.</details>
+    <details><summary>İpucu</summary>Yukarıdaki tam kodu kullanın.</details>
+    <details class="cevap"><summary>Cevabı göster</summary>Bölüm 4'teki float32 kodu. İki görüntüyü önce aynı boyuta (ör. 512×512) getirin. Sonucu <code>np.hstack</code> ile yapılan sert birleştirmeyle karşılaştırın.</details>
   </li>
   <li><b>Multi-scale:</b> Bir nesneyi farklı ölçeklerde arayın (template matching).
     <details><summary>İpucu</summary>Pyramid + matchTemplate döngüsü</details>
-    <details class="cevap"><summary>Cevabı göster</summary>Her ölçekte <code>max_val</code>'ı saklayın, en büyüğünü seçin; konumu <code>oran = img.shape[1] / scaled.shape[1]</code> ile çarpıp orijinal koordinata çevirin. Şablon, ölçeklenmiş görüntüden büyük olduğunda döngüyü durdurun.</details>
+    <details class="cevap"><summary>Cevabı göster</summary>Her ölçekte <code>max_val</code> değerini saklayın ve en büyüğünü seçin. Konumu <code>oran = img.shape[1] / scaled.shape[1]</code> ile çarpıp orijinal koordinata çevirin. Şablon ölçeklenmiş görüntüden büyük olduğunda döngüyü durdurun.</details>
   </li>
 </ol>
 
 <div class="ozet"><b>📌 Özet</b>
 <ul>
-<li>Gaussian piramit: blur + yarıya indirme (<code>pyrDown</code>); piksel sayısı her seviyede ¼, toplam ≈ 4/3 kat.</li>
-<li><code>pyrUp</code> detay geri getirmez; tek sayılı boyutlarda <code>dstsize</code> verin.</li>
-<li>Laplacian piramit = seviyeler arası detay farkı; <b>float32</b> ile kurulursa orijinal kayıpsız geri elde edilir.</li>
-<li>Pyramid blending dikişsiz birleştirme sağlar; çok ölçekli arama farklı boyuttaki nesneleri bulur.</li>
+<li>Gaussian piramit: bulanıklaştırma ve yarıya indirme (<code>pyrDown</code>). Piksel sayısı her seviyede ¼ olur. Toplam ≈ 4/3 kat olur.</li>
+<li><code>pyrUp</code> detay geri getirmez. Tek sayılı boyutlarda <code>dstsize</code> verin.</li>
+<li>Laplacian piramit, seviyeler arası detay farkıdır. <b>float32</b> ile kurulursa orijinal kayıpsız geri elde edilir.</li>
+<li>Pyramid blending dikişsiz birleştirme sağlar. Çok ölçekli arama, farklı boyuttaki nesneleri bulur.</li>
 </ul></div>
 
 <div class="ders-nav"><a href="/blog/imageprocessing/img_inpaint/index.html">← 26. Image Inpainting</a><a href="/blog/imageprocessing/index.html">📚 Ders Ana Sayfası</a><a href="/blog/imageprocessing/img_hdr/index.html">28. HDR Imaging →</a></div>
 
-      </div></article></div></div>
+      </div>
+</article></div></div>
     <footer class="fixed-bottom">© Copyright 2025 Evrim Ersin Kangal.</footer>
   <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script><script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script></body>
 </html>

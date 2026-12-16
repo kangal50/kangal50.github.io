@@ -145,31 +145,31 @@
           <div class="container">
 <div class="hedef-kutu"><b>🎯 Bu haftanın hedefleri</b>
 <ul>
-  <li>SS:SP ikilisinin yığının tepesini nasıl gösterdiğini ve PUSH/POP/PUSHF/POPF işlemlerinde SP'nin nasıl değiştiğini izlemek</li>
-  <li>Near ve far CALL/RET komutlarının yığına ne yazdığını ve RET n'in işlevini açıklamak</li>
-  <li>Parametreleri register ile ve yığın ile geçirmek; BP ile [BP+4], [BP+6] erişimini kurmak</li>
+  <li>SS:SP ikilisinin yığının tepesini nasıl gösterdiğini öğrenmek. PUSH, POP, PUSHF ve POPF işlemlerinde SP'nin nasıl değiştiğini izlemek</li>
+  <li>Near ve far CALL/RET komutlarının yığına ne yazdığını açıklamak. RET n komutunun işlevini bilmek</li>
+  <li>Parametreleri register ile ve yığın ile geçirmek. BP ile [BP+4] ve [BP+6] erişimini kurmak</li>
   <li>Yerel değişkenler için yığında yer ayırmak (SUB SP,n) ve çerçeveyi doğru kapatmak</li>
-  <li>Register koruma (callee-saved) alışkanlığı kazanmak; MACRO ile PROC arasındaki farkı ve seçim ölçütlerini bilmek</li>
+  <li>Register koruma (callee-saved) alışkanlığı kazanmak. MACRO ile PROC arasındaki farkı ve seçim ölçütlerini bilmek</li>
 </ul></div>
 
-<div class="sezgi-kutu"><b>💡 Sezgi — Neden önemli?</b> Yığın (stack), lokantadaki üst üste dizilmiş tabaklar gibidir: en son konan tabak ilk alınır — buna <b>LIFO</b> (last in, first out = son giren ilk çıkar) denir. İşlemci, bir alt programa (subroutine = programın başka yerlerinden çağrılabilen, işini bitirince geri dönen kod parçası) giderken "işim bitince nereye döneceğim?" bilgisini bu tabak yığınının en üstüne yazar. Alt program içinde başka bir alt program çağrılırsa yeni bir tabak eklenir; dönüşler ters sırada olur. Parametreler, yerel değişkenler ve saklanan register'lar da aynı yığında yaşar. Kesmeler (11. hafta) de aynı mekanizmayı kullanır.</div>
+<div class="sezgi-kutu"><b>💡 Sezgi — Neden önemli?</b> Yığın (stack), en son eklenen verinin ilk çıktığı bir veri yapısıdır. Buna <b>LIFO</b> (last in, first out = son giren ilk çıkar) denir. İşlemci bir alt programa (subroutine = programın başka yerlerinden çağrılabilen, işi bitince geri dönen kod parçası) gider. Bu sırada "işim bitince nereye döneceğim?" bilgisini yığının en üstüne yazar. Alt program içinde başka bir alt program çağrılırsa yığına yeni bir değer eklenir. Dönüşler ters sırada olur. Parametreler, yerel değişkenler ve saklanan register'lar da aynı yığında tutulur. Kesmeler (11. hafta) de aynı mekanizmayı kullanır.</div>
 
 <h3>1. Yığın Yapısı: SS:SP</h3>
 <ul>
-  <li>Yığın, <b>SS</b> (stack segment) ile belirlenen segmentte durur; <b>SP</b> (stack pointer) en son yazılan word'ü (yığının tepesini, top of stack) gösterir. Fiziksel adres = SS × 16 + SP.</li>
-  <li>8086 yığını <b>aşağı doğru büyür</b> ve <b>word (16 bit)</b> tabanlıdır: byte itilemez.</li>
-  <li><code>.STACK 100h</code> → 256 byte'lık yığın; program başladığında SP = 0100h olur.</li>
-  <li><b>BP</b> (base pointer), [BP+...] adreslemesinde varsayılan olarak <b>SS</b> segmentini kullanır; yığındaki verilere erişmenin doğal yoludur.</li>
+  <li>Yığın, <b>SS</b> (stack segment) ile belirlenen segmentte durur. <b>SP</b> (stack pointer) en son yazılan word'ü gösterir. Bu, yığının tepesidir (top of stack). Fiziksel adres = SS × 16 + SP.</li>
+  <li>8086 yığını <b>aşağı doğru büyür</b>. Yığın <b>word (16 bit)</b> tabanlıdır. Byte tek başına itilemez.</li>
+  <li><code>.STACK 100h</code> komutu 256 byte'lık yığın tanımlar. Program başladığında SP = 0100h olur.</li>
+  <li><b>BP</b> (base pointer), [BP+...] adreslemesinde varsayılan olarak <b>SS</b> segmentini kullanır. Yığındaki verilere erişmenin doğal yoludur.</li>
 </ul>
 <div class="tablo-kap"><table>
 <tr><th>Komut</th><th>İşlem</th><th>Not</th></tr>
-<tr><td><code>PUSH kaynak</code></td><td>SP ← SP − 2; [SS:SP] ← kaynak</td><td>Kaynak: 16 bit register, segment register, bellek. <code>PUSH 5</code> 8086'da yok (80186+)</td></tr>
-<tr><td><code>POP hedef</code></td><td>hedef ← [SS:SP]; SP ← SP + 2</td><td><code>POP CS</code> geçersiz</td></tr>
-<tr><td><code>PUSHF</code> / <code>POPF</code></td><td>FLAGS register'ını it / geri al</td><td>Bayrakları korumak veya TF/DF gibi bayrakları değiştirmek için</td></tr>
+<tr><td><code>PUSH kaynak</code></td><td>SP ← SP − 2; [SS:SP] ← kaynak</td><td>Kaynak: 16 bit register, segment register veya bellek. <code>PUSH 5</code> 8086'da yoktur (80186 ve sonrası)</td></tr>
+<tr><td><code>POP hedef</code></td><td>hedef ← [SS:SP]; SP ← SP + 2</td><td><code>POP CS</code> geçersizdir</td></tr>
+<tr><td><code>PUSHF</code> / <code>POPF</code></td><td>FLAGS register'ını yığına iter / geri alır</td><td>Bayrakları korumak veya TF ve DF gibi bayrakları değiştirmek için kullanılır</td></tr>
 <tr><td><code>CALL hedef</code> (near)</td><td>PUSH IP<sub>sonraki</sub>; IP ← hedef</td><td><code>E8 rel16</code> (3 byte) veya dolaylı <code>CALL BX</code></td></tr>
 <tr><td><code>CALL FAR PTR hedef</code></td><td>PUSH CS; PUSH IP<sub>sonraki</sub>; CS:IP ← hedef</td><td><code>9A off seg</code> (5 byte)</td></tr>
-<tr><td><code>RET</code> / <code>RETF</code></td><td>POP IP (far: POP IP, POP CS)</td><td>MASM, PROC NEAR/FAR tanımına göre doğru RET'i seçer</td></tr>
-<tr><td><code>RET n</code></td><td>Dönüşten sonra SP ← SP + n</td><td>Yığındaki parametreleri temizler (n çift sayı)</td></tr>
+<tr><td><code>RET</code> / <code>RETF</code></td><td>POP IP (far: POP IP, POP CS)</td><td>MASM, PROC NEAR veya FAR tanımına göre doğru RET komutunu seçer</td></tr>
+<tr><td><code>RET n</code></td><td>Dönüşten sonra SP ← SP + n</td><td>Yığındaki parametreleri temizler. n çift sayıdır</td></tr>
 </table></div>
 <div class="viz-card">
   <div class="viz-title">🔌 Şekil 1 — Bir yığın çerçevesi (stack frame): KF(a, b)</div>
@@ -199,18 +199,18 @@ TOPLA ENDP</code></pre>
 
 <div class="tablo-kap"><table>
 <tr><th>Yöntem</th><th>Nasıl?</th><th>Artı</th><th>Eksi</th></tr>
-<tr><td>Register ile</td><td>Çağırmadan önce AX, BX... yüklenir</td><td>En hızlı, basit</td><td>Register sayısı sınırlı; hangi register'ın ne taşıdığı belgelenmeli</td></tr>
-<tr><td>Bellek (global değişken) ile</td><td>Ortak değişkenlere yazılır</td><td>Çok veri</td><td>Özyineleme (recursion) ve kesmelerle uyumsuz</td></tr>
-<tr><td>Yığın ile</td><td>PUSH + CALL; içeride [BP+n]</td><td>Sınırsız sayıda, özyinelemeye uygun; C dilinin yöntemi</td><td>Biraz daha yavaş; temizleme sorumluluğu belirlenmeli (RET n ya da çağıranda ADD SP,n)</td></tr>
+<tr><td>Register ile</td><td>Çağırmadan önce AX, BX gibi register'lar yüklenir</td><td>En hızlısı ve en basitidir</td><td>Register sayısı sınırlıdır. Hangi register'ın ne taşıdığı belgelenmelidir</td></tr>
+<tr><td>Bellek (global değişken) ile</td><td>Ortak değişkenlere yazılır</td><td>Çok veri taşınabilir</td><td>Özyineleme (recursion) ve kesmelerle uyumlu değildir</td></tr>
+<tr><td>Yığın ile</td><td>PUSH ve CALL kullanılır. Alt programda [BP+n] ile okunur</td><td>Sınırsız sayıda parametre geçirilir. Özyinelemeye uygundur. C dilinin yöntemidir</td><td>Biraz daha yavaştır. Parametreleri kimin temizleyeceği belirlenmelidir (RET n ya da çağıranda ADD SP,n)</td></tr>
 </table></div>
-<p><b>Neden [BP+4]?</b> Near çağrıda [BP] = eski BP, [BP+2] = dönüş adresi, [BP+4] = <b>son itilen</b> parametre. Far çağrıda araya CS de girdiği için son itilen parametre [BP+6]'dadır.</p>
+<p><b>Neden [BP+4]?</b> Near çağrıda [BP] eski BP değeridir. [BP+2] dönüş adresidir. [BP+4] ise <b>son itilen</b> parametredir. Far çağrıda yığına CS de girer. Bu nedenle son itilen parametre [BP+6] adresindedir.</p>
 
 <h4>Neden böyle? Neden yığın, neden aşağı doğru?</h4>
-<p>Alt program çağrıları doğası gereği iç içedir: A, B'yi çağırır; B, C'yi çağırır; dönüşler ise tam ters sırada olur (önce C biter, sonra B, en son A). "Son giren ilk çıkar" kuralı bu düzeni birebir taşır; bu yüzden dönüş adreslerini saklamak için kuyruk ya da dizi değil yığın kullanılır. Özyinelemenin (Örnek 6) çalışabilmesi de buna bağlıdır: her çağrı kendi çerçevesini tepeye koyar ve bir öncekinin değerlerine dokunmaz.</p>
-<p>Yığının aşağı büyümesi ise bir yerleşim tercihidir. Programın kodu ve verisi belleğin düşük adreslerinden başlar; yığın en yüksek uçtan aşağı doğru büyürse iki bölge aradaki boş alanı ortaklaşa kullanır ve önceden "yığına şu kadar, veriye bu kadar" diye kesin bir sınır çizmek gerekmez. İki ucundan doldurulan bir kitaplık rafı gibi düşünebilirsiniz: biri soldan, diğeri sağdan dizer; raf ancak ikisi ortada buluşunca dolar. Bunun karanlık tarafı da buradan çıkar: yığın çok derinleşirse (sonsuz özyineleme, çok büyük yerel diziler) sessizce verinin üzerine yazar. 8086'da bunu engelleyen bir donanım yoktur.</p>
+<p>Alt program çağrıları iç içe geçer. A, B'yi çağırır. B, C'yi çağırır. Dönüşler ters sırada olur. Önce C biter, sonra B biter, en son A biter. "Son giren ilk çıkar" kuralı bu düzeni birebir uygular. Bu yüzden dönüş adreslerini saklamak için yığın kullanılır. Özyineleme (Örnek 6) bu yapıya dayanır. Her çağrı kendi çerçevesini yığının tepesine koyar ve önceki çağrının değerlerine dokunmaz.</p>
+<p>Yığının aşağı doğru büyümesi bir yerleşim tercihidir. Programın kodu ve verisi belleğin düşük adreslerinden başlar. Yığın en yüksek adresten aşağı doğru büyürse, iki bölge arasındaki boş alanı ortak kullanır. Bu durumda önceden sabit bir sınır belirlemek gerekmez. Yığın çok derinleşirse (sonsuz özyineleme veya çok büyük yerel diziler) veri üzerine yazabilir. 8086'da bunu engelleyen bir donanım yoktur.</p>
 
-<h4>🌍 Sahada: Yığın taşması ve tampon taşması</h4>
-<p>Şekil 1'deki çerçeveye dikkatle bakın: yerel değişkenler, dönüş adresinin hemen altında durur. C'de yerel bir karakter dizisine (ör. 16 byte'lık bir tampon) sınır kontrolü yapmadan daha uzun bir metin kopyalanırsa, fazla byte'lar yukarı doğru taşar, önce eski BP'yi, sonra <b>dönüş adresini</b> ezer. RET çalıştığında işlemci yığının tepesinde ne varsa oraya döner; saldırgan bu değeri kendi seçtiği bir adresle değiştirebilirse programın akışını ele geçirir. Bu, onlarca yıldır bilinen <b>tampon taşması</b> (buffer overflow) saldırısıdır. Modern sistemler buna karşı dönüş adresinin önüne bir "kanarya" değeri koyar (stack canary), yığını çalıştırılamaz işaretler (NX bit) ve adresleri rastgeleleştirir (ASLR). Gömülü dünyada ise RAM birkaç KB olabildiği için özyineleme genellikle tamamen yasaklanır (ör. MISRA C kuralları) ve en derin yığın kullanımı derleme sırasında hesaplanır.</p>
+<h4>🌍 Gerçek kullanım: Yığın taşması ve tampon taşması</h4>
+<p>Şekil 1'deki çerçeveye bakın. Yerel değişkenler, dönüş adresinin hemen altında durur. C dilinde 16 byte'lık yerel bir karakter dizisine sınır kontrolü yapılmadan daha uzun bir metin kopyalanırsa, fazla byte'lar yukarı doğru taşar. Önce eski BP değerinin, sonra <b>dönüş adresinin</b> üzerine yazılır. RET çalıştığında işlemci yığının tepesindeki değere döner. Saldırgan bu değeri kendi seçtiği bir adresle değiştirebilirse programın akışını ele geçirir. Bu, yıllardır bilinen <b>tampon taşması</b> (buffer overflow) saldırısıdır. Modern sistemler buna karşı üç önlem alır. Dönüş adresinin önüne bir "kanarya" değeri konur (stack canary). Yığın çalıştırılamaz olarak işaretlenir (NX bit). Adresler rastgeleleştirilir (ASLR). Gömülü sistemlerde RAM birkaç KB olabilir. Bu nedenle özyineleme genellikle yasaklanır (ör. MISRA C kuralları). En derin yığın kullanımı derleme sırasında hesaplanır.</p>
 
 <h3>3. MACRO ve PROC</h3>
 <pre><code>YAZ_KAR MACRO kar        ; makro: her kullanımda bu 3 satır koda kopyalanır
@@ -223,38 +223,38 @@ ENDM
 
 <div class="tablo-kap"><table>
 <tr><th></th><th>MACRO</th><th>PROC</th></tr>
-<tr><td>Ne zaman işlenir?</td><td>Assembly zamanında metin olarak açılır (expand)</td><td>Çalışma zamanında CALL/RET ile</td></tr>
+<tr><td>Ne zaman işlenir?</td><td>Assembly sırasında metin olarak açılır (expand)</td><td>Çalışma sırasında CALL ve RET ile</td></tr>
 <tr><td>Kod boyutu</td><td>Her kullanımda gövde kadar büyür</td><td>Gövde bir kez bulunur</td></tr>
-<tr><td>Hız</td><td>CALL/RET yükü yok → daha hızlı</td><td>Her çağrıda CALL + RET (+ parametre PUSH'ları)</td></tr>
-<tr><td>Parametre</td><td>Metinsel yer değiştirme (register, sabit, etiket olabilir)</td><td>Register / yığın ile</td></tr>
-<tr><td>Yığın kullanır mı?</td><td>Hayır (gövde kullanmıyorsa)</td><td>Evet, en az dönüş adresi</td></tr>
-<tr><td>Etiket</td><td>İçinde etiket varsa <code>LOCAL</code> ile tanımlanmalı, yoksa iki kullanımda "symbol redefined"</td><td>Sorun yok</td></tr>
+<tr><td>Hız</td><td>CALL ve RET yükü yoktur, bu yüzden daha hızlıdır</td><td>Her çağrıda CALL ve RET çalışır (parametre PUSH komutları da eklenir)</td></tr>
+<tr><td>Parametre</td><td>Metinsel yer değiştirme (register, sabit veya etiket olabilir)</td><td>Register veya yığın ile</td></tr>
+<tr><td>Yığın kullanır mı?</td><td>Hayır (gövde yığın kullanmıyorsa)</td><td>Evet. En az dönüş adresi için kullanır</td></tr>
+<tr><td>Etiket</td><td>İçinde etiket varsa <code>LOCAL</code> ile tanımlanmalıdır. Yoksa iki kullanımda "symbol redefined" hatası alınır</td><td>Sorun yoktur</td></tr>
 </table></div>
-<p>Kısa, sık kullanılan ve hız kritik parçalar (ör. bir karakter yazdırma) için makro; uzun ve çok yerde kullanılan parçalar için PROC tercih edilir.</p>
+<p>Kısa ve sık kullanılan, hızın önemli olduğu parçalar için makro tercih edilir. Örneğin bir karakter yazdırma işi buna uygundur. Uzun ve çok yerde kullanılan parçalar için PROC tercih edilir.</p>
 <h4>⚠️ Sık rastlanan kavram yanılgıları</h4>
 <ul>
-  <li><b>"RET, nereye döneceğini hatırlar."</b> RET hiçbir şey hatırlamaz; yığının tepesindeki word'ü IP'ye yükler. Tepede dönüş adresi yerine başka bir değer varsa oraya "döner".</li>
-  <li><b>"POP, belleği temizler."</b> POP yalnızca okur ve SP'yi artırır; eski değer bellekte kalır, bir sonraki PUSH onun üzerine yazar.</li>
-  <li><b>"Makro, alt programın daha kısa yazılışıdır."</b> Makro bir <i>metin kopyalama</i> aracıdır; çalışma zamanında yoktur, kodu küçültmez, büyütür. Hata ayıklayıcıda bir makro adı göremezsiniz, yalnızca açılmış komutları görürsünüz.</li>
+  <li><b>"RET, nereye döneceğini hatırlar."</b> Bu doğru değildir. RET hiçbir şey hatırlamaz. Yığının tepesindeki word'ü IP'ye yükler. Tepede dönüş adresi yerine başka bir değer varsa, işlemci o değere döner.</li>
+  <li><b>"POP, belleği temizler."</b> Bu doğru değildir. POP yalnızca okur ve SP'yi artırır. Eski değer bellekte kalır. Bir sonraki PUSH onun üzerine yazar.</li>
+  <li><b>"Makro, alt programın daha kısa yazılışıdır."</b> Bu doğru değildir. Makro bir metin kopyalama aracıdır. Çalışma zamanında yoktur. Kodu küçültmez, büyütür. Hata ayıklayıcıda makro adını göremezsiniz. Yalnızca açılmış komutları görürsünüz.</li>
 </ul>
 
 <h3>✍️ Çözümlü Örnekler</h3>
-<p style="font-size:0.85rem;color:#546E7A">İzlerde SS = 3000h, başlangıçta SP = 0100h alınmıştır (fiziksel yığın tepesi 30100h). Köşeli parantezli sütunlar SS:adres'teki word'ü gösterir; sarı hücre değişen register'dır. Yığın komutları bayrakları değiştirmediği için bayrak sütunu verilmemiştir. IP değerleri programın 0000h'dan başladığı varsayımıyladır.</p>
+<p style="font-size:0.85rem;color:#546E7A">İzlerde SS = 3000h alınmıştır. Başlangıçta SP = 0100h olur. Fiziksel yığın tepesi 30100h adresindedir. Köşeli parantezli sütunlar SS:adres konumundaki word'ü gösterir. Sarı hücre değişen register'ı gösterir. Yığın komutları bayrakları değiştirmediği için bayrak sütunu yoktur. IP değerleri programın 0000h adresinden başladığı varsayımıyla verilmiştir.</p>
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 1 (Kolay) — PUSH/POP ile takas ve LIFO</div>
-  <p><b>Soru:</b> AX = 1234h, BX = 5678h. <code>PUSH AX / PUSH BX / POP AX / POP BX</code> sonrası register'lar ve yığın nasıldır? Fiziksel adresleri yazın.</p>
+  <p><b>Soru:</b> AX = 1234h, BX = 5678h. <code>PUSH AX / PUSH BX / POP AX / POP BX</code> komutlarından sonra register'lar ve yığın nasıl olur? Fiziksel adresleri yazın.</p>
   <div class="tablo-kap"><table class="iz"><tr><th>#</th><th>Komut</th><th>AX</th><th>BX</th><th>SP</th><th>[SS:00FC]</th><th>[SS:00FE]</th></tr><tr><td>1</td><td>MOV AX,1234h</td><td class="ch">1234</td><td>0000</td><td class="ch">0100</td><td>0000</td><td>0000</td></tr><tr><td>2</td><td>MOV BX,5678h</td><td>1234</td><td class="ch">5678</td><td>0100</td><td>0000</td><td>0000</td></tr><tr><td>3</td><td>PUSH AX</td><td>1234</td><td>5678</td><td class="ch">00FE</td><td>0000</td><td>1234</td></tr><tr><td>4</td><td>PUSH BX</td><td>1234</td><td>5678</td><td class="ch">00FC</td><td>5678</td><td>1234</td></tr><tr><td>5</td><td>POP AX</td><td class="ch">5678</td><td>5678</td><td class="ch">00FE</td><td>5678</td><td>1234</td></tr><tr><td>6</td><td>POP BX</td><td>5678</td><td class="ch">1234</td><td class="ch">0100</td><td>5678</td><td>1234</td></tr></table></div><ol>
-<li><code>PUSH AX</code>: SP = 0100h − 2 = 00FEh; 1234h, fiziksel <b>300FEh</b>'ye little-endian yazılır (300FEh = 34h, 300FFh = 12h).</li>
-<li><code>PUSH BX</code>: SP = 00FCh; 5678h → 300FCh.</li>
-<li><code>POP AX</code>: tepedeki 5678h (son giren) AX'e gelir, SP = 00FEh.</li>
-<li><code>POP BX</code>: 1234h BX'e gelir, SP = 0100h. Bellekteki değerler silinmez; sadece SP yukarı kaydı.</li>
+<li><code>PUSH AX</code>: SP = 0100h − 2 = 00FEh olur. 1234h değeri fiziksel <b>300FEh</b> adresine little-endian olarak yazılır. Yani 300FEh = 34h ve 300FFh = 12h olur.</li>
+<li><code>PUSH BX</code>: SP = 00FCh olur. 5678h değeri 300FCh adresine yazılır.</li>
+<li><code>POP AX</code>: tepedeki 5678h değeri (son giren) AX'e gelir. SP = 00FEh olur.</li>
+<li><code>POP BX</code>: 1234h değeri BX'e gelir. SP = 0100h olur. Bellekteki değerler silinmez. Yalnızca SP yukarı kayar.</li>
 </ol>
   <p class="co-sonuc"><b>Sonuç:</b> AX = 5678h, BX = 1234h (takas oldu), SP = 0100h.</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Register'ları kaydedip geri yüklerken POP sırasını PUSH sırasıyla aynı yazmak. Takas istenmiyorsa POP'lar <b>ters</b> sırada olmalı: <code>PUSH AX / PUSH BX … POP BX / POP AX</code>.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Register'ları kaydedip geri yüklerken POP sırasını PUSH sırasıyla aynı yazmak. Takas istenmiyorsa POP komutları <b>ters</b> sırada olmalıdır: <code>PUSH AX / PUSH BX … POP BX / POP AX</code>.</p>
 </div>
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 2 (Kolay) — Near CALL ve RET</div>
-  <p><b>Soru:</b> Aşağıdaki programda CALL anında yığına ne yazılır, RET nereye döner? <code>MOV AX,1</code> 3 byte, <code>CALL</code> 3 byte'tır.</p>
+  <p><b>Soru:</b> Aşağıdaki programda CALL komutu yığına ne yazar? RET nereye döner? <code>MOV AX,1</code> 3 byte, <code>CALL</code> 3 byte uzunluğundadır.</p>
   <pre><code>0000  MOV AX,1
 0003  CALL IKIKAT        ; E8 rel16
 0006  MOV BX,AX          ; dönüş adresi
@@ -264,32 +264,32 @@ ENDM
 000C  RET
 000D SON:</code></pre>
 <div class="tablo-kap"><table class="iz"><tr><th>#</th><th>Komut</th><th>AX</th><th>BX</th><th>SP</th><th>IP</th><th>[SS:00FE]</th></tr><tr><td>1</td><td>MOV AX,1</td><td class="ch">0001</td><td>0000</td><td class="ch">0100</td><td class="ch">0003</td><td>0000</td></tr><tr><td>2</td><td>CALL IKIKAT</td><td>0001</td><td>0000</td><td class="ch">00FE</td><td class="ch">000A</td><td>0006</td></tr><tr><td>3</td><td>ADD AX,AX</td><td class="ch">0002</td><td>0000</td><td>00FE</td><td class="ch">000C</td><td>0006</td></tr><tr><td>4</td><td>RET</td><td>0002</td><td>0000</td><td class="ch">0100</td><td class="ch">0006</td><td>0006</td></tr><tr><td>5</td><td>MOV BX,AX</td><td>0002</td><td class="ch">0002</td><td>0100</td><td class="ch">0008</td><td>0006</td></tr><tr><td>6</td><td>JMP SON</td><td>0002</td><td>0002</td><td>0100</td><td class="ch">000D</td><td>0006</td></tr><tr><td>7</td><td>NOP</td><td>0002</td><td>0002</td><td>0100</td><td class="ch">000E</td><td>0006</td></tr></table></div><ol>
-<li>CALL, bir sonraki komutun adresini (0003h + 3 = <b>0006h</b>) yığına iter: SP = 00FEh, [SS:00FE] = 0006h. IP = 000Ah olur. CALL'ın rel16 alanı 000Ah − 0006h = 0004h'tür.</li>
-<li>RET, 0006h'yı IP'ye geri alır, SP = 0100h.</li>
+<li>CALL, bir sonraki komutun adresini yığına iter. Bu adres 0003h + 3 = <b>0006h</b> olur. SP = 00FEh olur ve [SS:00FE] = 0006h olur. IP = 000Ah olur. CALL komutunun rel16 alanı 000Ah − 0006h = 0004h değerindedir.</li>
+<li>RET, 0006h değerini IP'ye geri yükler. SP = 0100h olur.</li>
 </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> Dönüş adresi 0006h; AX = 2, BX = 2.</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Alt programda PUSH yapıp POP yapmadan RET etmek: RET bu kez itilen veriyi dönüş adresi sanar ve program rastgele bir adrese atlar (çoğunlukla emu8086'da donma veya garip davranış).</p>
+  <p class="co-sonuc"><b>Sonuç:</b> Dönüş adresi 0006h. AX = 2, BX = 2.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Alt programda PUSH yapıp POP yapmadan RET kullanmak. Bu durumda RET, yığındaki son itilen veriyi dönüş adresi sanar. Program rastgele bir adrese atlar. Bu durum çoğunlukla emu8086'da donmaya veya garip davranışa yol açar.</p>
 </div>
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 3 (Orta) — Far CALL ve RETF</div>
-  <p><b>Soru:</b> CS = 1000h, IP = 0200h'deki 5 byte'lık <code>CALL FAR PTR UZAK</code> komutu, UZAK = 2000h:0050h'deki bir alt programı çağırıyor. SS = 3000h, SP = 0100h. Yığın içeriği, SP ve CS:IP nedir? RETF sonrası?</p>
+  <p><b>Soru:</b> CS = 1000h, IP = 0200h adresindeki 5 byte'lık <code>CALL FAR PTR UZAK</code> komutu, 2000h:0050h adresindeki bir alt programı çağırıyor. SS = 3000h ve SP = 0100h. Yığın içeriği, SP ve CS:IP nedir? RETF sonrasında ne olur?</p>
   <ol>
-<li>Makine kodu: <code>9A 50 00 00 20</code> (opcode, offset, segment — little-endian).</li>
-<li>Önce CS itilir: SP = 00FEh, [300FEh] = <b>1000h</b>.</li>
-<li>Sonra dönüş IP'si (0200h + 5 = <b>0205h</b>) itilir: SP = 00FCh, [300FCh] = 0205h.</li>
-<li>CS:IP ← 2000h:0050h → fiziksel adres 20050h.</li>
-<li><code>RETF</code>: önce IP (0205h), sonra CS (1000h) çekilir → SP = 0100h.</li>
+<li>Makine kodu: <code>9A 50 00 00 20</code> (opcode, offset, segment). Değerler little-endian sırasındadır.</li>
+<li>Önce CS yığına itilir. SP = 00FEh olur ve [300FEh] = <b>1000h</b> olur.</li>
+<li>Sonra dönüş IP değeri (0200h + 5 = <b>0205h</b>) yığına itilir. SP = 00FCh olur ve [300FCh] = 0205h olur.</li>
+<li>CS:IP ← 2000h:0050h olur. Fiziksel adres 20050h olur.</li>
+<li><code>RETF</code> önce IP değerini (0205h) çeker. Sonra CS değerini (1000h) çeker. SP = 0100h olur.</li>
 </ol>
-<div class="tablo-kap"><table class="iz"><tr><th>Anı</th><th>CS</th><th>IP</th><th>SP</th><th>[SS:00FC]</th><th>[SS:00FE]</th></tr>
+<div class="tablo-kap"><table class="iz"><tr><th>An</th><th>CS</th><th>IP</th><th>SP</th><th>[SS:00FC]</th><th>[SS:00FE]</th></tr>
 <tr><td>CALL öncesi</td><td>1000</td><td>0200</td><td>0100</td><td>—</td><td>—</td></tr>
 <tr><td>CALL sonrası</td><td class="ch">2000</td><td class="ch">0050</td><td class="ch">00FC</td><td class="ch">0205</td><td class="ch">1000</td></tr>
 <tr><td>RETF sonrası</td><td class="ch">1000</td><td class="ch">0205</td><td class="ch">0100</td><td>0205</td><td>1000</td></tr></table></div>
-  <p class="co-sonuc"><b>Sonuç:</b> Yığında (düşük adresten yükseğe) 05 02 00 10 byte'ları; SP = 00FCh. RETF ile 1000h:0205h'ye dönülür (Unicorn ile doğrulandı).</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Far çağrılan bir alt programı near RET ile bitirmek: yalnızca IP çekilir, CS 2000h'de kalır ve SP 2 byte kayık olur. MASM'de <code>UZAK PROC FAR</code> yazılırsa RET otomatik olarak RETF'e çevrilir.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> Yığında düşük adresten yükseğe doğru 05 02 00 10 byte'ları bulunur. SP = 00FCh olur. RETF ile 1000h:0205h adresine dönülür. Unicorn ile doğrulandı.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Far çağrılan bir alt programı near RET ile bitirmek. Bu durumda yalnızca IP çekilir. CS 2000h değerinde kalır ve SP 2 byte kayar. MASM'de <code>UZAK PROC FAR</code> yazılırsa RET komutu otomatik olarak RETF'e çevrilir.</p>
 </div>
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 4 (Orta) — Yığınla parametre geçirme ve BP</div>
-  <p><b>Soru:</b> <code>TOPLA(3, 5)</code> çağrısını yığın üzerinden yapın; alt program sonucu AX'te döndürsün ve parametreleri <code>RET 4</code> ile temizlesin.</p>
+  <p><b>Soru:</b> <code>TOPLA(3, 5)</code> çağrısını yığın üzerinden yapın. Alt program sonucu AX'te döndürsün. Parametreleri <code>RET 4</code> ile temizleyin.</p>
   <pre><code>    MOV AX,3
     PUSH AX          ; 1. parametre  -&gt; [BP+6]
     MOV AX,5
@@ -304,13 +304,13 @@ TOPLA PROC
     POP BP
     RET 4
 TOPLA ENDP</code></pre>
-<div class="tablo-kap"><table class="iz"><tr><th>#</th><th>Komut</th><th>AX</th><th>BP</th><th>SP</th><th>[00F8]</th><th>[00FA]</th><th>[00FC]</th><th>[00FE]</th></tr><tr><td>1</td><td>MOV AX,3</td><td class="ch">0003</td><td>0000</td><td class="ch">0100</td><td>0000</td><td>0000</td><td>0000</td><td>0000</td></tr><tr><td>2</td><td>PUSH AX</td><td>0003</td><td>0000</td><td class="ch">00FE</td><td>0000</td><td>0000</td><td>0000</td><td>0003</td></tr><tr><td>3</td><td>MOV AX,5</td><td class="ch">0005</td><td>0000</td><td>00FE</td><td>0000</td><td>0000</td><td>0000</td><td>0003</td></tr><tr><td>4</td><td>PUSH AX</td><td>0005</td><td>0000</td><td class="ch">00FC</td><td>0000</td><td>0000</td><td>0005</td><td>0003</td></tr><tr><td>5</td><td>CALL TOPLA</td><td>0005</td><td>0000</td><td class="ch">00FA</td><td>0000</td><td>000B</td><td>0005</td><td>0003</td></tr><tr><td>6</td><td>PUSH BP</td><td>0005</td><td>0000</td><td class="ch">00F8</td><td>0000</td><td>000B</td><td>0005</td><td>0003</td></tr><tr><td>7</td><td>MOV BP,SP</td><td>0005</td><td class="ch">00F8</td><td>00F8</td><td>0000</td><td>000B</td><td>0005</td><td>0003</td></tr><tr><td>8</td><td>MOV AX,[BP+4]</td><td>0005</td><td>00F8</td><td>00F8</td><td>0000</td><td>000B</td><td>0005</td><td>0003</td></tr><tr><td>9</td><td>ADD AX,[BP+6]</td><td class="ch">0008</td><td>00F8</td><td>00F8</td><td>0000</td><td>000B</td><td>0005</td><td>0003</td></tr><tr><td>10</td><td>POP BP</td><td>0008</td><td class="ch">0000</td><td class="ch">00FA</td><td>0000</td><td>000B</td><td>0005</td><td>0003</td></tr><tr><td>11</td><td>RET 4</td><td>0008</td><td>0000</td><td class="ch">0100</td><td>0000</td><td>000B</td><td>0005</td><td>0003</td></tr><tr><td>12</td><td>JMP SON</td><td>0008</td><td>0000</td><td>0100</td><td>0000</td><td>000B</td><td>0005</td><td>0003</td></tr></table></div><p>CALL dönüş adresini (000Bh) 00FAh'ye yazdı, PUSH BP de eski BP'yi 00F8h'ye. MOV BP,SP sonrası BP = 00F8h, dolayısıyla [BP+4] = 00FCh (5), [BP+6] = 00FEh (3). <code>RET 4</code>: önce IP çekilir (SP = 00FCh), sonra 4 eklenir → SP = 0100h, yığın çağrı öncesine döndü.</p>
-  <p class="co-sonuc"><b>Sonuç:</b> AX = 8, SP = 0100h (dengede).</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Parametreleri <code>[SP+2]</code> ile okumaya çalışmak (8086'da SP adreslemede kullanılamaz) veya <code>RET 4</code> yerine <code>RET</code> yazmak: her çağrıda yığında 4 byte "çöp" kalır ve döngü içinde çağrılırsa yığın taşar (stack overflow).</p>
+<div class="tablo-kap"><table class="iz"><tr><th>#</th><th>Komut</th><th>AX</th><th>BP</th><th>SP</th><th>[00F8]</th><th>[00FA]</th><th>[00FC]</th><th>[00FE]</th></tr><tr><td>1</td><td>MOV AX,3</td><td class="ch">0003</td><td>0000</td><td class="ch">0100</td><td>0000</td><td>0000</td><td>0000</td><td>0000</td></tr><tr><td>2</td><td>PUSH AX</td><td>0003</td><td>0000</td><td class="ch">00FE</td><td>0000</td><td>0000</td><td>0000</td><td>0003</td></tr><tr><td>3</td><td>MOV AX,5</td><td class="ch">0005</td><td>0000</td><td>00FE</td><td>0000</td><td>0000</td><td>0000</td><td>0003</td></tr><tr><td>4</td><td>PUSH AX</td><td>0005</td><td>0000</td><td class="ch">00FC</td><td>0000</td><td>0000</td><td>0005</td><td>0003</td></tr><tr><td>5</td><td>CALL TOPLA</td><td>0005</td><td>0000</td><td class="ch">00FA</td><td>0000</td><td>000B</td><td>0005</td><td>0003</td></tr><tr><td>6</td><td>PUSH BP</td><td>0005</td><td>0000</td><td class="ch">00F8</td><td>0000</td><td>000B</td><td>0005</td><td>0003</td></tr><tr><td>7</td><td>MOV BP,SP</td><td>0005</td><td class="ch">00F8</td><td>00F8</td><td>0000</td><td>000B</td><td>0005</td><td>0003</td></tr><tr><td>8</td><td>MOV AX,[BP+4]</td><td>0005</td><td>00F8</td><td>00F8</td><td>0000</td><td>000B</td><td>0005</td><td>0003</td></tr><tr><td>9</td><td>ADD AX,[BP+6]</td><td class="ch">0008</td><td>00F8</td><td>00F8</td><td>0000</td><td>000B</td><td>0005</td><td>0003</td></tr><tr><td>10</td><td>POP BP</td><td>0008</td><td class="ch">0000</td><td class="ch">00FA</td><td>0000</td><td>000B</td><td>0005</td><td>0003</td></tr><tr><td>11</td><td>RET 4</td><td>0008</td><td>0000</td><td class="ch">0100</td><td>0000</td><td>000B</td><td>0005</td><td>0003</td></tr><tr><td>12</td><td>JMP SON</td><td>0008</td><td>0000</td><td>0100</td><td>0000</td><td>000B</td><td>0005</td><td>0003</td></tr></table></div><p>CALL, dönüş adresini (000Bh) 00FAh adresine yazar. PUSH BP komutu ise eski BP değerini 00F8h adresine yazar. MOV BP,SP sonrasında BP = 00F8h olur. Bu nedenle [BP+4] = 00FCh (5) ve [BP+6] = 00FEh (3) olur. <code>RET 4</code> önce IP değerini çeker (SP = 00FCh). Sonra SP'ye 4 eklenir. SP = 0100h olur ve yığın çağrı öncesi haline döner.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> AX = 8, SP = 0100h. Yığın dengelidir.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Parametreleri <code>[SP+2]</code> ile okumaya çalışmak. 8086'da SP adreslemede kullanılamaz. Bir diğer hata ise <code>RET 4</code> yerine <code>RET</code> yazmaktır. Bu durumda her çağrıda yığında 4 byte çöp kalır. Döngü içinde çağrılırsa yığın taşar (stack overflow).</p>
 </div>
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 5 (Zor) — Yerel değişkenli alt program</div>
-  <p><b>Soru:</b> <code>KF(a, b) = (a + b) · (a − b)</code> fonksiyonunu, a + b ara sonucunu yerel bir değişkende tutarak yazın; KF(7, 3) değerini bulun.</p>
+  <p><b>Soru:</b> <code>KF(a, b) = (a + b) · (a − b)</code> fonksiyonunu yazın. a + b ara sonucunu yerel bir değişkende tutun. KF(7, 3) değerini bulun.</p>
   <pre><code>KF PROC                    ; çağıran: PUSH a ; PUSH b ; CALL KF
     PUSH BP
     MOV BP,SP
@@ -325,13 +325,13 @@ TOPLA ENDP</code></pre>
     POP BP
     RET 4
 KF ENDP</code></pre>
-<div class="tablo-kap"><table class="iz"><tr><th>#</th><th>Komut</th><th>AX</th><th>DX</th><th>BP</th><th>SP</th><th>[00F6]</th><th>[00FA]</th><th>[00FC]</th><th>[00FE]</th></tr><tr><td>1</td><td>CALL KF</td><td>0003</td><td>0000</td><td>0000</td><td class="ch">00FA</td><td>0000</td><td>000B</td><td>0003</td><td>0007</td></tr><tr><td>2</td><td>PUSH BP</td><td>0003</td><td>0000</td><td>0000</td><td class="ch">00F8</td><td>0000</td><td>000B</td><td>0003</td><td>0007</td></tr><tr><td>3</td><td>MOV BP,SP</td><td>0003</td><td>0000</td><td class="ch">00F8</td><td>00F8</td><td>0000</td><td>000B</td><td>0003</td><td>0007</td></tr><tr><td>4</td><td>SUB SP,2</td><td>0003</td><td>0000</td><td>00F8</td><td class="ch">00F6</td><td>0000</td><td>000B</td><td>0003</td><td>0007</td></tr><tr><td>5</td><td>MOV AX,[BP+6]</td><td class="ch">0007</td><td>0000</td><td>00F8</td><td>00F6</td><td>0000</td><td>000B</td><td>0003</td><td>0007</td></tr><tr><td>6</td><td>ADD AX,[BP+4]</td><td class="ch">000A</td><td>0000</td><td>00F8</td><td>00F6</td><td>0000</td><td>000B</td><td>0003</td><td>0007</td></tr><tr><td>7</td><td>MOV [BP-2],AX</td><td>000A</td><td>0000</td><td>00F8</td><td>00F6</td><td>000A</td><td>000B</td><td>0003</td><td>0007</td></tr><tr><td>8</td><td>MOV AX,[BP+6]</td><td class="ch">0007</td><td>0000</td><td>00F8</td><td>00F6</td><td>000A</td><td>000B</td><td>0003</td><td>0007</td></tr><tr><td>9</td><td>SUB AX,[BP+4]</td><td class="ch">0004</td><td>0000</td><td>00F8</td><td>00F6</td><td>000A</td><td>000B</td><td>0003</td><td>0007</td></tr><tr><td>10</td><td>IMUL WORD PTR [BP-2]</td><td class="ch">0028</td><td>0000</td><td>00F8</td><td>00F6</td><td>000A</td><td>000B</td><td>0003</td><td>0007</td></tr><tr><td>11</td><td>MOV SP,BP</td><td>0028</td><td>0000</td><td>00F8</td><td class="ch">00F8</td><td>000A</td><td>000B</td><td>0003</td><td>0007</td></tr><tr><td>12</td><td>POP BP</td><td>0028</td><td>0000</td><td class="ch">0000</td><td class="ch">00FA</td><td>000A</td><td>000B</td><td>0003</td><td>0007</td></tr><tr><td>13</td><td>RET 4</td><td>0028</td><td>0000</td><td>0000</td><td class="ch">0100</td><td>000A</td><td>000B</td><td>0003</td><td>0007</td></tr></table></div><p>Çerçevenin şekli Şekil 1'de gösterilmiştir: [00F6] yerel değişken (000Ah = 10), [00F8] eski BP, [00FA] dönüş adresi, [00FC] b, [00FE] a.</p>
-  <p class="co-sonuc"><b>Sonuç:</b> AX = 0028h = 40 (10 × 4), DX = 0; SP tekrar 0100h.</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> <code>MOV SP,BP</code>'yi unutup doğrudan <code>POP BP</code> yapmak: SP yerel değişkeni gösterdiği için BP'ye yerel değişken (000Ah), IP'ye de eski BP yüklenir — program çöker. Ayrıca IMUL'un DX'i de değiştirdiğini unutmak (çağıran DX'e güveniyorsa saklanmalı).</p>
+<div class="tablo-kap"><table class="iz"><tr><th>#</th><th>Komut</th><th>AX</th><th>DX</th><th>BP</th><th>SP</th><th>[00F6]</th><th>[00FA]</th><th>[00FC]</th><th>[00FE]</th></tr><tr><td>1</td><td>CALL KF</td><td>0003</td><td>0000</td><td>0000</td><td class="ch">00FA</td><td>0000</td><td>000B</td><td>0003</td><td>0007</td></tr><tr><td>2</td><td>PUSH BP</td><td>0003</td><td>0000</td><td>0000</td><td class="ch">00F8</td><td>0000</td><td>000B</td><td>0003</td><td>0007</td></tr><tr><td>3</td><td>MOV BP,SP</td><td>0003</td><td>0000</td><td class="ch">00F8</td><td>00F8</td><td>0000</td><td>000B</td><td>0003</td><td>0007</td></tr><tr><td>4</td><td>SUB SP,2</td><td>0003</td><td>0000</td><td>00F8</td><td class="ch">00F6</td><td>0000</td><td>000B</td><td>0003</td><td>0007</td></tr><tr><td>5</td><td>MOV AX,[BP+6]</td><td class="ch">0007</td><td>0000</td><td>00F8</td><td>00F6</td><td>0000</td><td>000B</td><td>0003</td><td>0007</td></tr><tr><td>6</td><td>ADD AX,[BP+4]</td><td class="ch">000A</td><td>0000</td><td>00F8</td><td>00F6</td><td>0000</td><td>000B</td><td>0003</td><td>0007</td></tr><tr><td>7</td><td>MOV [BP-2],AX</td><td>000A</td><td>0000</td><td>00F8</td><td>00F6</td><td class="ch">000A</td><td>000B</td><td>0003</td><td>0007</td></tr><tr><td>8</td><td>MOV AX,[BP+6]</td><td class="ch">0007</td><td>0000</td><td>00F8</td><td>00F6</td><td>000A</td><td>000B</td><td>0003</td><td>0007</td></tr><tr><td>9</td><td>SUB AX,[BP+4]</td><td class="ch">0004</td><td>0000</td><td>00F8</td><td>00F6</td><td>000A</td><td>000B</td><td>0003</td><td>0007</td></tr><tr><td>10</td><td>IMUL WORD PTR [BP-2]</td><td class="ch">0028</td><td>0000</td><td>00F8</td><td>00F6</td><td>000A</td><td>000B</td><td>0003</td><td>0007</td></tr><tr><td>11</td><td>MOV SP,BP</td><td>0028</td><td>0000</td><td>00F8</td><td class="ch">00F8</td><td>000A</td><td>000B</td><td>0003</td><td>0007</td></tr><tr><td>12</td><td>POP BP</td><td>0028</td><td>0000</td><td class="ch">0000</td><td class="ch">00FA</td><td>000A</td><td>000B</td><td>0003</td><td>0007</td></tr><tr><td>13</td><td>RET 4</td><td>0028</td><td>0000</td><td>0000</td><td class="ch">0100</td><td>000A</td><td>000B</td><td>0003</td><td>0007</td></tr></table></div><p>Çerçevenin yapısı Şekil 1'de gösterilmiştir. [00F6] yerel değişkendir (000Ah = 10). [00F8] eski BP değeridir. [00FA] dönüş adresidir. [00FC] b değeridir. [00FE] a değeridir.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> AX = 0028h = 40 (10 × 4). DX = 0. SP tekrar 0100h olur.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> <code>MOV SP,BP</code> komutunu unutup doğrudan <code>POP BP</code> yapmak. SP hâlâ yerel değişkeni gösterir. Bu durumda BP'ye yerel değişken (000Ah), IP'ye ise eski BP değeri yüklenir. Program çöker. Ayrıca IMUL komutunun DX değerini de değiştirdiğini unutmamak gerekir. Çağıran taraf DX'e güveniyorsa, DX saklanmalıdır.</p>
 </div>
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 6 (Zor) — Özyineleme (recursion): faktöriyel</div>
-  <p><b>Soru:</b> Yığınla parametre alan özyinelemeli <code>FAKT(n)</code> yazın ve FAKT(4)'ü izleyin. Yığının en derin noktasında SP kaç olur?</p>
+  <p><b>Soru:</b> Parametresini yığından alan özyinelemeli <code>FAKT(n)</code> alt programını yazın. FAKT(4) çağrısını izleyin. Yığının en derin noktasında SP kaç olur?</p>
   <pre><code>FAKT PROC                ; FAKT(n) -&gt; AX     (n: [BP+4])
     PUSH BP
     MOV BP,SP
@@ -349,12 +349,12 @@ CIK:
     POP BP
     RET 2
 FAKT ENDP</code></pre>
-<div class="tablo-kap"><table class="iz"><tr><th>Olay</th><th>SP</th><th>BP</th><th>Değer</th></tr><tr><td>FAKT(4) girişi</td><td>00FA</td><td>00FA</td><td>[BP+4] = 4</td></tr><tr><td>FAKT(3) girişi</td><td>00F4</td><td>00F4</td><td>[BP+4] = 3</td></tr><tr><td>FAKT(2) girişi</td><td>00EE</td><td>00EE</td><td>[BP+4] = 2</td></tr><tr><td>FAKT(1) girişi</td><td>00E8</td><td>00E8</td><td>[BP+4] = 1</td></tr><tr><td>taban durumu</td><td>00E8</td><td>00E8</td><td>AX = 1</td></tr><tr><td>MUL sonrası</td><td>00EE</td><td>00EE</td><td>AX = 2</td></tr><tr><td>MUL sonrası</td><td>00F4</td><td>00F4</td><td>AX = 6</td></tr><tr><td>MUL sonrası</td><td>00FA</td><td>00FA</td><td>AX = 24</td></tr></table></div><p>Her çağrı seviyesi yığında 6 byte kullanır: parametre (2) + dönüş adresi (2) + eski BP (2). 4 seviye → 24 byte → en düşük SP = 0100h − 18h = <b>00E8h</b>. Dönüşlerde AX sırasıyla 1, 2, 6, 24 olur. FAKT(4) için yürütülen komut sayısı: n = 4, 3, 2 seviyelerinin her biri 11 komut (5 + 3 + 3) = 33; taban durumu (n = 1) 9 komut; toplam 33 + 9 = <b>42</b> (çağıran <code>MOV AX,4 / PUSH AX / CALL FAKT</code> ile birlikte 45).</p>
-  <p class="co-sonuc"><b>Sonuç:</b> AX = 24 (0018h), en derin SP = 00E8h, sonunda SP = 0100h.</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Parametreyi BP yerine sabit bir global değişkende tutmak: her seviye aynı değişkenin üzerine yazar ve dönüşte n değerleri kaybolur. Özyineleme için her çağrının kendi yığın çerçevesi şarttır. Büyük n için yığın (ve 16 bitlik sonuç: 9! &gt; 65535) taşar.</p>
+<div class="tablo-kap"><table class="iz"><tr><th>Olay</th><th>SP</th><th>BP</th><th>Değer</th></tr><tr><td>FAKT(4) girişi</td><td>00FA</td><td>00FA</td><td>[BP+4] = 4</td></tr><tr><td>FAKT(3) girişi</td><td>00F4</td><td>00F4</td><td>[BP+4] = 3</td></tr><tr><td>FAKT(2) girişi</td><td>00EE</td><td>00EE</td><td>[BP+4] = 2</td></tr><tr><td>FAKT(1) girişi</td><td>00E8</td><td>00E8</td><td>[BP+4] = 1</td></tr><tr><td>taban durumu</td><td>00E8</td><td>00E8</td><td>AX = 1</td></tr><tr><td>MUL sonrası</td><td>00EE</td><td>00EE</td><td>AX = 2</td></tr><tr><td>MUL sonrası</td><td>00F4</td><td>00F4</td><td>AX = 6</td></tr><tr><td>MUL sonrası</td><td>00FA</td><td>00FA</td><td>AX = 24</td></tr></table></div><p>Her çağrı seviyesi yığında 6 byte kullanır. Bunlar parametre (2 byte), dönüş adresi (2 byte) ve eski BP (2 byte) değerleridir. 4 seviye için toplam 24 byte kullanılır. En düşük SP = 0100h − 18h = <b>00E8h</b> olur. Dönüşlerde AX sırasıyla 1, 2, 6 ve 24 olur. FAKT(4) için yürütülen komut sayısı şöyledir. n = 4, 3 ve 2 seviyelerinin her biri 11 komut yürütür (5 + 3 + 3). Taban durumu (n = 1) 9 komut yürütür. Toplam 33 + 9 = <b>42</b> komuttur. Çağıran taraftaki <code>MOV AX,4 / PUSH AX / CALL FAKT</code> komutlarıyla birlikte toplam 45 olur.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> AX = 24 (0018h). En derin SP = 00E8h. Sonunda SP = 0100h olur.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Parametreyi BP yerine sabit bir global değişkende tutmak. Her seviye aynı değişkenin üzerine yazar. Dönüşte n değerleri kaybolur. Özyineleme için her çağrının kendi yığın çerçevesi olmalıdır. Büyük n değerlerinde yığın taşar. Ayrıca 16 bitlik sonuç da taşar: 9! &gt; 65535.</p>
 </div>
 <h3>🧪 Laboratuvar — Makro + yığınla parametreli PROC'lar</h3>
-<div class="lab-kutu"><b>Kendin dene:</b> Program, bir word dizisinin toplamını yığın parametreli <code>DIZI_TOPLA</code> ile hesaplar ve <code>HEX_YAZ</code> ile ekrana onaltılık yazar; metinler <code>YAZDIR</code> makrosuyla basılır. emu8086'da <b>stack</b> penceresini aç ve CALL/RET anlarında SP ile yığın içeriğini izle. Beklenen çıktı: <code>Toplam = 3A59h</code> (0120h + 0F05h + 0033h + 2A00h + 0001h = 3A59h). Program sonunda SP başlangıç değerine dönmelidir.</div>
+<div class="lab-kutu"><b>Kendin dene:</b> Program, bir word dizisinin toplamını yığın parametreli <code>DIZI_TOPLA</code> ile hesaplar. Sonra <code>HEX_YAZ</code> ile toplamı ekrana onaltılık olarak yazar. Metinler <code>YAZDIR</code> makrosuyla basılır. emu8086'da <b>stack</b> penceresini açın. CALL ve RET anlarında SP değerini ve yığın içeriğini izleyin. Beklenen çıktı: <code>Toplam = 3A59h</code> (0120h + 0F05h + 0033h + 2A00h + 0001h = 3A59h). Program sonunda SP başlangıç değerine dönmelidir.</div>
 <pre><code>.MODEL SMALL
 .STACK 100h
 ; ---- Makro: DS:metin adresindeki '$' ile biten metni yazar ----
@@ -433,39 +433,39 @@ HY_YAZ:
     RET
 HEX_YAZ ENDP
 END MAIN</code></pre>
-<p><b>Deneyler:</b> (1) <code>RET 4</code>'ü <code>RET</code> yap; program yine çalışır mı, SP sonunda ne olur? (Çalışır ama SP 4 byte eksik kalır.) (2) DIZI_TOPLA'daki <code>POP SI / POP CX</code> sırasını değiştir ve etkisini gözle. (3) <code>YAZDIR</code>'ı bir PROC'a çevir ve iki versiyonun .lst dosyasındaki boyutunu karşılaştır.</p>
+<p><b>Deneyler:</b> (1) <code>RET 4</code> komutunu <code>RET</code> ile değiştirin. Program yine çalışır mı? SP sonunda ne olur? (Çalışır, ama SP 4 byte eksik kalır.) (2) DIZI_TOPLA içindeki <code>POP SI / POP CX</code> sırasını değiştirin ve etkisini gözleyin. (3) <code>YAZDIR</code> makrosunu bir PROC'a çevirin. İki sürümün .lst dosyasındaki boyutunu karşılaştırın.</p>
 <h3>📝 Alıştırmalar</h3>
 <ol>
-  <li>SS = 4000h, SP = 0200h. Arka arkaya 3 PUSH yapıldıktan sonra SP ve yığın tepesinin fiziksel adresi?
-    <details><summary><b>Cevabı göster</b></summary>SP = 0200h − 6 = 01FAh; fiziksel 40000h + 01FAh = <b>401FAh</b>.</details>
+  <li>SS = 4000h, SP = 0200h. Arka arkaya 3 PUSH yapıldıktan sonra SP ve yığın tepesinin fiziksel adresi nedir?
+    <details><summary><b>Cevabı göster</b></summary>SP = 0200h − 6 = 01FAh. Fiziksel adres 40000h + 01FAh = <b>401FAh</b>.</details>
   </li>
-  <li><code>PUSH AL</code> neden hatalıdır? AL'yi yığında saklamanın yolu?
-    <details><summary><b>Cevabı göster</b></summary>8086 yığını yalnızca word ile çalışır. <code>PUSH AX</code> kullanılır (AH de saklanır).</details>
+  <li><code>PUSH AL</code> neden hatalıdır? AL değerini yığında saklamanın yolu nedir?
+    <details><summary><b>Cevabı göster</b></summary>8086 yığını yalnızca word ile çalışır. Bu nedenle <code>PUSH AX</code> kullanılır. AH de birlikte saklanır.</details>
   </li>
-  <li>Near CALL 0150h adresinde ve 3 byte. Hedef 0300h. Makine kodundaki rel16 ve itilen dönüş adresi nedir?
-    <details><summary><b>Cevabı göster</b></summary>Dönüş adresi 0153h; rel16 = 0300h − 0153h = 01ADh → <code>E8 AD 01</code>.</details>
+  <li>Near CALL komutu 0150h adresinde ve 3 byte uzunluğundadır. Hedef 0300h. Makine kodundaki rel16 ve yığına itilen dönüş adresi nedir?
+    <details><summary><b>Cevabı göster</b></summary>Dönüş adresi 0153h. rel16 = 0300h − 0153h = 01ADh. Kod <code>E8 AD 01</code>.</details>
   </li>
-  <li>Far çağrılan bir alt programda (PROC FAR) PUSH BP / MOV BP,SP sonrası ilk itilen parametre hangi adreste olur (2 parametre varsa)?
-    <details><summary><b>Cevabı göster</b></summary>[BP] eski BP, [BP+2] IP, [BP+4] CS, [BP+6] son itilen, <b>[BP+8]</b> ilk itilen parametre.</details>
+  <li>Far çağrılan bir alt programda (PROC FAR) PUSH BP ve MOV BP,SP komutlarından sonra ilk itilen parametre hangi adreste olur? Alt programın 2 parametresi vardır.
+    <details><summary><b>Cevabı göster</b></summary>[BP] eski BP değeridir. [BP+2] IP değeridir. [BP+4] CS değeridir. [BP+6] son itilen parametredir. <b>[BP+8]</b> ilk itilen parametredir.</details>
   </li>
-  <li>Bir alt program BX, CX ve SI'yi değiştiriyor. Giriş ve çıkış kodunu yazın.
-    <details><summary><b>Cevabı göster</b></summary>Giriş: <code>PUSH BX / PUSH CX / PUSH SI</code>; çıkış: <code>POP SI / POP CX / POP BX / RET</code>.</details>
+  <li>Bir alt program BX, CX ve SI register'larını değiştiriyor. Giriş ve çıkış kodunu yazın.
+    <details><summary><b>Cevabı göster</b></summary>Giriş: <code>PUSH BX / PUSH CX / PUSH SI</code>. Çıkış: <code>POP SI / POP CX / POP BX / RET</code>.</details>
   </li>
-  <li>Bir alt program girişte tüm bayrakları saklamak ve çıkışta aynen geri getirmek istiyor. Hangi iki komutu kullanır?
-    <details><summary><b>Cevabı göster</b></summary><code>PUSHF</code> … <code>POPF</code>. (DF için doğrudan <code>STD/CLD</code> da var.)</details>
+  <li>Bir alt program girişte tüm bayrakları saklamak istiyor. Çıkışta bu bayrakları aynen geri getirmek istiyor. Hangi iki komutu kullanır?
+    <details><summary><b>Cevabı göster</b></summary><code>PUSHF</code> ve <code>POPF</code>. DF için doğrudan <code>STD</code> ve <code>CLD</code> komutları da vardır.</details>
   </li>
-  <li><code>YAZ_KAR</code> makrosu (6 byte) 10 yerde kullanılıyor. Aynı iş PROC ile yapılsa (çağrı yeri <code>MOV DL,x / CALL</code> = 5 byte, PROC gövdesi <code>MOV AH,2 / INT 21h / RET</code> = 5 byte) toplam boyutlar nedir?
-    <details><summary><b>Cevabı göster</b></summary>Makro: 10 × 6 = 60 byte. PROC: 10 × 5 + 5 = 55 byte. Gövde kısa olduğu için fark küçük; makro ise CALL/RET yükü olmadığından daha hızlıdır. (Byte sayıları assembler ile doğrulandı.)</details>
+  <li><code>YAZ_KAR</code> makrosu 6 byte uzunluğundadır ve 10 yerde kullanılıyor. Aynı işi PROC ile yapsaydık toplam boyutlar ne olurdu? Çağrı yeri <code>MOV DL,x / CALL</code> olup 5 byte'tır. PROC gövdesi <code>MOV AH,2 / INT 21h / RET</code> olup 5 byte'tır.
+    <details><summary><b>Cevabı göster</b></summary>Makro: 10 × 6 = 60 byte. PROC: 10 × 5 + 5 = 55 byte. Gövde kısa olduğu için fark küçüktür. Makro ise CALL ve RET yükü olmadığı için daha hızlıdır. Byte sayıları assembler ile doğrulandı.</details>
   </li>
-  <li>C'deki <code>int f(int x, int y)</code> çağrısı <code>f(1,2)</code> için cdecl düzeninde PUSH sırası ve temizleme nasıl olur?
-    <details><summary><b>Cevabı göster</b></summary>Parametreler sağdan sola itilir: <code>PUSH 2</code> (register ile), <code>PUSH 1</code>, <code>CALL f</code>, ardından çağıran <code>ADD SP,4</code> yapar (cdecl'de temizleme çağırandadır; Pascal düzeninde <code>RET 4</code> ile alt program temizler).</details>
+  <li>C dilindeki <code>int f(int x, int y)</code> çağrısı <code>f(1,2)</code> için cdecl düzeninde PUSH sırası ve temizleme nasıl olur?
+    <details><summary><b>Cevabı göster</b></summary>Parametreler sağdan sola itilir. Önce <code>PUSH 2</code> (register ile) yapılır. Sonra <code>PUSH 1</code> yapılır ve <code>CALL f</code> çağrılır. Ardından çağıran taraf <code>ADD SP,4</code> komutunu çalıştırır. cdecl'de temizleme çağıran tarafta yapılır. Pascal düzeninde ise <code>RET 4</code> ile alt program temizler.</details>
   </li>
 </ol>
-<div class="ozet-kutu"><b>📋 Özet:</b> Yığın SS:SP ile gösterilir, aşağı doğru büyür ve word tabanlıdır: PUSH önce SP'yi 2 azaltır sonra yazar, POP önce okur sonra 2 artırır. Near CALL dönüş IP'sini, far CALL önce CS sonra IP'yi iter; RET/RETF bunları geri alır, RET n parametreleri temizler. Yığınla parametre geçirmede PUSH BP / MOV BP,SP çerçevesi kurulur; near çağrıda son itilen parametre [BP+4]'tür, yereller [BP−2], [BP−4]... adreslerindedir ve MOV SP,BP ile atılır. Kullanılan register'lar saklanıp ters sırayla geri yüklenir. Makro assembly zamanında açılır (hızlı, büyük kod), PROC çalışma zamanında çağrılır (küçük kod, CALL/RET yükü).</div>
+<div class="ozet-kutu"><b>📋 Özet:</b> Yığın SS:SP ile gösterilir. Aşağı doğru büyür ve word tabanlıdır. PUSH önce SP'yi 2 azaltır, sonra yazar. POP önce okur, sonra SP'yi 2 artırır. Near CALL dönüş IP değerini iter. Far CALL önce CS, sonra IP değerini iter. RET ve RETF bu değerleri geri alır. RET n parametreleri temizler. Yığınla parametre geçirmede PUSH BP ve MOV BP,SP ile çerçeve kurulur. Near çağrıda son itilen parametre [BP+4] adresindedir. Yerel değişkenler [BP−2], [BP−4] gibi adreslerdedir ve MOV SP,BP ile atılır. Kullanılan register'lar saklanır ve ters sırayla geri yüklenir. Makro assembly sırasında açılır. Hızlıdır ama kodu büyütür. PROC çalışma sırasında çağrılır. Kodu küçük tutar ama CALL ve RET yükü vardır.</div>
 
 <div class="ders-nav"><a href="/blog/mikro/data8/">← Önceki: Program Akış Kontrolü</a><a href="/blog/mikro/">📚 Ders ana sayfası</a><a href="/blog/mikro/data10/">Sonraki: String Komutları ve DOS/BIOS Servisleri →</a></div>
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

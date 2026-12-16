@@ -25,19 +25,19 @@ svg text{font-family:Arial,sans-serif}
 <div class="goal-box"><b>🎯 Bu derste öğreneceklerin</b>
 <ul>
 <li>Dosyaların HTTP üzerinden nasıl taşındığını: <code>multipart/form-data</code> ve <b>boundary</b>,</li>
-<li><b>Multer</b> ile tekli/çoklu yükleme, disk ve bellek depolama,</li>
-<li><code>limits</code> ve <code>fileFilter</code> ile boyut/tür doğrulama; <b>magic bytes</b> ile gerçek tür kontrolü,</li>
+<li><b>Multer</b> ile tekli ve çoklu yükleme, disk ve bellek depolama,</li>
+<li><code>limits</code> ve <code>fileFilter</code> ile boyut ve tür doğrulama; <b>magic bytes</b> ile gerçek tür kontrolü,</li>
 <li>Güvenli dosya adlandırma ve Multer hatalarını doğru HTTP koduna çevirme,</li>
 <li><b>Sharp</b> ile görsel boyutlandırma ve <b>S3 presigned URL</b> ile doğrudan buluta yükleme.</li>
 </ul></div>
 
-<h2>1. Sezgi: Kargo Kolisi</h2>
+<h2>1. Multipart Formatı</h2>
 <div class="intuition">
-<p>JSON, düz metin bir mektup gibidir. Fotoğraf göndermek ise içinde hem mektup (form alanları) hem eşya (dosya baytları) olan bir koli göndermeye benzer. Koli birden çok bölmeye ayrılır ve bölmeler arasına benzersiz bir <b>ayraç</b> (<i>boundary</i>) konur ki alıcı nerede bir parçanın bitip diğerinin başladığını bilsin. Bu formata <b><code>multipart/form-data</code></b> denir.</p>
-<p><code>express.json()</code> bu koliyi açamaz. <b>Multer</b>, Express için yazılmış, multipart gövdeyi akış (stream) halinde okuyup dosyaları diske veya belleğe yazan bir middleware'dir.</p>
+<p>JSON düz metin gönderir. Fotoğraf gibi bir dosya ise ikili veri (bayt) içerir. <b><code>multipart/form-data</code></b> formatı, metin alanlarını ve dosya baytlarını aynı istekte taşır. Her parça ayrılır ve parçalar arasına benzersiz bir <b>ayraç</b> (<i>boundary</i>) konur. Alıcı, ayraç sayesinde bir parçanın nerede bittiğini ve diğerinin nerede başladığını anlar.</p>
+<p><code>express.json()</code> bu formatı okuyamaz. <b>Multer</b>, Express için yazılmış bir middleware'dir. Multipart gövdeyi akış (stream) halinde okur ve dosyaları diske veya belleğe yazar.</p>
 </div>
 
-<h2>2. <code>multipart/form-data</code> İsteğinin Anatomisi</h2>
+<h2>2. <code>multipart/form-data</code> İsteğinin Yapısı</h2>
 <pre>POST /api/avatar HTTP/1.1
 Content-Type: multipart/form-data; boundary=----X9fGk
 
@@ -52,9 +52,9 @@ Content-Type: image/png
 ‰PNG␍␊␚␊ ...ikili dosya baytları...
 ------X9fGk--</pre>
 <ul>
-<li>Her parça <code>--boundary</code> ile başlar, son parça <code>--boundary--</code> ile kapanır.</li>
-<li><code>name</code> = form alanının adı (Multer'da <code>upload.single('avatar')</code> ile eşleşmeli).</li>
-<li><code>filename</code> ve parçanın <code>Content-Type</code>'ı <b>istemci tarafından</b> yazılır → güvenilmez!</li>
+<li>Her parça <code>--boundary</code> ile başlar. Son parça <code>--boundary--</code> ile kapanır.</li>
+<li><code>name</code>, form alanının adıdır. Multer'da <code>upload.single('avatar')</code> ile eşleşmelidir.</li>
+<li><code>filename</code> ve parçanın <code>Content-Type</code> değeri <b>istemci tarafından</b> yazılır. Bu değerler güvenilir değildir.</li>
 </ul>
 <pre>&lt;!-- HTML formu --&gt;
 &lt;form action="/api/avatar" method="POST" enctype="multipart/form-data"&gt;
@@ -100,26 +100,26 @@ const upload = multer({
 <tr><td><code>upload.fields([{name:'cover',maxCount:1},{name:'gallery',maxCount:8}])</code></td><td>Farklı alanlar</td><td><code>req.files.cover</code>, <code>req.files.gallery</code></td></tr>
 <tr><td><code>upload.none()</code></td><td>Yalnızca metin alanları</td><td><code>req.body</code></td></tr>
 </table>
-<p><code>req.file</code> alanları: <code>fieldname</code>, <code>originalname</code>, <code>mimetype</code>, <code>size</code> (bayt), disk depolamada <code>destination</code>/<code>filename</code>/<code>path</code>, bellek depolamada <code>buffer</code>. Metin alanları <code>req.body</code>'ye gelir.</p>
+<p><code>req.file</code> alanları: <code>fieldname</code>, <code>originalname</code>, <code>mimetype</code> ve <code>size</code> (bayt). Disk depolamada <code>destination</code>, <code>filename</code> ve <code>path</code> bulunur. Bellek depolamada <code>buffer</code> bulunur. Metin alanları <code>req.body</code> içinde gelir.</p>
 
 <h3>Disk mi, bellek mi?</h3>
 <table>
 <tr><th></th><th><code>diskStorage</code></th><th><code>memoryStorage</code></th></tr>
 <tr><td>Nerede?</td><td>Sunucunun diski</td><td>RAM'de <code>Buffer</code></td></tr>
 <tr><td>Ne zaman?</td><td>Basit projeler, büyük dosyalar</td><td>Hemen işlenip (Sharp) S3'e gönderilecek küçük dosyalar</td></tr>
-<tr><td>Risk</td><td>Birden çok sunucuda/container'da dosyalar dağılır, container silinince kaybolur</td><td>Limitsiz kullanılırsa bellek tükenir</td></tr>
+<tr><td>Risk</td><td>Birden çok sunucuda veya container'da dosyalar dağılır. Container silinince dosyalar kaybolur.</td><td>Limit konmazsa bellek tükenir</td></tr>
 </table>
 
-<h2>4. Güvenlik: İstemcinin Söylediğine Güvenme</h2>
+<h2>4. Güvenlik: İstemciye Güvenme</h2>
 <ul>
-<li><code>file.mimetype</code>, istemcinin gönderdiği <code>Content-Type</code>'tır; <code>shell.php</code> dosyası <code>image/png</code> diye gönderilebilir. Gerçek tür için dosyanın ilk baytlarına (<b>magic bytes</b>, dosya imzası) bak (ör. <code>file-type</code> paketi).</li>
-<li><code>originalname</code>'i diskte dosya adı olarak kullanma: <code>../../app.js</code> gibi yol geçişi (<b>path traversal</b>), aynı adla üzerine yazma ve özel karakter sorunları doğar.</li>
-<li>Yüklenen klasörü <b>çalıştırılabilir</b> olmayan bir yerde tut ve <code>express.static</code> ile sunacaksan <code>X-Content-Type-Options: nosniff</code> (helmet) kullan; kullanıcı dosyalarını mümkünse ayrı bir alan adından (CDN/S3) sun.</li>
-<li><b>Her zaman</b> <code>limits.fileSize</code> koy; aksi halde tek bir istek diski veya belleği doldurabilir.</li>
+<li><code>file.mimetype</code>, istemcinin gönderdiği <code>Content-Type</code> değeridir. <code>shell.php</code> dosyası <code>image/png</code> olarak gönderilebilir. Gerçek türü anlamak için dosyanın ilk baytlarına (<b>magic bytes</b>, dosya imzası) bak. <code>file-type</code> paketini kullanabilirsin.</li>
+<li><code>originalname</code> değerini diskte dosya adı olarak kullanma. <code>../../app.js</code> gibi yol geçişi (<b>path traversal</b>), aynı adla üzerine yazma ve özel karakter sorunları oluşur.</li>
+<li>Yüklenen klasörü çalıştırılabilir olmayan bir yerde tut. <code>express.static</code> ile sunacaksan <code>X-Content-Type-Options: nosniff</code> (helmet) kullan. Kullanıcı dosyalarını mümkünse ayrı bir alan adından (CDN veya S3) sun.</li>
+<li><b>Her zaman</b> <code>limits.fileSize</code> değerini ayarla. Aksi halde tek bir istek diski veya belleği doldurabilir.</li>
 </ul>
 
 <h2>5. Sharp ile Görsel İşleme</h2>
-<p><b>Sharp</b>, libvips tabanlı, çok hızlı bir Node görüntü işleme kütüphanesidir. Yüklenen fotoğrafları küçültmek, formatı (WebP/AVIF) değiştirmek ve EXIF meta verisini (GPS konumu dahil!) temizlemek için kullanılır.</p>
+<p><b>Sharp</b>, libvips tabanlı, hızlı bir Node görüntü işleme kütüphanesidir. Fotoğrafları küçültmek, formatını (WebP/AVIF) değiştirmek ve EXIF meta verisini (GPS konumu dahil) temizlemek için kullanılır.</p>
 <pre>const sharp = require('sharp');
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -132,13 +132,13 @@ app.post('/api/avatar', upload.single('avatar'), async (req, res) =&gt; {
     .toFile(out);
   res.status(201).json({ url: '/' + out });
 });</pre>
-<p>Ayrıca Sharp, dosya gerçekten görsel değilse hata verir; bu da ek bir tür doğrulaması sağlar.</p>
+<p>Sharp, dosya görsel değilse hata verir. Bu da ek bir tür doğrulaması sağlar.</p>
 
 <h2>6. AWS S3 ve Presigned URL</h2>
-<p><b>S3</b> (Amazon Simple Storage Service), dosyaları "bucket" adlı kaplarda saklayan nesne depolama servisidir (Cloudflare R2, MinIO gibi S3 uyumlu alternatifleri de var). İki yaklaşım:</p>
+<p><b>S3</b> (Amazon Simple Storage Service), dosyaları "bucket" adı verilen kaplarda saklayan nesne depolama servisidir. Cloudflare R2 ve MinIO gibi S3 uyumlu alternatifler de vardır. İki yaklaşım var:</p>
 <ol>
-<li><b>Sunucu üzerinden:</b> İstemci → Node (Multer) → S3. Basit, ama her bayt sunucudan geçer (bant genişliği, bellek).</li>
-<li><b>Presigned URL ile doğrudan:</b> Node yalnızca kısa ömürlü, imzalı bir yükleme URL'si üretir; istemci dosyayı <b>doğrudan S3'e</b> PUT eder. Büyük dosyalar için idealdir.</li>
+<li><b>Sunucu üzerinden:</b> İstemci, Node (Multer) ve S3 sırasıyla. Basittir. Ancak her bayt sunucudan geçer. Bu, bant genişliği ve bellek kullanımını artırır.</li>
+<li><b>Presigned URL ile doğrudan:</b> Node yalnızca kısa ömürlü, imzalı bir yükleme URL'si üretir. İstemci dosyayı <b>doğrudan S3'e</b> PUT eder. Büyük dosyalar için idealdir.</li>
 </ol>
 <pre>// npm i @aws-sdk/client-s3 @aws-sdk/s3-request-presigner
 const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3');
@@ -158,23 +158,23 @@ app.post('/api/uploads/presign', requireAuth, async (req, res) =&gt; {
 // Sonra: POST /api/users/me/avatar { key } → sunucu key'i kullanıcıya kaydeder</pre>
 
 <h2>✍️ Çözümlü Örnekler</h2>
-<p>Multer örnekleri Multer 2.x + Express 5 ile, yardımcı fonksiyonlar Node.js ile çalıştırılmıştır. Sharp ve S3 örnekleri burada çalıştırılmadı; hesapları elle doğrulandı.</p>
+<p>Multer örnekleri Multer 2.x ve Express 5 ile çalıştırılmıştır. Yardımcı fonksiyonlar Node.js ile çalıştırılmıştır. Sharp ve S3 örnekleri çalıştırılmamıştır. Hesapları elle doğrulandı.</p>
 
 <div class="example">
 <h3>Örnek 1 (kolay) — Boyut limiti hesabı</h3>
-<p><span class="lbl">Soru:</span> "En fazla 5 MB" kuralını <code>limits.fileSize</code>'a bayt olarak yazın. 4.8 MB'lık (4 800 000 bayt) bir fotoğraf geçer mi? 6 000 000 bayt?</p>
+<p><span class="lbl">Soru:</span> "En fazla 5 MB" kuralını <code>limits.fileSize</code> değeri olarak bayt cinsinden yazın. 4.8 MB'lık (4 800 000 bayt) bir fotoğraf geçer mi? 6 000 000 bayt ne olur?</p>
 <p><span class="lbl">Çözüm:</span> Multer limiti <b>bayt</b> cinsinden alır. 5 MB (MiB) = 5 × 1024 × 1024 = <b>5 242 880</b> bayt.</p>
 <ol>
-<li>4 800 000 ≤ 5 242 880 → geçer.</li>
-<li>6 000 000 &gt; 5 242 880 → <code>MulterError: LIMIT_FILE_SIZE</code>.</li>
+<li>4 800 000 ≤ 5 242 880, yani geçer.</li>
+<li>6 000 000 &gt; 5 242 880, yani <code>MulterError: LIMIT_FILE_SIZE</code> hatası alınır.</li>
 </ol>
 <div class="result"><b>Sonuç:</b> <code>limits: { fileSize: 5 * 1024 * 1024 }</code></div>
-<div class="pitfall"><b>Sık hata:</b> <code>fileSize: 5</code> yazmak (5 bayt!) veya hiç limit koymamak. Ayrıca proxy'nin (Nginx <code>client_max_body_size</code>, varsayılan 1 MB) daha küçük limiti varsa istek Node'a hiç ulaşmaz ve 413 döner.</div>
+<div class="pitfall"><b>Sık hata:</b> <code>fileSize: 5</code> yazmak (5 bayt!) veya hiç limit koymamak. Proxy'nin limiti daha küçükse (Nginx <code>client_max_body_size</code>, varsayılan 1 MB) istek Node'a hiç ulaşmaz ve 413 döner.</div>
 </div>
 
 <div class="example">
 <h3>Örnek 2 (orta) — Multer hatalarını doğru koda çevirmek</h3>
-<p><span class="lbl">Soru:</span> 1 MB limitli, yalnızca JPEG/PNG kabul eden bir avatar endpoint'i kurun. (a) 2 KB PNG, (b) 2 MB PNG, (c) PDF, (d) yanlış alan adıyla (<code>photo</code>) gönderilen dosya için cevaplar ne olur?</p>
+<p><span class="lbl">Soru:</span> 1 MB limitli, yalnızca JPEG ve PNG kabul eden bir avatar endpoint'i kurun. (a) 2 KB PNG, (b) 2 MB PNG, (c) PDF, (d) yanlış alan adıyla (<code>photo</code>) gönderilen dosya için cevaplar ne olur?</p>
 <pre>const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 1024 * 1024, files: 3 },
@@ -198,7 +198,7 @@ app.use((err, req, res, next) =&gt; {
 (b) <code>413 {"error":"LIMIT_FILE_SIZE","message":"File too large"}</code><br>
 (c) <code>400 {"error":"Yalnızca JPEG/PNG"}</code><br>
 (d) <code>400 {"error":"LIMIT_UNEXPECTED_FILE","message":"Unexpected field"}</code></div>
-<div class="pitfall"><b>İpucu:</b> 413 = <i>Content Too Large</i>. Diğer Multer kodları: <code>LIMIT_FILE_COUNT</code>, <code>LIMIT_FIELD_COUNT</code>, <code>LIMIT_PART_COUNT</code>. Ayrıca <code>req.file</code> yoksa (dosya hiç gönderilmemişse) handler'da <code>if (!req.file) return res.status(400)…</code> kontrolü yap.</div>
+<div class="pitfall"><b>İpucu:</b> 413, <i>Content Too Large</i> anlamına gelir. Diğer Multer kodları: <code>LIMIT_FILE_COUNT</code>, <code>LIMIT_FIELD_COUNT</code> ve <code>LIMIT_PART_COUNT</code>. <code>req.file</code> yoksa (dosya hiç gönderilmemişse) handler içinde <code>if (!req.file) return res.status(400)…</code> kontrolü yap.</div>
 </div>
 
 <div class="example">
@@ -218,7 +218,7 @@ detectMime(Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'));  // gerçek 
 detectMime(Buffer.from('&lt;?php system($_GET["c"]); ?&gt;'));             // sahte "jpeg"
 detectMime(Buffer.from('%PDF-1.7'));</pre>
 <div class="result"><b>Sonuç (çalıştırıldı):</b> <code>image/png</code>, <code>null</code>, <code>application/pdf</code>. Sahte dosya reddedilir (memoryStorage ile handler içinde <code>req.file.buffer</code> kontrol edilir).</div>
-<div class="pitfall"><b>İpucu:</b> Üretimde kendi tablonu tutmak yerine <code>file-type</code> paketini kullan. Magic bytes kontrolü de mükemmel değildir (geçerli bir PNG'nin sonuna kod eklenebilir); bu yüzden görseli Sharp ile <b>yeniden kodlamak</b> en sağlam yöntemdir: çıktı yalnızca piksel verisi içerir.</div>
+<div class="pitfall"><b>İpucu:</b> Üretimde kendi tablonu tutmak yerine <code>file-type</code> paketini kullan. Magic bytes kontrolü tek başına yeterli değildir. Geçerli bir PNG'nin sonuna kod eklenebilir. Bu yüzden görseli Sharp ile <b>yeniden kodlamak</b> en sağlam yöntemdir. Çıktı yalnızca piksel verisi içerir.</div>
 </div>
 
 <div class="example">
@@ -230,22 +230,22 @@ detectMime(Buffer.from('%PDF-1.7'));</pre>
   if (!allowed.includes(ext)) throw new Error('İzinsiz uzantı: ' + ext);
   return `${crypto.randomUUID()}${ext}`;
 }</pre>
-<p><span class="lbl">Çözüm:</span> Kullanıcının verdiği addan yalnızca (beyaz listedeki) uzantıyı al, adı rastgele UUID yap. <code>path.extname('foto.PHP.jpg')</code> = <code>.jpg</code> (son uzantı), <code>path.basename('../../etc/passwd')</code> = <code>passwd</code>.</p>
-<div class="result"><b>Sonuç (çalıştırıldı):</b> <code>Tatil Fotoğrafım.JPG</code> → <code>&lt;uuid&gt;.jpg</code>; <code>shell.php</code> → <code>İzinsiz uzantı: .php</code>; <code>../../etc/passwd</code> → uzantı yok → reddedilir.</div>
-<div class="pitfall"><b>İpucu:</b> Orijinal adı göstermek istiyorsan veritabanında ayrı bir alanda sakla; indirirken <code>Content-Disposition: attachment; filename="…"</code> header'ıyla kullanıcıya geri ver.</div>
+<p><span class="lbl">Çözüm:</span> Kullanıcının verdiği addan yalnızca beyaz listedeki uzantıyı al. Dosya adını rastgele bir UUID yap. <code>path.extname('foto.PHP.jpg')</code> değeri <code>.jpg</code> olur (son uzantı). <code>path.basename('../../etc/passwd')</code> değeri <code>passwd</code> olur.</p>
+<div class="result"><b>Sonuç (çalıştırıldı):</b> <code>Tatil Fotoğrafım.JPG</code> → <code>&lt;uuid&gt;.jpg</code>. <code>shell.php</code> → <code>İzinsiz uzantı: .php</code>. <code>../../etc/passwd</code> → uzantı yok, reddedilir.</div>
+<div class="pitfall"><b>İpucu:</b> Orijinal adı göstermek istiyorsan veritabanında ayrı bir alanda sakla. İndirirken <code>Content-Disposition: attachment; filename="…"</code> header'ı ile kullanıcıya geri ver.</div>
 </div>
 
 <div class="example">
 <h3>Örnek 5 (orta) — Sharp boyutlandırma hesabı</h3>
-<p><span class="lbl">Soru:</span> (a) 4000×3000 bir fotoğraf <code>resize({ width: 800 })</code> ile kaç piksele iner? (b) 1080×1920 dikey fotoğraf? (c) 4000×3000 → <code>resize(800, 800, { fit: 'cover' })</code> nasıl çalışır?</p>
-<p><span class="lbl">Çözüm:</span> Yalnızca genişlik verilirse en-boy oranı korunur: yeni yükseklik = h × W / w.</p>
+<p><span class="lbl">Soru:</span> (a) 4000×3000 bir fotoğraf <code>resize({ width: 800 })</code> ile kaç piksele iner? (b) 1080×1920 dikey fotoğraf? (c) 4000×3000 fotoğraf <code>resize(800, 800, { fit: 'cover' })</code> ile nasıl işlenir?</p>
+<p><span class="lbl">Çözüm:</span> Yalnızca genişlik verilirse en-boy oranı korunur. Yeni yükseklik = h × W / w.</p>
 <ol>
-<li>(a) 3000 × 800 / 4000 = <b>600</b> → 800×600.</li>
-<li>(b) 1920 × 800 / 1080 = 1422.2 → <b>800×1422</b>.</li>
-<li>(c) <code>cover</code>: kutuyu tamamen dolduracak ölçek = max(800/4000, 800/3000) = max(0.2, 0.2667) = 0.2667 → görüntü 1066.7×800 olur; sonra ortadan 800×800 kırpılır (sağdan ve soldan ~133 px atılır).</li>
+<li>(a) 3000 × 800 / 4000 = <b>600</b>. Sonuç 800×600.</li>
+<li>(b) 1920 × 800 / 1080 = 1422.2. Sonuç <b>800×1422</b>.</li>
+<li>(c) <code>cover</code> için kutuyu tamamen dolduran ölçek = max(800/4000, 800/3000) = max(0.2, 0.2667) = 0.2667. Görüntü 1066.7×800 olur. Sonra ortadan 800×800 kırpılır. Sağdan ve soldan yaklaşık 133 px atılır.</li>
 </ol>
-<div class="result"><b>Sonuç (hesap Node ile doğrulandı):</b> 800×600, 800×1422, ölçek 0.2667 → 1067×800 → 800×800 kırpma. Piksel sayısı 12 MP'den 0.64 MP'ye (≈ 19 kat azalma) düşer.</div>
-<div class="pitfall"><b>Karşılaştırma:</b> <code>fit: 'contain'</code> ölçek = <b>min</b>(0.2, 0.2667) = 0.2 → 800×600, kalan alan boşlukla doldurulur; <code>fit: 'inside'</code> boşluk eklemeden 800×600 bırakır.</div>
+<div class="result"><b>Sonuç (hesap Node ile doğrulandı):</b> 800×600, 800×1422, ölçek 0.2667 → 1067×800 → 800×800 kırpma. Piksel sayısı 12 MP'den 0.64 MP'ye düşer. Bu, yaklaşık 19 kat azalmadır.</div>
+<div class="pitfall"><b>Karşılaştırma:</b> <code>fit: 'contain'</code> ölçeği = min(0.2, 0.2667) = 0.2. Sonuç 800×600 olur ve kalan alan boşlukla doldurulur. <code>fit: 'inside'</code> boşluk eklemeden 800×600 bırakır.</div>
 </div>
 
 <div class="example">
@@ -253,18 +253,18 @@ detectMime(Buffer.from('%PDF-1.7'));</pre>
 <p><span class="lbl">Soru:</span> 200 MB'lık videoları yükleten bir uygulamada sunucu belleğini ve bant genişliğini korumak için akışı adım adım tasarlayın. Güvenlik açısından nelere dikkat edilir?</p>
 <p><span class="lbl">Çözüm:</span></p>
 <ol>
-<li>İstemci <code>POST /api/uploads/presign</code> ile dosya türünü (ve boyutunu) bildirir; sunucu kimliği doğrular, türü/boyutu kontrol eder.</li>
-<li>Sunucu kullanıcıya özel bir <code>key</code> (<code>videos/42/&lt;uuid&gt;</code>) üretir, 5 dk geçerli bir PUT URL'si imzalar ve döndürür. Dosya sunucuya hiç uğramaz.</li>
-<li>İstemci dosyayı doğrudan S3'e <code>PUT</code> eder (ilerleme çubuğu için XHR <code>upload.onprogress</code>).</li>
-<li>İstemci <code>POST /api/videos { key }</code> ile sunucuya bildirir; sunucu <code>HeadObject</code> ile dosyanın gerçekten var olduğunu ve boyutunu kontrol edip veritabanına kaydeder (veya S3 olay bildirimiyle bir işçi tetiklenir).</li>
+<li>İstemci <code>POST /api/uploads/presign</code> ile dosya türünü (ve boyutunu) bildirir. Sunucu kimliği doğrular ve türü ile boyutu kontrol eder.</li>
+<li>Sunucu kullanıcıya özel bir <code>key</code> (<code>videos/42/&lt;uuid&gt;</code>) üretir. 5 dakika geçerli bir PUT URL'si imzalar ve döndürür. Dosya sunucuya hiç uğramaz.</li>
+<li>İstemci dosyayı doğrudan S3'e <code>PUT</code> eder. İlerleme çubuğu için XHR <code>upload.onprogress</code> kullanılır.</li>
+<li>İstemci <code>POST /api/videos { key }</code> isteğiyle sunucuya bildirir. Sunucu <code>HeadObject</code> ile dosyanın var olduğunu ve boyutunu kontrol eder. Sonra veritabanına kaydeder. Alternatif olarak S3 olay bildirimiyle bir işçi tetiklenir.</li>
 </ol>
-<div class="result"><b>Sonuç:</b> Sunucu yalnızca birkaç KB'lık JSON işler; 200 MB'ın tamamı istemci ↔ S3 arasında akar.</div>
-<div class="pitfall"><b>Dikkat:</b> (1) Bucket'ı herkese açık yapma; okumayı da presigned GET veya CDN ile ver. (2) <code>key</code>'i istemciye seçtirme (başkasının dosyasının üzerine yazabilir). (3) <code>PutObject</code> presign'ı boyut sınırı koyamaz; kesin limit gerekiyorsa <code>createPresignedPost</code> ile <code>content-length-range</code> koşulu kullan. (4) S3 bucket'ına tarayıcıdan PUT için bucket CORS ayarı gerekir.</div>
+<div class="result"><b>Sonuç:</b> Sunucu yalnızca birkaç KB'lık JSON işler. 200 MB'ın tamamı istemci ile S3 arasında akar.</div>
+<div class="pitfall"><b>Dikkat:</b> (1) Bucket'ı herkese açık yapma. Okumayı presigned GET veya CDN ile ver. (2) <code>key</code> değerini istemciye seçtirme. Aksi halde başkasının dosyasının üzerine yazılabilir. (3) <code>PutObject</code> presign'ı boyut sınırı koyamaz. Kesin limit gerekiyorsa <code>createPresignedPost</code> ile <code>content-length-range</code> koşulu kullan. (4) Tarayıcıdan PUT yapmak için S3 bucket'ında CORS ayarı gerekir.</div>
 </div>
 
 <h2>📝 Alıştırmalar</h2>
 <ol>
-<li><p>Bir ürün için 1 kapak + en çok 6 galeri fotoğrafı alan Multer middleware'ini yazın.</p>
+<li><p>Bir ürün için 1 kapak ve en çok 6 galeri fotoğrafı alan Multer middleware'ini yazın.</p>
 <details><summary>Cevabı göster</summary><pre>app.post('/api/products', upload.fields([
   { name: 'cover', maxCount: 1 },
   { name: 'gallery', maxCount: 6 },
@@ -275,26 +275,27 @@ detectMime(Buffer.from('%PDF-1.7'));</pre>
   res.status(201).json({ cover: cover.filename, gallery: gallery.map(f =&gt; f.filename) });
 });</pre></details></li>
 <li><p>Frontend'de <code>fetch(url, { headers: { 'Content-Type': 'multipart/form-data' }, body: fd })</code> yazılınca sunucu dosyayı neden okuyamaz?</p>
-<details><summary>Cevabı göster</summary><p>Header elle yazılınca <code>boundary=…</code> parametresi eksik kalır; Multer parçaları ayıramaz ("Multipart: Boundary not found"). <code>FormData</code> gönderirken <code>Content-Type</code>'ı hiç yazma, tarayıcı boundary ile birlikte ekler.</p></details></li>
+<details><summary>Cevabı göster</summary><p>Header elle yazılınca <code>boundary=…</code> parametresi eksik kalır. Multer parçaları ayıramaz ("Multipart: Boundary not found"). <code>FormData</code> gönderirken <code>Content-Type</code> değerini yazma. Tarayıcı boundary ile birlikte bu değeri kendisi ekler.</p></details></li>
 <li><p>3000×2000 bir görsel <code>resize({ height: 500 })</code> ile hangi boyuta iner?</p>
-<details><summary>Cevabı göster</summary><p>Genişlik = 3000 × 500 / 2000 = 750 → 750×500.</p></details></li>
+<details><summary>Cevabı göster</summary><p>Genişlik = 3000 × 500 / 2000 = 750. Sonuç 750×500.</p></details></li>
 <li><p>Uygulama 3 container'da (load balancer arkasında) çalışıyor ve <code>diskStorage</code> kullanıyor. Kullanıcı fotoğraf yükleyip sayfayı yenileyince bazen görsel 404 veriyor. Neden ve çözüm?</p>
-<details><summary>Cevabı göster</summary><p>Dosya, isteği karşılayan container'ın yerel diskine yazıldı; sonraki istek başka container'a düşünce dosya orada yok. Ayrıca container yeniden oluşturulunca dosyalar silinir. Çözüm: paylaşılan nesne depolama (S3/R2/MinIO) veya paylaşılan volume; uygulamayı stateless tut.</p></details></li>
+<details><summary>Cevabı göster</summary><p>Dosya, isteği karşılayan container'ın yerel diskine yazıldı. Sonraki istek başka bir container'a düşünce dosya orada yoktur. Ayrıca container yeniden oluşturulunca dosyalar silinir. Çözüm: paylaşılan nesne depolama (S3, R2 veya MinIO) ya da paylaşılan volume kullan. Uygulamayı stateless tut.</p></details></li>
 </ol>
 
 <div class="summary-box"><b>📌 Özet</b>
 <ul>
-<li>Dosyalar <code>multipart/form-data</code> ile, boundary ile ayrılmış parçalar halinde gelir; <code>express.json()</code> okuyamaz → Multer.</li>
-<li><code>single</code> → <code>req.file</code>; <code>array</code>/<code>fields</code> → <code>req.files</code>; metin alanları <code>req.body</code>.</li>
-<li>Mutlaka <code>limits.fileSize</code> (bayt!), <code>fileFilter</code> ve gerçek tür kontrolü (magic bytes / Sharp ile yeniden kodlama).</li>
-<li><code>originalname</code>'i dosya adı yapma: UUID + beyaz listedeki uzantı.</li>
-<li>MulterError: <code>LIMIT_FILE_SIZE</code> → 413, diğerleri → 400.</li>
-<li>Ölçeklenebilir mimari: Sharp ile işle, S3'te sakla; büyük dosyalarda presigned URL ile doğrudan yükleme.</li>
+<li>Dosyalar <code>multipart/form-data</code> ile, boundary ile ayrılmış parçalar halinde gelir. <code>express.json()</code> bunu okuyamaz. Multer kullan.</li>
+<li><code>single</code> → <code>req.file</code>. <code>array</code> ve <code>fields</code> → <code>req.files</code>. Metin alanları <code>req.body</code> içindedir.</li>
+<li>Mutlaka <code>limits.fileSize</code> (bayt cinsinden), <code>fileFilter</code> ve gerçek tür kontrolü kullan (magic bytes veya Sharp ile yeniden kodlama).</li>
+<li><code>originalname</code> değerini dosya adı yapma. UUID ve beyaz listedeki uzantıyı kullan.</li>
+<li>MulterError: <code>LIMIT_FILE_SIZE</code> → 413. Diğer hatalar → 400.</li>
+<li>Ölçeklenebilir mimari: Sharp ile işle, S3'te sakla. Büyük dosyalarda presigned URL ile doğrudan yükleme yap.</li>
 </ul></div>
 
 <div class="lesson-nav"><a href="/blog/nodejs/data18/index.html">← 18. WebSockets — Socket.io</a><a href="/blog/nodejs/index.html">📚 Ders ana sayfası</a><a href="/blog/nodejs/data20/index.html">20. Testing — Jest + Supertest →</a></div>
 
-</div></article></div></div>
+</div>
+</article></div></div>
 <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>

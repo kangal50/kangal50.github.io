@@ -88,23 +88,22 @@
 
 <div class="info-box">
 <b>Özet:</b> Adı "regresyon" olsa da <b>Logistic Regression</b> bir <b>sınıflandırma</b> algoritmasıdır. Doğrusal bir skor
-\(z = \beta_0 + \boldsymbol\beta^\top \mathbf{x}\) hesaplar ve bunu <b>sigmoid</b> fonksiyonuyla 0–1 arasında bir olasılığa çevirir.
-Parametreler <b>log-loss (cross-entropy)</b> minimize edilerek öğrenilir. Hızlı, yorumlanabilir ve olasılık veren güçlü bir baseline'dır.
+\(z = \beta_0 + \boldsymbol\beta^\top \mathbf{x}\) hesaplar. Bu skoru <b>sigmoid</b> fonksiyonuyla 0 ile 1 arasında bir olasılığa çevirir.
+Model, parametrelerini <b>log-loss (cross-entropy)</b> değerini en küçük yapacak şekilde öğrenir. Model hızlıdır, yorumlanabilir ve olasılık verir. Güçlü bir başlangıç modelidir (baseline).
 </div>
 
 <h2>🎯 Bu Derste Hedefler</h2>
 <ul>
-<li>Sigmoid, odds ve log-odds kavramlarını ve katsayı yorumunu açıklamak.</li>
-<li>Log-loss'u ve gradyanını türetip bir gradient descent adımını elle yapmak.</li>
+<li>Sigmoid, odds ve log-odds kavramlarını açıklamak ve katsayıyı yorumlamak.</li>
+<li>Log-loss'u ve gradyanını türetmek; bir gradient descent adımını elle yapmak.</li>
 <li>Karar sınırını (decision boundary) ve eşik seçimini anlamak.</li>
-<li>Çok sınıflı durum (softmax / multinomial) ve regularizasyon (C) ile scikit-learn kullanmak.</li>
+<li>Çok sınıflı durumu (softmax / multinomial) anlamak; regularizasyonu (C) scikit-learn ile kullanmak.</li>
 </ul>
 
 <h2>Sezgi: Neden Doğrusal Regresyon Yetmez?</h2>
-<p>"Sınav geçti mi? (0/1)" hedefini doğrusal regresyonla tahmin edersek model 1.4 veya −0.3 gibi olasılık olarak
-anlamsız değerler üretebilir ve aykırı bir öğrenci doğruyu kolayca eğer. Bize çıktısı her zaman (0, 1) aralığında kalan,
-ortada hızlı, uçlarda yavaş değişen bir "S" eğrisi lazım: <b>sigmoid</b>.</p>
-<p>Lojistik regresyon, doğrusal regresyonun iskeletini korur ama çıktısını bir "sıkıştırıcı" fonksiyondan geçirir. İki model arasındaki farkları baştan görmek, ilerideki formülleri yerine oturtmayı kolaylaştırır:</p>
+<p>"Sınav geçti mi? (0/1)" hedefini doğrusal regresyonla tahmin edersek model 1.4 veya −0.3 gibi anlamsız olasılık değerleri üretebilir. Aykırı bir öğrenci, doğrunun eğimini kolayca değiştirir.
+Bize çıktısı her zaman (0, 1) aralığında kalan bir fonksiyon gerekir. Bu fonksiyon ortada hızlı, uçlarda yavaş değişir. Bu fonksiyon bir "S" eğrisidir: <b>sigmoid</b>.</p>
+<p>Lojistik regresyon, doğrusal regresyonla aynı doğrusal skoru hesaplar. Farkı, skoru bir dönüşüm fonksiyonundan geçirmesidir. İki modeli yan yana görmek, ilerideki formülleri anlamayı kolaylaştırır:</p>
 <table>
 <tr><th></th><th>Doğrusal regresyon</th><th>Lojistik regresyon</th></tr>
 <tr><td>Hedef \(y\)</td><td>Sürekli sayı (puan, fiyat)</td><td>0/1 sınıf etiketi</td></tr>
@@ -113,7 +112,7 @@ ortada hızlı, uçlarda yavaş değişen bir "S" eğrisi lazım: <b>sigmoid</b>
 <tr><td>Kayıp</td><td>MSE</td><td>Log-loss (cross-entropy)</td></tr>
 <tr><td>Çözüm</td><td>Kapalı form (OLS) veya GD</td><td>Yalnızca iteratif (GD, L-BFGS, Newton)</td></tr>
 </table>
-<div class="warn-box">⚠️ <b>Dikkat:</b> Adında "regresyon" geçse de lojistik regresyon bir <b>sınıflandırma</b> yöntemidir. "Regresyon" kelimesi, arka planda log-odds'a doğrusal bir regresyon uydurmasından gelir.</div>
+<div class="warn-box">⚠️ <b>Dikkat:</b> Adında "regresyon" geçse de lojistik regresyon bir <b>sınıflandırma</b> yöntemidir. "Regresyon" kelimesi, modelin log-odds değerine doğrusal bir regresyon uygulamasından gelir.</div>
 
 
 <h2>1) Sigmoid Fonksiyonu</h2>
@@ -121,10 +120,10 @@ $$\sigma(z) = \frac{1}{1 + e^{-z}}, \qquad P(y=1 \mid \mathbf{x}) = \sigma(\beta
 <ul>
 <li>\(\sigma(0) = 0.5\); \(z \to +\infty\) iken \(\sigma \to 1\); \(z \to -\infty\) iken \(\sigma \to 0\).</li>
 <li>Simetri: \(\sigma(-z) = 1 - \sigma(z)\).</li>
-<li>Türev: \(\sigma'(z) = \sigma(z)\,(1 - \sigma(z))\) — gradyan hesabını çok sadeleştirir.</li>
+<li>Türev: \(\sigma'(z) = \sigma(z)\,(1 - \sigma(z))\). Gradyan hesabını sadeleştirir.</li>
 </ul>
-<p>Birkaç değer eğrinin şeklini somutlaştırır: \(\sigma(-4)\approx0.018\), \(\sigma(-2)\approx0.119\), \(\sigma(0)=0.5\), \(\sigma(2)\approx0.881\), \(\sigma(4)\approx0.982\). \(z\) 0'dan 2'ye giderken olasılık 0.38 artarken, 2'den 4'e giderken yalnızca 0.10 artar.
-Türev formülünün nereden geldiği de kısaca gösterilebilir: \(\sigma(z)=(1+e^{-z})^{-1}\) ifadesinin türevi \(\frac{e^{-z}}{(1+e^{-z})^2}=\frac{1}{1+e^{-z}}\cdot\frac{e^{-z}}{1+e^{-z}}=\sigma(z)\,(1-\sigma(z))\)'dir.</p>
+<p>Birkaç değer eğrinin şeklini gösterir: \(\sigma(-4)\approx0.018\), \(\sigma(-2)\approx0.119\), \(\sigma(0)=0.5\), \(\sigma(2)\approx0.881\), \(\sigma(4)\approx0.982\). \(z\), 0'dan 2'ye giderken olasılık 0.38 artar. 2'den 4'e giderken yalnızca 0.10 artar.
+Türev formülünün kaynağını kısaca gösterebiliriz: \(\sigma(z)=(1+e^{-z})^{-1}\) ifadesinin türevi \(\frac{e^{-z}}{(1+e^{-z})^2}=\frac{1}{1+e^{-z}}\cdot\frac{e^{-z}}{1+e^{-z}}=\sigma(z)\,(1-\sigma(z))\)'dir.</p>
 
 
 <div class="viz-card">
@@ -152,70 +151,69 @@ Türev formülünün nereden geldiği de kısaca gösterilebilir: \(\sigma(z)=(1
 
 <h2>2) Odds, Log-Odds ve Katsayı Yorumu</h2>
 <p><b>Odds</b> (bahis oranı), olayın olma olasılığının olmama olasılığına oranıdır: \(\text{odds} = \frac{p}{1-p}\). Örneğin \(p = 0.8\) → odds = 4 ("4'e 1").</p>
-<p>Sigmoid'in tersini alırsak modelin aslında <b>log-odds</b>'u (logit) doğrusal modellediğini görürüz:</p>
+<p>Sigmoid'in tersini alırsak modelin <b>log-odds</b>'u (logit) doğrusal modellediğini görürüz:</p>
 <p><b>Ara adım — sigmoid'i ters çevirmek:</b> \(p=\frac{1}{1+e^{-z}}\) eşitliğinden başlayalım. İki tarafın tersini alırsak \(\frac1p=1+e^{-z}\), yani \(e^{-z}=\frac{1-p}{p}\) olur.
-Her iki tarafın doğal logaritmasını alıp işareti çevirince \(z=\ln\frac{p}{1-p}\) bulunur. \(z\) zaten \(\beta_0+\beta_1x_1+\dots\) olduğu için:</p>
+Her iki tarafın doğal logaritmasını alıp işareti çevirirsek \(z=\ln\frac{p}{1-p}\) bulunur. \(z\) zaten \(\beta_0+\beta_1x_1+\dots\) olduğu için:</p>
 
 $$\ln\frac{p}{1-p} = \beta_0 + \beta_1 x_1 + \dots + \beta_p x_p$$
-<div class="tip-box"><b>Yorum:</b> \(x_j\) bir birim artarsa log-odds \(\beta_j\) kadar, <b>odds</b> ise \(e^{\beta_j}\) <b>kat</b> değişir
-(odds ratio). \(\beta_j > 0\) → olasılık artar, \(\beta_j < 0\) → azalır. Olasılığın kendisi ise doğrusal değişmez.</div>
+<div class="tip-box"><b>Yorum:</b> \(x_j\) bir birim artarsa log-odds \(\beta_j\) kadar değişir. <b>Odds</b> ise \(e^{\beta_j}\) <b>kat</b> değişir
+(odds ratio). \(\beta_j > 0\) ise olasılık artar. \(\beta_j < 0\) ise olasılık azalır. Olasılığın kendisi ise doğrusal değişmez.</div>
 <p><b>Mini örnek:</b> Bir sınav modelinde "çalışma saati" katsayısı \(\beta_1=0.7\) olsun. \(e^{0.7}\approx2.01\) olduğundan her ek saat, geçme <b>odds</b>'unu yaklaşık iki katına çıkarır.
-Öğrenci şu an \(p=0.5\)'teyse (odds \(=1\)) bir saat sonra odds \(\approx2.01\) olur; bu da \(p=\frac{2.01}{1+2.01}\approx0.67\) demektir. Olasılık 0.5'ten 1.0'a değil, yalnızca 0.67'ye çıkmıştır.</p>
-<div class="warn-box">⚠️ <b>Dikkat:</b> "Odds iki katına çıktı" ile "olasılık iki katına çıktı" aynı şey değildir. Odds çarpımsal değişir; olasılıktaki artış ise başlangıç noktasına bağlıdır: \(p\) 0.5 civarındayken büyük, 0 veya 1'e yakınken küçüktür (sigmoid'in uçlarda düzleşmesi).</div>
+Öğrenci şu an \(p=0.5\)'teyse (odds \(=1\)), bir saat sonra odds \(\approx2.01\) olur. Bu da \(p=\frac{2.01}{1+2.01}\approx0.67\) demektir. Olasılık 0.5'ten 1.0'a değil, yalnızca 0.67'ye çıkmıştır.</p>
+<div class="warn-box">⚠️ <b>Dikkat:</b> "Odds iki katına çıktı" ile "olasılık iki katına çıktı" aynı şey değildir. Odds çarpımsal değişir. Olasılıktaki artış ise başlangıç noktasına bağlıdır. \(p\) 0.5 civarındayken artış büyüktür. 0 veya 1'e yakınken artış küçüktür. Sebep, sigmoid'in uçlarda düzleşmesidir.</div>
 
 
 <h2>3) Kayıp Fonksiyonu: Log-Loss (Binary Cross-Entropy)</h2>
 <p>Her örneğin olasılığı Bernoulli dağılımıyla \(p_i^{y_i}(1-p_i)^{1-y_i}\) yazılır. Bunun log'unun negatifinin ortalaması:</p>
-<p><b>Bu ifade nereden geliyor? (En çok olabilirlik)</b> \(p_i^{y_i}(1-p_i)^{1-y_i}\) yazımı bir "seçici"dir: \(y_i=1\) ise ifade \(p_i\)'ye, \(y_i=0\) ise \(1-p_i\)'ye eşit olur; yani modelin <b>gerçekte olan</b> sonuca verdiği olasılıktır.
-Örnekler bağımsız kabul edildiği için tüm veri setinin olasılığı (olabilirlik, likelihood) bunların <b>çarpımıdır</b>: \(L(\boldsymbol\beta)=\prod_i p_i^{y_i}(1-p_i)^{1-y_i}\).
-En iyi katsayılar bu çarpımı en büyük yapanlardır (maximum likelihood). Çarpımla çalışmak zor olduğu için logaritma alırız (çarpım toplama döner, maksimum noktası değişmez) ve "maksimize et" yerine "eksisini minimize et" deriz. \(n\)'ye bölmek de yalnızca ölçeği değiştirir.</p>
+<p><b>Bu ifade nereden gelir? (En çok olabilirlik)</b> \(p_i^{y_i}(1-p_i)^{1-y_i}\) ifadesi bir seçim yapar: \(y_i=1\) ise ifade \(p_i\)'ye, \(y_i=0\) ise \(1-p_i\)'ye eşit olur. Yani modelin <b>gerçekte olan</b> sonuca verdiği olasılıktır.
+Örnekler bağımsız kabul edilir. Bu yüzden tüm veri setinin olasılığı (olabilirlik, likelihood) bu değerlerin <b>çarpımıdır</b>: \(L(\boldsymbol\beta)=\prod_i p_i^{y_i}(1-p_i)^{1-y_i}\).
+En iyi katsayılar bu çarpımı en büyük yapanlardır (maximum likelihood). Çarpımla çalışmak zordur. Bu yüzden logaritma alırız. Logaritma çarpımı toplama çevirir ve maksimum noktasını değiştirmez. Sonra "maksimize et" yerine "eksisini minimize et" deriz. \(n\)'ye bölmek de yalnızca ölçeği değiştirir.</p>
 <p><b>Mini örnek:</b> Üç öğrenci için gerçek etiketler \((1,1,0)\), model olasılıkları \(p=(0.9,\,0.6,\,0.2)\) olsun. Olabilirlik \(0.9\times0.6\times0.8=0.432\)'dir.
-Kayıplar sırasıyla \(-\ln0.9\approx0.105\), \(-\ln0.6\approx0.511\), \(-\ln0.8\approx0.223\) olup ortalama log-loss \(\approx0.280\)'dir. En çok katkıyı, doğru sınıfa yalnızca 0.6 olasılık verilen ikinci öğrenci yapar.</p>
+Kayıplar sırasıyla \(-\ln0.9\approx0.105\), \(-\ln0.6\approx0.511\), \(-\ln0.8\approx0.223\) olur. Ortalama log-loss \(\approx0.280\)'dir. En çok katkıyı, doğru sınıfa yalnızca 0.6 olasılık verilen ikinci öğrenci yapar.</p>
 
 $$J(\boldsymbol\beta) = -\frac{1}{n}\sum_{i=1}^{n}\Big[y_i \ln p_i + (1-y_i)\ln(1-p_i)\Big], \qquad p_i = \sigma(z_i)$$
 <ul>
-<li>Doğru sınıfa yüksek olasılık verilirse kayıp ≈ 0; yanlış sınıfa güvenle verilirse kayıp çok büyür (\(-\ln 0.01 = 4.6\)).</li>
-<li>MSE yerine log-loss kullanılır çünkü sigmoid ile birleşince <b>konveks</b> bir problem verir (tek global minimum).</li>
+<li>Doğru sınıfa yüksek olasılık verilirse kayıp ≈ 0 olur. Yanlış sınıfa güvenle olasılık verilirse kayıp çok büyür (\(-\ln 0.01 = 4.6\)).</li>
+<li>MSE yerine log-loss kullanılır. Çünkü sigmoid ile birleşince <b>konveks</b> bir problem oluşur (tek global minimum).</li>
 </ul>
 
 <h3>Gradyanın Türetilmesi</h3>
-<p>Tek örnek için \(\ell = -[y\ln p + (1-y)\ln(1-p)]\). Zincir kuralı ve \(\sigma' = p(1-p)\):</p>
+<p>Tek örnek için \(\ell = -[y\ln p + (1-y)\ln(1-p)]\). Zincir kuralı ve \(\sigma' = p(1-p)\) kullanılır:</p>
 $$\frac{\partial \ell}{\partial z} = -\frac{y}{p}\,p(1-p) + \frac{1-y}{1-p}\,p(1-p) = -y(1-p) + (1-y)p = p - y$$
 $$\Rightarrow\quad \frac{\partial J}{\partial \beta_j} = \frac{1}{n}\sum_{i=1}^{n}(p_i - y_i)\,x_{ij}, \qquad \frac{\partial J}{\partial \beta_0} = \frac{1}{n}\sum_{i=1}^{n}(p_i - y_i)$$
-<p>Kapalı form çözüm yoktur; gradient descent veya Newton tipi yöntemler (scikit-learn'de varsayılan <code>lbfgs</code>) kullanılır:</p>
+<p>Kapalı form çözüm yoktur. Bu yüzden gradient descent veya Newton tipi yöntemler kullanılır. scikit-learn varsayılan olarak <code>lbfgs</code> yöntemini kullanır:</p>
 $$\beta_j \leftarrow \beta_j - \eta\,\frac{\partial J}{\partial \beta_j}$$
 
 <h2>4) Karar Sınırı ve Eşik</h2>
 <p>Varsayılan kural: \(p \ge 0.5 \Leftrightarrow z \ge 0\) ise sınıf 1. Böylece karar sınırı \(\beta_0 + \boldsymbol\beta^\top\mathbf{x} = 0\) <b>doğrusal</b>
 bir hiper-düzlemdir (2 özellikte bir doğru). Doğrusal olmayan sınırlar için polinom özellikler (Ders 4) eklenebilir.</p>
 <p><b>Somut örnek:</b> İki özellikli bir modelde \(\beta_0=-4,\ \beta_1=1,\ \beta_2=1\) olsun. Karar sınırı \(-4+x_1+x_2=0\), yani \(x_1+x_2=4\) doğrusudur.
-\((3,3)\) noktası için \(z=2&gt;0\) → sınıf 1 (\(p=\sigma(2)\approx0.88\)); \((1,1)\) noktası için \(z=-2&lt;0\) → sınıf 0 (\(p\approx0.12\)). Doğrudan uzaklaştıkça \(|z|\) büyür ve model kararından daha emin olur;
-sınırın tam üzerindeki noktalar için \(p=0.5\)'tir. Eşiği 0.5'ten farklı bir \(t\) değerine çekmek, sınırı \(z=\ln\frac{t}{1-t}\) düzeyine <b>paralel kaydırmak</b> demektir.</p>
+\((3,3)\) noktası için \(z=2&gt;0\) → sınıf 1 (\(p=\sigma(2)\approx0.88\)). \((1,1)\) noktası için \(z=-2&lt;0\) → sınıf 0 (\(p\approx0.12\)). Sınırdan uzaklaştıkça \(|z|\) büyür ve model kararından daha emin olur.
+Sınırın tam üzerindeki noktalar için \(p=0.5\)'tir. Eşiği 0.5'ten farklı bir \(t\) değerine çekmek, sınırı \(z=\ln\frac{t}{1-t}\) düzeyine <b>paralel kaydırmak</b> demektir.</p>
 
 <div class="warn-box"><b>Dikkat:</b> 0.5 eşiği her problem için doğru değildir. Kanser taramasında recall önemliyse eşik düşürülür
-(ör. 0.3); spam filtresinde yanlış pozitif pahalıysa yükseltilir. Eşik seçimi değerlendirme metrikleriyle (Ders 20) yapılır.</div>
+(ör. 0.3). Spam filtresinde yanlış pozitif pahalıysa eşik yükseltilir. Eşik seçimi değerlendirme metrikleriyle (Ders 20) yapılır.</div>
 
 <h2>5) Çok Sınıflı Lojistik Regresyon (Softmax)</h2>
-<p>\(K\) sınıf için her sınıfa bir skor \(z_k\) hesaplanır ve <b>softmax</b> ile olasılığa çevrilir:</p>
+<p>\(K\) sınıf için her sınıfa bir skor \(z_k\) hesaplanır. Bu skorlar <b>softmax</b> ile olasılığa çevrilir:</p>
 $$P(y = k \mid \mathbf{x}) = \frac{e^{z_k}}{\sum_{j=1}^{K} e^{z_j}}$$
-<p>Burada \(z_k=\beta_{k0}+\boldsymbol\beta_k^\top\mathbf x\), \(k\). sınıfın kendi katsayılarıyla hesaplanan skordur. Üstel fonksiyon her skoru pozitif yapar; paydadaki toplam ise olasılıkların toplamını 1'e eşitler.
-<b>Mini örnek:</b> skorlar \(z=(2,1,0)\) ise \(e^2\approx7.39,\ e^1\approx2.72,\ e^0=1\), toplam \(\approx11.11\) ve olasılıklar \(\approx(0.665,\,0.245,\,0.090)\) olur. Doğru sınıf birincisiyse kayıp \(-\ln0.665\approx0.41\)'dir.</p>
+<p>Burada \(z_k=\beta_{k0}+\boldsymbol\beta_k^\top\mathbf x\). Bu, \(k\). sınıfın kendi katsayılarıyla hesaplanan skordur. Üstel fonksiyon her skoru pozitif yapar. Paydadaki toplam ise olasılıkların toplamını 1'e eşitler.
+<b>Mini örnek:</b> Skorlar \(z=(2,1,0)\) ise \(e^2\approx7.39,\ e^1\approx2.72,\ e^0=1\) olur. Toplam \(\approx11.11\)'dir. Olasılıklar \(\approx(0.665,\,0.245,\,0.090)\) olur. Doğru sınıf birincisiyse kayıp \(-\ln0.665\approx0.41\)'dir.</p>
 <p>\(K=2\) için softmax sigmoid'e indirgenir: \(\frac{e^{z_1}}{e^{z_1}+e^{z_0}}=\frac{1}{1+e^{-(z_1-z_0)}}=\sigma(z_1-z_0)\). Yani ikili lojistik regresyon, softmax'in özel bir hâlidir.</p>
 
-<p>Kayıp, çok sınıflı cross-entropy'dir: \(-\ln P(y = \text{doğru sınıf})\). scikit-learn'de <code>lbfgs</code> çözücüsü çok sınıflı veride
-varsayılan olarak multinomial (softmax) modeli kullanır; alternatif "one-vs-rest" (OvR) yaklaşımı her sınıf için ayrı ikili model eğitir.</p>
+<p>Kayıp, çok sınıflı cross-entropy'dir: \(-\ln P(y = \text{doğru sınıf})\). scikit-learn'de <code>lbfgs</code> çözücüsü, çok sınıflı veride varsayılan olarak multinomial (softmax) modeli kullanır. Alternatif "one-vs-rest" (OvR) yaklaşımı her sınıf için ayrı ikili model eğitir.</p>
 
 <h2>6) Regularizasyon</h2>
 <p>scikit-learn varsayılan olarak <b>L2</b> cezası uygular. Ceza gücü <code>C</code> ile ters orantılıdır:</p>
 $$\min_{\boldsymbol\beta}\ \tfrac{1}{2}\|\boldsymbol\beta\|^2 + C\sum_{i=1}^{n}\ell_i$$
 <ul>
 <li>Küçük <code>C</code> → güçlü regularizasyon → küçük katsayılar, daha basit model.</li>
-<li>Büyük <code>C</code> → zayıf regularizasyon. Veri tam ayrılabilirse regularizasyonsuz katsayılar sonsuza gider.</li>
+<li>Büyük <code>C</code> → zayıf regularizasyon. Veri tam ayrılabilirse, regularizasyon olmadan katsayılar sonsuza gider.</li>
 <li><code>penalty="l1"</code> (çözücü <code>liblinear</code> veya <code>saga</code>) özellik seçimi yapar (Ders 6).</li>
 </ul>
-<p><b>Neden ayrılabilir veride katsayılar sonsuza kaçar?</b> Sınıflar bir doğruyla hatasız ayrılabiliyorsa, katsayıları aynı yönde büyütmek (\(\boldsymbol\beta\to2\boldsymbol\beta\to10\boldsymbol\beta\dots\)) karar sınırını değiştirmez ama her \(|z_i|\)'yi büyütür.
-Böylece tüm \(p_i\) değerleri 0 veya 1'e yaklaşır ve log-loss sıfıra doğru azalmaya devam eder; minimum hiçbir zaman sonlu bir noktada oluşmaz. Ceza terimi \(\tfrac12\|\boldsymbol\beta\|^2\) bu büyümeye bir bedel yükleyerek çözümü sonlu ve kararlı tutar.
-Pratik sonuç: aşırı güvenli (0.9999 gibi) olasılıklar genellikle regularizasyonun zayıf kaldığının işaretidir.</p>
+<p><b>Neden ayrılabilir veride katsayılar sonsuza kaçar?</b> Sınıflar bir doğruyla hatasız ayrılabiliyorsa, katsayıları aynı yönde büyütmek (\(\boldsymbol\beta\to2\boldsymbol\beta\to10\boldsymbol\beta\dots\)) karar sınırını değiştirmez. Ama her \(|z_i|\) değerini büyütür.
+Böylece tüm \(p_i\) değerleri 0 veya 1'e yaklaşır. Log-loss sıfıra doğru azalmaya devam eder. Minimum hiçbir zaman sonlu bir noktada oluşmaz. Ceza terimi \(\tfrac12\|\boldsymbol\beta\|^2\) bu büyümenin bedelini artırır. Bu sayede çözüm sonlu ve kararlı kalır.
+Pratik sonuç: aşırı güvenli (0.9999 gibi) olasılıklar, regularizasyonun zayıf kaldığının bir işareti olabilir.</p>
 
 
 <h2>7) scikit-learn Uygulaması</h2>
@@ -236,8 +234,8 @@ p = model.predict_proba(X_te)[:, 1]          # P(y=1 | x)
 print("Accuracy:", accuracy_score(y_te, model.predict(X_te)))
 print("Log-loss:", log_loss(y_te, p))
 
-# Esigi degistirmek: y=1 sinifinin recall'unu artirmak icin 0.3
-# (dikkat: bu veri setinde y=1 "iyi huylu", y=0 "kotu huylu"dur)
+# Eşiği değiştirmek: y=1 sınıfının recall değerini artırmak için 0.3
+# (Not: bu veri setinde y=1 "iyi huylu", y=0 "kötü huylu" sınıftır)
 y_pred_03 = (p >= 0.3).astype(int)
 </code></pre>
 <table>
@@ -248,8 +246,8 @@ y_pred_03 = (p >= 0.3).astype(int)
 <tr><td><code>max_iter</code></td><td>100</td><td>Yakınsama uyarısı alırsanız artırın (ve özellikleri ölçekleyin).</td></tr>
 <tr><td><code>class_weight</code></td><td>None</td><td>"balanced" → dengesiz sınıflarda azınlık sınıfa daha çok ağırlık (Ders 57).</td></tr>
 </table>
-<div class="tip-box"><b>İpucu:</b> Katsayıları özellik önemi gibi yorumlamak için özellikleri önce <code>StandardScaler</code> ile ölçekleyin;
-aksi hâlde katsayı büyüklüğü birime bağlı olur.</div>
+<div class="tip-box"><b>İpucu:</b> Katsayıları özellik önemi olarak yorumlamak için özellikleri önce <code>StandardScaler</code> ile ölçekleyin.
+Ölçeklemezseniz katsayı büyüklüğü birime bağlı olur.</div>
 
 <h2>✍️ Çözümlü Örnekler</h2>
 
@@ -262,20 +260,20 @@ aksi hâlde katsayı büyüklüğü birime bağlı olur.</div>
 <li>\(\sigma(-1) = 1/(1+e^{1}) = 1/3.718 = 0.269\) (simetriden: \(1 - \sigma(1) = 1 - 0.731\)).</li>
 </ol>
 <p><b>Sonuç:</b> 0.5, 0.881, 0.269.</p>
-<div class="tip-box"><b>Sık yapılan hata:</b> \(e^{-z}\) yerine \(e^{z}\) yazmak; o zaman fonksiyon ters döner ve büyük \(z\) küçük olasılık verir.</div>
+<div class="tip-box"><b>Sık yapılan hata:</b> \(e^{-z}\) yerine \(e^{z}\) yazmak. O zaman fonksiyon ters döner. Büyük \(z\) küçük olasılık verir.</div>
 
 <h3>Örnek 2 (Kolay) — Katsayıyı odds ratio olarak yorumlamak</h3>
 <p><b>Soru:</b> "Günlük çalışma saati" katsayısı \(\beta_1 = 0.7\). Bir saat fazla çalışmak geçme odds'unu nasıl değiştirir? Başlangıçta \(p = 0.5\) ise yeni olasılık nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>Odds ratio \(= e^{0.7} = 2.014\) → odds yaklaşık <b>2 katına</b> çıkar.</li>
+<li>Odds ratio \(= e^{0.7} = 2.014\). Odds yaklaşık <b>2 katına</b> çıkar.</li>
 <li>\(p = 0.5\) → odds = 1 → yeni odds = 2.014 → \(p' = 2.014/(1+2.014) = 0.668\).</li>
 </ol>
-<p><b>Sonuç:</b> Odds ×2.01; olasılık 0.50 → 0.67.</p>
-<div class="tip-box"><b>İpucu:</b> "Olasılık 0.7 artar" demek yanlıştır; \(\beta\) log-odds ölçeğindedir. Olasılık artışı başlangıç noktasına bağlıdır.</div>
+<p><b>Sonuç:</b> Odds ×2.01. Olasılık 0.50 → 0.67.</p>
+<div class="tip-box"><b>İpucu:</b> "Olasılık 0.7 artar" demek yanlıştır. \(\beta\) log-odds ölçeğindedir. Olasılık artışı başlangıç noktasına bağlıdır.</div>
 
 <h3>Örnek 3 (Orta) — Log-loss hesabı</h3>
-<p><b>Soru:</b> \(y = (1, 0, 1)\), modelin \(P(y=1)\) tahminleri \(p = (0.9, 0.2, 0.6)\). Ortalama log-loss nedir?</p>
+<p><b>Soru:</b> \(y = (1, 0, 1)\). Modelin \(P(y=1)\) tahminleri \(p = (0.9, 0.2, 0.6)\). Ortalama log-loss nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Örnek 1 (y=1): \(-\ln 0.9 = 0.105\).</li>
@@ -283,7 +281,7 @@ aksi hâlde katsayı büyüklüğü birime bağlı olur.</div>
 <li>Örnek 3 (y=1): \(-\ln 0.6 = 0.511\).</li>
 <li>Ortalama: \((0.105 + 0.223 + 0.511)/3 = 0.280\).</li>
 </ol>
-<p><b>Sonuç:</b> \(J \approx 0.280\). En büyük katkı en "kararsız" doğru tahmin olan 3. örnekten geliyor.</p>
+<p><b>Sonuç:</b> \(J \approx 0.280\). En büyük katkı, en "kararsız" doğru tahmin olan 3. örnekten gelir.</p>
 <div class="tip-box"><b>Sık yapılan hata:</b> y = 0 olan örnekte \(-\ln p\) yazmak. Negatif sınıf için doğru sınıfın olasılığı \(1 - p\)'dir.</div>
 
 <h3>Örnek 4 (Orta) — Bir gradient descent adımı</h3>
@@ -295,8 +293,8 @@ aksi hâlde katsayı büyüklüğü birime bağlı olur.</div>
 <li>\(\partial J/\partial\beta_1 = (0.5 \cdot 1 + (-0.5) \cdot 2)/2 = (0.5 - 1)/2 = -0.25\).</li>
 <li>Güncelleme: \(\beta_0 = 0 - 0.5(0) = 0\), \(\beta_1 = 0 - 0.5(-0.25) = 0.125\).</li>
 </ol>
-<p><b>Sonuç:</b> \(\beta_0 = 0,\ \beta_1 = 0.125\). Yeni olasılıklar \(\sigma(0.125) = 0.531\) ve \(\sigma(0.25) = 0.562\): x = 2 olan pozitif örnek daha yüksek olasılık almaya başladı.</p>
-<div class="tip-box"><b>İpucu:</b> Gradyanın biçimi \((p - y)x\), doğrusal regresyondaki \((\hat y - y)x\) ile aynıdır — tek fark \(\hat y\) yerine \(\sigma(z)\) kullanılmasıdır.</div>
+<p><b>Sonuç:</b> \(\beta_0 = 0,\ \beta_1 = 0.125\). Yeni olasılıklar \(\sigma(0.125) = 0.531\) ve \(\sigma(0.25) = 0.562\). x = 2 olan pozitif örnek, daha yüksek olasılık almaya başladı.</p>
+<div class="tip-box"><b>İpucu:</b> Gradyanın biçimi \((p - y)x\), doğrusal regresyondaki \((\hat y - y)x\) ile aynıdır. Tek fark, \(\hat y\) yerine \(\sigma(z)\) kullanılmasıdır.</div>
 
 <h3>Örnek 5 (Orta) — Karar sınırı</h3>
 <p><b>Soru:</b> \(\beta_0 = -3,\ \beta_1 = 1,\ \beta_2 = 2\). Karar sınırının denklemi nedir? (1, 1) ve (2, 1) noktaları hangi sınıfa gider?</p>
@@ -306,61 +304,61 @@ aksi hâlde katsayı büyüklüğü birime bağlı olur.</div>
 <li>(1, 1): \(z = -3 + 1 + 2 = 0\) → \(p = 0.5\) → tam sınırın üzerinde (eşik ≥ 0.5 ise sınıf 1).</li>
 <li>(2, 1): \(z = -3 + 2 + 2 = 1\) → \(p = 0.731\) → sınıf 1.</li>
 </ol>
-<p><b>Sonuç:</b> \(x_1 + 2x_2 = 3\); (1,1) sınırda (p = 0.5), (2,1) sınıf 1 (p = 0.731).</p>
-<div class="tip-box"><b>İpucu:</b> Tüm katsayıları 10 ile çarpmak karar sınırını <b>değiştirmez</b> ama olasılıkları 0/1'e iter (aşırı güven). Regularizasyon bunu engeller.</div>
+<p><b>Sonuç:</b> \(x_1 + 2x_2 = 3\). (1,1) sınırda (p = 0.5). (2,1) sınıf 1 (p = 0.731).</p>
+<div class="tip-box"><b>İpucu:</b> Tüm katsayıları 10 ile çarpmak karar sınırını <b>değiştirmez</b>. Ama olasılıkları 0 veya 1'e iter (aşırı güven). Regularizasyon bunu engeller.</div>
 
 <h3>Örnek 6 (Zor) — Softmax ile üç sınıf</h3>
-<p><b>Soru:</b> Bir örnek için sınıf skorları \(z = (2,\ 1,\ 0)\). Softmax olasılıkları ve doğru sınıf 2. sınıfsa kayıp nedir?</p>
+<p><b>Soru:</b> Bir örnek için sınıf skorları \(z = (2,\ 1,\ 0)\). Softmax olasılıkları nedir? Doğru sınıf 2. sınıfsa kayıp nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>\(e^2 = 7.389,\ e^1 = 2.718,\ e^0 = 1\); toplam 11.107.</li>
+<li>\(e^2 = 7.389,\ e^1 = 2.718,\ e^0 = 1\). Toplam 11.107.</li>
 <li>Olasılıklar: \(7.389/11.107 = 0.665\), \(2.718/11.107 = 0.245\), \(1/11.107 = 0.090\).</li>
 <li>Kayıp: \(-\ln 0.245 = 1.408\).</li>
 </ol>
-<p><b>Sonuç:</b> \(P = (0.665,\ 0.245,\ 0.090)\); kayıp ≈ 1.41. Tahmin 1. sınıf, yani bu örnek yanlış sınıflanıyor.</p>
-<div class="tip-box"><b>İpucu:</b> Tüm skorlara aynı sabiti eklemek softmax'ı değiştirmez; sayısal kararlılık için uygulamalar \(z - \max(z)\) kullanır. İki sınıfta softmax, sigmoid'e indirgenir.</div>
+<p><b>Sonuç:</b> \(P = (0.665,\ 0.245,\ 0.090)\). Kayıp ≈ 1.41. Model 1. sınıfı seçer. Bu örnek yanlış sınıflanır.</p>
+<div class="tip-box"><b>İpucu:</b> Tüm skorlara aynı sabiti eklemek softmax'ı değiştirmez. Sayısal kararlılık için uygulamalar \(z - \max(z)\) kullanır. İki sınıfta softmax, sigmoid'e indirgenir.</div>
 
 <h3>Örnek 7 (Orta) — Eşiği değiştirince ne olur?</h3>
-<p><b>Soru:</b> Bir tarama testinde 6 hastanın gerçek durumu \(y = (1, 1, 1, 0, 0, 0)\), modelin verdiği olasılıklar \(p = (0.9,\ 0.6,\ 0.4,\ 0.35,\ 0.2,\ 0.1)\). Eşik 0.5 ve 0.3 için kaç hasta yakalanır, kaç sağlıklı kişiye yanlış alarm verilir? Recall (\(TP/(TP+FN)\)) ve precision (\(TP/(TP+FP)\)) nedir?</p>
+<p><b>Soru:</b> Bir tarama testinde 6 hastanın gerçek durumu \(y = (1, 1, 1, 0, 0, 0)\). Modelin verdiği olasılıklar \(p = (0.9,\ 0.6,\ 0.4,\ 0.35,\ 0.2,\ 0.1)\). Eşik 0.5 ve 0.3 için kaç hasta yakalanır? Kaç sağlıklı kişiye yanlış alarm verilir? Recall (\(TP/(TP+FN)\)) ve precision (\(TP/(TP+FP)\)) nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>Eşik 0.5: pozitif tahmin edilenler 0.9 ve 0.6 → ikisi de gerçekten hasta. \(TP=2,\ FP=0,\ FN=1\) (0.4 olan hasta kaçtı). Recall \(=2/3\approx0.67\), precision \(=2/2=1\).</li>
-<li>Eşik 0.3: pozitifler 0.9, 0.6, 0.4, 0.35 → \(TP=3,\ FP=1,\ FN=0\). Recall \(=3/3=1\), precision \(=3/4=0.75\).</li>
+<li>Eşik 0.5: pozitif tahmin edilenler 0.9 ve 0.6. İkisi de gerçekten hasta. \(TP=2,\ FP=0,\ FN=1\) (0.4 olan hasta kaçtı). Recall \(=2/3\approx0.67\), precision \(=2/2=1\).</li>
+<li>Eşik 0.3: pozitifler 0.9, 0.6, 0.4, 0.35. \(TP=3,\ FP=1,\ FN=0\). Recall \(=3/3=1\), precision \(=3/4=0.75\).</li>
 </ol>
-<p><b>Sonuç:</b> Eşiği düşürmek kaçan hastayı yakaladı (recall 0.67 → 1) ama bir sağlıklı kişiye yanlış alarm verdi (precision 1 → 0.75). Model ve katsayılar <b>aynı</b>; yalnızca karar kuralı değişti.</p>
-<div class="tip-box"><b>İpucu:</b> Eşik, modelin değil kararın parçasıdır. Hangi hatanın daha pahalı olduğu (kaçan hasta mı, gereksiz tetkik mi) alan bilgisiyle belirlenir ve eşik doğrulama verisinde seçilir.</div>
+<p><b>Sonuç:</b> Eşiği düşürmek kaçan hastayı yakaladı (recall 0.67 → 1). Ama bir sağlıklı kişiye yanlış alarm verdi (precision 1 → 0.75). Model ve katsayılar <b>aynıdır</b>. Yalnızca karar kuralı değişti.</p>
+<div class="tip-box"><b>İpucu:</b> Eşik, modelin değil kararın parçasıdır. Hangi hatanın daha pahalı olduğunu alan bilgisi belirler (kaçan hasta mı, gereksiz tetkik mi). Eşik, doğrulama verisinde seçilir.</div>
 
 <h2>Sık Yapılan Hatalar ve Kavram Yanılgıları</h2>
 <ul>
-<li><b>"Çıktı 0.8 ise bu örnek %80 ihtimalle pozitiftir."</b> Bu yorum ancak model iyi <b>kalibre</b> edilmişse (0.8 dediği örneklerin gerçekten yaklaşık %80'i pozitifse) geçerlidir. Güçlü regularizasyon, sınıf ağırlıkları veya örnekleme olasılıkları kaydırabilir; gerekirse kalibrasyon eğrisiyle kontrol edin.</li>
-<li><b>Karar sınırını eğri sanmak.</b> Sigmoid eğridir ama karar sınırı \(z = 0\) olduğu için özellik uzayında doğrusaldır. Eğri sınır gerekiyorsa özellik dönüşümü (polinom, etkileşim) eklemek gerekir.</li>
-<li><b>Dengesiz veride accuracy'ye güvenmek.</b> Örneklerin %95'i negatifse "hep 0 de" kuralı %95 doğruluk verir. Log-loss, recall/precision veya ROC-AUC gibi metriklere bakılmalı, gerekirse <code>class_weight="balanced"</code> kullanılmalıdır.</li>
-<li><b>Yakınsama uyarısını görmezden gelmek.</b> <code>ConvergenceWarning</code> çoğu zaman ölçeklenmemiş özelliklerden kaynaklanır; çözüm önce <code>StandardScaler</code>, sonra gerekirse <code>max_iter</code>'ı artırmaktır.</li>
+<li><b>"Çıktı 0.8 ise bu örnek %80 olasılıkla pozitiftir."</b> Bu yorum yalnızca model iyi <b>kalibre</b> edilmişse geçerlidir. Yani 0.8 dediği örneklerin gerçekten yaklaşık %80'i pozitifse. Güçlü regularizasyon, sınıf ağırlıkları veya örnekleme olasılıkları bunu kaydırabilir. Gerekirse kalibrasyon eğrisiyle kontrol edin.</li>
+<li><b>Karar sınırını eğri sanmak.</b> Sigmoid eğridir. Ama karar sınırı \(z = 0\) olduğu için özellik uzayında doğrusaldır. Eğri bir sınır gerekiyorsa özellik dönüşümü (polinom, etkileşim) ekleyin.</li>
+<li><b>Dengesiz veride accuracy'ye güvenmek.</b> Örneklerin %95'i negatifse "hep 0 de" kuralı %95 doğruluk verir. Log-loss, recall/precision veya ROC-AUC gibi metriklere bakın. Gerekirse <code>class_weight="balanced"</code> kullanın.</li>
+<li><b>Yakınsama uyarısını görmezden gelmek.</b> <code>ConvergenceWarning</code> uyarısının sık nedeni, ölçeklenmemiş özelliklerdir. Çözüm önce <code>StandardScaler</code>, sonra gerekirse <code>max_iter</code> değerini artırmaktır.</li>
 </ul>
 
-<p><b>Sahada nerede?</b> Bankacılıkta kredi temerrüt olasılığını tahmin eden skorkartların büyük bölümü lojistik regresyona dayanır; katsayıların odds ratio olarak açıklanabilmesi, kararın müşteriye ve denetçiye gerekçelendirilmesini kolaylaştırır. Tıpta bir hastalığın risk faktörleri (yaş, sigara, tansiyon) çoğu zaman odds ratio'larla raporlanır. Pazarlamada müşteri kaybı (churn) ve reklam tıklanma olasılığı tahmini, e-postada spam filtreleme de lojistik regresyonun klasik kullanım alanlarıdır; çok büyük ölçekli sistemlerde bile hızlı ve kalibre olasılık verdiği için sıkça başlangıç modeli olarak kullanılır.</p>
+<p><b>Gerçek kullanım alanları:</b> Bankacılıkta kredi temerrüt olasılığını tahmin eden skorkartların büyük bölümü lojistik regresyona dayanır. Katsayıların odds ratio olarak açıklanabilmesi, kararın müşteriye ve denetçiye gerekçelendirilmesini kolaylaştırır. Tıpta bir hastalığın risk faktörleri (yaş, sigara, tansiyon) odds ratio'larla raporlanır. Pazarlamada müşteri kaybı (churn) ve reklam tıklanma olasılığı tahmini yapılır. E-postada spam filtreleme de lojistik regresyonun klasik kullanım alanlarındandır. Çok büyük ölçekli sistemlerde bile model hızlıdır ve kalibre olasılık verir. Bu yüzden sık sık başlangıç modeli olarak kullanılır.</p>
 
 <h2>Alıştırmalar</h2>
 <ol>
 <li>\(p = 0.2\) için odds ve log-odds nedir?
 <details><summary>Cevabı göster</summary>odds = 0.2/0.8 = 0.25; log-odds = ln 0.25 = −1.386.</details></li>
 <li>Bir modelin y = 1 olan örneğe verdiği olasılık 0.01 ise o örneğin log-loss katkısı nedir?
-<details><summary>Cevabı göster</summary>−ln 0.01 ≈ 4.605 — güvenle yanlış tahmin çok ağır cezalandırılır.</details></li>
+<details><summary>Cevabı göster</summary>−ln 0.01 ≈ 4.605. Güvenle yanlış tahmin çok ağır cezalandırılır.</details></li>
 <li>\(\beta_1 = -0.5\) olan bir özellik bir birim artarsa odds nasıl değişir?
 <details><summary>Cevabı göster</summary>e^(−0.5) ≈ 0.607 katına iner (yaklaşık %39 azalır).</details></li>
 <li>Örnek 4'te ikinci adımın \(\beta_1\) gradyanını hesaplayın.
 <details><summary>Cevabı göster</summary>z = (0.125, 0.25), β₀ = 0 → p = (0.531, 0.562); p − y = (0.531, −0.438); ∂J/∂β₁ = (0.531·1 + (−0.438)·2)/2 = (0.531 − 0.876)/2 ≈ −0.172; ∂J/∂β₀ = (0.531 − 0.438)/2 ≈ 0.047.</details></li>
 <li>Neden lojistik regresyonda MSE yerine log-loss kullanılır?
-<details><summary>Cevabı göster</summary>Sigmoid + MSE konveks değildir (yerel minimumlar, düz bölgelerde küçük gradyan); log-loss konvekstir ve olasılıksal olarak maksimum olabilirlik tahminine karşılık gelir.</details></li>
+<details><summary>Cevabı göster</summary>Sigmoid + MSE konveks değildir. Yerel minimumlar ve düz bölgelerde küçük gradyan oluşur. Log-loss konvekstir ve olasılıksal olarak maksimum olabilirlik tahminine karşılık gelir.</details></li>
 </ol>
 
 <div class="info-box">
 <b>📌 Özet</b>
 <ul>
-<li>\(P(y=1\mid\mathbf{x}) = \sigma(\beta_0 + \boldsymbol\beta^\top\mathbf{x})\); model log-odds'u doğrusal modeller.</li>
+<li>\(P(y=1\mid\mathbf{x}) = \sigma(\beta_0 + \boldsymbol\beta^\top\mathbf{x})\). Model log-odds'u doğrusal modeller.</li>
 <li>\(e^{\beta_j}\) = odds ratio: bir birim artışta odds kaç katına çıkar.</li>
-<li>Kayıp: log-loss; gradyan \(\frac1n\sum (p_i - y_i)\mathbf{x}_i\); konveks problem.</li>
-<li>Karar sınırı doğrusal; eşik probleme göre seçilir.</li>
+<li>Kayıp: log-loss. Gradyan \(\frac1n\sum (p_i - y_i)\mathbf{x}_i\). Problem konvekstir.</li>
+<li>Karar sınırı doğrusaldır. Eşik probleme göre seçilir.</li>
 <li>Çok sınıf: softmax. Regularizasyon: <code>C</code> (küçük C = güçlü ceza).</li>
 </ul>
 </div>
@@ -372,7 +370,7 @@ Sonraki ➡️: <a href="/blog/ML/data8/index.html">8. Support Vector Machine</a
 </p>
 
             </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

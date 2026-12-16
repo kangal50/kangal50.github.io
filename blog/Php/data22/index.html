@@ -154,16 +154,16 @@
 <li>PDO ile MySQL'e güvenli bağlantı kurmak (DSN, charset, <code>ERRMODE_EXCEPTION</code>).</li>
 <li>Hazırlanmış sorgular (<code>prepare</code> / <code>execute</code>) ile CRUD (Create, Read, Update, Delete) işlemleri yapmak.</li>
 <li><code>fetch</code>, <code>fetchAll</code>, <code>fetchColumn</code>, <code>rowCount</code>, <code>lastInsertId</code> farklarını bilmek.</li>
-<li>Transaction (<code>beginTransaction</code> / <code>commit</code> / <code>rollBack</code>) ile çok adımlı işlemleri bütün halinde yapmak.</li>
-<li>SQL enjeksiyonunun nasıl oluştuğunu ve neden prepared statement ile önlendiğini açıklamak.</li>
+<li>Transaction (<code>beginTransaction</code> / <code>commit</code> / <code>rollBack</code>) ile çok adımlı işlemleri tek bütün olarak yapmak.</li>
+<li>SQL enjeksiyonunun nasıl oluştuğunu açıklamak ve prepared statement ile neden önlendiğini bilmek.</li>
 </ul>
 </div>
 
 <h3>1. PDO nedir?</h3>
-<p><b>PDO</b> (PHP Data Objects), PHP'nin veritabanlarına erişmek için sunduğu <b>ortak arayüzdür</b>. Aynı kodla MySQL, PostgreSQL, SQLite gibi farklı veritabanlarına bağlanabilirsin; yalnızca bağlantı dizesi (DSN) değişir. Eski <code>mysql_*</code> fonksiyonları PHP 7'de kaldırılmıştır; <code>mysqli</code> yalnızca MySQL'e özeldir. Bu derste PDO kullanıyoruz.</p>
+<p><b>PDO</b> (PHP Data Objects), PHP'nin veritabanlarına erişmek için sunduğu <b>ortak arayüzdür</b>. Aynı kodla MySQL, PostgreSQL ve SQLite gibi farklı veritabanlarına bağlanabilirsin. Değişen yalnızca bağlantı dizesidir (DSN). Eski <code>mysql_*</code> fonksiyonları PHP 7'de kaldırılmıştır. <code>mysqli</code> yalnızca MySQL'e özeldir. Bu derste PDO kullanıyoruz.</p>
 
 <div class="sezgi-kutu">
-<b>💡 Sezgi — prepared statement:</b> Sorguyu bir form gibi düşün: önce boşlukları olan şablonu (<code>SELECT * FROM ogrenci WHERE no = ?</code>) veritabanına gönderirsin, veritabanı onu derler. Sonra boşluklara değerleri ayrı bir kanaldan doldurursun. Değer ne içerirse içersin <b>yalnızca veri</b> olarak işlenir, SQL komutu olarak asla çalıştırılmaz.
+<b>💡 Temel fikir — prepared statement:</b> Sorgu önce şablon olarak veritabanına gönderilir. Şablonda boşluklar vardır, örneğin <code>SELECT * FROM ogrenci WHERE no = ?</code>. Veritabanı şablonu derler. Sonra boşluklara değerler ayrı bir kanaldan eklenir. Değer ne içerirse içersin <b>yalnızca veri</b> olarak işlenir. SQL komutu olarak asla çalıştırılmaz.
 </div>
 
 <h3>2. Örnek tablo</h3>
@@ -178,7 +178,7 @@ INSERT INTO ogrenciler (ad, bolum, ortalama) VALUES
 ('Ali Kaya', 'Bilgisayar', 3.10),
 ('Ayşe Demir', 'Bilgisayar', 3.65),
 ('Mert Can', 'Elektrik', 2.40);</code></pre>
-<p><code>utf8mb4</code>, emoji dahil tüm Unicode karakterleri destekleyen MySQL karakter kümesidir (MySQL'in eski <code>utf8</code>'i yalnızca 3 baytlık karakterleri tutar). <code>InnoDB</code>, transaction ve yabancı anahtar destekleyen depolama motorudur.</p>
+<p><code>utf8mb4</code>, emoji dahil tüm Unicode karakterleri destekleyen MySQL karakter kümesidir. MySQL'in eski <code>utf8</code> kümesi yalnızca 3 baytlık karakterleri tutar. <code>InnoDB</code>, transaction ve yabancı anahtarı destekleyen depolama motorudur.</p>
 
 <h3>3. Bağlantı</h3>
 <pre><code>&lt;?php
@@ -197,9 +197,9 @@ try {
 }
 return $pdo;</code></pre>
 <ul>
-<li><b>DSN</b> (Data Source Name): sürücü adı + sunucu + veritabanı + karakter kümesi.</li>
-<li><code>ERRMODE_EXCEPTION</code> PHP 8'de varsayılandır, yine de açıkça yazmak iyi alışkanlıktır.</li>
-<li>Hata mesajını (şifre ve sunucu bilgisi içerebilir) kullanıcıya gösterme; log'a yaz.</li>
+<li><b>DSN</b> (Data Source Name): sürücü adı, sunucu, veritabanı ve karakter kümesini içerir.</li>
+<li><code>ERRMODE_EXCEPTION</code> PHP 8'de varsayılandır. Yine de açıkça yazmak iyi bir alışkanlıktır.</li>
+<li>Hata mesajını kullanıcıya gösterme. Mesaj şifre ve sunucu bilgisi içerebilir. Mesajı log'a yaz.</li>
 </ul>
 
 <h3>4. CRUD işlemleri</h3>
@@ -226,10 +226,10 @@ $ogr = $st-&gt;fetch();          // tek satır dizi; bulunamazsa false
 $sayi = $pdo-&gt;query("SELECT COUNT(*) FROM ogrenciler")-&gt;fetchColumn();  // 3 (PHP 8.1+ ile int; DECIMAL sütunlar yine string gelir)</code></pre>
 <table>
 <tr><th>Metot</th><th>Döndürdüğü</th></tr>
-<tr><td><code>fetch()</code></td><td>Sıradaki satır (dizi) veya satır kalmadıysa <code>false</code></td></tr>
-<tr><td><code>fetchAll()</code></td><td>Tüm satırlar (dizi dizisi); sonuç yoksa <code>[]</code></td></tr>
+<tr><td><code>fetch()</code></td><td>Sıradaki satır (dizi). Satır kalmadıysa <code>false</code></td></tr>
+<tr><td><code>fetchAll()</code></td><td>Tüm satırlar (dizi dizisi). Sonuç yoksa <code>[]</code></td></tr>
 <tr><td><code>fetchColumn()</code></td><td>Sıradaki satırın ilk sütunu</td></tr>
-<tr><td><code>rowCount()</code></td><td>INSERT/UPDATE/DELETE'te etkilenen satır sayısı (MySQL'de UPDATE, değeri gerçekten değişmeyen satırı saymaz)</td></tr>
+<tr><td><code>rowCount()</code></td><td>INSERT, UPDATE veya DELETE ile etkilenen satır sayısı. MySQL'de UPDATE, değeri gerçekten değişmeyen satırı saymaz.</td></tr>
 <tr><td><code>$pdo-&gt;lastInsertId()</code></td><td>Son eklenen AUTO_INCREMENT değeri (string)</td></tr>
 </table>
 
@@ -251,22 +251,22 @@ $st-&gt;execute([99]);
 echo $st-&gt;rowCount();   // 0 — böyle bir kayıt yok, hata DEĞİL</code></pre>
 
 <h3>5. SQL enjeksiyonu</h3>
-<p><b>SQL enjeksiyonu</b> (SQL injection), kullanıcı girdisinin sorgu metnine doğrudan eklenmesiyle saldırganın sorgunun anlamını değiştirmesidir. OWASP listesinde yıllardır en tehlikeli açıklar arasındadır.</p>
+<p><b>SQL enjeksiyonu</b> (SQL injection), kullanıcı girdisinin sorgu metnine doğrudan eklenmesiyle oluşur. Saldırgan bu yolla sorgunun anlamını değiştirir. OWASP listesinde yıllardır en tehlikeli açıklar arasındadır.</p>
 <div class="anti-pattern">
 <h4>⚠️ Asla böyle yazma</h4>
 <div class="bad">$sql = "SELECT * FROM kullanicilar WHERE eposta = '" . $_POST['eposta'] . "' AND sifre = '" . $_POST['sifre'] . "'";</div>
 <p>Saldırgan e-posta alanına <code>' OR '1'='1' -- </code> yazarsa sorgu şuna dönüşür:</p>
 <div class="bad">SELECT * FROM kullanicilar WHERE eposta = '' OR '1'='1' -- ' AND sifre = '...'</div>
-<p><code>--</code> sonrası yorum olur; <code>'1'='1'</code> her satır için doğrudur → ilk kullanıcı (çoğu zaman admin) olarak giriş yapılır.</p>
+<p><code>--</code> sonrası yorum olur. <code>'1'='1'</code> her satır için doğrudur. Sonuçta ilk kullanıcı (çoğu zaman admin) olarak giriş yapılır.</p>
 <div class="good">$st = $pdo-&gt;prepare("SELECT * FROM kullanicilar WHERE eposta = ?");
 $st-&gt;execute([$_POST['eposta']]);
 $k = $st-&gt;fetch();
 if ($k &amp;&amp; password_verify($_POST['sifre'], $k['sifre_hash'])) { /* giriş */ }</div>
 </div>
-<p><b>Sınır:</b> Yer tutucular yalnızca <b>değerler</b> için çalışır; tablo/sütun adı veya <code>ORDER BY</code> yönü için kullanılamaz. Bunlar kullanıcıdan geliyorsa izin listesiyle doğrula: <code>$sira = in_array($_GET['s'], ['ad','ortalama'], true) ? $_GET['s'] : 'ad';</code></p>
+<p><b>Sınır:</b> Yer tutucular yalnızca <b>değerler</b> için çalışır. Tablo veya sütun adı ya da <code>ORDER BY</code> yönü için kullanılamaz. Bunlar kullanıcıdan geliyorsa izin listesiyle doğrula: <code>$sira = in_array($_GET['s'], ['ad','ortalama'], true) ? $_GET['s'] : 'ad';</code></p>
 
 <h3>6. Transaction</h3>
-<p><b>Transaction</b> (işlem bloğu), birden çok SQL komutunu "hepsi ya da hiçbiri" mantığıyla çalıştırır. Bu özellik <b>ACID</b> ilkelerinin <i>Atomicity</i> (bölünmezlik) kısmıdır. Klasik örnek: para transferi — bir hesaptan düşüp diğerine eklemeden biri başarısız olursa para yok olmamalı.</p>
+<p><b>Transaction</b> (işlem bloğu), birden çok SQL komutunu "hepsi ya da hiçbiri" mantığıyla çalıştırır. Bu özellik <b>ACID</b> ilkelerinin <i>Atomicity</i> (bölünmezlik) kısmıdır. Klasik örnek para transferidir. Bir hesaptan para düşülür, diğerine eklenir. Adımlardan biri başarısız olursa para yok olmamalıdır.</p>
 <pre><code>&lt;?php
 function transfer(PDO $pdo, int $kimden, int $kime, float $tutar): void {
     try {
@@ -317,7 +317,7 @@ $st-&gt;execute(["Bilgisayar"]);
 foreach ($st as $s) {                 // PDOStatement doğrudan foreach ile gezilebilir
     echo "{$s['ad']}: {$s['ortalama']}\n";
 }</code></pre>
-<p><b>Çözüm:</b> Filtre sonrası Ali (3.10) ve Ayşe (3.65) kalır; azalan sıralama Ayşe'yi öne alır. DECIMAL sütunlar PDO'dan string olarak gelir (<code>"3.65"</code>).</p>
+<p><b>Çözüm:</b> Filtre sonrası Ali (3.10) ve Ayşe (3.65) kalır. Azalan sıralama Ayşe'yi öne alır. DECIMAL sütunlar PDO'dan string olarak gelir (<code>"3.65"</code>).</p>
 <div class="sonuc"><b>Sonuç:</b><br><code>Ayşe Demir: 3.65</code><br><code>Ali Kaya: 3.10</code></div>
 </div>
 
@@ -333,8 +333,8 @@ $st-&gt;execute([$id]);
 $o = $st-&gt;fetch();
 if ($o === false) { http_response_code(404); exit("Bulunamadı"); }
 echo htmlspecialchars($o["ad"]);</code></pre>
-<p><b>Çözüm:</b> <code>fetch()</code> satır yoksa <code>false</code> döndürür; bu, istisna (exception) değil normal bir durumdur. <code>filter_input</code> ile id'nin tam sayı olduğu önceden doğrulanır.</p>
-<div class="sonuc"><b>Sonuç:</b> id=42 → 404 "Bulunamadı"; id=abc → 400 "Geçersiz id"; id=2 → "Ayşe Demir".</div>
+<p><b>Çözüm:</b> <code>fetch()</code> satır yoksa <code>false</code> döndürür. Bu bir istisna (exception) değil, normal bir durumdur. <code>filter_input</code> ile id'nin tam sayı olduğu önceden doğrulanır.</p>
+<div class="sonuc"><b>Sonuç:</b> id=42 → 404 "Bulunamadı". id=abc → 400 "Geçersiz id". id=2 → "Ayşe Demir".</div>
 </div>
 
 <div class="ornek">
@@ -342,16 +342,16 @@ echo htmlspecialchars($o["ad"]);</code></pre>
 <p><b>Soru:</b> <code>$sql = "SELECT * FROM ogrenciler WHERE id = " . $_GET['id'];</code> satırına <code>id=0 OR 1=1</code> gönderilirse kaç satır döner? <code>id=1; DROP TABLE ogrenciler</code> ne olur?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>Sorgu <code>... WHERE id = 0 OR 1=1</code> olur. <code>1=1</code> her satır için doğru → <b>tüm satırlar</b> (3) döner.</li>
-<li>İkinci girdide sorgu <code>... WHERE id = 1; DROP TABLE ogrenciler</code> olur. PDO MySQL sürücüsünde emülasyon kapalıyken (<code>EMULATE_PREPARES = false</code>) tek <code>query</code> çağrısında birden çok komut çalıştırılmaz; ama emülasyon açıkken bazı yapılandırmalarda çoklu komut çalışabilir. Her durumda veri sızdırma (UNION SELECT) mümkündür.</li>
-<li>Prepared statement ile <code>"0 OR 1=1"</code> tek bir değer olarak <code>id</code> sütunuyla karşılaştırılır; int sütunla karşılaştırmada MySQL baştaki "0"ı alır → id = 0 → 0 satır.</li>
+<li>Sorgu <code>... WHERE id = 0 OR 1=1</code> olur. <code>1=1</code> her satır için doğrudur. Sonuç: <b>tüm satırlar</b> (3) döner.</li>
+<li>İkinci girdide sorgu <code>... WHERE id = 1; DROP TABLE ogrenciler</code> olur. PDO MySQL sürücüsünde emülasyon kapalıyken (<code>EMULATE_PREPARES = false</code>) tek <code>query</code> çağrısında birden çok komut çalıştırılmaz. Emülasyon açıkken ise bazı yapılandırmalarda çoklu komut çalışabilir. Her durumda veri sızdırma (UNION SELECT) mümkündür.</li>
+<li>Prepared statement ile <code>"0 OR 1=1"</code> tek bir değer olarak alınır ve <code>id</code> sütunuyla karşılaştırılır. Tam sayı sütunla karşılaştırmada MySQL baştaki "0"ı alır. Yani id = 0 olur ve 0 satır döner.</li>
 </ol>
 <div class="sonuc"><b>Sonuç:</b> Birleştirmeyle: 3 satır (açık var). Prepared statement ile: 0 satır (güvenli).</div>
 </div>
 
 <div class="ornek">
 <h4><span class="etiket orta">Orta</span> Örnek 4 — Toplu ekleme ve aynı sorguyu yeniden kullanma</h4>
-<p><b>Soru:</b> Aşağıdaki diziyi tek bir prepare ile ekle ve toplam eklenen satır sayısını yazdır.</p>
+<p><b>Soru:</b> Aşağıdaki diziyi tek bir prepare ile ekle. Toplam eklenen satır sayısını yazdır.</p>
 <pre><code>&lt;?php
 $yeni = [["Can Er", "Makine", 2.9], ["Ece Su", "Bilgisayar", 3.4], ["Nil Ay", "Elektrik", 3.1]];
 $st = $pdo-&gt;prepare("INSERT INTO ogrenciler (ad, bolum, ortalama) VALUES (?, ?, ?)");
@@ -363,13 +363,13 @@ foreach ($yeni as $satir) {
 }
 $pdo-&gt;commit();
 echo "$toplam kayıt eklendi";</code></pre>
-<p><b>Çözüm:</b> Sorgu bir kez derlenir, 3 kez farklı değerlerle çalıştırılır (her <code>rowCount</code> = 1). Transaction içine almak hem tutarlılık sağlar hem de çok sayıda satırda belirgin hız kazandırır (her satır için ayrı diske yazma/commit yapılmaz).</p>
+<p><b>Çözüm:</b> Sorgu bir kez derlenir. Üç kez farklı değerlerle çalıştırılır. Her <code>rowCount</code> değeri 1'dir. Transaction içine almak tutarlılık sağlar. Ayrıca çok sayıda satırda belirgin hız kazandırır, çünkü her satır için ayrı commit yapılmaz.</p>
 <div class="sonuc"><b>Sonuç:</b> <code>3 kayıt eklendi</code></div>
 </div>
 
 <div class="ornek">
 <h4><span class="etiket zor">Zor</span> Örnek 5 — Transaction izleme</h4>
-<p><b>Soru:</b> <code>hesaplar</code>: id=1 bakiye 500, id=2 bakiye 100. Sırasıyla <code>transfer(1, 2, 200)</code>, <code>transfer(1, 2, 400)</code>, <code>transfer(2, 9, 50)</code> çağrılıyor (id=9 yok; her çağrı try/catch ile sarılı). Son bakiyeler?</p>
+<p><b>Soru:</b> <code>hesaplar</code> tablosunda id=1 bakiyesi 500, id=2 bakiyesi 100. Sırasıyla <code>transfer(1, 2, 200)</code>, <code>transfer(1, 2, 400)</code> ve <code>transfer(2, 9, 50)</code> çağrılıyor. id=9 yoktur. Her çağrı try/catch ile sarılıdır. Son bakiyeler ne olur?</p>
 <p><b>Çözüm:</b></p>
 <table>
 <tr><th>Çağrı</th><th>1. UPDATE</th><th>2. UPDATE</th><th>Sonuç</th><th>Bakiye (1 / 2)</th></tr>
@@ -377,8 +377,8 @@ echo "$toplam kayıt eklendi";</code></pre>
 <tr><td>transfer(1,2,400)</td><td>300 ≥ 400 ✘ → rowCount 0</td><td>çalışmaz</td><td>exception → rollBack</td><td>300 / 300</td></tr>
 <tr><td>transfer(2,9,50)</td><td>300 ≥ 50 ✔ → 250 (geçici)</td><td>id=9 yok → rowCount 0</td><td>exception → rollBack</td><td>300 / 300</td></tr>
 </table>
-<div class="sonuc"><b>Sonuç:</b> Hesap 1: 300, Hesap 2: 300. Üçüncü çağrıda düşülen 50 TL rollBack ile geri geldi — transaction olmasaydı 50 TL kaybolurdu.</div>
-<div class="ipucu"><b>İpucu:</b> <code>WHERE bakiye &gt;= ?</code> koşulunu UPDATE'in içine koymak, "önce SELECT ile kontrol et, sonra UPDATE yap" yaklaşımındaki yarış durumunu (iki eşzamanlı çekim) da engeller.</div>
+<div class="sonuc"><b>Sonuç:</b> Hesap 1: 300, Hesap 2: 300. Üçüncü çağrıda düşülen 50 TL, rollBack ile geri geldi. Transaction olmasaydı 50 TL kaybolurdu.</div>
+<div class="ipucu"><b>İpucu:</b> <code>WHERE bakiye &gt;= ?</code> koşulunu UPDATE'in içine koy. Bu yöntem, "önce SELECT ile kontrol et, sonra UPDATE yap" yaklaşımındaki yarış durumunu (iki eşzamanlı çekim) da engeller.</div>
 </div>
 
 <h3>📝 Alıştırmalar</h3>
@@ -386,11 +386,11 @@ echo "$toplam kayıt eklendi";</code></pre>
 <li>Ortalaması 3.0'ın altında olan öğrenci sayısını tek değer olarak döndüren kodu yaz.
 <details><summary>Cevabı göster</summary><code>$st = $pdo-&gt;prepare("SELECT COUNT(*) FROM ogrenciler WHERE ortalama &lt; ?"); $st-&gt;execute([3.0]); $n = (int) $st-&gt;fetchColumn();</code></details></li>
 <li><code>DELETE</code> sorgusunda <code>rowCount()</code> 0 döndü. Bu bir hata mıdır?
-<details><summary>Cevabı göster</summary>Hayır; koşula uyan satır yoktu. Hata olsaydı (ERRMODE_EXCEPTION ile) PDOException fırlatılırdı.</details></li>
+<details><summary>Cevabı göster</summary>Hayır. Koşula uyan satır yoktu. Hata olsaydı (ERRMODE_EXCEPTION ile) PDOException fırlatılırdı.</details></li>
 <li><code>$pdo-&gt;prepare("SELECT * FROM ? ")</code> ile tablo adını parametre yapabilir miyiz?
-<details><summary>Cevabı göster</summary>Hayır. Yer tutucular yalnızca değerler içindir. Tablo/sütun adı izin listesiyle doğrulanıp metne eklenmelidir.</details></li>
-<li>Transaction'da <code>commit()</code> çağrılmadan betik biterse ne olur?
-<details><summary>Cevabı göster</summary>Bağlantı kapanınca açık transaction otomatik olarak geri alınır (rollback); değişiklikler kalıcı olmaz.</details></li>
+<details><summary>Cevabı göster</summary>Hayır. Yer tutucular yalnızca değerler içindir. Tablo veya sütun adı izin listesiyle doğrulanıp metne eklenmelidir.</details></li>
+<li>Transaction içinde <code>commit()</code> çağrılmadan betik biterse ne olur?
+<details><summary>Cevabı göster</summary>Bağlantı kapanınca açık transaction otomatik olarak geri alınır (rollback). Değişiklikler kalıcı olmaz.</details></li>
 </ol>
 
 
@@ -398,9 +398,9 @@ echo "$toplam kayıt eklendi";</code></pre>
 <b>📌 Özet</b>
 <ul>
 <li>Bağlantı: <code>new PDO("mysql:host=...;dbname=...;charset=utf8mb4", $k, $s, [ERRMODE_EXCEPTION, FETCH_ASSOC, EMULATE_PREPARES=false])</code>.</li>
-<li>Kullanıcı girdisi içeren her sorguda <code>prepare</code> + <code>execute([...])</code>; tablo/sütun adları için izin listesi.</li>
-<li>Okuma: <code>fetch</code> (tek / false), <code>fetchAll</code> (hepsi / []), <code>fetchColumn</code>; yazma: <code>rowCount</code>, <code>lastInsertId</code>.</li>
-<li>Çok adımlı işlemler: <code>beginTransaction</code> → ... → <code>commit</code>; hata olursa <code>rollBack</code>.</li>
+<li>Kullanıcı girdisi içeren her sorguda <code>prepare</code> ve <code>execute([...])</code> kullan. Tablo ve sütun adları için izin listesi kullan.</li>
+<li>Okuma: <code>fetch</code> (tek satır veya false), <code>fetchAll</code> (hepsi veya []), <code>fetchColumn</code>. Yazma: <code>rowCount</code>, <code>lastInsertId</code>.</li>
+<li>Çok adımlı işlemler: <code>beginTransaction</code>, sonra işlemler, sonra <code>commit</code>. Hata olursa <code>rollBack</code>.</li>
 </ul>
 </div>
 
@@ -410,7 +410,7 @@ echo "$toplam kayıt eklendi";</code></pre>
   <a href="/blog/Php/data24/index.html">Sonraki: REST API Tasarımı →</a>
 </div>
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

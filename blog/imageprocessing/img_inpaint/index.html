@@ -21,10 +21,10 @@
 <div class="goal-box">
 <b>🎯 Bu derste öğreneceklerin</b>
 <ul>
-  <li>Inpainting (görüntü onarma) nedir: eksik/hasarlı bölgeyi çevresinden doldurmak</li>
+  <li>Inpainting (görüntü onarma) nedir: eksik veya hasarlı bölgeyi çevresindeki piksellerle doldurmak</li>
   <li><code>cv2.inpaint</code> ve iki algoritması: Telea (<code>INPAINT_TELEA</code>) ve Navier–Stokes (<code>INPAINT_NS</code>)</li>
   <li>Doğru maske üretmek: eşikleme, morfoloji ve fareyle elle çizim</li>
-  <li>Uygulamalar: çizik onarma, yazı/filigran silme, küçük nesne kaldırma ve sınırlar</li>
+  <li>Uygulamalar: çizik onarma, yazı ve filigran silme, küçük nesne kaldırma ve bu yöntemin sınırları</li>
 </ul>
 </div>
 
@@ -43,7 +43,7 @@
 
 <div class="intuition-box">
 <b>💡 Sezgi</b><br>
-Çizik, birkaç piksel genişliğinde bir "bilgi kaybı"dır; yanındaki pikseller sağlamdır ve kayıp piksellere benzer. <b>Inpainting</b> bilinmeyen bölgeyi kenarından içeri doğru komşulardan tahminle doldurur. İnce hasarda neredeyse görünmezdir; büyük alanda bulanık leke bırakır.
+Çizik, birkaç piksel genişliğinde bir bilgi kaybıdır. Yanındaki pikseller sağlamdır ve kayıp piksellere benzer. <b>Inpainting</b>, bilinmeyen bölgeyi kenarından içeri doğru komşu piksellerden tahmin ederek doldurur. İnce hasarda sonuç neredeyse fark edilmez. Büyük alanda bulanık bir bölge kalır.
 </div>
 
 <h3>1. <code>cv2.inpaint</code></h3>
@@ -60,30 +60,30 @@ sonuc_ns    = cv2.inpaint(img, mask, inpaintRadius=3, flags=cv2.INPAINT_NS)
 <table>
   <tr><th>Parametre</th><th>Açıklama</th></tr>
   <tr><td><code>src</code></td><td>8-bit 1 veya 3 kanallı görüntü</td></tr>
-  <tr><td><code>inpaintMask</code></td><td>8-bit <b>tek kanallı</b> maske, görüntüyle aynı boyut; sıfırdan farklı pikseller onarılır</td></tr>
-  <tr><td><code>inpaintRadius</code></td><td>Her pikseli doldururken bakılan komşuluk yarıçapı (piksel). Genelde 3–5</td></tr>
+  <tr><td><code>inpaintMask</code></td><td>8-bit <b>tek kanallı</b> maske, görüntüyle aynı boyutta. Sıfırdan farklı pikseller onarılır.</td></tr>
+  <tr><td><code>inpaintRadius</code></td><td>Her pikseli doldururken bakılan komşuluk yarıçapı (piksel). Önerilen değer: 3–5.</td></tr>
   <tr><td><code>flags</code></td><td><code>INPAINT_TELEA</code> veya <code>INPAINT_NS</code></td></tr>
 </table>
 
 <h3>2. İki Algoritma</h3>
 <table>
   <tr><th></th><th>Telea (2004)</th><th>Navier–Stokes (2001)</th></tr>
-  <tr><td>Fikir</td><td><b>Hızlı ilerleme (fast marching)</b>: bölgenin sınırından başlayıp içeri doğru katman katman, komşuların ağırlıklı ortalamasıyla doldurur</td><td>Akışkanlar dinamiğinden esinlenir: kenar çizgilerini (izofotları) boşluğun içine doğru "akıtır"</td></tr>
-  <tr><td>Güçlü yanı</td><td>Hızlı, düzgün sonuç</td><td>Kenarların ve yumuşak geçişlerin devamlılığını daha iyi korur</td></tr>
-  <tr><td>Zayıf yanı</td><td>Dokulu bölgelerde bulanıklık</td><td>Biraz daha yavaş; o da büyük bölgelerde bulanık</td></tr>
+  <tr><td>Fikir</td><td><b>Hızlı ilerleme (fast marching)</b>: bölgenin sınırından başlar, içeri doğru katman katman ilerler ve her pikseli komşularının ağırlıklı ortalamasıyla doldurur</td><td>Akışkanlar dinamiğinden esinlenir: kenar çizgilerini (izofotları) boşluğun içine doğru uzatır</td></tr>
+  <tr><td>Güçlü yanı</td><td>Hızlı, düzgün sonuç</td><td>Kenarların ve yumuşak geçişlerin sürekliliğini daha iyi korur</td></tr>
+  <tr><td>Zayıf yanı</td><td>Dokulu bölgelerde bulanıklık</td><td>Biraz daha yavaştır. Büyük bölgelerde o da bulanıklaşır.</td></tr>
 </table>
-<p><b>İzofot (isophote)</b>: aynı parlaklıktaki noktaları birleştiren çizgi; bir görüntünün "eş yükselti eğrileri" gibi düşünülebilir.</p>
+<p><b>İzofot (isophote)</b>: aynı parlaklıktaki noktaları birleştiren çizgi.</p>
 <h4>Temel varsayım: görüntü "pürüzsüz"dür</h4>
-<p>Kayıp değeri bilmenin yolu yoktur; inpainting <b>makul bir tahmin</b> yapar. Ortak varsayım: görüntü çoğu yerde yavaş değişir, yani "her eksik piksel komşularının ortalamasıdır". Bunu tüm eksik piksellerde aynı anda sağlayan çözüme <b>harmonik interpolasyon</b> denir (∇²I = 0'ın ayrık hâli).</p>
-<p><b>Mini örnek (1 boyut):</b> Satır [100, ?, ?, 130]; koşullar x<sub>1</sub> = (100 + x<sub>2</sub>)/2 ve x<sub>2</sub> = (x<sub>1</sub> + 130)/2.</p>
+<p>Kayıp değeri bilmenin yolu yoktur. Inpainting makul bir tahmin yapar. Ortak varsayım şudur: görüntü çoğu yerde yavaş değişir. Her eksik piksel, komşularının ortalamasıdır. Bunu tüm eksik piksellerde aynı anda sağlayan çözüme <b>harmonik interpolasyon</b> denir (∇²I = 0'ın ayrık hâli).</p>
+<p><b>Mini örnek (1 boyut):</b> Satır [100, ?, ?, 130]. Koşullar: x<sub>1</sub> = (100 + x<sub>2</sub>)/2 ve x<sub>2</sub> = (x<sub>1</sub> + 130)/2.</p>
 <ul>
-  <li>İkinciyi birinciye koy: x<sub>1</sub> = (100 + (x<sub>1</sub> + 130)/2)/2 = 50 + x<sub>1</sub>/4 + 32.5.</li>
+  <li>İkinci koşulu birinciye yerleştirin: x<sub>1</sub> = (100 + (x<sub>1</sub> + 130)/2)/2 = 50 + x<sub>1</sub>/4 + 32.5.</li>
   <li>x<sub>1</sub> − x<sub>1</sub>/4 = 82.5 → 0.75·x<sub>1</sub> = 82.5 → x<sub>1</sub> = 110.</li>
-  <li>x<sub>2</sub> = (110 + 130)/2 = 120. Sağlama: (100 + 120)/2 = 110 ✓.</li>
+  <li>x<sub>2</sub> = (110 + 130)/2 = 120. Kontrol: (100 + 120)/2 = 110 ✓.</li>
 </ul>
-<p>Sonuç iki uç arasında doğrusal geçiştir; pratikte komşu ortalaması tekrar tekrar uygulanarak (yinelemeli) çözülür.</p>
-<p>Telea, <b>hızlı ilerleme</b> ile önce sınıra en yakın pikselleri doldurur, onları sonraki katmana kaynak yapar. NS ise renklerle birlikte <b>izofotların yönünü</b> de içeri taşır; kenar çizgisi kesilmeden karşıya devam etmeye çalışır.</p>
-<p><b>Dokuda neden başarısız?</b> Tuğla, çim, kumaşta "ortalama" düz renktir; desen kaybolur. Bunun için <b>yama tabanlı</b> yöntemler (sınırdaki yamaya en çok benzeyen sağlam yamayı kopyalar; "içeriğe duyarlı dolgu") ve büyük bölgelerde derin öğrenme kullanılır.</p>
+<p>Sonuç iki uç arasında doğrusal bir geçiştir. Pratikte komşu ortalaması tekrar tekrar uygulanır (yinelemeli çözüm).</p>
+<p>Telea, önce sınıra en yakın pikselleri doldurur. Sonra bu pikselleri bir sonraki katmanın kaynağı olarak kullanır. NS ise renklerle birlikte izofotların yönünü de içeri taşır. Kenar çizgisinin kesilmeden devam etmesini hedefler.</p>
+<p><b>Dokuda neden başarısız?</b> Tuğla, çim ve kumaşta ortalama alınan renk düzdür. Desen kaybolur. Bu nedenle büyük ve dokulu bölgelerde <b>yama tabanlı</b> yöntemler kullanılır. Bu yöntemler sınırdaki yamaya en çok benzeyen sağlam yamayı kopyalar (içeriğe duyarlı dolgu). Büyük bölgelerde derin öğrenme yöntemleri de kullanılır.</p>
 
 <h3>3. Maske Üretmek</h3>
 <h4>a) Eşikleme ile (beyaz çizik/yazı)</h4>
@@ -127,10 +127,10 @@ cv2.destroyAllWindows()
 
 <h3>4. Eski Fotoğraf Onarımı — Akış</h3>
 <ol>
-  <li>Gri/renkli fotoğrafı oku; gerekirse hafif <code>medianBlur</code> ile toz noktalarını azalt.</li>
-  <li>Çizikleri yakalamak için <b>top-hat</b> (parlak ince çizgiler) veya <b>black-hat</b> (koyu çizgiler) + eşikleme (Ders 12).</li>
-  <li>Maskeyi 1–2 piksel genişlet (dilate).</li>
-  <li><code>cv2.inpaint</code> uygula; Telea ve NS sonuçlarını karşılaştır.</li>
+  <li>Gri veya renkli fotoğrafı okuyun. Toz noktalarını azaltmak için gerekirse hafif bir <code>medianBlur</code> uygulayın.</li>
+  <li>Çizikleri yakalamak için top-hat (parlak ince çizgiler) veya black-hat (koyu çizgiler) işlemini ve eşiklemeyi uygulayın (Ders 12).</li>
+  <li>Maskeyi 1–2 piksel genişletin (dilate).</li>
+  <li><code>cv2.inpaint</code> uygulayın. Telea ve NS sonuçlarını karşılaştırın.</li>
 </ol>
 <pre>
 k = cv2.getStructuringElement(cv2.MORPH_RECT, (9, 9))
@@ -144,15 +144,15 @@ onarilmis = cv2.inpaint(img, mask, 3, cv2.INPAINT_NS)
 
 <div class="ex-box">
 <h4>Örnek 1 (kolay) — Komşu ortalamasıyla tek piksel</h4>
-<p><b>Soru:</b> 3×3 pencere: [[100,104,108],[102,<b>?</b>,110],[104,108,112]]. Ortadaki bozuk piksel 8 komşunun eşit ağırlıklı ortalamasıyla doldurulursa değeri?</p>
+<p><b>Soru:</b> 3×3 pencere: [[100,104,108],[102,<b>?</b>,110],[104,108,112]]. Ortadaki bozuk piksel 8 komşunun eşit ağırlıklı ortalamasıyla doldurulursa değeri ne olur?</p>
 <p><b>Çözüm:</b></p>
 <ol>
   <li>Toplam: 100+104 = 204; +108 = 312; +102 = 414; +110 = 524; +104 = 628; +108 = 736; +112 = 848.</li>
   <li>Ortalama = 848 / 8 = <b>106</b>.</li>
-  <li>Ağırlıklı ortalama (oyuncak 1B örnek, w = 1/d): sol komşu 100 (d = 1), sağ komşu 130 (d = 2) → (100·1 + 130·0.5)/(1 + 0.5) = 165/1.5 = <b>110</b>; yakın komşu daha çok etkiler.</li>
+  <li>Ağırlıklı ortalama (1B oyuncak örnek, w = 1/d): sol komşu 100 (d = 1), sağ komşu 130 (d = 2) → (100·1 + 130·0.5)/(1 + 0.5) = 165/1.5 = <b>110</b>. Yakın komşu daha çok etkiler.</li>
 </ol>
-<p><b>Sonuç:</b> 106 (satır/sütun eğimine uyuyor). Telea da özünde böyle bir <b>ağırlıklı</b> ortalama kullanır (yakın, sınıra dik ve aynı izofottaki komşulara daha çok ağırlık).</p>
-<div class="tip">⚠️ <b>Sık hata:</b> Bozuk pikselin kendi değerini (ör. 0 veya 255) ortalamaya katmak. Maskelenen pikseller bilinmeyen sayılır.</div>
+<p><b>Sonuç:</b> 106. Bu değer komşuların eğilimine uyar. Telea da temelde böyle bir <b>ağırlıklı</b> ortalama kullanır. Yakın, sınıra dik ve aynı izofottaki komşulara daha çok ağırlık verir.</p>
+<div class="tip">⚠️ <b>Dikkat:</b> Bozuk pikselin kendi değerini (ör. 0 veya 255) ortalamaya katmayın. Maskelenen pikseller bilinmeyen sayılır.</div>
 </div>
 
 <div class="ex-box">
@@ -160,17 +160,17 @@ onarilmis = cv2.inpaint(img, mask, 3, cv2.INPAINT_NS)
 <p><b>Soru:</b> <code>mask = cv2.imread('maske.png')</code> ile okunan maske <code>cv2.inpaint</code>'te hata veriyor. Neden?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li><code>imread</code> varsayılan olarak 3 kanallı (BGR) okur → şekil (h, w, 3).</li>
+  <li><code>imread</code> varsayılan olarak 3 kanallı (BGR) okur. Şekil (h, w, 3) olur.</li>
   <li>inpaint maskeyi <b>8-bit, tek kanal</b> ister.</li>
-  <li>Düzeltme: <code>cv2.imread('maske.png', 0)</code> veya <code>cv2.cvtColor(mask, cv2.COLOR_BGR2GRAY)</code>. NumPy ile üretilen maske bool ise <code>mask.astype(np.uint8) * 255</code>.</li>
+  <li>Düzeltme: <code>cv2.imread('maske.png', 0)</code> kullanın veya <code>cv2.cvtColor(mask, cv2.COLOR_BGR2GRAY)</code> uygulayın. NumPy ile üretilen maske bool ise <code>mask.astype(np.uint8) * 255</code> yazın.</li>
 </ol>
-<p><b>Sonuç:</b> Maske (h, w) ve uint8 olmalı.</p>
-<div class="tip">💡 <b>İpucu:</b> Maske JPEG olarak kaydedilirse sıkıştırma gürültüsü 0/255 dışında değerler üretir; maskeleri PNG kaydet veya okuduktan sonra eşikle.</div>
+<p><b>Sonuç:</b> Maske (h, w) şeklinde ve uint8 olmalıdır.</p>
+<div class="tip">💡 <b>Not:</b> Maske JPEG olarak kaydedilirse sıkıştırma gürültüsü 0 ve 255 dışında değerler üretir. Maskeleri PNG olarak kaydedin veya okuduktan sonra eşikleyin.</div>
 </div>
 
 <div class="ex-box">
-<h4>Örnek 3 (orta) — Sentetik çizik: Telea vs NS</h4>
-<p><b>Soru:</b> 150×200'lük yumuşak renk geçişli bir görüntüye 3 px kalınlıkta beyaz çizgi çizildi. Maske eşikleme ile çıkarılıp iki yöntem uygulandı. Hatalar nasıl karşılaştırılır?</p>
+<h4>Örnek 3 (orta) — Sentetik çizik: Telea ve NS</h4>
+<p><b>Soru:</b> 150×200'lük yumuşak renk geçişli bir görüntüye 3 px kalınlığında beyaz bir çizgi çizildi. Maske eşikleme ile çıkarılıp iki yöntem uygulandı. Hatalar nasıl karşılaştırılır?</p>
 <pre>
 x = np.linspace(0, 255, 200)
 g = np.tile(x, (150, 1)).astype(np.uint8)
@@ -184,21 +184,21 @@ for f, ad in [(cv2.INPAINT_TELEA, 'TELEA'), (cv2.INPAINT_NS, 'NS')]:
     print(ad, np.abs(r.astype(int) - img)[mask &gt; 0].mean())
 </pre>
 <p><b>Çözüm:</b> Hata yalnızca maskelenen piksellerde, orijinal (hasarsız) görüntüyle ölçülür.</p>
-<p><b>Sonuç (çalıştırıldı):</b> maske 1 065 piksel; onarımdan önceki ortalama hata ≈ 130.3 gri seviye, Telea ≈ 1.08, NS ≈ 0.21. Doğrusal renk geçişini NS daha iyi sürdürdü.</p>
-<div class="tip">⚠️ <b>Sık hata:</b> Hatayı tüm görüntü üzerinden ölçmek; maskesiz pikseller zaten değişmediği için fark gizlenir.</div>
+<p><b>Sonuç (çalıştırıldı):</b> Maske 1 065 piksel. Onarımdan önceki ortalama hata ≈ 130.3 gri seviye. Telea ≈ 1.08, NS ≈ 0.21. Doğrusal renk geçişini NS daha iyi sürdürdü.</p>
+<div class="tip">⚠️ <b>Dikkat:</b> Hatayı tüm görüntü üzerinden ölçmeyin. Maskesiz pikseller zaten değişmediği için fark gizlenir.</div>
 </div>
 
 <div class="ex-box">
 <h4>Örnek 4 (orta) — Maskeyi neden genişletiriz?</h4>
-<p><b>Soru:</b> Beyaz yazı eşiklenip doğrudan inpaint edildi, ama harflerin etrafında ince açık renkli bir "hale" kaldı. Neden ve çözüm?</p>
+<p><b>Soru:</b> Beyaz yazı eşiklenip doğrudan inpaint edildi. Ama harflerin etrafında ince, açık renkli bir hale kaldı. Neden ve çözüm nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>Yazının kenar pikselleri kenar yumuşatma (anti-aliasing) ve JPEG sıkıştırması yüzünden 240'tan düşük, ama arka plandan parlaktır → eşiğe takılmaz.</li>
-  <li>Inpaint bu "yarı bozuk" pikselleri sağlam sanıp kaynak olarak kullanır → hale.</li>
-  <li>Çözüm: maskeyi 3×3 kernel ile 1–2 iterasyon <code>dilate</code> et.</li>
+  <li>Yazının kenar pikselleri, kenar yumuşatma (anti-aliasing) ve JPEG sıkıştırması nedeniyle 240'tan düşüktür. Ama arka plandan parlaktır. Bu nedenle eşiğe takılmaz.</li>
+  <li>Inpaint bu yarı bozuk pikselleri sağlam sanır ve kaynak olarak kullanır. Sonuç hale olur.</li>
+  <li>Çözüm: Maskeyi 3×3 çekirdekle 1–2 iterasyon <code>dilate</code> edin.</li>
 </ol>
-<p><b>Sonuç:</b> Hale kaybolur. Genişletme fazla olursa (ör. 5 iterasyon) gereksiz yere sağlam piksel de silinir ve bulanıklık artar.</p>
-<div class="tip">💡 <b>İpucu:</b> Maskeyi görüntünün üzerine kırmızı olarak bindirip (<code>goster[mask&gt;0] = (0,0,255)</code>) gözle kontrol et.</div>
+<p><b>Sonuç:</b> Hale kaybolur. Genişletme fazla olursa (ör. 5 iterasyon) sağlam pikseller de silinir ve bulanıklık artar.</p>
+<div class="tip">💡 <b>Not:</b> Maskeyi görüntünün üzerine kırmızı olarak bindirin: <code>goster[mask&gt;0] = (0,0,255)</code>. Sonra gözle kontrol edin.</div>
 </div>
 
 <div class="ex-box">
@@ -206,30 +206,30 @@ for f, ad in [(cv2.INPAINT_TELEA, 'TELEA'), (cv2.INPAINT_NS, 'NS')]:
 <p><b>Soru:</b> Aşağıdakilerden hangileri <code>cv2.inpaint</code> ile iyi sonuç verir? (a) eski fotoğraftaki ince çizikler, (b) fotoğraftaki tarih damgasını kaldırmak, (c) manzaradan bütün bir insanı silmek, (d) tuğla duvardaki büyük leke.</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>(a) ✅ İnce, uzun hasar; her pikselin yakınında sağlam komşu var.</li>
-  <li>(b) ✅ Küçük yazı, genelde düz/yumuşak arka plan üzerinde.</li>
-  <li>(c) ❌ Bölge büyük; merkez piksellerin sağlam komşuları çok uzakta → bulanık leke. Derin öğrenme (ör. LaMa) veya örnek tabanlı yöntemler gerekir.</li>
-  <li>(d) ❌/⚠️ Doku (tuğla deseni) çevreden "uzatılamaz"; Telea/NS düzgün renk üretir, desen kaybolur.</li>
+  <li>(a) ✅ İnce ve uzun hasar. Her pikselin yakınında sağlam komşu vardır.</li>
+  <li>(b) ✅ Küçük yazı. Arka plan düz veya yumuşak olduğunda sonuç iyidir.</li>
+  <li>(c) ❌ Bölge büyüktür. Merkezdeki piksellerin sağlam komşuları çok uzaktadır. Sonuç bulanık bir alan olur. Derin öğrenme (ör. LaMa) veya örnek tabanlı yöntemler gerekir.</li>
+  <li>(d) ❌/⚠️ Doku (tuğla deseni) çevreden uzatılamaz. Telea ve NS düzgün renk üretir ve desen kaybolur.</li>
 </ol>
-<p><b>Sonuç:</b> (a) ve (b) uygun; (c) ve (d) için klasik inpaint yetersiz.</p>
-<div class="tip">💡 <b>İpucu:</b> Kural: maskenin genişliği inpaintRadius'un birkaç katını geçmiyorsa sonuçlar genelde iyidir.</div>
+<p><b>Sonuç:</b> (a) ve (b) uygundur. (c) ve (d) için klasik inpaint yetersizdir.</p>
+<div class="tip">💡 <b>Not:</b> Kural: Maskenin genişliği inpaintRadius'un birkaç katını geçmiyorsa sonuç iyi çıkar.</div>
 </div>
 
 <h3>⚠️ Kavram Yanılgıları</h3>
 <ul>
-  <li><b>"Inpainting kaybolan bilgiyi geri getirir."</b> Getirmez; çevreye uyumlu, inandırıcı bir tahmin üretir. Bir yüzün kapatılmış gözünü, bir plakadaki silinmiş harfi "kurtaramaz". Bu nedenle adli veya bilimsel görüntülerde onarılmış bölgeler gerçek veri gibi yorumlanmamalıdır.</li>
-  <li><b>"Büyük yarıçap daha iyi sonuç verir."</b> inpaintRadius büyüdükçe daha uzak (ve daha az ilgili) pikseller de hesaba girer; sonuç bulanıklaşır ve işlem yavaşlar.</li>
-  <li><b>Maskeyi tam sınırında çizmek:</b> Örnek 4'teki gibi yarı bozuk kenar pikselleri kaynak olarak kullanılır ve hale bırakır; maske her zaman hasardan biraz geniş olmalıdır.</li>
+  <li><b>"Inpainting kaybolan bilgiyi geri getirir."</b> Getirmez. Çevreye uyumlu, inandırıcı bir tahmin üretir. Kapatılmış bir gözü veya plakadaki silinmiş harfi geri kazandıramaz. Bu nedenle adli ve bilimsel görüntülerde onarılmış bölgeler gerçek veri gibi yorumlanmamalıdır.</li>
+  <li><b>"Büyük yarıçap daha iyi sonuç verir."</b> inpaintRadius büyüdükçe daha uzak ve daha az ilgili pikseller de hesaba girer. Sonuç bulanıklaşır ve işlem yavaşlar.</li>
+  <li><b>Maskeyi tam sınırında çizmek:</b> Örnek 4'teki gibi yarı bozuk kenar pikselleri kaynak olarak kullanılır ve hale bırakır. Maske her zaman hasardan biraz geniş olmalıdır.</li>
 </ul>
-<p><b>🌍 Gerçek dünya:</b> Eski fotoğraf/film restorasyonu, uydu görüntüsünde bulut boşluğu doldurma, logo/altyazı kaldırma, "leke düzeltme" fırçaları, tıbbi görüntüde implant artefaktı azaltma.</p>
+<p><b>🌍 Gerçek dünya:</b> Eski fotoğraf ve film restorasyonu, uydu görüntüsünde bulut boşluğunu doldurma, logo ve altyazı kaldırma, leke düzeltme fırçaları, tıbbi görüntüde implant artefaktını azaltma.</p>
 
 <h3>📝 Alıştırmalar</h3>
 <ol>
-  <li>Bir fotoğrafa <code>cv2.putText</code> ile beyaz yazı ekleyin, sonra maskesini çıkarıp yazıyı silin.
-    <details><summary>Cevabı göster</summary>Yazıyı aynı zamanda boş bir maskeye de 255 ile çizin (veya eşikleyin) → dilate → <code>cv2.inpaint(img, mask, 3, cv2.INPAINT_TELEA)</code>.</details></li>
-  <li>inpaintRadius 1, 3, 10 için sonuçları karşılaştırın. Ne gözlersiniz?
-    <details><summary>Cevabı göster</summary>Küçük yarıçap daha keskin ama bazen lekeli; büyük yarıçap daha yumuşak/bulanık ve daha yavaş. 3–5 genelde iyi dengedir.</details></li>
-  <li>Maske 3 kanallı geldi. Nasıl tek kanala çevirirsiniz?
+  <li>Bir fotoğrafa <code>cv2.putText</code> ile beyaz yazı ekleyin. Sonra maskesini çıkarıp yazıyı silin.
+    <details><summary>Cevabı göster</summary>Yazıyı boş bir maskeye 255 ile çizin (veya eşikleyin). Dilate uygulayın. Sonra <code>cv2.inpaint(img, mask, 3, cv2.INPAINT_TELEA)</code> çalıştırın.</details></li>
+  <li>inpaintRadius 1, 3 ve 10 için sonuçları karşılaştırın. Ne gözlemlersiniz?
+    <details><summary>Cevabı göster</summary>Küçük yarıçap daha keskin, bazen lekeli bir sonuç verir. Büyük yarıçap daha yumuşak, bulanık ve daha yavaştır. 3–5 iyi bir dengedir.</details></li>
+  <li>Maske 3 kanallı geldi. Tek kanala nasıl çevirirsiniz?
     <details><summary>Cevabı göster</summary><code>mask = cv2.cvtColor(mask, cv2.COLOR_BGR2GRAY)</code>; ardından <code>cv2.threshold(mask, 127, 255, cv2.THRESH_BINARY)</code>.</details></li>
   <li>Koyu renkli çizikler için hangi morfolojik işlem maskeyi çıkarmaya yardım eder?
     <details><summary>Cevabı göster</summary>Black-hat (closing − görüntü), ardından eşikleme.</details></li>
@@ -239,9 +239,9 @@ for f, ad in [(cv2.INPAINT_TELEA, 'TELEA'), (cv2.INPAINT_NS, 'NS')]:
 <b>📌 Özet</b>
 <ul>
   <li>Inpainting, maskedeki bilinmeyen pikselleri çevreden tahminle doldurur: <code>cv2.inpaint(img, mask, r, flag)</code>.</li>
-  <li>Maske: 8-bit, tek kanal, aynı boyut; 255 = onar. Biraz genişletmek (dilate) haleyi önler.</li>
-  <li>Telea: hızlı ağırlıklı ortalama; NS: kenar/izofot devamlılığı daha iyi.</li>
-  <li>İnce ve küçük hasarlarda çok başarılı; büyük ve dokulu bölgelerde yetersiz.</li>
+  <li>Maske: 8-bit, tek kanal, aynı boyut. 255 = onar. Maskeyi biraz genişletmek (dilate) haleyi önler.</li>
+  <li>Telea: hızlı ağırlıklı ortalama. NS: kenar ve izofot sürekliliği daha iyidir.</li>
+  <li>İnce ve küçük hasarlarda çok başarılıdır. Büyük ve dokulu bölgelerde yetersizdir.</li>
 </ul>
 </div>
 
@@ -251,7 +251,8 @@ for f, ad in [(cv2.INPAINT_TELEA, 'TELEA'), (cv2.INPAINT_NS, 'NS')]:
   <a href="/blog/imageprocessing/img_pyramid/index.html">27. Image Pyramid →</a>
 </div>
 
-      </div></article></div></div>
+      </div>
+</article></div></div>
     <footer class="fixed-bottom">© Copyright 2025 Evrim Ersin Kangal.</footer>
   <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script><script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script></body>
 </html>

@@ -127,11 +127,11 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> Forward pass, ağa girdi $x$ verip katman katman çıktıya $\hat{y}$ ulaşma sürecidir. Her katman iki temel işlem yapar: (i) <b>afin dönüşüm</b> $z = Wa + b$, (ii) <b>doğrusal-olmayan aktivasyon</b> $a' = \sigma(z)$. Bu modülde tek nörondan başlayıp tam bir 3-katmanlı ağı tüm sayılarla, matris formunda ve batch versiyonuyla işleyeceğiz; sonunda hesap karmaşıklığını FLOPs cinsinden çıkarıp PyTorch karşılığını yazacağız.
+<b>Özet:</b> <b>Forward pass</b> (ileri geçiş), ağa girdi $x$ verip katman katman çıktıya $\hat{y}$ ulaşma sürecidir. Her katman iki temel işlem yapar: (i) <b>afin dönüşüm</b> $z = Wa + b$, (ii) <b>doğrusal olmayan aktivasyon</b> $a' = \sigma(z)$. Bu modülde tek nörondan başlayarak tam bir 3 katmanlı ağı tüm sayılarla, matris formunda ve batch sürümüyle işleyeceğiz. Sonunda hesap karmaşıklığını FLOPs cinsinden çıkaracak ve PyTorch karşılığını yazacağız.
 </div>
 
 <div class="tip-box">
-<b>Sezgi / Neden önemli?</b> Forward pass, eğitilmiş bir ağın <i>tahmin yaparken</i> yaptığı işin tamamıdır; eğitim sırasında ise her adımın ilk yarısıdır (ikinci yarısı geri yayılım). <b>Afin dönüşüm</b> "doğrusal dönüşüm + öteleme" demektir: $Wa$ girdiyi döndürür/ölçekler, $b$ ise sonucu kaydırır. <b>Aktivasyon</b> ise bu doğrusal sonucu bükerek ağın doğrusal olmayan ilişkileri öğrenmesini sağlar. <b>FLOP</b> (floating-point operation) bir kayan noktalı toplama veya çarpma işlemidir; hesap maliyetini ölçmek için kullanılır.
+<b>Neden önemli?</b> Forward pass, eğitilmiş bir ağın tahmin yaparken yaptığı işin tamamıdır. Eğitim sırasında ise her adımın ilk yarısıdır; ikinci yarısı geri yayılımdır. <b>Afin dönüşüm</b>, doğrusal dönüşüm ile ötelemenin birleşimidir: $Wa$ girdiyi dönüştürür ve ölçekler, $b$ ise sonucu kaydırır. <b>Aktivasyon</b> bu doğrusal sonucu doğrusal olmayan hâle getirir. Bu sayede ağ doğrusal olmayan ilişkileri öğrenebilir. <b>FLOP</b> (floating-point operation) bir kayan noktalı toplama veya çarpma işlemidir. Hesap maliyetini ölçmek için kullanılır.
 </div>
 
 <!-- ===================================================== -->
@@ -139,7 +139,7 @@
 <!-- ===================================================== -->
 <h2>3.1) Tek Nöronun Forward Pass'i</h2>
 
-<p>Modül 2'den hatırla: bir nöron, girdilerin <b>ağırlıklı toplamına bias ekler</b> ve aktivasyondan geçirir.</p>
+<p>Modül 2'den hatırlayın: bir nöron, girdilerin <b>ağırlıklı toplamına bias</b> (sapma) ekler. Sonra sonucu aktivasyondan geçirir.</p>
 
 $$\boxed{\;z = \sum_{i=1}^{d} w_i\, x_i + b = w^\top x + b, \qquad a = \sigma(z)\;}$$
 
@@ -197,7 +197,7 @@ $$\boxed{\;z = \sum_{i=1}^{d} w_i\, x_i + b = w^\top x + b, \qquad a = \sigma(z)
 
 <h3>3.1 — Sayısal Simülasyon</h3>
 
-<p>$x = (1.0,\ -0.5,\ 0.8)$, $w = (0.5,\ -0.3,\ 0.2)$, $b = 0.1$ alalım. Aktivasyon olarak sigmoid $\sigma(z) = 1/(1+e^{-z})$:</p>
+<p>$x = (1.0,\ -0.5,\ 0.8)$, $w = (0.5,\ -0.3,\ 0.2)$ ve $b = 0.1$ alalım. Aktivasyon olarak sigmoid $\sigma(z) = 1/(1+e^{-z})$ kullanalım:</p>
 
 <p><b>Adım 1 — Ağırlıklı toplam:</b></p>
 $$z = 0.5 \cdot 1.0 + (-0.3) \cdot (-0.5) + 0.2 \cdot 0.8 + 0.1$$
@@ -207,24 +207,24 @@ $$z = 0.50 + 0.15 + 0.16 + 0.10 = \boxed{0.91}$$
 $$e^{-0.91} = 0.4025$$
 $$a = \sigma(0.91) = \dfrac{1}{1 + 0.4025} = \dfrac{1}{1.4025} = \boxed{0.713}$$
 
-<p>Tek nöronun çıktısı $0.713$. Sigmoid çıktısı $(0,1)$ aralığında olduğundan ikili sınıflamada "pozitif sınıfta olma olasılığı ≈ %71" diye yorumlanabilir (bu yorum ancak ağ eğitildikten sonra anlamlıdır).</p>
+<p>Tek nöronun çıktısı $0.713$'tür. Sigmoid çıktısı $(0,1)$ aralığındadır. İkili sınıflamada bu değer "pozitif sınıfta olma olasılığı ≈ %71" diye yorumlanabilir. Bu yorum yalnızca ağ eğitildikten sonra anlamlıdır.</p>
 
 <!-- ===================================================== -->
 <!-- 3.2 TEK KATMAN — MATRİS FORMU                          -->
 <!-- ===================================================== -->
 <h2>3.2) Tek Katman: Matris Formuna Geçiş</h2>
 
-<p>Bir katmanda <b>$h$ tane nöron</b> aynı $x$'i alır. Her nöronun ağırlık vektörü $w^{(j)} \in \mathbb{R}^{d}$. Bunları satırlara dizip <b>ağırlık matrisi</b>:</p>
+<p>Bir katmanda <b>$h$ nöron</b> aynı $x$ girdisini alır. Her nöronun ağırlık vektörü $w^{(j)} \in \mathbb{R}^{d}$'dir. Bu vektörleri satır olarak dizeriz ve <b>ağırlık matrisini</b> elde ederiz:</p>
 
 $$W = \begin{pmatrix} w^{(1)\top} \\ w^{(2)\top} \\ \vdots \\ w^{(h)\top} \end{pmatrix} \in \mathbb{R}^{h \times d}, \qquad b \in \mathbb{R}^{h}$$
 
-<p>Tüm nöronların lineer çıktısı tek bir matris çarpımıyla:</p>
+<p>Tüm nöronların lineer çıktısı tek bir matris çarpımıyla hesaplanır:</p>
 
 $$\boxed{\;z = W x + b \in \mathbb{R}^{h}, \qquad a = \sigma(z) \in \mathbb{R}^{h}\;}$$
 
-<p>Aktivasyon <b>element-wise</b> (eleman bazında) uygulanır: vektörün her bileşenine ayrı ayrı, $\sigma(z)_i = \sigma(z_i)$.</p>
+<p>Aktivasyon <b>eleman bazında</b> uygulanır. Yani her bileşene ayrı ayrı uygulanır: $\sigma(z)_i = \sigma(z_i)$.</p>
 
-<div class="tip-box"><b>Boyut kuralı:</b> $W$ her zaman <i>(çıkış sayısı × giriş sayısı)</i> boyutludur. $W x$ çarpımının tanımlı olması için $W$'nin sütun sayısı $x$'in uzunluğuna eşit olmalı. Shape hatalarının çoğu bu kuralı unutmaktan çıkar.</div>
+<div class="tip-box"><b>Boyut kuralı:</b> $W$ her zaman <i>(çıkış sayısı × giriş sayısı)</i> boyutludur. $W x$ çarpımının tanımlı olması için $W$'nin sütun sayısı $x$'in uzunluğuna eşit olmalıdır. Shape (boyut) hatalarının çoğu bu kuralın unutulmasından kaynaklanır.</div>
 
 <div class="viz-card">
   <div class="viz-title">📐 Şekil 2 — Matris Çarpımının Şekil Diyagramı</div>
@@ -270,7 +270,7 @@ $$\boxed{\;z = W x + b \in \mathbb{R}^{h}, \qquad a = \sigma(z) \in \mathbb{R}^{
 
 <h3>3.2 — Sayısal Simülasyon: 3 → 2 Katman</h3>
 
-<p>Aynı $x = (1.0, -0.5, 0.8)$ girdisini, 2 nöronlu bir katmana verelim:</p>
+<p>Aynı $x = (1.0, -0.5, 0.8)$ girdisini 2 nöronlu bir katmana verelim:</p>
 
 $$W = \begin{pmatrix} 0.5 & -0.3 & 0.2 \\ -0.4 & 0.6 & 0.1 \end{pmatrix}, \qquad b = \begin{pmatrix} 0.1 \\ -0.2 \end{pmatrix}$$
 
@@ -282,22 +282,22 @@ $$z_2 = (-0.4)(1.0) + 0.6(-0.5) + 0.1(0.8) + (-0.2) = -0.40 - 0.30 + 0.08 - 0.20
 
 $$z = \begin{pmatrix} 0.91 \\ -0.82 \end{pmatrix}, \qquad a = \mathrm{ReLU}(z) = \begin{pmatrix} 0.91 \\ 0 \end{pmatrix}$$
 
-<p>2. nöron negatif → ReLU sıfırladı. Bu nöron şu girdi için "kapalı".</p>
+<p>2. nöronun çıktısı negatiftir. ReLU bunu sıfırlar. Bu nöron bu girdi için "kapalı" kalır.</p>
 
 <!-- ===================================================== -->
 <!-- 3.3 ÇOK KATMANLI                                       -->
 <!-- ===================================================== -->
 <h2>3.3) Çok Katmanlı Forward Pass: Bileşke Fonksiyonlar</h2>
 
-<p>$L$ katmanlı bir ağ, lineer + aktivasyon çiftlerinin <b>bileşkesidir</b>:</p>
+<p>$L$ katmanlı bir ağ, lineer dönüşüm ve aktivasyon çiftlerinin <b>bileşkesidir</b>:</p>
 
 $$\hat{y} = f_L \circ f_{L-1} \circ \cdots \circ f_1 \,(x)$$
 
-<p>Her $f_\ell(a) = \sigma_\ell(W_\ell a + b_\ell)$. Yinelemeli formla:</p>
+<p>Her $f_\ell(a) = \sigma_\ell(W_\ell a + b_\ell)$'dir. Yinelemeli formül:</p>
 
 $$\boxed{\;a^{(0)} = x, \qquad z^{(\ell)} = W_\ell\,a^{(\ell-1)} + b_\ell, \qquad a^{(\ell)} = \sigma_\ell\!\bigl(z^{(\ell)}\bigr), \qquad \hat{y} = a^{(L)}\;}$$
 
-<p>Bu zincir, bir <b>akış grafiğinde</b> yukarıdan aşağı izlenebilir. Her katmanın çıktısı bir sonraki katmanın <b>girdisidir</b>; ara değerler $z^{(\ell)}$ ve $a^{(\ell)}$ saklanır (geri yayılımda gerekecek — Modül 4).</p>
+<p>Bu zincir bir <b>akış grafiğinde</b> yukarıdan aşağıya izlenebilir. Her katmanın çıktısı bir sonraki katmanın <b>girdisidir</b>. Ara değerler $z^{(\ell)}$ ve $a^{(\ell)}$ saklanır. Geri yayılımda (Modül 4) bunlar gerekir.</p>
 
 <table>
 <tr><th>Sembol</th><th>Boyut</th><th>Anlam</th></tr>
@@ -307,19 +307,19 @@ $$\boxed{\;a^{(0)} = x, \qquad z^{(\ell)} = W_\ell\,a^{(\ell-1)} + b_\ell, \qqua
 <tr><td>$z^{(\ell)}$</td><td>$d_\ell$</td><td>Lineer (pre-aktivasyon) çıkış</td></tr>
 <tr><td>$a^{(\ell)}$</td><td>$d_\ell$</td><td>Bu katmanın çıktısı</td></tr>
 </table>
-<h3>Neden Aktivasyon Şart? Lineer Katmanlar Tek Katmana Çöker</h3>
+<h3>Neden aktivasyon gerekir? Lineer katmanlar tek katmana indirgenir</h3>
 
 <p>Yinelemeli formülde $\sigma_\ell$'yi çıkarırsak ne olur? İki lineer katmanı arka arkaya yazıp parantezi açalım:</p>
 
 $$W_2\bigl(W_1 x + b_1\bigr) + b_2 \;=\; \underbrace{(W_2 W_1)}_{W'}\,x \;+\; \underbrace{(W_2 b_1 + b_2)}_{b'}$$
 
-<p>Sonuç yine $W'x + b'$ biçiminde <b>tek bir afin dönüşümdür</b>. Burada $W' = W_2 W_1 \in \mathbb{R}^{d_2 \times d_0}$ iki matrisin çarpımı, $b'$ ise birleşik bias'tır. Aynı işlemi üçüncü, dördüncü katman için tekrarlasak da hep tek bir $W'x+b'$'ye ulaşırız. Yani aktivasyonsuz 100 katmanlı bir ağ, tek katmanlı bir lineer modelden <i>daha fazlasını ifade edemez</i>; yalnızca daha fazla parametreyle aynı şeyi yapar. Derinliğe anlam kazandıran şey, katmanlar arasına giren doğrusal olmayan $\sigma$'dır.</p>
+<p>Sonuç yine $W'x + b'$ biçimindedir. Yani <b>tek bir afin dönüşümdür</b>. Burada $W' = W_2 W_1 \in \mathbb{R}^{d_2 \times d_0}$ iki matrisin çarpımıdır. $b'$ ise birleşik bias'tır. Üçüncü, dördüncü katman için aynı işlemi tekrarlasak da yine tek bir $W'x+b'$'ye ulaşırız. Aktivasyonsuz 100 katmanlı bir ağ, tek katmanlı bir lineer modelden <i>daha fazlasını ifade edemez</i>. Yalnızca daha fazla parametreyle aynı şeyi yapar. Derinliğe anlam kazandıran şey, katmanlar arasına giren doğrusal olmayan $\sigma$'dır.</p>
 
-<p><b>Mini sayısal kontrol (3.4'teki ağırlıklarla):</b> ReLU'yu atlarsak $W' = W_2W_1 = \begin{pmatrix} 0.55 & -0.51 & 0.09 \\ -0.17 & 0.39 & 0.14 \end{pmatrix}$, $b' = (0.17,\ 0.07)$ olur ve $x=(1.0,-0.5,0.8)$ için çıkış $z^{(2)} = (1.047,\ -0.183)$ çıkar. ReLU'lu ağda ise (aşağıda hesaplayacağız) $z^{(2)} = (0.637,\ 0.473)$. Fark tamamen ReLU'nun $-0.82$'yi sıfırlamasından gelir: ağı "bükülebilir" yapan işte bu kırılmadır.</p>
+<p><b>Mini sayısal kontrol (3.4'teki ağırlıklarla):</b> ReLU'yu atlarsak $W' = W_2W_1 = \begin{pmatrix} 0.55 & -0.51 & 0.09 \\ -0.17 & 0.39 & 0.14 \end{pmatrix}$ ve $b' = (0.17,\ 0.07)$ olur. $x=(1.0,-0.5,0.8)$ için çıkış $z^{(2)} = (1.047,\ -0.183)$ olur. ReLU'lu ağda ise (aşağıda hesaplanacak) $z^{(2)} = (0.637,\ 0.473)$'tür. Fark, ReLU'nun $-0.82$ değerini sıfırlamasından kaynaklanır. Ağı doğrusal olmayan yapan kırılma budur.</p>
 
-<div class="warn-box"><b>⚠️ Dikkat:</b> "Ağ derin olduğu için doğrusal değildir" yanlış bir sezgidir. Doğrusal olmama <b>yalnızca</b> aktivasyon fonksiyonlarından gelir; derinlik, bu bükülmelerin üst üste binerek karmaşık şekiller oluşturmasını sağlar.</div>
+<div class="warn-box"><b>⚠️ Dikkat:</b> "Ağ derin olduğu için doğrusal değildir" yanlış bir fikirdir. Doğrusal olmama <b>yalnızca</b> aktivasyon fonksiyonlarından gelir. Derinlik, bu bükülmelerin üst üste binerek karmaşık şekiller oluşturmasını sağlar.</div>
 
-<p>Şimdi bu zinciri, tüm sayıları görünür hâlde küçük bir ağ üzerinde baştan sona takip edelim.</p>
+<p>Şimdi bu zinciri küçük bir ağ üzerinde baştan sona izleyelim. Tüm sayılar açıkça yazılacak.</p>
 
 
 <!-- ===================================================== -->
@@ -327,7 +327,7 @@ $$W_2\bigl(W_1 x + b_1\bigr) + b_2 \;=\; \underbrace{(W_2 W_1)}_{W'}\,x \;+\; \u
 <!-- ===================================================== -->
 <h2>3.4) Tam Sayısal Simülasyon: 3-2-2 Ağı (Adım Adım)</h2>
 
-<p>3 girişli, 2 nöronlu gizli katmanı (ReLU) ve 2-sınıflı çıkışı (Softmax) olan bir ağ kuralım. Bu, ikili sınıflama yapan en küçük "gerçek" ağdır.</p>
+<p>3 girişli bir ağ kuralım. Gizli katmanda 2 nöron (ReLU) vardır. Çıkışta 2 sınıf (Softmax) vardır. Bu, ikili sınıflama yapan en küçük "gerçek" ağdır.</p>
 
 <div class="viz-card">
   <div class="viz-title">🧠 Şekil 3 — 3-2-2 Ağının Tam Akışı (Tüm Sayılar Görünür)</div>
@@ -553,7 +553,7 @@ $$z_2 = (-0.4)(0.3) + 0.6(0.7) + 0.1(-0.2) + (-0.2) = -0.12 + 0.42 - 0.02 - 0.20
 
 $$Z^{(1)} = \begin{pmatrix} 0.91 & -0.82 \\ 0.00 & 0.08 \end{pmatrix}, \qquad A^{(1)} = \mathrm{ReLU}(Z^{(1)}) = \begin{pmatrix} 0.91 & 0 \\ 0 & 0.08 \end{pmatrix}$$
 
-<p><b>Katman 2 lineer + softmax:</b></p>
+<p><b>Katman 2 lineer ve softmax:</b></p>
 
 <p>1. satır (önceden): $\hat{y}^{(1)} = (0.541,\ 0.459)$ → sınıf 1</p>
 
@@ -565,18 +565,18 @@ $$\hat{y}^{(2)}_1 = 0.9608/2.2630 = 0.425, \quad \hat{y}^{(2)}_2 = 1.3022/2.2630
 
 $$\hat{Y} = \begin{pmatrix} 0.541 & 0.459 \\ 0.425 & 0.575 \end{pmatrix}$$
 
-<p>İki örnek farklı sınıflara atandı (1 ve 2). Tek matris çağrısıyla iki tahmin birden ürettik.</p>
+<p>İki örnek farklı sınıflara atandı (1 ve 2). Tek matris çağrısıyla iki tahmin birlikte üretildi.</p>
 
 <!-- ===================================================== -->
 <!-- 3.6 FLOPS                                              -->
 <!-- ===================================================== -->
 <h2>3.6) Hesap Karmaşıklığı: Forward Pass Kaç FLOP?</h2>
 
-<p>Bir lineer katmanın maliyeti: $h$ nöron × $d$ ağırlık = $h \cdot d$ <b>çarpma</b>, $h \cdot d$ <b>toplama</b> (her nöronun toplamı için $d-1$ + bias için 1). Toplam:</p>
+<p>Bir lineer katmanın maliyeti şöyledir: $h$ nöron × $d$ ağırlık = $h \cdot d$ <b>çarpma</b>. Ayrıca $h \cdot d$ <b>toplama</b> yapılır (her nöron için $d-1$ toplama, bias için 1 toplama). Toplam:</p>
 
 $$\boxed{\;\mathrm{FLOPs}_{\text{linear}} \approx 2 \cdot h \cdot d\;}$$
 
-<p>Aktivasyon her bir $z_i$ için sabit sayıda işlem (sigmoid: 1 exp + 1 div ≈ 4 FLOP; ReLU: 1 karşılaştırma); ihmal edilebilir mertebede. Tüm ağ için katmanlar üzerinde toplarız. <b>Batch faktörü:</b> $N$ ile çarpılır.</p>
+<p>Aktivasyon her $z_i$ için sabit sayıda işlem gerektirir (sigmoid: 1 exp + 1 bölme ≈ 4 FLOP; ReLU: 1 karşılaştırma). Bu maliyet ihmal edilebilir düzeydedir. Tüm ağ için katmanların maliyetlerini toplarız. <b>Batch faktörü:</b> Toplam maliyet $N$ ile çarpılır.</p>
 
 <h3>3.6 — Bizim 3-2-2 Ağımızın FLOP Sayımı</h3>
 
@@ -589,7 +589,7 @@ $$\boxed{\;\mathrm{FLOPs}_{\text{linear}} \approx 2 \cdot h \cdot d\;}$$
 </table>
 
 <div class="info-box">
-<b>Gerçek dünya ölçeği:</b> ResNet-50 ileriye doğru bir 224×224 görüntü için ~4 milyar çarpma-toplama (multiply-add) yapar; her çarpma-toplamı 2 FLOP saydığımız bu sayfanın kuralıyla bu ≈ 8 GFLOP demektir (literatürde "~4 GFLOPs" diye geçen değer aslında çarpma-toplama sayısıdır). GPT-3 (175B parametre) bir token için ~350 GFLOP yapar. Genel kural: <b>forward FLOP / token ≈ 2 × parametre sayısı</b> (her ağırlık başına bir çarpma + bir toplama = 2 FLOP); 175B × 2 ≈ 350 GFLOP.
+<b>Gerçek dünya ölçeği:</b> ResNet-50, 224×224 bir görüntü için ileri yönde yaklaşık 4 milyar çarpma-toplama (multiply-add) işlemi yapar. Bu sayfadaki kurala göre her çarpma-toplama 2 FLOP sayılır. Bu durumda değer yaklaşık 8 GFLOP olur. Literatürde geçen "~4 GFLOPs" değeri aslında çarpma-toplama sayısıdır. GPT-3 (175B parametre) bir token için yaklaşık 350 GFLOP işlem yapar. Genel kural: <b>forward FLOP / token ≈ 2 × parametre sayısı</b>. Her ağırlık için bir çarpma ve bir toplama vardır (2 FLOP). 175B × 2 ≈ 350 GFLOP.
 </div>
 
 <!-- ===================================================== -->
@@ -597,8 +597,8 @@ $$\boxed{\;\mathrm{FLOPs}_{\text{linear}} \approx 2 \cdot h \cdot d\;}$$
 <!-- ===================================================== -->
 <h2>3.7) Hesap Grafiği (Computational Graph)</h2>
 
-<p>Forward pass aslında bir <b>yönlü çevrimsiz çizgedir</b> (DAG — <i>directed acyclic graph</i>: okların yönü olan ve hiçbir yolun başladığı düğüme geri dönmediği çizge). Düğümler <b>tensörler</b> ve <b>operatörler</b>; oklar veri akışını gösterir. PyTorch/TF bu grafiği arka planda otomatik oluşturur ve geri yayılımda <b>tersine</b> dolaşır.</p>
-<p><b>Neden ara değerler saklanıyor ve bunun bedeli ne?</b> Geri yayılımda her katmanın gradyanı, o katmanın forward sırasında gördüğü girdiye ($a^{(\ell-1)}$) ve pre-aktivasyona ($z^{(\ell)}$) ihtiyaç duyar. Bu yüzden eğitim sırasında grafiğin her düğümündeki tensör bellekte tutulur. Saklanan değer sayısı kabaca $N \times \sum_\ell d_\ell$ kadardır; yani batch boyutu iki katına çıkınca bu bellek de iki katına çıkar. GPU'da "out of memory" hatası alınca ilk çözümün batch'i küçültmek olmasının sebebi budur. Sadece tahmin yaparken (<code>torch.no_grad()</code> içinde) gradyan gerekmediği için grafik kurulmaz ve ara değerler hemen serbest bırakılır.</p>
+<p>Forward pass aslında bir <b>yönlü çevrimsiz çizgedir</b> (DAG — <i>directed acyclic graph</i>: yönlü kenarlara sahip, hiçbir yolun başladığı düğüme geri dönmediği çizge). Düğümler <b>tensörler</b> ve <b>operatörlerdir</b>. Oklar veri akışını gösterir. PyTorch ve TensorFlow bu grafiği arka planda otomatik oluşturur. Geri yayılımda grafik <b>ters yönde</b> izlenir.</p>
+<p><b>Ara değerler neden saklanır ve bedeli nedir?</b> Geri yayılımda her katmanın gradyanı iki değere ihtiyaç duyar: forward sırasındaki girdi ($a^{(\ell-1)}$) ve pre-aktivasyon ($z^{(\ell)}$). Bu yüzden eğitimde grafiğin her düğümündeki tensör bellekte tutulur. Saklanan değer sayısı yaklaşık $N \times \sum_\ell d_\ell$ kadardır. Batch boyutu iki katına çıkarsa bellek de iki katına çıkar. GPU'da "out of memory" hatası alınca ilk çözüm batch'i küçültmektir. Sadece tahmin yaparken (<code>torch.no_grad()</code> içinde) gradyan gerekmez. Bu nedenle grafik kurulmaz ve ara değerler hemen serbest bırakılır.</p>
 
 
 <div class="viz-card">
@@ -714,7 +714,7 @@ net = Net()
 y = net(x)                        # tek satırda forward</pre>
 
 <div class="tip-box">
-<b>Pratik not:</b> Eğitimde <code>F.softmax + cross_entropy</code> yerine <b>doğrudan</b> <code>F.cross_entropy(z2, hedef)</code> kullan. Bu fonksiyon log-softmax'ı sayısal kararlı yapıp birleştirir; ayrıca kayıp formülünde <code>log(exp(z))</code> sadeleştiği için daha hızlıdır.
+<b>Not:</b> Eğitimde <code>F.softmax</code> ile <code>cross_entropy</code>'yi ayrı ayrı kullanmak yerine <b>doğrudan</b> <code>F.cross_entropy(z2, hedef)</code> kullan. Bu fonksiyon log-softmax'ı sayısal olarak kararlı biçimde birleştirir. Ayrıca kayıp formülündeki <code>log(exp(z))</code> sadeleşir; bu nedenle daha hızlıdır.
 </div>
 
 <!-- ===================================================== -->
@@ -732,7 +732,7 @@ y = net(x)                        # tek satırda forward</pre>
 <li>Aktivasyon: $\sigma(0.3) = \dfrac{1}{1+e^{-0.3}} = \dfrac{1}{1+0.7408} = 0.5744$</li>
 </ol>
 <div class="success-box"><b>Sonuç:</b> $a \approx 0.574$.</div>
-<div class="warn-box"><b>Sık yapılan hata:</b> Bias'ı unutmak ya da aktivasyonu toplamadan <i>önce</i> her terime ayrı ayrı uygulamak. Sıra her zaman: önce $w^\top x + b$, sonra $\sigma$.</div>
+<div class="warn-box"><b>Dikkat, sık yapılan hata:</b> Bias'ı unutmak. Ya da aktivasyonu toplamadan <i>önce</i> her terime ayrı ayrı uygulamak. Sıra her zaman şöyledir: önce $w^\top x + b$, sonra $\sigma$.</div>
 
 <h3>Örnek 2 (Kolay) — Boyut (shape) takibi</h3>
 <p><b>Soru:</b> MNIST için 784-128-10 bir ağ, $N=32$'lik batch ile çalışıyor. $W_1$, $Z^{(1)}$, $W_2$, $\hat{Y}$ matrislerinin boyutları ve toplam parametre sayısı nedir?</p>
@@ -744,7 +744,7 @@ y = net(x)                        # tek satırda forward</pre>
 <li>Parametre: $784\cdot128 + 128 = 100\,480$; $128\cdot10+10 = 1\,290$; toplam $101\,770$.</li>
 </ol>
 <div class="success-box"><b>Sonuç:</b> $W_1: 128\times784$, $Z^{(1)}: 32\times128$, $W_2: 10\times128$, $\hat{Y}: 32\times10$; toplam <b>101 770</b> parametre.</div>
-<div class="warn-box"><b>Sık yapılan hata:</b> Batch formunda $W^\top$'yi unutmak. $X W$ yazarsan $(32\times784)(128\times784)$ çarpımı tanımsızdır — PyTorch "shape mismatch" hatası verir. Parametre sayısına bias'ı eklemeyi de unutma.</div>
+<div class="warn-box"><b>Dikkat, sık yapılan hata:</b> Batch formunda $W^\top$'yi unutmak. $X W$ yazarsan $(32\times784)(128\times784)$ çarpımı tanımsız olur. PyTorch "shape mismatch" hatası verir. Parametre sayısına bias'ı eklemeyi de unutmayın.</div>
 
 <h3>Örnek 3 (Orta) — 2-2-1 ağında tam forward pass</h3>
 <p><b>Soru:</b> $x=(1,\ 2)$; gizli katman ReLU ile $W_1 = \begin{pmatrix} 1 & -1 \\ 0.5 & 0.5\end{pmatrix}$, $b_1 = (0,\ -1)$; çıkış sigmoid ile $W_2 = (2,\ -1)$, $b_2 = 0.3$. $\hat{y}$ nedir?</p>
@@ -756,7 +756,7 @@ y = net(x)                        # tek satırda forward</pre>
 <li>$\hat{y} = \sigma(-0.2) = 1/(1+e^{0.2}) = 1/2.2214 = 0.4502$</li>
 </ol>
 <div class="success-box"><b>Sonuç:</b> $\hat{y}\approx 0.450$ → eşik 0.5 ise tahmin <b>sınıf 0</b>.</div>
-<div class="tip-box"><b>İpucu:</b> 1. gizli nöron ReLU tarafından kapatıldı; bu yüzden $W_2$'nin ilk elemanı (2) bu örnekte sonucu hiç etkilemedi. Geri yayılımda bu ağırlığın gradyanı da bu örnek için 0 olacak.</div>
+<div class="tip-box"><b>İpucu:</b> 1. gizli nöron ReLU tarafından kapatıldı. Bu nedenle $W_2$'nin ilk elemanı (2) bu örnekte sonucu etkilemedi. Geri yayılımda bu ağırlığın gradyanı bu örnek için 0 olur.</div>
 
 <h3>Örnek 4 (Orta) — FLOP hesabı</h3>
 <p><b>Soru:</b> Örnek 2'deki 784-128-10 ağın $N=64$ batch için forward pass'i yaklaşık kaç FLOP'tur (aktivasyonları ihmal et)?</p>
@@ -767,7 +767,7 @@ y = net(x)                        # tek satırda forward</pre>
 <li>Batch: $203\,264 \times 64 = 13\,008\,896$.</li>
 </ol>
 <div class="success-box"><b>Sonuç:</b> $\approx 1.3\times10^{7}$ FLOP ≈ <b>13 MFLOP</b>.</div>
-<div class="warn-box"><b>Sık yapılan hata:</b> 2 çarpanını unutmak (yalnız çarpmaları saymak) ya da batch boyutuyla çarpmamak. Kaba kural: <i>forward FLOP ≈ 2 × parametre × N</i>.</div>
+<div class="warn-box"><b>Dikkat, sık yapılan hata:</b> 2 çarpanını unutmak (yalnız çarpmaları saymak). Ya da batch boyutuyla çarpmamak. Kaba kural: <i>forward FLOP ≈ 2 × parametre × N</i>.</div>
 
 <h3>Örnek 5 (Zor) — Softmax'ta sayısal taşma</h3>
 <p><b>Soru:</b> Logitler $z = (1000,\ 1001,\ 1002)$. Softmax'ı doğrudan hesaplamak neden sorunludur ve doğru sonuç nedir?</p>
@@ -779,7 +779,7 @@ y = net(x)                        # tek satırda forward</pre>
 <li>$\hat{y} = (0.1353,\ 0.3679,\ 1)/1.5032 = (0.0900,\ 0.2447,\ 0.6652)$.</li>
 </ol>
 <div class="success-box"><b>Sonuç:</b> $\hat{y} \approx (0.090,\ 0.245,\ 0.665)$ — toplam 1 ✓.</div>
-<div class="tip-box"><b>İpucu:</b> PyTorch'un <code>F.softmax</code> ve <code>F.cross_entropy</code> fonksiyonları bu "max çıkarma" hilesini kendi içinde yapar; elle softmax yazıyorsan sen de yapmalısın.</div>
+<div class="tip-box"><b>İpucu:</b> PyTorch'un <code>F.softmax</code> ve <code>F.cross_entropy</code> fonksiyonları bu "maksimum çıkarma" işlemini kendi içinde yapar. Softmax'ı elle yazıyorsan bu işlemi sen de yapmalısın.</div>
 
 <h3>Alıştırmalar</h3>
 <ol>
@@ -797,15 +797,16 @@ y = net(x)                        # tek satırda forward</pre>
 <div class="warn-box">
 <b>Sık yapılan hatalar / kavram yanılgıları:</b>
 <ul style="margin:6px 0 0 18px;">
-<li><b>"Forward pass öğrenme yapar."</b> Hayır; forward pass yalnızca mevcut ağırlıklarla hesap yapar. Ağırlıklar ancak geri yayılım + optimizasyon adımında değişir.</li>
-<li><b>"Softmax çıktısı modelin gerçek güvenidir."</b> Eğitimli ağlar bile çoğu zaman aşırı özgüvenli (overconfident) olasılıklar üretir; $0.99$ çıktısı "%99 doğru" anlamına gelmeyebilir. Bu yüzden kritik uygulamalarda kalibrasyon ayrıca kontrol edilir.</li>
-<li><b>"Batch içindeki örnekler birbirini etkiler."</b> Bu sayfadaki katmanlarda (lineer + ReLU + softmax) her satır bağımsız hesaplanır; batch yalnızca hız içindir. (İleride göreceğin batch normalization ise bu kuralın bir istisnasıdır.)</li>
-<li><b>Softmax'ı yanlış eksende almak:</b> $(N\times k)$ çıktıda olasılıklar her <i>satırda</i> 1'e toplanmalıdır (<code>dim=1</code>); <code>dim=0</code> yazmak sütunları normalize eder ve hata vermeden anlamsız sonuç üretir.</li>
+<li><b>"Forward pass öğrenme yapar."</b> Hayır. Forward pass yalnızca mevcut ağırlıklarla hesap yapar. Ağırlıklar ancak geri yayılım ve optimizasyon adımında değişir.</li>
+<li><b>"Softmax çıktısı modelin gerçek güvenidir."</b> Eğitimli ağlar çoğu zaman aşırı özgüvenli (overconfident) olasılıklar üretir. $0.99$ çıktısı "%99 doğru" anlamına gelmeyebilir. Bu nedenle kritik uygulamalarda kalibrasyon ayrıca kontrol edilir.</li>
+<li><b>"Batch içindeki örnekler birbirini etkiler."</b> Bu sayfadaki katmanlarda (lineer, ReLU, softmax) her satır bağımsız hesaplanır. Batch yalnızca hız içindir. İleride göreceğin batch normalization bu kuralın bir istisnasıdır.</li>
+<li><b>Softmax'ı yanlış eksende almak:</b> $(N\times k)$ çıktıda olasılıklar her <i>satırda</i> 1'e toplanmalıdır (<code>dim=1</code>). <code>dim=0</code> yazmak sütunları normalize eder. Bu, hata vermeden anlamsız sonuç üretir.</li>
 </ul>
 </div>
 
 <div class="info-box">
-<b>Sahada forward pass:</b> Bir model eğitilip yayına alındıktan sonra (çıkarım, <i>inference</i>) yaptığı tek iş forward pass'tir: telefondaki yüz kilidi, bir e-posta filtresinin "spam mi?" kararı ya da bir sohbet botunun ürettiği her token. Bu yüzden mühendislikte forward pass'in <b>gecikmesi</b> (latency) ve <b>FLOP</b> maliyeti çok önemlidir: sunucular gelen istekleri birkaç milisaniye bekletip mini-batch'ler hâlinde birleştirerek GPU'yu verimli kullanır (Bölüm 3.5'teki fikrin aynısı), mobil cihazlarda ise daha az FLOP isteyen küçük ağlar tercih edilir.</div>
+<b>Sahada forward pass:</b> Model eğitildikten ve yayına alındıktan sonra yaptığı tek iş forward pass'tir. Bu işleme çıkarım (<i>inference</i>) denir. Örnekler: telefondaki yüz kilidi, e-posta filtresinin "spam mi?" kararı ve sohbet botunun ürettiği her token. Bu nedenle mühendislikte forward pass'in <b>gecikmesi</b> (latency) ve <b>FLOP</b> maliyeti önemlidir. Sunucular gelen istekleri birkaç milisaniye bekletir, sonra bunları mini-batch'lerde birleştirir. Böylece GPU verimli kullanılır (Bölüm 3.5'teki fikrin aynısı). Mobil cihazlarda ise daha az FLOP isteyen küçük ağlar tercih edilir.
+</div>
 
 <h2>📋 Bölüm Özeti</h2>
 
@@ -814,13 +815,13 @@ y = net(x)                        # tek satırda forward</pre>
 <tr><td>Tek nöron</td><td>$z = w^\top x + b,\ a = \sigma(z)$</td><td>Skaler çıkış</td></tr>
 <tr><td>Tek katman</td><td>$z = Wx + b$</td><td>Vektör çıkış (h boyutlu)</td></tr>
 <tr><td>Çok katman</td><td>$a^{(\ell)} = \sigma(W_\ell a^{(\ell-1)} + b_\ell)$</td><td>Bileşke fonksiyon</td></tr>
-<tr><td>Batch</td><td>$Z = X W^\top + b$ (broadcast)</td><td>N örnek tek matmul</td></tr>
+<tr><td>Batch</td><td>$Z = X W^\top + b$ (broadcast)</td><td>N örnek tek matris çarpımında</td></tr>
 <tr><td>FLOPs</td><td>$\sim 2 N \sum_\ell d_\ell d_{\ell-1}$</td><td>Parametre sayısı × 2N</td></tr>
 <tr><td>Hesap grafiği</td><td>Tensör + operatör DAG'ı</td><td>Autograd'ın temeli</td></tr>
 </table>
 
 <div class="info-box">
-<b>Sonraki Bölüm:</b> Modül 4'te <b>Geri Yayılım</b> (backpropagation) ile bu forward pass'in tam tersini yapacağız: kayıptan başlayıp <b>zincir kuralıyla</b> her ağırlığa gradient bağlayacağız. Bu modülde sakladığımız $z^{(\ell)}, a^{(\ell)}$ değerleri orada kullanılacak.
+<b>Sonraki Bölüm:</b> Modül 4'te <b>Geri Yayılım</b> (backpropagation) işlemini göreceğiz. Bu, forward pass'in tersidir. Kayıptan başlayıp <b>zincir kuralıyla</b> her ağırlığın gradyanını hesaplayacağız. Bu modülde sakladığımız $z^{(\ell)}, a^{(\ell)}$ değerleri orada kullanılacak.
 </div>
 
 <p style="margin-top:32px;">
@@ -832,7 +833,7 @@ y = net(x)                        # tek satırda forward</pre>
 </p>
 
             </div>
-        </article>
+</article>
       </div>
     </div>
 

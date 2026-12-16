@@ -31,14 +31,14 @@ svg text{font-family:Arial,sans-serif}
 <li><b>SQL/NoSQL injection</b> ve <b>XSS</b>'i önlemeyi; girdi doğrulama, gizli anahtar ve bağımlılık güvenliğini.</li>
 </ul></div>
 
-<h2>1. Sezgi: Katmanlı Savunma</h2>
+<h2>1. Katmanlı Savunma</h2>
 <div class="intuition">
-<p>Bir bankayı tek bir kilit korumaz: kapıda görevli, içeride kamera, kasada şifre, çalışanlara yetki sınırı vardır. Biri aşılsa bile diğerleri saldırıyı durdurur. Güvenlikte buna <b>defense in depth</b> (derinlemesine savunma) denir.</p>
-<p>Backend'de temel ilke: <b>İstemciden gelen hiçbir şeye güvenme.</b> Body, query, header, cookie, dosya adı — hepsi saldırganın kontrolündedir. Frontend'deki doğrulama kullanıcı deneyimi içindir; güvenlik sunucuda sağlanır.</p>
+<p>Tek bir önlem yeterli değildir. Her katman ayrı bir saldırıyı durdurmaya çalışır. Bu yaklaşıma <b>defense in depth</b> (derinlemesine savunma) denir.</p>
+<p>Backend'de temel ilke: <b>İstemciden gelen hiçbir şeye güvenme.</b> Body, query, header, cookie ve dosya adı saldırgan tarafından değiştirilebilir. Frontend'deki doğrulama kullanıcı deneyimi içindir. Güvenlik sunucuda sağlanır.</p>
 </div>
 
-<h2>2. OWASP Top 10 (Backend Gözüyle Kısa Özet)</h2>
-<p><b>OWASP</b>, web uygulama güvenliği üzerine çalışan açık bir topluluktur; "Top 10" listesi en kritik risk kategorilerini sıralar.</p>
+<h2>2. OWASP Top 10 (Backend Açısından Kısa Özet)</h2>
+<p><b>OWASP</b>, web uygulama güvenliği üzerine çalışan açık bir topluluktur. "Top 10" listesi en kritik risk kategorilerini sıralar.</p>
 <table>
 <tr><th>Risk</th><th>Node/Express'te örnek</th><th>Önlem</th></tr>
 <tr><td>Broken Access Control</td><td><code>GET /orders/123</code> başkasının siparişini döndürüyor</td><td>Her sorguda sahiplik kontrolü: <code>where: { id, userId: req.user.sub }</code></td></tr>
@@ -63,8 +63,8 @@ app.use(helmet());          // tek satır, makul varsayılanlar</pre>
 </table>
 
 <h2>4. CORS</h2>
-<p>Tarayıcılar <b>Same-Origin Policy</b> (aynı köken politikası) uygular: <code>https://app.com</code>'daki bir sayfanın JS'i, <code>https://api.com</code>'a istek atabilir ama <b>cevabı okuyamaz</b> — sunucu izin vermedikçe. <b>Origin</b> (köken) = protokol + alan adı + port üçlüsü. <b>CORS</b> (<i>Cross-Origin Resource Sharing</i>), sunucunun <code>Access-Control-Allow-*</code> header'larıyla "şu kökenlere izin veriyorum" demesidir.</p>
-<p><b>Preflight</b>: "Basit" olmayan isteklerden önce (PUT/PATCH/DELETE, <code>Content-Type: application/json</code>, <code>Authorization</code> gibi özel header'lar) tarayıcı otomatik bir <code>OPTIONS</code> isteği gönderip izin sorar.</p>
+<p>Tarayıcılar <b>Same-Origin Policy</b> (aynı köken politikası) uygular. <code>https://app.com</code>'daki bir sayfanın JS'i <code>https://api.com</code>'a istek atabilir. Ancak sunucu izin vermezse cevabı okuyamaz. <b>Origin</b> (köken) = protokol + alan adı + port üçlüsü. <b>CORS</b> (<i>Cross-Origin Resource Sharing</i>), sunucunun <code>Access-Control-Allow-*</code> header'ları ile hangi kökenlere izin verdiğini bildirmesidir.</p>
+<p><b>Preflight</b>: "Basit" olmayan isteklerden önce tarayıcı otomatik bir <code>OPTIONS</code> isteği gönderir ve izin ister. Basit olmayan istekler: PUT/PATCH/DELETE, <code>Content-Type: application/json</code> ve <code>Authorization</code> gibi özel header'lar içeren istekler.</p>
 <pre>const cors = require('cors');
 app.use(cors({
   origin: ['https://app.example.com', 'https://admin.example.com'],  // beyaz liste
@@ -72,10 +72,10 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
   maxAge: 600,                            // preflight sonucunu 10 dk önbellekle
 }));</pre>
-<div class="warn-box"><b>⚠️ Önemli:</b> CORS bir <b>tarayıcı</b> korumasıdır. curl, Postman veya başka bir sunucu CORS'a takılmaz. Yani CORS, kimlik doğrulamanın yerini tutmaz; yalnızca kötü niyetli bir sitenin kullanıcının tarayıcısı üzerinden API cevabını okumasını engeller. <code>origin: '*'</code> ile <code>credentials: true</code> birlikte kullanılamaz (tarayıcı reddeder).</div>
+<div class="warn-box"><b>Dikkat:</b> CORS yalnızca <b>tarayıcı</b> korumasıdır. curl, Postman veya başka bir sunucu CORS'a takılmaz. CORS, kimlik doğrulamanın yerini tutmaz. Yalnızca kötü niyetli bir sitenin kullanıcının tarayıcısı üzerinden API cevabını okumasını engeller. <code>origin: '*'</code> ile <code>credentials: true</code> birlikte kullanılamaz. Tarayıcı bu ayarı reddeder.</div>
 
 <h2>5. Rate Limiting</h2>
-<p><b>Rate limiting</b>, bir istemcinin belirli sürede yapabileceği istek sayısını sınırlar: brute-force parola denemesini, kazıma (scraping) ve basit DoS'u yavaşlatır.</p>
+<p><b>Rate limiting</b>, bir istemcinin belirli sürede yapabileceği istek sayısını sınırlar. Brute-force parola denemesini, kazıma (scraping) işlemini ve basit DoS saldırısını yavaşlatır.</p>
 <table>
 <tr><th>Algoritma</th><th>Fikir</th><th>Artı / eksi</th></tr>
 <tr><td><b>Fixed window</b></td><td>Zamanı sabit pencerelere böl (ör. her 15 dk), pencere başına sayaç</td><td>Basit; pencere sınırında 2× patlama mümkün</td></tr>
@@ -95,30 +95,30 @@ app.use('/api/auth/login', rateLimit({
 
 <h2>6. Injection</h2>
 <h3>SQL injection</h3>
-<p>Kullanıcı girdisi SQL metnine <b>yapıştırılırsa</b>, girdi kodun bir parçası haline gelir. Çözüm her zaman <b>parametreli sorgu</b>dur (prepared statement): sorgu ve veri veritabanına ayrı gönderilir.</p>
+<p>Kullanıcı girdisi SQL metnine eklenirse, girdi kodun bir parçası olur. Çözüm her zaman <b>parametreli sorgu</b>dur (prepared statement). Sorgu ve veri veritabanına ayrı gönderilir.</p>
 <pre>// ❌
 await pool.query(`SELECT * FROM users WHERE email = '${req.body.email}'`);
 // ✅ pg: $1 yer tutucu
 await pool.query('SELECT * FROM users WHERE email = $1', [req.body.email]);
 // ✅ Prisma: zaten parametreli; raw'da $queryRaw`... ${email}` (Ders 13)</pre>
 <h3>NoSQL injection</h3>
-<p>MongoDB sorguları nesnedir. JSON gövde <code>{"email":"admin@x.com","password":{"$ne":null}}</code> olursa <code>User.findOne({ email, password })</code> "parolası null olmayan" admin'i bulur! Önlem: alanların tipini doğrula (Zod: <code>password: z.string()</code>), <code>$</code> ile başlayan anahtarları temizle, Mongoose'ta <code>sanitizeFilter</code> seçeneğini kullan; parolayı zaten sorguda değil <code>bcrypt.compare</code> ile kontrol et.</p>
+<p>MongoDB sorguları nesnedir. JSON gövde <code>{"email":"admin@x.com","password":{"$ne":null}}</code> olursa <code>User.findOne({ email, password })</code> "parolası null olmayan" admin'i bulur. Önlemler: alanların tipini doğrula (Zod: <code>password: z.string()</code>), <code>$</code> ile başlayan anahtarları temizle ve Mongoose'ta <code>sanitizeFilter</code> seçeneğini kullan. Parolayı sorguda karşılaştırma. Bunun yerine <code>bcrypt.compare</code> ile kontrol et.</p>
 
 <h2>7. XSS ve CSRF</h2>
-<p><b>XSS</b> (<i>Cross-Site Scripting</i>): Saldırganın girdiği script'in başka kullanıcıların tarayıcısında çalışması (ör. yorum alanına <code>&lt;script&gt;</code>). Önlemler: HTML'e basılan her kullanıcı verisini <b>escape</b> et (şablon motorları — EJS <code>&lt;%= %&gt;</code>, React — bunu varsayılan yapar), CSP header'ı, cookie'lerde <code>httpOnly</code>. Zengin metin kabul ediyorsan DOMPurify / sanitize-html gibi bir temizleyici kullan.</p>
-<p><b>CSRF</b> (<i>Cross-Site Request Forgery</i>): Kullanıcı başka bir sitedeyken tarayıcının senin sitene ait cookie'yi otomatik göndermesiyle, kullanıcı adına istenmeyen istek yapılması. Cookie tabanlı oturumda önlem: <code>SameSite=Lax/Strict</code> cookie, CSRF token, durum değiştiren işlemlerin GET olmaması. Yalnızca <code>Authorization: Bearer</code> header'ı kullanan API'ler CSRF'e karşı doğal olarak dirençlidir (tarayıcı bu header'ı kendiliğinden eklemez).</p>
+<p><b>XSS</b> (<i>Cross-Site Scripting</i>): Saldırganın girdiği script, başka kullanıcıların tarayıcısında çalışır. Örnek: yorum alanına <code>&lt;script&gt;</code> yazılması. Önlemler: HTML'e basılan her kullanıcı verisini <b>escape</b> et. Şablon motorları (EJS <code>&lt;%= %&gt;</code>) ve React bunu varsayılan olarak yapar. Ayrıca CSP header'ı kullan ve cookie'lerde <code>httpOnly</code> ayarla. Zengin metin kabul ediyorsan DOMPurify veya sanitize-html gibi bir temizleyici kullan.</p>
+<p><b>CSRF</b> (<i>Cross-Site Request Forgery</i>): Kullanıcı başka bir sitedeyken tarayıcı, senin sitene ait cookie'yi otomatik gönderir. Böylece kullanıcı adına istenmeyen bir istek yapılır. Cookie tabanlı oturumda önlemler: <code>SameSite=Lax/Strict</code> cookie, CSRF token ve durum değiştiren işlemlerin GET olmaması. Yalnızca <code>Authorization: Bearer</code> header'ı kullanan API'ler CSRF'e karşı doğal olarak dirençlidir. Tarayıcı bu header'ı kendiliğinden eklemez.</p>
 
 <h2>8. Diğer Temel Önlemler</h2>
 <ul>
-<li><b>Gövde boyutu sınırı:</b> <code>express.json({ limit: '100kb' })</code> — dev gövdelerle bellek tüketme saldırısına karşı.</li>
-<li><b>Gizli anahtarlar:</b> <code>.env</code> + <code>.gitignore</code>; kodda veya git geçmişinde asla. Sızarsa hemen <b>döndür</b> (rotate).</li>
-<li><b>Bağımlılıklar:</b> <code>npm audit</code>, <code>npm audit fix</code>, lock dosyasını commit'le, CI'da <code>npm ci</code>.</li>
-<li><b>Hata mesajları:</b> Üretimde stack trace yok (Ders 11); login'de "e-posta yok" / "parola yanlış" ayrımı yapma (kullanıcı varlığı sızar).</li>
-<li><b>En az yetki:</b> Veritabanı kullanıcısının yalnızca gereken tablolara yetkisi olsun; Docker'da root olmayan kullanıcı (Ders 21).</li>
+<li><b>Gövde boyutu sınırı:</b> <code>express.json({ limit: '100kb' })</code>. Büyük gövdelerle bellek tüketme saldırısını engeller.</li>
+<li><b>Gizli anahtarlar:</b> <code>.env</code> dosyası ve <code>.gitignore</code> kullan. Anahtarı kodda veya git geçmişinde tutma. Sızarsa hemen <b>döndür</b> (rotate).</li>
+<li><b>Bağımlılıklar:</b> <code>npm audit</code>, <code>npm audit fix</code> çalıştır. Lock dosyasını commit'le ve CI'da <code>npm ci</code> kullan.</li>
+<li><b>Hata mesajları:</b> Üretimde stack trace gösterme (Ders 11). Login'de "e-posta yok" ve "parola yanlış" mesajlarını ayırma. Ayrım, kullanıcı varlığını sızdırır.</li>
+<li><b>En az yetki:</b> Veritabanı kullanıcısına yalnızca gereken tabloların yetkisini ver. Docker'da root olmayan kullanıcı kullan (Ders 21).</li>
 </ul>
 
 <h2>✍️ Çözümlü Örnekler</h2>
-<p>Kodlar Node.js ile; helmet/cors/express-rate-limit örnekleri Express 5 ile gerçekten çalıştırılmıştır.</p>
+<p>Kodlar Node.js ile çalıştırılmıştır. helmet, cors ve express-rate-limit örnekleri Express 5 ile çalıştırılmıştır.</p>
 
 <div class="example">
 <h3>Örnek 1 (kolay) — SQL injection'ı adım adım görmek</h3>
@@ -127,11 +127,11 @@ await pool.query('SELECT * FROM users WHERE email = $1', [req.body.email]);
 <pre>(a) SELECT * FROM users WHERE email = 'x' OR '1'='1'
 (b) SELECT * FROM users WHERE email = ''; DROP TABLE users; --'</pre>
 <ol>
-<li>(a) Girdideki <code>'</code> string'i erken kapatır; <code>OR '1'='1'</code> her satırda doğru → <b>tüm kullanıcılar</b> döner. Login sorgusuysa ilk kullanıcı (çoğu zaman admin) olarak giriş yapılır.</li>
-<li>(b) <code>;</code> ilk sorguyu bitirir, ikinci sorgu tabloyu siler, <code>--</code> geri kalanı yorum yapar. (Çoklu ifade çalıştırmaya izin veren sürücülerde.)</li>
+<li>(a) Girdideki <code>'</code> string'i erken kapatır. <code>OR '1'='1'</code> her satırda doğrudur. Sonuçta <b>tüm kullanıcılar</b> döner. Login sorgusuysa ilk kullanıcı (çoğu zaman admin) olarak giriş yapılır.</li>
+<li>(b) <code>;</code> ilk sorguyu bitirir. İkinci sorgu tabloyu siler. <code>--</code> geri kalanı yorum yapar. Bu, çoklu ifade çalıştırmaya izin veren sürücülerde geçerlidir.</li>
 </ol>
-<div class="result"><b>Sonuç:</b> Parametreli sorguda (<code>WHERE email = $1</code>) aynı girdiler sadece "bu metne eşit e-posta" aranmasına yol açar → 0 satır.</div>
-<div class="pitfall"><b>Sık hata:</b> Tırnakları elle kaçırmaya (<code>replace(/'/g, "''")</code>) çalışmak. Kodlama, karakter seti ve sayısal alan gibi köşe durumları hep kaçar; tek doğru çözüm parametreli sorgudur.</div>
+<div class="result"><b>Sonuç:</b> Parametreli sorguda (<code>WHERE email = $1</code>) aynı girdiler yalnızca "bu metne eşit e-posta" aranmasına yol açar. Sonuç 0 satırdır.</div>
+<div class="pitfall"><b>Sık hata:</b> Tırnakları elle kaçırmaya (<code>replace(/'/g, "''")</code>) çalışmak. Kodlama, karakter seti ve sayısal alan gibi durumlarda kaçış hataları oluşur. Tek doğru çözüm parametreli sorgudur.</div>
 </div>
 
 <div class="example">
@@ -143,8 +143,8 @@ await pool.query('SELECT * FROM users WHERE email = $1', [req.body.email]);
   }[c]));
 }
 console.log(escapeHtml('&lt;img src=x onerror="alert(document.cookie)"&gt;'));</pre>
-<div class="result"><b>Sonuç (çalıştırıldı):</b> <code>&amp;lt;img src=x onerror=&amp;quot;alert(document.cookie)&amp;quot;&amp;gt;</code> — tarayıcı bunu etiket olarak değil, ekranda görünen düz metin olarak gösterir.</div>
-<div class="pitfall"><b>İpucu:</b> <code>&amp;</code> ilk sırada değiştirilmeli (tek geçişli regex bunu kendiliğinden doğru yapar). Escape, bağlama özgüdür: HTML gövdesi için bu yeterli; ama veriyi <code>&lt;script&gt;</code> içine, URL'ye veya <code>style</code>'a koyuyorsan farklı kurallar gerekir. JSON API'lerde escape işi frontend'in şablon katmanındadır.</div>
+<div class="result"><b>Sonuç (çalıştırıldı):</b> <code>&amp;lt;img src=x onerror=&amp;quot;alert(document.cookie)&amp;quot;&amp;gt;</code>. Tarayıcı bunu etiket olarak değil, ekranda görünen düz metin olarak gösterir.</div>
+<div class="pitfall"><b>İpucu:</b> <code>&amp;</code> ilk sırada değiştirilmelidir. Tek geçişli regex bunu kendiliğinden doğru yapar. Escape, bağlama özgüdür. HTML gövdesi için bu yeterlidir. Veriyi <code>&lt;script&gt;</code> içine, URL'ye veya <code>style</code>'a koyuyorsan farklı kurallar gerekir. JSON API'lerde escape işi frontend'in şablon katmanındadır.</div>
 </div>
 
 <div class="example">
@@ -162,8 +162,8 @@ console.log(escapeHtml('&lt;img src=x onerror="alert(document.cookie)"&gt;'));</
   }
   return obj;
 }</pre>
-<div class="result"><b>Sonuç (çalıştırıldı):</b> <code>{"email":"a@b.com","password":{}}</code>; <code>{"user":{"name":"ali","$where":"sleep(1000)"},"a.b":1}</code> → <code>{"user":{"name":"ali"}}</code>.</div>
-<div class="pitfall"><b>Dikkat:</b> <code>password</code> hâlâ bir nesne (<code>{}</code>)! Temizleme tek başına yetmez; asıl savunma <b>tip doğrulaması</b>dır: Zod ile <code>z.object({ email: z.string().email(), password: z.string().min(8) })</code> → nesne gelirse 400.</div>
+<div class="result"><b>Sonuç (çalıştırıldı):</b> <code>{"email":"a@b.com","password":{}}</code>. <code>{"user":{"name":"ali","$where":"sleep(1000)"},"a.b":1}</code> girdisi <code>{"user":{"name":"ali"}}</code> olur.</div>
+<div class="pitfall"><b>Dikkat:</b> <code>password</code> hâlâ bir nesnedir (<code>{}</code>). Temizleme tek başına yetmez. Asıl savunma <b>tip doğrulamasıdır</b>. Zod ile <code>z.object({ email: z.string().email(), password: z.string().min(8) })</code> yazılırsa nesne gelince 400 döner.</div>
 </div>
 
 <div class="example">
@@ -171,11 +171,11 @@ console.log(escapeHtml('&lt;img src=x onerror="alert(document.cookie)"&gt;'));</
 <p><span class="lbl">Soru:</span> Limit: 15 dakikada (900 s) 100 istek, fixed window. Saldırgan 899.5. saniyede 100, 900.5. saniyede 100 istek gönderirse ~1 saniyede kaç istek kabul edilir?</p>
 <p><span class="lbl">Çözüm:</span></p>
 <ol>
-<li>Pencere no = ⌊t / 900⌋: 899.5 → pencere 0; 900.5 → pencere 1.</li>
-<li>Pencere 0'da sayaç 100 → hepsi kabul. Pencere 1 yeni başladı, sayaç 0 → 100'ü de kabul.</li>
+<li>Pencere no = ⌊t / 900⌋. 899.5 için pencere 0. 900.5 için pencere 1.</li>
+<li>Pencere 0'da sayaç 100'e ulaşır. Hepsi kabul edilir. Pencere 1 yeni başlar, sayaç 0'dır. 100 istek daha kabul edilir.</li>
 </ol>
-<div class="result"><b>Sonuç (simülasyon):</b> <b>200</b> istek ~1 saniyede kabul edildi — limitin 2 katı. Sliding window veya token bucket bu patlamayı önler.</div>
-<div class="pitfall"><b>İpucu:</b> Login gibi hassas uçlarda pencereyi kısa tut ve IP'ye ek olarak hesap bazında (e-posta) sınır koy; saldırganlar IP'leri değiştirebilir.</div>
+<div class="result"><b>Sonuç (simülasyon):</b> <b>200</b> istek ~1 saniyede kabul edildi. Bu, limitin 2 katıdır. Sliding window veya token bucket bu patlamayı önler.</div>
+<div class="pitfall"><b>İpucu:</b> Login gibi hassas uçlarda pencereyi kısa tut. IP'ye ek olarak hesap bazında (e-posta) sınır koy. Saldırganlar IP'lerini değiştirebilir.</div>
 </div>
 
 <div class="example">
@@ -203,47 +203,48 @@ console.log(escapeHtml('&lt;img src=x onerror="alert(document.cookie)"&gt;'));</
 <tr><td>10</td><td>min(5, 0 + 8) = 5</td><td>✓</td><td>4</td></tr>
 </table>
 <div class="result"><b>Sonuç (çalıştırıldı):</b> <code>0s:✓ 0s:✓ 0s:✓ 0s:✓ 0s:✓ 0s:✗ 0s:✗ 0.5s:✗ 1s:✓ 2s:✓ 2s:✗ 2s:✗ 10s:✓</code></div>
-<div class="pitfall"><b>Yorum:</b> Kova, C kadar ani patlamaya izin verir ama uzun vadede ortalama r istek/s'yi geçemez. Dağıtık sistemde bu durum (tokens, last) Redis'te atomik bir Lua script'iyle tutulur.</div>
+<div class="pitfall"><b>Yorum:</b> Kova, C kadar ani patlamaya izin verir. Uzun vadede ortalama r istek/s değerini geçemez. Dağıtık sistemde (tokens, last) değerleri Redis'te atomik bir Lua script'iyle tutulur.</div>
 </div>
 
 <div class="example">
 <h3>Örnek 6 (orta) — CORS ve helmet'i test etmek</h3>
-<p><span class="lbl">Soru:</span> <code>helmet()</code> + <code>cors({ origin: ['https://app.example.com'], credentials: true })</code> + login'e 15 dakikada 5 istek limiti kurulu. (a) İzinli kökenden preflight, (b) <code>https://evil.com</code>'dan istek, (c) 6. login denemesi ne döndürür?</p>
+<p><span class="lbl">Soru:</span> <code>helmet()</code>, <code>cors({ origin: ['https://app.example.com'], credentials: true })</code> ve login için 15 dakikada 5 istek limiti kurulu. (a) İzinli kökenden preflight, (b) <code>https://evil.com</code>'dan istek, (c) 6. login denemesi ne döndürür?</p>
 <p><span class="lbl">Çözüm ve sonuçlar (çalıştırıldı):</span></p>
 <ol>
-<li>(a) <code>OPTIONS</code> + <code>Origin: https://app.example.com</code> + <code>Access-Control-Request-Method: PUT</code> → <b>204</b>, <code>Access-Control-Allow-Origin: https://app.example.com</code>, <code>Allow-Methods: GET,HEAD,PUT,PATCH,POST,DELETE</code>, <code>Allow-Credentials: true</code>.</li>
-<li>(b) Sunucu isteği işler ve <b>200</b> döner ama <code>Access-Control-Allow-Origin</code> header'ı <b>yoktur</b> → tarayıcı cevabı JS'e vermez. (Sunucu tarafında işlem yine yapıldı; bu yüzden CORS bir yetki kontrolü değildir!)</li>
-<li>(c) 1–5. istekler 200 (<code>RateLimit: limit=5, remaining=4 … 0</code>), 6. istek <b>429</b>, <code>Retry-After: 900</code>.</li>
+<li>(a) <code>OPTIONS</code> + <code>Origin: https://app.example.com</code> + <code>Access-Control-Request-Method: PUT</code> isteği <b>204</b> döner. Cevapta <code>Access-Control-Allow-Origin: https://app.example.com</code>, <code>Allow-Methods: GET,HEAD,PUT,PATCH,POST,DELETE</code> ve <code>Allow-Credentials: true</code> bulunur.</li>
+<li>(b) Sunucu isteği işler ve <b>200</b> döner. Ancak <code>Access-Control-Allow-Origin</code> header'ı <b>yoktur</b>. Tarayıcı cevabı JS'e vermez. Sunucu tarafında işlem yine yapılmıştır. Bu yüzden CORS bir yetki kontrolü değildir.</li>
+<li>(c) 1–5. istekler 200 döner (<code>RateLimit: limit=5, remaining=4 … 0</code>). 6. istek <b>429</b> döner ve <code>Retry-After: 900</code> header'ı gelir.</li>
 </ol>
-<p>Ayrıca helmet'in eklediği header'lar arasında <code>content-security-policy</code>, <code>strict-transport-security: max-age=31536000; includeSubDomains</code>, <code>x-content-type-options: nosniff</code>, <code>x-frame-options: SAMEORIGIN</code>, <code>referrer-policy: no-referrer</code> görüldü; <code>x-powered-by</code> yoktu.</p>
-<div class="pitfall"><b>Sık hata:</b> CORS hatası alınca <code>app.use(cors())</code> (her kökene izin) ile "çözmek". Cookie veya hassas veri dönen bir API'de bu, herhangi bir sitenin kullanıcı adına veri okumasına kapı açabilir. Her zaman beyaz liste.</div>
+<p>Helmet'in eklediği header'lar arasında <code>content-security-policy</code>, <code>strict-transport-security: max-age=31536000; includeSubDomains</code>, <code>x-content-type-options: nosniff</code>, <code>x-frame-options: SAMEORIGIN</code> ve <code>referrer-policy: no-referrer</code> görüldü. <code>x-powered-by</code> yoktu.</p>
+<div class="pitfall"><b>Sık hata:</b> CORS hatası alınca <code>app.use(cors())</code> yazmak (her kökene izin verir). Cookie veya hassas veri dönen bir API'de bu, herhangi bir sitenin kullanıcı adına veri okumasına izin verebilir. Her zaman beyaz liste kullan.</div>
 </div>
 
 <h2>📝 Alıştırmalar</h2>
 <ol>
 <li><p><code>GET /api/invoices/:id</code> endpoint'i yalnızca <code>findUnique({ where: { id } })</code> yapıyor. Hangi OWASP riski var, nasıl düzeltilir?</p>
-<details><summary>Cevabı göster</summary><p>Broken Access Control (IDOR — <i>Insecure Direct Object Reference</i>): id'yi değiştiren herkes başkasının faturasını görür. Düzeltme: <code>findFirst({ where: { id, userId: req.user.sub } })</code>; bulunamazsa 404 (varlığı sızdırmamak için 403 yerine).</p></details></li>
+<details><summary>Cevabı göster</summary><p>Broken Access Control (IDOR, <i>Insecure Direct Object Reference</i>). id'yi değiştiren herkes başkasının faturasını görür. Düzeltme: <code>findFirst({ where: { id, userId: req.user.sub } })</code> kullan. Kayıt bulunamazsa 404 dön. 403 dönmek varlığı sızdırır.</p></details></li>
 <li><p>Hangi istekler preflight tetikler? (a) <code>GET</code> + header yok, (b) <code>POST</code> + <code>Content-Type: application/json</code>, (c) <code>DELETE</code>, (d) <code>GET</code> + <code>Authorization</code> header.</p>
-<details><summary>Cevabı göster</summary><p>(a) Hayır (basit istek). (b) Evet — <code>application/json</code> "basit" içerik türlerinden değildir (basitler: <code>text/plain</code>, <code>multipart/form-data</code>, <code>application/x-www-form-urlencoded</code>). (c) Evet. (d) Evet — özel header.</p></details></li>
+<details><summary>Cevabı göster</summary><p>(a) Hayır (basit istek). (b) Evet. <code>application/json</code> basit içerik türleri arasında değildir. Basit içerik türleri: <code>text/plain</code>, <code>multipart/form-data</code>, <code>application/x-www-form-urlencoded</code>. (c) Evet. (d) Evet, özel header olduğu için.</p></details></li>
 <li><p>Kapasite 10, dolum 2 jeton/s olan token bucket'ta, kova dolu iken t=0'da 15 istek gelirse kaçı kabul edilir? t=3'te kaç jeton olur?</p>
-<details><summary>Cevabı göster</summary><p>10 kabul, 5 red; jeton 0. t=3'te min(10, 0 + 3·2) = 6 jeton.</p></details></li>
+<details><summary>Cevabı göster</summary><p>10 kabul, 5 red. Jeton 0 olur. t=3'te min(10, 0 + 3·2) = 6 jeton olur.</p></details></li>
 <li><p>Bir geliştirici JWT secret'ını yanlışlıkla GitHub'a push etti ve hemen sonraki commit'te sildi. Yeterli mi?</p>
-<details><summary>Cevabı göster</summary><p>Hayır. Secret git geçmişinde duruyor ve botlar herkese açık repoları saniyeler içinde tarar. Secret'ı derhal <b>değiştir</b> (yeni secret → eski token'ların hepsi geçersiz olur, kullanıcılar tekrar login olur), sonra geçmişi temizle ve gizli anahtar taraması (secret scanning) aç.</p></details></li>
+<details><summary>Cevabı göster</summary><p>Hayır. Secret git geçmişinde kalır ve botlar herkese açık repoları saniyeler içinde tarar. Secret'ı hemen <b>değiştir</b>. Yeni secret ile eski token'ların hepsi geçersiz olur ve kullanıcılar tekrar login olur. Sonra geçmişi temizle ve gizli anahtar taramasını (secret scanning) aç.</p></details></li>
 </ol>
 
 <div class="summary-box"><b>📌 Özet</b>
 <ul>
-<li>İstemciden gelen her şey güvenilmezdir; doğrulama ve yetki kontrolü sunucuda.</li>
-<li><code>helmet()</code>: CSP, HSTS, nosniff, frame koruması; <code>X-Powered-By</code>'ı kaldırır.</li>
-<li>CORS bir tarayıcı mekanizmasıdır; beyaz liste kullan, <code>*</code> + credentials olmaz; kimlik doğrulamanın yerini tutmaz.</li>
-<li>Rate limit: fixed window sınırda 2× patlamaya açık; token bucket patlama C, ortalama r.</li>
-<li>SQL: parametreli sorgu; NoSQL: tip doğrulama + operatör temizleme; XSS: escape + CSP + httpOnly.</li>
-<li>Gövde limiti, gizli anahtar yönetimi, <code>npm audit</code>, en az yetki ilkesi.</li>
+<li>İstemciden gelen her veri güvenilmezdir. Doğrulama ve yetki kontrolü sunucuda yapılır.</li>
+<li><code>helmet()</code>: CSP, HSTS, nosniff ve frame koruması sağlar. <code>X-Powered-By</code> header'ını kaldırır.</li>
+<li>CORS bir tarayıcı mekanizmasıdır. Beyaz liste kullan. <code>*</code> ile credentials birlikte kullanılmaz. CORS, kimlik doğrulamanın yerini tutmaz.</li>
+<li>Rate limit: fixed window sınırda 2× patlamaya açıktır. Token bucket patlamayı C, ortalamayı r ile sınırlar.</li>
+<li>SQL: parametreli sorgu. NoSQL: tip doğrulama ve operatör temizleme. XSS: escape, CSP ve httpOnly.</li>
+<li>Gövde limiti, gizli anahtar yönetimi, <code>npm audit</code> ve en az yetki ilkesi uygula.</li>
 </ul></div>
 
 <div class="lesson-nav"><a href="/blog/nodejs/data16/index.html">← 16. OAuth 2.0 ve Sessions</a><a href="/blog/nodejs/index.html">📚 Ders ana sayfası</a><a href="/blog/nodejs/data18/index.html">18. WebSockets — Socket.io →</a></div>
 
-</div></article></div></div>
+</div>
+</article></div></div>
 <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>

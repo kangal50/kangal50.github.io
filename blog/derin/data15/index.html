@@ -109,7 +109,7 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> Transfer Learning = bir modelin geniş bir veri setinde (genelde ImageNet) öğrendiği <b>özellikleri</b> kendi <b>küçük</b> probleminde yeniden kullanmak. 1000 örnekle CNN'i sıfırdan eğitsen %50 doğruluk; ResNet-50 ImageNet ağırlıklarıyla başla, son katmanı değiştir → %90+ doğruluk. Bu modülde 3 stratejiyi (feature extraction, fine-tuning, full FT), discriminative learning rate'i, "ne zaman hangisi?" karar matrisini ve PyTorch ile uçtan-uca bir pneumonia sınıflama örneğini inceleyeceğiz.
+<b>Özet:</b> Transfer learning, bir modelin geniş bir veri setinde (genellikle ImageNet) öğrendiği <b>özellikleri</b>, kendi <b>küçük</b> probleminde yeniden kullanmaktır. 1000 örnekle CNN'i sıfırdan eğitirsen doğruluk %50 olur. ResNet-50'yi ImageNet ağırlıklarıyla başlatıp son katmanı değiştirirsen doğruluk %90'ın üzerine çıkar. Bu modülde 3 stratejiyi (feature extraction, fine-tuning, full FT), katmana özel öğrenme oranını, "ne zaman hangisi?" karar matrisini ve PyTorch ile uçtan uca bir pnömoni sınıflandırma örneğini inceleyeceğiz.
 </div>
 
 <!-- ===================================================== -->
@@ -117,15 +117,15 @@
 <!-- ===================================================== -->
 <h2>15.1) Neden Transfer Learning? "Bedava" Performans</h2>
 
-<p>ResNet-50 ImageNet'te 1.28M görüntü ile <b>haftalarca</b> 8 GPU'da eğitildi. O ağırlıklar:</p>
+<p>ResNet-50, ImageNet'te 1.28M görüntüyle 8 GPU üzerinde <b>haftalarca</b> eğitildi. Bu ağırlıklar şunları öğrenmiştir:</p>
 
 <ul>
-<li>İlk katmanlar: kenar, doku, renk dedektörleri (her görüntü için evrensel)</li>
-<li>Orta katmanlar: parça (göz, tekerlek, çiçek yaprağı) dedektörleri</li>
+<li>İlk katmanlar: kenar, doku ve renk dedektörleri (her görüntü için geçerlidir)</li>
+<li>Orta katmanlar: parça dedektörleri (göz, tekerlek, çiçek yaprağı)</li>
 <li>Son katmanlar: bütün nesneler (kedi, araba, lale)</li>
 </ul>
 
-<p>Senin probleminde (göğüs röntgeni, ürün fotoğrafı, uydu görüntüsü) <b>ilk iki seviye büyük ölçüde yeniden kullanılabilir</b>. Sıfırdan öğrenmek = tekrar haftalar + binlerce GPU saat — anlamsız.</p>
+<p>Kendi probleminde (göğüs röntgeni, ürün fotoğrafı, uydu görüntüsü) <b>ilk iki seviye büyük ölçüde yeniden kullanılabilir</b>. Sıfırdan öğrenmek, haftalarca süren ek eğitim ve binlerce GPU saati demektir. Bu israftır.</p>
 
 <table>
 <tr><th>Yaklaşım</th><th>Veri ihtiyacı</th><th>GPU saat</th><th>Tipik doğruluk</th></tr>
@@ -136,19 +136,19 @@
 </table>
 
 <div class="info-box">
-<b>Sezgisel açıklama:</b> Doğal görüntülerdeki <b>düşük seviye yapı</b> (kenar, doku) tüm görsel görevlerde aynıdır. Tıbbi röntgen bile lokal olarak kenarlar + dokulardan oluşur. Bu yapı ImageNet'te zaten mükemmel öğrenilmiş — yeniden öğrenmek kaynak israfı.
+<b>Sezgisel açıklama:</b> Doğal görüntülerdeki <b>düşük seviyeli yapı</b> (kenar, doku) tüm görsel görevlerde benzerdir. Tıbbi röntgen bile yerel olarak kenarlar ve dokulardan oluşur. Bu yapı ImageNet'te zaten iyi öğrenilmiştir. Yeniden öğrenmek kaynak israfıdır.
 </div>
 
 <!-- ===================================================== -->
 <!-- 15.2 ANATOMI                                           -->
 <!-- ===================================================== -->
-<h2>15.2) Pretrained Modelin Anatomisi</h2>
+<h2>15.2) Pretrained Modelin Yapısı</h2>
 
-<p>Tipik CNN ikiye bölünür:</p>
+<p>Tipik bir CNN iki parçaya ayrılır:</p>
 
 <ul>
-<li><b>Backbone (gövde):</b> Conv katmanları + pool. <b>Özellik çıkarıcı</b> — son aktivasyon "feature vector" verir.</li>
-<li><b>Head (baş):</b> FC katmanlar + softmax. <b>Sınıflama karar verici</b> — özelliklerden sınıfa eşler.</li>
+<li><b>Gövde (backbone):</b> Conv katmanları ve pool. <b>Özellik çıkarıcıdır.</b> Son aktivasyon "feature vector" üretir.</li>
+<li><b>Baş (head):</b> FC katmanları ve softmax. <b>Sınıflandırma kararını verir.</b> Özellikleri sınıflara eşler.</li>
 </ul>
 
 <div class="viz-card">
@@ -190,46 +190,46 @@
   <div class="viz-caption">Backbone'u <b>tut</b> (öğrendiği özellikler senin probleminde de geçerli), Head'i <b>değiştir</b> (1000 ImageNet sınıfı yerine senin K sınıfın).</div>
 </div>
 
-<h3>İlk Adım: Head Değişikliği</h3>
+<h3>İlk Adım: Baş Değişikliği</h3>
 
-<p>ResNet-50'nin son FC'si: <code>nn.Linear(2048, 1000)</code> — ImageNet için. Senin pneumonia sınıflama (2 sınıf) için:</p>
+<p>ResNet-50'nin son FC katmanı <code>nn.Linear(2048, 1000)</code> şeklindedir. ImageNet için 1000 sınıf vardır. Pnömoni sınıflandırması (2 sınıf) için:</p>
 
 <pre>model = resnet50(weights=ResNet50_Weights.IMAGENET1K_V2)
 model.fc = nn.Linear(2048, 2)        # 1000 → 2 ile DEĞİŞTİR</pre>
 
-<p>Eski FC ağırlıkları (2048×1000 + 1000 bias ≈ 2.05M param) atılır, yenisi rastgele başlar (2048×2 + 2 = 4 098 param). Geri kalan ≈ 23.5M param (toplam 25.6M − 2.05M) ImageNet ayarlarında kalır.</p>
+<p>Eski FC ağırlıkları (2048×1000 + 1000 bias ≈ 2.05M param) atılır. Yenisi rastgele başlar (2048×2 + 2 = 4 098 param). Kalan ≈ 23.5M param (toplam 25.6M − 2.05M) ImageNet ayarlarında kalır.</p>
 
 <div class="tip-box">
-<b>Terimler:</b> <b>Pretrained (önceden eğitilmiş) model</b>, büyük bir veri setinde eğitilip ağırlıkları paylaşılmış modeldir. <b>Dondurmak (freeze)</b>, bir parametrenin gradyanını kapatıp (<code>requires_grad=False</code>) eğitimde güncellenmemesini sağlamaktır. <b>Fine-tuning (ince ayar)</b>, önceden eğitilmiş ağırlıkları başlangıç kabul edip yeni veriyle küçük öğrenme oranıyla eğitmeye devam etmektir.
+<b>Terimler:</b> <b>Pretrained (önceden eğitilmiş) model</b>, büyük bir veri setinde eğitilmiş ve ağırlıkları paylaşılmış modeldir. <b>Dondurmak (freeze)</b>, bir parametrenin gradyanını kapatmak demektir (<code>requires_grad=False</code>). Böylece parametre eğitimde güncellenmez. <b>Fine-tuning (ince ayar)</b>, önceden eğitilmiş ağırlıkları başlangıç kabul edip yeni veriyle küçük öğrenme oranıyla eğitime devam etmektir.
 </div>
 
 <!-- ===================================================== -->
 <!-- 15.3 STRATEJİ 1: FREEZE                                -->
 <!-- ===================================================== -->
-<h2>15.3) Strateji 1: Feature Extraction (Tüm Backbone Donmuş)</h2>
+<h2>15.3) Strateji 1: Feature Extraction (Tüm Gövde Donmuş)</h2>
 
-<p>En agresif tedbir: backbone'u tamamen <b>dondur</b>, sadece yeni head'i eğit. Backbone "sabit özellik çıkarıcı" gibi davranır.</p>
+<p>En katı yaklaşım: gövdeyi tamamen <b>dondur</b>, yalnızca yeni baş katmanını eğit. Gövde "sabit özellik çıkarıcı" gibi çalışır.</p>
 
 <table>
 <tr><th>Eğitilen</th><th>Donmuş</th><th>Toplam param</th><th>Eğitilen %</th></tr>
-<tr><td>FC head (4 098)</td><td>Conv backbone (≈23.5M)</td><td>≈23.5M (2 sınıflı head ile)</td><td><b>%0.017</b></td></tr>
+<tr><td>FC baş (4 098)</td><td>Conv gövde (≈23.5M)</td><td>≈23.5M (2 sınıflı baş ile)</td><td><b>%0.017</b></td></tr>
 </table>
 
-<p><b>Ne zaman?</b></p>
+<p><b>Ne zaman kullanılır?</b></p>
 <ul>
-<li>Çok az veri (&lt;1000 örnek)</li>
-<li>Hesap gücün sınırlı (CPU veya küçük GPU)</li>
-<li>Domain ImageNet'e benzer (doğal görüntü)</li>
+<li>Çok az veri var (&lt;1000 örnek).</li>
+<li>Hesap gücün sınırlı (CPU veya küçük GPU).</li>
+<li>Domain ImageNet'e benzer (doğal görüntü).</li>
 </ul>
 
-<p><b>Bonus avantaj:</b> Backbone donmuşsa featureları <b>tek seferlik</b> hesaplayıp diske kaydedebilirsin. Sonra eğitim = hızlı FC iterasyonu.</p>
+<p><b>Ek avantaj:</b> Gövde donmuşsa özellikleri <b>tek seferde</b> hesaplayıp diske kaydedebilirsin. Sonra eğitim hızlı bir FC iterasyonuna dönüşür.</p>
 
 <!-- ===================================================== -->
 <!-- 15.4 STRATEJİ 2: FINE-TUNE                             -->
 <!-- ===================================================== -->
 <h2>15.4) Strateji 2: Fine-Tuning (Son Birkaç Stage Açık)</h2>
 
-<p>Backbone'un sadece <b>son birkaç stage</b>'ini aç, gerisi donmuş kalır. Üst katmanlar ImageNet görevine özgü (task-spesifik) özellikler öğrendiği için yeni göreve <b>uyarlanmaları</b> gerekir; alt katmanların öğrendiği genel özellikler (kenar dedektörleri vb.) ise olduğu gibi korunur. (<b>Stage</b>: ResNet'te aynı çözünürlükte çalışan blok grubu; PyTorch'ta <code>layer1</code>…<code>layer4</code>.)</p>
+<p>Gövdenin yalnızca <b>son birkaç stage</b>'ini aç. Geri kalanı donmuş kalır. Üst katmanlar ImageNet görevine özgü (göreve özel) özellikler öğrenmiştir. Bu yüzden yeni göreve <b>uyarlanmaları</b> gerekir. Alt katmanların öğrendiği genel özellikler (kenar dedektörleri vb.) ise olduğu gibi korunur. (<b>Stage</b>: ResNet'te aynı çözünürlükte çalışan blok grubu. PyTorch'ta <code>layer1</code>…<code>layer4</code>.)</p>
 
 <div class="viz-card">
   <div class="viz-title">🧊 Şekil 2 — 3 Stratejinin Freeze Deseni</div>
@@ -465,38 +465,38 @@ $$\eta_\ell = \eta_{\max} \cdot \alpha^{L - \ell}, \qquad \alpha < 1$$
 <!-- ===================================================== -->
 <!-- 15.8 DOMAIN GAP                                        -->
 <!-- ===================================================== -->
-<h2>15.8) Domain Gap: ImageNet Ne Kadar Uzakta?</h2>
+<h2>15.8) Domain Farkı (Domain Gap): ImageNet Ne Kadar Uzakta?</h2>
 
 <table>
-<tr><th>Hedef Domain</th><th>Gap</th><th>Yaklaşım</th></tr>
+<tr><th>Hedef Domain</th><th>Fark</th><th>Yaklaşım</th></tr>
 <tr><td>Köpek vs kedi (Pets dataset)</td><td>çok yakın</td><td>Feature extract %95+</td></tr>
-<tr><td>CIFAR-10</td><td>yakın</td><td>Fine-tune top stage</td></tr>
-<tr><td>Pneumonia röntgeni</td><td>orta</td><td>Fine-tune + agresif augment</td></tr>
-<tr><td>Uydu görüntüsü (EuroSAT)</td><td>orta-uzak</td><td>Discriminative LR fine-tune</td></tr>
-<tr><td>Mikroskop / patoloji</td><td>uzak</td><td>Full fine-tune; mümkünse domain-spesifik pretrained</td></tr>
-<tr><td>Hiperspektral / radar</td><td>çok uzak</td><td>Sıfırdan eğit veya domain-içi self-supervised</td></tr>
+<tr><td>CIFAR-10</td><td>yakın</td><td>Üst stage'i fine-tune et</td></tr>
+<tr><td>Pnömoni röntgeni</td><td>orta</td><td>Fine-tune + güçlü augment</td></tr>
+<tr><td>Uydu görüntüsü (EuroSAT)</td><td>orta-uzak</td><td>Katmana özel öğrenme oranıyla fine-tune</td></tr>
+<tr><td>Mikroskop / patoloji</td><td>uzak</td><td>Tam fine-tune; mümkünse domain'e özel pretrained model</td></tr>
+<tr><td>Hiperspektral / radar</td><td>çok uzak</td><td>Sıfırdan eğit veya domain içi self-supervised yöntem</td></tr>
 </table>
 
 <div class="info-box">
-<b>Modern alternatif:</b> ImageNet pretrained yerine <b>self-supervised</b> (DINO, MAE) veya görsel-dil (CLIP) ile önceden eğitilmiş modeller kullan. Bu modeller etiketsiz ya da gevşek etiketli (metin eşli) çok büyük veriyle eğitildiği için domain'e daha az bağımlı olabilir. CLIP özellikle "doğal görüntü dışı" görevlerde de güçlü.
+<b>Modern alternatif:</b> ImageNet yerine <b>self-supervised</b> (DINO, MAE) veya görsel-dil (CLIP) yöntemleriyle önceden eğitilmiş modelleri kullan. Bu modeller etiketsiz ya da gevşek etiketli (metinle eşleşmiş) çok büyük veriyle eğitildiği için domain'e daha az bağımlıdır. CLIP, "doğal görüntü dışı" görevlerde de güçlüdür.
 </div>
 
 <!-- ===================================================== -->
 <!-- 15.9 SAYISAL ÖRNEK                                     -->
 <!-- ===================================================== -->
-<h2>15.9) Uçtan-Uca Örnek: 1000 Röntgenle Pneumonia Tespiti</h2>
+<h2>15.9) Uçtan Uca Örnek: 1000 Röntgenle Pnömoni Tespiti</h2>
 
-<p><b>Senaryo:</b> 1000 göğüs röntgeni (500 normal, 500 pneumonia). ImageNet pretrained ResNet-50 ile transfer learning.</p>
+<p><b>Senaryo:</b> 1000 göğüs röntgeni var (500 normal, 500 pnömoni). ImageNet pretrained ResNet-50 ile transfer learning uygulanır.</p>
 
 <table>
 <tr><th>Aşama</th><th>Strateji</th><th>Eğitilen param</th><th>Tipik epoch</th><th>Tipik val acc</th></tr>
 <tr><td>0. Sıfırdan baseline</td><td>—</td><td>25.6M</td><td>200</td><td>%55</td></tr>
-<tr><td>1. Head warmup</td><td>Sadece FC açık, lr=1e-3</td><td>4 098</td><td>5</td><td>%82</td></tr>
-<tr><td>2. Fine-tune top</td><td>Stage4+FC açık, lr=1e-4</td><td>~15M</td><td>20</td><td>%89</td></tr>
-<tr><td>3. Full FT (disc lr)</td><td>Hepsi açık, disc lr</td><td>25.6M</td><td>30</td><td>%92</td></tr>
+<tr><td>1. Baş ısındırma (warmup)</td><td>Sadece FC açık, lr=1e-3</td><td>4 098</td><td>5</td><td>%82</td></tr>
+<tr><td>2. Üst kısmı fine-tune</td><td>Stage4 + FC açık, lr=1e-4</td><td>~15M</td><td>20</td><td>%89</td></tr>
+<tr><td>3. Full FT (katmana özel lr)</td><td>Hepsi açık, katmana özel lr</td><td>25.6M</td><td>30</td><td>%92</td></tr>
 </table>
 
-<p>Toplam ~55 epoch, tek GPU'da ~1 saat. Sıfırdan 200 epoch (~10 saat) ile %55. <b>Yaklaşık 10× daha az zaman, ~37 puan iyileşme</b> (%92 − %55). (Sayılar tipik/temsilîdir; gerçek değerler veri setine göre değişir.)</p>
+<p>Toplam yaklaşık 55 epoch sürer. Tek GPU'da yaklaşık 1 saat alır. Sıfırdan 200 epoch (yaklaşık 10 saat) ile %55 doğruluk elde edilir. <b>Yaklaşık 10 kat daha az zaman, yaklaşık 37 puan iyileşme</b> (%92 − %55). (Sayılar tipik ve temsilîdir. Gerçek değerler veri setine göre değişir.)</p>
 
 <!-- ===================================================== -->
 <!-- 15.10 PYTORCH                                          -->
@@ -595,9 +595,9 @@ def train_transfer(model, train_loader, val_loader, num_classes=2):
 <div class="warn-box">
 <b>3 sık hata:</b>
 <ol style="margin:6px 0 0 18px;">
-<li><b>Yanlış preprocess</b> — Pretrained'in kendi normalize değerlerini kullanmamak → modelin "gördüğü" dağılım çok farklı, performans çöker.</li>
-<li><b>Donmuş BN'in train modda kalması</b> — running stats batch'le güncellenir, küçük target dataset'in istatistikleri pretrained'i bozar. Donmuş BN'i <code>eval()</code>'a al.</li>
-<li><b>Çok büyük lr ile başlamak</b> — pretrained ağırlıklar birkaç adımda bozulur (catastrophic forgetting = önceden öğrenileni unutma). Yeni head için ~1e-3, açılan backbone katmanları için 10–100× daha küçük (1e-4…1e-5) lr kullan.</li>
+<li><b>Yanlış preprocess.</b> Pretrained modelin kendi normalize değerlerini kullanmamak. Modelin "gördüğü" dağılım çok farklı olur. Performans çöker.</li>
+<li><b>Donmuş BN'in train modda kalması.</b> Running stats batch ile güncellenir. Küçük hedef veri setinin istatistikleri pretrained modeli bozar. Donmuş BN'i <code>eval()</code> moduna al.</li>
+<li><b>Çok büyük lr ile başlamak.</b> Pretrained ağırlıklar birkaç adımda bozulur. Buna catastrophic forgetting (önceden öğrenileni unutma) denir. Yeni baş için ~1e-3, açılan gövde katmanları için 10–100 kat daha küçük (1e-4…1e-5) lr kullan.</li>
 </ol>
 </div>
 
@@ -606,30 +606,30 @@ def train_transfer(model, train_loader, val_loader, num_classes=2):
 <!-- ===================================================== -->
 <h2>✍️ Çözümlü Örnekler</h2>
 
-<h3>Örnek 1 (kolay) — Yeni head kaç parametre?</h3>
-<p><b>Soru:</b> ResNet-50'nin son katmanı <code>nn.Linear(2048, 1000)</code>. Bunu 10 sınıflı bir problem için değiştiriyoruz. Eski ve yeni head'in parametre sayısı nedir?</p>
+<h3>Örnek 1 (kolay) — Yeni baş kaç parametre içerir?</h3>
+<p><b>Soru:</b> ResNet-50'nin son katmanı <code>nn.Linear(2048, 1000)</code>. Bunu 10 sınıflı bir problem için değiştiriyoruz. Eski ve yeni başın parametre sayısı nedir?</p>
 <p><b>Çözüm:</b> Bir <code>Linear(d_in, d_out)</code> katmanının $d_{in}\cdot d_{out}$ ağırlığı ve $d_{out}$ bias'ı vardır.</p>
 <ul>
 <li>Eski: $2048 \cdot 1000 + 1000 = 2\,049\,000$</li>
 <li>Yeni: $2048 \cdot 10 + 10 = 20\,480 + 10 = 20\,490$</li>
 </ul>
-<div class="success-box"><b>Sonuç:</b> Eski head ≈ 2.05M, yeni head 20 490 parametre. Yeni head rastgele başlatılır.</div>
-<div class="warn-box"><b>Sık hata:</b> Bias'ı unutmak (20 480 demek). Ayrıca <code>in_features</code>'ı elle yazmak yerine <code>model.fc.in_features</code> kullan; ResNet-18'de bu 512'dir, 2048 değil.</div>
+<div class="success-box"><b>Sonuç:</b> Eski baş ≈ 2.05M, yeni baş 20 490 parametre. Yeni baş rastgele başlatılır.</div>
+<div class="warn-box"><b>Sık hata:</b> Bias'ı unutmak (20 480 demek). Ayrıca <code>in_features</code> değerini elle yazmak yerine <code>model.fc.in_features</code> kullan. ResNet-18'de bu değer 512'dir, 2048 değil.</div>
 
 <h3>Örnek 2 (kolay) — Feature extraction'da eğitilen oran</h3>
-<p><b>Soru:</b> ResNet-50'nin toplam parametresi 25 557 032'dir. Head'i 2 sınıfa değiştirip backbone'u dondurursak, eğitilen parametrelerin oranı yüzde kaçtır?</p>
+<p><b>Soru:</b> ResNet-50'nin toplam parametresi 25 557 032'dir. Başı 2 sınıfa değiştirip gövdeyi dondurursak, eğitilen parametrelerin oranı yüzde kaçtır?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>Backbone = toplam − eski head $= 25\,557\,032 - 2\,049\,000 = 23\,508\,032$</li>
-<li>Yeni head $= 2048\cdot 2 + 2 = 4\,098$</li>
+<li>Gövde = toplam − eski baş $= 25\,557\,032 - 2\,049\,000 = 23\,508\,032$</li>
+<li>Yeni baş $= 2048\cdot 2 + 2 = 4\,098$</li>
 <li>Yeni model toplamı $= 23\,508\,032 + 4\,098 = 23\,512\,130$</li>
 <li>Oran $= 4\,098 / 23\,512\,130 \approx 0.000174 = \%0.0174$</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> Parametrelerin yalnızca ≈ %0.017'si eğitilir; bu yüzden 1000 örnek bile overfit etmeden yeterli olabilir.</div>
-<div class="warn-box"><b>Sık hata:</b> Paydayı eski toplam (25.6M) almak. Head değişince toplam da değişir.</div>
+<div class="success-box"><b>Sonuç:</b> Parametrelerin yalnızca ≈ %0.017'si eğitilir. Bu yüzden 1000 örnek bile overfit etmeden yeterli olabilir.</div>
+<div class="warn-box"><b>Sık hata:</b> Paydada eski toplamı (25.6M) almak. Baş değişince toplam da değişir.</div>
 
-<h3>Örnek 3 (orta) — Discriminative LR tablosu</h3>
-<p><b>Soru:</b> 6 katman grubu var: conv1 ($\ell=0$), layer1…layer4 ($\ell=1..4$), fc ($\ell=L=5$). $\eta_\ell = \eta_{\max}\,\alpha^{L-\ell}$ formülüyle (a) $\eta_{\max}=10^{-2}, \alpha=0.1$; (b) $\eta_{\max}=10^{-3}, \alpha=0.3$ için lr'leri hesapla.</p>
+<h3>Örnek 3 (orta) — Katmana özel öğrenme oranı tablosu</h3>
+<p><b>Soru:</b> 6 katman grubu var: conv1 ($\ell=0$), layer1…layer4 ($\ell=1..4$), fc ($\ell=L=5$). $\eta_\ell = \eta_{\max}\,\alpha^{L-\ell}$ formülüyle (a) $\eta_{\max}=10^{-2}, \alpha=0.1$; (b) $\eta_{\max}=10^{-3}, \alpha=0.3$ için lr değerlerini hesapla.</p>
 <p><b>Çözüm:</b> Üs $L-\ell$: fc için 0, layer4 için 1, … conv1 için 5.</p>
 <table>
 <tr><th>Grup</th><th>$L-\ell$</th><th>(a) $10^{-2}\cdot 0.1^{L-\ell}$</th><th>(b) $10^{-3}\cdot 0.3^{L-\ell}$</th></tr>
@@ -640,39 +640,39 @@ def train_transfer(model, train_loader, val_loader, num_classes=2):
 <tr><td>layer1</td><td>4</td><td>1e-6</td><td>8.1e-6</td></tr>
 <tr><td>conv1</td><td>5</td><td>1e-7</td><td>2.43e-6</td></tr>
 </table>
-<div class="success-box"><b>Sonuç:</b> (a)'da fc ile conv1 arasında $10^5$ kat (5 dekat), (b)'de $0.3^{-5} \approx 411$ kat fark vardır. $\alpha$ küçüldükçe alt katmanlar daha çok "korunur".</div>
-<div class="warn-box"><b>Sık hata:</b> Üssü ters yazmak ($\alpha^{\ell}$) — o zaman alt katmanlar en büyük lr'yi alır, yani tam tersi olur.</div>
+<div class="success-box"><b>Sonuç:</b> (a)'da fc ile conv1 arasında $10^5$ kat (5 dekat) fark vardır. (b)'de bu fark $0.3^{-5} \approx 411$ kattır. $\alpha$ küçüldükçe alt katmanlar daha çok korunur.</div>
+<div class="warn-box"><b>Sık hata:</b> Üssü ters yazmak ($\alpha^{\ell}$). Bu durumda alt katmanlar en büyük lr'yi alır. Yani sonuç tam tersine döner.</div>
 
 <h3>Örnek 4 (orta) — Feature'ları önceden kaydetmek ne kazandırır?</h3>
-<p><b>Soru:</b> 1000 görüntü, backbone donmuş, head 10 epoch eğitilecek. ResNet-50 bir görüntü için ≈ 4.1 GFLOP forward yapar ve 2048 boyutlu feature verir. (a) Feature'ları her epoch yeniden hesaplamak ile bir kere hesaplayıp kaydetmek arasında backbone hesabı kaç kat fark eder? (b) Kayıtlı feature'lar float32 olarak kaç MB yer kaplar?</p>
+<p><b>Soru:</b> 1000 görüntü var. Gövde donmuş ve baş 10 epoch eğitilecek. ResNet-50, bir görüntü için ≈ 4.1 GFLOP forward işlemi yapar ve 2048 boyutlu feature üretir. (a) Feature'ları her epoch yeniden hesaplamak ile bir kez hesaplayıp kaydetmek arasında gövde hesabı kaç kat farklıdır? (b) Kaydedilen feature'lar float32 olarak kaç MB yer kaplar?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>(a) Her epoch: $10 \times 1000 \times 4.1 = 41\,000$ GFLOP $= 41$ TFLOP. Bir kere: $1000 \times 4.1 = 4.1$ TFLOP. Oran $= 10$.</li>
+<li>(a) Her epoch: $10 \times 1000 \times 4.1 = 41\,000$ GFLOP $= 41$ TFLOP. Bir kez: $1000 \times 4.1 = 4.1$ TFLOP. Oran $= 10$.</li>
 <li>(b) $1000 \times 2048 \times 4$ bayt $= 8\,192\,000$ bayt $\approx 8.2$ MB.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> 10× daha az backbone hesabı, sadece ~8 MB disk. Sonraki epoch'lar yalnızca küçük bir FC eğitir (saniyeler).</div>
-<div class="warn-box"><b>Sık hata:</b> Feature'ları kaydedersen <b>rastgele augmentation</b> (crop, flip) her epoch değişemez; augmentation istiyorsan bu hileyi kullanamazsın.</div>
+<div class="success-box"><b>Sonuç:</b> Gövde hesabı 10 kat azalır. Disk kullanımı yalnızca ~8 MB olur. Sonraki epoch'lar yalnızca küçük bir FC eğitir (saniyeler sürer).</div>
+<div class="warn-box"><b>Sık hata:</b> Feature'ları kaydedersen <b>rastgele augmentation</b> (kırpma, çevirme) her epoch değişemez. Augmentation kullanmak istiyorsan bu yöntemi kullanamazsın.</div>
 
 <h3>Örnek 5 (zor) — ImageNet normalizasyonu ve strateji seçimi</h3>
-<p><b>Soru:</b> (a) Bir pikselin [0,1] ölçeğindeki RGB değeri $(0.5,\ 0.8,\ 0.2)$. ImageNet mean $=(0.485, 0.456, 0.406)$, std $=(0.229, 0.224, 0.225)$ ile normalize edilmiş değeri nedir? (b) 30 000 etiketli uydu görüntüsü var. Hangi stratejiyi seçersin?</p>
+<p><b>Soru:</b> (a) Bir pikselin [0,1] ölçeğindeki RGB değeri $(0.5,\ 0.8,\ 0.2)$. ImageNet mean $=(0.485, 0.456, 0.406)$ ve std $=(0.229, 0.224, 0.225)$ ile normalize edilmiş değeri nedir? (b) 30 000 etiketli uydu görüntüsü var. Hangi stratejiyi seçersin?</p>
 <p><b>Çözüm (a):</b> $x' = (x-\mu)/\sigma$, kanal kanal:</p>
 <ul>
 <li>R: $(0.5-0.485)/0.229 = 0.015/0.229 \approx 0.066$</li>
 <li>G: $(0.8-0.456)/0.224 = 0.344/0.224 \approx 1.536$</li>
 <li>B: $(0.2-0.406)/0.225 = -0.206/0.225 \approx -0.916$</li>
 </ul>
-<p><b>Çözüm (b):</b> Karar matrisinde iki eksen: veri çok (10K+) ve domain uzak (uydu). Bu köşe → <b>full fine-tuning + discriminative LR</b> (alt katmanlar küçük lr ile yine de uyarlanır). Başlangıçta 2-5 epoch head warmup yapmak faydalıdır.</p>
-<div class="success-box"><b>Sonuç:</b> (a) $\approx (0.066,\ 1.536,\ -0.916)$; (b) Full FT + disc. LR (mümkünse uydu verisiyle önceden eğitilmiş bir backbone).</div>
-<div class="warn-box"><b>Sık hata:</b> Pikselleri 0–255 ölçeğinde bırakıp mean/std uygulamak: $(127-0.485)/0.229 \approx 552$ gibi devasa değerler çıkar ve model saçmalar. Önce 255'e böl (<code>ToTensor</code> bunu yapar).</div>
+<p><b>Çözüm (b):</b> Karar matrisinde iki eksen vardır: veri çok (10K+) ve domain uzak (uydu). Bu köşe için <b>tam fine-tuning + katmana özel öğrenme oranı</b> uygulanır. Alt katmanlar yine de küçük lr ile uyarlanır. Başlangıçta 2-5 epoch baş ısındırma (warmup) yapmak faydalıdır.</p>
+<div class="success-box"><b>Sonuç:</b> (a) $\approx (0.066,\ 1.536,\ -0.916)$. (b) Tam fine-tuning + katmana özel öğrenme oranı. Mümkünse uydu verisiyle önceden eğitilmiş bir gövde kullan.</div>
+<div class="warn-box"><b>Sık hata:</b> Pikselleri 0–255 ölçeğinde bırakıp mean/std uygulamak. $(127-0.485)/0.229 \approx 552$ gibi devasa değerler çıkar ve model saçmalar. Önce 255'e böl (<code>ToTensor</code> bunu yapar).</div>
 
 <h3>Alıştırmalar</h3>
 <ol>
-<li>ResNet-18'in son katmanı <code>Linear(512, 1000)</code>. 5 sınıf için yeni head kaç parametre?
+<li>ResNet-18'in son katmanı <code>Linear(512, 1000)</code>. 5 sınıf için yeni baş kaç parametre içerir?
 <details><summary>Cevabı göster</summary>$512\cdot5+5 = 2\,565$.</details></li>
-<li>layer4 (14 964 736 param) + 2 sınıflı fc açıksa, ResNet-50'de eğitilen oran yaklaşık yüzde kaç?
-<details><summary>Cevabı göster</summary>$(14\,964\,736 + 4\,098)/23\,512\,130 \approx \%63.7$. Parametrelerin çoğu son stage'dedir; "son stage'i açmak" küçük bir iş değildir.</details></li>
-<li>500 adet doğal ürün fotoğrafı (yakın domain) için hangi strateji?
-<details><summary>Cevabı göster</summary>Feature extraction (backbone tamamen donmuş, sadece head). İstersen sonra çok küçük lr ile layer4'ü açabilirsin.</details></li>
+<li>layer4 (14 964 736 param) ve 2 sınıflı fc açıksa, ResNet-50'de eğitilen oran yaklaşık yüzde kaçtır?
+<details><summary>Cevabı göster</summary>$(14\,964\,736 + 4\,098)/23\,512\,130 \approx \%63.7$. Parametrelerin çoğu son stage'dedir. Son stage'i açmak küçük bir iş değildir.</details></li>
+<li>500 adet doğal ürün fotoğrafı (yakın domain) için hangi strateji uygundur?
+<details><summary>Cevabı göster</summary>Feature extraction (gövde tamamen donmuş, sadece baş eğitilir). İstersen sonra çok küçük lr ile layer4'ü açabilirsin.</details></li>
 </ol>
 
 <!-- ===================================================== -->
@@ -680,32 +680,32 @@ def train_transfer(model, train_loader, val_loader, num_classes=2):
 <!-- ===================================================== -->
 <h3>Sık Yapılan Hatalar / Kavram Yanılgıları</h3>
 <ul>
-<li><b>"Transfer learning her zaman işe yarar."</b> Kaynak ve hedef görevler çok farklıysa önceden eğitilmiş özellikler fayda sağlamayabilir, hatta sıfırdan eğitimin gerisinde kalınabilir (negatif transfer). Bu yüzden mümkünse küçük bir sıfırdan eğitim baseline'ı ile karşılaştırma yapılmalıdır.</li>
-<li><b>Bu sayfadaki doğruluk tablolarını kesin rakam sanmak.</b> 15.1 ve 15.9'daki yüzdeler temsilîdir; gerçek değerler veri setine, sınıf dengesine ve augmentation'a göre büyük farklılık gösterir. Önemli olan sıralamadır (sıfırdan &lt; feature extract &lt; fine-tune).</li>
-<li><b>Donmuş katmanları optimizer'a vermek.</b> <code>requires_grad=False</code> parametreler optimizer'da olsa da güncellenmez, ama weight decay ve momentum durumları bazı kurulumlarda karışıklık yaratır; açık parametreleri filtrelemek en temiz yoldur.</li>
-<li><b>Doğrulama setini hedef dağılımdan farklı seçmek.</b> Örneğin röntgenler farklı hastanelerden geliyorsa, aynı hastanın görüntüleri hem eğitimde hem doğrulamada olursa (veri sızıntısı) başarı olduğundan yüksek görünür. Bölme hasta bazında yapılmalıdır.</li>
+<li><b>"Transfer learning her zaman işe yarar."</b> Kaynak ve hedef görevler çok farklıysa önceden eğitilmiş özellikler fayda sağlamayabilir. Hatta sıfırdan eğitimin gerisinde kalınabilir (negatif transfer). Bu yüzden mümkünse küçük bir sıfırdan eğitim baseline'ı ile karşılaştırma yap.</li>
+<li><b>Bu sayfadaki doğruluk tablolarını kesin rakam sanmak.</b> 15.1 ve 15.9'daki yüzdeler temsilîdir. Gerçek değerler veri setine, sınıf dengesine ve augmentation'a göre büyük farklılık gösterir. Önemli olan sıralamadır: sıfırdan &lt; feature extract &lt; fine-tune.</li>
+<li><b>Donmuş katmanları optimizer'a vermek.</b> <code>requires_grad=False</code> olan parametreler optimizer'da bulunsa da güncellenmez. Ancak weight decay ve momentum durumları bazı kurulumlarda karışıklığa yol açar. Açık parametreleri filtrelemek en temiz yoldur.</li>
+<li><b>Doğrulama setini hedef dağılımdan farklı seçmek.</b> Örneğin röntgenler farklı hastanelerden geliyorsa ve aynı hastanın görüntüleri hem eğitimde hem doğrulamada yer alırsa, veri sızıntısı olur. Bu durumda başarı olduğundan yüksek görünür. Bölme hasta bazında yapılmalıdır.</li>
 </ul>
 
 <div class="info-box">
-<b>Sahada — görüntünün ötesinde:</b> Transfer learning bugün doğal dil işlemede de varsayılan yaklaşımdır: büyük metin derlemleriyle önceden eğitilmiş bir dil modeli (ör. BERT), birkaç bin etiketli örnekle duygu analizi, metin sınıflandırma veya varlık tanıma için ince ayarlanır. Çok büyük modellerde tüm parametreleri güncellemek pahalı olduğundan yalnızca küçük ek katmanları eğiten "parametre-verimli" ince ayar yöntemleri yaygınlaşmıştır; bu, bu sayfadaki "gövdeyi dondur, az sayıda parametreyi eğit" fikrinin bir uzantısıdır.
+<b>Sahada, görüntünün ötesinde:</b> Transfer learning bugün doğal dil işlemede de varsayılan yaklaşımdır. Büyük metin derlemleriyle önceden eğitilmiş bir dil modeli (ör. BERT), birkaç bin etiketli örnekle duygu analizi, metin sınıflandırma ya da varlık tanıma için ince ayarlanır. Çok büyük modellerde tüm parametreleri güncellemek pahalıdır. Bu yüzden yalnızca küçük ek katmanları eğiten "parametre verimli" ince ayar yöntemleri yaygınlaşmıştır. Bu, bu sayfadaki "gövdeyi dondur, az sayıda parametreyi eğit" fikrinin bir uzantısıdır.
 </div>
 
 <h2>📋 Bölüm Özeti</h2>
 
 <table>
 <tr><th>Konu</th><th>Anahtar fikir</th><th>Pratik</th></tr>
-<tr><td>Backbone vs Head</td><td>özellik çıkarıcı + sınıflama</td><td>Head'i değiştir, backbone'u tut</td></tr>
-<tr><td>Feature extract</td><td>backbone donmuş</td><td>Az veri, yakın domain</td></tr>
-<tr><td>Fine-tune (top)</td><td>üst stage'ler açık</td><td>En yaygın strateji</td></tr>
-<tr><td>Full fine-tune</td><td>her şey açık + disc lr</td><td>Çok veri, uzak domain</td></tr>
-<tr><td>Discriminative LR</td><td>$\eta \propto \alpha^{-\ell}$</td><td>4 dekat üzeri fark</td></tr>
-<tr><td>Domain gap</td><td>ImageNet ne kadar uzak?</td><td>Karar matrisini izle</td></tr>
+<tr><td>Gövde ve baş</td><td>özellik çıkarıcı + sınıflandırma</td><td>Başı değiştir, gövdeyi tut</td></tr>
+<tr><td>Feature extract</td><td>gövde donmuş</td><td>Az veri, yakın domain</td></tr>
+<tr><td>Fine-tune (üst)</td><td>üst stage'ler açık</td><td>En yaygın strateji</td></tr>
+<tr><td>Full fine-tune</td><td>her şey açık + katmana özel lr</td><td>Çok veri, uzak domain</td></tr>
+<tr><td>Katmana özel öğrenme oranı</td><td>$\eta \propto \alpha^{-\ell}$</td><td>4 dekat üzeri fark</td></tr>
+<tr><td>Domain farkı</td><td>ImageNet ne kadar uzak?</td><td>Karar matrisini izle</td></tr>
 <tr><td>Preprocess uyumu</td><td>pretrained normalize</td><td>Asla atlama</td></tr>
 <tr><td>Self-supervised pretrain</td><td>DINO, MAE, CLIP</td><td>Modern alternatif</td></tr>
 </table>
 
 <div class="info-box">
-<b>Sonraki Bölüm:</b> Modül 16'da <b>Object Detection (YOLO)</b>'ya geçeceğiz: sınıflama bir adım öteye → resimde nesneleri kutu+sınıf olarak tespit etmek. Transfer learning burada da kritik (ImageNet backbone + COCO detection head).
+<b>Sonraki Bölüm:</b> Modül 16'da <b>Object Detection (YOLO)</b>'ya geçeceğiz. Sınıflandırmanın bir adım ötesine gideceğiz: resimdeki nesneleri kutu ve sınıf olarak tespit etmek. Transfer learning burada da kritiktir (ImageNet gövdesi + COCO detection başı).
 </div>
 
 <p style="margin-top:32px;">
@@ -717,7 +717,7 @@ def train_transfer(model, train_loader, val_loader, num_classes=2):
 </p>
 
             </div>
-        </article>
+</article>
       </div>
     </div>
 

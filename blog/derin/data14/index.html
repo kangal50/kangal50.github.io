@@ -109,15 +109,15 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> ResNet (He et al., 2015) <b>skip connection</b> ile $\geq 100$ katmanlı ağ eğitiminin önündeki "degradation problem"i çözdü. Tek değişiklik: bir bloğun çıkışına girdisini ekle ($y = F(x) + x$). Bu küçük dokunuş gradient akışını korur, identity fonksiyonunu öğrenmeyi kolaylaştırır ve <b>152 katmanlı</b> modelin ImageNet'i kazanmasını mümkün kıldı. Bu modülde degradation problemi, skip matematiği, basic vs bottleneck bloklar, gradient analizi, pre-activation varyantı ve modern türevleri inceleyeceğiz.
+<b>Özet:</b> ResNet (He ve ark., 2015), <b>skip bağlantısı (skip connection)</b> ile $\geq 100$ katmanlı ağları eğitmeyi mümkün kıldı. Bu ağlarda bozulma problemi (degradation problem) vardı. Tek değişiklik: bir bloğun çıktısına girdisi eklenir ($y = F(x) + x$). Bu küçük ekleme gradyan akışını korur. Identity fonksiyonunu öğrenmeyi kolaylaştırır. <b>152 katmanlı</b> model ImageNet yarışmasını kazandı. Bu modülde bozulma problemini, skip matematiğini, basic ve bottleneck blokları, gradyan analizini, pre-activation varyantını ve modern türevleri inceleyeceğiz.
 </div>
 
 <!-- ===================================================== -->
 <!-- 14.1 DEGRADATION PROBLEM                               -->
 <!-- ===================================================== -->
-<h2>14.1) Degradation Problem: "Daha Derin Daha Kötü"</h2>
+<h2>14.1) Bozulma Problemi (Degradation Problem): "Daha Derin, Daha Kötü"</h2>
 
-<p>2015'in büyük şaşkınlığı: <b>56 katmanlı düz</b> ağ, <b>20 katmanlı düz</b> ağdan <b>eğitim</b> verisinde de daha kötü öğreniyordu. Overfit değil — eğitim loss'u da yüksek. Salt optimizasyon problemi.</p>
+<p>2015'te şaşırtıcı bir sonuç çıktı. <b>56 katmanlı düz</b> ağ, <b>20 katmanlı düz</b> ağdan <b>eğitim</b> verisinde bile kötü öğrendi. Bu aşırı öğrenme (overfitting) değildi. Eğitim kaybı (loss) da yüksekti. Bu bir optimizasyon problemiydi.</p>
 
 <div class="viz-card">
   <div class="viz-title">📉 Şekil 1 — Düz Derin Ağın Çelişkisi</div>
@@ -252,7 +252,7 @@ $$\boxed{\;y = F(x) + x\;}$$
 <!-- ===================================================== -->
 <!-- 14.3 SAYISAL ÖRNEK                                     -->
 <!-- ===================================================== -->
-<h2>14.3) Tam Sayısal Örnek (4-Boyutlu Vektör)</h2>
+<h2>14.3) Tam Sayısal Örnek (4 Boyutlu Vektör)</h2>
 
 <p>Girdi $x = (1.0,\ -0.5,\ 0.8,\ 0.3)$. İki katmanlı $F$:</p>
 
@@ -263,19 +263,19 @@ $$W_1 = \begin{pmatrix} 0.2 & -0.1 & 0.3 & 0.0 \\ 0.1 & 0.5 & -0.2 & 0.4 \\ -0.3
 $$z_1 = W_1 x + b_1 = (0.59,\ -0.19,\ -0.42,\ 0)$$
 $$a_1 = \mathrm{ReLU}(z_1) = (0.59,\ 0,\ 0,\ 0)$$
 
-<p>3 nöron ölü! Plain blokta bu veri felakettir — bilgi büyük ölçüde kayboldu.</p>
+<p>3 nöron ölü. Düz blokta bu veriyle bilgi büyük ölçüde kaybolur.</p>
 
-<h3>Adım 2 — İkinci Lineer (BN'siz, ReLU'suz)</h3>
+<h3>Adım 2 — İkinci Lineer (BN yok, ReLU yok)</h3>
 
 $$W_2 = \begin{pmatrix} 0.3 & 0.1 & 0.0 & 0.2 \\ 0.2 & -0.4 & 0.1 & 0.0 \\ 0.0 & 0.3 & -0.1 & 0.5 \\ 0.4 & 0.0 & 0.2 & -0.3 \end{pmatrix}, \quad b_2 = (0.0,\ 0.0,\ 0.1,\ -0.1)$$
 
 $$F(x) = W_2 a_1 + b_2 = (0.177,\ 0.118,\ 0.1,\ 0.136)$$
 
-<h3>Adım 3 — Plain vs Residual Karşılaştırması</h3>
+<h3>Adım 3 — Düz ve Residual Karşılaştırması</h3>
 
 <table>
 <tr><th>Mimari</th><th>Çıkış</th></tr>
-<tr><td>Plain: $y = \mathrm{ReLU}(F(x))$</td><td>$(0.177,\ 0.118,\ 0.1,\ 0.136)$</td></tr>
+<tr><td>Düz: $y = \mathrm{ReLU}(F(x))$</td><td>$(0.177,\ 0.118,\ 0.1,\ 0.136)$</td></tr>
 <tr><td>Residual: $y = \mathrm{ReLU}(F(x) + x)$</td><td>$(\mathbf{1.177},\ 0,\ \mathbf{0.9},\ \mathbf{0.436})$</td></tr>
 </table>
 
@@ -284,25 +284,25 @@ $$F(x) + x = (0.177 + 1.0,\ 0.118 - 0.5,\ 0.1 + 0.8,\ 0.136 + 0.3) = (1.177,\ -0
 $$\mathrm{ReLU} \to (1.177,\ 0,\ 0.9,\ 0.436)$$
 
 <div class="success-box">
-<b>Anahtar gözlem:</b> Plain blok girdideki bilginin <b>çoğunu kaybetti</b> (0.177 vs 1.0). Residual blok x'i koruyup üzerine küçük bir düzeltme ekledi. 100 blok üst üste gelince fark dramatik: plain ağda bilgi <b>üstel</b> kaybolur, residual'da korunur.
+<b>Anahtar gözlem:</b> Düz blok girdideki bilginin <b>çoğunu kaybetti</b> (0.177'ye karşı 1.0). Residual blok x'i korur ve üzerine küçük bir düzeltme ekler. 100 blok üst üste geldiğinde fark büyür. Düz ağda bilgi <b>üstel</b> olarak kaybolur. Residual ağda ise korunur.
 </div>
 
 <!-- ===================================================== -->
 <!-- 14.4 GRADIENT AKIŞI                                    -->
 <!-- ===================================================== -->
-<h2>14.4) Gradient Akışı: Skip'in Gerçek Gücü</h2>
+<h2>14.4) Gradyan Akışı: Skip Bağlantısının Asıl Gücü</h2>
 
-<p>Residual blok için backprop:</p>
+<p>Residual blok için geri yayılım (backprop):</p>
 
 $$\dfrac{\partial y}{\partial x} = \dfrac{\partial F}{\partial x} + I$$
 
-<p>"+ I" terimi sayesinde gradient için her zaman <b>doğrudan bir yol</b> vardır: $\partial F/\partial x$ çok küçük olsa bile üst katmandaki gradient kestirme yoldan aynen geri akar. (Burada $I$ birim matristir; skaler durumda 1.)</p>
+<p>"+ I" terimi sayesinde gradyan için her zaman <b>doğrudan bir yol</b> vardır. $\partial F/\partial x$ çok küçük olsa bile üst katmandaki gradyan kısa yoldan aynen geri akar. ($I$ birim matristir; skaler durumda 1.)</p>
 
 <p>$L$ residual blok zinciri için:</p>
 
 $$\dfrac{\partial L}{\partial x_0} = \dfrac{\partial L}{\partial x_L} \cdot \prod_{\ell=1}^{L} \left( I + \dfrac{\partial F_\ell}{\partial x_{\ell-1}} \right)$$
 
-<p>Karşılaştır plain ile (Modül 4): $\prod W_\ell^\top \mathrm{diag}(\sigma'(z_\ell))$. Bu çarpan zinciri üssel olarak 0'a gidebilir. Residual çarpım açıldığında ise $I + \sum_\ell \partial F_\ell/\partial x + \dots$ biçimini alır: içinde <b>tek başına $I$ terimi</b> bulunur, yani $\partial L/\partial x_L$ doğrudan $x_0$'a ulaşır. Diğer terimlerin bunu tam olarak iptal etmesi pratikte olası değildir. (Tam identity yolu için toplamadan sonra ReLU olmaması gerekir → bkz. 14.6 pre-activation.)</p>
+<p>Düz ağla karşılaştır (Modül 4): $\prod W_\ell^\top \mathrm{diag}(\sigma'(z_\ell))$. Bu çarpım zinciri üssel olarak 0'a gidebilir. Residual çarpım açıldığında ise $I + \sum_\ell \partial F_\ell/\partial x + \dots$ biçimini alır. Bu toplamda <b>tek başına $I$ terimi</b> bulunur. Yani $\partial L/\partial x_L$ doğrudan $x_0$'a ulaşır. Diğer terimlerin bunu tam olarak iptal etmesi pratikte olası değildir. (Tam identity yolu için toplamadan sonra ReLU olmamalıdır → bkz. 14.6 pre-activation.)</p>
 
 <div class="viz-card">
   <div class="viz-title">↩️ Şekil 3 — Gradient Akışı: Plain vs Residual</div>
@@ -376,12 +376,12 @@ $$\dfrac{\partial L}{\partial x_0} = \dfrac{\partial L}{\partial x_L} \cdot \pro
 <h3>Açılmış Görünüm: Residual Ağ = Birçok Yolun Toplamı</h3>
 <p>İki residual bloğu art arda yazıp açalım ($x_1 = x_0 + F_1(x_0)$, $x_2 = x_1 + F_2(x_1)$):</p>
 $$x_2 = x_0 + F_1(x_0) + F_2\bigl(x_0 + F_1(x_0)\bigr)$$
-<p>Bilgi girdiden çıkışa farklı yollarla ulaşır: hiçbir bloğa uğramadan (yalnızca skip), yalnızca $F_1$'den, yalnızca $F_2$'den veya ikisinden birden geçerek. Her blokta "$F$'den geç ya da atla" diye iki seçenek olduğundan $n$ blokta $2^n$ yol vardır: 3 blokta 8, 10 blokta 1024 yol. Bu yolların çoğu ağın tam derinliğinden çok daha kısadır. Veit ve ark. (2016) bu gözlemden yola çıkarak residual ağların bir ölçüde "birçok sığ ağın topluluğu (ensemble)" gibi davrandığını ve eğitimde gradientin büyük kısmının görece kısa yollardan aktığını öne sürmüştür; eğitilmiş bir ResNet'ten tek bir bloğu silmenin performansı genellikle yalnızca biraz düşürmesi bu yorumla uyumludur (düz bir ağda tek katmanı silmek ise ağı çökertir).</p>
-<p>Benzetme: düz ağ, tek bir köprüden geçmek zorunda olan bir yol gibidir — köprü çökerse ulaşım durur. Residual ağ ise birçok alternatif güzergâhı olan bir şehir haritasıdır; bir sokak kapansa da trafik başka yoldan akar.</p>
+<p>Bilgi girdiden çıktıya farklı yollarla ulaşır. Bir yol hiçbir bloktan geçmez (yalnızca skip). Diğeri yalnızca $F_1$'den, bir diğeri yalnızca $F_2$'den geçer. Bir yol da ikisinden birden geçer. Her blokta "$F$'den geç ya da atla" diye iki seçenek vardır. Bu nedenle $n$ blokta $2^n$ yol vardır: 3 blokta 8, 10 blokta 1024 yol. Bu yolların çoğu ağın tam derinliğinden çok daha kısadır. Veit ve ark. (2016), residual ağların bir ölçüde "birçok sığ ağın topluluğu (ensemble)" gibi davrandığını öne sürdü. Eğitimde gradyanın büyük kısmı görece kısa yollardan akar. Eğitilmiş bir ResNet'ten tek bir bloğu silmek performansı genellikle yalnızca biraz düşürür. Bu gözlem bu yorumla uyumludur. Düz bir ağda ise tek katmanı silmek ağı çöktürür.</p>
+<p>Düz ağda bilgi tek bir zincirden geçmek zorundadır. Zincirdeki bir halka kırılırsa bilgi ulaşamaz. Residual ağda ise birçok alternatif yol vardır. Bir yol bozulsa bile bilgi diğer yollardan akmaya devam eder.</p>
 
-<h2>14.5) Basic vs Bottleneck Blok</h2>
+<h2>14.5) Basic ve Bottleneck Blok</h2>
 
-<p>İki blok türü:</p>
+<p>İki blok türü vardır:</p>
 
 <table>
 <tr><th>Blok</th><th>Yapı</th><th>Kullanım</th></tr>
@@ -389,7 +389,7 @@ $$x_2 = x_0 + F_1(x_0) + F_2\bigl(x_0 + F_1(x_0)\bigr)$$
 <tr><td><b>Bottleneck</b></td><td>1×1 → 3×3 → 1×1</td><td>ResNet-50, 101, 152</td></tr>
 </table>
 
-<h3>Bottleneck'in Sırrı: Parametre Tasarrufu</h3>
+<h3>Bottleneck'in Avantajı: Parametre Tasarrufu</h3>
 
 <p>256 kanallı girdi için 3×3 conv:</p>
 
@@ -400,7 +400,7 @@ $$\#\text{params}_{\text{basic}} = 3 \cdot 3 \cdot 256 \cdot 256 \times 2 = 1\,1
 $$\#\text{params}_{\text{bn}} = (1 \cdot 1 \cdot 256 \cdot 64) + (3 \cdot 3 \cdot 64 \cdot 64) + (1 \cdot 1 \cdot 64 \cdot 256)$$
 $$= 16\,384 + 36\,864 + 16\,384 = 69\,632 \approx 70\text{K}$$
 
-<p><b>17× daha ucuz!</b> (Bu oran <i>aynı 256 kanal genişliğinde</i> iki 3×3 conv kullanmakla kıyaslar. ResNet'te basic bloklar daha dar — 64 kanal — kullanılır; adil kıyas için bkz. Çözümlü Örnek 4.) 1×1 convler "kanal sıkıştırıcı" + "kanal genişletici" işlevi görür; 3×3 yalnız sıkıştırılmış uzayda işlem yapar.</p>
+<p><b>17 kat daha ucuz.</b> Bu oran <i>aynı 256 kanal genişliğinde</i> iki 3×3 conv kullanmakla karşılaştırılır. ResNet'te basic bloklar daha dardır (64 kanal). Adil karşılaştırma için bkz. Çözümlü Örnek 4. 1×1 convler "kanal sıkıştırma" ve "kanal genişletme" görevi görür. 3×3 conv yalnızca sıkıştırılmış uzayda işlem yapar.</p>
 
 <div class="viz-card">
   <div class="viz-title">🔻 Şekil 4 — Basic vs Bottleneck Blok</div>
@@ -471,7 +471,7 @@ $$= 16\,384 + 36\,864 + 16\,384 = 69\,632 \approx 70\text{K}$$
 <!-- ===================================================== -->
 <h2>14.6) Pre-activation (ResNet v2)</h2>
 
-<p>He et al. (2016), "Identity Mappings in Deep Residual Networks". Klasik düzen $(F\,\to\,\text{add}\,\to\,\text{ReLU})$ yerine <b>BN-ReLU</b> conv'dan önce geliyor:</p>
+<p>He ve ark. (2016), "Identity Mappings in Deep Residual Networks". Klasik sıra $(F\,\to\,\text{add}\,\to\,\text{ReLU})$ yerine <b>BN-ReLU</b> conv'dan önce gelir:</p>
 
 <table>
 <tr><th>Sıralama</th><th>Tipik blok</th><th>Adlandırma</th></tr>
@@ -479,7 +479,7 @@ $$= 16\,384 + 36\,864 + 16\,384 = 69\,632 \approx 70\text{K}$$
 <tr><td>Yeni (v2)</td><td>BN → ReLU → Conv → BN → ReLU → Conv → <b>+x</b></td><td>"pre-activation"</td></tr>
 </table>
 
-<p>Pre-activation skip yolunda <b>hiçbir nonlinearity</b> yok → identity tam sağlanır → 1000+ katmanlı ağlar bile eğitilebilir hâle gelir. Transformer'lardaki pre-LN düzeni de aynı fikre dayanır (bkz. 14.9).</p>
+<p>Pre-activation skip yolunda <b>hiçbir doğrusal olmayan işlem (nonlinearity)</b> yoktur. Bu yüzden identity tam sağlanır. 1000'den fazla katmanlı ağlar bile eğitilebilir hale gelir. Transformer'lardaki pre-LN düzeni aynı fikre dayanır (bkz. 14.9).</p>
 
 <!-- ===================================================== -->
 <!-- 14.7 RESNET VARYANTLARI                                -->
@@ -495,18 +495,18 @@ $$= 16\,384 + 36\,864 + 16\,384 = 69\,632 \approx 70\text{K}$$
 <tr><td>ResNet-152</td><td>bottleneck</td><td>3,8,36,3</td><td>60.2M</td><td>11.6 G</td><td>78.3%</td></tr>
 </table>
 
-<p>"3,4,6,3" = 4 evre, sırasıyla 3, 4, 6, 3 blok. İlk evre hariç her evrenin başında stride-2 ile uzamsal boyut yarıya iner ve kanal iki katına çıkar (ilk evreden önce küçültmeyi stem'deki $7\times7$ stride-2 conv ve max-pool yapar: $224\to56$). Tablodaki doğruluklar torchvision'ın ilk (V1) ağırlıklarına aittir.</p>
+<p>"3,4,6,3" = 4 evre. Sırasıyla 3, 4, 6 ve 3 blok vardır. İlk evre hariç her evrenin başında stride-2 ile uzamsal boyut yarıya iner. Kanal sayısı iki katına çıkar. İlk evreden önce küçültmeyi giriş bloğu (stem) yapar: $7\times7$ stride-2 conv ve max-pool. Boyut $224\to56$ olur. Tablodaki doğruluk değerleri torchvision'ın ilk (V1) ağırlıklarına aittir.</p>
 
 <!-- ===================================================== -->
 <!-- 14.8 BOYUT UYUMSUZLUĞU                                 -->
 <!-- ===================================================== -->
-<h2>14.8) Skip Boyutsal Uyumsuzluğu: Projeksiyon Skip</h2>
+<h2>14.8) Skip Boyut Uyumsuzluğu: Projeksiyon Skip</h2>
 
-<p>$F(x) + x$ ancak $F(x)$ ve $x$ <b>aynı şekilde</b> ise tanımlı. Stride veya kanal değişimi varsa:</p>
+<p>$F(x) + x$ ancak $F(x)$ ve $x$ <b>aynı şekle</b> sahipse tanımlıdır. Stride veya kanal değişimi varsa:</p>
 
 $$y = F(x) + W_s\,x$$
 
-<p>$W_s$ tipik <b>1×1 conv stride 2</b>: hem örneklemeyi yarıya indirir, hem kanal sayısını eşler. Ekstra parametre küçük, kazanım büyük.</p>
+<p>$W_s$ genellikle <b>1×1 conv, stride 2</b> olur. Hem örneklemeyi yarıya indirir, hem kanal sayısını eşler. Ek parametre küçüktür. Kazanç büyüktür.</p>
 
 <!-- ===================================================== -->
 <!-- 14.9 MODERN AKRABALAR                                  -->
@@ -515,13 +515,13 @@ $$y = F(x) + W_s\,x$$
 
 <table>
 <tr><th>Model</th><th>Skip varyantı</th><th>Anahtar fikir</th></tr>
-<tr><td>DenseNet</td><td>$y = [x_0, x_1, ..., x_{\ell-1}]$ (concat)</td><td>Her katman hepsine bağlı; param ekonomik</td></tr>
-<tr><td>ResNeXt</td><td>$y = \sum_i F_i(x) + x$ (gruplu)</td><td>Aynı parametre bütçesinde paralel yol sayısını ("cardinality") artırmak, derinlik/genişlik artırmaktan daha verimli</td></tr>
-<tr><td>Highway Network</td><td>$y = T(x)\cdot F(x) + (1-T(x))\cdot x$</td><td>ResNet'in atası, "öğrenilebilir kapı"</td></tr>
+<tr><td>DenseNet</td><td>$y = [x_0, x_1, ..., x_{\ell-1}]$ (concat)</td><td>Her katman önceki tüm katmanlara bağlanır. Parametre sayısı ekonomiktir.</td></tr>
+<tr><td>ResNeXt</td><td>$y = \sum_i F_i(x) + x$ (gruplu)</td><td>Aynı parametre bütçesinde paralel yol sayısını ("cardinality") artırmak, derinlik ya da genişlik artırmaktan daha verimlidir</td></tr>
+<tr><td>Highway Network</td><td>$y = T(x)\cdot F(x) + (1-T(x))\cdot x$</td><td>ResNet'in öncüsü. Öğrenilebilir kapı (gate) kullanır.</td></tr>
 <tr><td>Squeeze-Excitation (SE)</td><td>$y = s(x) \cdot F(x) + x$</td><td>Kanal bazlı dikkat</td></tr>
 <tr><td>U-Net</td><td>encoder–decoder skip</td><td>Yüksek çözünürlük detayını koru (segmentasyon)</td></tr>
-<tr><td>Transformer</td><td>$y = \mathrm{LN}(\mathrm{MHA}(x) + x)$ (orijinal, post-LN); modern: $y = x + \mathrm{MHA}(\mathrm{LN}(x))$ (pre-LN)</td><td>Skip evrensel motif: dikkatte de aynı. Pre-LN, ResNet v2 ile aynı fikirdir</td></tr>
-<tr><td>ConvNeXt (2022)</td><td>ResNet + Transformer trickleri</td><td>"CNN hâlâ rekabetçi"</td></tr>
+<tr><td>Transformer</td><td>$y = \mathrm{LN}(\mathrm{MHA}(x) + x)$ (orijinal, post-LN); modern: $y = x + \mathrm{MHA}(\mathrm{LN}(x))$ (pre-LN)</td><td>Skip evrensel bir motiftir. Dikkat (attention) katmanında da aynıdır. Pre-LN, ResNet v2 ile aynı fikirdir.</td></tr>
+<tr><td>ConvNeXt (2022)</td><td>ResNet + Transformer teknikleri</td><td>"CNN hâlâ rekabetçi"</td></tr>
 </table>
 
 <!-- ===================================================== -->
@@ -598,10 +598,10 @@ x = torch.randn(1, 3, 224, 224)
 logits = resnet50(x)                              # (1, 1000)
 
 # Fine-tuning için son katmanı değiştir
-resnet50.fc = nn.Linear(2048, num_classes)        # 1000 → senin sınıf sayın</pre>
+resnet50.fc = nn.Linear(2048, num_classes)        # 1000 → kendi sınıf sayın</pre>
 
 <div class="tip-box">
-<b>Pratik kural:</b> Yeni bir vision görevine başlarken ImageNet üzerinde önceden eğitilmiş ResNet-50 ile başla. Önce gövdeyi freeze edip sadece yeni son FC'yi normal lr ile (ör. 1e-3) eğit; sonra istersen tüm ağı çözüp küçük lr (1e-4 – 1e-5) ile fine-tune et. Bu "transfer learning" akışı (Modül 15) ResNet'in en yaygın kullanımı.
+<b>Pratik kural:</b> Yeni bir görme (vision) görevine başlarken ImageNet üzerinde önceden eğitilmiş ResNet-50 ile başla. Önce gövdeyi dondur (freeze). Yalnızca yeni son FC katmanını normal öğrenme oranıyla (ör. 1e-3) eğit. Sonra istersen tüm ağı çöz ve küçük öğrenme oranıyla (1e-4 – 1e-5) ince ayar yap. Bu "transfer learning" akışı (Modül 15) ResNet'in en yaygın kullanımıdır.
 </div>
 
 <!-- ===================================================== -->
@@ -609,37 +609,37 @@ resnet50.fc = nn.Linear(2048, num_classes)        # 1000 → senin sınıf sayı
 <!-- ===================================================== -->
 <h2 id="cozumlu-ornekler">✍️ Çözümlü Örnekler</h2>
 
-<div class="info-box"><b>Örnek 1 (Kolay) — 20 blokta gradyan ne kadar kalır?</b><br><b>Soru:</b> 20 bloklu bir zincirde (a) düz ağda her bloğun yerel türevi $0.5$, (b) residual ağda her $F$'nin yerel türevi $-0.02$ (yani blok türevi $1 + (-0.02)$). Skaler basitleştirmeyle $\partial L/\partial x_0$, $\partial L/\partial x_{20}$'nin kaç katıdır?</div>
+<div class="info-box"><b>Örnek 1 (Kolay) — 20 blokta gradyan ne kadar kalır?</b><br><b>Soru:</b> 20 bloklu bir zincirde (a) düz ağda her bloğun yerel türevi $0.5$. (b) Residual ağda her $F$'nin yerel türevi $-0.02$, yani blok türevi $1 + (-0.02)$. Skaler basitleştirmeyle $\partial L/\partial x_0$, $\partial L/\partial x_{20}$'nin kaç katıdır?</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>Zincir kuralı: türevler çarpılır.</li>
 <li>(a) Düz: $0.5^{20} = 9.54\times10^{-7}$.</li>
 <li>(b) Residual: $(1-0.02)^{20} = 0.98^{20} = 0.668$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> Düz ağda ilk katmana gradyanın yaklaşık <b>milyonda biri</b> ulaşır; residual'da <b>%67</b>'si ulaşır.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> "Residual'da gradyan hiç azalmaz" demek. Azalabilir veya büyüyebilir; ama çarpanlar $0$ yerine $1$ civarında olduğu için üssel çöküş çok daha yavaştır.</div>
+<div class="success-box"><b>Sonuç:</b> Düz ağda ilk katmana gradyanın yaklaşık <b>milyonda biri</b> ulaşır. Residual ağda ise <b>%67'si</b> ulaşır.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> "Residual'da gradyan hiç azalmaz" demek. Gradyan azalabilir ya da büyüyebilir. Ancak çarpanlar $0$ yerine $1$ civarındadır. Bu yüzden üssel çöküş çok daha yavaştır.</div>
 
 <div class="info-box"><b>Örnek 2 (Kolay) — ResNet katman sayısını saymak</b><br><b>Soru:</b> ResNet-34 (basic, 3-4-6-3) ve ResNet-50 (bottleneck, 3-4-6-3) adlarındaki 34 ve 50 nereden gelir?</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>Sayılan katmanlar: ağırlıklı conv ve FC katmanları (BN, ReLU, pooling, projeksiyon 1×1 sayılmaz).</li>
+<li>Sayılan katmanlar: ağırlıklı conv ve FC katmanları. BN, ReLU, pooling ve projeksiyon 1×1 katmanları sayılmaz.</li>
 <li>Blok sayısı: $3+4+6+3 = 16$.</li>
-<li>ResNet-34: basic blokta 2 conv → $16\cdot2 = 32$; + ilk $7\times7$ conv + son FC = $34$.</li>
-<li>ResNet-50: bottleneck'te 3 conv → $16\cdot3 = 48$; $+2 = 50$.</li>
+<li>ResNet-34: basic blokta 2 conv var. $16\cdot2 = 32$. Buna ilk $7\times7$ conv ve son FC eklenir: $34$.</li>
+<li>ResNet-50: bottleneck'te 3 conv var. $16\cdot3 = 48$. Buna $2$ eklenir: $50$.</li>
 </ol>
 <div class="success-box"><b>Sonuç:</b> 34 = 32 + 2, 50 = 48 + 2. Aynı kontrolle ResNet-152: $(3+8+36+3)\cdot3 + 2 = 152$ ✓.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Projeksiyon skip'lerindeki 1×1 conv'ları da saymak; isimlendirmede sayılmazlar.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Projeksiyon skip'lerindeki 1×1 conv'ları da saymak. Bunlar isimlendirmede sayılmaz.</div>
 
-<div class="info-box"><b>Örnek 3 (Orta) — Projeksiyon skip boyutları</b><br><b>Soru:</b> Girdi $56\times56\times64$. Blok ilk 3×3 conv'unda stride 2, padding 1 kullanıyor ve 128 kanal üretiyor. $F(x)$'in boyutu nedir? Skip'te hangi katman gerekir ve kaç ağırlığı vardır?</div>
+<div class="info-box"><b>Örnek 3 (Orta) — Projeksiyon skip boyutları</b><br><b>Soru:</b> Girdi $56\times56\times64$. Blok ilk 3×3 conv'unda stride 2 ve padding 1 kullanıyor. Bu conv 128 kanal üretiyor. $F(x)$'in boyutu nedir? Skip'te hangi katman gerekir ve kaç ağırlığı vardır?</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>Çıkış uzamsal boyutu: $\lfloor (56 + 2\cdot1 - 3)/2 \rfloor + 1 = \lfloor 27.5\rfloor + 1 = 28$. Yani $F(x)$: $28\times28\times128$.</li>
-<li>$x$ ise $56\times56\times64$ → toplama tanımsız; projeksiyon gerekir.</li>
+<li>$x$ ise $56\times56\times64$ boyutundadır. Toplama tanımsızdır; projeksiyon gerekir.</li>
 <li>$W_s$ = 1×1 conv, stride 2, $64\to128$: çıkış $\lfloor(56-1)/2\rfloor+1 = 28$ ✓.</li>
-<li>Ağırlık sayısı: $1\cdot1\cdot64\cdot128 = 8192$ (+ BN için $2\cdot128 = 256$).</li>
+<li>Ağırlık sayısı: $1\cdot1\cdot64\cdot128 = 8192$. BN için $2\cdot128 = 256$ ek parametre.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> $F(x)\in\mathbb{R}^{28\times28\times128}$; skip = 1×1 conv stride 2 (8192 ağırlık) + BN.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Yalnızca kanalı eşleyip stride'ı unutmak (1×1 conv stride 1): kanal 128 olur ama uzamsal boyut 56 kalır ve toplama yine hata verir.</div>
+<div class="success-box"><b>Sonuç:</b> $F(x)\in\mathbb{R}^{28\times28\times128}$. Skip = 1×1 conv stride 2 (8192 ağırlık) + BN.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Yalnızca kanalı eşleyip stride'ı unutmak (1×1 conv stride 1). Kanal 128 olur ama uzamsal boyut 56 kalır. Toplama yine hata verir.</div>
 
 <div class="info-box"><b>Örnek 4 (Orta) — Basic ve bottleneck blokların adil karşılaştırması</b><br><b>Soru:</b> ResNet makalesinde 64 kanallı bir basic blok (3×3, 64 → 3×3, 64) ile 256 kanallı bir bottleneck blok (1×1 256→64, 3×3 64→64, 1×1 64→256) karşılaştırılır. Her birinin ağırlık sayısını (bias yok, BN dahil) hesaplayın.</div>
 <p><b>Çözüm (adım adım):</b></p>
@@ -647,58 +647,58 @@ resnet50.fc = nn.Linear(2048, num_classes)        # 1000 → senin sınıf sayı
 <li>Basic conv'lar: $2\cdot(3\cdot3\cdot64\cdot64) = 2\cdot36\,864 = 73\,728$. BN: 2 katman × ($\gamma,\beta$) × 64 = 256. Toplam $73\,984$.</li>
 <li>Bottleneck conv'lar: $16\,384 + 36\,864 + 16\,384 = 69\,632$. BN: $2\cdot(64+64+256) = 768$. Toplam $70\,400$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> Maliyetler neredeyse eşit (~74K vs ~70K) ama bottleneck <b>4 kat geniş</b> (256 kanallı) bir temsil taşır ve 2 yerine 3 katman derinliği verir. Bu yüzden ResNet-50, ResNet-34 ile benzer FLOPs'ta daha iyidir.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> 14.5'teki "17× ucuz" oranını iki farklı mimari arasındaki fark sanmak. O oran, <i>aynı 256 kanal genişliğinde</i> basic blok kullansaydık ne olacağını gösterir.</div>
+<div class="success-box"><b>Sonuç:</b> Maliyetler neredeyse eşittir (~74K ile ~70K). Bottleneck ise <b>4 kat geniş</b> (256 kanallı) bir temsil taşır. Ayrıca 2 yerine 3 katman derinliği verir. Bu yüzden ResNet-50, benzer FLOPs ile ResNet-34'ten daha iyidir.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> 14.5'teki "17 kat ucuz" oranını iki farklı mimari arasındaki fark sanmak. Bu oran, <i>aynı 256 kanal genişliğinde</i> basic blok kullanılsaydı ne olacağını gösterir.</div>
 
-<div class="info-box"><b>Örnek 5 (Zor) — İki bloklu zincirde elle backprop: düz vs residual</b><br><b>Soru:</b> Skaler girdi $x_0 = 1$, hedef 1, $L = \tfrac12(x_2 - 1)^2$, $w_1 = 0.2$, $w_2 = -0.5$. (a) Düz: $x_1 = w_1 x_0$, $x_2 = w_2 x_1$. (b) Residual: $x_1 = x_0 + w_1 x_0$, $x_2 = x_1 + w_2 x_1$. Her durumda $L$, $\partial L/\partial w_1$, $\partial L/\partial w_2$, $\partial L/\partial x_0$'ı bulun.</div>
+<div class="info-box"><b>Örnek 5 (Zor) — İki bloklu zincirde elle backprop: düz ve residual</b><br><b>Soru:</b> Skaler girdi $x_0 = 1$, hedef 1, $L = \tfrac12(x_2 - 1)^2$, $w_1 = 0.2$, $w_2 = -0.5$. (a) Düz: $x_1 = w_1 x_0$, $x_2 = w_2 x_1$. (b) Residual: $x_1 = x_0 + w_1 x_0$, $x_2 = x_1 + w_2 x_1$. Her durumda $L$, $\partial L/\partial w_1$, $\partial L/\partial w_2$ ve $\partial L/\partial x_0$ değerlerini bulun.</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>(a) İleri: $x_1 = 0.2$, $x_2 = -0.1$; $L = \tfrac12(-1.1)^2 = 0.605$. $\partial L/\partial x_2 = -1.1$.</li>
-<li>(a) Geri: $\partial L/\partial w_2 = -1.1\cdot x_1 = -0.22$; $\partial L/\partial x_1 = -1.1\cdot w_2 = 0.55$; $\partial L/\partial w_1 = 0.55\cdot x_0 = 0.55$; $\partial L/\partial x_0 = 0.55\cdot w_1 = 0.11$.</li>
-<li>(b) İleri: $x_1 = 1.2$, $x_2 = 1.2 - 0.6 = 0.6$; $L = \tfrac12(-0.4)^2 = 0.08$. $\partial L/\partial x_2 = -0.4$.</li>
-<li>(b) Geri: $\partial L/\partial w_2 = -0.4\cdot x_1 = -0.48$; $\partial L/\partial x_1 = -0.4\cdot(1 + w_2) = -0.2$; $\partial L/\partial w_1 = -0.2\cdot x_0 = -0.2$; $\partial L/\partial x_0 = -0.2\cdot(1 + w_1) = -0.24$.</li>
+<li>(a) İleri: $x_1 = 0.2$, $x_2 = -0.1$. $L = \tfrac12(-1.1)^2 = 0.605$. $\partial L/\partial x_2 = -1.1$.</li>
+<li>(a) Geri: $\partial L/\partial w_2 = -1.1\cdot x_1 = -0.22$. $\partial L/\partial x_1 = -1.1\cdot w_2 = 0.55$. $\partial L/\partial w_1 = 0.55\cdot x_0 = 0.55$. $\partial L/\partial x_0 = 0.55\cdot w_1 = 0.11$.</li>
+<li>(b) İleri: $x_1 = 1.2$, $x_2 = 1.2 - 0.6 = 0.6$. $L = \tfrac12(-0.4)^2 = 0.08$. $\partial L/\partial x_2 = -0.4$.</li>
+<li>(b) Geri: $\partial L/\partial w_2 = -0.4\cdot x_1 = -0.48$. $\partial L/\partial x_1 = -0.4\cdot(1 + w_2) = -0.2$. $\partial L/\partial w_1 = -0.2\cdot x_0 = -0.2$. $\partial L/\partial x_0 = -0.2\cdot(1 + w_1) = -0.24$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> Düz zincirde $\partial L/\partial x_0$ tüm ağırlıkların <b>çarpımıyla</b> ölçeklenir ($w_1 w_2$ → küçük ağırlıklarda söner). Residual'da $(1+w_1)(1+w_2)$ ile ölçeklenir; ağırlıklar 0'a yakınken bile $\approx 1$ kalır. Ayrıca başlangıç kaybı $0.605$ yerine $0.08$: residual ağ "neredeyse identity" başladığı için hedefe zaten yakındır.</div>
+<div class="success-box"><b>Sonuç:</b> Düz zincirde $\partial L/\partial x_0$, tüm ağırlıkların <b>çarpımıyla</b> ölçeklenir ($w_1 w_2$). Küçük ağırlıklarda bu değer söner. Residual'da ise $(1+w_1)(1+w_2)$ ile ölçeklenir. Ağırlıklar 0'a yakınken bile değer $\approx 1$ kalır. Ayrıca başlangıç kaybı $0.605$ yerine $0.08$'dir. Residual ağ "neredeyse identity" olarak başladığı için hedefe zaten yakındır.</div>
 <div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Residual'da $\partial x_2/\partial x_1$'i yalnızca $w_2$ almak. Skip yolu $+1$ ekler: $\partial x_2/\partial x_1 = 1 + w_2$.</div>
 
 <h3>Alıştırmalar</h3>
 <ol>
-<li>14.3'teki örnekte $F(x)$ yerine $F(x) = 0$ olsaydı residual bloğun çıkışı ne olurdu?
-<details><summary>Cevabı göster</summary>$\mathrm{ReLU}(x) = (1.0,\ 0,\ 0.8,\ 0.3)$ — negatif bileşen ReLU yüzünden kaybolur. Bu, v1'de toplamadan sonraki ReLU'nun identity'yi tam koruyamadığını gösterir; v2 (pre-activation) bu ReLU'yu kaldırır.</details></li>
+<li>14.3'teki örnekte $F(x)$ yerine $F(x) = 0$ olsaydı residual bloğun çıktısı ne olurdu?
+<details><summary>Cevabı göster</summary>$\mathrm{ReLU}(x) = (1.0,\ 0,\ 0.8,\ 0.3)$. Negatif bileşen ReLU yüzünden kaybolur. Bu, v1'de toplamadan sonraki ReLU'nun identity'yi tam koruyamadığını gösterir. v2 (pre-activation) bu ReLU'yu kaldırır.</details></li>
 <li>ResNet-101'in blok dağılımı 3-4-23-3'tür. Kaç katman olduğunu doğrulayın.
 <details><summary>Cevabı göster</summary>$(3+4+23+3)\cdot3 + 2 = 33\cdot3 + 2 = 101$.</details></li>
-<li>DenseNet'te her katman $k=32$ yeni kanal üretiyor ve blok girdisi 64 kanal. 6 katmanlı bir dense bloğun çıkışında kaç kanal vardır?
+<li>DenseNet'te her katman $k=32$ yeni kanal üretiyor ve blok girdisi 64 kanal. 6 katmanlı bir dense bloğun çıktısında kaç kanal vardır?
 <details><summary>Cevabı göster</summary>$64 + 6\cdot32 = 256$ (concat ile kanallar toplanarak birikir).</details></li>
 </ol>
 
 <h3>Sık Yapılan Hatalar / Kavram Yanılgıları</h3>
 <ul>
-<li><b>"ResNet overfitting'i çözdü."</b> Degradation problemi bir <i>optimizasyon</i> sorunuydu: derin düz ağ eğitim verisinde de kötüydü. Skip connection eğitilebilirliği iyileştirir; aşırı öğrenmeye karşı yine düzenleme ve veri gerekir.</li>
-<li><b>Skip ile concat'i karıştırmak.</b> ResNet girdiyi <i>toplar</i> (kanal sayısı aynı kalır); DenseNet ve U-Net ise birleştirir (concat — kanal sayısı artar). Bu fark parametre sayısını ve bellek kullanımını doğrudan etkiler.</li>
-<li><b>Toplamadan önce şekilleri kontrol etmemek.</b> $F(x)$ ile $x$'in şekli farklıysa (stride veya kanal değişimi) projeksiyon gerekir; aksi halde PyTorch hata verir ya da yanlışlıkla broadcast yapılabilir.</li>
-<li><b>"Skip connection gradientin hiç sönmemesini garanti eder."</b> Garanti etmez; ama blok başına çarpanı $1$ civarında tuttuğu için düz ağdaki üssel çöküş büyük ölçüde engellenir (bkz. Örnek 1).</li>
+<li><b>"ResNet overfitting'i çözdü."</b> Bozulma problemi bir <i>optimizasyon</i> sorunuydu. Derin düz ağ eğitim verisinde de kötüydü. Skip bağlantısı eğitilebilirliği iyileştirir. Aşırı öğrenmeye karşı yine düzenleme ve veri gerekir.</li>
+<li><b>Skip ile concat'i karıştırmak.</b> ResNet girdiyi <i>toplar</i>. Kanal sayısı aynı kalır. DenseNet ve U-Net ise birleştirir (concat). Kanal sayısı artar. Bu fark parametre sayısını ve bellek kullanımını doğrudan etkiler.</li>
+<li><b>Toplamadan önce şekilleri kontrol etmemek.</b> $F(x)$ ile $x$'in şekli farklıysa (stride veya kanal değişimi) projeksiyon gerekir. Aksi halde PyTorch hata verir. Ya da yanlışlıkla broadcast yapılabilir.</li>
+<li><b>"Skip connection gradyanın hiç sönmemesini garanti eder."</b> Garanti etmez. Ancak blok başına çarpanı $1$ civarında tutar. Bu yüzden düz ağdaki üssel çöküş büyük ölçüde önlenir (bkz. Örnek 1).</li>
 </ul>
 
 <div class="info-box">
-<b>Sahada:</b> Skip connection fikri ResNet'in çok ötesine yayıldı. Transformer mimarisinde (dil modelleri, görüntü Transformer'ları) her dikkat ve MLP alt katmanının etrafında bir artık bağlantı bulunur; onlarca bloğun üst üste eğitilebilmesi buna dayanır. Tıbbi görüntü segmentasyonunda yaygın olan U-Net, kodlayıcıdan çözücüye uzanan atlama bağlantılarıyla (burada concat) ince ayrıntıları korur. Endüstride ise ResNet-50 hâlâ görüntü tabanlı birçok sistemde güvenilir bir "omurga" (backbone) ve karşılaştırma ölçütü olarak kullanılır.
+<b>Sahada:</b> Skip bağlantısı fikri ResNet'in çok ötesine yayıldı. Transformer mimarisinde (dil modelleri, görüntü Transformer'ları) her dikkat ve MLP alt katmanının etrafında bir artık bağlantı bulunur. Onlarca bloğun üst üste eğitilebilmesi buna dayanır. Tıbbi görüntü segmentasyonunda yaygın olan U-Net, kodlayıcıdan çözücüye uzanan atlama bağlantılarıyla (burada concat) ince ayrıntıları korur. Endüstride ResNet-50 hâlâ birçok görüntü tabanlı sistemde güvenilir bir "omurga" (backbone) ve karşılaştırma ölçütü olarak kullanılır.
 </div>
 
 <h2>📋 Bölüm Özeti</h2>
 
 <table>
 <tr><th>Konu</th><th>Anahtar fikir</th><th>Not</th></tr>
-<tr><td>Degradation</td><td>Plain-56 &lt; Plain-20 (eğitimde!)</td><td>Sırf optimizasyon problemi</td></tr>
-<tr><td>Skip connection</td><td>$y = F(x) + x$</td><td>Tek satır devrim</td></tr>
+<tr><td>Bozulma problemi</td><td>Düz-56 &lt; Düz-20 (eğitimde!)</td><td>Sadece optimizasyon problemi</td></tr>
+<tr><td>Skip bağlantısı</td><td>$y = F(x) + x$</td><td>Tek satırlık değişiklik</td></tr>
 <tr><td>Identity başlangıç</td><td>$F=0$ → identity blok</td><td>Derinlik zarar vermez</td></tr>
-<tr><td>Gradient akışı</td><td>$\partial y/\partial x = \partial F/\partial x + I$</td><td>Vanish kaybolur</td></tr>
-<tr><td>Bottleneck</td><td>1×1→3×3→1×1</td><td>17× param tasarrufu</td></tr>
-<tr><td>Pre-activation</td><td>v2: BN-ReLU önce</td><td>1000+ katman mümkün</td></tr>
+<tr><td>Gradyan akışı</td><td>$\partial y/\partial x = \partial F/\partial x + I$</td><td>Kaybolan gradyan azalır</td></tr>
+<tr><td>Bottleneck</td><td>1×1→3×3→1×1</td><td>17 kat parametre tasarrufu</td></tr>
+<tr><td>Pre-activation</td><td>v2: BN-ReLU önce</td><td>1000'den fazla katman mümkün</td></tr>
 <tr><td>Projeksiyon skip</td><td>$y = F(x) + W_s x$</td><td>Boyut uyumsuzluğu çözümü</td></tr>
 <tr><td>Etki</td><td>Transformer, U-Net, ViT'te de var</td><td>Evrensel motif</td></tr>
 </table>
 
 <div class="info-box">
-<b>Sonraki Bölüm:</b> Modül 15'te <b>Transfer Learning</b>'e geçeceğiz: ResNet/EfficientNet'in ImageNet ağırlıklarını kendi probleminde nasıl kullanırsın? Freeze, fine-tune, head değişikliği, learning rate stratejileri.
+<b>Sonraki Bölüm:</b> Modül 15'te <b>Transfer Learning</b>'e geçeceğiz. ResNet/EfficientNet'in ImageNet ağırlıklarını kendi probleminde nasıl kullanırsın? Freeze, fine-tune, baş değişikliği ve öğrenme oranı stratejilerini göreceğiz.
 </div>
 
 <p style="margin-top:32px;">
@@ -710,7 +710,7 @@ resnet50.fc = nn.Linear(2048, num_classes)        # 1000 → senin sınıf sayı
 </p>
 
             </div>
-        </article>
+</article>
       </div>
     </div>
 

@@ -195,27 +195,27 @@
   <div class="viz-caption">C → Assembly → Machine Code. Her seviye bir öncekinin çevrimi. Debug için sık sık "disassemble" yapılır.</div>
 </div>
 
-<p>Assembly = <b>CPU komutlarının metin hali</b>. Programcı nadiren saf assembly yazar ama: debugger, performans, reverse engineering, embedded için zorunlu.</p>
+<p>Assembly = <b>CPU komutlarının metin hâli</b>. Programcılar nadiren saf assembly yazar. Ancak debugger, performans analizi, tersine mühendislik (reverse engineering) ve gömülü sistemler için assembly bilmek zorunludur.</p>
 
-<div class="sezgi-kutu"><b>🧭 Sezgi — Neden önemli?</b> Assembly'de <code>if</code>, <code>for</code> veya fonksiyon yoktur; hepsi <b>karşılaştır + dallan (branch)</b> ve <b>atla + geri dön</b> kalıplarıyla kurulur. Terimler: <b>pseudo-komut</b> = assembler'ın gerçek komutlara çevirdiği kısaltma (ör. <code>li</code>, <code>mv</code>, <code>j</code>, <code>call</code>, <code>ret</code>); <b>stack frame</b> = bir fonksiyonun kendi yerel değişkenleri ve sakladığı register'lar için stack'te ayırdığı alan; <b>caller-saved</b> register'ı (t, a) çağıran korumalıdır, <b>callee-saved</b> register'ı (s, sp) çağrılan fonksiyon değiştirirse eski değerini geri yüklemek zorundadır.<br><small>Not: GNU assembler'da RISC-V yorum karakteri <code>#</code>'dir; bu sayfanın üst kısmındaki kodlarda okunabilirlik için <code>//</code> kullanılmıştır, çözümlü örneklerdeki kodlar doğrudan derlenebilir biçimdedir.</small></div>
+<div class="sezgi-kutu"><b>🧭 Sezgi — Neden önemli?</b> Assembly'de <code>if</code>, <code>for</code> veya fonksiyon ayrı yapılar olarak yoktur. Hepsi <b>karşılaştır + dallan (branch)</b> ve <b>atla + geri dön</b> kalıplarıyla kurulur. Terimler: <b>pseudo-komut</b> = assembler'ın gerçek komutlara çevirdiği kısaltma (ör. <code>li</code>, <code>mv</code>, <code>j</code>, <code>call</code>, <code>ret</code>); <b>stack frame</b> = bir fonksiyonun kendi yerel değişkenleri ve sakladığı register'lar için stack'te ayırdığı alan; <b>caller-saved</b> register'lar (t, a) için çağıran taraf, değeri gerekirse saklamalıdır. <b>callee-saved</b> register'lar (s, sp) için çağrılan fonksiyon, değeri değiştirirse eski değerini geri yüklemek zorundadır.<br><small>Not: GNU assembler'da RISC-V yorum karakteri <code>#</code>'dir. Bu sayfanın üst kısmındaki kodlarda okunabilirlik için <code>//</code> kullanılmıştır. Çözümlü örneklerdeki kodlar doğrudan derlenebilir biçimdedir.</small></div>
 
 <h3>1. RISC-V Register Kullanımı</h3>
 
 <table>
   <tr><th>Register</th><th>Alias</th><th>Rol</th></tr>
   <tr><td>x0</td><td>zero</td><td>Her zaman 0 (yazılamaz)</td></tr>
-  <tr><td>x1</td><td>ra</td><td>Return address</td></tr>
-  <tr><td>x2</td><td>sp</td><td>Stack pointer</td></tr>
-  <tr><td>x10-x17</td><td>a0-a7</td><td>Fonksiyon argümanları + dönüş</td></tr>
+  <tr><td>x1</td><td>ra</td><td>Return address (dönüş adresi)</td></tr>
+  <tr><td>x2</td><td>sp</td><td>Stack pointer (stack işaretçisi)</td></tr>
+  <tr><td>x10-x17</td><td>a0-a7</td><td>Fonksiyon argümanları ve dönüş değeri</td></tr>
   <tr><td>x8-x9, x18-x27</td><td>s0-s11</td><td>Saved (fonksiyon çağrısında korunur)</td></tr>
   <tr><td>x5-x7, x28-x31</td><td>t0-t6</td><td>Temporary (korunmaz)</td></tr>
 </table>
 
-<p>Donanım açısından x1–x31 arasında hiçbir fark yoktur; hepsi aynı register dosyasında duran 32 hücreden biridir. Takma adlar (alias) ve roller <b>yazılım sözleşmesidir</b>: herkes argümanları a0–a7'de, dönüş adresini ra'da tutmayı kabul ettiği için farklı kişilerin yazdığı fonksiyonlar birbirini sorunsuz çağırabilir. Tek istisna <b>x0</b>'dır: donanımda gerçekten sıfıra sabitlenmiştir, ona yazılan her değer yok sayılır. Bu küçük hile ISA'yı sadeleştirir; örneğin ayrı bir "register kopyala" komutuna gerek kalmaz, <code>mv a0, a1</code> aslında <code>addi a0, a1, 0</code>'dır.</p>
+<p>Donanım açısından x1–x31 arasında fark yoktur. Hepsi aynı register dosyasında duran 32 hücreden biridir. Takma adlar (alias) ve roller bir yazılım kuralıdır. Herkes argümanları a0–a7'de, dönüş adresini ra'da tutar. Bu sayede farklı kişilerin yazdığı fonksiyonlar birbirini sorunsuz çağırabilir. Tek istisna <b>x0</b>'dır. Donanımda gerçekten sıfıra sabitlenmiştir ve ona yazılan her değer yok sayılır. Bu sayede ayrı bir "register kopyala" komutuna gerek kalmaz. <code>mv a0, a1</code> aslında <code>addi a0, a1, 0</code> komutudur.</p>
 
-<p><b>Caller-saved ve callee-saved</b> ayrımını bir ofis benzetmesiyle düşünebilirsiniz. Ortak bir masayı (register'lar) iki kişi kullanıyor. <i>t</i> register'ları "karalama kâğıdı" gibidir: masayı başkasına bırakan kişi (caller) üzerindeki notları önemsiyorsa kendisi bir kenara (stack'e) kaldırmalıdır. <i>s</i> register'ları ise "dokunursan eski hâline getir" etiketli dosyalardır: masayı ödünç alan (callee) onları kullanacaksa önce kopyasını alır, işi bitince geri koyar. Böylece kısa yardımcı fonksiyonlar t register'larını hiç kaydetmeden özgürce kullanabilir.</p>
+<p><b>Caller-saved ve callee-saved</b> ayrımı şöyle çalışır. <i>t</i> register'ları geçici değerler için kullanılır. Çağıran taraf bu değerleri çağrıdan sonra da kullanacaksa, çağrıdan önce onları stack'e kaydetmelidir. <i>s</i> register'larını bir fonksiyon kullanacaksa, önce değerlerini kaydeder. İşi bittiğinde eski değerleri geri yükler. Böylece kısa yardımcı fonksiyonlar t register'larını kaydetmeden kullanabilir.</p>
 
-<p>Assembly'de sık gördüğünüz bazı "komutlar" aslında gerçek komut değil, assembler'ın genişlettiği <b>pseudo-komutlardır</b>:</p>
+<p>Assembly'de sık görülen bazı "komutlar" gerçek komut değildir. Bunlar assembler'ın genişlettiği <b>pseudo-komutlardır</b>:</p>
 
 <table>
   <tr><th>Pseudo-komut</th><th>Gerçek karşılığı</th><th>Anlamı</th></tr>
@@ -227,7 +227,7 @@
   <tr><td><code>nop</code></td><td><code>addi x0, x0, 0</code></td><td>Hiçbir şey yapma</td></tr>
 </table>
 
-<p>Register rollerini öğrendiğimize göre, bu kuralların en çok işe yaradığı yere — fonksiyon çağrısına — geçebiliriz.</p>
+<p>Register rolleri öğrenildikten sonra fonksiyon çağrısına geçilebilir.</p>
 
 <h3>2. Fonksiyon Çağrısı (Calling Convention)</h3>
 
@@ -253,9 +253,9 @@ main:
   ret
 </pre>
 
-<p>Bu kodu adım adım okuyalım. <b>foo</b>, başka hiçbir fonksiyonu çağırmayan bir <b>yaprak fonksiyondur</b> (leaf function): argümanlarını a0 ve a1'de bulur, sonucu a0'a koyar ve <code>ret</code> ile döner. Hiçbir s register'ına dokunmadığı ve ra'yı bozmadığı için stack'e ihtiyacı yoktur. <b>main</b> ise <code>call foo</code> yaptığında ra register'ının üzerine yazılır (ra = call'dan sonraki komutun adresi). main'in kendisi de bir yerden çağrılmıştır ve oraya dönebilmek için kendi ra değerini kaybetmemelidir; bu yüzden çağrıdan önce ra'yı stack'e kaydeder, sonra geri yükler.</p>
+<p>Bu kodu adım adım inceleyelim. <b>foo</b>, başka hiçbir fonksiyonu çağırmaz. Bu tür fonksiyona <b>yaprak fonksiyon</b> (leaf function) denir. Argümanlarını a0 ve a1'de bulur, sonucu a0'a koyar ve <code>ret</code> ile döner. s register'larına dokunmaz ve ra'yı bozmaz. Bu yüzden stack'e ihtiyacı yoktur. <b>main</b> ise <code>call foo</code> yaptığında ra register'ının üzerine yazılır. ra = call'dan sonraki komutun adresi olur. main da bir yerden çağrılmıştır. Oraya dönebilmek için kendi ra değerini kaybetmemelidir. Bu yüzden çağrıdan önce ra'yı stack'e kaydeder ve sonra geri yükler.</p>
 
-<p><b>Stack</b> bellekte yüksek adreslerden düşük adreslere doğru büyür; <code>addi sp, sp, -16</code> "16 byte yer ayır" demektir. Yalnızca 4 byte'lık ra'yı saklamamıza rağmen 16 byte ayrılmasının nedeni, RISC-V ABI'nin sp'nin her zaman <b>16'nın katı</b> bir adreste durmasını istemesidir (hizalama, alignment). Fonksiyonun stack'te kapladığı bu alana <b>stack frame</b> denir:</p>
+<p><b>Stack</b> bellekte yüksek adreslerden düşük adreslere doğru büyür. <code>addi sp, sp, -16</code> "16 byte yer ayır" demektir. Yalnızca 4 byte'lık ra'yı sakladığımız hâlde 16 byte ayrılmasının nedeni şudur: RISC-V ABI, sp'nin her zaman 16'nın katı bir adreste durmasını ister. Bu hizalamadır (alignment). Fonksiyonun stack'te kapladığı bu alana <b>stack frame</b> denir:</p>
 
 <pre>
 yüksek adres
@@ -267,7 +267,7 @@ yüksek adres
 düşük adres
 </pre>
 
-<p class="co-ipucu">⚠️ <b>Dikkat:</b> <code>addi sp, sp, -16</code> ile açılan alanın aynı miktarla (<code>+16</code>) kapatılması şarttır. Biri unutulursa veya sayılar farklı olursa fonksiyon döndüğünde çağıranın stack'i kaymış olur ve program genellikle anlamsız bir adrese "döner".</p>
+<p class="co-ipucu">⚠️ <b>Dikkat:</b> <code>addi sp, sp, -16</code> ile açılan alan aynı miktarla (<code>+16</code>) kapatılmalıdır. Biri unutulursa ya da sayılar farklı olursa, fonksiyon döndüğünde çağıranın stack'i kayar. Program genellikle anlamsız bir adrese döner.</p>
 
 <h3>3. Döngü — for</h3>
 
@@ -289,9 +289,9 @@ done:
   // t0 = 0+1+...+9 = 45
 </pre>
 
-<p>Dikkat ederseniz C'deki koşul <code>i &lt; 10</code> iken assembly'de <code>bge</code> (büyük veya eşitse dallan) kullanıldı. Bunun nedeni, assembly'de dalın "döngüden <b>çıkma</b>" koşulunu sınamasıdır: döngünün devam koşulu "i &lt; 10" ise çıkış koşulu bunun tersi olan "i ≥ 10"dur. Derleyiciler <code>if</code> yapılarını da aynı şekilde çevirir: koşul yanlışsa <code>then</code> bloğunun üstünden atlanır.</p>
+<p>C'deki koşul <code>i &lt; 10</code> iken assembly'de <code>bge</code> (büyük veya eşitse dallan) kullanılır. Nedeni şudur: assembly'deki dal, döngüden <b>çıkma</b> koşulunu sınar. Döngünün devam koşulu "i &lt; 10" ise çıkış koşulu bunun tersi olan "i ≥ 10"dur. Derleyiciler <code>if</code> yapılarını da aynı şekilde çevirir. Koşul yanlışsa <code>then</code> bloğunun üstünden atlanır.</p>
 
-<p><b>Mini-iz (trace):</b> i = 0'da bge yanlış → sum = 0, i = 1 → … → i = 9'da sum = 0 + 1 + … + 9 = 45, i = 10 → bge doğru → done'a atlanır. Döngü gövdesi 10 kez çalışır, bge ise 11 kez değerlendirilir (son seferinde çıkış için). Derleyiciler genellikle koşulu döngünün sonuna taşıyarak her turda bir <code>j</code> komutundan tasarruf eder.</p>
+<p><b>Mini-iz (trace):</b> i = 0 için bge yanlıştır. sum = 0, i = 1 olur. Bu böyle devam eder. i = 9 iken sum = 0 + 1 + … + 9 = 45 olur, i = 10 olur. bge doğru olur ve done'a atlanır. Döngü gövdesi 10 kez çalışır. bge ise 11 kez değerlendirilir. Son değerlendirme çıkış içindir. Derleyiciler koşulu döngünün sonuna taşır. Böylece her turda bir <code>j</code> komutundan kazanç sağlanır.</p>
 
 <h3>4. Array Erişimi</h3>
 
@@ -305,14 +305,14 @@ Assembly:
   sw   t1, 12(t0)     // MEM[t0 + 12] = 42
 </pre>
 
-<p>Adres hesabının genel kuralı <code>&amp;arr[i] = arr + i × eleman_boyutu</code>'dur. Eleman boyutu 2'nin kuvveti olduğunda çarpma yerine sola kaydırma kullanılır: int için <code>slli t2, t1, 2</code> (×4), 8 byte'lık <code>long</code>/<code>double</code> için <code>slli t2, t1, 3</code> (×8). Byte dizilerinde (ör. C string'leri) çarpmaya hiç gerek yoktur; ama okumak için <code>lw</code> değil <code>lb</code>/<code>lbu</code> kullanılır, çünkü <code>lw</code> 4 byte birden okur.</p>
+<p>Adres hesabının genel kuralı: <code>&amp;arr[i] = arr + i × eleman_boyutu</code>. Eleman boyutu 2'nin kuvveti olduğunda çarpma yerine sola kaydırma kullanılır. int için <code>slli t2, t1, 2</code> (×4) kullanılır. 8 byte'lık <code>long</code> veya <code>double</code> için <code>slli t2, t1, 3</code> (×8) kullanılır. Byte dizilerinde (ör. C string'leri) çarpmaya hiç gerek yoktur. Ancak okuma için <code>lw</code> değil <code>lb</code> veya <code>lbu</code> kullanılır. Çünkü <code>lw</code> 4 byte birden okur.</p>
 
-<p><b>Kaydırma ve işaret — neden iki sağa kaydırma komutu var?</b> Sola kaydırma her zaman sağdan 0 ekler. Sağa kaydırmada ise boşalan sol bitlere ne yazılacağı sayının işaretli olup olmadığına bağlıdır: <code>srli</code> (mantıksal, logical) sola 0 doldurur, <code>srai</code> (aritmetik) işaret bitini kopyalar. 32 bitte −7 = <code>0xFFFFFFF9</code> için:</p>
+<p><b>Kaydırma ve işaret: neden iki sağa kaydırma komutu var?</b> Sola kaydırma her zaman sağdan 0 ekler. Sağa kaydırmada ise boşalan sol bitlere ne yazılacağı, sayının işaretli olup olmadığına bağlıdır. <code>srli</code> (mantıksal, logical) sola 0 ekler. <code>srai</code> (aritmetik) işaret bitini kopyalar. 32 bitte −7 = <code>0xFFFFFFF9</code> için:</p>
 <pre>
 srai: 0xFFFFFFF9 &gt;&gt; 1 = 0xFFFFFFFC = −4           (işaret korunur)
 srli: 0xFFFFFFF9 &gt;&gt; 1 = 0x7FFFFFFC = 2147483644   (işaretsiz gibi yorumlanır)
 </pre>
-<p>Dikkat: <code>srai</code> ile 2'ye bölme sonucu <b>aşağı</b> (−∞'a doğru) yuvarlar ve −4 verir; C'deki <code>-7 / 2</code> ise sıfıra doğru yuvarlar ve −3 verir. Bu yüzden derleyiciler işaretli bölmeyi kaydırmaya çevirirken, negatif sayılar için küçük bir düzeltme komutu daha ekler.</p>
+<p>Dikkat: <code>srai</code> ile 2'ye bölme sonucu <b>aşağı</b> (−∞'a doğru) yuvarlar ve −4 verir. C'deki <code>-7 / 2</code> ise sıfıra doğru yuvarlar ve −3 verir. Bu yüzden derleyiciler işaretli bölmeyi kaydırmaya çevirirken, negatif sayılar için küçük bir düzeltme komutu daha ekler.</p>
 
 <h3>5. Inline Assembly (C içinde)</h3>
 
@@ -328,26 +328,26 @@ asm volatile("amoadd.w %0, %2, (%1)"
              : "r"(&amp;counter), "r"(1));
 </pre>
 
-<p>GCC inline assembly sözdizimi ilk bakışta karışıktır; yapısı <code>asm("şablon" : çıktılar : girdiler)</code> biçimindedir. Şablondaki <code>%0</code>, <code>%1</code>, <code>%2</code> operandlara sırayla verilen numaralardır: önce çıktılar, sonra girdiler sayılır. <code>"r"</code> kısıtı (constraint) "bu değeri derleyicinin seçeceği herhangi bir register'a koy" demektir; başındaki <code>=</code> ise operandın <b>yazılacağını</b> (çıktı olduğunu) belirtir. İlk örnekte derleyici y'yi bir register'a yükler, <code>mv</code> çalışır, sonuç x'in register'ından x'e yazılır.</p>
+<p>GCC inline assembly sözdizimi ilk bakışta karışık görünür. Yapısı <code>asm("şablon" : çıktılar : girdiler)</code> biçimindedir. Şablondaki <code>%0</code>, <code>%1</code>, <code>%2</code> ifadeleri operandlara verilen numaralardır. Önce çıktılar, sonra girdiler sayılır. <code>"r"</code> kısıtı (constraint), "bu değeri derleyicinin seçeceği herhangi bir register'a koy" anlamına gelir. Baştaki <code>=</code> ise operandın <b>yazılacağını</b> (çıktı olduğunu) belirtir. İlk örnekte derleyici y'yi bir register'a yükler. <code>mv</code> çalışır ve sonuç x'in register'ından x'e yazılır.</p>
 
-<p><code>volatile</code> anahtar kelimesi derleyiciye "bu asm bloğunu silme ve yerini değiştirme" der. Atomik işlemlerde bu önemlidir; çünkü derleyici, çıktısı kullanılmıyor gibi görünen bir asm bloğunu gereksiz sanıp kaldırabilir. <code>amoadd.w</code> ise RISC-V'un "A" (atomic) eklentisindendir: bellekteki değeri okur, üzerine ekler ve geri yazar; bu üç adım başka bir çekirdek araya giremeyecek şekilde tek işlem olarak yapılır ve eski değer <code>old</code>'a döner.</p>
+<p><code>volatile</code>, derleyiciye bu asm bloğunu silmemesini ve yerini değiştirmemesini söyler. Atomik işlemlerde bu önemlidir. Derleyici, çıktısı kullanılmıyor gibi görünen bir asm bloğunu gereksiz sanıp kaldırabilir. <code>amoadd.w</code> ise RISC-V'un "A" (atomic) eklentisindendir. Bellekteki değeri okur, üzerine ekler ve geri yazar. Bu üç adım başka bir çekirdek araya giremeyecek şekilde tek işlem olarak yapılır. Eski değer <code>old</code>'a döner.</p>
 
-<div class="ozet-kutu"><b>💡 Özet:</b> Assembly = CPU'nun kelime kelime konuşması. Register'ları tanı (a0-a7 argüman, ra return). Fonksiyon çağrısı = stack + ra. Döngü = branch + jump. Array = base + offset.</div>
+<div class="ozet-kutu"><b>💡 Özet:</b> Assembly, CPU komutlarının metin hâlidir. Register'ları tanıyın (a0-a7 argüman, ra dönüş adresi). Fonksiyon çağrısı = stack + ra. Döngü = branch + jump. Dizi erişimi = base + offset.</div>
 
 <div class="under-hood">
   <div class="uh-tag">UNDER THE HOOD</div>
-  <h4>ABI (Application Binary Interface) — konuşmanın kuralları</h4>
-  <p><b>ABI</b>: iki farklı derleyicinin ürettiği kodlar nasıl birbirine bağlanır? Fonksiyon argümanları hangi register'larda? Stack nasıl büyür? RISC-V için standart ABI'ler <b>ilp32</b> (RV32) ve <b>lp64d</b> (RV64G): a0-a7 argümanlar, a0 dönüş değeri, callee-saved vs caller-saved register'lar. C kodu assembly ile sorunsuz birleşebilir çünkü ABI standartları var. Platform farklılıkları (Linux vs Windows) ABI uyumsuzluğu yaratır — <i>Wine</i> bu farkları çevirir.</p>
-  <p><b>Calling convention çeşitleri:</b> <code>cdecl</code> (Linux x86): argümanlar stack'te, caller cleanup. <code>stdcall</code> (Windows API): callee cleanup. <code>fastcall</code> (32-bit x86): ilk 2 argüman ECX/EDX register'larında. 64-bit'te iki ana kural vardır: System V AMD64 (Linux/macOS, ilk 6 tamsayı argüman register'da) ve Microsoft x64 (Windows, ilk 4 argüman register'da).</p>
-  <p><b>Volatile + memory barrier:</b> Modern CPU out-of-order execution yapar. <code>volatile</code> C keyword'ü compiler'a "bu değişkene her erişimi gerçekten bellekten yap, register'da tutup optimize etme" der (CPU cache'iyle ilgisi yoktur ve tek başına thread güvenliği sağlamaz). <b>Memory barrier</b> (fence) CPU'ya "buradaki sıralamayı bozma" der — multi-thread kodda kritik.</p>
+  <h4>ABI (Application Binary Interface) — ikili arayüz kuralları</h4>
+  <p><b>ABI</b>, iki farklı derleyicinin ürettiği kodların nasıl birbirine bağlanacağını belirler. Fonksiyon argümanları hangi register'lardadır? Stack nasıl büyür? RISC-V için standart ABI'ler <b>ilp32</b> (RV32) ve <b>lp64d</b> (RV64G) olarak adlandırılır. a0-a7 argümanlar içindir, a0 dönüş değeridir. Callee-saved ve caller-saved register'lar da bu kurallarda tanımlanır. Standartlar var olduğu için C kodu assembly ile sorunsuz birleşebilir. Platform farklılıkları (Linux ve Windows gibi) ABI uyumsuzluğu yaratır. <i>Wine</i> bu farkları çevirir.</p>
+  <p><b>Calling convention çeşitleri:</b> <code>cdecl</code> (Linux x86): argümanlar stack'te, çağıran temizler. <code>stdcall</code> (Windows API): çağrılan temizler. <code>fastcall</code> (32-bit x86): ilk 2 argüman ECX/EDX register'larındadır. 64-bit'te iki ana kural vardır: System V AMD64 (Linux/macOS, ilk 6 tamsayı argüman register'da) ve Microsoft x64 (Windows, ilk 4 argüman register'da).</p>
+  <p><b>Volatile ve memory barrier:</b> Modern CPU'lar out-of-order execution (sırası değiştirilmiş yürütme) yapar. C'deki <code>volatile</code> anahtar kelimesi derleyiciye, bu değişkene her erişimi gerçekten bellekten yapmasını söyler. Değişkeni register'da tutup optimize etmez. CPU cache'iyle ilgisi yoktur ve tek başına thread güvenliği sağlamaz. <b>Memory barrier</b> (fence) ise CPU'ya buradaki sıralamayı bozmamasını söyler. Çok iş parçacıklı (multi-thread) kodda kritiktir.</p>
 </div>
 
 <h3>✍️ Çözümlü Örnekler</h3>
-<p>Aşağıdaki kodlar, scratchpad'de yazılmış küçük bir RISC-V yorumlayıcısıyla çalıştırılıp sonuçları doğrulanmıştır.</p>
+<p>Aşağıdaki kodlar, küçük bir RISC-V yorumlayıcısıyla çalıştırılarak sonuçları doğrulanmıştır.</p>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 1 (Kolay) — if/else: iki sayının minimumu</div>
-  <p><b>Soru:</b> <code>c = (a &lt; b) ? a : b;</code> ifadesini a0 = a, a1 = b, a2 = c olacak şekilde yaz.</p>
+  <p><b>Soru:</b> <code>c = (a &lt; b) ? a : b;</code> ifadesini, a0 = a, a1 = b ve a2 = c olacak şekilde yaz.</p>
 <pre>
     blt  a0, a1, a_kucuk   # a &lt; b ise a_kucuk'a atla
     mv   a2, a1            # else: c = b
@@ -356,8 +356,8 @@ a_kucuk:
     mv   a2, a0            # then: c = a
 son:
 </pre>
-  <p class="co-sonuc"><b>Sonuç:</b> (3,7) → 3; (9,2) → 2; (5,5) → 5. </p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> else bloğundan sonra <code>j son</code> koymayı unutmak; o zaman else çalıştıktan sonra then bloğu da çalışır ("fall-through").</p>
+  <p class="co-sonuc"><b>Sonuç:</b> (3,7) → 3; (9,2) → 2; (5,5) → 5.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> else bloğundan sonra <code>j son</code> yazmayı unutmak. O zaman else çalıştıktan sonra then bloğu da çalışır ("fall-through").</p>
 </div>
 
 <div class="cozum-ornek">
@@ -381,7 +381,7 @@ done:
 </pre>
   <p>İz: toplam 0 → 3 → 4 → 8 → 9 → 14.</p>
   <p class="co-sonuc"><b>Sonuç:</b> a0 = 14. Çalışan komut sayısı (ret hariç): 2 + 5×7 + 1 + 1 = 39.</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> İndeksi 4 ile çarpmadan adrese eklemek (<code>add t2, a0, t1</code>) → byte adreslemede yanlış elemanı, hatta hizalanmamış adresi okursun.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> İndeksi 4 ile çarpmadan adrese eklemek (<code>add t2, a0, t1</code>). Bu, byte adreslemede yanlış elemanı, hatta hizalanmamış bir adresi okumaya yol açar.</p>
 </div>
 
 <div class="cozum-ornek">
@@ -389,11 +389,11 @@ done:
   <p><b>Soru:</b> Bölüm 3'teki <code>for (i = 0; i &lt; 10; i++) sum += i;</code> döngüsü kaç komut çalıştırır?</p>
   <ol>
     <li>Başlangıç: 3 komut (<code>li</code> × 3).</li>
-    <li>Her tur: <code>bge</code>, <code>add</code>, <code>addi</code>, <code>j</code> = 4 komut; 10 tur → 40.</li>
+    <li>Her tur: <code>bge</code>, <code>add</code>, <code>addi</code>, <code>j</code> = 4 komut. 10 tur → 40.</li>
     <li>Çıkış: 11. kez <code>bge</code> çalışır ve atlar → 1.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> 3 + 40 + 1 = <b>44</b> komut; t0 = 45 (yorumlayıcıyla doğrulandı).</p>
-  <p class="co-ipucu"><b>💡 İpucu:</b> Koşulu döngünün <i>sonuna</i> taşırsan (do-while biçimi: <code>blt t1, t2, loop</code>) her turda <code>j</code> kalkar: 3 + 10×3 = 33 komut. Derleyiciler bu dönüşümü sık yapar.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> 3 + 40 + 1 = <b>44</b> komut. t0 = 45 (yorumlayıcıyla doğrulandı).</p>
+  <p class="co-ipucu"><b>💡 İpucu:</b> Koşulu döngünün <i>sonuna</i> taşırsanız (do-while biçimi: <code>blt t1, t2, loop</code>) her turdaki <code>j</code> kalkar. Toplam 3 + 10×3 = 33 komut olur. Derleyiciler bu dönüşümü sık yapar.</p>
 </div>
 
 <div class="cozum-ornek">
@@ -418,20 +418,20 @@ recurse:
     addi sp, sp, 16
     ret
 </pre>
-  <p>fact(3) izi: fact(3) frame açar → fact(2) frame açar → fact(1) temel durum, 1 döner → fact(2): 2×1 = 2 → fact(3): 3×2 = 6. En derin anda stack'te 3 frame = 48 byte vardır.</p>
-  <p class="co-sonuc"><b>Sonuç:</b> fact(3) = 6, fact(5) = 120; dönüşte sp başlangıç değerine geri döner.</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> <code>ra</code>'yı saklamamak. <code>call fact</code> ra'nın üzerine yazar; saklanmazsa dıştaki <code>ret</code> kendi içine döner ve program sonsuz döngüye girer. (<code>mul</code> komutu RV32<b>M</b> eklentisindedir.)</p>
+  <p>fact(3) izi: fact(3) frame açar. fact(2) frame açar. fact(1) temel durumdur ve 1 döner. fact(2): 2×1 = 2. fact(3): 3×2 = 6. En derin noktada stack'te 3 frame, yani 48 byte vardır.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> fact(3) = 6, fact(5) = 120. Dönüşte sp başlangıç değerine geri döner.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> <code>ra</code>'yı saklamamak. <code>call fact</code> ra'nın üzerine yazar. Saklanmazsa dıştaki <code>ret</code> kendi içine döner ve program sonsuz döngüye girer. (<code>mul</code> komutu RV32<b>M</b> eklentisindedir.)</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 5 (Orta) — Frame boyutu hesabı</div>
-  <p><b>Soru:</b> RV32'de bir fonksiyon <code>ra</code>, <code>s0</code>, <code>s1</code>'i saklıyor ve <code>int tmp[3]</code> yerel dizisine sahip. Kaç byte'lık frame açmalı?</p>
+  <p><b>Soru:</b> RV32'de bir fonksiyon <code>ra</code>, <code>s0</code> ve <code>s1</code>'i saklıyor. Ayrıca <code>int tmp[3]</code> yerel dizisi var. Kaç byte'lık frame açmalı?</p>
   <ol>
-    <li>ra + s0 + s1 = 3 × 4 = 12 byte; tmp[3] = 3 × 4 = 12 byte → toplam 24 byte.</li>
-    <li>RISC-V ABI'si sp'nin 16'nın katı olmasını ister → 24'ü yukarı yuvarla → 32.</li>
+    <li>ra + s0 + s1 = 3 × 4 = 12 byte. tmp[3] = 3 × 4 = 12 byte. Toplam 24 byte.</li>
+    <li>RISC-V ABI, sp'nin 16'nın katı olmasını ister. 24'ü yukarı yuvarla, 32 olur.</li>
   </ol>
   <p class="co-sonuc"><b>Sonuç:</b> <code>addi sp, sp, -32</code> (8 byte dolgu/padding).</p>
-  <p class="co-ipucu"><b>💡 İpucu:</b> t-register'larını saklamak çağrılan fonksiyonun görevi değildir; çağrıdan sonra da lazımsa onları <i>çağıran</i> saklar.</p>
+  <p class="co-ipucu"><b>💡 İpucu:</b> t-register'larını saklamak çağrılan fonksiyonun görevi değildir. Çağrıdan sonra da gerekiyorlarsa, onları <i>çağıran</i> taraf saklar.</p>
 </div>
 
 <div class="cozum-ornek">
@@ -450,57 +450,57 @@ done:
     ret
 </pre>
   <ol>
-    <li>Başlangıç: <code>mv</code> → 1 komut.</li>
-    <li>'a', 'b', 'c' için her turda <code>lbu</code>, <code>beqz</code>, <code>addi</code>, <code>j</code> → 3 × 4 = 12 komut.</li>
-    <li>Sondaki 0 byte'ı: <code>lbu</code> + <code>beqz</code> (atlar) → 2 komut; ardından <code>sub</code> → 1 komut.</li>
+    <li>Başlangıç: <code>mv</code>, 1 komut.</li>
+    <li>'a', 'b', 'c' için her turda <code>lbu</code>, <code>beqz</code>, <code>addi</code>, <code>j</code>. 3 × 4 = 12 komut.</li>
+    <li>Sondaki 0 byte'ı: <code>lbu</code> ve <code>beqz</code> (atlar), 2 komut. Ardından <code>sub</code>, 1 komut.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> a0 = 3; <code>ret</code> hariç 1 + 12 + 2 + 1 = <b>16</b> komut.</p>
-  <p class="co-ipucu"><b>💡 İpucu:</b> Sayaç tutmak yerine sondaki işaretçiden baştakini çıkarmak, döngüden bir <code>addi</code> kazandırır. Uzunluk bilinmediği için bu bir <i>while</i> döngüsüdür; koşul her turda yeni okunan veriye bağlıdır.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> a0 = 3. <code>ret</code> hariç 1 + 12 + 2 + 1 = <b>16</b> komut.</p>
+  <p class="co-ipucu"><b>💡 İpucu:</b> Sayaç tutmak yerine sondaki işaretçiden baştakini çıkarmak, döngüden bir <code>addi</code> kazandırır. Uzunluk önceden bilinmediği için bu bir <i>while</i> döngüsüdür. Koşul her turda yeni okunan veriye bağlıdır.</p>
 </div>
 
-<p><b>Sahada assembly:</b> Bugün assembly en sık <i>okunur</i>, nadiren yazılır. Bir C dosyasının derleyici çıktısını <code>gcc -S -O2 dosya.c</code> ile görebilir, aynı kodu optimizasyonlu ve optimizasyonsuz derleyerek derleyicinin döngüleri, çağrıları ve çarpmaları nasıl dönüştürdüğünü karşılaştırabilirsin. Güvenlik araştırmacıları kaynak kodu olmayan programları tersine mühendislikle (reverse engineering) assembly düzeyinde inceler. İşletim sistemi çekirdekleri de açılış kodu, bağlam değiştirme (context switch) ve kesme girişleri gibi C'nin ifade edemediği küçük parçalarda hâlâ el yazımı assembly kullanır.</p>
+<p><b>Sahada assembly:</b> Bugün assembly en sık okunur, nadiren yazılır. Bir C dosyasının çıktısı <code>gcc -S -O2 dosya.c</code> ile görülebilir. Aynı kodu optimizasyonlu ve optimizasyonsuz derleyerek, derleyicinin döngüleri, çağrıları ve çarpmaları nasıl dönüştürdüğünü karşılaştırabilirsiniz. Güvenlik araştırmacıları kaynak kodu olmayan programları tersine mühendislikle (reverse engineering) assembly düzeyinde inceler. İşletim sistemi çekirdekleri de açılış kodu, bağlam değiştirme (context switch) ve kesme girişleri gibi C'nin ifade edemediği küçük parçalarda hâlâ el yazımı assembly kullanır.</p>
 
 <h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
 <ul>
-  <li><b>İşaretli ve işaretsiz karşılaştırmayı karıştırmak:</b> <code>blt</code>/<code>bge</code> işaretli, <code>bltu</code>/<code>bgeu</code> işaretsiz karşılaştırır. 0xFFFFFFFF, <code>blt</code> için −1'dir (küçük), <code>bltu</code> için en büyük sayıdır.</li>
-  <li><b>Hizalanmamış word erişimi:</b> <code>lw</code>/<code>sw</code> adresinin 4'ün katı olması beklenir. Hizalanmamış erişim, işlemciye göre bir istisna (exception) üretebilir ya da çok yavaş çalışabilir.</li>
-  <li><b>a-register'larının çağrıdan sonra korunduğunu sanmak:</b> <code>call</code> sonrasında a0–a7 ve t0–t6 değişmiş olabilir; çağrıdan sonra lazım olan değer s-register'ına ya da stack'e konmalıdır.</li>
+  <li><b>İşaretli ve işaretsiz karşılaştırmayı karıştırmak:</b> <code>blt</code> ve <code>bge</code> işaretli, <code>bltu</code> ve <code>bgeu</code> işaretsiz karşılaştırır. 0xFFFFFFFF, <code>blt</code> için −1'dir (küçük). <code>bltu</code> için ise en büyük sayıdır.</li>
+  <li><b>Hizalanmamış word erişimi:</b> <code>lw</code> ve <code>sw</code> adresinin 4'ün katı olması beklenir. Hizalanmamış erişim, işlemciye bağlı olarak bir istisna (exception) üretebilir ya da çok yavaş çalışabilir.</li>
+  <li><b>a-register'larının çağrıdan sonra korunduğunu sanmak:</b> <code>call</code> sonrasında a0–a7 ve t0–t6 değişmiş olabilir. Çağrıdan sonra gerekli olan değer s-register'ına ya da stack'e konmalıdır.</li>
   <li><b><code>lw</code> ile karakter okumak:</b> Bir <code>char</code> için <code>lw</code> kullanmak bitişik dört karakteri birden okur.</li>
-  <li><b>Koşulu ters çevirmeyi unutmak:</b> C'deki <code>if (a &lt; b) { … }</code>, assembly'de genellikle "<code>bge a, b, atla</code>" olarak yazılır; dal, gövdeyi <i>atlamak</i> için alınır.</li>
+  <li><b>Koşulu ters çevirmeyi unutmak:</b> C'deki <code>if (a &lt; b) { … }</code>, assembly'de genellikle "<code>bge a, b, atla</code>" olarak yazılır. Dal, gövdeyi <i>atlamak</i> için alınır.</li>
 </ul>
 
 <h3>🎓 Ders Sonu Alıştırmaları</h3>
 <ol>
   <li><b>Register 0:</b> RISC-V'da x0 (zero) neden her zaman 0'dır?
-    <details><summary><b>Cevabı göster</b></summary>Donanımda bağlıdır. Yazılsa bile okunduğunda 0. ADD rd, rs1, x0 = MOV (kopyala).</details>
+    <details><summary><b>Cevabı göster</b></summary>Donanımda sabitlenmiştir. Yazılsa bile okunduğunda 0 gelir. ADD rd, rs1, x0 komutu MOV (kopyala) işlevi görür.</details>
   </li>
   <li><b>Stack Pointer:</b> sp (x2) ne için kullanılır?
-    <details><summary><b>Cevabı göster</b></summary>Stack'in tepesini tutar. Fonksiyon lokali + return address için.</details>
+    <details><summary><b>Cevabı göster</b></summary>Stack'in tepesini tutar. Fonksiyonun yerel değişkenleri ve dönüş adresi için kullanılır.</details>
   </li>
   <li><b>Calling Convention:</b> a0 ne içerir?
-    <details><summary><b>Cevabı göster</b></summary>İlk fonksiyon argümanı + dönüş değeri.</details>
+    <details><summary><b>Cevabı göster</b></summary>İlk fonksiyon argümanını ve dönüş değerini içerir.</details>
   </li>
-  <li><b>Loop:</b> for (i=0; i&lt;10; i++) döngüsünün assembly'de temel 3 satırı?
-    <details><summary><b>Cevabı göster</b></summary><code>bge t1, t2, done</code> (şart; t2 = 10) — <code>addi t1, t1, 1</code> (artış) — <code>j loop</code> (yineleme). Not: bge iki register karşılaştırır, sabit 10 önce bir register'a yüklenmelidir.</details>
+  <li><b>Loop:</b> for (i=0; i&lt;10; i++) döngüsünün assembly'deki temel 3 satırı nedir?
+    <details><summary><b>Cevabı göster</b></summary><code>bge t1, t2, done</code> (şart; t2 = 10), <code>addi t1, t1, 1</code> (artış), <code>j loop</code> (yineleme). Not: bge iki register karşılaştırır. Sabit 10 önce bir register'a yüklenmelidir.</details>
   </li>
   <li><b>Array Offset:</b> int arr[10], arr[5] için offset nedir?
     <details><summary><b>Cevabı göster</b></summary>5 * 4 = 20 (int = 4 byte).</details>
   </li>
-  <li><b>Stack Aç:</b> Fonksiyon başlangıcında addi sp, sp, -16 ne yapar?
-    <details><summary><b>Cevabı göster</b></summary>Stack'i aşağı büyüterek 16 byte yerel alan ayırır.</details>
+  <li><b>Stack Aç:</b> Fonksiyon başlangıcındaki <code>addi sp, sp, -16</code> ne yapar?
+    <details><summary><b>Cevabı göster</b></summary>Stack'i aşağı doğru büyütür ve 16 byte yerel alan ayırır.</details>
   </li>
-  <li><b>Jump vs Branch:</b> j ve beq arasındaki fark?
-    <details><summary><b>Cevabı göster</b></summary>j her zaman zıplar (unconditional). beq şart sağlanınca zıplar.</details>
+  <li><b>Jump vs Branch:</b> j ile beq arasındaki fark nedir?
+    <details><summary><b>Cevabı göster</b></summary>j her zaman atlar (koşulsuz). beq ise koşul sağlanırsa atlar.</details>
   </li>
-  <li><b>Disassemble:</b> Compiled binary'yi assembly olarak görmek için komut?
-    <details><summary><b>Cevabı göster</b></summary>objdump -d binary  (Linux). Windows'ta: dumpbin /DISASM.</details>
+  <li><b>Disassemble:</b> Derlenmiş bir programı assembly olarak görmek için hangi komut kullanılır?
+    <details><summary><b>Cevabı göster</b></summary>objdump -d binary (Linux). Windows'ta: dumpbin /DISASM.</details>
   </li>
 </ol>
 
 
 <div class="ders-nav"><a href="/blog/mimari/data5/">← 5. ISA</a><a href="/blog/mimari/">📚 Ders ana sayfası</a><a href="/blog/mimari/data7/">7. Datapath + Control →</a></div>
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

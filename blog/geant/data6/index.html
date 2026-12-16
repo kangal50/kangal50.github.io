@@ -77,16 +77,16 @@
 <div class="hedef-kutu">
   <b>🎯 Bu haftanın hedefleri</b>
   <ul>
-    <li>Run → Event → Track → Step hiyerarşisini ve her seviyenin ne zaman başlayıp bittiğini açıklamak.</li>
+    <li>Run → Event → Track → Step hiyerarşisini açıklamak. Her seviyenin ne zaman başlayıp bittiğini belirtmek.</li>
     <li>Kullanıcı action sınıflarını (<code>G4UserRunAction</code>, <code>G4UserEventAction</code>, <code>G4UserTrackingAction</code>, <code>G4UserSteppingAction</code>) doğru yere yazmak.</li>
-    <li><code>G4Step</code>, <code>PreStepPoint</code> ve <code>PostStepPoint</code>'ten doğru bilgiyi okumak.</li>
-    <li>Step'ten event'e, event'ten run'a veri toplama (accumulation) zincirini kurmak.</li>
+    <li><code>G4Step</code>, <code>PreStepPoint</code> ve <code>PostStepPoint</code> değerlerinden doğru bilgiyi okumak.</li>
+    <li>Step'ten event'e, event'ten run'a veri toplama zincirini kurmak (accumulation).</li>
   </ul>
 </div>
 
-<h3>1. Sezgi: Simülasyonun "zaman ölçekleri"</h3>
+<h3>1. Simülasyonun zaman ölçekleri</h3>
 
-<p>Bir maratonu düşün: <b>yarış</b> (run) birçok <b>koşucudan</b> (event) oluşur; her koşucu yol boyunca başkalarını da peşine takabilir (<b>track</b>'ler, yani ikincil parçacıklar); her biri de yolunu <b>adım adım</b> (step) ilerler. Geant4 simülasyonu tam olarak bu iç içe yapıdadır:</p>
+<p>Bir run birçok event'ten oluşur. Bir event'te birincil parçacık ve bunların ürettiği ikincil parçacıklar bulunur. Her parçacığın izine <b>track</b> denir. Her track <b>adım adım (step)</b> ilerler.</p>
 
 <div class="viz-card">
   <div class="viz-title">Şekil 1 — İç içe dört seviye</div>
@@ -109,23 +109,23 @@
 
 <table>
   <tr><th>Seviye</th><th>Geant4 sınıfı</th><th>Ne zaman başlar / biter?</th><th>Kullanıcı kancası (hook)</th></tr>
-  <tr><td><b>Run</b></td><td><code>G4Run</code></td><td><code>/run/beamOn N</code> ile başlar, N event bitince biter. Bir run boyunca geometri ve fizik değişmez.</td><td><code>G4UserRunAction::BeginOfRunAction / EndOfRunAction</code></td></tr>
-  <tr><td><b>Event</b></td><td><code>G4Event</code></td><td>Primary generator birincil parçacık(lar)ı üretince başlar; yığındaki (stack) tüm track'ler bitince biter.</td><td><code>G4UserEventAction::BeginOfEventAction / EndOfEventAction</code></td></tr>
-  <tr><td><b>Track</b></td><td><code>G4Track</code></td><td>Bir parçacık izlenmeye başlayınca; durunca, soğurulunca, bozununca veya dünyadan çıkınca biter.</td><td><code>G4UserTrackingAction::PreUserTrackingAction / PostUserTrackingAction</code></td></tr>
-  <tr><td><b>Step</b></td><td><code>G4Step</code></td><td>Parçacığın bir etkileşim noktasına veya hacim sınırına kadar olan tek ilerleyişi.</td><td><code>G4UserSteppingAction::UserSteppingAction</code></td></tr>
+  <tr><td><b>Run</b></td><td><code>G4Run</code></td><td><code>/run/beamOn N</code> ile başlar. N event bitince biter. Bir run boyunca geometri ve fizik değişmez.</td><td><code>G4UserRunAction::BeginOfRunAction / EndOfRunAction</code></td></tr>
+  <tr><td><b>Event</b></td><td><code>G4Event</code></td><td>Primary generator birincil parçacık(lar)ı üretince başlar. Yığındaki (stack) tüm track'ler bitince biter.</td><td><code>G4UserEventAction::BeginOfEventAction / EndOfEventAction</code></td></tr>
+  <tr><td><b>Track</b></td><td><code>G4Track</code></td><td>Bir parçacık izlenmeye başlayınca başlar. Durunca, soğurulunca, bozununca veya dünyadan çıkınca biter.</td><td><code>G4UserTrackingAction::PreUserTrackingAction / PostUserTrackingAction</code></td></tr>
+  <tr><td><b>Step</b></td><td><code>G4Step</code></td><td>Parçacığın bir etkileşim noktasına veya hacim sınırına kadar olan tek ilerleyişidir.</td><td><code>G4UserSteppingAction::UserSteppingAction</code></td></tr>
 </table>
 
-<p><b>Track ID</b>: Her track'e verilen benzersiz numara. <b>Parent ID</b>: Onu üreten track'in numarası. Birincil parçacıkların Parent ID'si <b>0</b>'dır; böylece "yalnızca birinciller" filtresi <code>track-&gt;GetParentID() == 0</code> olur.</p>
+<p><b>Track ID</b>: Her track'in benzersiz numarası. <b>Parent ID</b>: Onu üreten track'in numarası. Birincil parçacıkların Parent ID değeri <b>0</b>'dır. Yani "yalnızca birincil parçacıklar" filtresi <code>track-&gt;GetParentID() == 0</code> olur.</p>
 
-<p><b>Bir event içinde track'ler hangi sırayla işlenir?</b> Geant4 bir event'te aynı anda yalnızca <b>tek bir track</b> izler. Bir track ilerlerken ürettiği ikinciller hemen izlenmez; bir <b>yığına (stack)</b> konur. Mevcut track bittiğinde yığından sıradaki alınır ve onun ürettikleri de yığına eklenir. Yığın boşaldığında event biter. Varsayılan yığın "son giren ilk çıkar" (LIFO) mantığıyla çalıştığı için, genellikle en son üretilen ikincil önce izlenir; yani bir parçacığın "soyu" derinlemesine işlenir.</p>
+<p><b>Bir event içinde track'ler hangi sırayla işlenir?</b> Geant4 aynı anda yalnızca <b>tek bir track</b> izler. Diğer track'ler bir <b>yığında (stack)</b> bekler. Mevcut track bitince yığından sıradaki alınır. Yığın boşalınca event biter. Varsayılan yığın son giren ilk çıkar (LIFO) mantığıyla çalışır. Bu yüzden en son üretilen ikincil önce izlenir.</p>
 
-<p>Mini örnek: bir birincil foton (Track 1) iki Compton saçılması yapıp iki elektron üretsin. Bu elektronlar Track 2 ve Track 3 numaralarını alır, ikisinin de Parent ID'si 1'dir. Track 1 tamamen bitmeden Track 2 ya da 3 başlamaz. Bu yüzden <code>SteppingAction</code> içinde gördüğün step'ler zaman sırasına göre değil, track sırasına göre gelir; bir step'in fiziksel zamanını istiyorsan <code>GetPreStepPoint()-&gt;GetGlobalTime()</code> değerine bakmalısın.</p>
+<p>Örnek: Bir birincil foton (Track 1) iki Compton saçılması yapar ve iki elektron üretir. Bu elektronlar Track 2 ve Track 3 olur. İkisinin Parent ID değeri 1'dir. Track 1 tamamen bitmeden Track 2 ya da 3 başlamaz. Bu yüzden SteppingAction içinde gördüğünüz step'ler zaman sırasına göre gelmez; track sırasına göre gelir. Bir step'in fiziksel zamanını öğrenmek için <code>GetPreStepPoint()-&gt;GetGlobalTime()</code> değerine bakın.</p>
 
 <h3>2. Action sınıflarını kaydetmek: ActionInitialization</h3>
 
-<p>Tüm kullanıcı action'ları <code>G4VUserActionInitialization</code>'dan türeyen bir sınıfta oluşturulur. Multithread (MT) modda her <b>worker thread</b> kendi action nesnelerine sahiptir (<code>Build()</code> her worker için çağrılır); <b>master thread</b> ise yalnızca RunAction'ı kullanır (<code>BuildForMaster()</code>), çünkü onun işi worker sonuçlarını birleştirmektir.</p>
+<p>Tüm kullanıcı action'ları <code>G4VUserActionInitialization</code>'dan türeyen bir sınıfta oluşturulur. Multithread (MT) modda her worker thread kendi action nesnelerine sahiptir. <code>Build()</code> her worker için çağrılır. Master thread yalnızca RunAction'ı kullanır (<code>BuildForMaster()</code>). Master'ın işi worker sonuçlarını birleştirmektir.</p>
 
-<p>Koddaki <code>new EventAction(runAction)</code> ve <code>new SteppingAction(eventAction)</code> çağrılarına dikkat et: her action, veriyi aktaracağı bir üst seviye action'ın işaretçisini yapıcısında (constructor) alır. Böylece SteppingAction enerjiyi doğrudan "kendi" EventAction'ına ekleyebilir. Bu bağlantı, aynı thread'in nesneleri arasında kurulur; MT modda 4 worker varsa 4 ayrı RunAction–EventAction–SteppingAction zinciri vardır ve birbirlerine karışmazlar. Global bir değişkende toplamak ise birden fazla thread'in aynı anda aynı belleğe yazması, yani yarış durumu (race condition) anlamına gelirdi.</p>
+<p>Koddaki <code>new EventAction(runAction)</code> ve <code>new SteppingAction(eventAction)</code> çağrılarına bakın. Her action, veriyi aktaracağı üst seviye action'ın işaretçisini yapıcıda (constructor) alır. Böylece SteppingAction enerjiyi kendi EventAction'ına ekleyebilir. Bu bağlantı aynı thread'in nesneleri arasında kurulur. MT modda 4 worker varsa 4 ayrı RunAction–EventAction–SteppingAction zinciri vardır. Zincirler birbirine karışmaz. Global bir değişkende toplamak ise yarış durumuna (race condition) yol açar. Birden fazla thread aynı belleğe aynı anda yazar.</p>
 
 <pre>
 void ActionInitialization::BuildForMaster() const {
@@ -144,7 +144,7 @@ void ActionInitialization::Build() const {
 
 <h3>3. G4Step ve iki step noktası</h3>
 
-<p>Bir <code>G4Step</code>, iki uçtan oluşur: <b>PreStepPoint</b> (adımın başı) ve <b>PostStepPoint</b> (adımın sonu). Her nokta konum, zaman, kinetik enerji, momentum yönü ve bulunduğu hacim bilgisini taşır.</p>
+<p>Bir <code>G4Step</code> iki uçtan oluşur: <b>PreStepPoint</b> (adımın başı) ve <b>PostStepPoint</b> (adımın sonu). Her nokta konum, zaman, kinetik enerji, momentum yönü ve bulunduğu hacim bilgisini taşır.</p>
 
 <div class="viz-card">
   <div class="viz-title">Şekil 2 — Sınırı geçen bir step</div>
@@ -168,17 +168,17 @@ void ActionInitialization::Build() const {
   <tr><td>Parçacık adı, enerjisi</td><td><code>step-&gt;GetTrack()-&gt;GetDefinition()-&gt;GetParticleName()</code>, <code>GetKineticEnergy()</code></td></tr>
 </table>
 
-<p><b>Bırakılan enerji ile kinetik enerji kaybı aynı şey mi?</b> Hayır. Step boyunca parçacığın kinetik enerjisindeki azalma (Pre − Post), iki yere gider: bir kısmı o step'te ortama yerel olarak bırakılır (<code>GetTotalEnergyDeposit()</code>), bir kısmı da o step'te üretilen ikincil parçacıklara (ör. bir delta elektronuna veya frenleme ışınımı fotonuna) aktarılır. İkincillerin enerjisi, onlar izlenirken kendi step'lerinde bırakılır; belki başka bir hacimde, belki de hiç (detektörden kaçarlarsa).</p>
+<p><b>Bırakılan enerji ile kinetik enerji kaybı aynı şey mi?</b> Hayır. Step boyunca kinetik enerji azalır (Pre eksi Post). Bu azalmanın bir kısmı o step'te ortama yerel olarak bırakılır (<code>GetTotalEnergyDeposit()</code>). Bir kısmı da o step'te üretilen ikincil parçacıklara gider (ör. bir delta elektronuna veya frenleme ışınımı fotonuna). İkincillerin enerjisi kendi step'lerinde bırakılır. Bu başka bir hacimde olabilir. Detektörden kaçarlarsa hiç bırakılmaz.</p>
 
 <div class="ozet-kutu">
-  <b>⚠️ Dikkat:</b> Bir hacimdeki dozu hesaplarken kinetik enerji farkını değil, her zaman <code>GetTotalEnergyDeposit()</code>'i topla. Kinetik enerji farkını toplarsan ikincillere giden enerjiyi iki kez sayar ya da yanlış hacme yazarsın.
+  <b>⚠️ Dikkat:</b> Bir hacimdeki dozu hesaplarken kinetik enerji farkını değil, <code>GetTotalEnergyDeposit()</code> değerini toplayın. Kinetik enerji farkını toplarsanız ikincillere giden enerjiyi iki kez sayarsınız ya da yanlış hacme yazarsınız.
 </div>
 
 <h3>4. Veri toplama zinciri: Step → Event → Run</h3>
 
-<p>Tipik desen: SteppingAction her step'te enerjiyi EventAction'a ekler; EventAction event sonunda toplamı RunAction'a aktarır; RunAction run sonunda ortalamayı ve hatayı hesaplar.</p>
+<p>Tipik desen şöyledir. SteppingAction her step'te enerjiyi EventAction'a ekler. EventAction event sonunda toplamı RunAction'a aktarır. RunAction run sonunda ortalamayı ve hatayı hesaplar.</p>
 
-<p>Neden step'ten doğrudan run'a yazmıyoruz da arada bir event seviyesi var? Çünkü istatistikte "bir ölçüm" bir event'tir. Bir event'in hedef hacimde bıraktığı toplam enerji <i>x<sub>i</sub></i>, o event'in tüm step'lerinin toplamıdır; ortalama ve varyans event'ler üzerinden hesaplanır. Step enerjilerinin karelerini toplamak anlamsız bir sonuç verirdi; kareyi ancak event toplamı kesinleştikten sonra, yani <code>EndOfEventAction</code>'da almak gerekir.</p>
+<p>Neden step'ten doğrudan run'a yazmıyoruz? İstatistikte bir ölçüm bir event'tir. Bir event'in hedef hacimde bıraktığı toplam enerji <i>x<sub>i</sub></i>, o event'in tüm step'lerinin toplamıdır. Ortalama ve varyans event'ler üzerinden hesaplanır. Kareyi event toplamı kesinleştikten sonra, <code>EndOfEventAction</code> içinde alın. Step enerjilerinin karelerini toplamak anlamsız sonuç verir.</p>
 
 <pre>
 // SteppingAction.cc
@@ -218,40 +218,40 @@ void RunAction::EndOfRunAction(const G4Run* run) {
 <div class="anti-pattern">
   <h4>YAYGIN HATA: Hacmi PostStepPoint'ten okumak</h4>
   <div class="bad">auto* vol = step-&gt;GetPostStepPoint()-&gt;GetTouchableHandle()-&gt;GetVolume();
-// Sınırda bir sonraki hacmi verir; parçacık dünyadan çıkınca nullptr olur -&gt; çökme</div>
+// Sınırda bir sonraki hacmi verir. Parçacık dünyadan çıkınca nullptr olur ve program çöker.</div>
   <div class="good">auto* vol = step-&gt;GetPreStepPoint()-&gt;GetTouchableHandle()-&gt;GetVolume();
-// Step'in gerçekleştiği hacim; hiçbir zaman nullptr değildir</div>
+// Step'in gerçekleştiği hacim. Hiçbir zaman nullptr değildir.</div>
 </div>
 
-<p><b>Koddaki varyans formülü nereden geliyor?</b> <i>n</i> event için <code>fEdep</code> = Σ<i>x<sub>i</sub></i>, <code>fEdep2</code> = Σ<i>x<sub>i</sub></i><sup>2</sup> biriktirilir. Ortalama <i>x̄</i> = Σ<i>x<sub>i</sub></i>/<i>n</i> ve karelerin ortalaması ⟨<i>x</i><sup>2</sup>⟩ = Σ<i>x<sub>i</sub></i><sup>2</sup>/<i>n</i> olmak üzere varyans tanımı açılırsa:</p>
+<p><b>Varyans formülü nereden gelir?</b> <i>n</i> event için <code>fEdep</code> = Σ<i>x<sub>i</sub></i> ve <code>fEdep2</code> = Σ<i>x<sub>i</sub></i><sup>2</sup> biriktirilir. Ortalama <i>x̄</i> = Σ<i>x<sub>i</sub></i>/<i>n</i>'dir. Karelerin ortalaması ⟨<i>x</i><sup>2</sup>⟩ = Σ<i>x<sub>i</sub></i><sup>2</sup>/<i>n</i>'dir. Varyans tanımı açılırsa şu sonuç çıkar:</p>
 
 <p style="text-align:center">(1/<i>n</i>) Σ(<i>x<sub>i</sub></i> − <i>x̄</i>)<sup>2</sup> = ⟨<i>x</i><sup>2</sup>⟩ − 2<i>x̄</i>·<i>x̄</i> + <i>x̄</i><sup>2</sup> = ⟨<i>x</i><sup>2</sup>⟩ − <i>x̄</i><sup>2</sup></p>
 
-<p>Bu sayede event'leri tek tek saklamadan, yalnızca iki sayı biriktirerek varyansı bulabiliriz. Mini örnek: üç event'te 0, 2 ve 4 MeV bırakılmış olsun. <i>x̄</i> = 2 MeV, ⟨<i>x</i><sup>2</sup>⟩ = (0 + 4 + 16)/3 ≈ 6,667 MeV<sup>2</sup>, varyans ≈ 6,667 − 4 = 2,667 MeV<sup>2</sup>, standart sapma ≈ 1,63 MeV.</p>
+<p>Bu sayede event'leri tek tek saklamadan, yalnızca iki sayı biriktirerek varyansı buluruz. Örnek: Üç event'te 0, 2 ve 4 MeV bırakılmış olsun. <i>x̄</i> = 2 MeV. ⟨<i>x</i><sup>2</sup>⟩ = (0 + 4 + 16)/3 ≈ 6,667 MeV<sup>2</sup>. Varyans ≈ 6,667 − 4 = 2,667 MeV<sup>2</sup>. Standart sapma ≈ 1,63 MeV.</p>
 
 <div class="ozet-kutu">
-  <b>⚠️ Dikkat:</b> Koddaki <code>std</code>, <i>tek bir event'in</i> ne kadar saçıldığını gösterir; ortalamanın belirsizliği değildir. Ortalamanın standart hatası std/√<i>n</i>'dir (yukarıdaki örnekte 1,63/√3 ≈ 0,94 MeV). Sonucu "ortalama ± hata" diye raporlarken bu ikinci değeri kullan. Ayrıca büyük ve birbirine yakın iki sayının farkı (⟨<i>x</i><sup>2</sup>⟩ − <i>x̄</i><sup>2</sup>) yuvarlama nedeniyle çok küçük negatif çıkabilir; koddaki <code>var &gt; 0 ? var : 0.</code> kontrolü bu yüzden vardır.
+  <b>⚠️ Dikkat:</b> Koddaki <code>std</code>, <i>tek bir event'in</i> ne kadar saçıldığını gösterir. Ortalamanın belirsizliği değildir. Ortalamanın standart hatası std/√<i>n</i>'dir. Yukarıdaki örnekte 1,63/√3 ≈ 0,94 MeV. Sonucu "ortalama ± hata" diye raporlarken bu ikinci değeri kullanın. Büyük ve birbirine yakın iki sayının farkı (⟨<i>x</i><sup>2</sup>⟩ − <i>x̄</i><sup>2</sup>), yuvarlama nedeniyle küçük negatif çıkabilir. Kodda <code>var &gt; 0 ? var : 0.</code> kontrolü bu yüzden vardır.
 </div>
 
-<p><b>G4Accumulable neden gerekli?</b> MT modda her worker thread kendi RunAction'ına, dolayısıyla kendi <code>fEdep</code>'ine sahiptir ve yalnızca kendi event'lerini toplar. Run sonunda bu kısmi toplamların master'da birleştirilmesi gerekir. <code>G4Accumulable</code>, kaydedildiği değişkeni bu iş için işaretler: <code>Merge()</code> çağrıldığında her worker'ın değeri master'dakine eklenir. Sıradan bir <code>G4double</code> kullansaydın master'ın kendi değişkeni sıfır kalırdı ve ekrana yanlış (sıfır) bir sonuç yazılırdı.</p>
+<p><b>G4Accumulable neden gerekli?</b> MT modda her worker thread kendi RunAction'ına ve kendi <code>fEdep</code> değişkenine sahiptir. Thread yalnızca kendi event'lerini toplar. Run sonunda kısmi toplamlar master'da birleştirilmelidir. <code>G4Accumulable</code> bu değişkeni bu iş için işaretler. <code>Merge()</code> çağrılınca her worker'ın değeri master'dakine eklenir. Sıradan bir <code>G4double</code> kullanırsanız master'ın değişkeni sıfır kalır. Ekrana yanlış (sıfır) bir sonuç yazılır.</p>
 
 <div class="under-hood">
   <div class="uh-tag">UNDER THE HOOD</div>
   <h4>Step uzunluğu nasıl belirlenir?</h4>
-  <p>Her step başında, parçacığa bağlı her süreç (Compton, iyonizasyon, ...) "ben şu kadar mesafe sonra gerçekleşirim" diye bir öneri verir (<i>physical interaction length</i>); navigator da "en yakın hacim sınırı şu kadar uzakta" der. Geant4 <b>en kısa</b> öneriyi seçer: kazanan süreç <code>GetProcessDefinedStep()</code> ile okunur, sınır kazandıysa bu "Transportation" olur. Sürekli süreçler (iyonizasyonda enerji kaybı gibi) step boyunca uygulanır; ayrık süreçler (Compton gibi) step sonunda. Bu yüzden ince bir hacimde daha çok, kısa step görürsün.</p>
+  <p>Her step başında, parçacığa bağlı her süreç bir öneri verir. Örneğin Compton ya da iyonizasyon "ben şu mesafe sonra gerçekleşirim" der. Buna <i>physical interaction length</i> denir. Navigator da "en yakın hacim sınırı şu mesafede" der. Geant4 en kısa öneriyi seçer. Kazanan süreç <code>GetProcessDefinedStep()</code> ile okunur. Sınır kazandıysa bu "Transportation" olur. Sürekli süreçler (iyonizasyonda enerji kaybı gibi) step boyunca uygulanır. Ayrık süreçler (Compton gibi) step sonunda uygulanır. Bu yüzden ince bir hacimde daha çok ve kısa step görürsünüz.</p>
 </div>
 
-<h4>Fizik arka planı: "şu kadar mesafe sonra" önerisi nereden geliyor?</h4>
-<p>Ayrık bir süreç için önerilen mesafe rastgeledir ve <b>tesir kesitinden (cross section)</b> gelir. Malzemede birim hacimde <i>n</i> hedef (atom/elektron) varsa ve bir hedefle etkileşim tesir kesiti σ ise, parçacık birim yol başına μ = <i>n</i>σ olasılıkla etkileşir. Bu sayıya <b>makroskopik tesir kesiti</b> (fotonlar için doğrusal zayıflama katsayısı) denir; tersi λ = 1/μ <b>ortalama serbest yoldur (mean free path)</b>.</p>
-<p><b>Neden üstel?</b> Parçacığın <i>x</i> mesafesini etkileşmeden geçme olasılığı P(<i>x</i>) olsun. Küçük bir d<i>x</i> ek yolda etkileşme olasılığı μ d<i>x</i> olduğundan P(<i>x</i>+d<i>x</i>) = P(<i>x</i>)(1 − μ d<i>x</i>), yani dP/d<i>x</i> = −μP ⇒ P(<i>x</i>) = e<sup>−μ<i>x</i></sup>. Bu, radyoaktif bozunmadaki "hafızasızlık" ile aynı yapıdır: parçacık ne kadar yol gitmiş olursa olsun, sonraki 1 cm'de etkileşme olasılığı aynıdır. Ters-CDF yöntemiyle mesafe <b><i>s</i> = −λ ln <i>u</i></b> (<i>u</i> ∈ (0,1] düzgün) olarak örneklenir. Geant4 aslında mesafeyi "etkileşim uzunluğu sayısı" (−ln <i>u</i>) cinsinden tutar; parçacık farklı malzemelerden geçtikçe bu sayıdan her step'te <i>s</i>/λ düşülür ve sayı sıfırlandığında etkileşim gerçekleşir. Böylece hacim sınırı geçmek örneklemeyi bozmaz.</p>
-<p>Sürekli süreçlerde (iyonizasyon, çoklu saçılma) ise step, enerji kaybının ve saçılma açısının step boyunca yaklaşık sabit kabul edilebileceği kadar kısa tutulur; ayrıca <b>üretim eşikleri (production cuts)</b> altındaki ikinciller ayrı track olarak üretilmez, enerjileri step'te yerel olarak bırakılır. Bu, <code>GetTotalEnergyDeposit()</code>'in neden ikincillere giden enerjiyi içermediğini de tamamlar: eşik altındaki kısım deposit'e, eşik üstündeki kısım yeni track'lere gider.</p>
-<p><b>Mini örnek:</b> 1 MeV foton suda: μ/ρ ≈ 0,0707 cm²/g, ρ = 1 g/cm³ ⇒ μ ≈ 0,0707 cm⁻¹, λ ≈ 14,1 cm. 10 cm suda en az bir kez etkileşme olasılığı 1 − e<sup>−10/14,1</sup> ≈ 0,51. Rastgele sayı <i>u</i> = 0,3 çekilirse önerilen mesafe −14,1 × ln 0,3 ≈ 17,0 cm'dir; hacim 10 cm kalınsa navigator'ın sınır önerisi (≤ 10 cm) kazanır ve step "Transportation" ile biter. <i>u</i> = 0,9 için mesafe ≈ 1,5 cm olur ve step Compton (veya başka bir foton süreci) ile biter.</p>
+<h4>Fizik arka planı: "şu mesafe sonra" önerisi nereden gelir?</h4>
+<p>Ayrık bir süreç için önerilen mesafe rastgeledir. Kaynağı <b>tesir kesitidir (cross section)</b>. Malzemede birim hacimde <i>n</i> hedef (atom ya da elektron) varsa ve bir hedefle etkileşim tesir kesiti σ ise, birim yolda etkileşme olasılığı μ = <i>n</i>σ olur. Bu büyüklüğe <b>makroskopik tesir kesiti</b> denir. Fotonlar için doğrusal zayıflama katsayısıdır. Tersi λ = 1/μ, <b>ortalama serbest yoldur (mean free path)</b>.</p>
+<p><b>Üstel dağılım neden çıkar?</b> Parçacığın <i>x</i> mesafesini etkileşmeden geçme olasılığı P(<i>x</i>) olsun. Küçük bir d<i>x</i> yolunda etkileşme olasılığı μ d<i>x</i>'tir. Bu nedenle P(<i>x</i>+d<i>x</i>) = P(<i>x</i>)(1 − μ d<i>x</i>). Yani dP/d<i>x</i> = −μP ve P(<i>x</i>) = e<sup>−μ<i>x</i></sup>. Parçacığın önceki yolu, sonraki 1 cm'deki etkileşme olasılığını değiştirmez. Ters-CDF yöntemiyle mesafe <b><i>s</i> = −λ ln <i>u</i></b> olarak örneklenir. Burada <i>u</i>, (0,1] aralığında düzgün dağılımlı bir sayıdır. Geant4 mesafeyi "etkileşim uzunluğu sayısı" (−ln <i>u</i>) olarak tutar. Parçacık her step'te <i>s</i>/λ kadar bu sayıdan düşer. Sayı sıfırlanınca etkileşme olur. Hacim sınırını geçmek örneklemeyi bozmaz.</p>
+<p>Sürekli süreçlerde (iyonizasyon, çoklu saçılma) step, enerji kaybı ve saçılma açısının yaklaşık sabit kabul edilebileceği kadar kısa tutulur. Ayrıca <b>üretim eşikleri (production cuts)</b> altındaki ikinciller ayrı track olarak üretilmez. Enerjileri step'te yerel olarak bırakılır. Eşik altındaki kısım deposit'e, eşik üstündeki kısım yeni track'lere gider. Bu bilgi, <code>GetTotalEnergyDeposit()</code> değerinin neyi kapsadığını tamamlar.</p>
+<p><b>Örnek:</b> 1 MeV foton suda için μ/ρ ≈ 0,0707 cm²/g. ρ = 1 g/cm³ olduğundan μ ≈ 0,0707 cm⁻¹ ve λ ≈ 14,1 cm. 10 cm suda en az bir kez etkileşme olasılığı 1 − e<sup>−10/14,1</sup> ≈ 0,51. Rastgele sayı <i>u</i> = 0,3 çekilirse önerilen mesafe −14,1 × ln 0,3 ≈ 17,0 cm olur. Hacim 10 cm kalınsa navigator'ın sınır önerisi (≤ 10 cm) kazanır. Step "Transportation" ile biter. <i>u</i> = 0,9 için mesafe ≈ 1,5 cm olur. Bu durumda step Compton ya da başka bir foton süreciyle biter.</p>
 
 <h4>Sık yapılan hatalar</h4>
 <ul>
-  <li>Step uzunluğunu sabit veya "çözünürlük" sanmak: step'ler fizik ve geometri tarafından belirlenir; ayrıntılı uzamsal dağılım için step'e değil, puanlama ızgarasına (scoring mesh) güven.</li>
-  <li>Track sayısını "parçacık sayısı" ile karıştırmak: eşik altındaki ikinciller track olarak görünmez; sonuçlar production cut seçimine bağlıdır.</li>
-  <li>Ortalama Edep'in hatasını raporlarken event'lerin bağımsız olduğunu unutmak: bir event'in tüm step'leri birbirine bağlıdır; bağımsız birim event'tir.</li>
+  <li>Step uzunluğunu sabit ya da çözünürlük sanmak. Step'ler fizik ve geometri tarafından belirlenir. Ayrıntılı uzamsal dağılım için step'e değil, puanlama ızgarasına (scoring mesh) güvenin.</li>
+  <li>Track sayısını parçacık sayısıyla karıştırmak. Eşik altındaki ikinciller track olarak görünmez. Sonuçlar production cut seçimine bağlıdır.</li>
+  <li>Ortalama Edep'in hatasını raporlarken event'lerin bağımsız olduğunu unutmak. Bir event'in tüm step'leri birbirine bağlıdır. Bağımsız birim event'tir.</li>
 </ul>
 
 <h3>✍️ Çözümlü Örnekler</h3>
@@ -260,21 +260,21 @@ void RunAction::EndOfRunAction(const G4Run* run) {
   <h4>Örnek 1 (kolay) — Kaç kez çağrılır?</h4>
   <p><b>Soru:</b> <code>/run/beamOn 1000</code> çalıştırıldı. Event başına ortalama 50 track, track başına ortalama 20 step var. Her action fonksiyonu yaklaşık kaç kez çağrılır?</p>
   <ol>
-    <li><code>BeginOfRunAction</code>/<code>EndOfRunAction</code>: run başına 1 kez (MT'de her thread ve master için ayrıca birer kez).</li>
+    <li><code>BeginOfRunAction</code>/<code>EndOfRunAction</code>: run başına 1 kez (MT'de her thread ve master için ayrı ayrı birer kez).</li>
     <li><code>Begin/EndOfEventAction</code>: 1 000 kez.</li>
     <li><code>Pre/PostUserTrackingAction</code>: 1 000 × 50 = 50 000 kez.</li>
     <li><code>UserSteppingAction</code>: 50 000 × 20 = 1 000 000 kez.</li>
   </ol>
   <div class="sonuc"><b>Sonuç:</b> 1 · 1 000 · 50 000 · 1 000 000. SteppingAction en sık çağrılan koddur.</div>
-  <div class="ipucu"><b>İpucu:</b> SteppingAction'a pahalı işlemler (dosyaya yazma, string karşılaştırma, <code>G4cout</code>) koyma; hacim karşılaştırmasını pointer ile yap.</div>
+  <div class="ipucu"><b>İpucu:</b> SteppingAction içine pahalı işlemler koymayın (dosyaya yazma, string karşılaştırma, <code>G4cout</code>). Hacim karşılaştırmasını pointer ile yapın.</div>
 </div>
 
 <div class="ornek">
   <h4>Örnek 2 (kolay) — Doğru step noktasını seçmek</h4>
-  <p><b>Soru:</b> Bir step su hacminde başlıyor ve detektör sınırında bitiyor (Şekil 2). (a) Bu step'teki enerji hangi hacme yazılmalı? (b) "Parçacık detektöre girdi" bilgisini nasıl yakalarsın?</p>
+  <p><b>Soru:</b> Bir step su hacminde başlıyor ve detektör sınırında bitiyor (Şekil 2). (a) Bu step'teki enerji hangi hacme yazılmalı? (b) "Parçacık detektöre girdi" bilgisi nasıl yakalanır?</p>
   <ol>
-    <li>(a) Enerji step boyunca bırakıldı ve step suda gerçekleşti → PreStepPoint'in hacmi: <b>su</b>.</li>
-    <li>(b) Giriş koşulu: PostStepPoint sınırda (<code>fGeomBoundary</code>) ve PostStepPoint'in hacmi detektör.</li>
+    <li>(a) Enerji step boyunca bırakıldı. Step suda gerçekleşti. Bu nedenle PreStepPoint'in hacmi: <b>su</b>.</li>
+    <li>(b) Giriş koşulu: PostStepPoint sınırda (<code>fGeomBoundary</code>) ve PostStepPoint'in hacmi detektördür.</li>
   </ol>
 <pre>
 auto* post = step-&gt;GetPostStepPoint();
@@ -283,21 +283,21 @@ if (post-&gt;GetStepStatus() == fGeomBoundary &amp;&amp;
     ++fNEntering;              // detektöre giriş sayısı
 }
 </pre>
-  <div class="sonuc"><b>Sonuç:</b> Enerji → su; giriş → PostStepPoint sınırda ve detektörde.</div>
-  <div class="ipucu"><b>Sık hata:</b> PostStepPoint hacmini kontrol etmeden önce <code>nullptr</code> olabileceğini unutmak (parçacık dünyadan çıkıyorsa).</div>
+  <div class="sonuc"><b>Sonuç:</b> Enerji → su. Giriş → PostStepPoint sınırda ve detektörde.</div>
+  <div class="ipucu"><b>Sık hata:</b> Parçacık dünyadan çıkıyorsa PostStepPoint hacmi <code>nullptr</code> olabilir. Hacmi kontrol etmeden önce bunu unutmayın.</div>
 </div>
 
 <div class="ornek">
   <h4>Örnek 3 (orta) — Toplam ve kareler toplamından ortalama ve hata</h4>
-  <p><b>Soru:</b> 5 event'te detektörde bırakılan enerjiler: 1, 3, 2, 0, 4 MeV. Accumulable'lar <code>fEdep</code> (toplam) ve <code>fEdep2</code> (kareler toplamı) tutuyor. Ortalama, standart sapma ve ortalamanın hatası nedir?</p>
+  <p><b>Soru:</b> 5 event'te detektörde bırakılan enerjiler: 1, 3, 2, 0, 4 MeV. Accumulable'lar <code>fEdep</code> (toplam) ve <code>fEdep2</code> (kareler toplamı) değerlerini tutuyor. Ortalama, standart sapma ve ortalamanın hatası nedir?</p>
   <ol>
-    <li>Σx = 1+3+2+0+4 = 10 MeV; Σx² = 1+9+4+0+16 = 30 MeV².</li>
+    <li>Σx = 1+3+2+0+4 = 10 MeV. Σx² = 1+9+4+0+16 = 30 MeV².</li>
     <li>Ortalama: 10/5 = 2 MeV.</li>
-    <li>Varyans (popülasyon): Σx²/N − ortalama² = 30/5 − 4 = 2 MeV² ⇒ σ = √2 ≈ 1,414 MeV.</li>
-    <li>Ortalamanın hatası: σ/√N = 1,414/√5 ≈ 0,632 MeV. (Örneklem varyansı N−1 ile kullanılırsa σ ≈ 1,581 MeV ve hata ≈ 0,707 MeV.)</li>
+    <li>Varyans (popülasyon): Σx²/N − ortalama² = 30/5 − 4 = 2 MeV². Buradan σ = √2 ≈ 1,414 MeV.</li>
+    <li>Ortalamanın hatası: σ/√N = 1,414/√5 ≈ 0,632 MeV. Örneklem varyansı N−1 ile kullanılırsa σ ≈ 1,581 MeV ve hata ≈ 0,707 MeV.</li>
   </ol>
   <div class="sonuc"><b>Sonuç:</b> ⟨E⟩ = 2 MeV, σ ≈ 1,41 MeV, ortalamanın hatası ≈ 0,63 MeV (python ile doğrulandı).</div>
-  <div class="ipucu"><b>İpucu:</b> Tek tek event değerlerini saklamaya gerek yok; yalnızca Σx ve Σx² ile ortalama ve hata hesaplanır. MT'de bu iki sayı thread'ler arasında basitçe toplanabilir; bu yüzden accumulable deseni kullanılır.</div>
+  <div class="ipucu"><b>İpucu:</b> Tek tek event değerlerini saklamaya gerek yok. Yalnızca Σx ve Σx² yeterlidir. MT'de bu iki sayı thread'ler arasında toplanır. Bu nedenle accumulable deseni kullanılır.</div>
 </div>
 
 <div class="ornek">
@@ -305,7 +305,7 @@ if (post-&gt;GetStepStatus() == fGeomBoundary &amp;&amp;
   <p><b>Soru:</b> 10 000 event'te kütlesi 0,5 kg olan bir hacimde event başına ortalama 1,2 MeV bırakılıyor. Toplam soğurulan doz kaç Gy'dir?</p>
   <ol>
     <li>Toplam enerji: 1,2 MeV × 10 000 = 1,2×10<sup>4</sup> MeV.</li>
-    <li>Joule'e çevir: 1 MeV = 1,602×10<sup>−13</sup> J ⇒ 1,2×10<sup>4</sup> × 1,602×10<sup>−13</sup> = 1,923×10<sup>−9</sup> J.</li>
+    <li>Joule'e çevirin: 1 MeV = 1,602×10<sup>−13</sup> J. Buna göre 1,2×10<sup>4</sup> × 1,602×10<sup>−13</sup> = 1,923×10<sup>−9</sup> J.</li>
     <li>Doz D = E/m = 1,923×10<sup>−9</sup> J / 0,5 kg = 3,85×10<sup>−9</sup> Gy.</li>
   </ol>
 <pre>
@@ -313,16 +313,16 @@ G4double dose = fEdep.GetValue() / mass;          // Geant4 iç birimleriyle
 G4cout &lt;&lt; G4BestUnit(dose, "Dose") &lt;&lt; G4endl;      // yaklaşık "3.845 nGy" yazar
 </pre>
   <div class="sonuc"><b>Sonuç:</b> D ≈ 3,85 nGy.</div>
-  <div class="ipucu"><b>Sık hata:</b> MeV'i J'e çevirmeyi unutmak. Geant4'te <code>edep/mass</code> zaten doğru birimdedir; sadece <code>/gray</code> ile böl veya <code>G4BestUnit</code> kullan.</div>
+  <div class="ipucu"><b>Sık hata:</b> MeV'i J'e çevirmeyi unutmak. Geant4'te <code>edep/mass</code> zaten doğru birimdedir. Sadece <code>/gray</code> ile bölün veya <code>G4BestUnit</code> kullanın.</div>
 </div>
 
 <div class="ornek">
   <h4>Örnek 5 (zor) — Yalnızca birincil parçacığın enerji kaybı</h4>
-  <p><b>Soru:</b> 100 MeV protonun, kendi ürettiği ikincilleri hariç tutarak, detektörde doğrudan bıraktığı enerjiyi ve detektörden çıkış enerjisini ölçmek istiyorsun. Hangi koşulları kullanırsın?</p>
+  <p><b>Soru:</b> 100 MeV protonun, kendi ürettiği ikincilleri hariç tutarak, detektörde doğrudan bıraktığı enerjiyi ve detektörden çıkış enerjisini ölçmek istiyorsunuz. Hangi koşulları kullanırsınız?</p>
   <ol>
     <li>Birincil filtresi: <code>step-&gt;GetTrack()-&gt;GetParentID() == 0</code>.</li>
     <li>Hacim filtresi: PreStepPoint hacmi = detektör.</li>
-    <li>Doğrudan enerji: bu koşullarda <code>GetTotalEnergyDeposit()</code>'ı topla.</li>
+    <li>Doğrudan enerji: bu koşullarda <code>GetTotalEnergyDeposit()</code> değerlerini toplayın.</li>
     <li>Çıkış: PostStepPoint sınırda ve PreStepPoint detektörde ise <code>post-&gt;GetKineticEnergy()</code> çıkış enerjisidir.</li>
   </ol>
 <pre>
@@ -335,29 +335,29 @@ fEventAction-&gt;AddPrimaryEdep(step-&gt;GetTotalEnergyDeposit());
 if (post-&gt;GetStepStatus() == fGeomBoundary)
     fEventAction-&gt;SetExitEnergy(post-&gt;GetKineticEnergy());
 </pre>
-  <div class="sonuc"><b>Sonuç:</b> ParentID == 0 + Pre hacim filtresi + sınır koşulu. Enerji korunumu kontrolü: E<sub>giriş</sub> ≈ E<sub>çıkış</sub> + (birincilin bıraktığı) + (ikincillere verilen) olmalıdır.</div>
-  <div class="ipucu"><b>Sık hata:</b> Bir protonun hadronik etkileşimden sonra "aynı" track olarak devam ettiğini varsaymak; bazı modellerde birincil yok edilip yeni ikinciller üretilir, o zaman çıkış enerjisi kaydı hiç oluşmaz. Bunu sayaçla kontrol et.</div>
+  <div class="sonuc"><b>Sonuç:</b> ParentID == 0, Pre hacim filtresi ve sınır koşulu. Enerji korunumu kontrolü: E<sub>giriş</sub> ≈ E<sub>çıkış</sub> + birincilin bıraktığı + ikincillere verilen olmalıdır.</div>
+  <div class="ipucu"><b>Sık hata:</b> Bir protonun hadronik etkileşimden sonra aynı track olarak devam ettiğini varsaymak. Bazı modellerde birincil yok edilir ve yeni ikinciller üretilir. Bu durumda çıkış enerjisi kaydı hiç oluşmaz. Bunu bir sayaçla kontrol edin.</div>
 </div>
 
 <h3>🎓 Hafta 7 Alıştırmaları</h3>
 <ol>
-  <li>B1'e bir <code>TrackingAction</code> ekle; her event'te oluşan elektron sayısını say ve run sonunda ortalamayı yazdır.
-    <details><summary>Cevabı göster</summary><code>PreUserTrackingAction</code>'da <code>track-&gt;GetDefinition() == G4Electron::Definition()</code> ise EventAction'daki sayacı artır; EndOfEventAction'da RunAction'a aktar, run sonunda event sayısına böl.</details></li>
+  <li>B1'e bir <code>TrackingAction</code> ekleyin. Her event'te oluşan elektron sayısını sayın. Run sonunda ortalamayı yazdırın.
+    <details><summary>Cevabı göster</summary><code>PreUserTrackingAction</code>'da <code>track-&gt;GetDefinition() == G4Electron::Definition()</code> ise EventAction'daki sayacı artırın. EndOfEventAction'da bu sayıyı RunAction'a aktarın. Run sonunda event sayısına bölün.</details></li>
   <li><code>/tracking/verbose 1</code> çıktısında "Transportation" yazan step'ler neyi gösterir?
-    <details><summary>Cevabı göster</summary>Step'i bir fiziksel süreç değil, hacim sınırı sınırlamıştır (parçacık bir sınıra ulaştı).</details></li>
-  <li>Birincil fotonun ilk etkileşim noktasını (ilk "Transportation" olmayan step'in PostStepPoint konumu) kaydet.
-    <details><summary>Cevabı göster</summary>ParentID==0 ve <code>GetProcessDefinedStep()-&gt;GetProcessName() != "Transportation"</code> olan ilk step'te <code>post-&gt;GetPosition()</code>'ı al; event başına bir bayrakla yalnızca ilkini kaydet.</details></li>
+    <details><summary>Cevabı göster</summary>Bu step'i bir fiziksel süreç değil, hacim sınırı sınırlamıştır. Parçacık bir sınıra ulaştı.</details></li>
+  <li>Birincil fotonun ilk etkileşim noktasını kaydedin. Bu, ilk "Transportation" olmayan step'in PostStepPoint konumudur.
+    <details><summary>Cevabı göster</summary>ParentID==0 ve <code>GetProcessDefinedStep()-&gt;GetProcessName() != "Transportation"</code> olan ilk step'te <code>post-&gt;GetPosition()</code> değerini alın. Event başına bir bayrakla yalnızca ilkini kaydedin.</details></li>
   <li>Event'teki 4 değer 2, 2, 2, 2 MeV ise Σx² ve σ nedir?
-    <details><summary>Cevabı göster</summary>Σx = 8, Σx² = 16; ortalama 2, varyans 16/4 − 4 = 0 ⇒ σ = 0.</details></li>
+    <details><summary>Cevabı göster</summary>Σx = 8, Σx² = 16. Ortalama 2. Varyans 16/4 − 4 = 0, dolayısıyla σ = 0.</details></li>
   <li>MT modunda neden <code>BuildForMaster()</code> içinde SteppingAction oluşturulmaz?
-    <details><summary>Cevabı göster</summary>Master event işlemez; step'ler yalnızca worker thread'lerde oluşur. Master yalnızca run başlangıç/bitişini ve birleştirmeyi yapar.</details></li>
+    <details><summary>Cevabı göster</summary>Master event işlemez. Step'ler yalnızca worker thread'lerde oluşur. Master yalnızca run başlangıcını, bitişini ve birleştirmeyi yapar.</details></li>
 </ol>
 <div class="ozet-kutu">
   <b>📌 Özet</b>
   <ul>
-    <li>Run ⊃ Event ⊃ Track ⊃ Step; her seviyenin başı/sonu için bir action kancası vardır.</li>
-    <li>Hacim ve "step nerede oldu" → PreStepPoint; sınır geçişi ve süreç adı → PostStepPoint.</li>
-    <li>Veri akışı: SteppingAction → EventAction → RunAction; MT'de <code>G4Accumulable</code> + <code>Merge()</code>.</li>
+    <li>Run ⊃ Event ⊃ Track ⊃ Step. Her seviyenin başı ve sonu için bir action kancası vardır.</li>
+    <li>Hacim ve "step nerede oldu" bilgisi PreStepPoint'tedir. Sınır geçişi ve süreç adı PostStepPoint'tedir.</li>
+    <li>Veri akışı: SteppingAction → EventAction → RunAction. MT'de <code>G4Accumulable</code> ve <code>Merge()</code> kullanılır.</li>
     <li>Ortalama ve hata için Σx ve Σx² yeterlidir.</li>
   </ul>
 </div>
@@ -368,7 +368,7 @@ if (post-&gt;GetStepStatus() == fGeomBoundary)
 </div>
 
           </div>
-        </article>
+</article>
       </div>
     </div>
 

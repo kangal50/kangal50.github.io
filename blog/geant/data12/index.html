@@ -78,7 +78,7 @@
   <b>🎯 Bu haftanın hedefleri</b>
   <ul>
     <li>Soğurulan doz (D = ΔE/Δm) tanımını Geant4 çıktısına uygulamak ve birimleri doğru çevirmek.</li>
-    <li>Voksel (voxel) fantom kavramını, DICOM CT görüntüsünden Geant4 geometrisine geçişi (HU → yoğunluk → malzeme) açıklamak.</li>
+    <li>Voksel (voxel) fantom kavramını ve DICOM CT görüntüsünden Geant4 geometrisine geçişi (HU → yoğunluk → malzeme) açıklamak.</li>
     <li>Foton ve proton derinlik-doz eğrilerini (build-up, Bragg piki) yorumlamak; proton menzilini kestirmek.</li>
     <li>Komut tabanlı skorlama (<code>/score/...</code>) ile doz haritası almak ve sonucu reçete dozuna ölçeklemek.</li>
   </ul>
@@ -86,18 +86,18 @@
 
 <h3>1. Sezgi: Radyoterapide simülasyon neden var?</h3>
 
-<p>Radyoterapide amaç, tümöre yüksek, çevredeki sağlıklı dokuya düşük doz vermektir. Klinik tedavi planlama sistemleri hızlı ama yaklaşık algoritmalar kullanır. Akciğer–kemik gibi yoğunluğun sert değiştiği bölgelerde bu yaklaşımlar hata yapabilir. <b>Monte Carlo</b>, her parçacığı fiziksel süreçleriyle izlediği için "altın standart" referans kabul edilir: Geant4 ile hastanın CT görüntüsünden kurulan bir geometride doz dağılımı hesaplanıp plan doğrulanabilir.</p>
+<p>Radyoterapide amaç, tümöre yüksek doz vermek ve çevredeki sağlıklı dokuya düşük doz vermektir. Klinik tedavi planlama sistemleri hızlıdır ama yaklaşık algoritmalar kullanır. Akciğer–kemik gibi yoğunluğun sert değiştiği bölgelerde bu yaklaşımlar hata yapabilir. <b>Monte Carlo</b> yöntemi her parçacığı fiziksel süreçleriyle izler. Bu nedenle "altın standart" referans kabul edilir. Geant4 ile hastanın CT görüntüsünden bir geometri kurulur. Bu geometride doz dağılımı hesaplanır ve plan doğrulanabilir.</p>
 
 <h3>2. Soğurulan doz</h3>
 
-<p><b>Soğurulan doz (absorbed dose)</b>, birim kütle başına bırakılan enerjidir:</p>
+<p><b>Soğurulan doz</b> (absorbed dose), birim kütle başına bırakılan enerjidir:</p>
 <div class="ozet-kutu" style="text-align:center;font-size:1.1rem"><b>D = ΔE / Δm</b> &nbsp;&nbsp; [1 Gy = 1 J/kg]</div>
 <ul>
   <li>ΔE: hacimde bırakılan toplam enerji (Geant4'te <code>GetTotalEnergyDeposit()</code> toplamı).</li>
   <li>Δm = ρ · V: hacmin kütlesi (<code>logicalVolume-&gt;GetMass()</code> ya da yoğunluk × hacim).</li>
   <li>Dönüşüm: 1 MeV = 1,602×10<sup>−13</sup> J.</li>
 </ul>
-<p><b>Doz neden "enerji" değil de "enerji / kütle"?</b> Biyolojik hasar, hücre başına düşen enerjiyle ilgilidir. Aynı 1 J enerji 70 kg'lık bir vücuda yayılırsa ≈ 0,014 Gy, 1 g'lık bir tümöre yoğunlaşırsa 1000 Gy demektir. Günlük hayattan benzetme: bir bardak suya ve bir havuza aynı ısıtıcıyla aynı enerjiyi verirseniz bardak kaynar, havuz ısınmaz bile; "ne kadar etkilendiğini" belirleyen, birim kütleye düşen enerjidir.</p>
+<p><b>Doz neden "enerji" değil de "enerji / kütle"?</b> Biyolojik hasar, hücre başına düşen enerjiyle ilgilidir. Aynı 1 J enerji 70 kg'lık bir vücuda yayılırsa doz ≈ 0,014 Gy olur. Aynı 1 J, 1 g'lık bir tümöre yoğunlaşırsa doz 1000 Gy olur. Bu nedenle ne kadar etkilendiğini belirleyen, birim kütleye düşen enerjidir.</p>
 
 <pre>
 // Bir vokseldeki doz (Geant4 iç birimleriyle)
@@ -108,7 +108,7 @@ G4cout &lt;&lt; dose/gray &lt;&lt; " Gy" &lt;&lt; G4endl;            // ya da G4
 
 <h3>3. Voksel fantom</h3>
 
-<p><b>Voksel</b>, üç boyutlu pikseldir: hastanın vücudu küçük dikdörtgen kutulara bölünür ve her kutuya bir malzeme atanır. <b>Fantom (phantom)</b> ise insan vücudunu temsil eden ölçüm/simülasyon nesnesidir (su tankı, antropomorfik model, CT tabanlı model).</p>
+<p><b>Voksel</b>, üç boyutlu pikseldir. Hastanın vücudu küçük dikdörtgen kutulara bölünür ve her kutuya bir malzeme atanır. <b>Fantom (phantom)</b> ise insan vücudunu temsil eden ölçüm veya simülasyon nesnesidir. Su tankı, antropomorfik model ve CT tabanlı model birer fantomdur.</p>
 
 <table>
   <tr><th>Yöntem</th><th>Ne zaman?</th><th>Not</th></tr>
@@ -129,17 +129,17 @@ G4int iz = step-&gt;GetPreStepPoint()-&gt;GetTouchableHandle()-&gt;GetReplicaNum
 
 <h3>4. DICOM'dan Geant4'e</h3>
 
-<p><b>DICOM</b>, tıbbi görüntülerin standart dosya formatıdır; bir CT taraması, her biri bir kesit olan çok sayıda DICOM dosyasından oluşur. Her pikselde <b>Hounsfield birimi (HU)</b> saklanır:</p>
+<p><b>DICOM</b>, tıbbi görüntülerin standart dosya formatıdır. Bir CT taraması, her biri bir kesit olan çok sayıda DICOM dosyasından oluşur. Her pikselde <b>Hounsfield birimi (HU)</b> saklanır:</p>
 <div class="ozet-kutu" style="text-align:center">HU = 1000 × (μ − μ<sub>su</sub>) / μ<sub>su</sub> &nbsp;&nbsp;→&nbsp; hava ≈ −1000, su = 0, kemik ≈ +400 … +1500</div>
 
-<p>Dönüşüm zinciri:</p>
+<p>Dönüşüm zinciri şöyledir:</p>
 <ol>
   <li><b>HU okunur</b> (DICOM'daki ham değer × eğim + kesişim).</li>
-  <li><b>HU → yoğunluk</b>: tarayıcıya özgü kalibrasyon eğrisi (parçalı doğrusal).</li>
-  <li><b>Yoğunluk → malzeme</b>: yoğunluk aralıklarına göre bileşim seçilir (hava, akciğer, yağ, yumuşak doku, kemik...).</li>
+  <li><b>HU → yoğunluk</b>: tarayıcıya özgü kalibrasyon eğrisi kullanılır (parçalı doğrusal).</li>
+  <li><b>Yoğunluk → malzeme</b>: yoğunluk aralıklarına göre bileşim seçilir (hava, akciğer, yağ, yumuşak doku, kemik vb.).</li>
   <li><b>Voksel geometrisi</b>: <code>G4PhantomParameterisation</code> veya nested parametrizasyon ile yerleştirilir.</li>
 </ol>
-<p>Geant4 dağıtımındaki <code>examples/extended/medical/DICOM</code> bu zinciri uçtan uca gösterir (DCMTK ile okuma, <code>Data.dat</code> ile kalibrasyon).</p>
+<p>Geant4 dağıtımındaki <code>examples/extended/medical/DICOM</code> örneği bu zinciri uçtan uca gösterir (DCMTK ile okuma, <code>Data.dat</code> ile kalibrasyon).</p>
 
 <h3>5. Derinlik-doz eğrileri</h3>
 
@@ -160,15 +160,15 @@ G4int iz = step-&gt;GetPreStepPoint()-&gt;GetTouchableHandle()-&gt;GetReplicaNum
 </div>
 
 <ul>
-  <li><b>Build-up bölgesi</b>: Fotonların ürettiği ikincil elektronlar ileri yönde birikir; maksimum derinlik (d<sub>max</sub>) 6 MV için ≈ 1,5 cm.</li>
-  <li><b>Bragg piki</b>: Yüklü parçacıkların durdurma gücü yavaşladıkça artar (Bethe-Bloch ∝ 1/β²); enerji kaybı menzil sonunda zirve yapar.</li>
+  <li><b>Build-up bölgesi</b>: Fotonların ürettiği ikincil elektronlar ileri yönde birikir. Maksimum derinlik (d<sub>max</sub>) 6 MV için ≈ 1,5 cm'dir.</li>
+  <li><b>Bragg piki</b>: Yüklü parçacıkların durdurma gücü, parçacık yavaşladıkça artar (Bethe-Bloch ∝ 1/β²). Enerji kaybı menzil sonunda zirve yapar.</li>
   <li><b>Bragg–Kleeman kuralı</b> (sudaki proton menzili için yaklaşık): R ≈ α·E<sup>p</sup>, α ≈ 0,0022 cm·MeV<sup>−p</sup>, p ≈ 1,77.</li>
 </ul>
-<p><b>Durdurma gücü neden 1/β² ile artar?</b> Hızı v olan yüklü parçacık, kendisinden b uzaklıktaki bir elektronun yanından geçerken elektrona yaklaşık Δp ≈ 2ze²/(4πε<sub>0</sub>·b·v) büyüklüğünde bir dürtü (impuls) aktarır: kuvvet ≈ ze²/(4πε<sub>0</sub>b²), etkileşme süresi ≈ 2b/v. Elektrona aktarılan enerji Δp²/(2m<sub>e</sub>) olduğundan ∝ 1/v² çıkar. Yani parçacık <i>yavaşladıkça</i> her elektronun yanında daha uzun kalır, daha fazla enerji bırakır; bu da onu daha da yavaşlatır. Bu kendini besleyen süreç menzil sonunda keskin bir enerji kaybı zirvesi, yani Bragg piki oluşturur. Bethe–Bloch formülünün temel yapısı (∝ z²/β², logaritmik düzeltmelerle) bu basit klasik hesaptan gelir.</p>
+<p><b>Durdurma gücü neden 1/β² ile artar?</b> Hızı v olan yüklü parçacık, kendisinden b uzaklıktaki bir elektronun yanından geçerken elektrona bir dürtü (impuls) aktarır. Bu dürtünün büyüklüğü yaklaşık Δp ≈ 2ze²/(4πε<sub>0</sub>·b·v) olur. Kuvvet yaklaşık ze²/(4πε<sub>0</sub>b²) büyüklüğündedir ve etkileşme süresi yaklaşık 2b/v'dir. Elektrona aktarılan enerji Δp²/(2m<sub>e</sub>) olduğundan ∝ 1/v² çıkar. Parçacık yavaşladıkça her elektronun yanında daha uzun kalır ve daha fazla enerji bırakır. Bu da onu daha da yavaşlatır. Sonuçta menzil sonunda keskin bir enerji kaybı zirvesi, yani Bragg piki oluşur. Bethe–Bloch formülünün temel yapısı (∝ z²/β², logaritmik düzeltmelerle) bu basit klasik hesaptan gelir.</p>
 
-<p><b>Foton eğrisinde build-up neden var?</b> Foton dozu doğrudan bırakmaz; önce Compton veya fotoelektrik etkileşimle elektron üretir, dozu bu elektronlar bırakır. Yüzeyde henüz az sayıda ikincil elektron vardır; derinlik arttıkça yukarıdan gelen elektronlar birikir ve d<sub>max</sub> civarında üretilen ve bölgeyi terk eden elektronlar dengelenir (<b>yüklü parçacık dengesi</b>, charged particle equilibrium). d<sub>max</sub>, kabaca ikincil elektronların menzili mertebesindedir; bu yüzden foton enerjisi arttıkça d<sub>max</sub> derinleşir.</p>
+<p><b>Foton eğrisinde build-up neden var?</b> Foton dozu doğrudan bırakmaz. Önce Compton veya fotoelektrik etkileşimle elektron üretir. Dozu bu elektronlar bırakır. Yüzeyde henüz az sayıda ikincil elektron vardır. Derinlik arttıkça yukarıdan gelen elektronlar birikir. d<sub>max</sub> civarında üretilen ve bölgeyi terk eden elektronlar dengelenir (<b>yüklü parçacık dengesi</b>, charged particle equilibrium). d<sub>max</sub>, kabaca ikincil elektronların menzili mertebesindedir. Bu nedenle foton enerjisi arttıkça d<sub>max</sub> derinleşir.</p>
 
-<p><b>Gerçek dünya uygulaması:</b> Proton terapisinde Bragg pikinin keskinliği hem avantaj hem risktir: menzil birkaç milimetre bile kayarsa pik tümörün arkasındaki kritik bir organa düşebilir. Klinikler bu yüzden menzil belirsizliği için güvenlik payı bırakır; CT'den durdurma gücüne dönüşümdeki hata bu belirsizliğin başlıca kaynaklarındandır. Geant4 tabanlı araçlar (ör. TOPAS, GATE) bu belirsizliği incelemek ve klinik planları bağımsız olarak doğrulamak için kullanılır.</p>
+<p><b>Gerçek dünya uygulaması:</b> Proton terapisinde Bragg pikinin keskinliği hem avantaj hem risktir. Menzil birkaç milimetre bile kayarsa pik, tümörün arkasındaki kritik bir organa düşebilir. Klinikler bu nedenle menzil belirsizliği için güvenlik payı bırakır. CT'den durdurma gücüne dönüşümdeki hata, bu belirsizliğin başlıca kaynaklarındandır. Geant4 tabanlı araçlar (ör. TOPAS, GATE) bu belirsizliği incelemek ve klinik planları bağımsız olarak doğrulamak için kullanılır.</p>
 
 <p>Proton terapisi simülasyonunda fizik listesi olarak <code>QGSP_BIC</code> (veya <code>QGSP_BIC_EMY</code>/<code>_HP</code>) ve ince bir production cut (ör. 0,1 mm, Hafta 5) tercih edilir.</p>
 
@@ -198,7 +198,7 @@ dose[i] = edep[i] / (density[i] * voxelVolume);</div>
 <div class="under-hood">
   <div class="uh-tag">UNDER THE HOOD</div>
   <h4><code>G4PhantomParameterisation</code> neden hızlı?</h4>
-  <p>Milyonlarca vokseli ayrı ayrı <code>G4PVPlacement</code> ile yerleştirmek hem bellekte hem navigasyonda çok pahalıdır. Parametrize hacimde <b>tek</b> bir fiziksel hacim vardır; Geant4 parçacığın bulunduğu voksel indeksini koordinattan doğrudan hesaplar (düzenli ızgara olduğu için bölme işlemiyle) ve malzemeyi bir indeks dizisinden okur. <code>SetSkipEqualMaterials(true)</code> seçeneği, komşu vokseller aynı malzemedeyse aradaki sınırları atlayarak step sayısını ciddi biçimde azaltır; bu da hesaplamayı birkaç kat hızlandırabilir (doz skorlaması için ızgara ayrıca korunmalıdır).</p>
+  <p>Milyonlarca vokseli ayrı ayrı <code>G4PVPlacement</code> ile yerleştirmek, hem bellekte hem navigasyonda çok pahalıdır. Parametrize hacimde <b>tek</b> bir fiziksel hacim vardır. Geant4, parçacığın bulunduğu voksel indeksini koordinattan doğrudan hesaplar. Bunu düzenli ızgara olduğu için bölme işlemiyle yapar. Malzeme ise bir indeks dizisinden okunur. <code>SetSkipEqualMaterials(true)</code> seçeneği, komşu vokseller aynı malzemedeyse aradaki sınırları atlar. Böylece step sayısı ciddi biçimde azalır ve hesaplama birkaç kat hızlanabilir. Doz skorlaması için ızgara ayrıca korunmalıdır.</p>
 </div>
 
 <h3>✍️ Çözümlü Örnekler</h3>
@@ -212,32 +212,32 @@ dose[i] = edep[i] / (density[i] * voxelVolume);</div>
     <li>D = 3,204×10<sup>−13</sup> / 10<sup>−6</sup> = 3,20×10<sup>−7</sup> Gy.</li>
   </ol>
   <div class="sonuc"><b>Sonuç:</b> D ≈ 3,2×10<sup>−7</sup> Gy = 0,32 µGy.</div>
-  <div class="ipucu"><b>Sık hata:</b> g → kg dönüşümünü atlamak (sonuç 1000 kat hatalı çıkar).</div>
+  <div class="ipucu"><b>Sık hata:</b> g → kg dönüşümünü atlamak. Bu durumda sonuç 1000 kat hatalı çıkar.</div>
 </div>
 
 <div class="ornek">
   <h4>Örnek 2 (kolay) — HU'dan zayıflama ve yoğunluğa</h4>
-  <p><b>Soru:</b> (a) HU = −500 olan bir vokselin μ/μ<sub>su</sub> oranı nedir? (b) Kalibrasyon eğrisi su (HU 0 → 1,00 g/cm³) ile kemik (HU 1000 → 1,60 g/cm³) arasında doğrusal ise HU = 500 için yoğunluk nedir?</p>
+  <p><b>Soru:</b> (a) HU = −500 olan bir vokselin μ/μ<sub>su</sub> oranı nedir? (b) Kalibrasyon eğrisi su (HU 0 → 1,00 g/cm³) ile kemik (HU 1000 → 1,60 g/cm³) arasında doğrusalsa, HU = 500 için yoğunluk nedir?</p>
   <ol>
     <li>(a) HU = 1000(μ/μ<sub>su</sub> − 1) ⇒ μ/μ<sub>su</sub> = 1 + HU/1000 = 1 − 0,5 = 0,5.</li>
     <li>(b) Eğim = (1,60 − 1,00)/1000 = 6×10<sup>−4</sup> g/cm³ per HU.</li>
     <li>ρ(500) = 1,00 + 500 × 6×10<sup>−4</sup> = 1,30 g/cm³.</li>
   </ol>
   <div class="sonuc"><b>Sonuç:</b> (a) 0,5 (akciğer benzeri doku); (b) 1,30 g/cm³.</div>
-  <div class="ipucu"><b>İpucu:</b> Gerçek kalibrasyon tarayıcıya ve kV'ye bağlıdır; ders örneklerindeki doğrusal eğri yalnızca alıştırma içindir.</div>
+  <div class="ipucu"><b>İpucu:</b> Gerçek kalibrasyon tarayıcıya ve kV'ye bağlıdır. Ders örneklerindeki doğrusal eğri yalnızca alıştırma içindir.</div>
 </div>
 
 <div class="ornek">
   <h4>Örnek 3 (orta) — Proton menzili</h4>
-  <p><b>Soru:</b> Bragg–Kleeman kuralıyla (α = 0,0022 cm·MeV<sup>−1,77</sup>, p = 1,77) 100, 150 ve 200 MeV protonların sudaki menzilini hesapla. 12 cm derindeki bir tümör için yaklaşık hangi enerji gerekir?</p>
+  <p><b>Soru:</b> Bragg–Kleeman kuralıyla (α = 0,0022 cm·MeV<sup>−1,77</sup>, p = 1,77) 100, 150 ve 200 MeV protonların sudaki menzilini hesaplayın. 12 cm derindeki bir tümör için yaklaşık hangi enerji gerekir?</p>
   <ol>
     <li>R(100) = 0,0022 × 100<sup>1,77</sup> = 0,0022 × 3 467 ≈ 7,6 cm.</li>
     <li>R(150) = 0,0022 × 150<sup>1,77</sup> ≈ 15,6 cm.</li>
     <li>R(200) = 0,0022 × 200<sup>1,77</sup> ≈ 26,0 cm.</li>
     <li>Ters çözüm: E = (R/α)<sup>1/p</sup> = (12/0,0022)<sup>1/1,77</sup> = (5 455)<sup>0,565</sup> ≈ 129 MeV.</li>
   </ol>
-  <div class="sonuc"><b>Sonuç:</b> ≈ 7,6 / 15,6 / 26,0 cm (NIST PSTAR CSDA menzilleri: 7,7 / 15,8 / 25,9 cm); 12 cm için ≈ 130 MeV.</div>
-  <div class="ipucu"><b>Sık hata:</b> Menzil ile enerjinin doğrusal olduğunu sanmak; enerjiyi iki katına çıkarmak menzili ≈ 2<sup>1,77</sup> ≈ 3,4 katına çıkarır.</div>
+  <div class="sonuc"><b>Sonuç:</b> ≈ 7,6 / 15,6 / 26,0 cm (NIST PSTAR CSDA menzilleri: 7,7 / 15,8 / 25,9 cm). 12 cm için ≈ 130 MeV.</div>
+  <div class="ipucu"><b>Sık hata:</b> Menzil ile enerjinin doğrusal olduğunu sanmak. Enerjiyi iki katına çıkarmak menzili ≈ 2<sup>1,77</sup> ≈ 3,4 kat artırır.</div>
 </div>
 
 <div class="ornek">
@@ -250,61 +250,61 @@ dose[i] = edep[i] / (density[i] * voxelVolume);</div>
     <li>MT'de doz ızgarası her thread'de ayrı tutulursa 8 thread için ≈ 8 × 210 MB ≈ 1,7 GB ek bellek.</li>
   </ol>
   <div class="sonuc"><b>Sonuç:</b> Tek thread ≈ 315 MB; 8 thread'de doz ızgaraları nedeniyle ≈ 1,8 GB.</div>
-  <div class="ipucu"><b>İpucu:</b> Bellek sorun olursa CT'yi 2×2 piksel birleştirerek (256 × 256 × 200) yeniden örnekle: bellek 4 kat azalır.</div>
+  <div class="ipucu"><b>İpucu:</b> Bellek sorun olursa CT'yi 2×2 piksel birleştirerek (256 × 256 × 200) yeniden örnekleyin. Bellek 4 kat azalır.</div>
 </div>
 
 <div class="ornek">
   <h4>Örnek 5 (zor) — Reçete dozuna ölçekleme ve gerekli birincil sayısı</h4>
-  <p><b>Soru:</b> Simülasyonda maksimum doz vokselinde birincil başına 2,0×10<sup>−12</sup> Gy elde edildi; bu vokseldeki bağıl istatistik hata 10<sup>6</sup> birincil ile %4. (a) 2 Gy'lik bir fraksiyon için hastaya gerçekte kaç birincil parçacık düşer? (b) Maksimum vokselde %1 hata için kaç birincil simüle etmelisin?</p>
+  <p><b>Soru:</b> Simülasyonda maksimum doz vokselinde birincil başına 2,0×10<sup>−12</sup> Gy elde edildi. Bu vokseldeki bağıl istatistik hata, 10<sup>6</sup> birincil ile %4'tür. (a) 2 Gy'lik bir fraksiyon için hastaya gerçekte kaç birincil parçacık düşer? (b) Maksimum vokselde %1 hata için kaç birincil simüle etmelisiniz?</p>
   <ol>
     <li>(a) N<sub>gerçek</sub> = 2 Gy / (2,0×10<sup>−12</sup> Gy/birincil) = 1,0×10<sup>12</sup> birincil.</li>
-    <li>(b) Hata ∝ 1/√N: %4 → %1 için 4² = 16 kat ⇒ 1,6×10<sup>7</sup> birincil.</li>
-    <li>Simülasyon gerçek sayıyı taklit etmek zorunda değildir: sonuç "birincil başına doz" olarak hesaplanır ve reçeteye ölçeklenir.</li>
+    <li>(b) Hata ∝ 1/√N. %4 → %1 için N 16 kat artmalıdır ⇒ 1,6×10<sup>7</sup> birincil.</li>
+    <li>Simülasyon gerçek sayıyı taklit etmek zorunda değildir. Sonuç "birincil başına doz" olarak hesaplanır ve reçeteye ölçeklenir.</li>
   </ol>
   <div class="sonuc"><b>Sonuç:</b> (a) 10<sup>12</sup> birincil (klinikte gerçek); (b) 1,6×10<sup>7</sup> simülasyon birincili yeterlidir.</div>
-  <div class="ipucu"><b>Sık hata:</b> Gerçek parçacık sayısını simüle etmeye çalışmak; bu hem gereksiz hem imkânsız sürededir. Doz ölçeklenebilir bir büyüklüktür.</div>
+  <div class="ipucu"><b>Sık hata:</b> Gerçek parçacık sayısını simüle etmeye çalışmak. Bu hem gereksiz hem de imkânsız sürede yapılır. Doz, ölçeklenebilir bir büyüklüktür.</div>
 </div>
 <div class="ornek">
   <h4>Örnek 6 (orta) — Akıdan giriş dozuna: simülasyon sonucunu el hesabıyla kontrol</h4>
-  <p><b>Soru:</b> 100 MeV'lik paralel bir proton demeti su fantomunun yüzeyine Φ = 10<sup>9</sup> proton/cm² akı (fluence) ile geliyor. Sudaki kütle durdurma gücü S/ρ ≈ 7,29 MeV·cm²/g (NIST PSTAR). Yüzeye yakın ince bir katmandaki dozu tahmin et ve Geant4'te giriş bölgesinde ne beklediğini söyle.</p>
+  <p><b>Soru:</b> 100 MeV'lik paralel bir proton demeti, su fantomunun yüzeyine Φ = 10<sup>9</sup> proton/cm² akı (fluence) ile geliyor. Sudaki kütle durdurma gücü S/ρ ≈ 7,29 MeV·cm²/g (NIST PSTAR). Yüzeye yakın ince bir katmandaki dozu tahmin edin ve Geant4'te giriş bölgesinde ne beklediğinizi söyleyin.</p>
   <ol>
-    <li>İnce bir katmanda (kalınlık dx, alan A) proton sayısı Φ·A, her biri birim yolda (S/ρ)·ρ enerji bırakır. Kütle ρ·A·dx olduğundan doz D = Φ·(S/ρ) — kalınlık ve alan sadeleşir.</li>
+    <li>İnce bir katmanda (kalınlık dx, alan A) proton sayısı Φ·A'dır. Her proton birim yolda (S/ρ)·ρ enerji bırakır. Kütle ρ·A·dx olduğundan doz D = Φ·(S/ρ) olur. Kalınlık ve alan sadeleşir.</li>
     <li>D = 10<sup>9</sup> cm<sup>−2</sup> × 7,29 MeV·cm²/g = 7,29×10<sup>9</sup> MeV/g.</li>
     <li>Birim çevirme: 7,29×10<sup>9</sup> × 1,602×10<sup>−13</sup> J/MeV = 1,168×10<sup>−3</sup> J/g = 1,17 J/kg.</li>
   </ol>
-  <div class="sonuc"><b>Sonuç:</b> Giriş dozu ≈ 1,17 Gy. Geant4 derinlik-doz eğrisinin ilk milimetrelerinde (birincil başına dozu Φ'ye ölçekledikten sonra) bu değere yakın bir sonuç görmelisin.</div>
-  <div class="ipucu"><b>İpucu:</b> Simülasyonda δ-elektronları ve nükleer etkileşimler yüzeyden biraz daha derine enerji taşıdığı için küçük farklar normaldir; ama 10 kat fark birim veya kütle hatasına işaret eder. Böyle bir "el hesabı kontrolü" her Monte Carlo çalışmasında iyi bir alışkanlıktır.</div>
+  <div class="sonuc"><b>Sonuç:</b> Giriş dozu ≈ 1,17 Gy. Birincil başına dozu Φ'ye ölçekledikten sonra, Geant4 derinlik-doz eğrisinin ilk milimetrelerinde bu değere yakın bir sonuç görmelisiniz.</div>
+  <div class="ipucu"><b>İpucu:</b> Simülasyonda δ-elektronları ve nükleer etkileşimler yüzeyden biraz daha derine enerji taşır. Bu nedenle küçük farklar normaldir. Ancak 10 kat fark, birim veya kütle hatasına işaret eder. Böyle bir "el hesabı kontrolü", her Monte Carlo çalışmasında iyi bir alışkanlıktır.</div>
 </div>
 
 <div class="anti-pattern">
   <h4>SIK YAPILAN HATALAR / KAVRAM YANILGILARI</h4>
   <ul>
-    <li><b>Gy ile Sv'yi karıştırmak.</b> Geant4 fiziksel büyüklük olan soğurulan dozu (Gy) verir. Eşdeğer doz (Sv), radyasyon ağırlık faktörleriyle çarpılarak elde edilen ve radyasyondan korunmada kullanılan ayrı bir büyüklüktür.</li>
-    <li><b>Düşük dozlu voksellerdeki gürültüyü fizik sanmak.</b> Az parçacığın uğradığı voksellerde bağıl hata çok büyüktür (1/√N); dalgalı bir doz haritası çoğu zaman yetersiz istatistiğin işaretidir.</li>
-    <li><b>"Suya doz" ile "ortama doz"u karıştırmak.</b> Kemik vokselindeki doz, aynı noktada suyun alacağı dozdan farklıdır; klinik karşılaştırmalarda hangisinin raporlandığı belirtilmelidir.</li>
+    <li><b>Gy ile Sv'yi karıştırmak.</b> Geant4, fiziksel bir büyüklük olan soğurulan dozu (Gy) verir. Eşdeğer doz (Sv) ise radyasyon ağırlık faktörleriyle çarpılarak elde edilen ayrı bir büyüklüktür. Radyasyondan korunmada kullanılır.</li>
+    <li><b>Düşük dozlu voksellerdeki gürültüyü fizik sanmak.</b> Az parçacığın uğradığı voksellerde bağıl hata çok büyüktür (1/√N). Dalgalı bir doz haritası çoğu zaman yetersiz istatistiğin işaretidir.</li>
+    <li><b>"Suya doz" ile "ortama doz"u karıştırmak.</b> Kemik vokselindeki doz, aynı noktada suyun alacağı dozdan farklıdır. Klinik karşılaştırmalarda hangisinin raporlandığı belirtilmelidir.</li>
   </ul>
 </div>
 
 <h3>🎓 Hafta 13 Alıştırmaları</h3>
 <ol>
-  <li>30 cm'lik bir su tankında 1 mm dilimlerle 6 MeV elektron ve 6 MeV foton için derinlik-doz eğrisi çıkar; d<sub>max</sub>'ı karşılaştır.
-    <details><summary>Cevabı göster</summary>Elektron eğrisi yaklaşık 1,5 cm civarında maksimum yapar ve ≈ 3 cm'den sonra hızla düşer (pratik menzil ≈ E/2 cm/MeV ≈ 3 cm). Foton eğrisi ise yavaş, üstel azalır.</details></li>
-  <li>150 MeV proton için Bragg pikinin konumunu Geant4 ile bul ve Örnek 3 ile karşılaştır.
-    <details><summary>Cevabı göster</summary>Pik ≈ 15,5–15,8 cm civarında olmalı; Bragg–Kleeman tahmini 15,6 cm. Farklar fizik listesi ve iyonizasyon potansiyeli (su için 75–78 eV) seçimine bağlıdır.</details></li>
-  <li>HU = −800 için μ/μ<sub>su</sub> nedir? Bu hangi dokuya karşılık gelir?
-    <details><summary>Cevabı göster</summary>1 − 0,8 = 0,2; şişirilmiş akciğer dokusuna yakın.</details></li>
-  <li>5 mm × 5 mm × 2 mm kemik vokselinde (ρ = 1,85 g/cm³) 10 MeV birikti. Dozu hesapla.
+  <li>30 cm'lik bir su tankında 1 mm dilimlerle 6 MeV elektron ve 6 MeV foton için derinlik-doz eğrisi çıkarın. d<sub>max</sub>'ı karşılaştırın.
+    <details><summary>Cevabı göster</summary>Elektron eğrisi yaklaşık 1,5 cm civarında maksimum yapar. ≈ 3 cm'den sonra hızla düşer (pratik menzil ≈ E/2 cm/MeV ≈ 3 cm). Foton eğrisi ise yavaş, üstel olarak azalır.</details></li>
+  <li>150 MeV proton için Bragg pikinin konumunu Geant4 ile bulun ve Örnek 3 ile karşılaştırın.
+    <details><summary>Cevabı göster</summary>Pik ≈ 15,5–15,8 cm civarında olmalıdır. Bragg–Kleeman tahmini 15,6 cm'dir. Farklar, fizik listesi ve iyonizasyon potansiyeli (su için 75–78 eV) seçimine bağlıdır.</details></li>
+  <li>HU = −800 için μ/μ<sub>su</sub> nedir? Bu değer hangi dokuya karşılık gelir?
+    <details><summary>Cevabı göster</summary>1 − 0,8 = 0,2. Bu değer, şişirilmiş akciğer dokusuna yakındır.</details></li>
+  <li>5 mm × 5 mm × 2 mm kemik vokselinde (ρ = 1,85 g/cm³) 10 MeV birikti. Dozu hesaplayın.
     <details><summary>Cevabı göster</summary>V = 0,05 cm³, m = 0,0925 g = 9,25×10<sup>−5</sup> kg; E = 1,602×10<sup>−12</sup> J; D ≈ 1,73×10<sup>−8</sup> Gy.</details></li>
-  <li>Skorlama komutlarıyla 2B (x–z) bir doz haritası tanımla.
-    <details><summary>Cevabı göster</summary><code>/score/mesh/nBin 100 1 300</code> (y'de tek bin) ve <code>/score/quantity/doseDeposit dose</code>; sonuç <code>dumpQuantityToFile</code> ile CSV'ye yazılır.</details></li>
+  <li>Skorlama komutlarıyla 2B (x–z) bir doz haritası tanımlayın.
+    <details><summary>Cevabı göster</summary><code>/score/mesh/nBin 100 1 300</code> (y'de tek bin) ve <code>/score/quantity/doseDeposit dose</code> kullanın. Sonuç <code>dumpQuantityToFile</code> ile CSV'ye yazılır.</details></li>
 </ol>
 <div class="ozet-kutu">
   <b>📌 Özet</b>
   <ul>
-    <li>D = ΔE/Δm; her vokselin kendi kütlesini kullan; 1 MeV = 1,602×10<sup>−13</sup> J.</li>
+    <li>D = ΔE/Δm. Her vokselin kendi kütlesini kullanın. 1 MeV = 1,602×10<sup>−13</sup> J.</li>
     <li>CT → HU → yoğunluk → malzeme → parametrize voksel geometrisi.</li>
-    <li>Foton: build-up + üstel azalma; proton: Bragg piki, R ≈ 0,0022·E<sup>1,77</sup> cm.</li>
-    <li>Sonucu birincil başına doz olarak hesapla, reçeteye ölçekle; hata 1/√N.</li>
+    <li>Foton: build-up ve üstel azalma. Proton: Bragg piki, R ≈ 0,0022·E<sup>1,77</sup> cm.</li>
+    <li>Sonucu birincil başına doz olarak hesaplayın ve reçeteye ölçekleyin. Hata 1/√N ile azalır.</li>
   </ul>
 </div>
 
@@ -314,7 +314,7 @@ dose[i] = edep[i] / (density[i] * voxelVolume);</div>
 </div>
 
           </div>
-        </article>
+</article>
       </div>
     </div>
 

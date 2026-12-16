@@ -157,11 +157,11 @@
 </ul>
 </div>
 
-<h3>💡 Sezgi: Sokak numarası ve kapı numarası</h3>
+<h3>💡 Sezgi: Adresi iki parçaya bölmek</h3>
 <div class="sezgi-kutu">
-<b>Bir şehirde 1 milyon ev var ama zarflara en fazla 5 haneli numara yazabiliyorsunuz.</b> Çözüm: adresi iki parçaya bölmek. "Mahalle başlangıcı" (segment) ve "o mahallenin başından itibaren kaçıncı ev" (offset). Postacı mahalle başlangıcını 16 ile çarpar (mahalleler 16 evlik sınırlarda başlar) ve kapı numarasını ekler. Mahalleler birbirinin içine taşabilir; aynı eve iki farklı "mahalle + kapı" bileşimiyle ulaşmak mümkündür.
+<b>8086 bir adresi iki parçada tutar: segment ve offset.</b> Segment, 16 byte'lık bir paragrafın başlangıç numarasıdır. Offset, o segmentin başından itibaren uzaklıktır. Fiziksel adres, segment 16 ile çarpılıp offset eklenerek bulunur. Farklı segment ve offset çiftleri aynı fiziksel adresi gösterebilir.
 </div>
-<p>8086'nın tüm register'ları 16 bittir (en fazla 64 KB gösterir) ama adres yolu 20 bittir (1 MB). Intel bu açığı <b>segmentasyon</b> (segmentation) ile kapattı. Bu fikir; DOS programlarının yapısını, "64 KB sınırı" sorunlarını ve sonraki işlemcilerin gerçek mod (real mode) davranışını belirledi.</p>
+<p>8086'nın tüm register'ları 16 bittir (en fazla 64 KB gösterir). Ancak adres yolu 20 bittir (1 MB). Intel bu açığı <b>segmentasyon</b> (segmentation) ile kapattı. Bu yöntem DOS programlarının yapısını, "64 KB sınırı" sorunlarını ve sonraki işlemcilerin gerçek mod (real mode) davranışını belirledi.</p>
 
 <h3>1. Mantıksal ve fiziksel adres</h3>
 <ul>
@@ -170,17 +170,17 @@
   <li><b>Segment</b>: Bellekte 16'nın katı olan bir adreste (paragraf sınırı — paragraph boundary) başlayan, en fazla 64 KB'lık pencere.</li>
   <li><b>Offset</b> (efektif adres, EA): Segment başından itibaren uzaklık, 0000h–FFFFh.</li>
 </ul>
-<p style="text-align:center;font-size:1.1rem"><b>PA = Segment × 10h + Offset</b> &nbsp; (segmenti hex'te bir basamak sola kaydırıp offseti ekle)</p>
+<p style="text-align:center;font-size:1.1rem"><b>PA = Segment × 10h + Offset</b> &nbsp; (segmenti hex'te bir basamak sola kaydırıp offseti ekleyin)</p>
 <pre>
   Segment  2 0 0 0 0     ← 2000h × 10h (sola bir hex basamak)
 + Offset     0 1 5 0
   ---------------------
   PA       2 0 1 5 0h
 </pre>
-<p>Toplama 20 bitte yapılır; 8086'da 1 MB'ı aşan sonuçların 21. biti atılır ve adres 00000h'den devam eder (<b>wrap-around</b>).</p>
-<h4>Neden böyle? Neden tam olarak "× 16"?</h4>
-<p>Problem şuydu: elimizde 16 bitlik register'lar var, ama adres yoluna 20 bit çıkarmamız gerekiyor; eksik olan tam 4 bit. Segment değerini 4 bit sola kaydırmak (× 2<sup>4</sup> = × 16), 16 bitlik bir sayıyı 20 bite "genişletmenin" en ucuz yoludur: donanımda çarpma devresi gerekmez, segment bitlerini toplayıcıya dört basamak kaydırarak bağlamak yeter. Böylece BIU içindeki tek bir 20 bitlik toplayıcı (adres toplayıcı) her erişimde PA'yı üretir.</p>
-<p>Kaydırma miktarı bir tasarım tercihidir. 4 bit kaydırma, segmentlerin 16 byte'lık hassasiyetle (paragraf) yerleştirilebilmesini sağlar; bu sayede bir program belleğe yüklenirken çok az boşluk kalır. Bunun bedeli, segmentlerin büyük ölçüde örtüşmesi ve bir fiziksel adresin binlerce mantıksal adresinin olmasıdır (Bölüm 3). Kaydırma daha büyük olsaydı (ör. 8 bit) adres alanı büyür ama segmentler yalnızca 256 byte'lık sınırlarda başlayabilirdi. Bu yüzden formülü ezberlemek yerine şöyle düşünün: <i>segment = 16 byte'lık "paragraf" numarası, offset = o paragraftan itibaren byte numarası</i>.</p>
+<p>Toplama 20 bitte yapılır. 8086'da 1 MB'ı aşan sonuçların 21. biti atılır ve adres 00000h'den devam eder (<b>wrap-around</b>).</p>
+<h4>Neden tam olarak "× 16"?</h4>
+<p>Elimizde 16 bitlik register'lar var, ama adres yoluna 20 bit çıkarmamız gerekiyor. Eksik olan 4 bittir. Segment değerini 4 bit sola kaydırmak (× 2<sup>4</sup> = × 16), 16 bitlik bir sayıyı 20 bite genişletmenin en ucuz yoludur. Donanımda çarpma devresi gerekmez; segment bitleri toplayıcıya dört basamak kaydırılarak bağlanır. Böylece BIU içindeki 20 bitlik adres toplayıcısı her erişimde PA'yı üretir.</p>
+<p>Kaydırma miktarı bir tasarım tercihidir. 4 bit kaydırma, segmentlerin 16 byte hassasiyetle yerleşmesini sağlar. Bu sayede program belleğe yüklenirken az boşluk kalır. Bedeli, segmentlerin büyük ölçüde örtüşmesi ve bir fiziksel adresin binlerce mantıksal adresinin olmasıdır (Bölüm 3). Kaydırma 8 bit olsaydı adres alanı büyürdü, ama segmentler yalnızca 256 byte'lık sınırlarda başlayabilirdi. Bu yüzden formülü ezberlemek yerine şunu düşünün: <i>segment = 16 byte'lık paragraf numarası, offset = o paragraftan itibaren byte numarası</i>.</p>
 
 <div class="viz-card">
   <div class="viz-title">🔌 Şekil 1 — 1 MB adres alanında dört segment (örnek değerler)</div>
@@ -210,10 +210,10 @@
 </div>
 
 <h4>🌍 Sahada: Segmentasyon bugün nerede?</h4>
-<p>Gerçek mod (real mode) segmentasyonu tarih olmadı: bugünkü x86-64 işlemciler de açıldıklarında 8086 uyumlu gerçek modda başlar. Eski tip (legacy) BIOS ile açılışta disk önyükleme kesimi 0000:7C00, yani 07C00h fiziksel adresine yüklenir ve işletim sistemi yükleyicisi ilk komutlarını tam bu bölümdeki kurallarla yürütür; ardından işlemciyi korumalı moda ya da 64 bit moda geçirir. Bu modlarda bellek koruması için asıl iş <b>sayfalama</b> (paging) ile yapılır; x86-64'te segment tabanları büyük ölçüde sıfırdır. Yine de FS ve GS segment register'ları yaşamaya devam eder: Linux ve Windows bunları her iş parçacığına (thread) özel veriyi (thread-local storage) göstermek için kullanır.</p>
+<p>Gerçek mod (real mode) segmentasyonu bugün de kullanılır. Bugünkü x86-64 işlemciler açıldıklarında 8086 uyumlu gerçek modda başlar. Eski tip (legacy) BIOS ile açılışta disk önyükleme kesimi 0000:7C00, yani 07C00h fiziksel adresine yüklenir. İşletim sistemi yükleyicisi ilk komutlarını bu kurallarla çalıştırır. Sonra işlemciyi korumalı moda ya da 64 bit moda geçirir. Bu modlarda bellek koruması asıl olarak <b>sayfalama</b> (paging) ile yapılır. x86-64'te segment tabanları büyük ölçüde sıfırdır. FS ve GS segment register'ları hâlâ kullanılır: Linux ve Windows bunları her iş parçacığına (thread) özel veriyi (thread-local storage) göstermek için kullanır.</p>
 
 <h3>2. Varsayılan segmentler</h3>
-<p>Komutlar çoğunlukla yalnızca offseti belirtir; hangi segmentin kullanılacağına işlemci <b>varsayılan</b> kurallarla karar verir:</p>
+<p>Komutlar çoğunlukla yalnızca offseti belirtir. Hangi segmentin kullanılacağına işlemci <b>varsayılan</b> kurallarla karar verir:</p>
 <table>
 <tr><th>Erişim türü</th><th>Varsayılan segment</th><th>Offset kaynağı</th><th>Değiştirilebilir mi?</th></tr>
 <tr><td>Komut getirme</td><td>CS</td><td>IP</td><td>Hayır</td></tr>
@@ -223,13 +223,13 @@
 <tr><td>String kaynağı</td><td>DS</td><td>SI</td><td>Evet</td></tr>
 <tr><td>String hedefi</td><td>ES</td><td>DI</td><td>Hayır</td></tr>
 </table>
-<p>Segment register'larına doğrudan sabit yüklenemez (<code>MOV DS,2000h</code> geçersiz); bir genel register üzerinden yüklenir: <code>MOV AX,@DATA</code> / <code>MOV DS,AX</code>. CS ise <code>MOV</code> ile değiştirilemez, yalnızca uzak atlama/çağrı ile değişir.</p>
+<p>Segment register'larına doğrudan sabit yüklenemez (<code>MOV DS,2000h</code> geçersizdir). Bir genel register üzerinden yüklenir: <code>MOV AX,@DATA</code> / <code>MOV DS,AX</code>. CS ise <code>MOV</code> ile değiştirilemez; yalnızca uzak atlama veya çağrı ile değişir.</p>
 
 <h3>3. Örtüşen segmentler</h3>
-<p>Segmentler 16 byte'lık adımlarla başlayabildiği ve 64 KB uzunluğunda olduğu için birbirinin üzerine binebilir. Ardışık iki segment değeri arasındaki fark yalnızca 16 byte'tır. Sonuç: <b>bir fiziksel adrese birçok mantıksal adresle ulaşılabilir</b>. Örneğin 1000:1010, 1100:0010 ve 1101:0000 aynı yere (11010h) işaret eder. Küçük programlarda (ör. DOS <code>.COM</code> dosyaları) dört segment register'ı da aynı değeri gösterir ve program tek 64 KB'ın içinde yaşar.</p>
+<p>Segmentler 16 byte'lık adımlarla başlayabilir ve 64 KB uzunluğundadır. Bu yüzden birbirinin üzerine binebilirler. Ardışık iki segment değeri arasındaki fark yalnızca 16 byte'tır. Sonuç: <b>bir fiziksel adrese birçok mantıksal adresle ulaşılabilir</b>. Örneğin 1000:1010, 1100:0010 ve 1101:0000 aynı yere (11010h) işaret eder. Küçük programlarda (ör. DOS <code>.COM</code> dosyaları) dört segment register'ı da aynı değeri gösterir. Program tek 64 KB'lık alanda yaşar.</p>
 
 <h3>4. Çift ve tek bank (even/odd bank)</h3>
-<p>8086'nın veri yolu 16 bit, ama bellek byte adreslemelidir. Bu yüzden 1 MB bellek iki 512 KB'lık banka bölünür:</p>
+<p>8086'nın veri yolu 16 bittir, ama bellek byte adreslemelidir. Bu yüzden 1 MB bellek iki 512 KB'lık banka bölünür:</p>
 <ul>
   <li><b>Çift bank</b> (low bank): Çift adresler; veri hatları D0–D7; A0 = 0 ile seçilir.</li>
   <li><b>Tek bank</b> (high bank): Tek adresler; veri hatları D8–D15; BHE̅ = 0 ile seçilir.</li>
@@ -256,7 +256,7 @@
 <tr><td>1</td><td>0</td><td>Çift adresten byte (yalnız çift bank)</td><td>D0–D7</td></tr>
 <tr><td>1</td><td>1</td><td>Erişim yok</td><td>—</td></tr>
 </table>
-<p>Tek adresten başlayan bir word iki ayrı yol çevrimi gerektirir (önce BHE̅=0/A0=1, sonra BHE̅=1/A0=0). Bu yüzden assembler'da <code>EVEN</code> (veya <code>ALIGN 2</code>) direktifiyle word verileri çift adrese hizalanır.</p>
+<p>Tek adresten başlayan bir word iki ayrı yol çevrimi gerektirir (önce BHE̅=0/A0=1, sonra BHE̅=1/A0=0). Bu yüzden assembler'da <code>EVEN</code> (veya <code>ALIGN 2</code>) direktifiyle word verileri çift adrese hizalayın.</p>
 
 <h3>✍️ Çözümlü Örnekler</h3>
 
@@ -276,14 +276,14 @@
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 2 (Kolay) — Bir segmentin kapsadığı aralık</div>
-  <p><b>Soru:</b> DS = 2F00h ise veri segmenti hangi fiziksel adres aralığını kapsar? Bir sonraki "bitişik" (örtüşmeyen) segmentin değeri ne olmalıdır?</p>
+  <p><b>Soru:</b> DS = 2F00h ise veri segmenti hangi fiziksel adres aralığını kapsar? Bir sonraki bitişik (örtüşmeyen) segmentin değeri ne olmalıdır?</p>
   <ol>
     <li>Başlangıç: 2F00h × 10h + 0000h = <b>2F000h</b>.</li>
     <li>Bitiş: 2F000h + FFFFh = <b>3EFFFh</b>.</li>
     <li>Bitişik segment 3F000h'de başlamalı → segment değeri 3F000h / 10h = <b>3F00h</b> (= 2F00h + 1000h).</li>
   </ol>
   <p class="co-sonuc"><b>Sonuç:</b> 2F000h–3EFFFh (64 KB); örtüşmeyen sonraki segment 3F00h.</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Bitişi 2F000h + 10000h = 3F000h yazmak; son geçerli adres bir eksiğidir (offset en fazla FFFFh).</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Bitişi 2F000h + 10000h = 3F000h yazmak. Son geçerli adres bir eksiğidir (offset en fazla FFFFh).</p>
 </div>
 
 <div class="cozum-ornek">
@@ -294,9 +294,9 @@
   <tr><td>FFFF:0010</td><td>FFFF0h + 0010h</td><td>100000h</td><td><b>00000h</b></td></tr>
   <tr><td>FFFF:FFFF</td><td>FFFF0h + FFFFh</td><td>10FFEFh</td><td><b>0FFEFh</b></td></tr>
   </table>
-  <p>8086'da 21. adres hattı yoktur; elde atılır ve adres en başa döner.</p>
+  <p>8086'da 21. adres hattı yoktur. Elde atılır ve adres en başa döner.</p>
   <p class="co-sonuc"><b>Sonuç:</b> 00000h ve 0FFEFh. (FFFF:0000 = FFFF0h, işlemcinin RESET sonrası ilk komutu getirdiği adrestir.)</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Bu davranışın her x86'da aynı olduğunu sanmak. 80286 ve sonrasında 21. hat (A20) vardır; FFFF:0010–FFFF:FFFF aralığı 1 MB'ın üstündeki ~64 KB'a (HMA) ulaşır. PC'lerdeki ünlü "A20 kapısı" (A20 gate) bu uyumluluk için icat edildi.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Bu davranışın her x86'da aynı olduğunu sanmak. 80286 ve sonrasında 21. hat (A20) vardır. FFFF:0010–FFFF:FFFF aralığı 1 MB'ın üstündeki ~64 KB'a (HMA) ulaşır. PC'lerdeki "A20 kapısı" (A20 gate) bu uyumluluk için tasarlandı.</p>
 </div>
 
 <div class="cozum-ornek">
@@ -316,7 +316,7 @@
     <li>Sayı = 1234h − 0235h + 1 = 1000h = <b>4096</b>.</li>
   </ol>
   <p class="co-sonuc"><b>Sonuç:</b> 4096 farklı mantıksal adres (PA ≥ FFFFh olan her adres için bu sayı 4096'dır).</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> S<sub>min</sub>'i yuvarlarken aşağı yuvarlamak (0234h → offset 10005h, 16 bite sığmaz). Alt sınırda yukarı yuvarlanır.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> S<sub>min</sub>'i aşağı yuvarlamak (0234h → offset 10005h, 16 bite sığmaz). Alt sınır yukarı yuvarlanır.</p>
 </div>
 
 <div class="cozum-ornek">
@@ -333,13 +333,13 @@ MOV BX,ES:[1010h]     ; ES:1010 → PA = 10000h + 1010h = 11010h
 <tr><td>MOV [0010h],AX      ; DS:0010</td><td>BEEF</td><td>0000</td><td>0</td><td>0</td></tr>
 <tr><td>MOV BX,ES:[1010h]   ; ES:1010</td><td>BEEF</td><td><b>BEEF</b></td><td>0</td><td>0</td></tr>
 </table></div>
-  <p>İki mantıksal adres aynı fiziksel adresi (11010h) gösterdiği için okunan değer, yazılan değerdir. <code>ES:</code> öneki (segment override prefix, makine kodunda 26h) varsayılan DS yerine ES'nin kullanılmasını sağlar.</p>
+  <p>İki mantıksal adres aynı fiziksel adresi (11010h) gösterir. Bu yüzden okunan değer, yazılan değerdir. <code>ES:</code> öneki (segment override prefix, makine kodunda 26h) varsayılan DS yerine ES'nin kullanılmasını sağlar.</p>
   <p class="co-sonuc"><b>Sonuç:</b> BX = BEEFh. Bayraklar değişmez (yalnızca MOV).</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Örtüşmeyi fark etmeden iki "ayrı" tampon (buffer) tanımlamak; birine yazmak diğerini bozar. Segment değerlerini ve uzunlukları birlikte planlayın.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Örtüşmeyi fark etmeden iki "ayrı" tampon (buffer) tanımlamak. Birine yazmak diğerini bozar. Segment değerlerini ve uzunlukları birlikte planlayın.</p>
 </div>
 
 <div class="cozum-ornek">
-  <div class="co-baslik">Örnek 6 (Zor) — Varsayılan segment + bank analizi</div>
+  <div class="co-baslik">Örnek 6 (Zor) — Varsayılan segment ve bank analizi</div>
   <p><b>Soru:</b> CS = 3000h, DS = 4000h, SS = 5000h, ES = 6000h; IP = 0100h, SP = 0100h, BP = 0020h, BX = 0300h, SI = 0011h, DI = 0050h, AX = 1111h. Aşağıdaki her komutun eriştiği fiziksel adresi, kaç yol çevrimi süreceğini (BHE̅/A0 ile) ve register sonuçlarını bulun. Bellek: [40300h] = AA BB, [50022h] = CC DD, [40011h] = 01 02, [40022h] = 99 99.</p>
 <pre>
 PUSH AX          ; SS:SP-2
@@ -369,31 +369,31 @@ STOSB            ; ES:DI ← AL, DI++
 </table></div>
   <ol>
     <li>PUSH önce SP'yi 2 azaltır (00FEh), sonra AX'i SS:SP'ye yazar → 500FEh'de <code>11 11</code>.</li>
-    <li><code>[BP+2]</code> SS'yi kullanır: 50022h'deki CCDDh değil, little-endian <b>DDCCh</b> okunur. 40022h'deki 9999h tuzaktır — DS kullanılsaydı o okunurdu.</li>
-    <li><code>[SI]</code> = 40011h tek adres → iki çevrim; CX = 0201h.</li>
-    <li>STOSB, AL'yi (AAh — çünkü AX artık BBAAh) ES:DI'ye yazar; DF = 0 olduğundan DI 0051h olur.</li>
+    <li><code>[BP+2]</code> SS'yi kullanır: 50022h'deki CCDDh değil, little-endian <b>DDCCh</b> okunur. 40022h'deki 9999h bir tuzaktır; DS kullanılsaydı o okunurdu.</li>
+    <li><code>[SI]</code> = 40011h tek adres olduğu için iki çevrim sürer; CX = 0201h.</li>
+    <li>STOSB, AL'yi (AAh, çünkü AX artık BBAAh) ES:DI'ye yazar. DF = 0 olduğundan DI 0051h olur.</li>
   </ol>
   <p class="co-sonuc"><b>Sonuç:</b> AX = BBAAh, DX = DDCCh, CX = 0201h, SP = 00FEh, DI = 0051h; [60050h] = AAh. Toplam veri çevrimi = 1+1+1+2+1 = 6.</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> BP'li adreslemede DS kullanmak. BP "yığın çerçevesi" register'ıdır; varsayılanı <b>SS</b>'dir (9. haftada parametre geçirmede kritik olacak).</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> BP'li adreslemede DS kullanmak. BP "yığın çerçevesi" register'ıdır; varsayılan segmenti <b>SS</b>'dir (9. haftada parametre geçirmede kritik olacak).</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 7 (Orta) — Bir programın segmentlerini art arda yerleştirmek</div>
-  <p><b>Soru:</b> Bir program belleğe 0A000h fiziksel adresinden başlayarak yükleniyor. Kod 1200h byte, veri 2F5h byte, yığın 200h byte tutuyor. Segmentler sırasıyla kod, veri, yığın olacak şekilde ve aralarında gereksiz boşluk bırakmadan yerleştirilecek. CS, DS, SS ve başlangıç SP değerlerini bulun; her segmentin fiziksel aralığını yazın.</p>
+  <p><b>Soru:</b> Bir program belleğe 0A000h fiziksel adresinden başlayarak yükleniyor. Kod 1200h byte, veri 2F5h byte, yığın 200h byte tutuyor. Segmentler sırasıyla kod, veri, yığın olacak şekilde ve aralarında boşluk bırakmadan yerleştirilecek. CS, DS, SS ve başlangıç SP değerlerini bulun; her segmentin fiziksel aralığını yazın.</p>
   <ol>
     <li>CS = 0A000h / 10h = <b>0A00h</b>. Kod 1200h byte = 120h paragraf → 0A000h–0B1FFh.</li>
     <li>Veri, kodun hemen arkasındaki paragraftan başlar: DS = 0A00h + 120h = <b>0B20h</b> (PA 0B200h).</li>
-    <li>Veri 2F5h byte; paragraf sayısı yukarı yuvarlanır: 2F5h / 10h = 2Fh, kalan 5 → <b>30h paragraf</b>. Veri bölgesi 0B200h–0B4F4h, 0B4F5h–0B4FFh arası dolgudur (padding).</li>
+    <li>Veri 2F5h byte; paragraf sayısı yukarı yuvarlanır: 2F5h / 10h = 2Fh, kalan 5 → <b>30h paragraf</b>. Veri bölgesi 0B200h–0B4F4h. 0B4F5h–0B4FFh arası dolgudur (padding).</li>
     <li>SS = 0B20h + 30h = <b>0B50h</b> (PA 0B500h). Yığın 200h byte → 0B500h–0B6FFh.</li>
-    <li>Yığın aşağı doğru büyüdüğü için SP başlangıçta yığının sonunu gösterir: <b>SP = 0200h</b>. İlk <code>PUSH</code> SP'yi 01FEh yapar ve PA 0B500h + 01FEh = 0B6FEh'ye yazar.</li>
+    <li>Yığın aşağı doğru büyür. Bu yüzden SP başlangıçta yığının sonunu gösterir: <b>SP = 0200h</b>. İlk <code>PUSH</code> SP'yi 01FEh yapar ve PA 0B500h + 01FEh = 0B6FEh'ye yazar.</li>
   </ol>
   <p class="co-sonuc"><b>Sonuç:</b> CS = 0A00h, DS = 0B20h, SS = 0B50h, SP = 0200h. Program 0A000h–0B6FFh arasını kullanır: 1200h + 300h + 200h = 1700h = 5888 byte.</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Paragraf sayısını aşağı yuvarlamak (2Fh). O zaman SS = 0B4Fh olur ve yığının ilk 5 byte'ı verinin son 5 byte'ıyla örtüşür; yığın derinleştiğinde veriler sessizce bozulur. Segment başlangıçları her zaman <i>yukarı</i> yuvarlanır.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Paragraf sayısını aşağı yuvarlamak (2Fh). Bu durumda SS = 0B4Fh olur ve yığının ilk 5 byte'ı verinin son 5 byte'ıyla örtüşür. Yığın derinleştiğinde veriler sessizce bozulur. Segment başlangıçları her zaman <i>yukarı</i> yuvarlanır.</p>
 </div>
 
 <h3>🧪 Laboratuvar / Kendin dene</h3>
 <div class="lab-kutu">
-<b>Görev:</b> Örtüşen segmentleri emu8086'nın bellek penceresinde (<i>view → memory</i>) gözlemleyin. Programı adım adım çalıştırın; her MOV'dan sonra hesapladığınız fiziksel adrese bakın.
+<b>Görev:</b> Örtüşen segmentleri emu8086'nın bellek penceresinde (<i>view → memory</i>) gözlemleyin. Programı adım adım çalıştırın. Her MOV'dan sonra hesapladığınız fiziksel adrese bakın.
 </div>
 <pre>
 .MODEL SMALL
@@ -413,7 +413,7 @@ MAIN PROC
 MAIN ENDP
 END MAIN
 </pre>
-<p><b>Not:</b> Bu program, örnek olsun diye mutlak segment değerleri kullanır. Gerçek DOS ortamında 1000h–11FFFh bölgesi başka bir programa ait olabilir; emu8086'da güvenle denenebilir, gerçek sistemde ise <code>@DATA</code> ile tanımlı kendi segmentinizi kullanın. Bellek penceresinde 1000:1010 ve 1100:0010 adreslerini ayrı ayrı açıp aynı byte'ları (<code>EF BE</code>) gördüğünüzü doğrulayın.</p>
+<p><b>Not:</b> Bu program örnek olsun diye mutlak segment değerleri kullanır. Gerçek DOS ortamında 1000h–11FFFh bölgesi başka bir programa ait olabilir. emu8086'da güvenle deneyebilirsiniz. Gerçek sistemde ise <code>@DATA</code> ile tanımlı kendi segmentinizi kullanın. Bellek penceresinde 1000:1010 ve 1100:0010 adreslerini ayrı ayrı açın. Aynı byte'ları (<code>EF BE</code>) gördüğünüzü doğrulayın.</p>
 
 <h3>📝 Alıştırmalar</h3>
 <ol>
@@ -438,18 +438,18 @@ END MAIN
 <div class="ozet-kutu">
 <b>📋 Özet</b>
 <ul>
-  <li>1 MB = 00000h–FFFFFh; adres 16 bitlik segment ve offset'ten üretilir: <b>PA = segment×10h + offset</b>.</li>
-  <li>Segment = paragraf sınırında başlayan en fazla 64 KB'lık pencere; 1 MB üstü 8086'da başa sarar.</li>
+  <li>1 MB = 00000h–FFFFFh. Adres 16 bitlik segment ve offset'ten üretilir: <b>PA = segment×10h + offset</b>.</li>
+  <li>Segment, paragraf sınırında başlayan en fazla 64 KB'lık penceredir. 1 MB üstü 8086'da başa sarar.</li>
   <li>Varsayılanlar: CS:IP (kod), SS:SP ve SS:BP (yığın), DS:BX/SI/DI (veri), ES:DI (string hedefi). Override önekleri: CS: ES: SS: DS:.</li>
-  <li>Segmentler örtüşebilir; bir PA'nın 4096'ya kadar mantıksal adresi olabilir.</li>
-  <li>Çift bank A0=0 (D0–D7), tek bank BHE̅=0 (D8–D15); hizasız word 2 yol çevrimi.</li>
+  <li>Segmentler örtüşebilir. Bir PA'nın 4096'ya kadar mantıksal adresi olabilir.</li>
+  <li>Çift bank A0=0 (D0–D7), tek bank BHE̅=0 (D8–D15). Hizasız word 2 yol çevrimi sürer.</li>
 </ul>
 </div>
 
 
 <div class="ders-nav"><a href="/blog/mikro/data3/">← Önceki: 8086 İç Mimarisi</a><a href="/blog/mikro/">📚 Ders ana sayfası</a><a href="/blog/mikro/data5/">Sonraki: Adresleme Modları →</a></div>
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

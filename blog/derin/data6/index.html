@@ -109,17 +109,17 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> Loss (kayıp) fonksiyonu, ağın tahmini $\hat{y}$ ile gerçek $y$ arasındaki <b>uyumsuzluğu sayısallaştıran skaler</b>. Geri yayılım bu skaler üzerinden gradient hesaplar (Modül 4); dolayısıyla loss seçimi <b>ağın ne öğreneceğini</b> doğrudan tanımlar. Bu modülde 8 ana loss'u — MSE, MAE, Huber, Binary CE, Categorical CE, Hinge, KL, Focal — formül + türev + grafik + sayısal örnekle inceleyeceğiz; Modül 4'teki 3-2-2 ağımızın çıkışına farklı loss'ları uygulayıp davranış farkını göreceğiz.
+<b>Özet:</b> Kayıp (loss) fonksiyonu, ağın tahmini $\hat{y}$ ile gerçek $y$ arasındaki uyumsuzluğu <b>tek bir skalara</b> çevirir. Geri yayılım bu skaler üzerinden gradient hesaplar (Modül 4). Bu nedenle kayıp seçimi, ağın ne öğreneceğini doğrudan belirler. Bu modülde sekiz ana kaybı inceliyoruz: MSE, MAE, Huber, Binary CE, Categorical CE, Hinge, KL ve Focal. Her biri için formül, türev, grafik ve sayısal örnek verilir. Modül 4'teki 3-2-2 ağının çıkışına farklı kayıpları uygulayıp davranış farkını göreceğiz.
 </div>
 
 <!-- ===================================================== -->
 <!-- 6.1 İYİ LOSS NE DEMEK?                                 -->
 <!-- ===================================================== -->
-<h2>6.1) Bir Loss Fonksiyonu Ne Yapmalı?</h2>
+<h2>6.1) Bir Kayıp Fonksiyonu Ne Yapmalı?</h2>
 
-<div class="tip-box"><b>Sezgi / Neden önemli?</b> Loss, modele "ne kadar yanıldın?" sorusunun tek sayılık cevabıdır. Optimizer yalnızca bu sayıyı küçültmeye çalışır; dolayısıyla neyi cezalandırırsanız model onu düzeltir. Örneğin MSE büyük hataları çok ağır cezalandırdığı için model tek bir aykırı değere (outlier) uymak uğruna diğer tahminleri bozabilir.</div>
+<div class="tip-box"><b>Sezgi / Neden önemli?</b> Kayıp, modele "ne kadar yanıldın?" sorusunun tek sayılık yanıtıdır. Optimizer yalnızca bu sayıyı küçültmeye çalışır. Neyi cezalandırırsanız model onu düzeltir. Örneğin MSE büyük hataları çok ağır cezalandırır. Bu nedenle model, tek bir aykırı değere (outlier) uymak için diğer tahminleri bozabilir.</div>
 
-<p>İyi bir loss fonksiyonunun şartları:</p>
+<p>İyi bir kayıp fonksiyonunun şartları:</p>
 
 <table>
 <tr><th>Şart</th><th>Neden?</th></tr>
@@ -131,12 +131,12 @@
 </table>
 
 <div class="info-box">
-<b>Maximum Likelihood (en büyük olabilirlik, MLE) bağlantısı:</b> MLE, gözlenen veriyi en olası kılan parametreleri seçmektir. Bir veri için $p(y\,|\,x;\theta)$ varsayımıyla negatif log-likelihood'u küçültmek = uygun loss'u küçültmek. Gauss varsayımı → MSE; Bernoulli → Binary CE; Kategorik → Categorical CE; Laplace → MAE. Yani loss seçmek aslında <b>gürültü modeli</b> seçmektir.
+<b>Maksimum olabilirlik (Maximum Likelihood, MLE) bağlantısı:</b> MLE, gözlenen veriyi en olası kılan parametreleri seçer. Bir veri için $p(y\,|\,x;\theta)$ varsayımıyla negatif log-olabilirliği küçültmek, uygun kaybı küçültmektir. Gauss varsayımı MSE'ye, Bernoulli Binary CE'ye, kategorik dağılım Categorical CE'ye, Laplace dağılımı MAE'ye karşılık gelir. Yani kayıp seçmek, aslında gürültü modeli seçmektir.
 </div>
-<p>Bu bağlantıyı en yaygın örnekte açıkça görelim. Regresyonda "gerçek değer = tahmin + Gauss gürültüsü" varsayalım: $y = \hat y + \varepsilon$, $\varepsilon \sim \mathcal{N}(0, \sigma^2)$. Bu durumda tek bir gözlemin olabilirliği</p>
+<p>Bu bağlantıyı en yaygın örnekte görelim. Regresyonda gerçek değerin, tahmin artı Gauss gürültüsü olduğunu varsayalım: $y = \hat y + \varepsilon$, $\varepsilon \sim \mathcal{N}(0, \sigma^2)$. Bu durumda tek bir gözlemin olabilirliği</p>
 $$p(y\,|\,x;\theta) = \frac{1}{\sqrt{2\pi\sigma^2}}\exp\!\Bigl(-\frac{(y-\hat y)^2}{2\sigma^2}\Bigr) \;\Rightarrow\; -\log p = \frac{(y-\hat y)^2}{2\sigma^2} + \tfrac{1}{2}\log(2\pi\sigma^2)$$
-<p>Burada $\sigma$ sabit kabul edildiğinden ikinci terim parametrelere bağlı değildir; ilk terimdeki $1/(2\sigma^2)$ ise yalnızca bir ölçek çarpanıdır. Geriye $(y-\hat y)^2$ kalır: negatif log-olabilirliği küçültmek tam olarak <b>MSE'yi küçültmektir</b>. Aynı hesap Laplace dağılımı ($p \propto e^{-|y-\hat y|/b}$) ile yapılırsa mutlak hata, yani MAE çıkar.</p>
-<p>Şimdi bu genel çerçeveyi akılda tutarak loss'ları tek tek inceleyelim.</p>
+<p>Burada $\sigma$ sabit kabul edilir. Bu nedenle ikinci terim parametrelere bağlı değildir. İlk terimdeki $1/(2\sigma^2)$ yalnızca bir ölçek çarpanıdır. Geriye $(y-\hat y)^2$ kalır. Negatif log-olabilirliği küçültmek, tam olarak <b>MSE'yi küçültmektir</b>. Aynı hesabı Laplace dağılımıyla ($p \propto e^{-|y-\hat y|/b}$) yaparsak mutlak hata, yani MAE çıkar.</p>
+<p>Şimdi bu çerçeveyi akılda tutarak kayıpları tek tek inceleyelim.</p>
 
 
 <!-- ===================================================== -->
@@ -144,7 +144,7 @@ $$p(y\,|\,x;\theta) = \frac{1}{\sqrt{2\pi\sigma^2}}\exp\!\Bigl(-\frac{(y-\hat y)
 <!-- ===================================================== -->
 <h2>6.2) MSE — Mean Squared Error (L2)</h2>
 
-<p>Regresyonun "varsayılan" loss'u. Hatanın karesini alır → büyük hatalara orantısız büyük ceza.</p>
+<p>Regresyonun varsayılan kaybıdır. Hatanın karesini alır. Böylece büyük hatalara orantısız büyük ceza verir.</p>
 
 $$\boxed{\;\mathcal{L}_{\text{MSE}} = \dfrac{1}{N}\sum_{n=1}^{N} (y_n - \hat{y}_n)^2, \qquad \dfrac{\partial \mathcal{L}}{\partial \hat{y}_n} = -\dfrac{2}{N}(y_n - \hat{y}_n)\;}$$
 
@@ -677,18 +677,18 @@ $$\boxed{\;\mathcal{L}_{\text{focal}} = -(1 - \hat{y}_t)^\gamma \log \hat{y}_t\;
 <!-- ===================================================== -->
 <!-- 6.9 SEÇİM REHBERİ                                      -->
 <!-- ===================================================== -->
-<h2>6.9) Hangi Loss'u Ne Zaman?</h2>
+<h2>6.9) Hangi Kaybı Ne Zaman?</h2>
 
 <table>
-<tr><th>Görev</th><th>Önerilen Loss</th><th>Çıkış aktivasyonu</th><th>Sebep</th></tr>
+<tr><th>Görev</th><th>Önerilen kayıp</th><th>Çıkış aktivasyonu</th><th>Sebep</th></tr>
 <tr><td>Regresyon (Gauss gürültü)</td><td>MSE</td><td>Yok (lineer)</td><td>MLE optimum</td></tr>
-<tr><td>Regresyon (outlier var)</td><td>Huber / MAE</td><td>Yok</td><td>Robust</td></tr>
-<tr><td>Nicel tahmin (kuantile)</td><td>Pinball Loss</td><td>Yok</td><td>Kuantil regresyon</td></tr>
+<tr><td>Regresyon (aykırı değer var)</td><td>Huber / MAE</td><td>Yok</td><td>Aykırı değerlere dayanıklı</td></tr>
+<tr><td>Nicel tahmin (kuantil)</td><td>Pinball Loss</td><td>Yok</td><td>Kuantil regresyon</td></tr>
 <tr><td>İkili sınıflama</td><td>BCE</td><td>Sigmoid</td><td>Olasılıksal yorum</td></tr>
 <tr><td>Çok sınıflı sınıflama</td><td>CE</td><td>Softmax</td><td>Standart</td></tr>
 <tr><td>Etiket gürültülü sınıflama</td><td>Label-smoothed CE</td><td>Softmax</td><td>Aşırı güveni önler</td></tr>
 <tr><td>Dengesiz sınıflama / tespit</td><td>Focal</td><td>Sigmoid/Softmax</td><td>Zor örnek odağı</td></tr>
-<tr><td>SVM tarzı margin</td><td>Hinge</td><td>Yok (raw)</td><td>Margin maksimize</td></tr>
+<tr><td>SVM tarzı marjin</td><td>Hinge</td><td>Yok (raw)</td><td>Marjini büyütür</td></tr>
 <tr><td>Distillation / VAE</td><td>KL</td><td>Softmax</td><td>Dağılımlar arası</td></tr>
 <tr><td>Yüz tanıma (embedding)</td><td>Triplet / ArcFace</td><td>L2-norm</td><td>Mesafe öğrenimi</td></tr>
 <tr><td>Generative (GAN)</td><td>Adversarial (BCE varyantı)</td><td>Sigmoid</td><td>Min-max oyun</td></tr>
@@ -740,7 +740,7 @@ def focal_loss(logits, target, gamma=2.0):
     return ((1 - pt) ** gamma * ce).mean()</pre>
 
 <div class="tip-box">
-<b>Genel kural:</b> "with_logits" varyantını tercih et (BCE, CE) — ham logitlerle sayısal kararlı. Aktivasyonu loss'a koyma; loss'a logitleri ver. Kütüphane gerekli softmax/sigmoid'i içeride stabil yapar.
+<b>Genel kural:</b> "with_logits" varyantını tercih edin (BCE, CE). Bunlar ham logitlerle sayısal olarak kararlıdır. Kayıp fonksiyonuna aktivasyon koymayın, ona logit verin. Kütüphane gerekli softmax ve sigmoid işlemlerini içeride kararlı biçimde yapar.
 </div>
 
 <!-- ===================================================== -->
@@ -748,16 +748,16 @@ def focal_loss(logits, target, gamma=2.0):
 <!-- ===================================================== -->
 <h2 id="cozumlu-ornekler">✍️ Çözümlü Örnekler</h2>
 
-<div class="info-box"><b>Örnek 1 (Kolay) — MSE ve MAE</b><br><b>Soru:</b> $y=(1,\,4)$, $\hat y=(2,\,2)$ için MSE ve MAE'yi hesaplayın. Hangisi büyük hatayı daha çok cezalandırır?</div>
+<div class="info-box"><b>Örnek 1 (Kolay) — MSE ve MAE</b><br><b>Soru:</b> $y=(1,\,4)$ ve $\hat y=(2,\,2)$ için MSE ve MAE'yi hesaplayın. Hangisi büyük hatayı daha çok cezalandırır?</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>Hatalar: $e = y-\hat y = (-1,\ 2)$.</li>
 <li>MSE $= \dfrac{(-1)^2 + 2^2}{2} = \dfrac{1+4}{2} = 2.5$.</li>
 <li>MAE $= \dfrac{|-1| + |2|}{2} = \dfrac{3}{2} = 1.5$.</li>
-<li>MSE'de ikinci örnek toplam kaybın $4/5 = \%80$'ini oluşturur; MAE'de ise $2/3 \approx \%67$'sini.</li>
+<li>MSE'de ikinci örnek toplam kaybın $4/5 = \%80$'ini oluşturur. MAE'de bu pay $2/3 \approx \%67$'dir.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> MSE $=2.5$, MAE $=1.5$. Kare alma büyük hatanın payını büyütür.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> MSE'yi RMSE ile karıştırmak. RMSE $=\sqrt{2.5}=1.58$, hedefle aynı birimdedir; MSE ise birimin karesidir.</div>
+<div class="success-box"><b>Sonuç:</b> MSE $=2.5$, MAE $=1.5$. Karesini almak, büyük hatanın payını artırır.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> MSE ile RMSE'yi karıştırmak. RMSE $=\sqrt{2.5}=1.58$'dir ve hedefle aynı birimdedir. MSE ise birimin karesidir.</div>
 
 <div class="info-box"><b>Örnek 2 (Kolay) — Binary Cross-Entropy</b><br><b>Soru:</b> Model $\hat y = 0.8$ veriyor. Gerçek etiket (a) $y=1$, (b) $y=0$ ise BCE nedir?</div>
 <p><b>Çözüm (adım adım):</b></p>
@@ -765,74 +765,74 @@ def focal_loss(logits, target, gamma=2.0):
 <li>(a) $y=1$: ikinci terim sıfırlanır → $L = -\ln 0.8 = 0.2231$.</li>
 <li>(b) $y=0$: birinci terim sıfırlanır → $L = -\ln(1-0.8) = -\ln 0.2 = 1.6094$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> (a) 0.223, (b) 1.609. Kendinden emin ama yanlış tahmin ~7 kat daha fazla ceza alır.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> $\log$'u 10 tabanında almak. Derin öğrenme kütüphaneleri <b>doğal logaritma</b> ($\ln$) kullanır; $\ln 2 = 0.693$ "rastgele tahmin" referansıdır.</div>
+<div class="success-box"><b>Sonuç:</b> (a) 0.223, (b) 1.609. Kendinden emin ama yanlış tahmin, yaklaşık 7 kat daha fazla ceza alır.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Logaritmayı 10 tabanında almak. Derin öğrenme kütüphaneleri <b>doğal logaritma</b> ($\ln$) kullanır. $\ln 2 = 0.693$ ise rastgele tahmin için referans değeridir.</div>
 
-<div class="info-box"><b>Örnek 3 (Orta) — Huber loss ve gradienti</b><br><b>Soru:</b> $\delta=1$, hatalar $e=(0.3,\ -2.5)$. Ortalama Huber kaybını ve her hataya göre türevi bulun.</div>
+<div class="info-box"><b>Örnek 3 (Orta) — Huber kaybı ve gradient'i</b><br><b>Soru:</b> $\delta=1$ ve hatalar $e=(0.3,\ -2.5)$. Ortalama Huber kaybını ve her hataya göre türevi bulun.</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>$|0.3| \le 1$ → karesel bölge: $\tfrac12(0.3)^2 = 0.045$; türev $\partial L/\partial e = e = 0.3$.</li>
-<li>$|-2.5| > 1$ → doğrusal bölge: $1\cdot(2.5 - 0.5) = 2.0$; türev $\delta\cdot\mathrm{sign}(e) = -1$.</li>
+<li>$|0.3| \le 1$, yani karesel bölge: $\tfrac12(0.3)^2 = 0.045$. Türev $\partial L/\partial e = e = 0.3$.</li>
+<li>$|-2.5| > 1$, yani doğrusal bölge: $1\cdot(2.5 - 0.5) = 2.0$. Türev $\delta\cdot\mathrm{sign}(e) = -1$.</li>
 <li>Ortalama: $(0.045 + 2.0)/2 = 1.0225$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> $L = 1.0225$; türevler $(0.3,\ -1)$ (ortalama için ayrıca $1/N=1/2$ ile çarpılır). Büyük hatanın gradienti $\pm\delta$ ile sınırlı kalır; MSE'de bu $2e=-5$ olurdu.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Doğrusal bölgede $\delta|e|$ yazıp $-\tfrac12\delta^2$ terimini unutmak; o terim olmadan $|e|=\delta$'da fonksiyon sıçrar (süreksiz olur).</div>
+<div class="success-box"><b>Sonuç:</b> $L = 1.0225$; türevler $(0.3,\ -1)$. Ortalama için ayrıca $1/N=1/2$ ile çarpılır. Büyük hatanın gradient'i $\pm\delta$ ile sınırlıdır. MSE'de bu değer $2e=-5$ olurdu.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Doğrusal bölgede $\delta|e|$ yazıp $-\tfrac12\delta^2$ terimini unutmak. Bu terim olmadan $|e|=\delta$ noktasında fonksiyon sıçrar ve süreksiz olur.</div>
 
-<div class="info-box"><b>Örnek 4 (Orta) — Hinge vs BCE: "yeterince doğru" ne zaman?</b><br><b>Soru:</b> İkili sınıflamada ham skor $s=3$, gerçek sınıf pozitif. Hinge ($y=+1$) ve logit üzerinden BCE ($y=1$) kayıplarını ve skora göre gradientlerini karşılaştırın.</div>
+<div class="info-box"><b>Örnek 4 (Orta) — Hinge ile BCE: "yeterince doğru" ne zaman?</b><br><b>Soru:</b> İkili sınıflamada ham skor $s=3$ ve gerçek sınıf pozitiftir. Hinge ($y=+1$) ve logit üzerinden BCE ($y=1$) kayıplarını ve skora göre gradient'lerini karşılaştırın.</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>Hinge: $y s = 3 \ge 1$ → $L = \max(0,\,1-3) = 0$, gradient $0$.</li>
 <li>BCE (sigmoid'li): $\hat y = \sigma(3) = 0.9526$, $L = -\ln 0.9526 = \ln(1+e^{-3}) = 0.0486$.</li>
-<li>BCE gradienti: $\partial L/\partial s = \hat y - y = 0.9526 - 1 = -0.0474$.</li>
+<li>BCE gradient'i: $\partial L/\partial s = \hat y - y = 0.9526 - 1 = -0.0474$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> Hinge tamamen durur (margin sağlandı); BCE hâlâ küçük bir itme yapar ($-0.047$) — skoru daha da büyütmek ister. CE "hiçbir zaman tam memnun olmaz".</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Hinge için etiketleri $\{0,1\}$ kodlamak. Hinge formülü $y\in\{-1,+1\}$ ister; $y=0$ ile her örnekte kayıp 1 olur.</div>
+<div class="success-box"><b>Sonuç:</b> Hinge tamamen durur, çünkü marjin sağlanmıştır. BCE ise hâlâ küçük bir itme yapar ($-0.047$) ve skoru daha da büyütmek ister. CE hiçbir zaman tam memnun olmaz.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Hinge için etiketleri $\{0,1\}$ ile kodlamak. Hinge formülü $y\in\{-1,+1\}$ ister. $y=0$ ile her örnekte kayıp 1 olur.</div>
 
 <div class="info-box"><b>Örnek 5 (Zor) — Dengesiz batch'te Focal Loss</b><br><b>Soru:</b> Batch'te 1 zor örnek ($\hat y_t = 0.2$) ve 100 kolay örnek ($\hat y_t = 0.95$) var. CE ve Focal ($\gamma=2$) ile zor örneğin toplam kayıptaki payını bulun.</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>CE: zor $= -\ln 0.2 = 1.6094$; kolay her biri $= -\ln 0.95 = 0.0513$, 100 tanesi $= 5.1293$.</li>
+<li>CE: zor örnek $= -\ln 0.2 = 1.6094$. Kolay her biri $= -\ln 0.95 = 0.0513$, 100 tanesi $= 5.1293$.</li>
 <li>CE'de zor örneğin payı: $1.6094 / (1.6094 + 5.1293) = \%23.9$.</li>
-<li>Focal: zor $= (1-0.2)^2 \cdot 1.6094 = 0.64\cdot1.6094 = 1.0300$; kolay her biri $= (0.05)^2\cdot 0.0513 = 1.28\times10^{-4}$, 100 tanesi $= 0.0128$.</li>
+<li>Focal: zor örnek $= (1-0.2)^2 \cdot 1.6094 = 0.64\cdot1.6094 = 1.0300$. Kolay her biri $= (0.05)^2\cdot 0.0513 = 1.28\times10^{-4}$, 100 tanesi $= 0.0128$.</li>
 <li>Focal'da zor örneğin payı: $1.0300/(1.0300+0.0128) = \%98.8$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> CE'de kayıp (ve gradient) %76 oranında kolay örneklerden gelir; Focal'da zor örnek %98.8 pay alır → model öğrenme bütçesini zor örneğe ayırır.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> $\gamma$'yı çok büyük seçmek ($\gamma=5$): orta zorluktaki örnekler de susar, eğitim yavaşlar. Pratikte $\gamma=2$ ve sınıf ağırlığı $\alpha=0.25$ iyi bir başlangıçtır.</div>
+<div class="success-box"><b>Sonuç:</b> CE'de kaybın ve gradient'in yaklaşık %76'sı kolay örneklerden gelir. Focal'da zor örnek %98.8 pay alır. Model, öğrenme bütçesini zor örneğe ayırır.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> $\gamma$'yı çok büyük seçmek ($\gamma=5$). Orta zorluktaki örnekler de susar ve eğitim yavaşlar. Pratikte $\gamma=2$ ve sınıf ağırlığı $\alpha=0.25$ iyi bir başlangıçtır.</div>
 
 <!-- ===================================================== -->
 <!-- BÖLÜM SONU                                             -->
 <!-- ===================================================== -->
 <h3>Sık Yapılan Hatalar / Kavram Yanılgıları</h3>
 <ul>
-<li><b>Kayıp değerini doğruluk (accuracy) sanmak.</b> Kayıp $0.30$'dan $0.25$'e düşerken doğruluk aynı kalabilir: CE, doğru sınıflandırılmış örneklerin olasılığını da artırmaya devam eder. Kayıp optimize edilir, metrik raporlanır; ikisi farklı şeylerdir.</li>
-<li><b>Farklı loss'ların sayılarını karşılaştırmak.</b> "MSE 0.51, Huber 0.26 olduğuna göre Huber daha iyi model" çıkarımı anlamsızdır; farklı ölçeklerde ölçülen değerlerdir. Modeller aynı metrikle (ör. test MAE) karşılaştırılmalıdır.</li>
-<li><b>Sınıflamada MSE kullanmak.</b> Sigmoid/softmax ile MSE, gradientte $\sigma'(z)$ çarpanı bıraktığı için "çok emin ama yanlış" örneklerde öğrenmeyi yavaşlatır (bkz. 6.4). Sınıflamada varsayılan seçim CE'dir.</li>
-<li><b>Ortalama ile toplamı karıştırmak:</b> <code>reduction='sum'</code> kullanmak gradienti batch boyutuyla ölçekler; batch boyutu değişince öğrenme oranının da yeniden ayarlanması gerekir.</li>
+<li><b>Kayıp değerini doğrulukla (accuracy) karıştırmak.</b> Kayıp $0.30$'dan $0.25$'e düşerken doğruluk aynı kalabilir. CE, doğru sınıflanan örneklerin olasılığını artırmaya devam eder. Kayıp optimize edilir, metrik raporlanır. İkisi farklı şeylerdir.</li>
+<li><b>Farklı kayıpların değerlerini karşılaştırmak.</b> "MSE 0.51, Huber 0.26 olduğuna göre Huber daha iyi model" çıkarımı anlamsızdır. Bu değerler farklı ölçeklerde ölçülmüştür. Modeller aynı metrikle (ör. test MAE) karşılaştırılmalıdır.</li>
+<li><b>Sınıflamada MSE kullanmak.</b> Sigmoid veya softmax ile MSE, gradient'te $\sigma'(z)$ çarpanı bırakır. Bu, "çok emin ama yanlış" örneklerde öğrenmeyi yavaşlatır (bkz. 6.4). Sınıflamada varsayılan seçim CE'dir.</li>
+<li><b>Ortalama ile toplamı karıştırmak:</b> <code>reduction='sum'</code> kullanmak gradient'i batch boyutuyla ölçekler. Batch boyutu değişirse öğrenme oranının da yeniden ayarlanması gerekir.</li>
 </ul>
 
 <h3>Alıştırmalar</h3>
 <ol>
 <li>$y = (2,\ 0,\ 4)$, $\hat y = (1,\ 0,\ 7)$ için MSE, MAE ve Huber ($\delta=1$) kayıplarını hesaplayın. <i>(Cevap: hatalar $(1,0,-3)$; MSE $= 10/3 \approx 3.33$; MAE $= 4/3 \approx 1.33$; Huber $= (0.5 + 0 + 2.5)/3 = 1.0$.)</i></li>
-<li>3 sınıflı bir problemde model her sınıfa eşit olasılık ($1/3$) veriyor. CE kaybı kaçtır? <i>(Cevap: $-\ln(1/3) = \ln 3 \approx 1.099$ — $K$ sınıfta rastgele tahminin referans kaybı $\ln K$'dir.)</i></li>
+<li>3 sınıflı bir problemde model her sınıfa eşit olasılık ($1/3$) veriyor. CE kaybı kaçtır? <i>(Cevap: $-\ln(1/3) = \ln 3 \approx 1.099$. $K$ sınıfta rastgele tahminin referans kaybı $\ln K$'dir.)</i></li>
 <li>Focal loss'ta ($\gamma=2$) $\hat y_t = 0.8$ olan bir örneğin kaybı CE'ye göre kaç kat bastırılır? <i>(Cevap: $(1-0.8)^2 = 0.04$, yani 25 kat.)</i></li>
 </ol>
 
 <h2>📋 Bölüm Özeti</h2>
 
 <table>
-<tr><th>Loss</th><th>Çıkış uzayı</th><th>Anahtar formül</th><th>Türev özellik</th></tr>
-<tr><td>MSE</td><td>$\mathbb{R}$</td><td>$\frac{1}{N}\sum (y-\hat y)^2$</td><td>Lineer artıyor (outlier)</td></tr>
+<tr><th>Kayıp</th><th>Çıkış uzayı</th><th>Anahtar formül</th><th>Türev özellik</th></tr>
+<tr><td>MSE</td><td>$\mathbb{R}$</td><td>$\frac{1}{N}\sum (y-\hat y)^2$</td><td>Lineer artar (aykırı değer)</td></tr>
 <tr><td>MAE</td><td>$\mathbb{R}$</td><td>$\frac{1}{N}\sum |y-\hat y|$</td><td>Sabit ±1/N</td></tr>
 <tr><td>Huber</td><td>$\mathbb{R}$</td><td>parçalı MSE/MAE</td><td>Sürekli geçiş</td></tr>
 <tr><td>BCE</td><td>$[0,1]$</td><td>$-y\log\hat y - (1-y)\log(1-\hat y)$</td><td>$\hat y - y$ (sigmoid öncesi logit'e göre)</td></tr>
 <tr><td>CE (softmax)</td><td>$\Delta^{K-1}$ (olasılık simpleksi: toplamı 1 olan $K$ pozitif sayı)</td><td>$-\sum y_k \log \hat y_k$</td><td>$\hat y - y$</td></tr>
 <tr><td>Hinge</td><td>$\mathbb{R}$ (skor)</td><td>$\max(0, 1-ys)$</td><td>0 veya −y</td></tr>
-<tr><td>KL</td><td>iki dağ.</td><td>$\sum P\log(P/Q)$</td><td>CE türevine eş</td></tr>
-<tr><td>Focal</td><td>$[0,1]$</td><td>$(1-\hat y_t)^\gamma \cdot \text{CE}$</td><td>Kolayları söndür</td></tr>
+<tr><td>KL</td><td>iki dağılım</td><td>$\sum P\log(P/Q)$</td><td>CE türevine eş</td></tr>
+<tr><td>Focal</td><td>$[0,1]$</td><td>$(1-\hat y_t)^\gamma \cdot \text{CE}$</td><td>Kolayları söndürür</td></tr>
 </table>
 
 <div class="info-box">
-<b>Sonraki Bölüm:</b> Modül 7'de <b>Optimizer'lar</b>'a geçeceğiz: SGD, Momentum, RMSprop, Adam, AdamW. Loss'u tanımladık; şimdi onu küçültmenin etkili yollarını göreceğiz.
+<b>Sonraki Bölüm:</b> Modül 7'de <b>Optimizer'ları</b> inceleyeceğiz: SGD, Momentum, RMSprop, Adam ve AdamW. Kaybı tanımladık. Şimdi onu küçültmenin etkili yollarını göreceğiz.
 </div>
 
 <p style="margin-top:32px;">
@@ -844,7 +844,7 @@ def focal_loss(logits, target, gamma=2.0):
 </p>
 
             </div>
-        </article>
+</article>
       </div>
     </div>
 

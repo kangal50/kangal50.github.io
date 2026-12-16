@@ -117,24 +117,24 @@
   <div class="viz-caption">x86 CPU 4 ring sunar ama OS'ler 2 kullanır. Ring 0 = kernel, Ring 3 = user. User → kernel geçişi syscall ile.</div>
 </div>
 
-<p>İşletim sistemi güvenliği = <b>CPU donanım özellikleri + OS tasarımı</b> birlikte. Temel taşlar: <b>ayrıcalıklı talimatlar</b>, <b>sanal bellek</b>, <b>syscall sınırı</b>, <b>süreç izolasyonu</b>.</p>
+<p>İşletim sistemi güvenliği, CPU donanım özellikleri ile OS tasarımının birlikte çalışmasıdır. Temel yapı taşları: <b>ayrıcalıklı talimatlar</b>, <b>sanal bellek</b>, <b>syscall sınırı</b> ve <b>süreç izolasyonu</b>.</p>
 
 <h3>📖 Terimler — Kısa Sözlük</h3>
 <ul>
-  <li><b>Ring / CPL (Current Privilege Level):</b> CPU'nun o anda hangi ayrıcalık seviyesinde çalıştığı; 0 = kernel, 3 = kullanıcı.</li>
-  <li><b>Syscall (sistem çağrısı):</b> kullanıcı programının kernel'den hizmet (dosya açma, ağ, bellek) istemesinin tek meşru yolu.</li>
-  <li><b>MMU (Memory Management Unit):</b> sanal adresleri sayfa tabloları (page table) yardımıyla fiziksel adreslere çeviren donanım birimi.</li>
-  <li><b>Sayfa (page):</b> belleğin yönetim birimi; x86-64'te tipik olarak 4 KiB. Her sayfanın izin bitleri vardır (okuma/yazma, kullanıcı/kernel, çalıştırılamaz-NX).</li>
-  <li><b>Side-channel (yan kanal):</b> veriye doğrudan değil, dolaylı bir etkisi (ör. erişim süresi, önbellek durumu) üzerinden ulaşmak.</li>
+  <li><b>Ring / CPL (Current Privilege Level):</b> CPU'nun o anda çalıştığı ayrıcalık seviyesi. 0 = kernel, 3 = kullanıcı.</li>
+  <li><b>Syscall (sistem çağrısı):</b> Kullanıcı programının kernel'den hizmet istemesinin tek meşru yolu. Örnek: dosya açma, ağ, bellek.</li>
+  <li><b>MMU (Memory Management Unit, bellek yönetim birimi):</b> Sanal adresleri sayfa tabloları (page table) ile fiziksel adreslere çeviren donanım birimi.</li>
+  <li><b>Sayfa (page):</b> Belleğin yönetim birimi. x86-64'te tipik boyutu 4 KiB'dir. Her sayfanın izin bitleri vardır: okuma/yazma, kullanıcı/kernel, çalıştırılamaz (NX).</li>
+  <li><b>Side-channel (yan kanal):</b> Veriye doğrudan değil, dolaylı bir etki üzerinden ulaşmak. Örnek: erişim süresi, önbellek durumu.</li>
 </ul>
-<p><b>Sezgi:</b> İşletim sistemini bir apartman gibi düşün. Kiracılar (süreçler) kendi dairelerinde (sanal adres uzayı) istediğini yapar ama binanın elektrik panosuna (donanım) dokunamaz; bir şey gerekirse kapıcıya (kernel) dilekçe verir (syscall). Kapıcı her dilekçeyi kontrol eder. Güvenliğin özü: kiracının <i>kapıcıyı atlayamaması</i> — bunu CPU'nun ring mekanizması ve MMU donanımsal olarak garanti eder.</p>
-<p style="font-size:0.9rem;color:#546E7A">Not: Yukarıdaki listede <code>IN/OUT</code> talimatları teknik olarak IOPL (I/O Privilege Level) ve I/O izin bit haritasıyla denetlenir; Linux varsayılan olarak kullanıcı modunda bunlara izin vermez, bu yüzden pratikte ayrıcalıklı talimat gibi davranırlar.</p>
-<p><b>Mini örnek — sayfa boyutu:</b> Sistemin sayfa boyutunu kabukta şöyle öğrenebilirsin. x86-64 Linux'ta tipik değer 4096 bayttır:</p>
+<p><b>Genel çerçeve:</b> Her süreç kendi sanal adres alanında çalışır. Süreç donanıma (disk, ağ kartı) doğrudan erişemez. Donanım isteği için kernel'e syscall ile başvurur. Kernel her isteği denetler. Güvenliğin özü: süreç kernel denetimini atlayamaz. CPU'nun ring mekanizması ve MMU bunu donanımla garanti eder.</p>
+<p style="font-size:0.9rem;color:#546E7A">Not: Yukarıdaki listedeki <code>IN/OUT</code> talimatları IOPL (I/O Privilege Level) ve I/O izin bit haritasıyla denetlenir. Linux, varsayılan olarak kullanıcı modunda bu talimatlara izin vermez. Bu nedenle pratikte ayrıcalıklı talimat gibi davranırlar.</p>
+<p><b>Mini örnek — sayfa boyutu:</b> Sistemin sayfa boyutunu kabukta öğrenebilirsin. x86-64 Linux'ta tipik değer 4096 bayttır:</p>
 <pre><code>$ getconf PAGESIZE
 4096
 $ echo $((2**12))
 4096</code></pre>
-<p>İki çıktının aynı olması, sayfanın 2<sup>12</sup> = 4 KiB olduğunu ve sanal adresin alt 12 bitinin sayfa içi ofset olduğunu gösterir. İzin bitleri (okuma, yazma, çalıştırma) bu sayfa birimi için tutulur; bu yüzden kernel bir sayfanın tamamını aynı izinle işaretler.</p>
+<p>İki çıktı aynıysa sayfa 2<sup>12</sup> = 4 KiB'dir. Sanal adresin alt 12 biti sayfa içi ofsettir. İzin bitleri (okuma, yazma, çalıştırma) sayfa birimi için tutulur. Bu nedenle kernel bir sayfanın tamamını aynı izinle işaretler.</p>
 
 
 <h3>🔐 Privilege Levels (x86 Ring)</h3>
@@ -146,8 +146,8 @@ IN / OUT       # I/O port (disk, ağ kartı) — IOPL ile denetlenir
 MOV CR0, eax   # kontrol register (paging aç/kapa)
 
 # User mode bu talimatları çalıştırırsa: #GP (General Protection Fault) → SIGSEGV</code></pre>
-<p><b>Bu engel nasıl işler?</b> CPU her talimatı çözerken o anki ayrıcalık seviyesine (CPL) bakar. Ring 3'te çalışan bir süreç <code>CLI</code> gibi ayrıcalıklı bir talimat denediğinde CPU talimatı <i>hiç çalıştırmaz</i>; bunun yerine bir istisna (exception) üretir ve kontrolü kernel'in istisna işleyicisine verir. Kernel de "bu süreç kuralı çiğnedi" diyerek sürece <code>SIGSEGV</code> sinyali gönderir ve süreç genellikle sonlanır. Yani kontrol yazılımla değil, <b>donanımla</b> yapılır: kernel'in her talimatı tek tek denetlemesine gerek kalmaz, CPU bunu bedavaya yapar.</p>
-<p>Bir benzetme: Kiracı elektrik panosunu açmaya çalıştığında pano kilitlidir (donanım engeli) ve alarm kapıcıya gider (istisna → kernel). Kapıcı kiracıyı uyarır ya da binadan çıkarır (sinyal). Önemli olan, kilidin kapıcının dikkatine bağlı olmamasıdır.</p>
+<p><b>Bu engel nasıl işler?</b> CPU her talimatı çözerken o anki ayrıcalık seviyesine (CPL) bakar. Ring 3'te çalışan bir süreç CLI gibi ayrıcalıklı bir talimat çalıştırmaya çalışırsa, CPU talimatı çalıştırmaz. Bunun yerine bir istisna (exception) üretir ve denetimi kernel'in istisna işleyicisine verir. Kernel süreci kuralı çiğnediği için SIGSEGV sinyali gönderir. Süreç genellikle sonlanır. Kontrol yazılımla değil, <b>donanımla</b> yapılır. Kernel her talimatı tek tek denetlemez. CPU bu denetimi kendisi yapar.</p>
+<p>Donanım engeli şöyle çalışır: Ring 3 süreç ayrıcalıklı talimata ulaşamaz. Engel donanımdadır, kernel'in dikkatine bağlı değildir. Ayrıcalıklı talimat denendiğinde CPU istisna üretir. Kernel bu durumda süreci sonlandırabilir.</p>
 
 <h3>📞 System Call — User-Kernel Köprüsü</h3>
 <pre><code># Linux: syscall talimatı Ring 3 → Ring 0 geçişi
@@ -164,12 +164,12 @@ syscall            # → kernel entry point
 strace -e trace=openat,read,write cat /etc/hostname</code></pre>
 <p><b>Syscall sırasında adım adım ne olur?</b> Yukarıdaki <code>write</code> örneğini izleyelim:</p>
 <ol>
-  <li><b>Hazırlık (Ring 3):</b> Program sistem çağrısı numarasını (<code>rax = 1</code>) ve argümanları register'lara koyar; <code>syscall</code> talimatını çalıştırır.</li>
-  <li><b>Geçiş:</b> CPU, CPL'yi 0 yapar ve önceden kernel'in belirlediği <i>sabit</i> bir giriş adresine (entry point) atlar. Kullanıcı, kernel'in neresine atlanacağını seçemez — bu, kapıcıyı atlayamamanın donanım garantisidir.</li>
-  <li><b>Doğrulama (Ring 0):</b> Kernel, numaranın geçerli olup olmadığını ve argümanları kontrol eder: <code>fd = 1</code> bu sürece ait açık bir dosya mı, <code>rsi</code>'deki adres gerçekten kullanıcı belleğinde mi, süreç bu dosyaya yazma iznine sahip mi?</li>
-  <li><b>İşlem ve dönüş:</b> Veri <code>copy_from_user()</code> ile güvenli şekilde kernel'e kopyalanır, iş yapılır, sonuç (yazılan bayt sayısı veya negatif hata kodu) <code>rax</code>'a konur ve <code>sysret</code> ile Ring 3'e dönülür.</li>
+  <li><b>Hazırlık (Ring 3):</b> Program sistem çağrısı numarasını (<code>rax = 1</code>) ve argümanları register'lara yerleştirir. Ardından <code>syscall</code> talimatını çalıştırır.</li>
+  <li><b>Geçiş:</b> CPU, CPL'yi 0 yapar. Kernel'in önceden belirlediği <i>sabit</i> bir giriş adresine (entry point) atlar. Kullanıcı atlanacak adresi seçemez. Bu, donanım garantisidir.</li>
+  <li><b>Doğrulama (Ring 0):</b> Kernel, numaranın geçerli olduğunu ve argümanları denetler. <code>fd = 1</code> bu sürece ait açık bir dosya mı? <code>rsi</code>'deki adres gerçekten kullanıcı belleğinde mi? Süreç bu dosyaya yazma iznine sahip mi?</li>
+  <li><b>İşlem ve dönüş:</b> Veri <code>copy_from_user()</code> ile güvenli biçimde kernel'e kopyalanır. İş yapılır. Sonuç (yazılan bayt sayısı veya negatif hata kodu) <code>rax</code>'a konur. <code>sysret</code> ile Ring 3'e dönülür.</li>
 </ol>
-<p>Üçüncü adım güvenliğin kalbidir: kernel için syscall argümanları <b>güvenilmeyen girdidir</b>. Mini örnek: Kötü niyetli bir program <code>write(1, 0xffffffff81000000, 13)</code> çağırıp kernel belleğindeki bir adresi "buffer" olarak verirse, kernel bu adresin kullanıcı alanında olmadığını görür ve <code>-EFAULT</code> (Bad address) döner; aksi halde program kernel belleğini ekrana yazdırarak okuyabilirdi. Modern CPU'larda <b>SMAP</b> (Supervisor Mode Access Prevention) ve <b>SMEP</b> (Supervisor Mode Execution Prevention) bu kuralı donanımla da destekler: kernel, açıkça izin vermedikçe kullanıcı belleğine erişemez veya oradaki kodu çalıştıramaz.</p>
+<p>Üçüncü adım güvenliğin merkezidir: kernel için syscall argümanları <b>güvenilmeyen girdidir</b>. Örnek: Kötü niyetli bir program <code>write(1, 0xffffffff81000000, 13)</code> çağırır. Bu adres kernel belleğindedir. Kernel, adresin kullanıcı alanında olmadığını görür ve <code>-EFAULT</code> (Bad address) döner. Bu kontrol olmasaydı program kernel belleğini ekrana yazdırarak okuyabilirdi. Modern CPU'larda <b>SMAP</b> (Supervisor Mode Access Prevention) ve <b>SMEP</b> (Supervisor Mode Execution Prevention) bu kuralı donanımla destekler. Kernel, açıkça izin vermedikçe kullanıcı belleğine erişemez ve oradaki kodu çalıştıramaz.</p>
 <div class="viz-card">
   <div class="viz-title">📞 write() Sistem Çağrısının Yolculuğu</div>
   <svg class="viz-svg" viewBox="0 0 720 260" xmlns="http://www.w3.org/2000/svg">
@@ -214,7 +214,7 @@ strace -e trace=openat,read,write cat /etc/hostname</code></pre>
   </svg>
   <div class="viz-caption">Kullanıcı kodu kernel'in neresine gireceğini seçemez; giriş noktası sabittir ve doğrulama Ring 0'da yapılır.</div>
 </div>
-<div class="dikkat">⚠️ <b>Dikkat:</b> <code>printf()</code> veya <code>fopen()</code> sistem çağrısı <i>değildir</i>; bunlar libc kütüphane fonksiyonlarıdır ve içeride <code>write</code> veya <code>openat</code> syscall'larını çağırır. Güvenlik sınırı libc'de değil, syscall talimatındadır — bu yüzden seccomp gibi mekanizmalar (7. ders) kütüphane fonksiyonlarını değil syscall'ları filtreler.</div>
+<div class="dikkat">⚠️ <b>Dikkat:</b> <code>printf()</code> veya <code>fopen()</code> sistem çağrısı <i>değildir</i>. Bunlar libc kütüphane fonksiyonlarıdır. İçeride <code>write</code> veya <code>openat</code> syscall'larını çağırırlar. Güvenlik sınırı libc'de değil, syscall talimatındadır. Bu nedenle seccomp gibi mekanizmalar (7. ders) kütüphane fonksiyonlarını değil, syscall'ları filtreler.</div>
 
 
 <h3>🧱 Süreç İzolasyonu — Sanal Bellek</h3>
@@ -247,20 +247,20 @@ strace -e trace=openat,read,write cat /etc/hostname</code></pre>
   <div class="viz-caption">Her sürecin kendi sanal adres uzayı vardır (0x0'dan başlar). MMU (donanım) çevirisini yapar. Bir süreç diğerini OKUYAMAZ — donanım engeller.</div>
 </div>
 
-<p><b>Çeviri nasıl yapılır?</b> MMU, sanal adresi iki parçaya böler: <i>sayfa numarası</i> ve sayfa içindeki <i>ofset</i>. 4 KiB = 2<sup>12</sup> bayt olduğu için adresin son 12 biti ofsettir. Mini örnek: sanal adres <code>0x7ffd1234</code> → sayfa numarası <code>0x7ffd1</code>, ofset <code>0x234</code>. MMU, sürecin sayfa tablosunda <code>0x7ffd1</code> girdisini bulur; girdi "fiziksel çerçeve 0x3a2b5" diyorsa fiziksel adres <code>0x3a2b5234</code> olur. Her süreç <i>kendi</i> sayfa tablosuna sahip olduğundan, A ve B aynı sanal adresi kullansa bile farklı fiziksel çerçevelere ulaşır.</p>
-<p>Sayfa tablosu girdisi yalnızca adres değil, <b>izin bitleri</b> de taşır: <b>U/S</b> (kullanıcı mı kernel mi erişebilir), <b>R/W</b> (yazılabilir mi), <b>NX</b> (çalıştırılabilir mi). Bir erişim bu bitlerle çelişirse veya sayfa hiç eşlenmemişse CPU <i>page fault</i> üretir; kernel durumu inceler ve meşru değilse sürece <code>SIGSEGV</code> gönderir. "Segmentation fault" hatasının arkasında yatan mekanizma budur.</p>
-<div class="dikkat">⚠️ <b>Dikkat:</b> "Süreçler hiç bellek paylaşmaz" ifadesi tam doğru değildir. Kernel, salt-okunur sayfaları (ör. <code>libc.so</code> kodu) birçok süreç arasında aynı fiziksel çerçeveyle paylaştırır; <code>fork()</code> sonrası ise <i>copy-on-write</i> ile sayfalar ancak biri yazana kadar ortaktır. İzolasyonu bozmayan şey, paylaşılan sayfaların salt-okunur işaretlenmesi ve yazma girişiminde kernel'in kopya oluşturmasıdır.</div>
-<p><b>Kernel'e girişin tek yolu syscall değil:</b> CPU, kullanıcı modundan kernel moduna üç yolla geçer: (1) <b>sistem çağrısı</b> (programın kendi isteğiyle), (2) <b>istisna</b> (exception; ör. izinsiz sayfaya erişimde page fault, sıfıra bölme), (3) <b>donanım kesmesi</b> (interrupt; ör. ağ kartından paket gelmesi ya da zamanlayıcı). Zamanlayıcı kesmesi güvenlik açısından özellikle önemlidir: kernel, belirli aralıklarla CPU'nun kontrolünü zorla geri alır. Böylece sonsuz döngüye giren ya da kötü niyetli bir süreç CPU'yu tekeline alamaz (<b>önleyici çoklu görev</b>, preemptive multitasking); bu, CIA üçlüsündeki erişilebilirliğin donanım düzeyindeki güvencesidir. Üç yolun ortak noktası, CPU'nun her seferinde kernel'in önceden belirlediği sabit giriş noktalarına atlamasıdır; kullanıcı kodu kernel'in ortasına "dalamaz".</p>
+<p><b>Çeviri nasıl yapılır?</b> MMU, sanal adresi iki parçaya böler: <i>sayfa numarası</i> ve sayfa içindeki <i>ofset</i>. 4 KiB = 2<sup>12</sup> bayt olduğu için adresin son 12 biti ofsettir. Örnek: sanal adres <code>0x7ffd1234</code> için sayfa numarası <code>0x7ffd1</code>, ofset <code>0x234</code>'tür. MMU, sürecin sayfa tablosunda <code>0x7ffd1</code> girdisini bulur. Girdi fiziksel çerçeve <code>0x3a2b5</code>'i gösteriyorsa fiziksel adres <code>0x3a2b5234</code> olur. Her süreç kendi sayfa tablosuna sahiptir. Bu nedenle A ve B aynı sanal adresi kullansa bile farklı fiziksel çerçevelere ulaşır.</p>
+<p>Sayfa tablosu girdisi yalnızca adres değil, <b>izin bitleri</b> de taşır: <b>U/S</b> (kullanıcı mı, kernel mi erişebilir), <b>R/W</b> (yazılabilir mi), <b>NX</b> (çalıştırılabilir mi). Erişim bu bitlerle çelişirse ya da sayfa hiç eşlenmemişse CPU <i>page fault</i> üretir. Kernel durumu inceler. Meşru değilse sürece <code>SIGSEGV</code> gönderir. "Segmentation fault" hatasının arkasındaki mekanizma budur.</p>
+<div class="dikkat">⚠️ <b>Dikkat:</b> "Süreçler hiç bellek paylaşmaz" ifadesi tam doğru değildir. Kernel, salt okunur sayfaları (ör. <code>libc.so</code> kodu) birçok süreç arasında aynı fiziksel çerçeveyle paylaştırır. <code>fork()</code> sonrasında <i>copy-on-write</i> yöntemiyle sayfalar, biri yazana kadar ortaktır. İzolasyonu bozmayan şey şudur: paylaşılan sayfalar salt okunur işaretlenir. Yazma girişiminde kernel kopya oluşturur.</div>
+<p><b>Kernel'e girişin tek yolu syscall değildir:</b> CPU, kullanıcı modundan kernel moduna üç yolla geçer: (1) <b>sistem çağrısı</b>: programın kendi isteğiyle. (2) <b>İstisna</b> (exception): ör. izinsiz sayfa erişiminde page fault, sıfıra bölme. (3) <b>Donanım kesmesi</b> (interrupt): ör. ağ kartından paket gelmesi, zamanlayıcı. Zamanlayıcı kesmesi güvenlik açısından önemlidir. Kernel, belirli aralıklarla CPU'nun kontrolünü geri alır. Sonsuz döngüye giren ya da kötü niyetli bir süreç CPU'yu tekeline alamaz. Bu yönteme <b>önleyici çoklu görev</b> (preemptive multitasking) denir. Bu, CIA üçlüsündeki erişilebilirliğin donanım düzeyindeki güvencesidir. Üç yolun ortak noktası şudur: CPU her seferinde kernel'in önceden belirlediği sabit giriş noktalarına atlar. Kullanıcı kodu kernel'in ortasına giremez.</p>
 
-<p><b>Teorik çerçeve — referans izleyici (reference monitor):</b> Bu derste gördüğün mekanizmaların hepsi, 1970'lerde tanımlanmış bir fikrin uygulamasıdır. Bir erişim denetim mekanizmasının güvenilir olması için üç koşul gerekir: (1) <b>tam aracılık</b> (complete mediation) — her erişim istisnasız denetlenir (syscall sınırı ve MMU); (2) <b>kurcalanamazlık</b> (tamper-proof) — denetleyicinin kendisi denetlenenler tarafından değiştirilemez (kernel Ring 0'da ve kendi korumalı belleğinde durur); (3) <b>doğrulanabilirlik</b> (verifiable) — analiz edilebilecek kadar küçük ve basittir. Üçüncü koşul, milyonlarca satırlık monolitik kernel'lerin en zayıf yanıdır; mikro-çekirdek (microkernel) tasarımlarının ve formel olarak doğrulanmış seL4 gibi çekirdeklerin varlık nedeni de budur.</p>
+<p><b>Teorik çerçeve — referans izleyici (reference monitor):</b> Bu derste gördüğün mekanizmalar, 1970'lerde tanımlanmış bir fikrin uygulamasıdır. Bir erişim denetim mekanizmasının güvenilir olması için üç koşul gerekir. (1) <b>Tam aracılık</b> (complete mediation): Her erişim istisnasız denetlenir (syscall sınırı ve MMU). (2) <b>Kurcalanamazlık</b> (tamper-proof): Denetleyici, denetlenenler tarafından değiştirilemez. Kernel Ring 0'da ve kendi korumalı belleğinde durur. (3) <b>Doğrulanabilirlik</b> (verifiable): Denetleyici, analiz edilebilecek kadar küçük ve basit olmalıdır. Üçüncü koşul, milyonlarca satırlık monolitik kernel'lerin en zayıf yanıdır. Mikro çekirdek (microkernel) tasarımlarının ve formel olarak doğrulanmış seL4 gibi çekirdeklerin varlık nedeni budur.</p>
 
-<p>Donanımın sağladığı bu temel taşlar her işletim sisteminde aynıdır; farklılaşan, OS'nin bunların üzerine kurduğu yetkilendirme katmanlarıdır.</p>
-<p><b>Somut örnek — bir sürecin bellek haritası:</b> Linux, her süreç için sanal adres eşlemelerini <code>/proc/&lt;pid&gt;/maps</code> dosyasında gösterir. Kabukta kendi sürecinin haritasına bakabilirsin (tipik biçim; adresler her çalıştırmada değişir):</p>
+<p>Donanımın sağladığı bu temel yapı taşları her işletim sisteminde aynıdır. Farklılaşan, OS'nin bunların üzerine kurduğu yetkilendirme katmanlarıdır.</p>
+<p><b>Somut örnek — bir sürecin bellek haritası:</b> Linux, her süreç için sanal adres eşlemelerini <code>/proc/&lt;pid&gt;/maps</code> dosyasında gösterir. Kabukta kendi sürecinin haritasına bakabilirsin. Çıktı tipik bir biçimdedir; adresler her çalıştırmada değişir:</p>
 <pre><code>$ cat /proc/self/maps | head -n 3
 55d0c1a00000-55d0c1a02000 r--p 00000000 08:01 131095   /usr/bin/cat
 55d0c1a02000-55d0c1a07000 r-xp 00002000 08:01 131095   /usr/bin/cat
 55d0c1a07000-55d0c1a09000 r--p 00007000 08:01 131095   /usr/bin/cat</code></pre>
-<p>Sütunlar sırasıyla adres aralığı, izinler (r, w, x ve p = özel eşleme), ofset, aygıt, inode ve yoldur. Çalıştırılabilir kod sayfası <code>r-x</code>, yığın <code>rw-</code> olarak görünür. Yazma izni olmayan bir sayfaya yazmaya kalkışan süreç, çekirdek tarafından SIGSEGV ile durdurulur; izin bitleri MMU'nun denetlediği yerdir.</p>
+<p>Sütunlar sırasıyla şunlardır: adres aralığı, izinler (r, w, x ve p = özel eşleme), ofset, aygıt, inode ve yol. Çalıştırılabilir kod sayfası <code>r-x</code>, yığın <code>rw-</code> olarak görünür. Yazma izni olmayan bir sayfaya yazmaya çalışan süreç, kernel tarafından SIGSEGV ile durdurulur. İzin bitlerini MMU denetler.</p>
 
 <h3>🆚 Linux vs Windows — Güvenlik Karşılaştırma</h3>
 <table>
@@ -271,33 +271,33 @@ strace -e trace=openat,read,write cat /etc/hostname</code></pre>
   <tr><td>Sandboxing</td><td>namespaces + seccomp</td><td>AppContainer, Windows Sandbox</td></tr>
   <tr><td>Audit</td><td>auditd</td><td>Event Log (Security)</td></tr>
 </table>
-<p><b>Somut örnek (Linux) — UID tabanlı SUID kararı:</b> Parola değiştirme programı çoğu dağıtımda SUID bitiyle gelir:</p>
+<p><b>Somut örnek (Linux) — UID tabanlı SUID kararı:</b> Parola değiştirme programı çoğu dağıtımda SUID biti ile gelir:</p>
 <pre><code>$ ls -l /usr/bin/passwd
 -rwsr-xr-x 1 root root [boyut ve tarih] /usr/bin/passwd</code></pre>
-<p>Sahibi root ve SUID biti açık olduğu için program, kimin çalıştırdığından bağımsız olarak euid=0 ile koşar. Bu karar UID sayısına ve dosya sahipliğine dayanır; Windows'ta aynı rolü SID ve ACL ikilisi üstlenir.</p>
-<p><b>Somut örnek (Windows) — bütünlük seviyesi:</b> Komut isteminde <code>whoami /groups</code> çalıştırıldığında standart bir kullanıcının çıktısında şu satır yer alır:</p>
+<p>Sahibi root ve SUID biti açık olduğu için program, kimin çalıştırdığından bağımsız olarak euid=0 ile çalışır. Bu karar UID sayısına ve dosya sahipliğine dayanır. Windows'ta aynı rolü SID ve ACL ikilisi üstlenir.</p>
+<p><b>Somut örnek (Windows) — bütünlük seviyesi:</b> Komut isteminde <code>whoami /groups</code> çalıştırıldığında, standart bir kullanıcının çıktısında şu satır yer alır:</p>
 <pre><code>Mandatory Label\Medium Mandatory Level    Label    S-1-16-8192</code></pre>
-<p>Bu satır sürecin Integrity Level değerini gösterir (Medium = 8192). Yükseltilmiş bir oturumda aynı grup High Mandatory Level (S-1-16-12288) olarak görünür. Düşük seviyeli bir süreç, daha yüksek seviyeli bir nesneye yazamaz; bu, Biba'nın "no write up" kuralının Windows'taki uygulamasıdır.</p>
+<p>Bu satır sürecin Integrity Level değerini gösterir (Medium = 8192). Yükseltilmiş bir oturumda aynı grup High Mandatory Level (S-1-16-12288) olarak görünür. Düşük seviyeli bir süreç, daha yüksek seviyeli bir nesneye yazamaz. Bu, Biba modelindeki "no write up" kuralının Windows'taki uygulamasıdır.</p>
 
 <div class="uh-box">
   <div class="uh-title">🎓 Altında Ne Var? — Meltdown &amp; Spectre</div>
-  <p>2018'de keşfedilen bu zafiyetler, <b>CPU donanımının</b> güvenlik sınırını ihlal eder. Meltdown (Intel): user mode süreç speculative execution + cache side-channel ile kernel belleğini okuyabilir. Spectre (Intel+AMD+ARM): branch prediction'ı istismar ederek başka sürecin belleğine ulaşır. Yama: <b>KPTI</b> (Kernel Page Table Isolation) kernel mem'i user page table'dan çıkarır — %5-30 performans kaybı. Sistem güvenliği artık donanım mikroarşitektürüyle iç içedir.</p>
-  <p><b>Spekülatif yürütme ne demek?</b> Modern CPU'lar beklemekten kaçınmak için sonucu henüz bilinmeyen bir dalın (if) hangi yöne gideceğini tahmin eder ve talimatları önceden çalıştırır. Tahmin yanlışsa sonuçlar geri alınır — ama önbelleğe (cache) yüklenen veri izi kalır. Saldırgan, belirli bellek satırlarına erişim süresini ölçerek (önbellekteyse hızlı, değilse yavaş) geri alınan işlemin hangi veriye dokunduğunu çıkarır. Benzetme: Biri gizli bir mektubu okuyup yerine koymuş, ama masanın üstünde mektubun bıraktığı iz duruyor.</p>
-  <p><b>Savunma tarafında ne yapılır?</b> Linux, sistemin hangi donanım zafiyetlerinden etkilendiğini ve hangi önlemin açık olduğunu <code>/sys/devices/system/cpu/vulnerabilities/</code> altında raporlar; <code>grep . /sys/devices/system/cpu/vulnerabilities/*</code> komutu her zafiyet için "Not affected", "Mitigation: PTI" veya "Vulnerable" gibi bir satır yazdırır. Bir denetimde "Vulnerable" satırı görmek, CPU mikrokodu ve kernel güncellemesinin eksik olduğunun işaretidir. <code>mitigations=off</code> gibi performans için önlemleri kapatan boot parametreleri ise çok kiracılı (multi-tenant) sunucularda kesinlikle kullanılmamalıdır.</p>
+  <p>2018'de keşfedilen bu zafiyetler, <b>CPU donanımının</b> güvenlik sınırını ihlal eder. Meltdown (Intel): user mode süreç, spekülatif yürütme ve cache side-channel ile kernel belleğini okuyabilir. Spectre (Intel, AMD, ARM): branch prediction'ı istismar ederek başka sürecin belleğine ulaşır. Yama: <b>KPTI</b> (Kernel Page Table Isolation), kernel belleğini kullanıcı sayfa tablosundan çıkarır. Bunun performans kaybı %5-30'dur. Sistem güvenliği artık donanım mikro mimarisiyle iç içedir.</p>
+  <p><b>Spekülatif yürütme nedir?</b> Modern CPU'lar beklemeyi azaltmak için bir dalın (if) hangi yöne gideceğini tahmin eder. Talimatları önceden çalıştırır. Tahmin yanlışsa sonuçlar geri alınır. Ancak önbelleğe (cache) yüklenen veri izi kalır. Saldırgan, belirli bellek satırlarına erişim süresini ölçer. Erişim hızlıysa veri önbellektedir. Bu bilgiyle, geri alınan işlemin hangi veriye dokunduğu çıkarılır.</p>
+  <p><b>Savunma tarafında ne yapılır?</b> Linux, sistemin hangi donanım zafiyetlerinden etkilendiğini raporlar. Rapor <code>/sys/devices/system/cpu/vulnerabilities/</code> altındadır. <code>grep . /sys/devices/system/cpu/vulnerabilities/*</code> komutu her zafiyet için bir satır yazdırır. Satır "Not affected", "Mitigation: PTI" veya "Vulnerable" gibi bir değer alır. "Vulnerable" satırı, CPU mikrokodunun veya kernel güncellemesinin eksik olduğunu gösterir. <code>mitigations=off</code> gibi performans için önlemleri kapatan önyükleme parametreleri, çok kiracılı (multi-tenant) sunucularda kullanılmamalıdır.</p>
 </div>
 
 <div class="antipattern">
-  <b>❌ Anti-Pattern: Root'la Günlük İş.</b> Birçok başlangıç sysadmin sürekli root olarak çalışır — "her şeye yetkim olsun". İlk <code>rm -rf /</code> faciasında anlar. Doğrusu: <b>sudo</b> ile tek komut başına geçici yükselme, veya ayrı admin hesabı.
+  <b>❌ Anti-Pattern: Root ile günlük iş.</b> Birçok yeni sysadmin sürekli root olarak çalışır. Gerekçe: "her şeye yetkim olsun". İlk <code>rm -rf /</code> faciasında riski anlarlar. Doğrusu: <b>sudo</b> ile tek komut için geçici yükselme kullanmak veya ayrı bir admin hesabı açmak.
 </div>
-<p><b>Sahada — Ring 0'daki bir hatanın bedeli:</b> Temmuz 2024'te bir güvenlik yazılımının Windows kernel sürücüsüne gönderilen hatalı bir içerik güncellemesi, dünya genelinde milyonlarca bilgisayarın açılışta çökmesine (mavi ekran) yol açtı; havayolları, hastaneler ve bankalar saatlerce etkilendi. Ders açısından önemli olan nokta şudur: aynı hata kullanıcı modunda çalışan bir uygulamada olsaydı yalnızca o uygulama çökerdi. Ring 0'daki kodun hatası ise doğrudan tüm sistemi durdurur. Güvenlik ürünlerini kernel dışına (ör. eBPF ile doğrulanmış küçük programlara ya da kullanıcı alanına) taşıma tartışmalarının arkasında bu gerçek yatar.</p>
+<p><b>Sahada — Ring 0'daki bir hatanın bedeli:</b> Temmuz 2024'te bir güvenlik yazılımının Windows kernel sürücüsüne hatalı bir içerik güncellemesi gönderildi. Dünya genelinde milyonlarca bilgisayar açılışta çöktü (mavi ekran). Havayolları, hastaneler ve bankalar saatlerce etkilendi. Dersin önemli noktası şudur: Aynı hata kullanıcı modunda çalışan bir uygulamada olsaydı, yalnızca o uygulama çökerdi. Ring 0'daki hata ise tüm sistemi durdurur. Güvenlik ürünlerini kernel dışına taşıma tartışmalarının arkasında bu gerçek vardır. Örnek alternatifler: eBPF ile doğrulanmış küçük programlar veya kullanıcı alanı.</p>
 
 <h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
 <ul>
-  <li><b>"root kullanıcısı Ring 0'da çalışır":</b> Hayır. root bir <i>yazılım</i> kimliğidir (UID 0); root'un programları da Ring 3'te çalışır ve kernel'e syscall ile başvurur. root'un farkı, kernel'in onun isteklerine daha az "hayır" demesidir.</li>
-  <li><b>"Kernel modülleri ayrı ve korumalı çalışır":</b> Linux'ta yüklenen bir modül kernel ile aynı adres alanında, aynı Ring 0 yetkisiyle çalışır; hatalı veya zararlı bir modül tüm sistemi ele geçirebilir.</li>
+  <li><b>"root kullanıcısı Ring 0'da çalışır":</b> Hayır. root bir <i>yazılım</i> kimliğidir (UID 0). root'un programları da Ring 3'te çalışır ve kernel'e syscall ile başvurur. root'un farkı, kernel'in isteklerine daha az "hayır" demesidir.</li>
+  <li><b>"Kernel modülleri ayrı ve korumalı çalışır":</b> Linux'ta yüklenen bir modül, kernel ile aynı adres alanında ve aynı Ring 0 yetkisiyle çalışır. Hatalı ya da zararlı bir modül tüm sistemi ele geçirebilir.</li>
   <li><b>"Sanal bellek verileri şifreler":</b> Sanal bellek erişimi <i>ayırır</i>, şifrelemez. Fiziksel erişimi olan (ör. DMA ile) ya da kernel yetkisi kazanan biri belleği okuyabilir.</li>
-  <li><b>"Syscall'lar yalnızca performans konusudur":</b> Syscall sınırı aynı zamanda saldırı yüzeyidir; kernel açıklarının büyük kısmı bu arayüzden tetiklenir. seccomp'un (7. ders) amacı bu yüzeyi daraltmaktır.</li>
-  <li><b>"x86'nın 4 ring'i olduğuna göre OS'ler 4 seviye kullanır":</b> Yaygın işletim sistemleri yalnızca Ring 0 ve Ring 3'ü kullanır; sanallaştırmada hypervisor için donanım ayrı bir mod (ör. VMX root) sağlar.</li>
+  <li><b>"Syscall'lar yalnızca performans konusudur":</b> Syscall sınırı aynı zamanda saldırı yüzeyidir. Kernel açıklarının büyük kısmı bu arayüzden tetiklenir. seccomp'un (7. ders) amacı bu yüzeyi daraltmaktır.</li>
+  <li><b>"x86'nın 4 ring'i olduğuna göre OS'ler 4 seviye kullanır":</b> Yaygın işletim sistemleri yalnızca Ring 0 ve Ring 3'ü kullanır. Sanallaştırmada hypervisor için donanım ayrı bir mod (ör. VMX root) sağlar.</li>
 </ul>
 
 <h3>✍️ Çözümlü Örnekler</h3>
@@ -309,63 +309,63 @@ strace -e trace=openat,read,write cat /etc/hostname</code></pre>
   <li>(a) Saf CPU aritmetiği, kendi belleği → <b>syscall yok</b>.</li>
   <li>(b) Dosya sistemi erişimi → <b>evet</b>, <code>openat</code>.</li>
   <li>(c) Kendi belleğini okur → <b>yok</b>.</li>
-  <li>(d) Ekrana yazmak bir cihaza erişimdir → <b>evet</b>, sonunda <code>write(1, ...)</code> (libc tamponladığı için çağrı gecikmeli olabilir).</li>
-  <li>(e) Küçük isteklerde libc mevcut heap'ten verir → <b>çoğu zaman yok</b>; heap büyümesi gerekirse <code>brk</code> veya <code>mmap</code>.</li>
+  <li>(d) Ekrana yazmak bir cihaza erişimdir → <b>evet</b>, sonunda <code>write(1, ...)</code>. libc tamponladığı için çağrı gecikmeli olabilir.</li>
+  <li>(e) Küçük isteklerde libc, mevcut heap'ten verir → <b>çoğu zaman yok</b>. Heap büyümesi gerekirse <code>brk</code> veya <code>mmap</code> kullanılır.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> (b) ve (d) kesin; (e) duruma bağlı; (a) ve (c) syscall gerektirmez.</div>
-<div class="ipucu"><b>💡 İpucu:</b> Doğrulamak için <code>strace -f ./program</code>. Syscall sınırı aynı zamanda güvenlik politikasının uygulandığı yerdir: seccomp (7. ders) tam burada filtre yapar.</div></div>
+<div class="sonuc"><b>Sonuç:</b> (b) ve (d) kesin. (e) duruma bağlıdır. (a) ve (c) syscall gerektirmez.</div>
+<div class="ipucu"><b>💡 İpucu:</b> Doğrulamak için <code>strace -f ./program</code> komutunu kullan. Syscall sınırı, güvenlik politikasının uygulandığı yerdir. seccomp (7. ders) tam bu noktada filtre yapar.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 2 (Orta) — Sanal adres çevirisi</div>
-<p><b>Soru:</b> Sayfa boyutu 4 KiB. Süreç A'nın sanal adresi <code>0x7f3a1234</code>. Sayfa tablosunda bu sayfanın girişi PFN (fiziksel çerçeve numarası) = <code>0x1a2b3</code> diyor. (a) Sanal sayfa numarası (VPN) ve sayfa içi offset nedir? (b) Fiziksel adres nedir? (c) Süreç B aynı sanal adrese erişirse aynı fiziksel adrese mi gider?</p>
+<p><b>Soru:</b> Sayfa boyutu 4 KiB. Süreç A'nın sanal adresi <code>0x7f3a1234</code>. Sayfa tablosunda bu sayfanın girişi PFN (fiziksel çerçeve numarası) = <code>0x1a2b3</code> gösteriyor. (a) Sanal sayfa numarası (VPN) ve sayfa içi ofset nedir? (b) Fiziksel adres nedir? (c) Süreç B aynı sanal adrese erişirse aynı fiziksel adrese mi gider?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>4 KiB = 2¹² → alt 12 bit offset, üst bitler VPN.</li>
-  <li>(a) VPN = <code>0x7f3a1234 &gt;&gt; 12</code> = <code>0x7f3a1</code>; offset = <code>0x7f3a1234 &amp; 0xfff</code> = <code>0x234</code>.</li>
-  <li>(b) Fiziksel = (PFN &lt;&lt; 12) | offset = <code>0x1a2b3000 | 0x234</code> = <b><code>0x1a2b3234</code></b>.</li>
-  <li>(c) Hayır. Her sürecin kendi sayfa tablosu vardır (CR3 register'ı süreç değişiminde güncellenir); B'nin tablosunda aynı VPN başka bir PFN'e işaret eder veya hiç eşlenmemiştir (→ page fault → SIGSEGV).</li>
+  <li>4 KiB = 2¹². Alt 12 bit ofsettir. Üst bitler VPN'dir.</li>
+  <li>(a) VPN = <code>0x7f3a1234 &gt;&gt; 12</code> = <code>0x7f3a1</code>. Ofset = <code>0x7f3a1234 &amp; 0xfff</code> = <code>0x234</code>.</li>
+  <li>(b) Fiziksel = (PFN &lt;&lt; 12) | ofset = <code>0x1a2b3000 | 0x234</code> = <b><code>0x1a2b3234</code></b>.</li>
+  <li>(c) Hayır. Her sürecin kendi sayfa tablosu vardır. CR3 register'ı süreç değişiminde güncellenir. B'nin tablosunda aynı VPN başka bir PFN'i gösterir ya da hiç eşlenmemiştir. Eşlenmemişse page fault oluşur ve SIGSEGV gönderilir.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> VPN 0x7f3a1, offset 0x234, fiziksel 0x1a2b3234; izolasyon sayfa tablolarının süreç başına ayrı olmasından gelir.</div>
-<div class="ipucu"><b>⚠️ Sık hata:</b> Offset'i de çevirmeye çalışmak. Offset sayfa içinde aynı kalır; yalnızca sayfa numarası çevrilir.</div></div>
+<div class="sonuc"><b>Sonuç:</b> VPN 0x7f3a1, ofset 0x234, fiziksel 0x1a2b3234. İzolasyon, sayfa tablolarının süreç başına ayrı olmasından gelir.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Ofseti de çevirmeye çalışmak. Ofset sayfa içinde aynı kalır. Yalnızca sayfa numarası çevrilir.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 3 (Orta) — 48 bitlik adres uzayı</div>
-<p><b>Soru:</b> x86-64'te 4 seviyeli sayfalama her seviyede 9 bit indeks kullanır ve sayfa offset'i 12 bittir. (a) Sanal adres kaç bittir? (b) Linux bu uzayın yarısını kullanıcıya verir; kullanıcı alanı kaç TiB'dir?</p>
+<p><b>Soru:</b> x86-64'te 4 seviyeli sayfalama, her seviyede 9 bit indeks kullanır. Sayfa offset'i 12 bittir. (a) Sanal adres kaç bittir? (b) Linux bu uzayın yarısını kullanıcıya verir. Kullanıcı alanı kaç TiB'dir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>(a) 4 × 9 + 12 = <b>48 bit</b> (2⁴⁸ = 256 TiB toplam).</li>
-  <li>(b) Yarısı: 2⁴⁷ bayt = 2⁴⁷ / 2⁴⁰ TiB = <b>128 TiB</b> kullanıcı alanı; üst yarı kernel'e ayrılır.</li>
-  <li>Kernel sayfaları "supervisor" (U/S=0) bitiyle işaretlidir; ring 3'ten erişim page fault üretir. Meltdown tam olarak bu kontrolün <i>spekülatif yürütme sırasında</i> geç uygulanmasını istismar etmişti.</li>
+  <li>(a) 4 × 9 + 12 = <b>48 bit</b>. 2⁴⁸ = 256 TiB toplam.</li>
+  <li>(b) Yarısı: 2⁴⁷ bayt = 2⁴⁷ / 2⁴⁰ TiB = <b>128 TiB</b> kullanıcı alanı. Üst yarı kernel'e ayrılır.</li>
+  <li>Kernel sayfaları "supervisor" (U/S=0) bitiyle işaretlenir. Ring 3'ten erişim page fault üretir. Meltdown tam olarak bu kontrolün <i>spekülatif yürütme sırasında</i> geç uygulanmasını istismar etmişti.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> 48 bit; kullanıcı alanı 128 TiB (5 seviyeli sayfalamada 57 bit).</div>
-<div class="ipucu"><b>💡 İpucu:</b> Bu geniş uzay ASLR'ın (5. ders) rastgeleleştirme yapabileceği alanı da belirler.</div></div>
+<div class="sonuc"><b>Sonuç:</b> 48 bit. Kullanıcı alanı 128 TiB'dir. 5 seviyeli sayfalamada adres 57 bittir.</div>
+<div class="ipucu"><b>💡 İpucu:</b> Bu geniş uzay, ASLR'ın (5. ders) rastgeleleştirme yapabileceği alanı belirler.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 4 (Orta) — Tampon boyutu ve syscall sayısı</div>
-<p><b>Soru:</b> 1 MiB'lık bir dosya <code>read()</code> ile (a) 4 KiB, (b) 64 KiB'lık tamponla sonuna kadar okunuyor. Kaç <code>read</code> çağrısı yapılır? Bu neden güvenlik izlemesi açısından da önemlidir?</p>
+<p><b>Soru:</b> 1 MiB'lık bir dosya <code>read()</code> ile sonuna kadar okunuyor. (a) 4 KiB, (b) 64 KiB'lık tampon kullanılıyor. Kaç <code>read</code> çağrısı yapılır? Bu neden güvenlik izlemesi açısından da önemlidir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>(a) 2²⁰ / 2¹² = 256 dolu okuma + dosya sonunu (0 dönüş) gösteren 1 çağrı = <b>257</b>.</li>
+  <li>(a) 2²⁰ / 2¹² = 256 dolu okuma. Dosya sonunu gösteren (0 dönüşlü) 1 çağrı daha yapılır. Toplam: <b>257</b>.</li>
   <li>(b) 2²⁰ / 2¹⁶ = 16 + 1 = <b>17</b>.</li>
-  <li>Her çağrı bir ring 3 → ring 0 → ring 3 geçişidir; daha az çağrı daha az yük demektir.</li>
-  <li>Güvenlik açısından: auditd veya eBPF ile syscall izlerken çağrı sayısı log hacmini belirler; "her <code>read</code>'i logla" kuralı bu yüzden pratik değildir, bunun yerine <code>openat</code> gibi seyrek ve anlamlı çağrılar izlenir.</li>
+  <li>Her çağrı bir ring 3 → ring 0 → ring 3 geçişidir. Daha az çağrı, daha az yük demektir.</li>
+  <li>Güvenlik açısından: auditd veya eBPF ile syscall izlenirken çağrı sayısı log hacmini belirler. Her <code>read</code> çağrısını loglamak pratik değildir. Bunun yerine <code>openat</code> gibi seyrek ve anlamlı çağrılar izlenir.</li>
 </ol>
 <div class="sonuc"><b>Sonuç:</b> 257 ve 17 çağrı.</div>
-<div class="ipucu"><b>⚠️ Sık hata:</b> EOF'u gösteren son, 0 bayt döndüren çağrıyı saymamak. <code>strace -c</code> ile çağrı sayılarını gerçek programda doğrulayabilirsin.</div></div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> EOF'u gösteren son çağrıyı, yani 0 bayt döndüreni saymamak. <code>strace -c</code> ile çağrı sayılarını gerçek programda doğrulayabilirsin.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 5 (Zor) — KPTI'nin maliyetini ve durumunu değerlendir</div>
-<p><b>Soru:</b> Bir veritabanı sunucusu saniyede 100.000 syscall yapıyor. KPTI her kernel giriş-çıkışına yaklaşık 200 ns ek maliyet getiriyorsa, bir çekirdeğin zamanının yüzde kaçı bu ek yüke gider? Sunucunun Meltdown'a karşı korumalı olup olmadığını nasıl kontrol edersin?</p>
+<p><b>Soru:</b> Bir veritabanı sunucusu saniyede 100.000 syscall yapıyor. KPTI her kernel giriş-çıkışına yaklaşık 200 ns ek maliyet getiriyor. Bir çekirdeğin zamanının yüzde kaçı bu ek yüke gider? Sunucu Meltdown'a karşı korumalı mı, bunu nasıl kontrol edersin?</p>
 <p><b>Çözüm:</b></p>
 <ol>
   <li>Ek süre/saniye = 100.000 × 200 × 10⁻⁹ s = 0,02 s.</li>
   <li>Oran = 0,02 / 1 s = <b>%2</b> (bir çekirdek için).</li>
-  <li>Durum kontrolü: <code>cat /sys/devices/system/cpu/vulnerabilities/meltdown</code> → ör. <code>Mitigation: PTI</code> (korumalı) veya <code>Not affected</code> (donanım etkilenmiyor). Diğer dosyalar: <code>spectre_v1</code>, <code>spectre_v2</code>, …</li>
-  <li>Karar: %2 ek yük, kernel belleğinin sızma riskine karşı genellikle kabul edilebilirdir; <code>nopti</code> / <code>mitigations=off</code> gibi önyükleme parametreleri yalnızca güvenilir, izole ortamlarda ve bilinçli risk kabulüyle kullanılmalıdır.</li>
+  <li>Durum kontrolü: <code>cat /sys/devices/system/cpu/vulnerabilities/meltdown</code>. Çıktı, ör. <code>Mitigation: PTI</code> (korumalı) ya da <code>Not affected</code> (donanım etkilenmiyor) olur. Diğer dosyalar: <code>spectre_v1</code>, <code>spectre_v2</code>, …</li>
+  <li>Karar: %2 ek yük, kernel belleğinin sızma riskine karşı kabul edilebilir bir maliyettir. <code>nopti</code> veya <code>mitigations=off</code> gibi önyükleme parametreleri yalnızca güvenilir, izole ortamlarda ve bilinçli risk kabulüyle kullanılmalıdır.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> ≈ %2 çekirdek zamanı; durum <code>/sys/devices/system/cpu/vulnerabilities/</code> altından okunur.</div>
-<div class="ipucu"><b>💡 İpucu:</b> Yeni CPU'larda (Meltdown'a donanımsal olarak bağışık) çekirdek KPTI'yi otomatik kapatır; dosya "Not affected" gösterir. Sertleştirme denetiminde (11–12. ders) bu dizini kontrol etmek iyi bir maddedir.</div></div>
+<div class="sonuc"><b>Sonuç:</b> Yaklaşık %2 çekirdek zamanı. Durum <code>/sys/devices/system/cpu/vulnerabilities/</code> altından okunur.</div>
+<div class="ipucu"><b>💡 İpucu:</b> Meltdown'a donanımsal olarak bağışık yeni CPU'larda kernel KPTI'yi otomatik kapatır. Dosya "Not affected" gösterir. Sertleştirme denetiminde (11–12. ders) bu dizini kontrol etmek iyi bir maddedir.</div></div>
 <script type="application/json" class="quiz-data">{"title":"Bölüm Testi: Ring, Syscall ve Sanal Bellek","intro":"Her soruyu yanıtla; cevap anında gösterilir ve açıklama görünür.","questions":[{"q":"Ring 3'te çalışan bir süreç CLI gibi ayrıcalıklı bir talimat çalıştırmaya kalkarsa ne olur?","opts":["Kesmeler kapanır ve sistem devam eder","CPU talimatı çalıştırmaz, genel koruma istisnası üretilir","Talimat sessizce atlanır","Talimatı kernel kendisi çalıştırır"],"a":1,"explain":"Donanım talimatı ayrıcalık seviyesine (CPL) bakarak reddeder; kernel istisna işleyicisi süreci SIGSEGV ile sonlandırır."},{"q":"Aşağıdakilerden hangisi kernel'e geçiş (syscall) gerektirmez?","opts":["fopen ile dosya açmak","Ekrana yazmak için write çağrısı yapmak","strlen ile bir dizgenin uzunluğunu bulmak","open ile dosya açmak"],"a":2,"explain":"strlen yalnızca sürecin kendi belleğini okur. Dosya açma ve yazma ise kernel hizmeti gerektirir."},{"q":"Sayfa boyutu 4 KiB ise sanal adresin sayfa içi ofseti kaç bittir?","opts":["8","10","12","16"],"a":2,"explain":"4 KiB = 2^12 bayt olduğu için alt 12 bit ofsettir; geri kalan bitler sayfa numarasıdır (VPN)."},{"q":"Meltdown saldırısının temel mekanizması hangisidir?","opts":["Hatalı disk şifrelemesi","Spekülatif yürütme ile önbellek yan kanalı üzerinden kernel belleğinin okunması","Ağ paketlerinin taşması","Parola hash'inin tahmin edilmesi"],"a":1,"explain":"Meltdown, spekülatif yürütmede geç uygulanan izin kontrolünü ve önbellek zamanlamasını kullanarak kernel verisini user mode'dan okur. Yama olarak KPTI kullanılır."},{"q":"root kullanıcısı için hangisi doğrudur?","opts":["root, Ring 0 üzerinde çalışır","root bir yazılım kimliğidir (UID 0); programları yine Ring 3'te çalışır ve kernel'e syscall ile başvurur","root olan süreç MMU'yu devre dışı bırakabilir","root ile çalışan süreçler syscall kullanmaz"],"a":1,"explain":"Ring seviyesi kullanıcı kimliğiyle değil, CPU'nun o anki modu ile belirlenir. root'un farkı, kernel'in ona daha az hayır demesidir."}]}</script>
-<div class="ozet-kutu"><b>📌 Özet:</b> Ring 0 çekirdek, Ring 3 kullanıcı kodudur; geçiş yalnızca syscall, istisna ve donanım kesmeleriyle olur ve giriş noktaları kernel tarafından sabittir. Sanal bellek her sürece ayrı bir adres uzayı verir; MMU ve sayfa tablosundaki izin bitleri izolasyonu donanımla sağlar. Syscall argümanları güvenilmeyen girdidir: kernel bunları doğrular ve kullanıcı belleğini güvenli kopyalama fonksiyonlarıyla okur. Meltdown ve Spectre, spekülatif yürütmenin donanım sınırını nasıl aşabildiğini gösterdi; KPTI ve mikro kod güncellemeleri savunmadır. Denetimde <code>/sys/devices/system/cpu/vulnerabilities/</code> dizinini kontrol et.</div>
-<div class="exercise-box"><h3 class="ex-title">📝 Ders Sonu Alıştırmaları</h3><ol><li>x86'da Ring 0 ve Ring 3 arasındaki temel farkı açıkla.<details><summary>Cevabı göster</summary>Ring 0 = tüm talimatlar + bellek. Ring 3 = kısıtlı, syscall gerekir.</details></li><li>System call nasıl çalışır? Basit bir örnekle anlat.<details><summary>Cevabı göster</summary>syscall talimatı CPU'yu Ring 3 → Ring 0'a geçirir. rax = syscall numarası.</details></li><li>Sanal bellek süreç izolasyonunu nasıl sağlar?<details><summary>Cevabı göster</summary>Her süreç kendi adres uzayında. MMU çevirir. Birbirini göremez — donanım engeller.</details></li><li>Meltdown açığının temel mekanizmasını özetle.<details><summary>Cevabı göster</summary>Speculative exec + cache side-channel → user mode kernel belleği okur.</details></li><li>strace aracıyla ne gözlenir?<details><summary>Cevabı göster</summary>Süreç-kernel sınırını geçen tüm syscall'lar — güvenlik debug için altın.</details></li><li>Linux'ta root olarak günlük çalışmanın 3 tehlikesini listele.<details><summary>Cevabı göster</summary>Yanlış komutla sistem silme, malware çalışsa tam yetki, audit log karışır.</details></li><li>Windows Integrity Levels nasıl çalışır?<details><summary>Cevabı göster</summary>Low/Medium/High/System. Düşük IL yüksek IL objesine yazamaz (Biba benzeri).</details></li><li>AppArmor ile SELinux'un felsefi farkı nedir?<details><summary>Cevabı göster</summary>AppArmor yol-tabanlı basit; SELinux label-tabanlı, daha güçlü, daha karmaşık.</details></li></ol></div><div class="ders-nav"><a href="/blog/sistem/data1/">← 1. Sistem Güvenliğine Giriş</a><a href="/blog/sistem/">📚 Ders ana sayfası</a><a href="/blog/sistem/data3/">3. Kullanıcı ve İzin Yönetimi →</a></div>
+<div class="ozet-kutu"><b>📌 Özet:</b> Ring 0 kernel'dir, Ring 3 kullanıcı kodudur. Geçiş yalnızca syscall, istisna ve donanım kesmeleriyle olur. Giriş noktaları kernel tarafından sabittir. Sanal bellek, her sürece ayrı bir adres alanı verir. MMU ve sayfa tablosundaki izin bitleri izolasyonu donanımla sağlar. Syscall argümanları güvenilmeyen girdidir. Kernel bunları doğrular ve kullanıcı belleğini güvenli kopyalama fonksiyonlarıyla okur. Meltdown ve Spectre, spekülatif yürütmenin donanım sınırını aşabildiğini gösterdi. KPTI ve mikro kod güncellemeleri savunmadır. Denetimde <code>/sys/devices/system/cpu/vulnerabilities/</code> dizinini kontrol et.</div>
+<div class="exercise-box"><h3 class="ex-title">📝 Ders Sonu Alıştırmaları</h3><ol><li>x86'da Ring 0 ve Ring 3 arasındaki temel farkı açıkla.<details><summary>Cevabı göster</summary>Ring 0 tüm talimatlara ve belleğe erişir. Ring 3 kısıtlıdır ve kernel hizmeti için syscall gerekir.</details></li><li>System call nasıl çalışır? Basit bir örnekle anlat.<details><summary>Cevabı göster</summary>syscall talimatı CPU'yu Ring 3'ten Ring 0'a geçirir. rax, syscall numarasını tutar.</details></li><li>Sanal bellek süreç izolasyonunu nasıl sağlar?<details><summary>Cevabı göster</summary>Her süreç kendi adres alanında çalışır. MMU adresleri çevirir. Süreçler birbirinin belleğini göremez; donanım bunu engeller.</details></li><li>Meltdown açığının temel mekanizmasını özetle.<details><summary>Cevabı göster</summary>Spekülatif yürütme ve cache side-channel. Kullanıcı modundaki süreç kernel belleğini okur.</details></li><li>strace aracıyla ne gözlenir?<details><summary>Cevabı göster</summary>Süreç ile kernel arasındaki sınırı geçen tüm syscall'lar. Güvenlik hata ayıklamasında değerlidir.</details></li><li>Linux'ta root olarak günlük çalışmanın 3 tehlikesini listele.<details><summary>Cevabı göster</summary>Yanlış komutla sistemi silmek; kötü amaçlı yazılımın tam yetki kazanması; audit log'un karışması.</details></li><li>Windows Integrity Levels nasıl çalışır?<details><summary>Cevabı göster</summary>Low, Medium, High ve System seviyeleri vardır. Düşük IL, yüksek IL nesnesine yazamaz (Biba benzeri).</details></li><li>AppArmor ile SELinux'un temel farkı nedir?<details><summary>Cevabı göster</summary>AppArmor yol tabanlı ve basittir. SELinux etiket tabanlı, daha güçlü ve daha karmaşıktır.</details></li></ol></div><div class="ders-nav"><a href="/blog/sistem/data1/">← 1. Sistem Güvenliğine Giriş</a><a href="/blog/sistem/">📚 Ders ana sayfası</a><a href="/blog/sistem/data3/">3. Kullanıcı ve İzin Yönetimi →</a></div>
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>

@@ -8,15 +8,15 @@
 <body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal50.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><button class="navbar-toggler collapsed ml-auto" type="button" data-toggle="collapse" data-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation"><span class="sr-only">Toggle navigation</span><span class="icon-bar top-bar"></span><span class="icon-bar middle-bar"></span><span class="icon-bar bottom-bar"></span></button><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
 <div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">19. SWR</h2></header><article class="post-content"><div class="container">
 
-<p style="text-align:center;color:#555;font-style:italic;">"Stale-While-Revalidate" — Vercel'in minimal data fetching hook'u</p>
+<p style="text-align:center;color:#555;font-style:italic;">"Stale-While-Revalidate": Vercel'in minimal veri çekme hook'u</p>
 
-<div class="info-box"><b>💡 Sezgi / Neden önemli?</b> Bir haber sitesine tekrar girdiğinde, sayfanın yeni haberler gelene kadar boş kalmasındansa <b>dünkü</b> manşetleri hemen görmek ve birkaç yüz milisaniye sonra güncellenmesini izlemek daha iyidir. SWR'ın adı bu stratejiden gelir: <b>stale</b> (bayat) veriyi göster, <b>while</b> (bu sırada) <b>revalidate</b> et (yeniden doğrula / tazele). SWR bir <b>global cache</b> tutar: key → veri. Aynı key'i isteyen tüm bileşenler aynı veriyi paylaşır; kullanıcı sekmeye dönünce, internet geri gelince veya belirli aralıklarla veri kendiliğinden tazelenir.</div>
+<div class="info-box"><b>💡 Sezgi / Neden önemli?</b> Bir haber sitesine tekrar girdiğinizde sayfa boş kalmamalıdır. Yeni haberler gelene kadar bekletmek yerine <b>dünkü</b> manşetleri hemen gösterin. Birkaç yüz milisaniye sonra veriyi güncelleyin. SWR'ın adı bu stratejiden gelir: <b>stale</b> (bayat) veriyi göster, <b>while</b> (bu sırada) <b>revalidate</b> et (yeniden doğrula, tazele). SWR bir <b>global cache</b> (genel önbellek) tutar: key → veri. Aynı key'i isteyen tüm bileşenler aynı veriyi paylaşır. Kullanıcı sekmeye döndüğünde, internet geri geldiğinde veya belirli aralıklarla veri kendiliğinden tazelenir.</div>
 
-<div class="tip-box"><b>🎯 Hedefler:</b> <code>useSWR(key, fetcher)</code> ile veri çekmek; fetcher'ın hata fırlatması gerektiğini bilmek; <code>isLoading</code>/<code>isValidating</code> farkını açıklamak; koşullu ve bağımlı istek yazmak; <code>mutate</code> ile optimistic update yapmak; polling ve sonsuz liste kurmak; SWR ile TanStack Query arasında seçim yapmak.</div>
+<div class="tip-box"><b>🎯 Hedefler:</b> <code>useSWR(key, fetcher)</code> ile veri çekin. Fetcher'ın hata fırlatması gerektiğini bilin. <code>isLoading</code> ile <code>isValidating</code> farkını açıklayın. Koşullu ve bağımlı istek yazın. <code>mutate</code> ile iyimser güncelleme (optimistic update) yapın. Polling ve sonsuz liste kurun. SWR ile TanStack Query arasında seçim yapın.</div>
 
 
 <h2>1. SWR Felsefesi</h2>
-<p><b>Stale-While-Revalidate</b> HTTP cache stratejisinden esinlenmiştir: önce cache'teki "bayat" veriyi göster, arka planda yeni veriyi çek, geldiğinde UI'ı güncelle. Kullanıcı asla boş ekran görmez.</p>
+<p><b>Stale-While-Revalidate</b>, HTTP önbellek stratejisinden esinlenmiştir. Önce önbellekteki bayat veriyi gösterir. Arka planda yeni veriyi çeker. Yeni veri geldiğinde arayüzü günceller. Kullanıcı hiçbir zaman boş ekran görmez.</p>
 
 <div class="visual">
 <svg viewBox="0 0 720 230" xmlns="http://www.w3.org/2000/svg">
@@ -54,7 +54,7 @@
 
   <defs><marker id="a19" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><polygon points="0 0,10 3,0 6" fill="#1B5E20"/></marker></defs>
 </svg>
-<div class="visual-cap">SWR önce cache'i gösterir, paralel taze veri çeker, geldiğinde sessizce takas eder.</div>
+<div class="visual-cap">SWR önce önbelleği gösterir. Paralel olarak taze veri çeker. Veri gelince sessizce değiştirir.</div>
 </div>
 
 <h2>2. Kurulum ve İlk Hook</h2>
@@ -64,7 +64,7 @@ import useSWR from 'swr';
 
 const fetcher = async (url) =&gt; {
   const r = await fetch(url);
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);   // fırlatmazsan 4xx/5xx'te 'error' hiç dolmaz
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);   // Fırlatılmazsa 4xx/5xx'te 'error' hiç dolmaz
   return r.json();
 };
 
@@ -76,15 +76,15 @@ function Profile() {
   return &lt;div&gt;Merhaba {data.name}&lt;/div&gt;;
 }</pre>
 
-<p>İlk argüman <b>key</b>'dir (cache anahtarı); ikinci argüman <b>fetcher</b>, key'i alıp veriyi döndüren herhangi bir async fonksiyondur (fetch, axios, GraphQL...). Aynı key'i aynı anda 100 component kullanırsa istek <b>1 kez</b> yapılır: SWR aynı key için <code>dedupingInterval</code> (varsayılan 2 sn) içindeki tekrar istekleri birleştirir (<b>deduplication</b>) ve sonucu hepsine dağıtır.</p>
-<p><b>İki durum bayrağı:</b> <code>isLoading</code> = "henüz hiç veri yok ve istek sürüyor"; <code>isValidating</code> = "bir istek sürüyor" (elde bayat veri olsa bile). Cache'te veri varken arka planda yenileme yapılıyorsa <code>isLoading</code> false, <code>isValidating</code> true olur.</p>
+<p>İlk argüman <b>key</b>'dir (önbellek anahtarı). İkinci argüman <b>fetcher</b>'dır. Fetcher, key'i alıp veriyi döndüren bir async fonksiyondur. Fetch, axios veya GraphQL kullanabilir. Aynı key'i aynı anda 100 bileşen kullanırsa istek <b>1 kez</b> yapılır. SWR, aynı key için <code>dedupingInterval</code> süresi içindeki tekrar istekleri birleştirir (<b>deduplication</b>, tekilleştirme). Varsayılan süre 2 saniyedir. Sonucu tüm bileşenlere dağıtır.</p>
+<p><b>İki durum bayrağı:</b> <code>isLoading</code>, henüz hiç veri yokken ve istek sürerken true olur. <code>isValidating</code>, bir istek sürerken true olur. Elde bayat veri olsa bile true olabilir. Önbellekte veri varken arka planda yenileme yapılıyorsa <code>isLoading</code> false, <code>isValidating</code> true olur.</p>
 
-<h2>3. Global Config</h2>
+<h2>3. Global Yapılandırma</h2>
 <pre>import { SWRConfig } from 'swr';
 
 &lt;SWRConfig value={{
   fetcher: (url) =&gt; fetch(url).then(r =&gt; {
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);   // 4xx/5xx'te 'error' dolsun
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);   // 4xx/5xx'te 'error' dolar
     return r.json();
   }),
   revalidateOnFocus: true,
@@ -95,19 +95,19 @@ function Profile() {
   &lt;App /&gt;
 &lt;/SWRConfig&gt;</pre>
 
-<h2>4. Conditional Fetch</h2>
-<pre>// id varsa fetch yap, yoksa "skip"
+<h2>4. Koşullu Fetch</h2>
+<pre>// id varsa istek yapın, yoksa atlayın
 const { data } = useSWR(id ? `/api/user/${id}` : null, fetcher);
 
-// Function key — null dönerse skip
+// Fonksiyon key'i: null dönerse istek atlanır
 const { data } = useSWR(() =&gt; user.token ? '/api/dashboard' : null, fetcher);
 // user henüz undefined ise fonksiyon hata fırlatır; SWR bunu "hazır değil" sayar ve istek atmaz</pre>
 
-<h2>5. Mutation (POST/PUT) + Cache Update</h2>
+<h2>5. Mutation (POST/PUT) ve Önbellek Güncelleme</h2>
 <pre>import useSWR, { mutate } from 'swr';
 
 async function addTodo(newTodo) {
-  // 1) Optimistic update: cache'i hemen güncelle, şimdilik sunucuya sorma
+  // 1) İyimser güncelleme: önbelleği hemen değiştirin. Şimdilik sunucuya sormayın.
   mutate('/api/todos', (curr = []) =&gt; [...curr, newTodo], { revalidate: false });
   try {
     // 2) Gerçek istek
@@ -117,12 +117,12 @@ async function addTodo(newTodo) {
       body: JSON.stringify(newTodo),
     });
   } finally {
-    // 3) Her durumda sunucudan tazele — istek başarısızsa iyimser kayıt böylece kaybolur
+    // 3) Her durumda sunucudan tazeleyin. İstek başarısızsa iyimser kayıt böylece kaybolur.
     mutate('/api/todos');
   }
 }</pre>
 
-<h2>6. useSWRMutation (Trigger-Bazlı)</h2>
+<h2>6. useSWRMutation (Tetikleyici Tabanlı)</h2>
 <pre>import useSWRMutation from 'swr/mutation';
 
 async function sendRequest(url, { arg }) {
@@ -148,7 +148,7 @@ function AddUser() {
   );
 }</pre>
 
-<h2>7. Pagination ve Infinite Loading</h2>
+<h2>7. Sayfalama ve Sonsuz Yükleme</h2>
 <pre>import useSWRInfinite from 'swr/infinite';
 
 const getKey = (pageIndex, prev) =&gt; {
@@ -161,11 +161,11 @@ const { data, size, setSize, isLoading } = useSWRInfinite(getKey, fetcher);
 {data?.flat().map(p =&gt; &lt;Post key={p.id} {...p} /&gt;)}
 &lt;button onClick={() =&gt; setSize(size + 1)}&gt;Daha&lt;/button&gt;</pre>
 
-<h2>8. Polling (Real-Time Benzeri)</h2>
+<h2>8. Polling (Gerçek Zamanlıya Yakın Güncelleme)</h2>
 <pre>// Her 3 saniyede bir yenile
 useSWR('/api/notifications', fetcher, { refreshInterval: 3000 });
 
-// Sekme gizliyken de poll yap (varsayılan false: gizli sekmede poll DURUR)
+// Sekme gizliyken de poll yapın (varsayılan false: gizli sekmede poll durur)
 useSWR('/api/notifications', fetcher, {
   refreshInterval: 3000,
   refreshWhenHidden: true
@@ -199,52 +199,52 @@ useSWR('/api/notifications', fetcher, {
   <text x="602" y="110" text-anchor="middle" font-size="10" fill="#666">refreshInterval: 3000</text>
   <text x="602" y="130" text-anchor="middle" font-size="11" fill="#1B5E20">→ her 3 sn</text>
 </svg>
-<div class="visual-cap">SWR kullanıcı davranışlarını dinler ve veriyi otomatik tazeler. Manuel refresh butonu gereksiz.</div>
+<div class="visual-cap">SWR kullanıcı davranışlarını izler ve veriyi otomatik tazeler. Elle yenileme düğmesi gerekmez.</div>
 </div>
 
-<h2>9. SWR vs TanStack Query</h2>
+<h2>9. SWR ile TanStack Query Karşılaştırması</h2>
 <table><tr><th></th><th>SWR</th><th>TanStack Query</th></tr>
-<tr><td>Bundle</td><td>~5 KB</td><td>~13 KB</td></tr>
-<tr><td>API yüzeyi</td><td>Çok minimal</td><td>Geniş, opsiyon zengin</td></tr>
-<tr><td>DevTools</td><td>3rd-party</td><td>Resmi, çok güçlü</td></tr>
+<tr><td>Paket boyutu</td><td>~5 KB</td><td>~13 KB</td></tr>
+<tr><td>API yüzeyi</td><td>Çok minimal</td><td>Geniş, seçenek zengin</td></tr>
+<tr><td>DevTools</td><td>Üçüncü taraf</td><td>Resmi, güçlü</td></tr>
 <tr><td>Mutation API</td><td>mutate + useSWRMutation</td><td>useMutation (zengin)</td></tr>
-<tr><td>Cache kontrolü</td><td>String key</td><td>Array key (yapısal)</td></tr>
-<tr><td>Backend mantığı</td><td>HTTP cache (stale-while-revalidate)</td><td>Reactive cache invalidation</td></tr>
-<tr><td>Ekosistem</td><td>Vercel/Next.js dünyası</td><td>Framework-agnostic, daha geniş</td></tr>
+<tr><td>Önbellek kontrolü</td><td>String key</td><td>Dizi key (yapısal)</td></tr>
+<tr><td>Arka plan mantığı</td><td>HTTP önbelleği (stale-while-revalidate)</td><td>Reaktif önbellek geçersiz kılma</td></tr>
+<tr><td>Ekosistem</td><td>Vercel/Next.js dünyası</td><td>Framework'ten bağımsız, daha geniş</td></tr>
 </table>
 
-<h2>10. Ne Zaman Hangisini?</h2>
+<h2>10. Hangisini Ne Zaman Seçmeli?</h2>
 <ul>
-<li><b>SWR:</b> Next.js projeleri, hızlı setup, minimal API isteyen küçük-orta uygulamalar</li>
-<li><b>TanStack Query:</b> Kompleks cache invalidation, çoklu mutation senaryosu, tip güvenli zengin API</li>
+<li><b>SWR:</b> Next.js projeleri, hızlı kurulum, minimal API isteyen küçük ve orta ölçekli uygulamalar</li>
+<li><b>TanStack Query:</b> Karmaşık önbellek geçersiz kılma, çoklu mutation senaryosu, tip güvenli ve zengin API</li>
 </ul>
 
 <h2>✍️ Çözümlü Örnekler</h2>
 
 <div class="ex-box">
-<h3>Örnek 1 (kolay) — Durum bayraklarının zaman çizelgesi</h3>
-<p><span class="lbl">Soru:</span> Kullanıcı <code>Profile</code> sayfasını ilk kez açıyor, sonra başka sayfaya gidip 10 saniye sonra geri dönüyor. Her aşamada <code>data</code>, <code>isLoading</code>, <code>isValidating</code> ne olur?</p>
+<h3>Örnek 1 (kolay): Durum bayraklarının zaman çizelgesi</h3>
+<p><span class="lbl">Soru:</span> Kullanıcı <code>Profile</code> sayfasını ilk kez açıyor. Sonra başka sayfaya gidip 10 saniye sonra geri dönüyor. Her aşamada <code>data</code>, <code>isLoading</code> ve <code>isValidating</code> ne olur?</p>
 <table><tr><th>An</th><th>data</th><th>isLoading</th><th>isValidating</th><th>Ekran</th></tr>
 <tr><td>İlk açılış, istek sürüyor</td><td>undefined</td><td>true</td><td>true</td><td>"Yükleniyor…"</td></tr>
 <tr><td>Cevap geldi</td><td>{name:'Ali'}</td><td>false</td><td>false</td><td>Merhaba Ali</td></tr>
-<tr><td>Geri dönüş, yenileme sürüyor</td><td>{name:'Ali'} (cache)</td><td>false</td><td>true</td><td>Merhaba Ali (anında)</td></tr>
+<tr><td>Geri dönüş, yenileme sürüyor</td><td>{name:'Ali'} (önbellek)</td><td>false</td><td>true</td><td>Merhaba Ali (anında)</td></tr>
 <tr><td>Yeni cevap: {name:'Ali Veli'}</td><td>{name:'Ali Veli'}</td><td>false</td><td>false</td><td>Merhaba Ali Veli</td></tr>
 </table>
-<p><span class="lbl">Sonuç:</span> İkinci ziyarette spinner hiç görünmez; bayat veri hemen gösterilir, taze veri gelince sessizce değiştirilir.</p>
-<div class="hata"><b>Sık hata:</b> Spinner koşulunu <code>isValidating</code> ile yazmak: her arka plan yenilemesinde sayfa spinner'a döner ve SWR'ın asıl faydası kaybolur. Tam sayfa spinner için <code>isLoading</code>, küçük "güncelleniyor" göstergesi için <code>isValidating</code> kullan.</div>
+<p><span class="lbl">Sonuç:</span> İkinci ziyarette yükleme simgesi hiç görünmez. Bayat veri hemen gösterilir. Taze veri gelince sessizce değiştirilir.</p>
+<div class="hata"><b>Dikkat (sık hata):</b> Yükleme koşulunu <code>isValidating</code> ile yazmayın. Her arka plan yenilemesinde sayfa yükleme simgesine döner ve SWR'ın asıl faydası kaybolur. Tam sayfa yükleme simgesi için <code>isLoading</code> kullanın. Küçük "güncelleniyor" göstergesi için <code>isValidating</code> kullanın.</div>
 </div>
 
 <div class="ex-box">
-<h3>Örnek 2 (kolay) — Fetcher hata fırlatmazsa</h3>
-<p><span class="lbl">Soru:</span> Eski fetcher <code>url =&gt; fetch(url).then(r =&gt; r.json())</code> ile sunucu 500 döndürüp gövdede <code>{ "message": "Sunucu hatası" }</code> gönderiyor. <code>error</code> ve <code>data</code> ne olur, ekranda ne görünür?</p>
-<p><span class="lbl">Adım adım çözüm:</span> (1) fetch 500'de reject etmez. (2) <code>r.json()</code> hata gövdesini başarıyla parse eder. (3) SWR fetcher'ın sonucunu "başarılı veri" sayar.</p>
-<p><span class="lbl">Sonuç:</span> <code>error = undefined</code>, <code>data = { message: 'Sunucu hatası' }</code> → ekranda "Merhaba undefined" yazar (<code>data.name</code> yok). Düzeltilmiş fetcher ile <code>error = Error('HTTP 500')</code> ve "Hata!" görünür; ayrıca SWR hata durumunda otomatik yeniden deneme yapar.</p>
-<div class="hata"><b>İpucu:</b> Hata nesnesine durum kodunu ekle: <code>const e = new Error('HTTP'); e.status = r.status; throw e;</code> — böylece 404'te "Bulunamadı", 401'de "Giriş yapın" gibi farklı mesajlar gösterebilirsin.</div>
+<h3>Örnek 2 (kolay): Fetcher hata fırlatmazsa</h3>
+<p><span class="lbl">Soru:</span> Eski fetcher <code>url =&gt; fetch(url).then(r =&gt; r.json())</code> olsun. Sunucu 500 döndürüyor ve gövdede <code>{ "message": "Sunucu hatası" }</code> gönderiyor. <code>error</code> ve <code>data</code> ne olur? Ekranda ne görünür?</p>
+<p><span class="lbl">Adım adım çözüm:</span> (1) fetch, 500 durumunda reddetmez. (2) <code>r.json()</code> hata gövdesini başarıyla ayrıştırır. (3) SWR, fetcher'ın sonucunu "başarılı veri" sayar.</p>
+<p><span class="lbl">Sonuç:</span> <code>error = undefined</code>, <code>data = { message: 'Sunucu hatası' }</code> olur. Ekranda "Merhaba undefined" yazar, çünkü <code>data.name</code> yoktur. Düzeltilmiş fetcher ile <code>error = Error('HTTP 500')</code> olur ve "Hata!" görünür. SWR ayrıca hata durumunda otomatik yeniden dener.</p>
+<div class="hata"><b>Not:</b> Hata nesnesine durum kodunu ekleyin: <code>const e = new Error('HTTP'); e.status = r.status; throw e;</code>. Böylece 404 için "Bulunamadı", 401 için "Giriş yapın" gibi farklı mesajlar gösterebilirsiniz.</div>
 </div>
 
 <div class="ex-box">
-<h3>Örnek 3 (orta) — Bağımlı (dependent) istek ve custom hook</h3>
-<p><span class="lbl">Soru:</span> Önce oturumdaki kullanıcıyı, sonra onun projelerini çek. İkinci istek, ilki bitmeden gitmemeli. Ayrıca tekrar kullanılabilir bir <code>useUser</code> hook'u yaz.</p>
+<h3>Örnek 3 (orta): Bağımlı istek ve özel hook</h3>
+<p><span class="lbl">Soru:</span> Önce oturumdaki kullanıcıyı, sonra onun projelerini çekin. İkinci istek, ilki bitmeden gitmemelidir. Ayrıca yeniden kullanılabilir bir <code>useUser</code> hook'u yazın.</p>
 <pre>function useUser() {
   const { data, error, isLoading } = useSWR('/api/me', fetcher);
   return { user: data, isLoading, isError: !!error };
@@ -252,65 +252,66 @@ useSWR('/api/notifications', fetcher, {
 
 function Projects() {
   const { user } = useUser();
-  // user gelene kadar key null → istek yok
+  // user gelene kadar key null olur, istek yapılmaz
   const { data: projects } = useSWR(user ? `/api/projects?uid=${user.id}` : null, fetcher);
   if (!projects) return &lt;Spinner /&gt;;
   return &lt;ul&gt;{projects.map(p =&gt; &lt;li key={p.id}&gt;{p.name}&lt;/li&gt;)}&lt;/ul&gt;;
 }</pre>
-<p><span class="lbl">Adım adım çözüm:</span> (1) İlk render: <code>user = undefined</code> → ikinci key <code>null</code> → SWR bekler. (2) <code>/api/me</code> gelir → yeniden render → key <code>/api/projects?uid=7</code> olur → istek gider. (3) Kullanıcı değişirse key değişir → yeni istek, ayrı cache girdisi.</p>
-<p><span class="lbl">Sonuç:</span> İstekler sırayla gider: <code>/api/me</code> → <code>/api/projects?uid=7</code>. <code>useUser()</code> 10 yerde çağrılsa da <code>/api/me</code> bir kez istenir.</p>
-<div class="hata"><b>Sık hata:</b> Hook'u koşullu çağırmak: <code>if (user) useSWR(...)</code> — Hook kurallarını bozar. Koşulu key'e taşı (<code>null</code>).</div>
+<p><span class="lbl">Adım adım çözüm:</span> (1) İlk render: <code>user = undefined</code>. İkinci key <code>null</code> olur ve SWR bekler. (2) <code>/api/me</code> gelir ve yeniden render olur. Key <code>/api/projects?uid=7</code> olur ve istek gider. (3) Kullanıcı değişirse key de değişir. Yeni istek gider ve ayrı bir önbellek girdisi oluşur.</p>
+<p><span class="lbl">Sonuç:</span> İstekler sırayla gider: <code>/api/me</code>, sonra <code>/api/projects?uid=7</code>. <code>useUser()</code> 10 yerde çağrılsa bile <code>/api/me</code> bir kez istenir.</p>
+<div class="hata"><b>Dikkat (sık hata):</b> Hook'u koşullu çağırmayın: <code>if (user) useSWR(...)</code> hook kurallarını bozar. Koşulu key'e taşıyın (<code>null</code>).</div>
 </div>
 
 <div class="ex-box">
-<h3>Örnek 4 (orta) — Kaç istek atılır?</h3>
-<p><span class="lbl">Soru:</span> Varsayılan ayarlarla (<code>dedupingInterval = 2000 ms</code>): Navbar, Sidebar ve Profile aynı anda <code>useSWR('/api/me')</code> ile mount oluyor; 5 saniye sonra Settings bileşeni aynı key ile mount oluyor. Ayrıca bildirim bileşeni <code>refreshInterval: 3000</code> ile 1 dakika boyunca görünür sekmede açık kalıyor. İstek sayıları?</p>
+<h3>Örnek 4 (orta): Kaç istek atılır?</h3>
+<p><span class="lbl">Soru:</span> Varsayılan ayarlarla (<code>dedupingInterval = 2000 ms</code>) çalışıyoruz. Navbar, Sidebar ve Profile aynı anda <code>useSWR('/api/me')</code> ile açılıyor. 5 saniye sonra Settings bileşeni aynı key ile açılıyor. Ayrıca bildirim bileşeni <code>refreshInterval: 3000</code> ile 1 dakika boyunca görünür sekmede açık kalıyor. Kaç istek atılır?</p>
 <p><span class="lbl">Adım adım çözüm:</span></p>
 <ol>
-<li>Üç bileşen 2 sn içinde aynı key'i istiyor → dedup → <b>1 istek</b>.</li>
-<li>5. saniyede Settings mount: dedup penceresi geçmiş ve veri bayat sayılır → Settings önce cache'i gösterir, arka planda <b>1 yeni istek</b> (revalidate on mount). Cevap gelince 4 bileşen birden güncellenir.</li>
-<li>Polling: 60 sn / 3 sn = <b>20</b> yenileme (+ ilk yükleme isteği).</li>
+<li>Üç bileşen 2 saniye içinde aynı key'i ister. Dedup sayesinde <b>1 istek</b> atılır.</li>
+<li>5. saniyede Settings açılır. Dedup süresi geçmiştir ve veri bayat sayılır. Settings önce önbelleği gösterir. Arka planda <b>1 yeni istek</b> atılır (açılışta yeniden doğrulama). Yanıt gelince 4 bileşen birlikte güncellenir.</li>
+<li>Polling: 60 sn / 3 sn = <b>20</b> yenileme. İlk yükleme isteği de eklenir.</li>
 </ol>
-<p><span class="lbl">Sonuç:</span> <code>/api/me</code> için 2 istek; bildirimler için yaklaşık 21 istek. Sekme gizlenirse (varsayılan <code>refreshWhenHidden: false</code>) polling durur, sekmeye dönünce focus revalidation ile 1 istek daha atılır.</p>
-<div class="hata"><b>İpucu:</b> Nadiren değişen veriler için (ülke listesi) <code>useSWRImmutable</code> veya <code>revalidateOnFocus: false, revalidateIfStale: false</code> kullanarak gereksiz istekleri kes.</div>
+<p><span class="lbl">Sonuç:</span> <code>/api/me</code> için 2 istek atılır. Bildirimler için yaklaşık 21 istek atılır. Sekme gizlenirse polling durur (varsayılan <code>refreshWhenHidden: false</code>). Sekmeye dönünce odak yeniden doğrulaması ile 1 istek daha atılır.</p>
+<div class="hata"><b>Not:</b> Nadiren değişen veriler için (ülke listesi gibi) <code>useSWRImmutable</code> kullanın. Ya da <code>revalidateOnFocus: false, revalidateIfStale: false</code> ayarlayarak gereksiz istekleri kesin.</div>
 </div>
 
 <div class="ex-box">
-<h3>Örnek 5 (zor) — Dizi key ile token'lı istek</h3>
-<p><span class="lbl">Soru:</span> Fetcher'ın URL'nin yanında bir token'a da ihtiyacı var. Token değişince cache'in de ayrışması gerekiyor. Nasıl yazılır?</p>
+<h3>Örnek 5 (zor): Dizi key ile token'lı istek</h3>
+<p><span class="lbl">Soru:</span> Fetcher, URL'nin yanında bir token'a da ihtiyaç duyar. Token değişince önbelleğin de ayrışması gerekir. Nasıl yazılır?</p>
 <pre>const fetchWithToken = ([url, token]) =&gt;
   fetch(url, { headers: { Authorization: `Bearer ${token}` } })
     .then(r =&gt; { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
 
 const { data } = useSWR(token ? ['/api/orders', token] : null, fetchWithToken);</pre>
-<p><span class="lbl">Adım adım çözüm:</span> (1) Key bir dizi olabilir; SWR onu kararlı biçimde serileştirip cache anahtarı yapar. (2) SWR 2'de dizi key, fetcher'a <b>tek argüman</b> (dizinin kendisi) olarak verilir → parametrede dizi parçalama. (3) Token değişince key değişir → farklı cache girdisi → kullanıcı A'nın siparişleri kullanıcı B'ye gösterilmez.</p>
-<p><span class="lbl">Sonuç:</span> <code>['/api/orders', 'tokA']</code> ve <code>['/api/orders', 'tokB']</code> iki ayrı cache kaydıdır.</p>
-<div class="hata"><b>Sık hata:</b> Token'ı key'e koymadan fetcher içinde global değişkenden okumak: çıkış yapıp başka hesapla girince eski kullanıcının verisi cache'ten gösterilebilir. Ayrıca SWR 1.x'teki <code>(url, token) =&gt;</code> imzası SWR 2'de değişti.</div>
+<p><span class="lbl">Adım adım çözüm:</span> (1) Key bir dizi olabilir. SWR bu diziyi tutarlı biçimde metne çevirir ve önbellek anahtarı yapar. (2) SWR 2'de dizi key, fetcher'a <b>tek argüman</b> olarak verilir. Yani dizi parçalanmaz. (3) Token değişince key de değişir. Farklı önbellek girdisi oluşur. Böylece kullanıcı A'nın siparişleri kullanıcı B'ye gösterilmez.</p>
+<p><span class="lbl">Sonuç:</span> <code>['/api/orders', 'tokA']</code> ve <code>['/api/orders', 'tokB']</code> iki ayrı önbellek kaydıdır.</p>
+<div class="hata"><b>Dikkat (sık hata):</b> Token'ı key'e koymadan, fetcher içinde genel bir değişkenden okumayın. Çıkış yapıp başka hesapla girerseniz eski kullanıcının verisi önbellekten gösterilebilir. Ayrıca SWR 1.x'teki <code>(url, token) =&gt;</code> imzası SWR 2'de değişti.</div>
 </div>
 
 <h2>📝 Alıştırmalar</h2>
 <ol>
-<li>Navbar ve Profile aynı anda <code>useSWR('/api/user', fetcher)</code> çağırıyor. Ağda kaç istek görürsün? Neden?
-<details><summary>Cevabı göster</summary>Bir. Aynı key, dedup aralığı (2 sn) içinde birleştirilir; iki bileşen aynı cache kaydına abone olur.</details></li>
+<li>Navbar ve Profile aynı anda <code>useSWR('/api/user', fetcher)</code> çağırıyor. Ağda kaç istek görürsünüz? Neden?
+<details><summary>Cevabı göster</summary>Bir istek. Aynı key, dedup aralığı (2 sn) içinde birleştirilir. İki bileşen aynı önbellek kaydına abone olur.</details></li>
 <li>Key olarak <code>null</code> vermek ne işe yarar?
-<details><summary>Cevabı göster</summary>İsteği geçici olarak devre dışı bırakır (koşullu/bağımlı fetch). Hook yine çağrılır (Hook kuralları korunur), ama fetcher çalışmaz; <code>data</code> <code>undefined</code> kalır.</details></li>
+<details><summary>Cevabı göster</summary>İsteği geçici olarak devre dışı bırakır (koşullu veya bağımlı fetch). Hook yine çağrılır, yani hook kuralları korunur. Ancak fetcher çalışmaz ve <code>data</code> <code>undefined</code> kalır.</details></li>
 <li><code>errorRetryCount: 3</code> ile sunucu sürekli 500 döndürüyorsa toplam kaç istek atılır?
-<details><summary>Cevabı göster</summary>1 ilk istek + 3 yeniden deneme = <b>4</b> (SWR denemeler arasında üstel olarak artan süre bekler).</details></li>
+<details><summary>Cevabı göster</summary>1 ilk istek ve 3 yeniden deneme, toplam <b>4</b>. SWR denemeler arasında giderek artan süre bekler.</details></li>
 </ol>
 
 <div class="sum-box"><b>📌 Özet</b>
 <ul>
-<li><code>useSWR(key, fetcher)</code>: key = cache anahtarı; fetcher 2xx dışında <b>hata fırlatmalı</b>.</li>
-<li>Önce cache (stale), arka planda tazeleme (revalidate); <code>isLoading</code> ilk yükleme, <code>isValidating</code> her istek.</li>
-<li>Key <code>null</code> → istek yok (koşullu/bağımlı fetch); dizi key → fetcher'a tek argüman.</li>
-<li><code>mutate(key, veri, { revalidate: false })</code> ile optimistic update, ardından <code>mutate(key)</code> ile tazeleme; buton tetiklemeli istekler için <code>useSWRMutation</code>.</li>
-<li>Otomatik: dedup, focus/reconnect revalidation, hata tekrarı; isteğe bağlı: <code>refreshInterval</code>, <code>useSWRInfinite</code>.</li>
+<li><code>useSWR(key, fetcher)</code>: key önbellek anahtarıdır. Fetcher, 2xx dışındaki durumlarda <b>hata fırlatmalıdır</b>.</li>
+<li>Önce önbellek (bayat veri) gösterilir. Arka planda tazeleme (yeniden doğrulama) yapılır. <code>isLoading</code> ilk yüklemeyi, <code>isValidating</code> her isteği gösterir.</li>
+<li>Key <code>null</code> ise istek yapılmaz (koşullu veya bağımlı fetch). Dizi key verilirse fetcher'a tek argüman gider.</li>
+<li><code>mutate(key, veri, { revalidate: false })</code> ile iyimser güncelleme yapılır. Ardından <code>mutate(key)</code> ile tazeleme yapılır. Düğmeyle tetiklenen istekler için <code>useSWRMutation</code> kullanılır.</li>
+<li>Otomatik işler: dedup, odak ve bağlantı yeniden doğrulaması, hata tekrarı. İsteğe bağlı: <code>refreshInterval</code> ve <code>useSWRInfinite</code>.</li>
 </ul></div>
 
 <div class="tip-box"><b>📌 Sonraki:</b> <a href="/blog/react/data20/">Performance Optimization</a></div>
 <div class="lesson-nav"><a href="/blog/react/data18/">⬅ Önceki: TanStack Query (React Query)</a><a href="/blog/react/">🏠 Ders ana sayfası</a><a href="/blog/react/data20/">Sonraki: Performance Optimization ➡</a></div>
 
-</div></article></div></div>
+</div>
+</article></div></div>
 <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>

@@ -209,15 +209,15 @@
   <ol>
     <li>Flutter'ın yerel (native) platform özelliklerine <b>eklentiler (plugin)</b> ve platform kanalları üzerinden nasıl eriştiğini açıklamak,</li>
     <li><code>permission_handler</code> ile çalışma zamanı izinlerini istemek ve tüm durumları (verildi, reddedildi, kalıcı reddedildi) yönetmek,</li>
-    <li><code>image_picker</code> ile kameradan/galeriden fotoğraf almak,</li>
+    <li><code>image_picker</code> ile kameradan veya galeriden fotoğraf almak,</li>
     <li><code>geolocator</code> ile konum almak, konum akışını dinlemek ve iki nokta arası mesafeyi hesaplamak,</li>
     <li>Firebase Cloud Messaging (FCM) ve <code>flutter_local_notifications</code> ile bildirim göstermek.</li>
   </ol>
 </div>
 
-<p>Flutter arayüzü kendisi çizer, fakat kamera, GPS, bildirim gibi donanım ve işletim sistemi hizmetleri Android (Kotlin/Java) ve iOS (Swift) tarafındadır. <b>Plugin</b>, Dart API'si ile bu yerel kodu birleştiren pakettir: biz Dart fonksiyonunu çağırırız, plugin isteği <b>platform kanalı</b> (MethodChannel) üzerinden yerel tarafa iletir ve sonucu geri getirir.</p>
+<p>Flutter arayüzü kendisi çizer. Kamera, GPS ve bildirim gibi donanım ve işletim sistemi hizmetleri ise Android (Kotlin/Java) ve iOS (Swift) tarafındadır. <b>Plugin</b>, Dart API'si ile bu yerel kodu birleştiren pakettir. Dart fonksiyonunu çağırırsınız. Plugin isteği <b>platform kanalı</b> (MethodChannel) üzerinden yerel tarafa iletir ve sonucu geri getirir.</p>
 
-<div class="sezgi"><span class="sz-bas">💡 SEZGİ — Tercüman</span><p>Dart kodunuz Türkçe, işletim sistemi İngilizce konuşuyor diyelim. Plugin bir <b>tercüman</b>dır: “fotoğraf çek” isteğinizi çevirip kameraya iletir, gelen fotoğrafı size geri çevirir. Ama işletim sistemi önce <b>kullanıcıya sorar</b>: “Bu uygulama kameranızı kullanmak istiyor, izin veriyor musunuz?” — izin yönetimi bu yüzden native API'lerin ayrılmaz parçasıdır.</p></div>
+<div class="sezgi"><span class="sz-bas">💡 SEZGİ — Plugin köprüsü</span><p>Plugin, Dart kodu ile yerel kod arasındaki köprüdür. Dart çağrısını platform kanalı üzerinden Android veya iOS koduna iletir ve sonucu Dart tarafına geri verir. İzin yönetimi bu akışın parçasıdır: işletim sistemi, uygulama hassas bir veriye erişmeden önce kullanıcıdan onay ister. Örneğin kamera açılmadan önce sistem "Bu uygulama kameranızı kullanmak istiyor, izin veriyor musunuz?" diye sorar.</p></div>
 
 <div class="tablo-kap"><table>
   <tr><th>İhtiyaç</th><th>Paket</th><th>Android ayarı</th><th>iOS ayarı (Info.plist)</th></tr>
@@ -231,7 +231,7 @@
 <h3>1. İzinler: permission_handler</h3>
 <div class="tanim">
   <h4>TANIM — Çalışma zamanı izni (runtime permission)</h4>
-  <p>Hassas verilere (kamera, konum, mikrofon, kişiler) erişmeden önce kullanıcıdan uygulama çalışırken alınan onaydır. Manifest/Info.plist'e yazmak <b>yetmez</b>; ayrıca çalışma anında istenmelidir.</p>
+  <p>Hassas verilere (kamera, konum, mikrofon, kişiler) erişmeden önce kullanıcıdan, uygulama çalışırken alınan onaydır. Manifest veya Info.plist'e yazmak <b>yetmez</b>. İzin ayrıca çalışma anında istenmelidir.</p>
 </div>
 <pre>
 &lt;!-- android/app/src/main/AndroidManifest.xml --&gt;
@@ -257,11 +257,11 @@ Future&lt;bool&gt; kameraIzniAl() async {
 </pre>
 <div class="tablo-kap"><table>
   <tr><th>Durum</th><th>Anlamı</th><th>Ne yapmalı?</th></tr>
-  <tr><td><code>granted</code></td><td>İzin verildi</td><td>Özelliği kullan</td></tr>
-  <tr><td><code>denied</code></td><td>Reddedildi ama tekrar sorulabilir</td><td>Neden gerektiğini açıklayıp tekrar iste</td></tr>
-  <tr><td><code>permanentlyDenied</code></td><td>“Bir daha sorma” — sistem diyaloğu artık açılmaz</td><td><code>openAppSettings()</code> ile ayarlara yönlendir</td></tr>
-  <tr><td><code>limited</code> (iOS)</td><td>Sadece seçili fotoğraflara erişim</td><td>Sınırlı erişimle çalış</td></tr>
-  <tr><td><code>restricted</code></td><td>Ebeveyn denetimi vb. ile kısıtlı</td><td>Özelliği devre dışı bırak</td></tr>
+  <tr><td><code>granted</code></td><td>İzin verildi</td><td>Özelliği kullanın</td></tr>
+  <tr><td><code>denied</code></td><td>Reddedildi ama tekrar sorulabilir</td><td>Neden gerektiğini açıklayın ve tekrar isteyin</td></tr>
+  <tr><td><code>permanentlyDenied</code></td><td>“Bir daha sorma” — sistem diyaloğu artık açılmaz</td><td><code>openAppSettings()</code> ile ayarlara yönlendirin</td></tr>
+  <tr><td><code>limited</code> (iOS)</td><td>Sadece seçili fotoğraflara erişim</td><td>Sınırlı erişimle çalışın</td></tr>
+  <tr><td><code>restricted</code></td><td>Ebeveyn denetimi vb. ile kısıtlı</td><td>Özelliği devre dışı bırakın</td></tr>
 </table></div>
 
 <h3>2. Kamera ve Galeri: image_picker</h3>
@@ -283,7 +283,7 @@ Future&lt;void&gt; fotografCek() async {
 }
 // Göster: _foto == null ? const Icon(Icons.person) : Image.file(_foto!)
 </pre>
-<p>image_picker kendi sistem arayüzünü açar; Android'de galeri seçimi için ayrıca izin gerekmez (sistem seçicisi kullanılır). Web'de <code>File</code> yerine <code>x.readAsBytes()</code> kullanılır.</p>
+<p>image_picker kendi sistem arayüzünü açar. Android'de galeri seçimi için ek izin gerekmez; sistem seçicisi kullanılır. Web'de <code>File</code> yerine <code>x.readAsBytes()</code> kullanın.</p>
 
 <h3>3. Konum: geolocator</h3>
 <pre>
@@ -317,7 +317,7 @@ final m = Geolocator.distanceBetween(39.9208, 32.8541, 41.0370, 28.9850);
 </pre>
 
 <h3>4. Bildirimler: FCM ve Yerel Bildirim</h3>
-<p><b>Push bildirim</b> sunucudan (FCM) gelir, uygulama kapalıyken bile ulaşır. <b>Yerel bildirim</b> ise uygulamanın kendisi tarafından cihazda oluşturulur (hatırlatıcı, zamanlayıcı). Ön plandayken gelen FCM mesajı Android'de otomatik gösterilmez; genelde yerel bildirimle gösterilir.</p>
+<p><b>Push bildirim</b> sunucudan (FCM) gelir ve uygulama kapalıyken bile ulaşır. <b>Yerel bildirim</b> ise uygulamanın kendisi tarafından cihazda oluşturulur (ör. hatırlatıcı, zamanlayıcı). Ön plandayken gelen FCM mesajı Android'de otomatik gösterilmez; genellikle yerel bildirimle gösterilir.</p>
 <pre>
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -357,7 +357,7 @@ Future&lt;void&gt; bildirimKur() async {
   });
 }
 </pre>
-<p>Not: <code>flutter_local_notifications</code>'ın büyük sürümlerinde <code>initialize</code>/<code>show</code> imzaları değişebilir; kullandığınız sürümün README'sini kontrol edin.</p>
+<p>Not: <code>flutter_local_notifications</code>'ın büyük sürümlerinde <code>initialize</code> ve <code>show</code> imzaları değişebilir. Kullandığınız sürümün README dosyasını kontrol edin.</p>
 <div class="viz-card">
   <div class="viz-title">🔔 Şekil 1 — FCM bildirim akışı</div>
   <svg class="viz-svg" viewBox="0 0 640 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Uygulama getToken ile token alır, token sunucuya kaydedilir, sunucu FCM üzerinden mesaj gönderir; cihazda ön planda onMessage ile yerel bildirim gösterilir, arka planda veya kapalıyken sistem bildirimi gösterilir ve dokunulunca onMessageOpenedApp ya da getInitialMessage çalışır">
@@ -406,23 +406,23 @@ Future&lt;void&gt; bildirimKur() async {
   <h4>YAYGIN HATA: Uygulama açılır açılmaz tüm izinleri istemek</h4>
   <div class="bad">void initState() { super.initState();
   [Permission.camera, Permission.location, Permission.contacts].request(); }</div>
-  <div class="good">// İzni, özelliğe ilk ihtiyaç duyulduğu anda ve kısa bir açıklamadan sonra iste:
+  <div class="good">// İzni, özelliğe ilk ihtiyaç duyulduğunda ve kısa bir açıklamadan sonra isteyin:
 onPressed: () async { if (await kameraIzniAl()) fotografCek(); }</div>
-  <p>Bağlamsız izin istekleri büyük oranda reddedilir; mağaza incelemelerinde de sorun çıkarabilir.</p>
+  <p>Bağlamsız izin istekleri büyük oranda reddedilir. Ayrıca mağaza incelemelerinde sorun çıkarabilir.</p>
 </div>
 
 <h3>✍️ Çözümlü Örnekler</h3>
 
 <div class="kod-acik"><b class="bas">Örnek 1 (Kolay) — İzin durumuna göre karar</b>
-<p><b>Soru:</b> Kullanıcı kamera iznini (a) ilk kez reddetti, (b) iki kez reddedip “bir daha sorma” dedi, (c) onayladı. <code>Permission.camera.request()</code> her durumda ne döndürür, uygulama ne yapmalı?</p>
+<p><b>Soru:</b> Kullanıcı kamera iznini (a) ilk kez reddetti, (b) iki kez reddedip “bir daha sorma” dedi, (c) onayladı. <code>Permission.camera.request()</code> her durumda ne döndürür ve uygulama ne yapmalı?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-  <li>(a) <code>denied</code> → “Profil fotoğrafı için kamera gerekli” açıklaması gösterip düğmeye tekrar basınca yeniden isteyin.</li>
-  <li>(b) <code>permanentlyDenied</code> → <code>request()</code> artık sistem diyaloğu açmaz; <code>openAppSettings()</code> ile ayarlar ekranına yönlendirin.</li>
+  <li>(a) <code>denied</code> → “Profil fotoğrafı için kamera gerekli” açıklamasını gösterin. Kullanıcı düğmeye tekrar basarsa izni yeniden isteyin.</li>
+  <li>(b) <code>permanentlyDenied</code> → <code>request()</code> artık sistem diyaloğu açmaz. <code>openAppSettings()</code> ile ayarlar ekranına yönlendirin.</li>
   <li>(c) <code>granted</code> → doğrudan kamerayı açın.</li>
 </ol>
-<p><b>Sonuç:</b> Üç farklı kullanıcı deneyimi; tek bir “izin yok” mesajı yetmez.</p>
-<p><b>⚠️ Sık hata / ipucu:</b> Manifest/Info.plist'e izin satırı eklemeyi unutmak: Android'de istek sessizce <code>denied</code> döner, iOS'ta uygulama açıklama metni eksik olduğu için <b>çöker</b>.</p>
+<p><b>Sonuç:</b> Üç farklı kullanıcı deneyimi vardır. Tek bir “izin yok” mesajı yetmez.</p>
+<p><b>⚠️ Sık hata / ipucu:</b> Manifest veya Info.plist'e izin satırı eklemeyi unutmak: Android'de istek sessizce <code>denied</code> döner. iOS'ta ise açıklama metni eksikse uygulama çöker.</p>
 </div>
 
 <div class="kod-acik"><b class="bas">Örnek 2 (Orta) — maxWidth ile fotoğraf boyutu</b>
@@ -433,42 +433,42 @@ onPressed: () async { if (await kameraIzniAl()) fotografCek(); }</div>
   <li>Yükseklik: 3000 × 0,256 = <b>768</b> → yeni boyut 1024 × 768.</li>
   <li>Piksel: 12.000.000 → 786.432; 12.000.000 / 786.432 ≈ <b>15,3 kat</b> daha az.</li>
 </ol>
-<p><b>Sonuç:</b> 1024 × 768; bellek ve yükleme süresi yaklaşık 15 kat azalır (<code>imageQuality: 80</code> dosya boyutunu ayrıca düşürür).</p>
-<p><b>⚠️ Sık hata / ipucu:</b> Orijinal fotoğrafı doğrudan sunucuya yüklemek: hem kullanıcının mobil verisini tüketir hem Firebase Storage maliyetini artırır. Profil fotoğrafı için 512–1024 piksel yeterlidir.</p>
+<p><b>Sonuç:</b> 1024 × 768. Bellek ve yükleme süresi yaklaşık 15 kat azalır. <code>imageQuality: 80</code> dosya boyutunu ayrıca düşürür.</p>
+<p><b>⚠️ Sık hata / ipucu:</b> Orijinal fotoğrafı doğrudan sunucuya yüklemek hem kullanıcının mobil verisini tüketir hem Firebase Storage maliyetini artırır. Profil fotoğrafı için 512–1024 piksel yeterlidir.</p>
 </div>
 
 <div class="kod-acik"><b class="bas">Örnek 3 (Orta) — İki konum arası mesafe</b>
 <p><b>Soru:</b> Ankara Kızılay (39.9208, 32.8541) ile İstanbul Taksim (41.0370, 28.9850) arasındaki kuş uçuşu mesafe yaklaşık kaç km'dir? <code>distanceFilter: 10</code> ne anlama gelir?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-  <li><code>distanceBetween</code> dünya yüzeyinde iki nokta arasındaki en kısa (büyük daire) mesafeyi <b>metre</b> olarak verir.</li>
+  <li><code>distanceBetween</code>, dünya yüzeyinde iki nokta arasındaki en kısa (büyük daire) mesafeyi <b>metre</b> olarak verir.</li>
   <li>Haversine formülü (R = 6371 km) ile: d = 2R · asin(√(sin²(Δφ/2) + cos φ₁ cos φ₂ sin²(Δλ/2))) ≈ <b>349 954 m ≈ 350 km</b> (Python ile hesaplandı; platformun elipsoid modeli birkaç yüz metre farklı sonuç verebilir).</li>
   <li><code>distanceFilter: 10</code>: konum akışı, cihaz son bildirilen noktadan en az <b>10 m</b> uzaklaşmadıkça yeni değer yaymaz.</li>
 </ol>
-<p><b>Sonuç:</b> ≈ 350 km (karayolu mesafesi ≈ 450 km'dir; kuş uçuşu daha kısadır).</p>
-<p><b>⚠️ Sık hata / ipucu:</b> Enlem ve boylamı ters vermek (<code>distanceBetween(32.85, 39.92, ...)</code>) — sonuç sessizce yanlış çıkar. Sıra her zaman <b>enlem, boylam</b>dır.</p>
+<p><b>Sonuç:</b> ≈ 350 km. Karayolu mesafesi ≈ 450 km'dir; kuş uçuşu mesafe daha kısadır.</p>
+<p><b>⚠️ Sık hata / ipucu:</b> Enlem ve boylamı ters vermek (<code>distanceBetween(32.85, 39.92, ...)</code>) sonucu sessizce yanlış çıkarır. Sıra her zaman <b>enlem, boylam</b> olmalıdır.</p>
 </div>
 
 <div class="kod-acik"><b class="bas">Örnek 4 (Orta) — Bildirim hangi durumda nasıl gelir?</b>
-<p><b>Soru:</b> “notification” içeren bir FCM mesajı uygulama (a) ön planda, (b) arka planda, (c) tamamen kapalıyken gönderiliyor. Ne olur, hangi Dart kodu çalışır?</p>
+<p><b>Soru:</b> “notification” içeren bir FCM mesajı uygulama (a) ön plandayken, (b) arka plandayken, (c) tamamen kapalıyken gönderiliyor. Ne olur ve hangi Dart kodu çalışır?</p>
 <div class="tablo-kap"><table>
   <tr><th>Durum</th><th>Sistem bildirimi otomatik gösterilir mi?</th><th>Çalışan kod</th></tr>
-  <tr><td>(a) Ön plan</td><td>Android: <b>hayır</b> (iOS'ta ayarla açılabilir)</td><td><code>FirebaseMessaging.onMessage</code> → yerel bildirimle göster</td></tr>
+  <tr><td>(a) Ön plan</td><td>Android: <b>hayır</b> (iOS'ta ayarla açılabilir)</td><td><code>FirebaseMessaging.onMessage</code> → yerel bildirimle gösterin</td></tr>
   <tr><td>(b) Arka plan</td><td>Evet</td><td><code>onBackgroundMessage</code> işleyicisi; dokunulursa <code>onMessageOpenedApp</code></td></tr>
   <tr><td>(c) Kapalı</td><td>Evet</td><td>Dokunulup açılırsa <code>FirebaseMessaging.instance.getInitialMessage()</code> mesajı döndürür</td></tr>
 </table></div>
-<p><b>Çözüm (adım adım):</b> Bu yüzden üç giriş noktası da kodlanmalıdır: <code>onMessage</code> (göster), <code>onMessageOpenedApp</code> ve <code>getInitialMessage</code> (doğru sayfaya git).</p>
-<p><b>Sonuç:</b> Ön planda bildirim görünmemesi bir hata değil, beklenen davranıştır.</p>
-<p><b>⚠️ Sık hata / ipucu:</b> Arka plan işleyicisini bir sınıfın metodu veya anonim fonksiyon olarak yazmak: ayrı bir isolate'te çalıştığı için <b>üst düzey (top-level)</b> fonksiyon olmalı ve <code>@pragma('vm:entry-point')</code> ile işaretlenmelidir.</p>
+<p><b>Çözüm (adım adım):</b> Bu yüzden üç giriş noktasını da kodlayın: <code>onMessage</code> (göster), <code>onMessageOpenedApp</code> ve <code>getInitialMessage</code> (doğru sayfaya git).</p>
+<p><b>Sonuç:</b> Ön planda bildirim görünmemesi bir hata değildir; beklenen davranıştır.</p>
+<p><b>⚠️ Sık hata / ipucu:</b> Arka plan işleyicisini bir sınıfın metodu veya anonim fonksiyon olarak yazmak yanlıştır. İşleyici ayrı bir isolate'te çalıştığı için üst düzey (top-level) fonksiyon olmalı ve <code>@pragma('vm:entry-point')</code> ile işaretlenmelidir.</p>
 </div>
 
 <div class="kod-acik"><b class="bas">Örnek 5 (Zor) — “Yakınımdaki eczane” akışı</b>
 <p><b>Soru:</b> Kullanıcının konumunu alıp 2 km içindeki eczaneleri listeleyen bir ekranın kontrol sırasını tasarlayın. Eczaneler: A (39.9250, 32.8600), B (39.9400, 32.8800), C (39.9000, 32.8300). Kullanıcı Kızılay'da (39.9208, 32.8541).</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-  <li>Kontrol sırası: konum servisi açık mı? → izin <code>denied</code> ise iste → <code>deniedForever</code> ise ayarlara yönlendir → <code>getCurrentPosition</code>. Her adımın hatasını kullanıcıya anlaşılır mesajla gösterin (<code>konumAl</code> fonksiyonu).</li>
+  <li>Kontrol sırası: konum servisi açık mı? → izin <code>denied</code> ise iste → <code>deniedForever</code> ise ayarlara yönlendir → <code>getCurrentPosition</code>. Her adımın hatasını kullanıcıya anlaşılır bir mesajla gösterin (<code>konumAl</code> fonksiyonu).</li>
   <li>Her eczane için <code>Geolocator.distanceBetween</code> hesaplanır (haversine ile yaklaşık): A ≈ 0,69 km, B ≈ 3,07 km, C ≈ 3,09 km (Python ile haversine hesabı).</li>
-  <li><code>where((e) =&gt; e.mesafe &lt;= 2000)</code> → yalnızca A; <code>sort</code> ile yakından uzağa sıralanır.</li>
+  <li><code>where((e) =&gt; e.mesafe &lt;= 2000)</code> → yalnızca A kalır. <code>sort</code> ile yakından uzağa sıralanır.</li>
 </ol>
 <pre>
 final konum = await konumAl();
@@ -480,34 +480,34 @@ final yakinlar = eczaneler
   ..sort((a, b) =&gt; a.$2.compareTo(b.$2));
 </pre>
 <p><b>Sonuç:</b> Listede yalnızca A eczanesi (~690 m) görünür.</p>
-<p><b>⚠️ Sık hata / ipucu:</b> <code>getCurrentPosition</code> iç mekânda uzun sürebilir; <code>LocationSettings(timeLimit: Duration(seconds: 10))</code> verin ve gerekirse <code>getLastKnownPosition()</code> ile hızlı bir ilk değer gösterin. (Kod Dart 3 record sözdizimini <code>(e, mesafe)</code> ve <code>.$2</code> kullanır.)</p>
+<p><b>⚠️ Sık hata / ipucu:</b> <code>getCurrentPosition</code> iç mekânda uzun sürebilir. <code>LocationSettings(timeLimit: Duration(seconds: 10))</code> verin ve gerekirse <code>getLastKnownPosition()</code> ile hızlı bir ilk değer gösterin. (Kod, Dart 3 record sözdizimini <code>(e, mesafe)</code> ve <code>.$2</code> ile kullanır.)</p>
 </div>
 
 <h3>🎓 Ders Sonu Alıştırmaları</h3>
 <ol>
   <li>Mikrofon izni isteyip sonucu SnackBar ile gösterin.
-    <details><summary>Cevabı göster</summary><code>final d = await Permission.microphone.request(); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(d.isGranted ? 'İzin verildi' : 'İzin yok')));</code> (Info.plist'e <code>NSMicrophoneUsageDescription</code>, Manifest'e <code>RECORD_AUDIO</code>.)</details></li>
+    <details><summary>Cevabı göster</summary><code>final d = await Permission.microphone.request(); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(d.isGranted ? 'İzin verildi' : 'İzin yok')));</code> (Info.plist'e <code>NSMicrophoneUsageDescription</code>, Manifest'e <code>RECORD_AUDIO</code> eklenir.)</details></li>
   <li>Galeriden birden çok fotoğraf seçin.
     <details><summary>Cevabı göster</summary><code>final List&lt;XFile&gt; liste = await ImagePicker().pickMultiImage();</code></details></li>
   <li>Mevcut konumu “39.92, 32.85” biçiminde (2 basamak) yazdırın.
     <details><summary>Cevabı göster</summary><code>final p = await konumAl(); print('${p.latitude.toStringAsFixed(2)}, ${p.longitude.toStringAsFixed(2)}');</code></details></li>
   <li>Konum akışı aboneliğini doğru şekilde kapatın.
-    <details><summary>Cevabı göster</summary><code>StreamSubscription&lt;Position&gt;? _abone;</code> initState'te <code>_abone = Geolocator.getPositionStream(...).listen(...)</code>, dispose'ta <code>_abone?.cancel();</code></details></li>
+    <details><summary>Cevabı göster</summary><code>StreamSubscription&lt;Position&gt;? _abone;</code> initState içinde <code>_abone = Geolocator.getPositionStream(...).listen(...)</code>, dispose içinde <code>_abone?.cancel();</code></details></li>
   <li>FCM token'ı yenilendiğinde sunucuya bildirin.
     <details><summary>Cevabı göster</summary><code>FirebaseMessaging.instance.onTokenRefresh.listen((t) =&gt; api.tokenKaydet(t));</code></details></li>
   <li>“Su iç!” başlıklı anlık bir yerel bildirim gösterin.
     <details><summary>Cevabı göster</summary><code>yerel.show(1, 'Su iç!', 'Bir bardak su zamanı', const NotificationDetails(android: AndroidNotificationDetails('hatirlatma', 'Hatırlatmalar')));</code></details></li>
   <li>Android 13 ve üstünde bildirim gösterilmiyorsa ilk neye bakarsınız?
-    <details><summary>Cevabı göster</summary><code>POST_NOTIFICATIONS</code> izninin Manifest'te olduğuna ve çalışma zamanında istendiğine (<code>requestPermission()</code> veya <code>Permission.notification.request()</code>).</details></li>
+    <details><summary>Cevabı göster</summary><code>POST_NOTIFICATIONS</code> izninin Manifest'te olduğuna ve çalışma zamanında istendiğine bakın (<code>requestPermission()</code> veya <code>Permission.notification.request()</code>).</details></li>
 </ol>
-<div class="ozet-kutu"><b>💡 Özet:</b> Native özellikler plugin'lerle (platform kanalı) kullanılır. İzin: Manifest/Info.plist + çalışma anında <code>request()</code>; <code>denied</code>, <code>permanentlyDenied</code> durumlarını ayrı ele alın ve izni bağlamında isteyin. <code>image_picker</code>'da <code>maxWidth</code>/<code>imageQuality</code> ile küçültün. <code>geolocator</code>: servis → izin → konum; akışları <code>dispose</code>'ta kapatın. FCM sunucudan, yerel bildirim cihazdan; ön planda FCM'i yerel bildirimle gösterin.</div>
-<div class="quiz-box"><h3 class="quiz-title">🧠 Kendini Sına</h3><div class="quiz-intro">Bu bölümü anladın mı? Aşağıdaki 5 soruyu yanıtla.</div><div class="quiz-body"></div><div class="quiz-result"></div>
+<div class="ozet-kutu"><b>💡 Özet:</b> Yerel özellikler plugin'lerle (platform kanalı) kullanılır. İzin için Manifest/Info.plist ve çalışma anında <code>request()</code> gerekir. <code>denied</code> ve <code>permanentlyDenied</code> durumlarını ayrı ele alın ve izni bağlamında isteyin. <code>image_picker</code> ile <code>maxWidth</code> ve <code>imageQuality</code> kullanarak küçültün. <code>geolocator</code> için sıra: servis, izin, konum. Akışları <code>dispose</code> içinde kapatın. FCM sunucudan, yerel bildirim cihazdan gelir; ön planda FCM'i yerel bildirimle gösterin.</div>
+<div class="quiz-box"><h3 class="quiz-title">🧠 Kendini Sına</h3><div class="quiz-intro">Bu bölümü anladınız mı? Aşağıdaki 5 soruyu yanıtlayın.</div><div class="quiz-body"></div><div class="quiz-result"></div>
 <script type="application/json" class="quiz-data">{"questions":[{"q":"Bir iznin uygulamada gerçekten çalışması için hangi iki adım gerekir?","opts":["Yalnız Manifest'e satır eklemek","Yalnız Info.plist'e açıklama yazmak","Hiçbir şey; izinler otomatik verilir","Manifest/Info.plist'e tanım eklemek ve çalışma anında request() ile istemek"],"correct":3,"explain":"İzin tanımı tek başına yetmez; uygulama çalışırken kullanıcıdan ayrıca istenmelidir."},{"q":"Kullanıcı izni 'bir daha sorma' seçeneğiyle reddettiyse permission_handler hangi durumu döndürür?","opts":["granted","denied","permanentlyDenied","limited"],"correct":2,"explain":"permanentlyDenied durumunda sistem diyaloğu artık açılmaz; openAppSettings() ile ayarlara yönlendirilir."},{"q":"<code>image_picker</code> ile <code>maxWidth: 1024</code> kullanılınca 4000 × 3000 piksellik bir fotoğraf için yeni boyut yaklaşık nedir?","opts":["1024 × 1024","1024 × 768","4000 × 3000","1024 × 3000"],"correct":1,"explain":"En-boy oranı korunur: yükseklik 3000 × (1024 / 4000) = 768."},{"q":"Konum almak için doğru sıra hangisidir?","opts":["servis → izin → konum","izin → servis → konum","konum → servis → izin","izin → konum → servis"],"correct":0,"explain":"Önce konum servisinin açık olduğu, sonra iznin verildiği kontrol edilir; ardından konum alınır."},{"q":"Uygulama ön plandayken bir FCM bildirimi geldi ve Android'de sistem bildirimi gösterilmedi. Ne yapılmalıdır?","opts":["Hiçbir şey yapılmaz; mesaj kaybolur","Arka plan işleyicisi üst düzey olmayan bir fonksiyonla çağrılır","Uygulama kapatılıp tekrar açılır","FirebaseMessaging.onMessage dinlenip yerel bildirimle (flutter_local_notifications) gösterilir"],"correct":3,"explain":"Ön planda FCM mesajı genelde otomatik gösterilmez; onMessage ile yakalanıp yerel bildirim olarak gösterilir."}]}</script></div>
 
 <div class="ozet-kutu" style="text-align:center"><a href="/blog/Flutter/data22/index.html">← Önceki: Performans</a> · <a href="/blog/Flutter/index.html">Ders ana sayfası</a> · <a href="/blog/Flutter/data24/index.html">Sonraki: go_router →</a></div>
 
           </div>
-        </article>
+</article>
       </div>
     </div>
     <!-- Footer -->    

@@ -147,21 +147,21 @@
           <div class="container">
 <div class="hedef-kutu"><b>🎯 Bu haftanın hedefleri</b>
 <ul>
-  <li><code>IN</code>/<code>OUT</code> komutlarının doğrudan (8-bit port) ve DX'li (16-bit port) biçimlerini doğru kullanmak.</li>
+  <li><code>IN</code> ve <code>OUT</code> komutlarının doğrudan (8-bit port) ve DX'li (16-bit port) biçimlerini doğru kullanmak.</li>
   <li>Port-eşlemeli (isolated) ve bellek-eşlemeli (memory-mapped) G/Ç'yi karşılaştırmak.</li>
   <li>74LS138 kod çözücü ile bir çevre birimine port adres aralığı atamak.</li>
-  <li>8255 PPI'yi mod 0'da programlamak: kontrol kelimesini hesaplamak, BSR ile tek bit kurmak/silmek.</li>
+  <li>8255 PPI'yi mod 0'da programlamak: kontrol kelimesini hesaplamak, BSR ile tek bit kurmak ve silmek.</li>
   <li>8254 zamanlayıcıyla istenen frekansı üretmek: sayaç değeri, kontrol kelimesi, LSB/MSB yükleme sırası.</li>
   <li>LED, anahtar ve 7-segment göstergeyle basit G/Ç programları yazmak.</li>
 </ul>
 </div>
 
-<h3>💡 Sezgi: Bir binanın posta kutuları</h3>
-<div class="sezgi-kutu"><b>Benzetme:</b> İşlemci bir apartmanın postacısıdır. Bellek, apartmanın daireleridir; G/Ç portları ise girişteki <b>posta kutularıdır</b>. Her kutunun bir numarası (port adresi) vardır; postacı kutuya mektup bırakır (<code>OUT</code>) ya da kutudan mektup alır (<code>IN</code>). Kutunun arkasında kimin oturduğu — LED, klavye, zamanlayıcı — postacıyı ilgilendirmez; yeter ki doğru numarayı bilsin.</div>
-<p><b>Port</b>, işlemcinin bir çevre birimiyle veri alışverişi yaptığı adreslenebilir register'dır. <b>Çevre birimi</b> (peripheral) ise işlemci dışındaki her donanımdır: anahtar, LED, gösterge, zamanlayıcı, seri port. Bu hafta 8086'nın dış dünyaya nasıl bağlandığını iki klasik yonga — <b>8255</b> (paralel G/Ç) ve <b>8254</b> (zamanlayıcı/sayıcı) — üzerinden göreceğiz.</p>
+<h3>💡 Kavram: Port ve çevre birimi</h3>
+<div class="sezgi-kutu"><b>Kısa açıklama:</b> İşlemci, belleğe ek olarak port adı verilen adreslere de erişir. Her port bir çevre birimine bağlıdır. İşlemci veriyi <code>OUT</code> ile porta yazar. <code>IN</code> ile porttan okur. Port numarası, hangi çevre biriminin kullanılacağını belirler.</div>
+<p><b>Port</b>, işlemcinin bir çevre birimiyle veri alışverişi yaptığı adreslenebilir register'dır. <b>Çevre birimi</b> (peripheral), işlemci dışındaki donanımdır: anahtar, LED, gösterge, zamanlayıcı, seri port. Bu hafta 8086'nın dış dünyaya nasıl bağlandığını iki klasik yonga üzerinden göreceğiz: <b>8255</b> (paralel G/Ç) ve <b>8254</b> (zamanlayıcı/sayıcı).</p>
 
 <h3>1. IN ve OUT komutları</h3>
-<p>8086'nın belleğe ek olarak ayrı bir <b>64 K'lık G/Ç adres alanı</b> (0000h–FFFFh) vardır. Bu alana yalnızca <code>IN</code> ve <code>OUT</code> ile erişilir; işlemci erişim sırasında M/<span style="text-decoration:overline">IO</span> pinini 0 yaparak "bu bir port erişimi" der.</p>
+<p>8086'nın belleğe ek olarak ayrı bir <b>64 K'lık G/Ç adres alanı</b> (0000h–FFFFh) vardır. Bu alana yalnızca <code>IN</code> ve <code>OUT</code> ile erişilir. Erişim sırasında işlemci M/<span style="text-decoration:overline">IO</span> pinini 0 yapar. Bu, port erişimi olduğunu belirtir.</p>
 <table>
 <tr><th>Biçim</th><th>Anlamı</th><th>Port aralığı</th></tr>
 <tr><td><code>IN AL,port8</code> / <code>IN AX,port8</code></td><td>Porttan 8/16 bit oku</td><td>00h–FFh (komutta sabit)</td></tr>
@@ -169,7 +169,7 @@
 <tr><td><code>OUT port8,AL</code> / <code>OUT port8,AX</code></td><td>Porta 8/16 bit yaz</td><td>00h–FFh</td></tr>
 <tr><td><code>OUT DX,AL</code> / <code>OUT DX,AX</code></td><td>DX'teki porta yaz</td><td>0000h–FFFFh</td></tr>
 </table>
-<p>Kurallar: veri register'ı <b>yalnızca AL veya AX</b> olabilir; 255'ten büyük port numarası <b>DX</b> ile verilir; IN/OUT <b>hiçbir bayrağı etkilemez</b>. 16-bit erişimde (<code>OUT DX,AX</code>) AL port DX'e, AH port DX+1'e gider.</p>
+<p>Kurallar: Veri register'ı <b>yalnızca AL veya AX</b> olabilir. 255'ten büyük port numarası <b>DX</b> ile verilir. IN ve OUT <b>hiçbir bayrağı etkilemez</b>. 16-bit erişimde (<code>OUT DX,AX</code>) AL, DX portuna; AH, DX+1 portuna gider.</p>
 
 <h4>Port-eşlemeli ve bellek-eşlemeli G/Ç</h4>
 <table>
@@ -179,10 +179,10 @@
 <tr><td>Bellek kaybı</td><td>Yok</td><td>Aygıta ayrılan adresler bellek olarak kullanılamaz</td></tr>
 <tr><td>Örnek</td><td>PC'de 8259A (20h), 8254 (40h–43h), klavye (60h)</td><td>PC metin ekranı B800:0000; ARM Cortex-M'de tüm çevre birimleri</td></tr>
 </table>
-<p><b>🌍 Sahada:</b> Bugün yazacağınız gömülü yazılımın neredeyse tamamı bellek-eşlemeli G/Ç kullanır. Bir STM32 ya da Raspberry Pi'de bir GPIO pinini yakmak, üretici belgesinde (reference manual) adresi verilmiş bir register'a sıradan bir bellek yazmasıdır; C'de bu, <code>volatile</code> işaretçi üzerinden yapılır. <code>volatile</code> anahtar kelimesi derleyiciye "bu adresin değeri senin bilmediğin bir şekilde (donanım tarafından) değişebilir, okumaları ve yazmaları atma ya da birleştirme" der. Unutulursa derleyici bir durum register'ını döngüde yalnızca bir kez okuyup programı sonsuz döngüye sokabilir. 8086'nın IN/OUT komutlarında bu sorun yoktu, çünkü port erişimi zaten ayrı bir komuttu.</p>
+<p><b>🌍 Sahada:</b> Bugün yazacağınız gömülü yazılımın neredeyse tamamı bellek-eşlemeli G/Ç kullanır. Bir STM32 ya da Raspberry Pi'de bir GPIO pinini yakmak için, üretici belgesinde (reference manual) adresi verilmiş bir register'a bellek yazılır. C dilinde bu, <code>volatile</code> işaretçi üzerinden yapılır. <code>volatile</code> anahtar kelimesi derleyiciye şunu söyler: bu adresin değeri donanım tarafından değişebilir, bu yüzden okumaları ve yazmaları atma ya da birleştirme. Bu anahtar kelime yoksa derleyici bir durum register'ını döngüde yalnızca bir kez okuyabilir ve program sonsuz döngüye girebilir. 8086'nın IN/OUT komutlarında bu sorun yoktu, çünkü port erişimi zaten ayrı bir komuttu.</p>
 
 <h3>2. Adres çözme (address decoding)</h3>
-<p><b>Adres çözme</b>, adres yolundaki bitlerden hangi yonganın seçileceğini belirleyen <b>seçme</b> (chip select, <span style="text-decoration:overline">CS</span>) sinyalini üretme işidir. En yaygın araç <b>74LS138</b> 3-e-8 kod çözücüdür: üç giriş (C, B, A) sekiz çıkıştan birini (<span style="text-decoration:overline">Y0</span>–<span style="text-decoration:overline">Y7</span>) 0 yapar; ancak yalnızca G1=1, <span style="text-decoration:overline">G2A</span>=0, <span style="text-decoration:overline">G2B</span>=0 iken çalışır. Aşağıdaki tasarımda A1–A0 yonganın iç register'ını seçer, A4–A2 hangi yonganın seçileceğini, A7–A5 de kod çözücünün etkinliğini belirler.</p>
+<p><b>Adres çözme</b>, adres yolundaki bitlere bakarak hangi yongayı seçeceğini belirleme işidir. Üretilen sinyal <b>seçme</b> (chip select, <span style="text-decoration:overline">CS</span>) sinyalidir. En yaygın araç <b>74LS138</b> 3-e-8 kod çözücüdür. Üç giriş (C, B, A) sekiz çıkıştan birini (<span style="text-decoration:overline">Y0</span>–<span style="text-decoration:overline">Y7</span>) 0 yapar. Ancak yalnızca G1=1, <span style="text-decoration:overline">G2A</span>=0 ve <span style="text-decoration:overline">G2B</span>=0 iken çalışır. Aşağıdaki tasarımda A1–A0 yonganın iç register'ını seçer. A4–A2 hangi yonganın seçileceğini belirler. A7–A5 ise kod çözücünün etkin olup olmadığını belirler.</p>
 <div class="viz-card">
   <div class="viz-title">🔌 Şekil 1 — 74LS138 ile port adres çözme (8-bit port adresi)</div>
   <svg class="viz-svg" viewBox="0 0 640 230" xmlns="http://www.w3.org/2000/svg" font-size="12">
@@ -206,44 +206,44 @@
   </svg>
   <div class="viz-caption">A7A6A5 = 100 iken kod çözücü etkindir. A4A3A2 = 000 → 8255 (80h–83h), 001 → 8254 (84h–87h). Bu dersin 12. ve 14. hafta örnekleri bu adresleri kullanır.</div>
 </div>
-<p><b>Tam çözme</b> (full decoding) tüm adres bitlerini kullanır, her register'ın tek adresi olur. <b>Kısmi çözme</b> (partial decoding) bazı bitleri dikkate almaz; daha az lojik gerekir ama aynı yonga birden fazla adreste görünür (<b>yansıma</b> — aliasing).</p>
+<p><b>Tam çözme</b> (full decoding) tüm adres bitlerini kullanır. Her register'ın tek adresi olur. <b>Kısmi çözme</b> (partial decoding) bazı bitleri dikkate almaz. Daha az lojik gerekir. Ancak aynı yonga birden fazla adreste görünür (<b>yansıma</b> — aliasing).</p>
 
 <h3>3. 8255 Programlanabilir Paralel Arayüz (PPI)</h3>
-<p><b>8255 PPI</b> (Programmable Peripheral Interface), 24 G/Ç hattını üç 8-bit porta ayırır: <b>PA</b>, <b>PB</b>, <b>PC</b>. PC ikiye bölünür: üst yarı (PC7–PC4) A grubuna, alt yarı (PC3–PC0) B grubuna aittir. Dördüncü adres <b>kontrol register'ıdır</b> (CR) ve yalnızca yazılabilir. Bu derste yalnızca <b>mod 0</b> (basit G/Ç: el sıkışma yok, her port giriş ya da çıkış) kullanıyoruz; mod 1 (el sıkışmalı) ve mod 2 (çift yönlü PA) yalnızca adlarıyla anılır.</p>
+<p><b>8255 PPI</b> (Programmable Peripheral Interface), 24 G/Ç hattını üç 8-bit porta ayırır: <b>PA</b>, <b>PB</b> ve <b>PC</b>. PC ikiye bölünür. Üst yarı (PC7–PC4) A grubuna, alt yarı (PC3–PC0) B grubuna aittir. Dördüncü adres <b>kontrol register'ıdır</b> (CR) ve yalnızca yazılabilir. Bu derste yalnızca <b>mod 0</b> kullanılır. Mod 0, basit G/Ç modudur: el sıkışma yoktur ve her port giriş ya da çıkış olur. Mod 1 (el sıkışmalı) ve mod 2 (çift yönlü PA) yalnızca adlarıyla anılır.</p>
 <h4>Mod seçme kontrol kelimesi (D7 = 1)</h4>
 <table>
 <tr><th>D7</th><th>D6 D5</th><th>D4</th><th>D3</th><th>D2</th><th>D1</th><th>D0</th></tr>
 <tr><td>1 = mod seçme</td><td>A grubu modu (00 = mod 0)</td><td>PA (1 = giriş)</td><td>PC üst (1 = giriş)</td><td>B grubu modu (0 = mod 0)</td><td>PB (1 = giriş)</td><td>PC alt (1 = giriş)</td></tr>
 </table>
-<p>Örnekler: tümü çıkış = <code>80h</code>; tümü giriş = <code>9Bh</code>; PA çıkış, PB giriş, PC üst giriş, PC alt çıkış = <code>8Ah</code>.</p>
+<p>Örnekler: tümü çıkış = <code>80h</code>. Tümü giriş = <code>9Bh</code>. PA çıkış, PB giriş, PC üst giriş, PC alt çıkış = <code>8Ah</code>.</p>
 <h4>Bit kurma/silme (BSR) kelimesi (D7 = 0)</h4>
-<p>D7 = 0 iken kontrol register'ına yazılan bayt, PC'nin <b>tek bir bitini</b> kurar ya da siler: D3–D1 = bit numarası (0–7), D0 = 1 kur / 0 sil, D6–D4 kullanılmaz (0). Diğer PC bitleri değişmez — oku-değiştir-yaz gerekmez.</p>
+<p>D7 = 0 iken kontrol register'ına yazılan bayt, PC'nin <b>tek bir bitini</b> kurar ya da siler. D3–D1 bit numarasıdır (0–7). D0 = 1 ise kurar, 0 ise siler. D6–D4 kullanılmaz (0). Diğer PC bitleri değişmez. Oku-değiştir-yaz gerekmez.</p>
 
 <h3>4. 8254 Programlanabilir Zamanlayıcı (PIT)</h3>
-<p><b>8254 PIT</b> (Programmable Interval Timer) üç bağımsız 16-bit <b>aşağı sayıcı</b> (down counter) içerir. Her sayacın bir saat girişi (CLK), bir izin girişi (GATE) ve bir çıkışı (OUT) vardır. Sayaca N yüklenirse, mod 2 (oran üreteci) ve mod 3 (kare dalga) modlarında çıkış frekansı:</p>
+<p><b>8254 PIT</b> (Programmable Interval Timer) üç bağımsız 16-bit <b>aşağı sayıcı</b> (down counter) içerir. Her sayacın bir saat girişi (CLK), bir izin girişi (GATE) ve bir çıkışı (OUT) vardır. Sayaca N yüklenirse, mod 2 (oran üreteci) ve mod 3 (kare dalga) modlarında çıkış frekansı şöyle hesaplanır:</p>
 <pre><code>f_OUT = f_CLK / N        →   N = f_CLK / f_istenen      (1 ≤ N ≤ 65536; N=0 → 65536)</code></pre>
 <table>
 <tr><th>D7 D6</th><th>D5 D4</th><th>D3 D2 D1</th><th>D0</th></tr>
 <tr><td>SC: sayaç seç (00=C0, 01=C1, 10=C2, 11=geri okuma)</td><td>RW: 00=mandalla (latch), 01=yalnız LSB, 10=yalnız MSB, 11=önce LSB sonra MSB</td><td>Mod 0–5 (010=mod 2, 011=mod 3)</td><td>0 = ikili, 1 = BCD</td></tr>
 </table>
-<p>PC'de 8254'ün saati 1,193182 MHz'tir: sayaç 0 → IRQ0 (sistem tiki, N=65536 → 18,2 Hz), sayaç 2 → hoparlör (port 42h, GATE2 ve hoparlör izni port 61h'nin bit 0–1'inde). Kontrol kelimesi PC'de 43h'ye yazılır.</p>
-<h4>Neden böyle? f<sub>çıkış</sub> = f<sub>CLK</sub> / N nereden geliyor?</h4>
-<p>Sayacı bir kum saati gibi düşünün: içine N tane "tik" konur ve CLK'nin her yükselen darbesinde bir tik akar. N tik bitince çıkış bir olay üretir ve sayaç kendini N'den yeniden yükler. Bir tam döngü N saat periyodu sürer: T<sub>çıkış</sub> = N × T<sub>CLK</sub> = N / f<sub>CLK</sub>; tersini alınca f<sub>çıkış</sub> = f<sub>CLK</sub> / N. Bu yüzden 8254'e "frekans böler" (frequency divider) de denir. Formülden iki pratik sonuç çıkar:</p>
+<p>PC'de 8254'ün saati 1,193182 MHz'tir. Sayaç 0, IRQ0'ı üretir (sistem tiki, N=65536 → 18,2 Hz). Sayaç 2 hoparlörü sürer. Sayaç 2'nin GATE2 ve hoparlör izni port 61h'nin bit 0–1'indedir. Kontrol kelimesi PC'de 43h'ye yazılır.</p>
+<h4>Neden böyle? f<sub>çıkış</sub> = f<sub>CLK</sub> / N nereden gelir?</h4>
+<p>Sayaç, N tane "tik" alan bir yapıdır. CLK'nin her yükselen darbesinde bir tik harcanır. N tik bitince çıkış bir olay üretir ve sayaç kendini N'den yeniden yükler. Bir tam döngü N saat periyodu sürer: T<sub>çıkış</sub> = N × T<sub>CLK</sub> = N / f<sub>CLK</sub>. Tersini alırsak f<sub>çıkış</sub> = f<sub>CLK</sub> / N olur. Bu yüzden 8254 "frekans böler" (frequency divider) olarak da adlandırılır. Formülden iki sonuç çıkar:</p>
 <ul>
-  <li><b>Çözünürlük sınırlıdır:</b> N tamsayıdır, bu yüzden her frekans tam üretilemez. f<sub>CLK</sub>/f<sub>hedef</sub> en yakın tamsayıya yuvarlanır ve küçük bir frekans hatası oluşur (Örnek 7).</li>
-  <li><b>Bir alt sınır vardır:</b> 16 bitlik bir sayaçta en büyük N 65 536'dır (sayaca 0 yüklenir). Daha düşük frekans için iki sayaç art arda bağlanır (kaskad): ilk sayacın çıkışı ikincinin CLK'si olur ve bölme oranları çarpılır (Örnek 6'daki 2000 × 1000).</li>
+  <li><b>Çözünürlük sınırlıdır:</b> N tamsayıdır. Bu yüzden her frekans tam üretilemez. f<sub>CLK</sub>/f<sub>hedef</sub> en yakın tamsayıya yuvarlanır ve küçük bir frekans hatası oluşur (Örnek 7).</li>
+  <li><b>Bir alt sınır vardır:</b> 16 bitlik bir sayaçta en büyük N 65 536'dır (sayaca 0 yüklenir). Daha düşük frekans için iki sayaç art arda bağlanır (kaskad). İlk sayacın çıkışı ikincinin CLK'si olur ve bölme oranları çarpılır (Örnek 6'daki 2000 × 1000).</li>
 </ul>
 
 <h4>LED, anahtar, 7-segment</h4>
-<p><b>LED</b> çıkış portunun bir bitine (direnç üzerinden) bağlanır. <b>Anahtar</b> (switch) giriş portuna, bir çekme direnciyle (pull-up) bağlanır: açık = 1, kapalı = 0. <b>7-segment gösterge</b> a–g bölütlerinden oluşur; ortak katotlu tipte bit = 1 bölütü yakar. Bit sırası g f e d c b a olan kodlar:</p>
+<p><b>LED</b>, çıkış portunun bir bitine direnç üzerinden bağlanır. <b>Anahtar</b> (switch), giriş portuna bir çekme direnciyle (pull-up) bağlanır. Anahtar açıksa okunan değer 1, kapalıysa 0 olur. <b>7-segment gösterge</b> a–g bölütlerinden oluşur. Ortak katotlu tipte bit = 1 bölütü yakar. Bit sırası g f e d c b a olan kodlar şunlardır:</p>
 <table>
 <tr><th>Rakam</th><td>0</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td></tr>
 <tr><th>Kod</th><td>3Fh</td><td>06h</td><td>5Bh</td><td>4Fh</td><td>66h</td><td>6Dh</td><td>7Dh</td><td>07h</td><td>7Fh</td><td>6Fh</td></tr>
 </table>
-<p>Ortak anotlu göstergede bit = 0 yakar; kodların tümleyeni (NOT) kullanılır (ör. 0 → C0h).</p>
+<p>Ortak anotlu göstergede bit = 0 yakar. Bu yüzden kodların tümleyeni (NOT) kullanılır. Örneğin 0 için kod C0h olur.</p>
 
 <h3>✍️ Çözümlü Örnekler</h3>
-<p>Örnek 3, 5 ve 6'daki izler kod Unicorn emülatöründe çalıştırılarak alındı; <code>IN</code> komutlarına kancayla sabit anahtar değerleri verildi, <code>OUT</code>'lar kaydedildi.</p>
+<p>Örnek 3, 5 ve 6'daki izler kod Unicorn emülatöründe çalıştırılarak alındı. <code>IN</code> komutlarına kancayla sabit anahtar değerleri verildi. <code>OUT</code> komutlarının değerleri kaydedildi.</p>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 1 — Geçerli ve geçersiz G/Ç komutları <span class="co-seviye">Kolay</span></div>
@@ -254,18 +254,18 @@
     <tr><td>(b)</td><td>✗</td><td>300h &gt; FFh → <code>MOV DX,300h / OUT DX,AL</code></td></tr>
     <tr><td>(c)</td><td>✗</td><td>Hedef yalnız AL/AX → <code>IN AL,DX / MOV BL,AL</code></td></tr>
     <tr><td>(d)</td><td>✓</td><td>AL → port DX, AH → port DX+1</td></tr>
-    <tr><td>(e)</td><td>✗</td><td>DX bellek işaretçisi değildir; köşeli parantez yazılmaz → <code>IN AL,DX</code></td></tr>
+    <tr><td>(e)</td><td>✗</td><td>DX bellek işaretçisi değildir. Köşeli parantez yazılmaz → <code>IN AL,DX</code></td></tr>
   </table>
-  <p class="co-sonuc"><b>Sonuç:</b> (a) ve (d) geçerli.</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> <code>OUT 80h,BL</code> gibi AL/AX dışı register kullanmak ya da <code>MOV AL,[80h]</code> ile portu okuduğunu sanmak — o komut bellekteki DS:0080h'i okur.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> (a) ve (d) geçerlidir.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> <code>OUT 80h,BL</code> gibi AL/AX dışı register kullanmak. Ya da <code>MOV AL,[80h]</code> ile portu okuduğunu sanmak. Bu komut bellekteki DS:0080h'i okur.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 2 — 74LS138 çıkışlarının port aralıkları <span class="co-seviye">Kolay</span></div>
   <p><b>Soru:</b> Şekil 1'deki bağlantıda (A7→G1, A6→/G2A, A5→/G2B, A4A3A2→CBA) her çıkış hangi port aralığını seçer?</p>
   <ol>
-    <li>Etkinlik koşulu: A7=1, A6=0, A5=0 → adresin üst 3 biti 100.</li>
-    <li><span style="text-decoration:overline">Yk</span> için A4A3A2 = k (ikili), A1A0 serbest (00…11). Adres = 1000 0000b + k·4.</li>
+    <li>Etkinlik koşulu: A7=1, A6=0, A5=0. Adresin üst 3 biti 100'dür.</li>
+    <li><span style="text-decoration:overline">Yk</span> için A4A3A2 = k (ikili). A1A0 serbesttir (00…11). Adres = 1000 0000b + k·4.</li>
   </ol>
   <table>
     <tr><th>Çıkış</th><th>A7…A0</th><th>Aralık</th></tr>
@@ -275,15 +275,15 @@
     <tr><td>/Y3</td><td>100 011 xx</td><td>8Ch–8Fh</td></tr>
     <tr><td>/Y4 … /Y7</td><td>100 1kk xx</td><td>90h–93h, 94h–97h, 98h–9Bh, 9Ch–9Fh</td></tr>
   </table>
-  <p class="co-sonuc"><b>Sonuç:</b> Her çıkış 4 portluk bir blok seçer; toplam 80h–9Fh.</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> A15–A8 bağlanmadığı için bu tasarımın kısmi çözme olduğunu unutmak: <code>MOV DX,1280h / OUT DX,AL</code> da 8255'in PA'sına yazar (yansıma). 8-bit sabit portlu <code>OUT 80h,AL</code>'de A15–A8 zaten 0'dır.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> Her çıkış 4 portluk bir blok seçer. Toplam aralık 80h–9Fh'tir.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> A15–A8 bağlanmadığı için bu tasarımın kısmi çözme olduğunu unutmak. <code>MOV DX,1280h / OUT DX,AL</code> da 8255'in PA'sına yazar (yansıma). 8-bit sabit portlu <code>OUT 80h,AL</code> komutunda A15–A8 zaten 0'dır.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 3 — 8255 kontrol kelimesi ve anahtar → LED <span class="co-seviye">Orta</span></div>
-  <p><b>Soru:</b> 8255 (80h–83h) mod 0'da PA çıkış (LED), PB giriş (anahtar), PC üst giriş, PC alt çıkış olacak. (a) Kontrol kelimesi? (b) 9Bh ne anlama gelir? (c) Anahtarlar 5Ch okunduğunda, ters çevrilmiş değeri LED'lere yazan kodun izini çıkarın.</p>
-  <p>(a) D7=1, D6D5=00, D4=0 (PA çıkış), D3=1 (PCU giriş), D2=0, D1=1 (PB giriş), D0=0 (PCL çıkış) → 1000 1010b = <b>8Ah</b>.</p>
-  <p>(b) 9Bh = 1001 1011b → mod 0, PA, PC üst, PB, PC alt <b>hepsi giriş</b> (8255'in açılış/RESET durumu da budur).</p>
+  <p><b>Soru:</b> 8255 (80h–83h) mod 0'da PA çıkış (LED), PB giriş (anahtar), PC üst giriş ve PC alt çıkış olacak. (a) Kontrol kelimesi nedir? (b) 9Bh ne anlama gelir? (c) Anahtarlar 5Ch okunduğunda, ters çevrilmiş değeri LED'lere yazan kodun izini çıkarın.</p>
+  <p>(a) D7=1, D6D5=00, D4=0 (PA çıkış), D3=1 (PCU giriş), D2=0, D1=1 (PB giriş), D0=0 (PCL çıkış). Sonuç: 1000 1010b = <b>8Ah</b>.</p>
+  <p>(b) 9Bh = 1001 1011b. Mod 0'dır. PA, PC üst, PB ve PC alt <b>hepsi giriş</b> olur. 8255'in açılış (RESET) durumu da budur.</p>
   <div class="iz-wrap"><table class="iz"><tr><th>#</th><th>Komut</th><th>AL</th><th>CF</th><th>ZF</th><th>SF</th><th>OF</th><th>PF</th><th>AF</th></tr>
 <tr><td>1</td><td><code>MOV AL,8Ah</code></td><td>8Ah</td><td>1</td><td>1</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
 <tr><td>2</td><td><code>OUT 83h,AL</code></td><td>8Ah</td><td>1</td><td>1</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
@@ -291,31 +291,31 @@
 <tr><td>4</td><td><code>NOT AL</code></td><td>A3h</td><td>1</td><td>1</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
 <tr><td>5</td><td><code>OUT 80h,AL</code></td><td>A3h</td><td>1</td><td>1</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
 </table></div>
-  <p>IN, OUT ve NOT bayrakları <b>değiştirmez</b> — izde başlangıçta kurulan CF=ZF=PF=1 değerleri hiç değişmedi. 5Ch = 0101 1100b → NOT → 1010 0011b = <b>A3h</b>; emülatör port kaydı: 83h ← 8Ah, 80h ← A3h.</p>
-  <p class="co-sonuc"><b>Sonuç:</b> (a) 8Ah; (b) tüm portlar giriş; (c) LED'lere A3h yazılır.</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> D4/D1'de "1 = çıkış" sanmak. 8255'te <b>1 = giriş</b> (Input'un I'sı gibi düşünün). Ayrıca kontrol kelimesini PA'ya (80h) yazmak; kontrol register'ı 83h'tir.</p>
+  <p>IN, OUT ve NOT bayrakları <b>değiştirmez</b>. İzde başlangıçta kurulan CF=ZF=PF=1 değerleri hiç değişmedi. 5Ch = 0101 1100b. NOT sonrası 1010 0011b = <b>A3h</b> olur. Emülatör port kaydı: 83h ← 8Ah, 80h ← A3h.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> (a) 8Ah. (b) Tüm portlar giriştir. (c) LED'lere A3h yazılır.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> D4 ve D1 bitlerinde "1 = çıkış" sanmak. 8255'te <b>1 = giriş</b>dir (Input'un I'sını hatırlayın). Ayrıca kontrol kelimesini PA'ya (80h) yazmak. Kontrol register'ı 83h'tir.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 4 — BSR ile tek bit kontrolü <span class="co-seviye">Orta</span></div>
   <p><b>Soru:</b> PC alt yarı çıkış olarak ayarlı. (a) PC3'ü 1 yapan, (b) PC6'yı 0 yapan, (c) PC0'da kısa bir 1 darbesi üreten BSR kelimeleri nelerdir?</p>
   <ol>
-    <li>Biçim: 0 000 b2b1b0 S. (a) bit 3 = 011, S=1 → 0000 0111b = <b>07h</b>.</li>
-    <li>(b) bit 6 = 110, S=0 → 0000 1100b = <b>0Ch</b>.</li>
-    <li>(c) PC0 kur = 0000 0001b = <b>01h</b>, PC0 sil = <b>00h</b>:</li>
+    <li>Biçim: 0 000 b2b1b0 S. (a) bit 3 = 011, S=1. Sonuç: 0000 0111b = <b>07h</b>.</li>
+    <li>(b) bit 6 = 110, S=0. Sonuç: 0000 1100b = <b>0Ch</b>.</li>
+    <li>(c) PC0 kur = 0000 0001b = <b>01h</b>. PC0 sil = <b>00h</b>:</li>
   </ol>
 <pre><code>MOV AL,01h
 OUT 83h,AL    ; PC0 = 1
 NOP           ; darbe genişliği
 MOV AL,00h
 OUT 83h,AL    ; PC0 = 0</code></pre>
-  <p class="co-sonuc"><b>Sonuç:</b> 07h, 0Ch, 01h/00h — hepsi kontrol portuna (83h) yazılır.</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> BSR kelimesini PC portuna (82h) yazmak. BSR, <b>kontrol register'ına</b> yazılır; PC'ye doğrudan yazmak 8 bitin hepsini birden değiştirir.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> 07h, 0Ch ve 01h/00h. Hepsi kontrol portuna (83h) yazılır.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> BSR kelimesini PC portuna (82h) yazmak. BSR, <b>kontrol register'ına</b> yazılır. PC'ye doğrudan yazmak 8 bitin hepsini birden değiştirir.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 5 — Anahtardan okunan rakamı 7-segmentte göster <span class="co-seviye">Orta</span></div>
-  <p><b>Soru:</b> PB'nin alt 4 bitindeki anahtarlar bir BCD rakam veriyor, üst 4 bit rastgele. PA'ya ortak katotlu gösterge bağlı. PB = E9h okunduğunda göstergeye ne gider?</p>
+  <p><b>Soru:</b> PB'nin alt 4 bitindeki anahtarlar bir BCD rakam veriyor. Üst 4 bit rastgele değer alır. PA'ya ortak katotlu gösterge bağlı. PB = E9h okunduğunda göstergeye ne gider?</p>
 <pre><code>SEG7  DB 3Fh,06h,5Bh,4Fh,66h,6Dh,7Dh,07h,7Fh,6Fh</code></pre>
   <div class="iz-wrap"><table class="iz"><tr><th>#</th><th>Komut</th><th>AL</th><th>BX</th><th>CF</th><th>ZF</th><th>SF</th><th>OF</th><th>PF</th><th>AF</th></tr>
 <tr><td>1</td><td><code>MOV AL,8Ah</code></td><td>8Ah</td><td>0000h</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
@@ -327,21 +327,21 @@ OUT 83h,AL    ; PC0 = 0</code></pre>
 <tr><td>7</td><td><code>OUT 80h,AL</code></td><td>6Fh</td><td>010Fh</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
 </table></div>
   <ol>
-    <li><code>AND AL,0Fh</code>: E9h → 09h. AND sonrası CF=OF=0, ZF=0, SF=0; 09h = 0000 1001b iki adet 1 → <b>PF=1</b>.</li>
-    <li><code>XLAT</code>: AL ← [BX + AL] = SEG7[9] = <b>6Fh</b> (bayraklar değişmez).</li>
-    <li><code>OUT 80h,AL</code> → bölütler a,b,c,d,f,g yanar: "9".</li>
+    <li><code>AND AL,0Fh</code>: E9h → 09h. AND sonrası CF=OF=0, ZF=0, SF=0. 09h = 0000 1001b, iki adet 1 var. Bu yüzden <b>PF=1</b>.</li>
+    <li><code>XLAT</code>: AL ← [BX + AL] = SEG7[9] = <b>6Fh</b>. Bayraklar değişmez.</li>
+    <li><code>OUT 80h,AL</code> ile bölütler a, b, c, d, f, g yanar. Gösterge "9" gösterir.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> PA'ya 6Fh yazılır, göstergede 9 görünür.</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Maskelemeyi (AND 0Fh) unutmak: AL=E9h ile XLAT tablonun 233 bayt ötesini okur. Rakam 9'dan büyükse (A–F) de tablo taşar; ya tabloyu 16 elemana çıkarın ya da <code>CMP AL,9 / JA HATA</code> ekleyin.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> PA'ya 6Fh yazılır. Göstergede 9 görünür.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Maskelemeyi (AND 0Fh) unutmak. AL=E9h ile XLAT tablonun 233 bayt ötesini okur. Rakam 9'dan büyükse (A–F) de tablo taşar. Çözüm: tabloyu 16 elemana çıkarın ya da <code>CMP AL,9 / JA HATA</code> ekleyin.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 6 — 8254 ile 2 MHz'ten 1 kHz ve 1 Hz üretmek <span class="co-seviye">Zor</span></div>
-  <p><b>Soru:</b> Deney kartında 8254 (84h–87h) CLK0'a 2 MHz bağlı. OUT0'dan 1 kHz kare dalga isteniyor; ayrıca OUT0, CLK1'e bağlanarak OUT1'den 1 Hz elde edilecek. Sayaç değerlerini, kontrol kelimelerini ve kodu bulun. Neden tek sayaçla 1 Hz üretilemez?</p>
+  <p><b>Soru:</b> Deney kartında 8254 (84h–87h) CLK0'a 2 MHz bağlı. OUT0'dan 1 kHz kare dalga isteniyor. Ayrıca OUT0, CLK1'e bağlanarak OUT1'den 1 Hz elde edilecek. Sayaç değerlerini, kontrol kelimelerini ve kodu bulun. Neden tek sayaçla 1 Hz üretilemez?</p>
   <ol>
-    <li>Tek sayaçla: N = 2 000 000 / 1 = 2 000 000 &gt; 65 536 → <b>sığmaz</b>. Bu yüzden iki sayaç art arda (cascade) bağlanır.</li>
-    <li>Sayaç 0: N0 = 2 000 000 / 1000 = <b>2000 = 07D0h</b>. Kontrol: SC=00, RW=11, mod 3=011, ikili=0 → 0011 0110b = <b>36h</b>.</li>
-    <li>Sayaç 1: CLK1 = 1 kHz → N1 = 1000 / 1 = <b>1000 = 03E8h</b>. Kontrol: SC=01 → 0111 0110b = <b>76h</b>.</li>
+    <li>Tek sayaçla: N = 2 000 000 / 1 = 2 000 000 &gt; 65 536. <b>Sığmaz.</b> Bu yüzden iki sayaç art arda (cascade) bağlanır.</li>
+    <li>Sayaç 0: N0 = 2 000 000 / 1000 = <b>2000 = 07D0h</b>. Kontrol: SC=00, RW=11, mod 3=011, ikili=0. Sonuç: 0011 0110b = <b>36h</b>.</li>
+    <li>Sayaç 1: CLK1 = 1 kHz. N1 = 1000 / 1 = <b>1000 = 03E8h</b>. Kontrol: SC=01. Sonuç: 0111 0110b = <b>76h</b>.</li>
     <li>RW=11 olduğu için her sayaca <b>önce düşük, sonra yüksek bayt</b> yazılır.</li>
   </ol>
   <div class="iz-wrap"><table class="iz"><tr><th>#</th><th>Komut</th><th>AX</th><th>CF</th><th>ZF</th></tr>
@@ -360,26 +360,26 @@ OUT 83h,AL    ; PC0 = 0</code></pre>
 </table></div>
   <p>Emülatörün kaydettiği port yazma sırası:</p>
   <div class="iz-wrap"><table class="iz"><tr><th>Sıra</th><th>Port</th><th>Yazılan</th></tr><tr><td>1</td><td>87h</td><td>36h</td></tr><tr><td>2</td><td>84h</td><td>D0h</td></tr><tr><td>3</td><td>84h</td><td>07h</td></tr><tr><td>4</td><td>87h</td><td>76h</td></tr><tr><td>5</td><td>85h</td><td>E8h</td></tr><tr><td>6</td><td>85h</td><td>03h</td></tr></table></div>
-  <p>Kontrol: 2 000 000 / 2000 = 1000 Hz, 1000 / 1000 = 1 Hz. MOV ve OUT bayrak değiştirmez (diğer bayraklar da 0 kaldı; tabloda yer kazanmak için yalnız CF/ZF gösterildi).</p>
-  <p class="co-sonuc"><b>Sonuç:</b> C0: 36h, 2000 (D0h, 07h); C1: 76h, 1000 (E8h, 03h); OUT1 = 1 Hz.</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> <code>MOV AX,2000</code> sonrası <code>OUT 84h,AX</code> yazmak: bu, AL'yi 84h'ye, AH'yi <b>85h'ye</b> (sayaç 1!) gönderir. Bir diğeri: 2000'i onaltılık sanıp <code>MOV AX,2000h</code> (8192) yüklemek → 244 Hz.</p>
+  <p>Kontrol: 2 000 000 / 2000 = 1000 Hz. 1000 / 1000 = 1 Hz. MOV ve OUT bayrak değiştirmez. Diğer bayraklar da 0 kaldı. Tabloda yer kazanmak için yalnız CF ve ZF gösterildi.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> C0: 36h, 2000 (D0h, 07h). C1: 76h, 1000 (E8h, 03h). OUT1 = 1 Hz.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> <code>MOV AX,2000</code> sonrası <code>OUT 84h,AX</code> yazmak. Bu, AL'yi 84h'ye, AH'yi <b>85h'ye</b> (sayaç 1) gönderir. Bir diğer hata: 2000'i onaltılık sanıp <code>MOV AX,2000h</code> (8192) yüklemek. Bu durumda frekans 244 Hz olur.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 7 — PC'de 1 kHz ve 10 Hz: frekans hatası ve alt sınır <span class="co-seviye">Orta</span></div>
-  <p><b>Soru:</b> PC'de 8254'ün saati 1 193 182 Hz'dir. Sayaç 2 ile (a) 1000 Hz kare dalga üretmek için N ne olmalı, gerçek frekans ve yüzde hata nedir? Kontrol kelimesini (sayaç 2, LSB+MSB, mod 3, ikilik) bulun. (b) Aynı sayaçla 10 Hz üretilebilir mi?</p>
+  <p><b>Soru:</b> PC'de 8254'ün saati 1 193 182 Hz'dir. Sayaç 2 ile (a) 1000 Hz kare dalga üretmek için N ne olmalı? Gerçek frekans ve yüzde hata nedir? Kontrol kelimesini (sayaç 2, LSB+MSB, mod 3, ikilik) bulun. (b) Aynı sayaçla 10 Hz üretilebilir mi?</p>
   <ol>
-    <li>(a) N = 1 193 182 / 1000 = 1193,18 → en yakın tamsayı <b>N = 1193</b> (04A9h).</li>
-    <li>Gerçek frekans = 1 193 182 / 1193 ≈ <b>1000,15 Hz</b>; hata ≈ 0,15 / 1000 = %0,015. Bir hoparlör tonu için fark duyulmaz.</li>
-    <li>Kontrol kelimesi: SC1 SC0 = 10 (sayaç 2), RW1 RW0 = 11 (önce LSB sonra MSB), M2 M1 M0 = 011 (mod 3), BCD = 0 → 1011 0110b = <b>B6h</b>. Yükleme: <code>OUT 43h,AL</code> (B6h), sonra 42h'ye önce A9h, sonra 04h.</li>
-    <li>(b) N = 1 193 182 / 10 = 119 318 &gt; 65 536 → tek bir 16 bitlik sayaca sığmaz. Ulaşılabilecek en düşük frekans 1 193 182 / 65 536 ≈ 18,2 Hz'dir (sistem tikinin frekansı).</li>
+    <li>(a) N = 1 193 182 / 1000 = 1193,18. En yakın tamsayı <b>N = 1193</b> (04A9h).</li>
+    <li>Gerçek frekans = 1 193 182 / 1193 ≈ <b>1000,15 Hz</b>. Hata ≈ 0,15 / 1000 = %0,015. Bir hoparlör tonu için bu fark duyulmaz.</li>
+    <li>Kontrol kelimesi: SC1 SC0 = 10 (sayaç 2), RW1 RW0 = 11 (önce LSB, sonra MSB), M2 M1 M0 = 011 (mod 3), BCD = 0. Sonuç: 1011 0110b = <b>B6h</b>. Yükleme: <code>OUT 43h,AL</code> (B6h). Sonra 42h'ye önce A9h, sonra 04h yazılır.</li>
+    <li>(b) N = 1 193 182 / 10 = 119 318 &gt; 65 536. Tek bir 16 bitlik sayaca sığmaz. Ulaşılabilecek en düşük frekans 1 193 182 / 65 536 ≈ 18,2 Hz'dir. Bu, sistem tikinin frekansıdır.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> (a) N = 1193, f ≈ 1000,15 Hz, kontrol kelimesi B6h. (b) Tek sayaçla 10 Hz üretilemez; iki sayaç kaskad bağlanmalı ya da yazılımda (ör. IRQ0 tiklerini sayarak) bölme yapılmalıdır.</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> 1193,18'i aşağı kırpmayı ya da yukarı yuvarlamayı hiç düşünmeden yazmak. Hassas frekans gereken yerlerde (seri iletişim hızı gibi) iki tamsayı adayının hatası da hesaplanıp küçük olanı seçilmelidir.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> (a) N = 1193, f ≈ 1000,15 Hz, kontrol kelimesi B6h. (b) Tek sayaçla 10 Hz üretilemez. İki sayaç kaskad bağlanmalı ya da yazılımda bölme yapılmalıdır. Örneğin IRQ0 tiklerini sayarak.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> 1193,18'i aşağı kırpmayı ya da yukarı yuvarlamayı düşünmeden yazmak. Hassas frekans gereken yerlerde (seri iletişim hızı gibi) iki tamsayı adayının hatası da hesaplanmalı ve küçük olanı seçilmelidir.</p>
 </div>
 
 <h3>🧪 Laboratuvar: PC hoparlöründen 440 Hz</h3>
-<div class="lab-kutu"><b>Araç:</b> DOSBox + MASM/TASM (DOSBox, 8254 sayaç 2'yi ve port 61h'yi taklit eder; emu8086 hoparlörü taklit etmez — orada <i>Virtual Devices</i> menüsündeki LED/trafik lambası örnekleriyle aynı OUT mantığını deneyebilirsiniz). PC'de 8254 saati 1 193 182 Hz: N = 1 193 182 / 440 ≈ 2711,8 → <b>2712</b> (0A98h); gerçek frekans 1 193 182 / 2712 ≈ <b>439,96 Hz</b>.</div>
+<div class="lab-kutu"><b>Araç:</b> DOSBox + MASM/TASM. DOSBox, 8254 sayaç 2'yi ve port 61h'yi taklit eder. emu8086 hoparlörü taklit etmez. Orada <i>Virtual Devices</i> menüsündeki LED ya da trafik lambası örnekleriyle aynı OUT mantığını deneyebilirsiniz. PC'de 8254 saati 1 193 182 Hz'dir. N = 1 193 182 / 440 ≈ 2711,8 → <b>2712</b> (0A98h). Gerçek frekans 1 193 182 / 2712 ≈ <b>439,96 Hz</b>.</div>
 <pre><code>.MODEL SMALL
 .STACK 100h
 .DATA
@@ -411,7 +411,7 @@ MAIN PROC
         INT 21h
 MAIN ENDP
 END MAIN</code></pre>
-<p><b>Doğrulama:</b> Program, INT 21h kısmı küçük bir DOS taklidiyle Unicorn'da çalıştırıldı; port yazma sırası 43h←B6h, 42h←98h, 42h←0Ah, 61h←(eski|03h), 61h←(eski&amp;FCh) olarak gözlendi. Sesin kendisini yalnızca DOSBox'ta duyabilirsiniz.</p>
+<p><b>Doğrulama:</b> Program, INT 21h kısmı küçük bir DOS taklidiyle Unicorn'da çalıştırıldı. Port yazma sırası şöyle gözlendi: 43h←B6h, 42h←98h, 42h←0Ah, 61h←(eski|03h), 61h←(eski&amp;FCh). Sesin kendisini yalnızca DOSBox'ta duyabilirsiniz.</p>
 <p><b>Deneyin:</b> 2712 yerine 1193182/262 ≈ 4554 (Do, C4) ve 1193182/330 ≈ 3616 (Mi) yükleyip basit bir melodi çalın.</p>
 
 <h3>📝 Alıştırmalar</h3>
@@ -419,35 +419,35 @@ END MAIN</code></pre>
   <li>PA giriş, PB çıkış, PC tamamen çıkış (mod 0) için 8255 kontrol kelimesi nedir?
     <details><summary><b>Cevabı göster</b></summary>1 00 1 0 0 0 0 = <b>90h</b>.</details></li>
   <li>Kontrol register'ına 0Fh yazılırsa ne olur?
-    <details><summary><b>Cevabı göster</b></summary>D7=0 → BSR. 0000 1111b: bit numarası 111 = PC7, S=1 → <b>PC7 = 1</b>.</details></li>
+    <details><summary><b>Cevabı göster</b></summary>D7=0 → BSR. 0000 1111b: bit numarası 111 = PC7, S=1. Sonuç: <b>PC7 = 1</b>.</details></li>
   <li>Şekil 1'deki devrede /Y5'e bağlı bir yonganın 4 register'ının adresleri nelerdir?
     <details><summary><b>Cevabı göster</b></summary>100 101 xx → <b>94h, 95h, 96h, 97h</b>.</details></li>
   <li>PC'de 8254 sayaç 0'a N = 11932 yüklenirse IRQ0 frekansı ne olur?
-    <details><summary><b>Cevabı göster</b></summary>1 193 182 / 11 932 ≈ <b>100,0 Hz</b> (≈ 10 ms'lik tik; birçok işletim sistemi bunu kullanırdı).</details></li>
-  <li>8254 sayaç 2, yalnız LSB, mod 2, BCD için kontrol kelimesi?
+    <details><summary><b>Cevabı göster</b></summary>1 193 182 / 11 932 ≈ <b>100,0 Hz</b> (yaklaşık 10 ms'lik tik). Birçok işletim sistemi bunu kullanırdı.</details></li>
+  <li>8254 sayaç 2, yalnız LSB, mod 2, BCD için kontrol kelimesi nedir?
     <details><summary><b>Cevabı göster</b></summary>10 01 010 1 = <b>95h</b>.</details></li>
   <li>Ortak anotlu göstergede "3" için kod nedir?
-    <details><summary><b>Cevabı göster</b></summary>Ortak katot 4Fh = 0100 1111b → tümleyen 1011 0000b = <b>B0h</b>.</details></li>
+    <details><summary><b>Cevabı göster</b></summary>Ortak katot kodu 4Fh = 0100 1111b. Tümleyeni 1011 0000b = <b>B0h</b>.</details></li>
   <li>Port 0378h'deki (yazıcı portu) veri register'ına 55h yazan kodu yazın.
-    <details><summary><b>Cevabı göster</b></summary><code>MOV DX,0378h / MOV AL,55h / OUT DX,AL</code> — port &gt; FFh olduğu için DX zorunlu.</details></li>
-  <li>Bellek-eşlemeli bir LED register'ı 0C000:0000'da. Bit 2'yi diğerlerine dokunmadan yakın.
-    <details><summary><b>Cevabı göster</b></summary><code>MOV AX,0C000h / MOV ES,AX / OR BYTE PTR ES:[0],04h</code>. Bellek-eşlemeli G/Ç'nin avantajı: OR doğrudan aygıt register'ında çalışır; port-eşlemelide IN/OR/OUT üç komut gerekir.</details></li>
+    <details><summary><b>Cevabı göster</b></summary><code>MOV DX,0378h / MOV AL,55h / OUT DX,AL</code>. Port &gt; FFh olduğu için DX zorunludur.</details></li>
+  <li>Bellek-eşlemeli bir LED register'ı 0C000:0000'dadır. Bit 2'yi diğerlerine dokunmadan yakın.
+    <details><summary><b>Cevabı göster</b></summary><code>MOV AX,0C000h / MOV ES,AX / OR BYTE PTR ES:[0],04h</code>. Bellek-eşlemeli G/Ç'nin avantajı: OR doğrudan aygıt register'ında çalışır. Port-eşlemelide IN, OR ve OUT olmak üzere üç komut gerekir.</details></li>
 </ol>
 
 <div class="ozet-kutu"><b>📋 Özet:</b>
 <ul>
-  <li><code>IN</code>/<code>OUT</code>: veri yalnız AL/AX; port ≤ FFh sabit, aksi halde DX; bayrak etkisi yok.</li>
-  <li>Port-eşlemeli G/Ç ayrı adres alanı kullanır; bellek-eşlemeli G/Ç her bellek komutuyla erişilir ama adres alanından yer kaplar.</li>
+  <li><code>IN</code> ve <code>OUT</code>: veri yalnız AL/AX olabilir. Port ≤ FFh ise sabit yazılır, aksi halde DX kullanılır. Bayrak etkisi yoktur.</li>
+  <li>Port-eşlemeli G/Ç ayrı adres alanı kullanır. Bellek-eşlemeli G/Ç her bellek komutuyla erişilir ama adres alanından yer kaplar.</li>
   <li>74LS138: üst bitler etkinleştirir, orta bitler yongayı seçer, alt bitler yonga içi register'ı seçer. Kısmi çözme yansıma üretir.</li>
-  <li>8255 mod kelimesi: 1 [A modu] [PA] [PCU] [B modu] [PB] [PCL], 1 = giriş. BSR: 0 000 [bit] [S].</li>
-  <li>8254: N = f_CLK / f; kontrol = SC RW MOD BCD; RW=11'de önce LSB sonra MSB; N &gt; 65536 ise sayaçlar art arda bağlanır.</li>
-  <li>7-segment kodları tablodan <code>XLAT</code> ile alınır; girişi önce maskelemek gerekir.</li>
+  <li>8255 mod kelimesi: 1 [A modu] [PA] [PCU] [B modu] [PB] [PCL]. 1 = giriş. BSR: 0 000 [bit] [S].</li>
+  <li>8254: N = f_CLK / f. Kontrol = SC RW MOD BCD. RW=11 ise önce LSB, sonra MSB yazılır. N &gt; 65536 ise sayaçlar art arda bağlanır.</li>
+  <li>7-segment kodları tablodan <code>XLAT</code> ile alınır. Girişi önce maskelemek gerekir.</li>
 </ul>
 </div>
 
 <div class="ders-nav"><a href="/blog/mikro/data11/">← Önceki: Kesmeler</a><a href="/blog/mikro/">📚 Ders ana sayfası</a><a href="/blog/mikro/data13/">Sonraki: Modern İşlemcilere Geçiş: x86-64 ve ARM Cortex-M →</a></div>
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

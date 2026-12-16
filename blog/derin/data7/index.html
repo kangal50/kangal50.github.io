@@ -109,7 +109,7 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> Optimizer, geri yayılımdan gelen gradient'i kullanarak ağırlıkları güncelleyen kuraldır. Doğru optimizer + öğrenme oranı kombinasyonu eğitimi <b>10–100×</b> hızlandırabilir veya tamamen ıraksaktan yakınsak yapabilir. Bu modülde 7 optimizer'ı — SGD, SGD+Momentum, Nesterov, AdaGrad, RMSprop, Adam, AdamW — formül + sayısal iz + 2D loss yüzeyinde yörünge ile inceleyeceğiz. Test problemimiz $L(w) = \tfrac{1}{2}(w-3)^2$, başlangıç $w_0 = 0$.
+<b>Özet:</b> Optimizer (ağırlık güncelleme algoritması), geri yayılımdan gelen gradyanı kullanarak ağırlıkları günceller. Doğru optimizer ve öğrenme oranı seçimi eğitimi 10–100 kat hızlandırabilir. Ayrıca ıraksayan bir eğitimi yakınsak hale getirebilir. Bu modülde 7 optimizer inceleyeceğiz: SGD, SGD+Momentum, Nesterov, AdaGrad, RMSprop, Adam ve AdamW. Her biri için formül, sayısal iz ve 2D kayıp yüzeyinde yörünge gösterilir. Test problemi $L(w) = \tfrac{1}{2}(w-3)^2$ fonksiyonudur. Başlangıç noktası $w_0 = 0$'dır.
 </div>
 
 <!-- ===================================================== -->
@@ -117,13 +117,13 @@
 <!-- ===================================================== -->
 <h2>7.1) Vanilla SGD (Stochastic Gradient Descent)</h2>
 
-<p>En sade güncelleme: gradient'in ters yönüne $\eta$ kadar adım at.</p>
+<p>En basit güncelleme: Optimizer, gradyanın ters yönünde $\eta$ kadar adım atar.</p>
 
 $$\boxed{\;w_{t+1} = w_t - \eta\, g_t, \qquad g_t = \nabla_w L(w_t)\;}$$
 
-<p>"Stochastic" (olasılıksal) denir çünkü gerçek $L$ tüm veriden hesaplanır; pratikte gradyan rastgele seçilen bir mini-batch üzerinden <i>tahmin</i> edilir. <b>Tek hiperparametre</b>: $\eta$ (learning rate, öğrenme oranı — her adımda gradyan yönünde ne kadar ilerleyeceğimizi belirleyen pozitif sayı).</p>
+<p>Adına "Stochastic" (olasılıksal) denir. Gerçek $L$ tüm veriden hesaplanır. Pratikte gradyan, rastgele seçilen bir mini-batch üzerinden <i>tahmin</i> edilir. <b>Tek hiperparametre</b>: $\eta$, öğrenme oranı (learning rate). Her adımda gradyan yönünde ne kadar ilerleneceğini belirleyen pozitif bir sayıdır.</p>
 
-<div class="tip-box"><b>Sezgi:</b> Sisli bir dağda yalnızca ayağının altındaki eğimi hissederek vadiye inmeye çalıştığını düşün. Gradyan "en dik yokuş yukarı" yönüdür; ters yöne $\eta$ büyüklüğünde adım atarsın. Bu modüldeki tüm optimizer'lar bu temel fikrin, adımın <i>yönünü</i> (momentum) veya <i>büyüklüğünü</i> (adaptif yöntemler) daha akıllı seçen versiyonlarıdır.</div>
+<div class="tip-box"><b>Sezgi:</b> Gradyan, fonksiyonun en hızlı arttığı yöndür. Bu nedenle optimizer ters yönde $\eta$ büyüklüğünde adım atar. Bu modüldeki tüm optimizer'lar bu temel fikre dayanır. Fark, adımın <i>yönünü</i> (momentum) veya <i>büyüklüğünü</i> (adaptif yöntemler) nasıl seçtiklerindedir.</div>
 
 <h3>7.1 — Sayısal İz</h3>
 
@@ -140,7 +140,7 @@ $$\boxed{\;w_{t+1} = w_t - \eta\, g_t, \qquad g_t = \nabla_w L(w_t)\;}$$
 <tr><td>50</td><td>2.985</td><td>−0.015</td><td>+0.001</td><td>0.0001</td></tr>
 </table>
 
-<p>Kapalı form: $w_t = 3\bigl(1 - (1-\eta)^t\bigr)$ — minimuma uzaklık her adımda $(1-\eta)$ ile çarpılır (geometrik yakınsama). Bu problemde $0<\eta<2$ ise yakınsar, $\eta = 1$ tek adımda minimuma ulaşır, $\eta = 2$'de sonsuza kadar salınır, $\eta > 2$'de ıraksar.</p>
+<p>Kapalı form: $w_t = 3\bigl(1 - (1-\eta)^t\bigr)$. Minimuma uzaklık her adımda $(1-\eta)$ ile çarpılır (geometrik yakınsama). Bu problemde durum şöyledir. $0<\eta<2$ ise yakınsar. $\eta = 1$ ise tek adımda minimuma ulaşır. $\eta = 2$ ise sonsuza kadar salınır. $\eta > 2$ ise ıraksar.</p>
 
 <div class="viz-card">
   <div class="viz-title">📈 Şekil 1 — SGD Yörüngesi: Vadi Salınımı Sorunu</div>
@@ -177,22 +177,22 @@ $$\boxed{\;w_{t+1} = w_t - \eta\, g_t, \qquad g_t = \nabla_w L(w_t)\;}$$
 <!-- ===================================================== -->
 <h2>7.2) SGD + Momentum: Geçmişi Hatırla</h2>
 
-<p>Fizik analojisi: top loss yüzeyinde yuvarlanırken momentum kazanır. Salınımları söndürür, tutarlı yönlerde hızlanır.</p>
+<p>Momentum, geçmiş gradyanları yeni adıma ekler. Tutarlı yönlerde hızlanır. Salınımları söndürür.</p>
 
 $$\boxed{\;v_{t+1} = \beta\, v_t + g_t, \qquad w_{t+1} = w_t - \eta\, v_{t+1}\;}$$
 
-<p>$\beta \in [0,1)$ "momentum katsayısı" (tipik 0.9). $v_t$ geçmiş gradient'lerin <b>üstel ağırlıklı toplamı</b>.</p>
+<p>$\beta \in [0,1)$ momentum katsayısıdır (tipik değeri 0.9). $v_t$, geçmiş gradyanların <b>üstel ağırlıklı toplamıdır</b>.</p>
 <p><b>"Üstel ağırlıklı toplam" ne demek?</b> Formülü birkaç adım geriye açalım ($v_0 = 0$):</p>
 
 $$v_{t+1} = g_t + \beta g_{t-1} + \beta^2 g_{t-2} + \beta^3 g_{t-3} + \cdots$$
 
-<p>En yeni gradyan ağırlık $1$ ile, bir önceki $\beta = 0.9$ ile, iki önceki $0.81$ ile... katılır; eski gradyanların etkisi üstel olarak söner. Kabaca son $1/(1-\beta) = 10$ adımın gradyanları "hatırlanır". İki önemli sonuç çıkar:</p>
+<p>En yeni gradyan 1 ağırlığıyla eklenir. Bir önceki gradyan $\beta = 0.9$ ağırlığıyla, iki önceki $0.81$ ağırlığıyla eklenir. Eski gradyanların etkisi üstel olarak azalır. Yaklaşık son $1/(1-\beta) = 10$ adımın gradyanları etkili olur. İki önemli sonuç vardır:</p>
 <ul>
-<li><b>Tutarlı yönde hızlanma:</b> Gradyan uzun süre aynıysa ($g_t \approx g$), toplam $g(1 + 0.9 + 0.81 + \cdots) = g/(1-\beta) = 10g$'ye yaklaşır. Yani etkili adım $\eta$ değil, yaklaşık $10\eta$ olur.</li>
-<li><b>Salınımı sönümleme:</b> Gradyan her adımda işaret değiştiriyorsa ($+g, -g, +g, \ldots$) terimler birbirini büyük ölçüde götürür ve toplam $g/(1+\beta) \approx 0.53g$ civarında kalır. Vadinin duvarları arasındaki zikzak böylece söner.</li>
+<li><b>Tutarlı yönde hızlanma:</b> Gradyan uzun süre aynıysa ($g_t \approx g$), toplam $g/(1-\beta) = 10g$ değerine yaklaşır. Etkili adım $\eta$ değil, yaklaşık $10\eta$ olur.</li>
+<li><b>Salınımı sönümleme:</b> Gradyan her adımda işaret değiştirirse ($+g, -g, +g, \ldots$) terimler birbirini büyük ölçüde götürür. Toplam yaklaşık $g/(1+\beta) \approx 0.53g$ olur. Vadinin iki duvarı arasındaki zikzak hareket böylece söner.</li>
 </ul>
 
-<div class="warn-box"><b>⚠️ Dikkat:</b> Bazı kaynaklar (ve Adam) momentumu $v_{t+1} = \beta v_t + (1-\beta) g_t$ şeklinde yazar. Bu sürümde $v$ gerçek bir <i>ortalamadır</i> ve büyüklüğü $10g$'ye değil $g$'ye yaklaşır; aynı davranışı elde etmek için $\eta$'yı yaklaşık 10 kat büyük seçmek gerekir. Makale veya kod okurken hangi biçimin kullanıldığına bak.</div>
+<div class="warn-box"><b>⚠️ Dikkat:</b> Bazı kaynaklar (ve Adam) momentumu $v_{t+1} = \beta v_t + (1-\beta) g_t$ şeklinde yazar. Bu sürümde $v$ bir <i>ortalamadır</i>. Büyüklüğü $10g$ değil $g$ değerine yaklaşır. Aynı davranış için $\eta$ yaklaşık 10 kat büyük seçilmelidir. Makale veya kod okurken hangi biçimin kullanıldığına bakın.</div>
 
 
 <h3>7.2 — Sayısal İz ($\eta=0.1$, $\beta=0.9$)</h3>
@@ -209,7 +209,7 @@ $$v_{t+1} = g_t + \beta g_{t-1} + \beta^2 g_{t-2} + \beta^3 g_{t-3} + \cdots$$
 </table>
 
 <div class="warn-box">
-<b>Aşma (overshoot):</b> 5. adımda $w$ 3'ü geçti! Hız o kadar birikti ki minimumdan ileri gitti. Bu doğal: top tepeden inerken anında durmaz. Yine de ortalama hız SGD'den çok daha yüksek (3'e ~5 adımda ulaşıyor, SGD 30+).
+<b>Dikkat: Aşma (overshoot).</b> 5. adımda $w$, 3 değerini geçti. Hız birikti ve optimizer minimumdan ileri gitti. Bu beklenen bir davranıştır. Yine de ortalama hız SGD'den çok daha yüksektir. Momentum, 3 değerine yaklaşık 5 adımda ulaşır. SGD ise 30 adımdan fazla gerektirir.
 </div>
 
 <div class="viz-card">
@@ -257,11 +257,11 @@ $$v_{t+1} = g_t + \beta g_{t-1} + \beta^2 g_{t-2} + \beta^3 g_{t-3} + \cdots$$
 <!-- ===================================================== -->
 <h2>7.3) Nesterov Accelerated Gradient (NAG)</h2>
 
-<p>Nesterov (1983) tarafından önerilmiş, derin öğrenmeye Sutskever ve ark. (2013) tarafından uyarlanmıştır: "önce momentumla zıpla, oradaki gradient'i hesapla, geri ayarla." Pratikte daha az aşma yapar.</p>
+<p>Nesterov (1983) bu yöntemi önermiştir. Sutskever ve ark. (2013) yöntemi derin öğrenmeye uyarlamıştır. Yöntemin fikri şudur: Önce momentum yönünde ileri bir nokta seçilir. Gradyan o noktada hesaplanır. Güncelleme bu bilgiyle yapılır. Pratikte daha az aşma yapar.</p>
 
 $$\boxed{\;v_{t+1} = \beta v_t + \nabla L(w_t - \eta \beta v_t), \qquad w_{t+1} = w_t - \eta v_{t+1}\;}$$
 
-<p>Klasik momentum ile fark: gradient $w_t$'de değil, <b>momentumun varsayımsal ileri konumunda</b> ($w_t - \eta \beta v_t$) hesaplanır. Bir adım "öngörü" eklenir.</p>
+<p>Klasik momentumdan farkı şudur: gradyan $w_t$ noktasında değil, <b>momentumun ileri konumunda</b> ($w_t - \eta \beta v_t$) hesaplanır. Yani bir adım öngörü eklenir.</p>
 
 <div class="viz-card">
   <div class="viz-title">🎯 Şekil 3 — Klasik Momentum vs Nesterov</div>
@@ -324,7 +324,7 @@ $$\boxed{\;v_{t+1} = \beta v_t + \nabla L(w_t - \eta \beta v_t), \qquad w_{t+1} 
 <!-- 7.4 ADAGRAD                                            -->
 <!-- ===================================================== -->
 <h3>7.3 — Sayısal İz: Nesterov ($\eta=0.1$, $\beta=0.9$)</h3>
-<p>Momentum tablosundaki problemin aynısını Nesterov ile çözelim. Her adımda önce "ileri bakış" noktası $\tilde w = w_t - \eta\beta v_t$ bulunur, gradient orada hesaplanır.</p>
+<p>Aynı problemi Nesterov ile çözelim. Her adımda önce ileri bakış noktası $\tilde w = w_t - \eta\beta v_t$ hesaplanır. Gradyan bu noktada alınır.</p>
 <table>
 <tr><th>$t$</th><th>$w_t$</th><th>$\tilde w = w_t - \eta\beta v_t$</th><th>$g(\tilde w)$</th><th>$v_{t+1}$</th><th>$w_{t+1}$</th></tr>
 <tr><td>0</td><td>0.000</td><td>0.000</td><td>−3.000</td><td>−3.000</td><td>0.300</td></tr>
@@ -334,39 +334,39 @@ $$\boxed{\;v_{t+1} = \beta v_t + \nabla L(w_t - \eta \beta v_t), \qquad w_{t+1} 
 <tr><td>4</td><td>2.116</td><td>2.718</td><td>−0.282</td><td>−6.303</td><td>2.747</td></tr>
 <tr><td>5</td><td>2.747</td><td>3.314</td><td>+0.314</td><td>−5.359</td><td>3.282</td></tr>
 </table>
-<p>Fark 1. adımdan itibaren görülür: klasik momentum $t=1$'de gradienti $w=0.3$'te ($g=-2.7$) hesaplarken Nesterov, momentumun kendisini zaten götüreceği $\tilde w = 0.57$ noktasına bakar ve daha küçük bir gradient ($-2.43$) görür. $t=5$'te ileri bakış noktası minimumu geçmiştir ($\tilde w = 3.314$); gradientin işareti pozitife döner ve Nesterov, $w$ henüz 3'ü geçmeden fren yapmaya başlar. Sonuç olarak ilk 10 adımdaki en büyük aşma klasik momentumda $w \approx 4.81$'e kadar çıkarken Nesterov'da $w \approx 4.06$'da kalır. Benzetme: virajı direksiyonu çevirmeden önce gören sürücü, virajın içine girdikten sonra fark eden sürücüden daha az savrulur.</p>
+<p>Fark 1. adımda görülür. Klasik momentum $t=1$ adımında gradyanı $w=0.3$ noktasında hesaplar ($g=-2.7$). Nesterov ise $\tilde w = 0.57$ noktasına bakar ve daha küçük bir gradyan ($-2.43$) görür. $t=5$ adımında ileri bakış noktası minimumu geçmiştir ($\tilde w = 3.314$). Gradyanın işareti pozitif olur. Nesterov, $w$ henüz 3'ü geçmeden yavaşlamaya başlar. İlk 10 adımdaki en büyük aşma klasik momentumda $w \approx 4.81$ değerine çıkar. Nesterov'da ise $w \approx 4.06$ değerinde kalır.</p>
 
 <h2>7.4) AdaGrad: Parametre-Başına Öğrenme Oranı</h2>
 
-<p>Duchi et al. (2011). Sezgi: <b>nadir güncellenen parametrelere büyük adım, sık güncellenenlere küçük adım</b>. Geçmiş gradient karelerini biriktirir.</p>
+<p>Duchi ve ark. (2011). Fikir: Nadir güncellenen parametrelere büyük adım atılır. Sık güncellenen parametrelere küçük adım atılır. Yöntem geçmiş gradyan karelerini biriktirir.</p>
 
 $$\boxed{\;G_t = G_{t-1} + g_t^2, \qquad w_{t+1} = w_t - \dfrac{\eta}{\sqrt{G_t} + \epsilon}\, g_t\;}$$
 
-<p>Her parametre için ayrı $G$. $\sqrt{G}$ büyüyünce etkili öğrenme oranı $\eta/\sqrt{G}$ <b>azalır</b>.</p>
-<p><b>Mini-örnek:</b> Bir parametrenin gradyanı her adımda $g = 1$ olsun. O zaman $G_t = t$ ve etkili öğrenme oranı $\eta/\sqrt{t}$ olur: 1. adımda $\eta$, 100. adımda $\eta/10$, 10&nbsp;000. adımda $\eta/100$. Gradyanı her adımda $0.01$ olan başka bir parametre için ise $G_t = 10^{-4}\,t$ olduğundan etkili oran 100 kat büyük kalır; böylece iki parametre de benzer büyüklükte adım atar. AdaGrad'ın gücü (ölçek farklarını dengelemek) ve zayıflığı (etkili oranın sürekli küçülmesi) aynı formülden gelir.</p>
+<p>Her parametrenin kendi $G$ değeri vardır. $\sqrt{G}$ büyüdükçe etkili öğrenme oranı $\eta/\sqrt{G}$ <b>azalır</b>.</p>
+<p><b>Mini-örnek:</b> Bir parametrenin gradyanı her adımda $g = 1$ olsun. Bu durumda $G_t = t$ ve etkili öğrenme oranı $\eta/\sqrt{t}$ olur. 1. adımda $\eta$, 100. adımda $\eta/10$, 10&nbsp;000. adımda $\eta/100$ olur. Gradyanı her adımda $0.01$ olan başka bir parametre için $G_t = 10^{-4}\,t$ olur. Bu parametrenin etkili oranı 100 kat büyük kalır. Böylece iki parametre de benzer büyüklükte adım atar. AdaGrad'ın gücü ve zayıflığı aynı formülden gelir. Ölçek farklarını dengeler. Ama etkili öğrenme oranı sürekli küçülür.</p>
 
 
 <div class="warn-box">
-<b>AdaGrad'ın ölümcül zafiyeti:</b> $G$ <b>asla azalmaz</b> (kareler toplamı). Uzun eğitimde $\sqrt{G} \to \infty$, etkili oran $\to 0$, ağ <b>donar</b>. Bu yüzden modern derin öğrenmede kullanılmaz; ama sparse veride (NLP feature'ları) hâlâ değerli.
+<b>Dikkat: AdaGrad'ın temel sorunu.</b> $G$ <b>asla azalmaz</b>, çünkü kareler toplamıdır. Uzun eğitimde $\sqrt{G} \to \infty$ olur. Etkili oran sıfıra yaklaşır ve ağırlıklar neredeyse hiç değişmez. Bu nedenle modern derin öğrenmede kullanılmaz. Ancak seyrek veride (sparse) NLP özelliklerinde hâlâ değerlidir.
 </div>
 
 <!-- ===================================================== -->
 <!-- 7.5 RMSPROP                                            -->
 <!-- ===================================================== -->
-<h2>7.5) RMSprop: AdaGrad'ın Hafızasını Sınırla</h2>
+<h2>7.5) RMSprop: AdaGrad'ın Birikimini Sınırla</h2>
 
-<p>Hinton, ders notlarında (2012) önerdi. AdaGrad'ın "biriktirme" sorununu <b>üstel hareketli ortalama</b> (EMA) ile çözer:</p>
+<p>Hinton, 2012 ders notlarında önermiştir. Yöntem, AdaGrad'ın biriktirme sorununu <b>üstel hareketli ortalama</b> (EMA) ile çözer:</p>
 
 $$\boxed{\;v_t = \rho v_{t-1} + (1-\rho) g_t^2, \qquad w_{t+1} = w_t - \dfrac{\eta}{\sqrt{v_t} + \epsilon}\, g_t\;}$$
 
-<p>Tipik $\rho = 0.9$ (PyTorch'ta bu parametrenin adı <code>alpha</code>, varsayılanı 0.99). Artık eski gradient'ler unutulur → etkili öğrenme oranı sıfıra gitmez. RNN eğitiminde standart.</p>
+<p>Tipik değer $\rho = 0.9$'dur. PyTorch'ta bu parametrenin adı <code>alpha</code>, varsayılan değeri 0.99'dur. Eski gradyanlar unutulur. Bu nedenle etkili öğrenme oranı sıfıra gitmez. RNN eğitiminde standarttır.</p>
 
 <!-- ===================================================== -->
 <!-- 7.6 ADAM                                               -->
 <!-- ===================================================== -->
 <h2>7.6) Adam: Momentum + RMSprop = Modern Standart</h2>
 
-<p>Kingma &amp; Ba (2014). Hem 1. moment (momentum) hem 2. moment (RMSprop) tutar; bias düzeltmesi ekler. Derin öğrenmenin <b>varsayılan optimizer'ı</b>.</p>
+<p>Kingma &amp; Ba (2014). Adam, 1. momenti (momentum) ve 2. momenti (RMSprop) birlikte tutar. Ayrıca bias düzeltmesi ekler. Derin öğrenmede varsayılan optimizer budur.</p>
 
 $$\boxed{\;\begin{aligned}
 m_t &= \beta_1 m_{t-1} + (1-\beta_1)\, g_t \quad &&\text{(1. moment, EMA)} \\
@@ -375,10 +375,10 @@ v_t &= \beta_2 v_{t-1} + (1-\beta_2)\, g_t^2 \quad &&\text{(2. moment, EMA)} \\
 w_{t+1} &= w_t - \eta\, \hat m_t / (\sqrt{\hat v_t} + \epsilon)
 \end{aligned}\;}$$
 
-<p>Standart hiperparametreler: $\beta_1 = 0.9$, $\beta_2 = 0.999$, $\epsilon = 10^{-8}$, $\eta = 10^{-3}$.</p>
-<p><b>Bias düzeltmesi neden gerekli?</b> $m_0 = v_0 = 0$ ile başladığımız için ilk adımlarda EMA'lar sıfıra doğru çekilmiştir. İlk adımı açık yazalım: $m_1 = (1-\beta_1)\,g_1 = 0.1\,g_1$ ve $v_1 = (1-\beta_2)\,g_1^2 = 0.001\,g_1^2$. Gerçek gradyan $g_1$ iken $m_1$ onun yalnızca %10'u. Düzeltme ile $\hat m_1 = 0.1\,g_1 / (1-0.9^1) = g_1$ ve $\hat v_1 = 0.001\,g_1^2/(1-0.999^1) = g_1^2$ elde edilir; tam istediğimiz değerler. Düzeltme yapılmasaydı ilk adımın oranı $m_1/\sqrt{v_1} = 0.1/\sqrt{0.001} \approx 3.16$ olurdu, yani ilk adım $\eta$ yerine yaklaşık $3.16\,\eta$ büyüklüğünde, gereğinden büyük atılırdı. $t$ büyüdükçe $\beta^t \to 0$ olur ve düzeltme kendiliğinden etkisizleşir.</p>
+<p>Standart hiperparametre değerleri: $\beta_1 = 0.9$, $\beta_2 = 0.999$, $\epsilon = 10^{-8}$, $\eta = 10^{-3}$.</p>
+<p><b>Bias düzeltmesi neden gerekli?</b> $m_0 = v_0 = 0$ ile başladığımız için ilk adımlarda EMA değerleri sıfıra doğru çekilir. İlk adımı açık yazalım. $m_1 = (1-\beta_1)\,g_1 = 0.1\,g_1$ ve $v_1 = (1-\beta_2)\,g_1^2 = 0.001\,g_1^2$ olur. Gerçek gradyan $g_1$ iken $m_1$ değeri onun yalnızca %10'udur. Düzeltme ile $\hat m_1 = 0.1\,g_1 / (1-0.9^1) = g_1$ ve $\hat v_1 = 0.001\,g_1^2/(1-0.999^1) = g_1^2$ elde edilir. Bunlar istediğimiz değerlerdir. Düzeltme yapılmasaydı ilk adımın oranı $m_1/\sqrt{v_1} = 0.1/\sqrt{0.001} \approx 3.16$ olurdu. Yani ilk adım $\eta$ yerine yaklaşık $3.16\,\eta$ olurdu. Bu, gereğinden büyük bir adım olurdu. $t$ büyüdükçe $\beta^t \to 0$ olur. Düzeltme kendiliğinden etkisiz kalır.</p>
 
-<p><b>Sembollerin özeti:</b> $m_t$ gradyanın ortalamasını (yön), $v_t$ gradyan karesinin ortalamasını (tipik büyüklük) tahmin eder; $\epsilon$ sıfıra bölmeyi önleyen küçük sayıdır. $\hat m_t/\sqrt{\hat v_t}$ oranı birimsizdir: gradyanlar 1000 kat büyütülse pay da payda da 1000 kat büyür ve adım değişmez.</p>
+<p><b>Sembollerin özeti:</b> $m_t$, gradyanın ortalamasını tahmin eder. Bu, yönü verir. $v_t$, gradyan karesinin ortalamasını tahmin eder. Bu, tipik büyüklüğü verir. $\epsilon$, sıfıra bölmeyi önleyen küçük bir sayıdır. Oran $\hat m_t/\sqrt{\hat v_t}$ birimsizdir. Gradyanlar 1000 kat büyütülürse pay ve payda da 1000 kat büyür. Bu durumda adım değişmez.</p>
 
 
 <div class="viz-card">
@@ -432,7 +432,7 @@ w_{t+1} &= w_t - \eta\, \hat m_t / (\sqrt{\hat v_t} + \epsilon)
 </table>
 
 <div class="success-box">
-<b>Adam'ın "kutsal" özelliği:</b> Adım büyüklüğü $\eta \cdot \hat m / \sqrt{\hat v}$, gradyan yönü tutarlı olduğunda $\approx \pm \eta$'ya sıkışır (çünkü $|\hat m| \approx \sqrt{\hat v}$); gradyan gürültülü ve işaret değiştiriyorsa $|\hat m| < \sqrt{\hat v}$ olur ve adım $\eta$'dan küçülür. Bu, gradient ölçeklerinden bağımsız <b>tahmin edilebilir</b> ilerleme verir — hiperparametre ayarını çok kolaylaştırır.
+<b>Adam'ın önemli bir özelliği:</b> Adım büyüklüğü $\eta \cdot \hat m / \sqrt{\hat v}$ değeridir. Gradyan yönü tutarlıysa adım yaklaşık $\pm\eta$ olur, çünkü $|\hat m| \approx \sqrt{\hat v}$ olur. Gradyan gürültülü ve işaret değiştiriyorsa $|\hat m| < \sqrt{\hat v}$ olur. Bu durumda adım $\eta$'dan küçülür. Sonuç olarak ilerleme, gradyan ölçeğinden bağımsız ve tahmin edilebilir olur. Bu, hiperparametre ayarını çok kolaylaştırır.
 </div>
 
 <!-- ===================================================== -->
@@ -440,22 +440,22 @@ w_{t+1} &= w_t - \eta\, \hat m_t / (\sqrt{\hat v_t} + \epsilon)
 <!-- ===================================================== -->
 <h2>7.7) AdamW: Düzeltilmiş Weight Decay</h2>
 
-<p>Loshchilov &amp; Hutter (2017). Adam'ın L2 düzenlemesini (weight decay) yanlış uyguladığı keşfedildi: $L^2$ cezasının gradient'i Adam'ın <b>adaptif normalleştirmesinden</b> geçince etkisi orantısız azalıyor. AdamW düzeltmesi: weight decay'i adapte ETME, doğrudan ağırlığa uygula.</p>
+<p>Loshchilov &amp; Hutter (2017). Adam ile L2 düzenlemesi (weight decay) yanlış çalışır. L2 cezasının gradyanı, Adam'ın adaptif normalleştirmesinden geçer. Bu nedenle etkisi orantısız azalır. AdamW bu sorunu çözer. Weight decay, adaptif normalleştirmeye tabi tutulmaz. Doğrudan ağırlığa uygulanır.</p>
 
 $$\boxed{\;w_{t+1} = w_t - \eta \left( \dfrac{\hat m_t}{\sqrt{\hat v_t} + \epsilon} + \lambda\, w_t \right)\;}$$
 
-<p>$\lambda$ weight decay katsayısı (tipik 0.01–0.1). Modern Transformer eğitiminde (BERT, GPT) <b>standart</b>.</p>
-<p><b>Adam + L2 neden yanlış çalışıyor? (mini-örnek)</b> L2 cezası kayba $\tfrac{\lambda}{2}\|w\|^2$ ekler, bu da gradyana $\lambda w$ ekler. Adam'da bu terim de $\sqrt{\hat v}$'ye bölünür. Aynı $w = 1$ değerine sahip iki ağırlık düşünelim, $\lambda = 0.01$: A'nın gradyanları büyük ($\sqrt{\hat v} = 10$), B'ninkiler küçük ($\sqrt{\hat v} = 0.01$). Adam + L2'de çürüme payı A için $0.01/10 = 0.001$, B için $0.01/0.01 = 1$ olur; aynı büyüklükteki iki ağırlık 1000 kat farklı küçültülür. Yani en çok gradyan alan (çoğu zaman en önemli) ağırlıklar neredeyse hiç düzenlenmez. AdamW'de ise $\lambda w$ terimi bölmeden geçmez ve her iki ağırlık da aynı oranda ($\eta\lambda w$) küçülür.</p>
+<p>$\lambda$, weight decay katsayısıdır (tipik 0.01–0.1). Modern Transformer eğitiminde (BERT, GPT) standarttır.</p>
+<p><b>Adam + L2 neden yanlış çalışır? (mini-örnek)</b> L2 cezası kayba $\tfrac{\lambda}{2}\|w\|^2$ ekler. Bu, gradyana $\lambda w$ terimini ekler. Adam'da bu terim de $\sqrt{\hat v}$ ile bölünür. Aynı $w = 1$ değerine sahip iki ağırlık düşünelim. $\lambda = 0.01$ olsun. A ağırlığının gradyanları büyüktür ($\sqrt{\hat v} = 10$). B ağırlığınınkiler küçüktür ($\sqrt{\hat v} = 0.01$). Adam + L2'de çürüme payı A için $0.01/10 = 0.001$ olur. B için $0.01/0.01 = 1$ olur. Aynı büyüklükteki iki ağırlık 1000 kat farklı küçülür. Sonuç olarak en çok gradyan alan ağırlıklar neredeyse hiç düzenlenmez. Bu ağırlıklar çoğu zaman en önemli olanlardır. AdamW'de ise $\lambda w$ terimi bölünmeden geçer. Her iki ağırlık da aynı oranda ($\eta\lambda w$) küçülür.</p>
 
 
 <div class="info-box">
-<b>Pratik fark:</b> Loshchilov &amp; Hutter, AdamW'nin hem görüntü sınıflamada hem de dil modellerinde Adam + L2'ye göre daha iyi genelleme verdiğini ve en iyi $\eta$ ile $\lambda$'nın birbirinden daha bağımsız ayarlanabildiğini göstermiştir. Weight decay kullanacaksan <code>torch.optim.Adam</code> yerine <code>torch.optim.AdamW</code> tercih et.
+<b>Pratik fark:</b> Loshchilov &amp; Hutter, AdamW'nin hem görüntü sınıflamada hem dil modellerinde Adam + L2'den daha iyi genelleme verdiğini göstermiştir. Ayrıca en iyi $\eta$ ve $\lambda$ değerleri birbirinden daha bağımsız ayarlanabilir. Weight decay kullanacaksanız <code>torch.optim.Adam</code> yerine <code>torch.optim.AdamW</code> tercih edin.
 </div>
 
 <!-- ===================================================== -->
 <!-- 7.8 KARŞILAŞTIRMA                                      -->
 <!-- ===================================================== -->
-<h2>7.8) Loss Yüzeyinde Yörünge Karşılaştırması</h2>
+<h2>7.8) Kayıp Yüzeyinde Yörünge Karşılaştırması</h2>
 
 <div class="viz-card">
   <div class="viz-title">🗻 Şekil 5 — 4 Optimizer Aynı Anizotropik Vadide</div>
@@ -513,7 +513,7 @@ $$\boxed{\;w_{t+1} = w_t - \eta \left( \dfrac{\hat m_t}{\sqrt{\hat v_t} + \epsil
 <!-- ===================================================== -->
 <!-- 7.9 LR SEÇİMİ                                          -->
 <!-- ===================================================== -->
-<h2>7.9) Öğrenme Oranı (Learning Rate): Tek Ayarlamak Zorunda Olduğun Şey</h2>
+<h2>7.9) Öğrenme Oranı (Learning Rate): Ayarlanması Gereken Tek Değer</h2>
 
 <div class="viz-card">
   <div class="viz-title">📉 Şekil 6 — Öğrenme Oranı Etkisi: Loss Eğrileri</div>
@@ -560,10 +560,10 @@ $$\boxed{\;w_{t+1} = w_t - \eta \left( \dfrac{\hat m_t}{\sqrt{\hat v_t} + \epsil
 
 <table>
 <tr><th>Belirti</th><th>Tanı</th><th>Çare</th></tr>
-<tr><td>Loss ilk adımdan NaN/inf</td><td>$\eta$ çok büyük</td><td>10× azalt; gradient clipping ekle</td></tr>
-<tr><td>Loss yavaş azalıyor (epoch'lar boyunca)</td><td>$\eta$ çok küçük</td><td>10× artır</td></tr>
-<tr><td>Loss salınıyor, düşmüyor</td><td>$\eta$ sınırın hemen altında</td><td>2-3× azalt</td></tr>
-<tr><td>Loss plato'ya takıldı</td><td>$\eta$ artık büyük</td><td>Cosine/step decay</td></tr>
+<tr><td>Kayıp ilk adımdan NaN/inf</td><td>$\eta$ çok büyük</td><td>10 kat azaltın; gradyan kırpma (gradient clipping) ekleyin</td></tr>
+<tr><td>Kayıp yavaş azalıyor (epoch boyunca)</td><td>$\eta$ çok küçük</td><td>10 kat artırın</td></tr>
+<tr><td>Kayıp salınıyor, düşmüyor</td><td>$\eta$ sınırın hemen altında</td><td>2-3 kat azaltın</td></tr>
+<tr><td>Kayıp plato'ya takıldı</td><td>$\eta$ artık büyük</td><td>Cosine veya step decay</td></tr>
 </table>
 
 <!-- ===================================================== -->
@@ -577,9 +577,9 @@ $$\boxed{\;w_{t+1} = w_t - \eta \left( \dfrac{\hat m_t}{\sqrt{\hat v_t} + \epsil
 <tr><td>Transformer (BERT, GPT)</td><td>AdamW</td><td>1e-4 ile 5e-4</td><td>Adaptif + doğru weight decay</td></tr>
 <tr><td>RNN / LSTM</td><td>RMSprop veya Adam</td><td>1e-3</td><td>Adaptif oran, değişken gradyan ölçeklerini dengeler</td></tr>
 <tr><td>GAN / RL</td><td>Adam ($\beta_1$=0.5)</td><td>2e-4</td><td>Düşük momentum kararsızlığı azaltır</td></tr>
-<tr><td>Sparse veri (NLP feature)</td><td>AdaGrad</td><td>0.01</td><td>Nadir feature'lara büyük adım</td></tr>
-<tr><td>Hızlı prototip</td><td>Adam</td><td>1e-3</td><td>Genelde "çalışıyor"</td></tr>
-<tr><td>Son %1 doğruluk peşindeysen</td><td>SGD + Momentum + tuning</td><td>—</td><td>Daha iyi minimum bulur</td></tr>
+<tr><td>Seyrek veri (NLP özellikleri)</td><td>AdaGrad</td><td>0.01</td><td>Nadir özelliklere büyük adım</td></tr>
+<tr><td>Hızlı prototip</td><td>Adam</td><td>1e-3</td><td>Çoğu zaman "çalışır"</td></tr>
+<tr><td>Doğruluğu son %1 artırmak istiyorsanız</td><td>SGD + Momentum + tuning</td><td>—</td><td>Daha iyi minimum bulur</td></tr>
 </table>
 
 <!-- ===================================================== -->
@@ -610,18 +610,18 @@ opt = optim.RMSprop(model.parameters(), lr=1e-3, alpha=0.99)
 # 6) Adam
 opt = optim.Adam(model.parameters(), lr=1e-3, betas=(0.9, 0.999), eps=1e-8)
 
-# 7) AdamW (modern Transformer standardı) — TERCIH ET
+# 7) AdamW (modern Transformer standardı) — TERCIH EDIN
 opt = optim.AdamW(model.parameters(), lr=3e-4, weight_decay=0.01)
 
 # Tipik eğitim döngüsü
 for x, y in dataloader:
-    opt.zero_grad()                        # eski grad'ları temizle (KRİTİK!)
+    opt.zero_grad()                        # eski gradyanları temizle (KRİTİK!)
     loss = criterion(model(x), y)
     loss.backward()                        # ∂L/∂w hesapla (Modül 4)
     opt.step()                             # w ← w − η·... (bu modül)</pre>
 
 <div class="danger-box">
-<b>En sık hata:</b> <code>opt.zero_grad()</code>'ı unutmak. PyTorch <code>.grad</code> içine gradyanları <b>ekler</b> (birden fazla <code>backward()</code> ile gradient accumulation yapılabilsin diye tasarımdan). Unutursan, her batch'in gradient'i bir öncekine eklenir → eğitim çöker. Çağırmayı asla atlama.
+<b>Dikkat: En sık hata</b> <code>opt.zero_grad()</code> çağrısını unutmaktır. PyTorch, gradyanları <code>.grad</code> içine ekler. Bu tasarım bilinçlidir. Birden fazla <code>backward()</code> çağrısıyla <b>gradyan biriktirme</b> (gradient accumulation) yapılabilsin diye böyledir. Çağrıyı unutursanız her batch'in gradyanı bir öncekine eklenir. Eğitim bozulur. Bu çağrıyı asla atlamayın.
 </div>
 
 <!-- ===================================================== -->
@@ -629,18 +629,18 @@ for x, y in dataloader:
 <!-- ===================================================== -->
 <h2>✍️ Çözümlü Örnekler</h2>
 
-<p>Tüm örneklerde aksi belirtilmedikçe aynı test problemi kullanılır: $L(w) = \tfrac12 (w-3)^2$, $g(w) = w - 3$, $w_0 = 0$.</p>
+<p>Aksi belirtilmedikçe tüm örneklerde aynı test problemi kullanılır: $L(w) = \tfrac12 (w-3)^2$, $g(w) = w - 3$, $w_0 = 0$.</p>
 
 <h3>Örnek 1 (Kolay) — SGD ve çok büyük öğrenme oranı</h3>
 <p><b>Soru:</b> (a) $\eta = 0.5$ ile bir SGD adımı sonrası $w_1$ nedir? (b) $\eta = 2.5$ ile ilk üç adımı hesapla.</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>(a) $g_0 = 0 - 3 = -3$ → $w_1 = 0 - 0.5\cdot(-3) = 1.5$.</li>
-<li>(b) Genel olarak $w_{t+1} - 3 = (1-\eta)(w_t - 3)$; $\eta = 2.5$ için çarpan $-1.5$.</li>
+<li>(b) Genel olarak $w_{t+1} - 3 = (1-\eta)(w_t - 3)$. $\eta = 2.5$ için çarpan $-1.5$'tir.</li>
 <li>$w_1 = 0 - 2.5\cdot(-3) = 7.5$; $\ w_2 = 7.5 - 2.5\cdot 4.5 = -3.75$; $\ w_3 = -3.75 - 2.5\cdot(-6.75) = 13.125$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> (a) $w_1 = 1.5$. (b) $7.5,\ -3.75,\ 13.125$ — minimumdan uzaklık her adımda 1.5 katına çıkar; <b>ıraksama</b>.</div>
-<div class="warn-box"><b>Sık yapılan hata:</b> Gradyanın <i>işaretini</i> karıştırıp $w + \eta g$ yazmak. Gradyan yokuş yukarıyı gösterir; iniş için daima <b>eksi</b> yönde adım atılır.</div>
+<div class="success-box"><b>Sonuç:</b> (a) $w_1 = 1.5$. (b) $7.5,\ -3.75,\ 13.125$. Minimuma olan uzaklık her adımda 1.5 kat artar. Bu bir <b>ıraksamadır</b>.</div>
+<div class="warn-box"><b>Dikkat:</b> Gradyanın <i>işaretini</i> karıştırıp $w + \eta g$ yazmak sık yapılan bir hatadır. Gradyan yokuş yukarı yönü gösterir. İniş için optimizer her zaman eksi yönde adım atar.</div>
 
 <h3>Örnek 2 (Kolay) — Momentum iki adım</h3>
 <p><b>Soru:</b> $\eta = 0.1$, $\beta = 0.5$, $v_0 = 0$ ile momentumlu SGD'nin iki adımını hesapla.</p>
@@ -649,8 +649,8 @@ for x, y in dataloader:
 <li>$t=0$: $g_0 = -3$, $v_1 = 0.5\cdot0 + (-3) = -3$, $w_1 = 0 - 0.1\cdot(-3) = 0.3$</li>
 <li>$t=1$: $g_1 = 0.3-3 = -2.7$, $v_2 = 0.5\cdot(-3) + (-2.7) = -4.2$, $w_2 = 0.3 - 0.1\cdot(-4.2) = 0.72$</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> $w_2 = 0.72$ (düz SGD ile $0.57$). Geçmiş gradyan yarı ağırlıkla eklendiği için adım büyüdü.</div>
-<div class="tip-box"><b>İpucu:</b> Sabit gradyan $g$ altında hız $v \to g/(1-\beta)$'ya yakınsar; $\beta = 0.9$ etkili adımı ~10 kat büyütür. Bu yüzden momentum eklerken $\eta$'yı genelde küçültmek gerekir.</div>
+<div class="success-box"><b>Sonuç:</b> $w_2 = 0.72$ (düz SGD ile 0.57). Geçmiş gradyan yarı ağırlıkla eklendiği için adım büyüdü.</div>
+<div class="tip-box"><b>İpucu:</b> Sabit $g$ gradyanı altında hız $v \to g/(1-\beta)$ değerine yakınsar. $\beta = 0.9$ etkili adımı yaklaşık 10 kat büyütür. Bu nedenle momentum eklendiğinde $\eta$ değerini küçültmek gerekir.</div>
 
 <h3>Örnek 3 (Orta) — AdaGrad iki adım</h3>
 <p><b>Soru:</b> $\eta = 1$, $\epsilon \approx 0$, $G_0 = 0$ ile AdaGrad'ın iki adımını hesapla.</p>
@@ -660,7 +660,7 @@ for x, y in dataloader:
 <li>$t=1$: $g_1 = -2$, $G_2 = 9 + 4 = 13$, $\sqrt{13} = 3.606$, adım $= \dfrac{2}{3.606} = 0.555$ → $w_2 = 1.555$</li>
 </ol>
 <div class="success-box"><b>Sonuç:</b> $w_2 \approx 1.555$. Etkili öğrenme oranı $1/3 = 0.333$'ten $1/3.606 = 0.277$'ye düştü.</div>
-<div class="warn-box"><b>Sık yapılan hata:</b> $G$'yi her adımda sıfırlamak ya da $\sqrt{G}$ yerine $G$'ye bölmek. $G$ bütün geçmişin kareler toplamıdır ve yalnızca büyür — AdaGrad'ın "donma" sorunu tam olarak buradan gelir.</div>
+<div class="warn-box"><b>Dikkat:</b> $G$'yi her adımda sıfırlamak ya da $\sqrt{G}$ yerine $G$'ye bölmek sık yapılan hatalardır. $G$, bütün geçmişin kareler toplamıdır. Yalnızca büyür. AdaGrad'da öğrenmenin durması sorunu tam olarak buradan gelir.</div>
 
 <h3>Örnek 4 (Orta) — Adam'ın ölçekten bağımsızlığı</h3>
 <p><b>Soru:</b> $\eta = 0.001$ ile Adam'ın <b>ilk</b> adımı, gradyan (a) $g_1 = -300$ ve (b) $g_1 = -0.003$ iken ne kadardır?</p>
@@ -671,27 +671,27 @@ for x, y in dataloader:
 <li>Adım: $-\eta\,\hat m_1/\sqrt{\hat v_1} = -\eta\, g_1/|g_1| = +\eta$ (her iki durumda).</li>
 </ol>
 <div class="success-box"><b>Sonuç:</b> Her iki durumda adım $= +0.001$. Gradyan $10^5$ kat farklı olsa da Adam aynı büyüklükte adım atar.</div>
-<div class="tip-box"><b>İpucu:</b> Bias düzeltme olmasaydı ilk adım $\eta\cdot 0.1 g/\sqrt{0.001 g^2} \approx 3.16\,\eta$ olurdu; düzeltme, EMA'ların sıfırdan başlamasının yarattığı sapmayı giderir. Karşılaştırma: aynı $\eta$ ile düz SGD'de adım (a) $0.3$, (b) $3\times10^{-6}$ olurdu — gradyan ölçeğine tamamen bağımlı.</div>
+<div class="tip-box"><b>İpucu:</b> Bias düzeltmesi olmasaydı ilk adım $\eta\cdot 0.1 g/\sqrt{0.001 g^2} \approx 3.16\,\eta$ olurdu. Düzeltme, EMA değerlerinin sıfırdan başlamasından doğan sapmayı giderir. Karşılaştırma: Aynı $\eta$ ile düz SGD'de adım (a) $0.3$, (b) $3\times10^{-6}$ olurdu. SGD'nin adımı gradyan ölçeğine tamamen bağlıdır.</div>
 
 <h3>Örnek 5 (Zor) — AdamW'de weight decay etkisi</h3>
-<p><b>Soru:</b> AdamW, $\eta = 0.01$, $\lambda = 0.1$. Kayıp gradyanı sıfır olan (veri tarafından hiç itilmeyen) bir ağırlık $w_0 = 2$ ise 1000 adım sonra kaç olur?</p>
+<p><b>Soru:</b> AdamW kullanılıyor, $\eta = 0.01$ ve $\lambda = 0.1$. Kayıp gradyanı sıfır olan bir ağırlık vardır. Yani veri bu ağırlığı hiç değiştirmez. Ağırlığın $w_0 = 2$ olduğunu varsayın. 1000 adım sonra değeri kaç olur?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>Gradyan sıfır → $\hat m = 0$; güncelleme yalnızca decay: $w_{t+1} = w_t - \eta\lambda w_t = (1 - 0.001)\,w_t$.</li>
+<li>Gradyan sıfırdır, yani $\hat m = 0$. Güncelleme yalnızca weight decay terimini içerir: $w_{t+1} = w_t - \eta\lambda w_t = (1 - 0.001)\,w_t$.</li>
 <li>1000 adım: $w_{1000} = 2\cdot 0.999^{1000}$.</li>
 <li>$0.999^{1000} = e^{1000\ln 0.999} \approx e^{-1.0005} \approx 0.3677$ → $w_{1000} \approx 0.735$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> $w_{1000} \approx 0.735$ — gereksiz ağırlıklar yavaşça sıfıra çekilir.</div>
-<div class="warn-box"><b>Sık yapılan hata:</b> Adam'da <code>weight_decay</code> parametresini AdamW ile aynı sanmak. <code>torch.optim.Adam(weight_decay=...)</code> cezayı gradyana ekler ve bu ceza $\sqrt{\hat v}$ ile bölünerek ölçeklenir; AdamW ise yukarıdaki gibi doğrudan ağırlığa uygular.</div>
+<div class="success-box"><b>Sonuç:</b> $w_{1000} \approx 0.735$. Gereksiz ağırlıklar yavaşça sıfıra yaklaşır.</div>
+<div class="warn-box"><b>Dikkat:</b> Adam'daki <code>weight_decay</code> parametresinin AdamW ile aynı olduğunu sanmak sık yapılan bir hatadır. <code>torch.optim.Adam(weight_decay=...)</code> cezayı gradyana ekler. Bu ceza $\sqrt{\hat v}$ ile bölünerek ölçeklenir. AdamW ise yukarıda gösterildiği gibi doğrudan ağırlığa uygular.</div>
 
 <h3>Alıştırmalar</h3>
 <ol>
 <li>Test probleminde SGD'nin yakınsaması için $\eta$ hangi aralıkta olmalıdır? En hızlı $\eta$ hangisidir?
-<details><summary>Cevabı göster</summary>$|1-\eta| < 1 \Rightarrow 0 < \eta < 2$. $\eta = 1$ ile tek adımda $w_1 = 3$'e ulaşılır (bu problemin eğriliği 1 olduğu için).</details></li>
+<details><summary>Cevabı göster</summary>$|1-\eta| < 1 \Rightarrow 0 < \eta < 2$. $\eta = 1$ ile tek adımda $w_1 = 3$ değerine ulaşılır. Bunun nedeni, bu problemin eğriliğinin 1 olmasıdır.</details></li>
 <li>RMSprop'ta $\rho = 0.9$, $v_0 = 0$, $g_1 = -3$ ise $v_1$ nedir?
-<details><summary>Cevabı göster</summary>$v_1 = 0.9\cdot 0 + 0.1\cdot 9 = 0.9$. (RMSprop'ta bias düzeltmesi yoktur; ilk adım $\eta\cdot 3/\sqrt{0.9} \approx 3.16\eta$ olur.)</details></li>
+<details><summary>Cevabı göster</summary>$v_1 = 0.9\cdot 0 + 0.1\cdot 9 = 0.9$. (RMSprop'ta bias düzeltmesi yoktur. İlk adım $\eta\cdot 3/\sqrt{0.9} \approx 3.16\eta$ olur.)</details></li>
 <li><code>opt.zero_grad()</code> unutulursa ikinci batch'te <code>.grad</code> içinde ne olur?
-<details><summary>Cevabı göster</summary>Birinci ve ikinci batch'in gradyanlarının <b>toplamı</b>; adım giderek büyür ve eğitim bozulur.</details></li>
+<details><summary>Cevabı göster</summary>Birinci ve ikinci batch'in gradyanlarının <b>toplamı</b> oluşur. Adım giderek büyür ve eğitim bozulur.</details></li>
 </ol>
 
 <!-- ===================================================== -->
@@ -699,14 +699,14 @@ for x, y in dataloader:
 <!-- ===================================================== -->
 <h3>Sık Yapılan Hatalar / Kavram Yanılgıları</h3>
 <ul>
-<li><b>"Adam her zaman SGD'den iyidir."</b> Adam genellikle daha hızlı ve ayarlaması daha kolaydır; ancak bazı görüntü sınıflama görevlerinde iyi ayarlanmış SGD + Momentum'un daha iyi test doğruluğu verdiği raporlanmıştır (bkz. 7.10'daki tablo). "Hız" ile "genelleme" ayrı ölçütlerdir.</li>
-<li><b>Optimizer değiştirip öğrenme oranını aynı bırakmak.</b> SGD için iyi olan $\eta=0.1$, Adam'da genellikle ıraksamaya yol açar; Adam'ın tipik değeri $10^{-3}$ civarıdır. Her optimizer'ın $\eta$ ölçeği farklıdır.</li>
-<li><b>"Adaptif optimizer kullanıyorsam öğrenme oranı önemli değil."</b> Adam her parametrenin adımını <i>göreli</i> olarak ölçekler, ama toplam adım büyüklüğü hâlâ $\eta$ ile belirlenir (Örnek 4'te adım tam olarak $\eta$ idi).</li>
-<li><b>Momentum'u "sürtünme" sanmak.</b> $\beta$ büyüdükçe sistem daha <i>az</i> sönümlenir; $\beta=0.99$ daha uzun hafıza ve daha büyük aşma demektir.</li>
+<li><b>"Adam her zaman SGD'den iyidir."</b> Adam genellikle daha hızlıdır ve ayarlaması daha kolaydır. Ancak bazı görüntü sınıflama görevlerinde iyi ayarlanmış SGD + Momentum daha iyi test doğruluğu vermiştir (bkz. 7.10'daki tablo). "Hız" ile "genelleme" ayrı ölçütlerdir.</li>
+<li><b>Optimizer değiştirip öğrenme oranını aynı bırakmak.</b> SGD için iyi olan $\eta=0.1$, Adam'da çoğu zaman ıraksamaya yol açar. Adam'ın tipik değeri $10^{-3}$ civarındadır. Her optimizer'ın $\eta$ ölçeği farklıdır.</li>
+<li><b>"Adaptif optimizer kullanıyorsam öğrenme oranı önemli değil."</b> Adam her parametrenin adımını göreli olarak ölçekler. Ancak toplam adım büyüklüğü yine $\eta$ ile belirlenir. Örnek 4'te adım tam olarak $\eta$ idi.</li>
+<li><b>Momentumu "sürtünme" sanmak.</b> $\beta$ büyüdükçe sönümleme azalır. $\beta=0.99$, daha uzun hafıza ve daha büyük aşma demektir.</li>
 </ul>
 
 <div class="info-box">
-<b>Sahada:</b> Optimizer seçimi büyük modellerde doğrudan maliyete dönüşür. Adam her parametre için iki ek sayı ($m$ ve $v$) sakladığından optimizer durumu, model ağırlıklarının yaklaşık iki katı bellek kaplar; milyarlarca parametreli modellerde bu, GPU belleğinin önemli bir kısmıdır. Bu yüzden büyük dil modeli eğitiminde optimizer durumunu GPU'lar arasında bölüştüren teknikler ve daha az bellek kullanan Adam türevleri yaygın olarak kullanılır.
+<b>Pratikte:</b> Optimizer seçimi büyük modellerde doğrudan maliyeti etkiler. Adam her parametre için iki ek sayı ($m$ ve $v$) saklar. Bu nedenle optimizer durumu, model ağırlıklarının yaklaşık iki katı bellek kaplar. Milyarlarca parametreli modellerde bu, GPU belleğinin önemli bir kısmıdır. Bu yüzden büyük dil modeli eğitiminde iki yöntem yaygındır. Birincisi, optimizer durumunu GPU'lar arasında bölüştürmektir. İkincisi, daha az bellek kullanan Adam türevlerini kullanmaktır.
 </div>
 
 <h2>📋 Bölüm Özeti</h2>
@@ -715,15 +715,15 @@ for x, y in dataloader:
 <tr><th>Optimizer</th><th>Anahtar formül</th><th>Özellik</th></tr>
 <tr><td>SGD</td><td>$w \leftarrow w - \eta g$</td><td>Sade, küçük modellerde iyi</td></tr>
 <tr><td>+ Momentum</td><td>$v \leftarrow \beta v + g$</td><td>Vadi salınımını söndürür</td></tr>
-<tr><td>Nesterov</td><td>"Önce zıpla, sonra düzelt"</td><td>Daha az aşma</td></tr>
-<tr><td>AdaGrad</td><td>$\eta/\sqrt{\sum g^2}$</td><td>Sparse veride iyi, donar</td></tr>
+<tr><td>Nesterov</td><td>"Önce ileri konuma bak, sonra düzelt"</td><td>Daha az aşma</td></tr>
+<tr><td>AdaGrad</td><td>$\eta/\sqrt{\sum g^2}$</td><td>Seyrek veride iyi, zamanla durur</td></tr>
 <tr><td>RMSprop</td><td>$\eta/\sqrt{\mathrm{EMA}(g^2)}$</td><td>RNN için standart</td></tr>
 <tr><td>Adam</td><td>Momentum + RMSprop</td><td>Modern varsayılan</td></tr>
 <tr><td>AdamW</td><td>Adam + ayrık weight decay</td><td>Transformer standardı</td></tr>
 </table>
 
 <div class="info-box">
-<b>Sonraki Bölüm:</b> Modül 8'de <b>Batch Size</b> stratejilerine geçeceğiz: Tam batch, mini-batch, stochastic — bellek vs gürültü dengesi, lineer scaling rule, large-batch eğitimi.
+<b>Sonraki Bölüm:</b> Modül 8'de batch size stratejilerini ele alacağız: tam batch, mini-batch ve stochastic. Konular şunlardır: bellek ve gürültü dengesi, lineer scaling kuralı ve large-batch eğitimi.
 </div>
 
 <p style="margin-top:32px;">
@@ -735,7 +735,7 @@ for x, y in dataloader:
 </p>
 
             </div>
-        </article>
+</article>
       </div>
     </div>
 

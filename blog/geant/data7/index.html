@@ -103,25 +103,23 @@
     <li>Hassas detektör (SD), hit ve hit collection kavramlarını ayırt etmek.</li>
     <li><code>G4VSensitiveDetector</code>'dan türeyen bir sınıf ve <code>G4VHit</code>'ten türeyen bir hit sınıfı yazmak.</li>
     <li>SD'yi logical volume'a bağlamak (<code>ConstructSDandField</code>) ve event sonunda hit'leri okumak.</li>
-    <li>Kod yazmadan ölçüm için komut tabanlı scoring (<code>/score/...</code>) ve primitive scorer'ları kullanmak.</li>
+    <li>Kod yazmadan ölçüm yapmak için komut tabanlı scoring (<code>/score/...</code>) ve primitive scorer'ları kullanmak.</li>
   </ul>
 </div>
 
 <h3>1. Kavramlar</h3>
 
 <ul>
-  <li><b>Hassas detektör (sensitive detector, SD)</b>: bir logical volume'a eklenen ve o hacimdeki step'leri "dinleyen" nesne. Gerçek dedektörün okuma elektroniğinin simülasyondaki karşılığıdır.</li>
-  <li><b>Hit</b>: SD'nin bir step'ten (ya da birçok step'in toplamından) çıkardığı, sakladığımız fiziksel bilgi (bırakılan enerji, konum, zaman, kanal numarası).</li>
-  <li><b>Hit collection (HC)</b>: bir SD'nin bir event boyunca ürettiği hit'lerin listesi; <code>G4THitsCollection&lt;MyHit&gt;</code>. Event'e bağlı kap olan <code>G4HCofThisEvent</code> içinde tutulur.</li>
+  <li><b>Hassas detektör (sensitive detector, SD)</b>: Bir logical volume'a eklenen ve o hacimdeki step'leri izleyen nesne. Gerçek dedektörün okuma elektroniğinin simülasyondaki karşılığıdır.</li>
+  <li><b>Hit</b>: SD'nin bir step'ten (ya da birçok step'in toplamından) çıkardığı ve sakladığı fiziksel bilgi. Bu bilgi bırakılan enerji, konum, zaman veya kanal numarası olabilir.</li>
+  <li><b>Hit collection (HC)</b>: Bir SD'nin bir event boyunca ürettiği hit'lerin listesi. Tipi <code>G4THitsCollection&lt;MyHit&gt;</code>'tir. Event'e bağlı kap olan <code>G4HCofThisEvent</code> içinde tutulur.</li>
 </ul>
 
 <div class="sezgi">
-  <b>💡 Neden SteppingAction yerine SD?</b> SteppingAction <i>her hacimdeki her step</i>'te çağrılır; "bu step dedektörde mi?" kontrolünü sizin yapmanız gerekir. SD ise yalnızca bağlandığı hacimlerde çağrılır, birden fazla dedektörü düzenli tutar ve gerçek deneylerdeki "kanal → sinyal" mantığını taklit eder. Büyük projelerde (ATLAS, CMS) standart yaklaşım budur.
+  <b>💡 Neden SteppingAction yerine SD?</b> SteppingAction her hacimdeki her step'te çağrılır. "Bu step dedektörde mi?" kontrolünü siz yapmalısınız. SD ise yalnızca bağlandığı hacimlerde çağrılır. Birden fazla dedektörü düzenli tutar. Gerçek deneylerdeki "kanal → sinyal" mantığını taklit eder. Büyük projelerde (ATLAS, CMS) standart yaklaşım budur.
 </div>
 
-<p>Üç kavramın birlikte nasıl çalıştığını bir event üzerinden izleyelim. Event başında Geant4 her SD'nin <code>Initialize</code> metodunu çağırır; SD burada boş bir hit collection açar. Ardından parçacıklar izlenir ve SD'ye bağlı bir hacimde gerçekleşen <i>her</i> step için <code>ProcessHits</code> çağrılır; SD, step'ten istediği bilgiyi çıkarıp bir hit olarak kaydeder. Event bitince <code>EndOfEvent</code> çağrılır ve dolu collection'lar kullanıcının <code>EndOfEventAction</code>'ına okunmak üzere hazır olur. Kısacası akış: <b>Initialize → (her step) ProcessHits → EndOfEvent → EndOfEventAction</b>.</p>
-
-<p>Bunu bir sınav salonuna benzetebilirsiniz: gözetmen (SD) sınav başında boş bir tutanak (hit collection) açar, yalnızca kendi salonundaki (bağlı hacim) olayları tutanağa yazar, sınav bitince tutanağı müdüre (EventAction) teslim eder. Diğer salonlarda olanlarla ilgilenmez.</p>
+<p>Akışı bir event üzerinden izleyelim. Event başında Geant4 her SD'nin <code>Initialize</code> metodunu çağırır. SD burada boş bir hit collection açar. Ardından parçacıklar izlenir. SD'ye bağlı bir hacimde her step gerçekleştiğinde <code>ProcessHits</code> çağrılır. SD, step'ten gerekli bilgiyi çıkarıp hit olarak kaydeder. Event bitince <code>EndOfEvent</code> çağrılır. Dolu collection'lar <code>EndOfEventAction</code> içinde okunmaya hazır olur. Kısaca akış: <b>Initialize → (her step) ProcessHits → EndOfEvent → EndOfEventAction</b>.</p>
 
 <h3>2. Hit Sınıfı</h3>
 
@@ -200,7 +198,7 @@ G4bool CrystalSD::ProcessHits(G4Step* step, G4TouchableHistory*) {
 
 <p><b>Not:</b> Hacim bilgisini (kopya numarası, hacim adı) <b>PreStepPoint</b>'ten alın. PostStepPoint, step bir sınırda bitiyorsa bir sonraki hacmi gösterir.</p>
 
-<p>Pre/Post ayrımı şöyle görselleştirilebilir:</p>
+<p>Pre ve Post ayrımı şöyle görselleştirilebilir:</p>
 
 <div class="viz-card">
   <div class="viz-title">Bir step'in Pre ve Post noktaları</div>
@@ -221,9 +219,9 @@ G4bool CrystalSD::ProcessHits(G4Step* step, G4TouchableHistory*) {
   <div class="viz-caption">Step 1 tamamen havada geçer ama Post noktası sınırda olduğu için "sonraki hacim" olarak kristali gösterir. Step 2'nin Pre noktası kristaldedir; ProcessHits yalnızca step 2 için çağrılır.</div>
 </div>
 
-<p>Step 1'de hacmi PostStepPoint'ten okusaydınız, havada geçen bir step'i kristale ait sanırdınız. Aynı nedenle, bir step'in kendi hacmi her zaman PreStepPoint'in hacmidir.</p>
+<p>Hacmi PostStepPoint'ten okursanız, havada geçen bir step'i kristale ait sanırsınız. Bu nedenle bir step'in hacmi her zaman PreStepPoint'in hacmidir.</p>
 
-<div class="dikkat"><b>⚠️ Dikkat:</b> <code>GetCopyNumber()</code> varsayılan olarak <i>en içteki</i> hacmin kopya numarasını verir (derinlik 0). Kristal, 4. haftadaki gibi replica ile üretilmiş bir katmanın içindeyse, katman numarası için <code>GetCopyNumber(1)</code> (bir üst anne) kullanılmalıdır.</div>
+<div class="dikkat"><b>⚠️ Dikkat:</b> <code>GetCopyNumber()</code> varsayılan olarak <i>en içteki</i> hacmin kopya numarasını verir. Kristal, 4. haftadaki gibi replica ile üretilmiş bir katmanın içindeyse, katman numarası için <code>GetCopyNumber(1)</code> (bir üst anne) kullanın.</div>
 
 <h4>3.1 SD'yi geometriye bağlama</h4>
 <pre>
@@ -234,7 +232,7 @@ void DetectorConstruction::ConstructSDandField() {   // MT'de her worker'da ça�
 }
 </pre>
 
-<p>Burada iki isim karıştırılmamalıdır: <code>"CrystalSD"</code>, SD nesnesinin adıdır; <code>"CrystalHits"</code> ise bu SD'nin ürettiği collection'ın adıdır. Bir SD birden fazla collection üretebildiği için, collection'a Geant4 içinde <b>"SD adı/collection adı"</b> biçimindeki tam adla (ör. <code>"CrystalSD/CrystalHits"</code>) erişilir. Bu tam ad bir kez bir tamsayı kimliğe (<b>HC ID</b>) çevrilir ve saklanır; her event'te metin karşılaştırması yapmak yerine bu tamsayıyla doğrudan erişmek daha hızlıdır. Koddaki <code>if (fHCID &lt; 0)</code> kontrolü bu yüzden vardır.</p>
+<p>Burada iki isim karıştırılmamalıdır. <code>"CrystalSD"</code> SD nesnesinin adıdır. <code>"CrystalHits"</code> ise bu SD'nin ürettiği collection'ın adıdır. Bir SD birden fazla collection üretebilir. Bu yüzden collection'a <b>"SD adı/collection adı"</b> biçimindeki tam adla erişilir (ör. <code>"CrystalSD/CrystalHits"</code>). Tam ad bir kez tamsayı kimliğe (<b>HC ID</b>) çevrilir ve saklanır. Her event'te metin karşılaştırması yapmak yerine bu tamsayı kullanılır. Bu yüzden koddaki <code>if (fHCID &lt; 0)</code> kontrolü vardır.</p>
 
 <h4>3.2 Event sonunda okuma</h4>
 <pre>
@@ -251,9 +249,9 @@ void EventAction::EndOfEventAction(const G4Event* event) {
 
 <h3>4. Step başına hit mi, kanal başına hit mi?</h3>
 
-<p>Yukarıdaki SD her step için bir hit üretir — ayrıntılı ama bellek pahalı (bir elektromanyetik sağanakta yüzbinlerce step). Kalorimetre gibi dedektörlerde genellikle <b>kanal başına tek hit</b> yeterlidir: <code>Initialize</code>'da her kristal için bir hit oluşturulur, <code>ProcessHits</code>'te ilgili kristalin hit'ine <code>AddEdep</code> yapılır. Bu durumda HC'deki indis = kopya numarası olur.</p>
+<p>Yukarıdaki SD her step için bir hit üretir. Bu ayrıntılıdır ama bellek pahalıdır. Bir elektromanyetik sağanakta yüzbinlerce step oluşabilir. Kalorimetre gibi dedektörlerde genellikle <b>kanal başına tek hit</b> yeterlidir. <code>Initialize</code> içinde her kristal için bir hit oluşturulur. <code>ProcessHits</code> içinde ilgili kristalin hit'ine <code>AddEdep</code> yapılır. Bu durumda HC'deki indis, kopya numarası olur.</p>
 
-<p>Bellek farkını bir sayıyla görelim: 100 kristalli bir kalorimetrede tek bir yüksek enerjili elektron sağanağı 10⁵ step üretiyorsa, step başına yaklaşımda 10⁵ hit nesnesi oluşur; kanal başına yaklaşımda ise her zaman tam 100 hit vardır. Kanal başına yöntemin özü kısaca şöyledir:</p>
+<p>Bellek farkını bir sayıyla görelim. 100 kristalli bir kalorimetrede tek bir yüksek enerjili elektron sağanağı 10⁵ step üretirse, step başına yaklaşımda 10⁵ hit nesnesi oluşur. Kanal başına yaklaşımda ise her zaman tam 100 hit vardır. Yöntemin özü şudur:</p>
 <pre>
 // Initialize içinde: her kristal için boş bir hit
 for (G4int i = 0; i &lt; fNCrystals; ++i) fHC-&gt;insert(new CrystalHit());
@@ -261,16 +259,16 @@ for (G4int i = 0; i &lt; fNCrystals; ++i) fHC-&gt;insert(new CrystalHit());
 G4int copy = step-&gt;GetPreStepPoint()-&gt;GetTouchableHandle()-&gt;GetCopyNumber();
 (*fHC)[copy]-&gt;AddEdep(edep);
 </pre>
-<p>Bunun bedeli, step düzeyindeki konum ve zaman ayrıntısının kaybolmasıdır. Gerçek dedektör de çoğunlukla kanal başına tek bir sinyal verdiğinden bu genellikle kabul edilebilir bir kayıptır. Hangi yaklaşımı seçeceğinizi, analizde neye ihtiyaç duyduğunuz belirler.</p>
+<p>Bunun bedeli, step düzeyindeki konum ve zaman ayrıntısının kaybıdır. Gerçek dedektör de çoğunlukla kanal başına tek sinyal verir. Bu yüzden kayıp genellikle kabul edilebilirdir. Hangi yaklaşımın seçileceğine analizde ihtiyaç duyulan bilgi karar verir.</p>
 
 <h4>4.1 Bırakılan enerjiden ölçülen spektruma</h4>
-<p>SD'nin topladığı Σedep, dedektörde bırakılan <i>gerçek</i> enerjidir; gerçek bir dedektörün verdiği sinyal ise bundan farklıdır. Bir 662 keV fotonun NaI kristalindeki "enerji bırakma spektrumu" üç fiziksel bölgeden oluşur:</p>
+<p>SD'nin topladığı Σedep, dedektörde bırakılan <i>gerçek</i> enerjidir. Gerçek dedektörün verdiği sinyal ise bundan farklıdır. 662 keV fotonun NaI kristalindeki enerji bırakma spektrumu üç bölgeden oluşur:</p>
 <ul>
   <li><b>Tam enerji piki (photopeak):</b> Foton fotoelektrik soğurmayla ya da birkaç Compton saçılmasından sonra fotoelektrik soğurmayla tüm enerjisini kristalde bırakır.</li>
-  <li><b>Compton sürekliliği ve Compton kenarı:</b> Foton bir kez Compton saçılıp kristalden kaçarsa yalnızca elektrona aktarılan enerji kalır. Bu enerji en çok 180° geri saçılmada olur: <i>E</i><sub>C</sub> = <i>E</i> · 2α/(1 + 2α), burada α = <i>E</i>/(m<sub>e</sub>c²) ve m<sub>e</sub>c² = 511 keV. Bu üst sınır spektrumda keskin bir kenar oluşturur.</li>
-  <li><b>Geri saçılma piki (backscatter peak):</b> Foton önce kristalin dışındaki bir malzemeden (zırh, masa) geriye saçılıp kristale girerse, enerjisi <i>E</i> − <i>E</i><sub>C</sub> civarındadır.</li>
+  <li><b>Compton sürekliliği ve Compton kenarı:</b> Foton bir kez Compton saçılıp kristalden kaçarsa yalnızca elektrona aktarılan enerji kalır. Bu enerji en çok 180° geri saçılmada oluşur: <i>E</i><sub>C</sub> = <i>E</i> · 2α/(1 + 2α). Burada α = <i>E</i>/(m<sub>e</sub>c²) ve m<sub>e</sub>c² = 511 keV'dir. Bu üst sınır spektrumda keskin bir kenar oluşturur.</li>
+  <li><b>Geri saçılma piki (backscatter peak):</b> Foton önce kristalin dışındaki bir malzemeden (zırh, masa) geri saçılıp kristale girerse, enerjisi <i>E</i> − <i>E</i><sub>C</sub> civarındadır.</li>
 </ul>
-<p>Simülasyonda photopeak tek bir kanalda <b>sonsuz ince</b> bir çizgi olarak görünür; ölçülen spektrumda ise geniş bir Gauss tepesidir. Bunun nedeni sinyal taşıyıcı sayısının (sintilasyon fotonları, fotoelektronlar, elektron-boşluk çiftleri) Poisson dalgalanmasıdır: ortalama <i>N</i> taşıyıcı için göreli dalgalanma ≈ 1/√<i>N</i>, ve <i>N</i> ∝ <i>E</i> olduğundan çözünürlük kabaca σ/<i>E</i> ∝ 1/√<i>E</i> davranır (yarıiletkenlerde bu dalgalanma Fano faktörü ile daha da küçüktür). Bu etki "digitization" adımında eklenir: her event'in toplam enerjisi, σ(<i>E</i>) genişlikli bir Gauss'tan çekilen değerle değiştirilir (ör. <code>G4RandGauss::shoot(eTot, sigma)</code>).</p>
+<p>Simülasyonda photopeak tek bir kanalda <b>sonsuz ince</b> bir çizgidir. Ölçülen spektrumda ise geniş bir Gauss tepesidir. Bunun nedeni sinyal taşıyıcılarının (sintilasyon fotonları, fotoelektronlar, elektron-boşluk çiftleri) Poisson dalgalanmasıdır. Ortalama <i>N</i> taşıyıcı için göreli dalgalanma yaklaşık 1/√<i>N</i>'dir. <i>N</i>, <i>E</i> ile orantılıdır. Bu nedenle çözünürlük kabaca σ/<i>E</i> ∝ 1/√<i>E</i> gibi davranır. Yarıiletkenlerde bu dalgalanma Fano faktörü ile daha da küçüktür. Bu etki "digitization" adımında eklenir. Her event'in toplam enerjisi, genişliği σ(<i>E</i>) olan bir Gauss'tan çekilen değerle değiştirilir (ör. <code>G4RandGauss::shoot(eTot, sigma)</code>).</p>
 
 <h3>5. Kodsuz Alternatif: Komut Tabanlı Scoring</h3>
 
@@ -285,9 +283,9 @@ G4int copy = step-&gt;GetPreStepPoint()-&gt;GetTouchableHandle()-&gt;GetCopyNumb
 /score/dumpQuantityToFile doseMesh dose dose.csv
 </pre>
 
-<p>Bu makro, hiç C++ kodu yazmadan 20×20×20 = 8000 vokselli bir ızgara tanımlar ve her vokselde biriken enerjiyi ve dozu toplar. <b>Doz</b> (dose), birim kütleye bırakılan enerjidir: D = E/m, birimi gray (1 Gy = 1 J/kg). Mini-örnek: 1 g'lık bir voksele 1 MeV bırakılırsa D = 1.602×10⁻¹³ J / 10⁻³ kg ≈ 1.6×10⁻¹⁰ Gy olur. Bu yüzden anlamlı dozlar için çok sayıda olay gerekir; sonuçlar genellikle "birincil parçacık başına doz" olarak normalize edilir.</p>
+<p>Bu makro C++ kodu yazmadan 20×20×20 = 8000 vokselli bir ızgara tanımlar. Her vokselde biriken enerjiyi ve dozu toplar. <b>Doz</b> (dose), birim kütleye bırakılan enerjidir: D = E/m. Birimi gray'dir (1 Gy = 1 J/kg). Örnek: 1 g'lık bir voksele 1 MeV bırakılırsa D = 1.602×10⁻¹³ J / 10⁻³ kg ≈ 1.6×10⁻¹⁰ Gy. Anlamlı dozlar için çok sayıda olay gerekir. Bu yüzden sonuçlar genellikle "birincil parçacık başına doz" olarak normalize edilir.</p>
 
-<p>Ayrıca kod içinde <code>G4MultiFunctionalDetector</code> + <code>G4PSEnergyDeposit</code>, <code>G4PSDoseDeposit</code>, <code>G4PSNofSecondary</code> gibi <b>primitive scorer</b>'lar SD yazmadan hazır nicelikler toplar. Scoring'in kullanılabilmesi için <code>main()</code>'de <code>G4ScoringManager::GetScoringManager();</code> çağrılmalıdır.</p>
+<p>Kodda <code>G4MultiFunctionalDetector</code> ile <code>G4PSEnergyDeposit</code>, <code>G4PSDoseDeposit</code> ve <code>G4PSNofSecondary</code> gibi <b>primitive scorer</b>'lar kullanılabilir. Bunlar SD yazmadan hazır nicelikler toplar. Scoring'in çalışması için <code>main()</code> içinde <code>G4ScoringManager::GetScoringManager();</code> çağrılmalıdır.</p>
 
 <div class="anti-pattern">
   <h4>YAYGIN HATA: SD'yi Construct() içinde ve yanlış isimle bağlamak</h4>
@@ -296,7 +294,7 @@ G4int copy = step-&gt;GetPreStepPoint()-&gt;GetTouchableHandle()-&gt;GetCopyNumb
   auto* sd = new CrystalSD("SD", "Hits");
   SetSensitiveDetector("crystal", sd);   // logical adı "Crystal" — büyük/küçük harf!
 }
-// MT modunda worker thread'lerde SD yok; ayrıca isim eşleşmediği için hiç hit gelmez.</div>
+// MT modunda worker thread'lerde SD yok. Ayrıca isim eşleşmediği için hiç hit gelmez.</div>
   <div class="good">void DetectorConstruction::ConstructSDandField() {
   auto* sd = new CrystalSD("CrystalSD", "CrystalHits");
   G4SDManager::GetSDMpointer()-&gt;AddNewDetector(sd);
@@ -307,7 +305,7 @@ G4int copy = step-&gt;GetPreStepPoint()-&gt;GetTouchableHandle()-&gt;GetCopyNumb
 <div class="under-hood">
   <div class="uh-tag">UNDER THE HOOD</div>
   <h4>Hit'ler nerede yaşar?</h4>
-  <p>Her event için Geant4 yeni bir <code>G4HCofThisEvent</code> oluşturur; SD'lerin <code>Initialize</code>'ı çağrılır, step'ler işlenir, sonra <code>EndOfEvent</code> ve kullanıcı <code>EndOfEventAction</code>'ı çalışır. Event silinince hit'ler de silinir — bu yüzden <b>analizi EndOfEventAction'da yapmak</b> (veya n-tuple'a yazmak) zorundasınız. <code>G4Allocator</code>, milyonlarca küçük hit nesnesinin tekrar tekrar new/delete edilmesini bir bellek havuzundan karşılayarak hızlandırır; MT'de her thread kendi allocator'ını kullandığı için <code>G4ThreadLocal</code> gerekir.</p>
+  <p>Her event için Geant4 yeni bir <code>G4HCofThisEvent</code> oluşturur. SD'lerin <code>Initialize</code> metodu çağrılır. Step'ler işlenir. Sonra <code>EndOfEvent</code> ve kullanıcı <code>EndOfEventAction</code> çalışır. Event silinince hit'ler de silinir. Bu yüzden analizi <b>EndOfEventAction içinde yapmalısınız</b> (veya n-tuple'a yazmalısınız). <code>G4Allocator</code>, milyonlarca küçük hit nesnesinin tekrar tekrar new/delete edilmesini bir bellek havuzundan karşılar. Bu işlemi hızlandırır. MT'de her thread kendi allocator'ını kullandığı için <code>G4ThreadLocal</code> gerekir.</p>
 </div>
 
 <h3>✍️ Çözümlü Örnekler</h3>
@@ -315,9 +313,9 @@ G4int copy = step-&gt;GetPreStepPoint()-&gt;GetTouchableHandle()-&gt;GetCopyNumb
 <div class="ornek">
   <h4><span class="etiket kolay">Kolay</span> Örnek 1 — HC ID'si ve isimlendirme</h4>
   <p><b>Soru:</b> <code>new CrystalSD("CalSD", "CalHits")</code> ile oluşturulan SD'nin koleksiyonuna EventAction'da hangi tam adla erişilir?</p>
-  <p><b>Çözüm:</b> Tam ad "SD adı/koleksiyon adı" biçimindedir: <code>GetCollectionID("CalSD/CalHits")</code>. Yalnızca koleksiyon adı da tek eşleşme varsa çalışır, ama birden fazla SD aynı koleksiyon adını kullanıyorsa belirsizlik olur.</p>
+  <p><b>Çözüm:</b> Tam ad "SD adı/koleksiyon adı" biçimindedir: <code>GetCollectionID("CalSD/CalHits")</code>. Yalnızca koleksiyon adı da tek eşleşme varsa çalışır. Ancak birden fazla SD aynı koleksiyon adını kullanıyorsa belirsizlik oluşur.</p>
   <div class="sonuc">Sonuç: "CalSD/CalHits".</div>
-  <div class="ipucu">💡 <code>GetCollectionID</code> string araması yapar; her event'te değil, bir kez çağırıp ID'yi saklayın (yukarıdaki <code>if (fHCID &lt; 0)</code> kalıbı).</div>
+  <div class="ipucu">💡 <code>GetCollectionID</code> string araması yapar. Bunu her event'te değil, bir kez çağırıp ID'yi saklayın (yukarıdaki <code>if (fHCID &lt; 0)</code> kalıbı).</div>
 </div>
 
 <div class="ornek">
@@ -330,7 +328,7 @@ G4int copy = step-&gt;GetPreStepPoint()-&gt;GetTouchableHandle()-&gt;GetCopyNumb
     <li>⟨z⟩ = 2.1 / 1.0 = 2.1 cm.</li>
   </ol>
   <div class="sonuc">Sonuç: ⟨z⟩ = 2.1 cm.</div>
-  <div class="ipucu">💡 Kodda: <code>sumEz += h-&gt;GetEdep()*h-&gt;GetPos().z();</code> — bölmeden önce Σ E &gt; 0 kontrolü yapın.</div>
+  <div class="ipucu">💡 Kodda: <code>sumEz += h-&gt;GetEdep()*h-&gt;GetPos().z();</code> kullanın. Bölmeden önce Σ E &gt; 0 kontrolü yapın.</div>
 </div>
 
 <div class="ornek">
@@ -340,10 +338,10 @@ G4int copy = step-&gt;GetPreStepPoint()-&gt;GetTouchableHandle()-&gt;GetCopyNumb
   <ol>
     <li>N = E/w = 1.0×10⁶ eV / 3.6 eV = 2.78×10⁵ çift.</li>
     <li>Q = N·e = 2.78×10⁵ × 1.602×10⁻¹⁹ C = 4.45×10⁻¹⁴ C.</li>
-    <li>1 fC = 10⁻¹⁵ C ⇒ Q = 44.5 fC.</li>
+    <li>1 fC = 10⁻¹⁵ C. Buna göre Q = 44.5 fC.</li>
   </ol>
   <div class="sonuc">Sonuç: ≈ 2.78×10⁵ çift, ≈ 44.5 fC.</div>
-  <div class="ipucu">💡 Geant4 yalnızca <i>enerjiyi</i> verir; yük toplama, gürültü, eşik gibi elektronik etkiler "digitization" adımında sizin tarafınızdan eklenir (<code>G4VDigitizerModule</code> veya EventAction içinde).</div>
+  <div class="ipucu">💡 Geant4 yalnızca enerjiyi verir. Yük toplama, gürültü ve eşik gibi elektronik etkileri digitization adımında siz eklersiniz (<code>G4VDigitizerModule</code> veya EventAction içinde).</div>
 </div>
 
 <div class="ornek">
@@ -356,7 +354,7 @@ G4int copy = step-&gt;GetPreStepPoint()-&gt;GetTouchableHandle()-&gt;GetCopyNumb
     <li>D = E/m = 10⁻³ J / 10⁻³ kg = 1.0 Gy.</li>
   </ol>
   <div class="sonuc">Sonuç: D ≈ 1.0 Gy.</div>
-  <div class="ipucu">💡 <code>/score/quantity/doseDeposit</code> bu dönüşümü kendisi yapar; ama <code>energyDeposit</code> ile dozu elle hesaplarken voksel hacmini yarı boyutlardan doğru hesaplamayı unutmayın (boxSize yarı-uzunluktur!).</div>
+  <div class="ipucu">💡 <code>/score/quantity/doseDeposit</code> bu dönüşümü kendisi yapar. <code>energyDeposit</code> ile dozu elle hesaplarken voksel hacmini doğru bulun. boxSize yarı uzunluktur!</div>
 </div>
 
 <div class="ornek">
@@ -381,49 +379,48 @@ G4bool CrystalSD::ProcessHits(G4Step* step, G4TouchableHistory*) {
   return true;
 }
 </pre>
-  <div class="sonuc">Sonuç: Event başına tam 25 hit; toplam enerji ve en çok enerji alan kristal kolayca bulunur.</div>
-  <div class="ipucu">💡 Kristal bir ara annenin (ör. "Cell") içine yerleştirildiyse kopya numarası o seviyededir: <code>GetCopyNumber(1)</code> bir üst seviyeyi verir. Yanlış seviye tüm enerjinin kanal 0'a yazılmasına yol açar.</div>
+  <div class="sonuc">Sonuç: Event başına tam 25 hit vardır. Toplam enerji ve en çok enerji alan kristal kolayca bulunur.</div>
+  <div class="ipucu">💡 Kristal bir ara annenin (ör. "Cell") içine yerleştirildiyse kopya numarası o seviyededir. <code>GetCopyNumber(1)</code> bir üst seviyeyi verir. Yanlış seviye seçilirse tüm enerji kanal 0'a yazılır.</div>
 </div>
 
 <div class="ornek">
   <h4><span class="etiket orta">Orta</span> Örnek 6 — ¹³⁷Cs spektrumunda Compton kenarı ve çözünürlük</h4>
-  <p><b>Soru:</b> NaI dedektörde 661.7 keV fotonlar ölçülüyor. (a) Compton kenarı ve geri saçılma piki nerededir? (b) Dedektörün 662 keV'deki çözünürlüğü FWHM/E = %7 ise, simüle edilen photopeak'i yaymak için hangi σ kullanılmalı? (c) Yalnızca istatistik ölçekleme (∝ 1/√E) varsayılırsa 1332.5 keV'de FWHM ne olur?</p>
+  <p><b>Soru:</b> NaI dedektörde 661.7 keV fotonlar ölçülüyor. (a) Compton kenarı ve geri saçılma piki nerededir? (b) Dedektörün 662 keV'deki çözünürlüğü FWHM/E = %7 ise, simüle edilen photopeak'i yaymak için hangi σ kullanılmalıdır? (c) Yalnızca istatistik ölçekleme (∝ 1/√E) varsayılırsa 1332.5 keV'de FWHM nedir?</p>
   <p><b>Çözüm:</b></p>
   <ol>
-    <li>α = 661.7/511.0 = 1.295; E<sub>C</sub> = 661.7 × 2.590/3.590 ≈ 477.3 keV.</li>
+    <li>α = 661.7/511.0 = 1.295. E<sub>C</sub> = 661.7 × 2.590/3.590 ≈ 477.3 keV.</li>
     <li>Geri saçılma: 661.7 − 477.3 ≈ 184.3 keV.</li>
-    <li>FWHM = 0.07 × 661.7 = 46.3 keV; σ = FWHM/2.3548 ≈ 19.7 keV.</li>
-    <li>FWHM/E (1332.5 keV) ≈ %7 × √(661.7/1332.5) ≈ %4.93 ⇒ FWHM ≈ 65.7 keV.</li>
+    <li>FWHM = 0.07 × 661.7 = 46.3 keV. σ = FWHM/2.3548 ≈ 19.7 keV.</li>
+    <li>FWHM/E (1332.5 keV) ≈ %7 × √(661.7/1332.5) ≈ %4.93. Buradan FWHM ≈ 65.7 keV.</li>
   </ol>
   <div class="sonuc">Sonuç: E<sub>C</sub> ≈ 477 keV, geri saçılma ≈ 184 keV, σ ≈ 19.7 keV, 1332.5 keV'de FWHM ≈ 66 keV.</div>
-  <div class="ipucu">💡 Gerçek dedektörlerde çözünürlük saf 1/√E'den sapar (kristal homojensizliği, elektronik gürültü); kesin değer için kalibrasyon kaynaklarıyla ölçülmüş σ(E) eğrisini kullanın.</div>
+  <div class="ipucu">💡 Gerçek dedektörlerde çözünürlük saf 1/√E'den sapar. Kristal homojensizliği ve elektronik gürültü bunun nedenidir. Kesin değer için kalibrasyon kaynaklarıyla ölçülmüş σ(E) eğrisini kullanın.</div>
 </div>
 
 <h4>Sık yapılan hatalar ve kavram yanılgıları</h4>
 <ul>
-  <li><b>"Σedep = ölçülen sinyal":</b> Değildir. Çözünürlük, eşik, ölü zaman ve organik sintilatörlerde ağır iyonlar için ışık sönümü (quenching, Birks yasası) digitization'da eklenmelidir.</li>
-  <li><b>Gauss yaymayı her hit'e ayrı uygulamak:</b> Yayma, kanalın/event'in <i>toplam</i> enerjisine bir kez uygulanır; her step'e ayrı uygulamak σ'yı yanlış ölçekler.</li>
-  <li><b>Photopeak verimini geometrik verimle karıştırmak:</b> Dedektöre çarpan her foton tam enerji bırakmaz; photopeak verimi = geometrik verim × (tam soğurulma olasılığı).</li>
+  <li><b>"Σedep = ölçülen sinyal":</b> Bu doğru değildir. Çözünürlük, eşik, ölü zaman ve organik sintilatörlerde ağır iyonlar için ışık sönümü (quenching, Birks yasası) digitization adımında eklenmelidir.</li>
+  <li><b>Gauss yaymayı her hit'e ayrı uygulamak:</b> Yayma, kanalın ya da event'in toplam enerjisine bir kez uygulanır. Her step'e ayrı uygulamak σ'yı yanlış ölçekler.</li>
+  <li><b>Photopeak verimini geometrik verimle karıştırmak:</b> Dedektöre çarpan her foton tam enerji bırakmaz. Photopeak verimi = geometrik verim × tam soğurulma olasılığıdır.</li>
 </ul>
-<p><b>Sahada:</b> Aynı SD + digitization zinciri, nükleer güvenlikte izotop tanıma için dedektör tepki fonksiyonlarının hesaplanmasında, PET tarayıcılarının tasarımında ve parçacık fiziği kalorimetrelerinin kalibrasyonunda kullanılır; simüle edilen spektrum ölçülenle pik konumu, kenar konumu ve pik/Compton oranı üzerinden karşılaştırılarak model doğrulanır.</p>
-
+<p><b>Sahada:</b> Aynı SD ve digitization zinciri şu alanlarda kullanılır: nükleer güvenlikte izotop tanıma, PET tarayıcılarının tasarımı ve parçacık fiziği kalorimetrelerinin kalibrasyonu. Simüle edilen spektrum ölçülenle karşılaştırılır. Karşılaştırma pik konumu, kenar konumu ve pik/Compton oranı üzerinden yapılır.</p>
 
 <h3>🎓 Hafta 8 Alıştırmaları</h3>
 <ol class="alistirma">
-  <li>B1'deki "Shape2" hacmini duyarlı yapın ve event başına toplam enerjiyi yazdırın.
-    <details><summary>Cevabı göster</summary><code>ConstructSDandField</code>'da SD oluşturup <code>SetSensitiveDetector("Shape2", sd)</code>; EndOfEventAction'da HC'yi toplayıp <code>G4cout</code> ile yazdırın.</details></li>
-  <li>Hit'e parçacık adı (<code>step-&gt;GetTrack()-&gt;GetDefinition()-&gt;GetParticleName()</code>) ekleyin; elektronlar ve fotonların bıraktığı enerjiyi ayrı sayın.
-    <details><summary>Cevabı göster</summary>Fotonlar enerjiyi neredeyse hiç doğrudan bırakmaz (cut altı yerel depolama hariç); enerjinin büyük kısmı ikincil elektronlardan gelir.</details></li>
+  <li>B1'deki "Shape2" hacmini duyarlı yapın. Event başına toplam enerjiyi yazdırın.
+    <details><summary>Cevabı göster</summary><code>ConstructSDandField</code> içinde SD oluşturup <code>SetSensitiveDetector("Shape2", sd)</code> çağırın. EndOfEventAction'da HC'yi toplayıp <code>G4cout</code> ile yazdırın.</details></li>
+  <li>Hit'e parçacık adını ekleyin (<code>step-&gt;GetTrack()-&gt;GetDefinition()-&gt;GetParticleName()</code>). Elektronların ve fotonların bıraktığı enerjiyi ayrı sayın.
+    <details><summary>Cevabı göster</summary>Fotonlar enerjiyi neredeyse hiç doğrudan bırakmaz (cut altı yerel depolama hariç). Enerjinin büyük kısmı ikincil elektronlardan gelir.</details></li>
   <li>NaI'de 662 keV'in tamamı bırakıldıysa (38 foton/keV) kaç sintilasyon fotonu üretilir?
     <details><summary>Cevabı göster</summary>662 × 38 = 25 156 foton.</details></li>
-  <li>Bir zaman penceresi uygulayın: global zaman &gt; 100 ns olan hit'leri saymayın. Ne tür olayları dışlamış olursunuz?
-    <details><summary>Cevabı göster</summary>Gecikmeli süreçler: radyoaktif bozunma ürünleri, termalleşmiş nötron yakalama gamaları vb.</details></li>
-  <li>Aynı ölçümü komut tabanlı <code>/score</code> mesh ile tekrarlayın ve SD sonucuyla karşılaştırın.
-    <details><summary>Cevabı göster</summary>Mesh hacmi dedektörle birebir aynıysa toplam enerjiler istatistik içinde aynı olmalıdır; fark varsa mesh boyutunu (yarı-uzunluk) kontrol edin.</details></li>
+  <li>Bir zaman penceresi uygulayın: global zamanı 100 ns'den büyük olan hit'leri saymayın. Hangi tür olayları dışlamış olursunuz?
+    <details><summary>Cevabı göster</summary>Gecikmeli süreçleri: radyoaktif bozunma ürünlerini, termalleşmiş nötron yakalama gamalarını vb.</details></li>
+  <li>Aynı ölçümü komut tabanlı <code>/score</code> mesh ile tekrarlayın. SD sonucuyla karşılaştırın.
+    <details><summary>Cevabı göster</summary>Mesh hacmi dedektörle birebir aynıysa toplam enerjiler istatistik içinde aynı olmalıdır. Fark varsa mesh boyutunu (yarı uzunluk) kontrol edin.</details></li>
 </ol>
 
 <div class="ozet-kutu">
-  <b>📌 Özet:</b> SD = hacmi dinleyen nesne; hit = sakladığımız bilgi; HC = event başına hit listesi. Hit sınıfı <code>G4VHit</code>'ten, SD <code>G4VSensitiveDetector</code>'dan türetilir; <code>Initialize</code> HC'yi kaydeder, <code>ProcessHits</code> her step'te hit doldurur. SD <code>ConstructSDandField</code>'da logical volume adıyla bağlanır, hit'ler <code>EndOfEventAction</code>'da okunur. Hızlı ölçümler için <code>/score</code> mesh ve primitive scorer'lar kod yazmadan iş görür.
+  <b>📌 Özet:</b> SD, hacmi dinleyen nesnedir. Hit, sakladığımız bilgidir. HC, event başına hit listesidir. Hit sınıfı <code>G4VHit</code>'ten, SD <code>G4VSensitiveDetector</code>'dan türetilir. <code>Initialize</code> HC'yi kaydeder. <code>ProcessHits</code> her step'te hit doldurur. SD, <code>ConstructSDandField</code> içinde logical volume adıyla bağlanır. Hit'ler <code>EndOfEventAction</code> içinde okunur. Hızlı ölçümler için <code>/score</code> mesh ve primitive scorer'lar kod yazmadan çalışır.
 </div>
 
 <div class="nav-week">
@@ -433,7 +430,7 @@ G4bool CrystalSD::ProcessHits(G4Step* step, G4TouchableHistory*) {
 </div>
 
           </div>
-        </article>
+</article>
       </div>
     </div>
 

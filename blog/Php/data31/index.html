@@ -151,18 +151,18 @@
 <div class="hedef-kutu">
 <b>🎯 Bu dersin hedefleri</b>
 <ul>
-<li><code>multipart/form-data</code> ile gelen dosyayı <code>$_FILES</code> üzerinden çok katmanlı kontrollerle güvenle kabul etmek.</li>
+<li><code>multipart/form-data</code> ile gelen dosyayı <code>$_FILES</code> üzerinden, çok katmanlı kontrollerle güvenle kabul etmek.</li>
 <li><code>finfo</code> ile gerçek MIME türünü, <code>getimagesize</code> ile görsel boyutlarını doğrulamak.</li>
-<li>GD kütüphanesiyle (<code>imagecopyresampled</code>) en-boy oranını koruyarak küçük resim (thumbnail) üretmek; Imagick alternatifini tanımak.</li>
-<li>Dosyaları S3 / Cloudinary gibi nesne depolama servislerine ve CDN'e taşımanın mantığını ve güvenlik tuzaklarını bilmek.</li>
+<li>GD kütüphanesiyle (<code>imagecopyresampled</code>) en-boy oranını koruyarak küçük resim (thumbnail) üretmek. Imagick alternatifini tanımak.</li>
+<li>Dosyaları S3 veya Cloudinary gibi nesne depolama servislerine ve CDN'e taşımanın mantığını ve güvenlik risklerini bilmek.</li>
 </ul>
 </div>
 
 <h3>1. Neden ayrı bir ders?</h3>
-<p>16. derste temel dosya yüklemeyi gördük. Gerçek bir uygulamada (profil fotoğrafı, ürün görseli, ödev PDF'i) yükleme, <b>sunucuya dışarıdan dosya yazdırmak</b> anlamına gelir ve web uygulamalarının en riskli noktalarından biridir. Ayrıca kullanıcıların telefonlarından gelen 5–10 MB'lık fotoğrafları olduğu gibi sunmak sayfaları yavaşlatır; bu yüzden görselleri <b>yeniden boyutlandırıp sıkıştırmak</b> gerekir.</p>
+<p>16. derste temel dosya yüklemeyi gördük. Gerçek bir uygulamada (profil fotoğrafı, ürün görseli, ödev PDF'i) yükleme, <b>sunucuya dışarıdan dosya yazdırmak</b> demektir. Bu, web uygulamalarının en riskli noktalarından biridir. Ayrıca telefondan gelen 5–10 MB'lık fotoğrafları olduğu gibi sunmak sayfaları yavaşlatır. Bu nedenle görselleri <b>yeniden boyutlandırıp sıkıştırmak</b> gerekir.</p>
 
 <div class="sezgi-kutu">
-<b>💡 Sezgi — "Asla güvenme, her zaman doğrula":</b> Tarayıcının gönderdiği dosya adı, uzantı ve MIME türü, saldırganın istediği her şey olabilir. Güvenebileceğin tek şey dosyanın <b>kendi baytlarıdır</b> — ve onları da sunucuda yeniden işleyerek (re-encode) "temizlemek" en güçlü savunmadır.
+<b>💡 Sezgi — "Asla güvenme, her zaman doğrula":</b> Tarayıcının gönderdiği dosya adı, uzantı ve MIME türü saldırganın istediği gibi olabilir. Güvenebileceğiniz tek şey dosyanın <b>kendi baytlarıdır</b>. Onları da sunucuda yeniden işleyerek (re-encode) "temizlemek" en güçlü savunmadır.
 </div>
 
 <h3>2. Katmanlı doğrulama</h3>
@@ -205,16 +205,16 @@ function gorselKabulEt(array $d): array {
 }</code></pre>
 <table>
 <tr><th>Kontrol</th><th>Neye karşı korur?</th></tr>
-<tr><td><code>is_uploaded_file</code> / <code>move_uploaded_file</code></td><td><code>tmp_name</code>'in gerçekten bu istekte yüklenen bir dosya olduğunu doğrular (ör. <code>/etc/passwd</code> taşınmasını engeller).</td></tr>
-<tr><td>Boyut sınırı</td><td>Disk doldurma, hizmet engelleme (DoS).</td></tr>
-<tr><td><code>finfo</code> MIME + izin listesi</td><td><code>shell.php</code>'yi <code>foto.jpg</code> diye göndermek.</td></tr>
-<tr><td>Piksel sınırı</td><td>"Dekompresyon bombası": birkaç KB'lık PNG açılınca 50000×50000 piksel → GB'larca RAM.</td></tr>
-<tr><td>Yeniden kodlama (re-encode)</td><td>Görselin içine (EXIF/yorum alanına) gizlenmiş PHP/JS kodu; GD yalnızca piksel verisini yeniden yazar.</td></tr>
-<tr><td>Rastgele ad + kendi uzantın</td><td><code>../../index.php</code> gibi yol aşımı (path traversal) ve <code>foto.php.jpg</code> gibi çift uzantı hileleri.</td></tr>
+<tr><td><code>is_uploaded_file</code> / <code>move_uploaded_file</code></td><td><code>tmp_name</code> değerinin gerçekten bu istekte yüklenen bir dosya olduğunu doğrular. Örneğin <code>/etc/passwd</code> dosyasının taşınmasını engeller.</td></tr>
+<tr><td>Boyut sınırı</td><td>Disk dolmasını ve hizmet engellemeyi (DoS) önler.</td></tr>
+<tr><td><code>finfo</code> MIME ve izin listesi</td><td><code>shell.php</code> dosyasını <code>foto.jpg</code> adıyla göndermeyi engeller.</td></tr>
+<tr><td>Piksel sınırı</td><td>"Dekompresyon bombası" saldırısını engeller. Birkaç KB'lık PNG açılınca 50000×50000 piksel olabilir. Bu da GB'larca RAM demektir.</td></tr>
+<tr><td>Yeniden kodlama (re-encode)</td><td>Görselin içine (EXIF veya yorum alanına) gizlenmiş PHP veya JS kodunu temizler. GD yalnızca piksel verisini yeniden yazar.</td></tr>
+<tr><td>Rastgele ad ve kendi uzantın</td><td><code>../../index.php</code> gibi yol aşımını (path traversal) ve <code>foto.php.jpg</code> gibi çift uzantı hilelerini engeller.</td></tr>
 </table>
 
 <h3>3. GD ile küçük resim (thumbnail)</h3>
-<p><b>GD</b>, PHP ile birlikte gelen görsel işleme eklentisidir (<code>extension=gd</code>). Temel adımlar: kaynak görseli belleğe yükle → hedef boyutta boş tuval oluştur → <code>imagecopyresampled</code> ile yumuşak (interpolasyonlu) şekilde kopyala → kaydet.</p>
+<p><b>GD</b>, PHP ile birlikte gelen görsel işleme eklentisidir (<code>extension=gd</code>). Temel adımlar şunlardır: Kaynak görseli belleğe yükleyin. Hedef boyutta boş bir tuval oluşturun. <code>imagecopyresampled</code> ile yumuşak (interpolasyonlu) biçimde kopyalayın. Kaydedin.</p>
 <h4>3.1 En-boy oranını koruyarak sığdırma (contain)</h4>
 <p>Görseli en fazla <i>M<sub>en</sub></i> × <i>M<sub>boy</sub></i> kutusuna sığdırmak için ölçek: <b>k = min(M<sub>en</sub> / en, M<sub>boy</sub> / boy, 1)</b>. Yeni boyut: <b>round(en × k) × round(boy × k)</b>. Sondaki <code>1</code>, küçük görselin büyütülmesini engeller.</p>
 <pre><code>&lt;?php
@@ -242,22 +242,22 @@ $ad = bin2hex(random_bytes(16));
 $klasor = dirname(__DIR__) . "/depo/gorseller";        // web kökü DIŞINDA
 kucukResim($_FILES["foto"]["tmp_name"], "$klasor/$ad-800.webp", 800, 800, $bilgi["mime"]);
 kucukResim($_FILES["foto"]["tmp_name"], "$klasor/$ad-200.webp", 200, 200, $bilgi["mime"]);</code></pre>
-<p><code>imagecopyresampled</code> parametre sırası: <code>(hedef, kaynak, hedefX, hedefY, kaynakX, kaynakY, hedefEn, hedefBoy, kaynakEn, kaynakBoy)</code>. Kaynak dikdörtgeni hedef dikdörtgenine ölçeklenerek kopyalanır; kaynak koordinatlarıyla kırpma da yapılabilir.</p>
+<p><code>imagecopyresampled</code> parametre sırası: <code>(hedef, kaynak, hedefX, hedefY, kaynakX, kaynakY, hedefEn, hedefBoy, kaynakEn, kaynakBoy)</code>. Kaynak dikdörtgen, hedef dikdörtgene ölçeklenerek kopyalanır. Kaynak koordinatlarıyla kırpma da yapılabilir.</p>
 
 <h4>3.2 Telefon fotoğrafları ve EXIF yönü</h4>
-<p>Telefonlar fotoğrafı her zaman aynı yönde kaydedip doğru yönü <b>EXIF</b> (görsele gömülü kamera bilgisi) <code>Orientation</code> alanına yazar. GD bu alanı okumaz; düzeltilmezse dikey fotoğraflar yan döner. <code>exif_read_data($dosya)['Orientation']</code> değeri 3 → 180°, 6 → saat yönünde 90° (GD'de <code>imagerotate($img, -90, 0)</code>), 8 → saat yönünün tersine 90° (<code>imagerotate($img, 90, 0)</code>). Yeniden kodlama EXIF'i (konum dahil) sildiği için ayrıca <b>gizlilik</b> de sağlar.</p>
+<p>Telefonlar fotoğrafı her zaman aynı yönde kaydeder. Doğru yönü ise <b>EXIF</b> (görsele gömülü kamera bilgisi) <code>Orientation</code> alanına yazar. GD bu alanı okumaz. Düzeltilmezse dikey fotoğraflar yan döner. <code>exif_read_data($dosya)['Orientation']</code> değeri 3 ise 180° döndürün. Değer 6 ise saat yönünde 90° döndürün (GD'de <code>imagerotate($img, -90, 0)</code>). Değer 8 ise saat yönünün tersine 90° döndürün (<code>imagerotate($img, 90, 0)</code>). Yeniden kodlama EXIF bilgisini (konum dahil) sildiği için <b>gizlilik</b> de sağlanır.</p>
 
 <h4>3.3 Imagick</h4>
-<p><b>Imagick</b>, ImageMagick kütüphanesinin PHP eklentisidir; daha çok format (HEIC, TIFF, PDF önizleme), daha kaliteli filtreler ve otomatik yönlendirme sunar: <code>$i = new Imagick($yol); $i-&gt;autoOrient(); $i-&gt;thumbnailImage(800, 800, true); $i-&gt;writeImage("x.webp");</code>. Ayrı kurulum gerektirir.</p>
+<p><b>Imagick</b>, ImageMagick kütüphanesinin PHP eklentisidir. Daha fazla format destekler (HEIC, TIFF, PDF önizleme). Daha kaliteli filtreler ve otomatik yönlendirme sunar: <code>$i = new Imagick($yol); $i-&gt;autoOrient(); $i-&gt;thumbnailImage(800, 800, true); $i-&gt;writeImage("x.webp");</code>. Ayrı kurulum gerektirir.</p>
 
 <h3>4. Nereye kaydetmeli? Yerel disk, S3, Cloudinary</h3>
 <table>
 <tr><th>Seçenek</th><th>Artı</th><th>Eksi</th></tr>
-<tr><td>Web kökü dışı yerel disk + PHP ile sunma</td><td>Basit, erişim kontrolü kolay</td><td>Birden çok sunucuda paylaşım zor, yedekleme sana ait</td></tr>
-<tr><td><b>S3</b> (veya uyumlu: MinIO, Cloudflare R2)</td><td>Sınırsız ölçek, dayanıklılık, CDN ile hızlı sunum</td><td>Ücret, SDK/kimlik bilgisi yönetimi</td></tr>
-<tr><td><b>Cloudinary</b> / imgix</td><td>Dönüşümler URL ile (<code>/w_400,h_400,c_fill/</code>), otomatik format</td><td>Hizmet bağımlılığı, maliyet</td></tr>
+<tr><td>Web kökü dışında yerel disk ve PHP ile sunma</td><td>Basittir. Erişim kontrolü kolaydır.</td><td>Birden çok sunucuda paylaşmak zordur. Yedekleme size aittir.</td></tr>
+<tr><td><b>S3</b> (veya uyumlu: MinIO, Cloudflare R2)</td><td>Sınırsız ölçek sunar. Dayanıklıdır. CDN ile hızlı sunum sağlar.</td><td>Ücretlidir. SDK ve kimlik bilgisi yönetimi gerekir.</td></tr>
+<tr><td><b>Cloudinary</b> / imgix</td><td>Dönüşümler URL ile yapılır (<code>/w_400,h_400,c_fill/</code>). Otomatik format seçer.</td><td>Hizmete bağımlılık oluşturur. Maliyeti vardır.</td></tr>
 </table>
-<p><b>Nesne depolama</b> (object storage): dosyaları klasör hiyerarşisi yerine "kova" (bucket) içinde anahtar → nesne olarak saklayan servis. <b>CDN</b> (Content Delivery Network): içeriği kullanıcıya coğrafi olarak yakın sunuculardan dağıtan önbellek ağı.</p>
+<p><b>Nesne depolama</b> (object storage): Dosyaları klasör hiyerarşisi yerine "kova" (bucket) içinde, anahtar-nesne çiftleri olarak saklayan servistir. <b>CDN</b> (Content Delivery Network): İçeriği kullanıcıya coğrafi olarak yakın sunuculardan dağıtan önbellek ağıdır.</p>
 <pre><code>&lt;?php
 // composer require aws/aws-sdk-php
 use Aws\S3\S3Client;
@@ -274,11 +274,11 @@ $s3-&gt;putObject([
 // Özel dosyalar için süreli imzalı (presigned) URL
 $istek = $s3-&gt;getCommand("GetObject", ["Bucket" =&gt; "okul-odevler", "Key" =&gt; "2025/$ad.pdf"]);
 $url = (string) $s3-&gt;createPresignedRequest($istek, "+10 minutes")-&gt;getUri();</code></pre>
-<p>Büyük dosyalarda PHP sunucusunu aradan çıkarmak için <b>presigned PUT URL</b> üretilip tarayıcının dosyayı doğrudan S3'e yüklemesi sağlanabilir; PHP yalnızca izin verir ve sonra kaydı doğrular.</p>
+<p>Büyük dosyalarda PHP sunucusunu aradan çıkarabilirsiniz. Bunun için <b>presigned PUT URL</b> üretin. Tarayıcı dosyayı doğrudan S3'e yükler. PHP yalnızca izin verir ve sonra kaydı doğrular.</p>
 
 <div class="anti-pattern">
 <h4>⚠️ En tehlikeli yükleme hatası</h4>
-<p>Dosyayı orijinal adıyla, PHP çalıştıran bir klasöre kaydetmek. Web kökü içinde kalmak zorundaysan klasörde PHP çalıştırmayı kapat (Apache: <code>php_flag engine off</code> veya <code>&lt;FilesMatch "\.ph(p[0-9]?|tml|ar)$"&gt; Require all denied &lt;/FilesMatch&gt;</code>) ve <code>X-Content-Type-Options: nosniff</code> başlığı gönder.</p>
+<p>Dosyayı orijinal adıyla, PHP çalıştıran bir klasöre kaydetmeyin. Web kökü içinde kalmak zorundaysanız, klasörde PHP çalıştırmayı kapatın. Apache için: <code>php_flag engine off</code> veya <code>&lt;FilesMatch "\.ph(p[0-9]?|tml|ar)$"&gt; Require all denied &lt;/FilesMatch&gt;</code>. Ayrıca <code>X-Content-Type-Options: nosniff</code> başlığını gönderin.</p>
 <div class="bad">move_uploaded_file($_FILES["f"]["tmp_name"], __DIR__ . "/uploads/" . $_FILES["f"]["name"]);</div>
 <div class="good">$bilgi = gorselKabulEt($_FILES["f"]);
 kucukResim($_FILES["f"]["tmp_name"], $depo . "/" . bin2hex(random_bytes(16)) . ".webp", 1600, 1600, $bilgi["mime"]);</div>
@@ -288,25 +288,25 @@ kucukResim($_FILES["f"]["tmp_name"], $depo . "/" . bin2hex(random_bytes(16)) . "
 
 <div class="ornek">
 <h4><span class="etiket kolay">Kolay</span> Örnek 1 — Sığdırma boyutunu hesapla</h4>
-<p><b>Soru:</b> 800×800 kutuya sığdırılacak (contain) üç görselin yeni boyutunu bul: (a) 4000×3000, (b) 1080×1920, (c) 640×480.</p>
+<p><b>Soru:</b> 800×800 kutuya sığdırılacak (contain) üç görselin yeni boyutunu bulun: (a) 4000×3000, (b) 1080×1920, (c) 640×480.</p>
 <p><b>Çözüm:</b> k = min(800/en, 800/boy, 1)</p>
 <ol>
-<li>(a) 800/4000 = 0,2; 800/3000 ≈ 0,267 → k = 0,2 → 4000×0,2 = 800, 3000×0,2 = 600.</li>
-<li>(b) 800/1080 ≈ 0,741; 800/1920 ≈ 0,4167 → k = 0,4167 → 1080×0,4167 = 450, 1920×0,4167 = 800.</li>
-<li>(c) 800/640 = 1,25; 800/480 ≈ 1,667; 1 → k = 1 → büyütülmez: 640×480.</li>
+<li>(a) 800/4000 = 0,2. 800/3000 ≈ 0,267. k = 0,2. 4000×0,2 = 800, 3000×0,2 = 600.</li>
+<li>(b) 800/1080 ≈ 0,741. 800/1920 ≈ 0,4167. k = 0,4167. 1080×0,4167 = 450, 1920×0,4167 = 800.</li>
+<li>(c) 800/640 = 1,25. 800/480 ≈ 1,667. k = 1. Görsel büyütülmez: 640×480.</li>
 </ol>
 <div class="sonuc"><b>Sonuç:</b> (a) 800×600, (b) 450×800, (c) 640×480.</div>
-<div class="ipucu"><b>Sık yapılan hata:</b> <code>max</code> kullanmak. <code>max</code> ile görsel kutuyu <b>doldurur</b> ve taşar (cover); sığdırmak için <code>min</code>.</div>
+<div class="ipucu"><b>Sık yapılan hata:</b> <code>max</code> kullanmak. <code>max</code> kutuyu <b>doldurur</b> ve taşar (cover). Sığdırmak için <code>min</code> kullanın.</div>
 </div>
 
 <div class="ornek">
 <h4><span class="etiket orta">Orta</span> Örnek 2 — Kare avatar (ortadan kırp + küçült)</h4>
-<p><b>Soru:</b> 1600×900 bir fotoğraftan 300×300 kare avatar üretmek için <code>imagecopyresampled</code> parametrelerini hesapla.</p>
+<p><b>Soru:</b> 1600×900 bir fotoğraftan 300×300 kare avatar üretmek için <code>imagecopyresampled</code> parametrelerini hesaplayın.</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Kare kenarı kısa kenardır: kenar = min(1600, 900) = 900.</li>
-<li>Kaynakta ortalamak için: kaynakX = (1600 − 900) / 2 = 350, kaynakY = (900 − 900) / 2 = 0.</li>
-<li>Kaynaktaki 900×900 bölge, hedefte 300×300'e ölçeklenir (k = 1/3).</li>
+<li>Kaynakta ortalamak için: kaynakX = (1600 − 900) / 2 = 350. kaynakY = (900 − 900) / 2 = 0.</li>
+<li>Kaynaktaki 900×900 bölge, hedefte 300×300 boyutuna ölçeklenir. Ölçek k = 1/3.</li>
 </ol>
 <pre><code>$tuval = imagecreatetruecolor(300, 300);
 imagecopyresampled($tuval, $img, 0, 0, 350, 0, 300, 300, 900, 900);</code></pre>
@@ -315,62 +315,62 @@ imagecopyresampled($tuval, $img, 0, 0, 350, 0, 300, 300, 900, 900);</code></pre>
 
 <div class="ornek">
 <h4><span class="etiket orta">Orta</span> Örnek 3 — Bellek ihtiyacı</h4>
-<p><b>Soru:</b> <code>memory_limit = 128M</code>. Kullanıcı 6000×4000 piksellik, diskte 4 MB olan bir JPEG yüklüyor ve 800 px'lik thumbnail üretilecek. Bellek yeter mi?</p>
+<p><b>Soru:</b> <code>memory_limit = 128M</code>. Kullanıcı, diskte 4 MB olan 6000×4000 piksellik bir JPEG yüklüyor. 800 px'lik thumbnail üretilecek. Bellek yeter mi?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>JPEG diskte sıkıştırılmıştır; GD açınca her pikseli truecolor olarak ≈ 4 bayt tutar.</li>
+<li>JPEG diskte sıkıştırılmıştır. GD açınca her piksel truecolor olarak yaklaşık 4 bayt tutar.</li>
 <li>Kaynak: 6000 × 4000 × 4 = 96 000 000 bayt ≈ 96 000 000 / 1 048 576 ≈ <b>91,6 MB</b>.</li>
-<li>Hedef: 800 × 533 × 4 ≈ 1,7 MB. Toplam ≈ 93 MB + PHP'nin kendi kullanımı.</li>
-<li>128 MB'a sığar ama sınırdadır; iki thumbnail'i aynı anda ya da 8000×6000 bir görseli (≈ 183 MB) işlemek "Allowed memory size exhausted" hatası verir.</li>
+<li>Hedef: 800 × 533 × 4 ≈ 1,7 MB. Toplam ≈ 93 MB, PHP'nin kendi kullanımı hariç.</li>
+<li>128 MB'a sığar, ama sınırdadır. İki thumbnail'i aynı anda üretirseniz veya 8000×6000 bir görseli (≈ 183 MB) işlerseniz "Allowed memory size exhausted" hatası alırsınız.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> Yeter (≈ 93 MB), ama piksel sınırı (<code>MAKS_PIKSEL</code>) ve kaynağı işin bitince serbest bırakmak şarttır. Disk boyutu (4 MB) bellek ihtiyacı hakkında yanıltıcıdır.</div>
+<div class="sonuc"><b>Sonuç:</b> Yeter (≈ 93 MB). Ancak piksel sınırı (<code>MAKS_PIKSEL</code>) gereklidir. Kaynağı işi bitince serbest bırakmak da şarttır. Disk boyutu (4 MB) bellek ihtiyacı hakkında yanıltıcıdır.</div>
 </div>
 
 <div class="ornek">
 <h4><span class="etiket orta">Orta</span> Örnek 4 — Sahte görseli yakala</h4>
-<p><b>Soru:</b> Saldırgan içeriği <code>&lt;?php system($_GET['c']); ?&gt;</code> olan bir dosyayı <code>kedi.jpg</code> adıyla ve <code>Content-Type: image/jpeg</code> ile gönderiyor. <code>gorselKabulEt</code> hangi adımda reddeder?</p>
+<p><b>Soru:</b> Saldırgan, içeriği <code>&lt;?php system($_GET['c']); ?&gt;</code> olan bir dosyayı <code>kedi.jpg</code> adıyla ve <code>Content-Type: image/jpeg</code> başlığıyla gönderiyor. <code>gorselKabulEt</code> hangi adımda reddeder?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li><code>error</code> = 0, boyut küçük → geçer.</li>
-<li><code>finfo</code> baytlara bakar: JPEG imzası (<code>FF D8 FF</code>) yok, metin içerik → <code>text/x-php</code> veya <code>text/plain</code> → izin listesinde yok → <b>reddedilir</b>.</li>
-<li>Saldırgan başa sahte <code>FF D8 FF</code> eklese bile <code>getimagesize</code> geçerli JPEG başlığı ayrıştıramazsa <code>false</code> döner; geçse bile GD ile yeniden kodlama, PHP kodunu içermeyen yeni bir dosya üretir.</li>
+<li><code>error</code> = 0 ve boyut küçüktür. Bu kontrollerden geçer.</li>
+<li><code>finfo</code> baytlara bakar. JPEG imzası (<code>FF D8 FF</code>) yoktur. İçerik metindir. Tür <code>text/x-php</code> veya <code>text/plain</code> olur. İzin listesinde yoktur. <b>Reddedilir.</b></li>
+<li>Saldırgan başa sahte <code>FF D8 FF</code> eklese bile <code>getimagesize</code> geçerli bir JPEG başlığı ayrıştıramazsa <code>false</code> döner. Geçse bile GD ile yeniden kodlama, PHP kodu içermeyen yeni bir dosya üretir.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> 2. adımda (finfo) reddedilir; sonraki katmanlar yedek güvencedir (derinlemesine savunma — defense in depth).</div>
+<div class="sonuc"><b>Sonuç:</b> 2. adımda (finfo) reddedilir. Sonraki katmanlar yedek güvencedir (derinlemesine savunma, defense in depth).</div>
 </div>
 
 <div class="ornek">
 <h4><span class="etiket zor">Zor</span> Örnek 5 — Depolama maliyeti ve CDN önbelleği</h4>
-<p><b>Soru:</b> Ayda 20 000 fotoğraf yükleniyor; ortalama orijinal 4 MB. Her fotoğraftan yalnızca 1600 px (≈ 250 KB) ve 400 px (≈ 30 KB) WebP saklanıyor, orijinal siliniyor. Aylık eklenen depolama ne kadar? Orijinalleri saklasaydık?</p>
+<p><b>Soru:</b> Ayda 20 000 fotoğraf yükleniyor. Ortalama orijinal boyut 4 MB. Her fotoğraftan yalnızca 1600 px (≈ 250 KB) ve 400 px (≈ 30 KB) WebP saklanıyor. Orijinaller siliniyor. Aylık eklenen depolama ne kadar? Orijinalleri saklasaydık ne olurdu?</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Fotoğraf başına: 250 + 30 = 280 KB.</li>
 <li>Aylık: 20 000 × 280 KB = 5 600 000 KB ≈ 5 600 000 / 1024 / 1024 ≈ <b>5,34 GB</b>.</li>
-<li>Orijinallerle: 20 000 × 4 MB = 80 000 MB ≈ 78,1 GB (+ türevler).</li>
+<li>Orijinallerle: 20 000 × 4 MB = 80 000 MB ≈ 78,1 GB (türevler hariç).</li>
 <li>Oran: 80 000 MB / 5 469 MB ≈ 14,6 kat tasarruf.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> ≈ 5,3 GB/ay vs ≈ 78 GB/ay. Benzersiz (hash/rastgele) dosya adları sayesinde <code>Cache-Control: immutable, max-age=31536000</code> güvenle verilebilir; görsel değişirse yeni ad üretilir, eski önbellek sorun olmaz.</div>
+<div class="sonuc"><b>Sonuç:</b> ≈ 5,3 GB/ay ile ≈ 78 GB/ay arasında fark vardır. Benzersiz (hash veya rastgele) dosya adları sayesinde <code>Cache-Control: immutable, max-age=31536000</code> güvenle verilebilir. Görsel değişirse yeni ad üretilir. Eski önbellek sorun olmaz.</div>
 </div>
 
 <h3>📝 Alıştırmalar</h3>
 <ol>
 <li><code>$_FILES['f']['type']</code> yerine neden <code>finfo</code> kullanırız?
-<details><summary>Cevabı göster</summary><code>type</code> istemcinin gönderdiği başlıktır, sahtelenebilir; <code>finfo</code> dosya içeriğinin sihirli baytlarını inceler.</details></li>
-<li>3000×2000 görseli 1200×1200 kutuya sığdır. Yeni boyut?
-<details><summary>Cevabı göster</summary>k = min(0,4; 0,6; 1) = 0,4 → 1200×800.</details></li>
-<li>Kullanıcı yüklediği ödev PDF'ine yalnızca kendisi erişebilmeli. S3'te nasıl sunarsın?
-<details><summary>Cevabı göster</summary>Bucket'ı özel (private) tut; PHP önce oturumdaki kullanıcının dosyanın sahibi olduğunu kontrol etsin, sonra kısa süreli (ör. 10 dk) presigned GET URL'ye yönlendirsin.</details></li>
-<li>Görseli yeniden kodlamanın iki faydasını yaz.
-<details><summary>Cevabı göster</summary>(1) İçine gizlenmiş kod/çok dilli (polyglot) dosyaları temizler; (2) EXIF'teki konum gibi kişisel verileri siler. (Bonus: boyut küçülür.)</details></li>
+<details><summary>Cevabı göster</summary><code>type</code>, istemcinin gönderdiği başlıktır ve sahtelenebilir. <code>finfo</code> ise dosya içeriğinin sihirli baytlarını inceler.</details></li>
+<li>3000×2000 görseli 1200×1200 kutuya sığdırın. Yeni boyut nedir?
+<details><summary>Cevabı göster</summary>k = min(0,4; 0,6; 1) = 0,4. Yeni boyut 1200×800.</details></li>
+<li>Kullanıcının yüklediği ödev PDF'ine yalnızca kendisi erişebilmelidir. S3'te bunu nasıl sunarsınız?
+<details><summary>Cevabı göster</summary>Bucket'ı özel (private) tutun. PHP önce oturumdaki kullanıcının dosyanın sahibi olduğunu kontrol etsin. Sonra kısa süreli (ör. 10 dk) presigned GET URL'ye yönlendirsin.</details></li>
+<li>Görseli yeniden kodlamanın iki faydasını yazın.
+<details><summary>Cevabı göster</summary>(1) İçine gizlenmiş kodu veya çok dilli (polyglot) yapıyı temizler. (2) EXIF'teki konum gibi kişisel verileri siler. (Ek fayda: Boyut küçülür.)</details></li>
 </ol>
 
 
 <div class="ozet-kutu">
 <b>📌 Özet</b>
 <ul>
-<li>Katmanlı doğrulama: <code>error</code> → <code>is_uploaded_file</code> → boyut → <code>finfo</code> MIME izin listesi → <code>getimagesize</code> + piksel sınırı.</li>
-<li>Görseli GD/Imagick ile yeniden kodla; rastgele ad ve kendi uzantını ver; web kökü dışında veya PHP'nin çalışmadığı yerde sakla.</li>
-<li>Sığdırma: k = min(M<sub>en</sub>/en, M<sub>boy</sub>/boy, 1); kare avatar için ortadan kırp. Bellek ≈ en × boy × 4 bayt.</li>
-<li>Ölçek için S3/Cloudinary + CDN; özel dosyalar için presigned URL; benzersiz adlarla uzun süreli önbellek.</li>
+<li>Katmanlı doğrulama sırası: <code>error</code> → <code>is_uploaded_file</code> → boyut → <code>finfo</code> MIME izin listesi → <code>getimagesize</code> ve piksel sınırı.</li>
+<li>Görseli GD veya Imagick ile yeniden kodlayın. Rastgele ad verin ve kendi uzantınızı kullanın. Web kökü dışında veya PHP'nin çalışmadığı yerde saklayın.</li>
+<li>Sığdırma: k = min(M<sub>en</sub>/en, M<sub>boy</sub>/boy, 1). Kare avatar için ortadan kırpın. Bellek ≈ en × boy × 4 bayt.</li>
+<li>Ölçek için S3 veya Cloudinary ve CDN kullanın. Özel dosyalar için presigned URL kullanın. Benzersiz adlarla uzun süreli önbellek kullanın.</li>
 </ul>
 </div>
 
@@ -380,7 +380,7 @@ imagecopyresampled($tuval, $img, 0, 0, 350, 0, 300, 300, 900, 900);</code></pre>
   <a href="/blog/Php/data32/index.html">Sonraki: Veritabanı Tasarımı, İlişkiler ve Migration →</a>
 </div>
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

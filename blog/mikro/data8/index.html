@@ -152,7 +152,7 @@
   <li>8086'da koşullu atlamanın ±128 byte sınırını aşan durumları düzeltmek</li>
 </ul></div>
 
-<div class="sezgi-kutu"><b>💡 Sezgi — Neden önemli?</b> Program normalde bir kitap gibi satır satır okunur: IP (instruction pointer = sıradaki komutun adresini tutan register) her komuttan sonra ilerler. <b>Atlama (jump)</b> komutları ise "sayfa 57'ye git" diyen yönlendirmelerdir; <b>koşullu atlama</b> "eğer cevabın evetse sayfa 57'ye, değilse okumaya devam et" der. Karar için işlemci bir önceki CMP/TEST/aritmetik komutun bıraktığı bayraklara bakar. Bütün <code>if</code>, <code>while</code>, <code>for</code>, <code>switch</code> yapıları makine seviyesinde birkaç CMP + atlama komutundan ibarettir.</div>
+<div class="sezgi-kutu"><b>💡 Sezgi — Neden önemli?</b> Program normalde sırayla çalışır. IP (instruction pointer, sıradaki komutun adresini tutan register) her komuttan sonra ilerler. <b>Atlama (jump)</b> komutu IP'yi başka bir adrese taşır. <b>Koşullu atlama</b> ise yalnızca bir koşul doğruysa IP'yi taşır; koşul yanlışsa sıradaki komuta devam eder. Karar için işlemci, bir önceki CMP, TEST veya aritmetik komutun bıraktığı bayraklara bakar. Bütün <code>if</code>, <code>while</code>, <code>for</code> ve <code>switch</code> yapıları makine seviyesinde birkaç CMP ve atlama komutundan oluşur.</div>
 
 <h3>1. Koşulsuz Atlama: JMP</h3>
 <div class="tablo-kap"><table>
@@ -161,10 +161,10 @@
 <tr><td>Near (yakın, segment içi)</td><td><code>E9 rel16</code> (3 byte) veya dolaylı <code>JMP BX</code>, <code>JMP [tablo+SI]</code></td><td>Aynı kod segmentinin 64 KB'ı</td><td>Yalnızca IP</td></tr>
 <tr><td>Far (uzak, segmentler arası)</td><td><code>EA off16 seg16</code> (5 byte) veya <code>JMP DWORD PTR [x]</code></td><td>1 MB'ın tamamı</td><td>CS ve IP</td></tr>
 </table></div>
-<p>Göreli uzaklık, atlama komutunun <b>bir sonraki</b> komutunun adresinden ölçülür: <code>rel = hedef − (komut adresi + komut uzunluğu)</code>. Bu sayede kod bellekte nereye yüklenirse yüklensin çalışır (konumdan bağımsız kod).</p>
+<p>Göreli uzaklık, atlama komutunun <b>bir sonraki</b> komutunun adresinden ölçülür: <code>rel = hedef − (komut adresi + komut uzunluğu)</code>. Kod bellekte nereye yüklenirse yüklensin doğru çalışır. Buna konumdan bağımsız kod denir.</p>
 
 <h3>2. Koşullu Atlamalar</h3>
-<p>8086'da tüm koşullu atlamalar <b>yalnızca short</b>'tur (2 byte, ±128). Önce bir karşılaştırma yapılır: <code>CMP a,b</code> (a − b hesaplanır, sonuç yazılmaz), sonra uygun atlama seçilir.</p>
+<p>8086'da tüm koşullu atlamalar <b>yalnızca short</b> tipindedir (2 byte, ±128). Önce bir karşılaştırma yapılır: <code>CMP a,b</code> komutu a − b işlemini hesaplar, sonucu yazmaz. Sonra uygun atlama seçilir.</p>
 <div class="tablo-kap"><table>
 <tr><th>Anlam (CMP a,b sonrası)</th><th>İşaretsiz</th><th>Koşul</th><th>İşaretli</th><th>Koşul</th></tr>
 <tr><td>a = b</td><td colspan="2"><code>JE / JZ</code> — ZF = 1</td><td colspan="2"><code>JE / JZ</code> — ZF = 1</td></tr>
@@ -174,16 +174,16 @@
 <tr><td>a &lt; b</td><td><code>JB / JNAE / JC</code></td><td>CF = 1</td><td><code>JL / JNGE</code></td><td>SF ≠ OF</td></tr>
 <tr><td>a ≤ b</td><td><code>JBE / JNA</code></td><td>CF = 1 veya ZF = 1</td><td><code>JLE / JNG</code></td><td>ZF = 1 veya SF ≠ OF</td></tr>
 </table></div>
-<p>Tek bayrağa bakanlar: <code>JS/JNS</code> (SF), <code>JO/JNO</code> (OF), <code>JP/JPE</code>, <code>JNP/JPO</code> (PF), <code>JC/JNC</code> (CF). Hafıza ipucu: <b>A</b>bove/<b>B</b>elow = işaretsiz (adres, karakter, sayaç); <b>G</b>reater/<b>L</b>ess = işaretli.</p>
+<p>Yalnızca tek bayrağa bakan atlamalar da vardır: <code>JS/JNS</code> (SF), <code>JO/JNO</code> (OF), <code>JP/JPE</code>, <code>JNP/JPO</code> (PF), <code>JC/JNC</code> (CF). Hatırlama yardımcısı: <b>A</b>bove/<b>B</b>elow işaretsiz değerler içindir (adres, karakter, sayaç). <b>G</b>reater/<b>L</b>ess işaretli değerler içindir.</p>
 <h4>Neden böyle? JL neden "SF ≠ OF" koşuluna bakar?</h4>
-<p>İlk akla gelen fikir şudur: <code>CMP a,b</code> a − b'yi hesaplar; sonuç negatifse (SF = 1) a &lt; b'dir. Bu, <i>taşma olmadığı sürece</i> doğrudur. Ama işaretli taşma olduğunda gerçek fark register'a sığmamıştır ve sığmayan bir sonucun işaret biti <b>tam olarak ters</b> çıkar: iki sayının gerçek farkı pozitifken sonuç negatif, negatifken pozitif görünür. Adım adım:</p>
+<p>İlk akla gelen fikir şudur: <code>CMP a,b</code> a − b değerini hesaplar. Sonuç negatifse (SF = 1), a &lt; b olur. Bu yaklaşım yalnızca taşma olmadığında doğrudur. İşaretli taşma olduğunda gerçek fark register'a sığmaz. Bu durumda sonucun işaret biti ters çıkar. İki sayının farkı pozitifken sonuç negatif, negatifken pozitif görünür. Adım adım:</p>
 <ol>
-  <li>OF = 0 (taşma yok): sonucun işareti doğrudur → a &lt; b ⇔ SF = 1.</li>
-  <li>OF = 1 (taşma var): sonucun işareti terstir → a &lt; b ⇔ SF = 0.</li>
+  <li>OF = 0 (taşma yok): sonucun işareti doğrudur. Yani a &lt; b ise SF = 1 olur.</li>
+  <li>OF = 1 (taşma var): sonucun işareti ters çıkar. Yani a &lt; b ise SF = 0 olur.</li>
   <li>İki durumu tek ifadede birleştirirsek: a &lt; b ⇔ SF ≠ OF (yani SF XOR OF = 1).</li>
 </ol>
-<p>Örnek 2'deki durum bunun en iyi göstergesidir: 80h − 7Fh, yani (−128) − (+127) = −255; 8 bite sığmaz, register'a 01h yazılır (SF = 0, pozitif görünüyor) ama OF = 1 olduğu için gerçek işaret negatiftir → SF ≠ OF → JL dallanır. Buradan diğer koşullar kendiliğinden çıkar: JGE = "küçük değil" → SF = OF; JG = "eşit de değil" → ZF = 0 ve SF = OF; JLE → ZF = 1 veya SF ≠ OF. İşaretsiz tarafta ise iş daha kolaydır: a &lt; b ⇔ çıkarmada ödünç oluşur ⇔ CF = 1 (JB).</p>
-<p><b>Menzil sorunu:</b> Hedef 127 byte'tan uzaksa assembler "relative jump out of range" hatası verir. Çözüm: koşulu tersine çevirip bir near JMP'nin üstünden atlamak:</p>
+<p>Örnek 2 bu durumu iyi gösterir. 80h − 7Fh, yani (−128) − (+127) = −255 işlemi yapılır. Bu sonuç 8 bite sığmaz. Register'a 01h yazılır, yani SF = 0 olur ve sonuç pozitif görünür. Ama OF = 1 olduğu için gerçek işaret negatiftir. SF ≠ OF olduğundan JL dallanır. Diğer işaretli koşullar da buradan çıkar. JGE için SF = OF yeterlidir. JG için ZF = 0 ve SF = OF gerekir. JLE için ZF = 1 veya SF ≠ OF gerekir. İşaretsiz tarafta iş daha kolaydır. a &lt; b ise çıkarmada ödünç oluşur. Bu durumda CF = 1 olur ve JB dallanır.</p>
+<p><b>Menzil sorunu:</b> Hedef 127 byte'tan uzaksa assembler "relative jump out of range" hatası verir. Çözüm: koşulu tersine çevirip, near bir JMP ile hedefe gidilir:</p>
 <pre><code>; HATALI: JE UZAK  (UZAK etiketi 300 byte ileride). DÜZELTME:
     JNE DEVAM     ; ters koşul, kısa atlama
     JMP UZAK       ; near JMP: ±32 KB
@@ -193,11 +193,11 @@ DEVAM:</code></pre>
 <div class="tablo-kap"><table>
 <tr><th>Komut</th><th>İşlem</th><th>Dallanma koşulu</th></tr>
 <tr><td><code>LOOP etiket</code></td><td>CX ← CX − 1</td><td>CX ≠ 0</td></tr>
-<tr><td><code>LOOPE / LOOPZ</code></td><td>CX ← CX − 1</td><td>CX ≠ 0 <b>ve</b> ZF = 1 ("eşit oldukça devam")</td></tr>
-<tr><td><code>LOOPNE / LOOPNZ</code></td><td>CX ← CX − 1</td><td>CX ≠ 0 <b>ve</b> ZF = 0 ("bulana kadar devam")</td></tr>
+<tr><td><code>LOOPE / LOOPZ</code></td><td>CX ← CX − 1</td><td>CX ≠ 0 <b>ve</b> ZF = 1 (eşit oldukça devam)</td></tr>
+<tr><td><code>LOOPNE / LOOPNZ</code></td><td>CX ← CX − 1</td><td>CX ≠ 0 <b>ve</b> ZF = 0 (bulana kadar devam)</td></tr>
 <tr><td><code>JCXZ etiket</code></td><td>—</td><td>CX = 0</td></tr>
 </table></div>
-<p>LOOP komutları <b>bayrakları değiştirmez</b> (CX'i azaltması ZF'yi etkilemez; LOOPE/LOOPNE'nin baktığı ZF önceki CMP'den gelir). LOOP önce azaltır sonra sınar: CX = 0 ile girilirse 0 − 1 = FFFFh olur ve döngü <b>65536 kez</b> döner. Bu yüzden döngü başına <code>JCXZ</code> konur.</p>
+<p>LOOP komutları <b>bayrakları değiştirmez</b>. CX'i azaltmak ZF'yi etkilemez. LOOPE ve LOOPNE'nin baktığı ZF değeri önceki CMP komutundan gelir. LOOP önce azaltır, sonra sınar. CX = 0 ile girilirse 0 − 1 = FFFFh olur ve döngü <b>65536 kez</b> döner. Bu yüzden döngü başına <code>JCXZ</code> konur.</p>
 
 <h3>4. Yüksek Seviyeli Yapıların Karşılıkları</h3>
 <div class="viz-card">
@@ -241,17 +241,17 @@ BASLA:  CMP AX,100                           ;     MOV CX,N
         JMP BASLA        ; başa dön           ;     LOOP GOVDE
 SON:                                         ; BITTI:</code></pre>
 
-<p><b>for (i = N; i &gt; 0; i--)</b> için LOOP idealdir; <b>for (i = 0; i &lt; N; i++)</b> için ise ayrı bir sayaç (ör. SI) artırılıp <code>CMP SI,N / JB GOVDE</code> kullanılır. <b>switch</b> yapısı ya ardışık CMP/JE zinciriyle ya da adres tablosu ve dolaylı atlama (<code>SHL BX,1 / JMP [tablo+BX]</code>) ile kurulur.</p>
+<p><b>for (i = N; i &gt; 0; i--)</b> için LOOP en uygun yapıdır. <b>for (i = 0; i &lt; N; i++)</b> için ise ayrı bir sayaç (ör. SI) kullanılır. Sayaç artırılır ve <code>CMP SI,N / JB GOVDE</code> ile sınanır. <b>switch</b> yapısı iki şekilde kurulur. Birincisi ardışık CMP/JE zinciridir. İkincisi adres tablosu ve dolaylı atlamadır (<code>SHL BX,1 / JMP [tablo+BX]</code>).</p>
 
-<h4>🌍 Sahada: Atlamaların hayattaki izleri</h4>
+<h4>🌍 Gerçek kullanım: Atlamaların izleri</h4>
 <ul>
-  <li><b>Atlama tabloları:</b> C derleyicileri, durumları ardışık sayılar olan büyük bir <code>switch</code> ifadesini genellikle yukarıdaki gibi bir adres tablosuna çevirir. Böylece 50 durumlu bir switch, 50 karşılaştırma yerine bir sınır kontrolü ve tek bir dolaylı atlamayla çözülür.</li>
-  <li><b>Konumdan bağımsız kod:</b> Göreli atlamalar sayesinde aynı kod bellekte farklı adreslere yüklenebilir. Modern işletim sistemleri güvenlik için programları her çalıştırmada rastgele adreslere yükler (ASLR — address space layout randomization); bu, büyük ölçüde göreli adreslemeye dayanır.</li>
-  <li><b>Tek satırlık bir atlama hatası:</b> 2014'te Apple'ın SSL kodunda art arda iki kez yazılmış bir <code>goto fail;</code> satırı, ikinci satırın koşulsuz atlama gibi çalışmasına ve sertifika imza doğrulamasının bir bölümünün hiç yürütülmemesine yol açtı. Bu hata, then bloğunun bittiği yerde yanlış konmuş bir JMP'nin yüksek seviyeli bir dildeki karşılığıdır; Örnek 6'daki "unutulan JMP" hatasının tersidir.</li>
+  <li><b>Atlama tabloları:</b> C derleyicileri, durum değerleri ardışık sayı olan büyük bir <code>switch</code> ifadesini genellikle bir adres tablosuna çevirir. Böylece 50 durumlu bir switch, 50 karşılaştırma yerine tek bir sınır kontrolü ve tek bir dolaylı atlamayla çözülür.</li>
+  <li><b>Konumdan bağımsız kod:</b> Göreli atlamalar sayesinde aynı kod farklı adreslere yüklenebilir. Modern işletim sistemleri programları her çalıştırmada rastgele adreslere yükler. Buna ASLR (address space layout randomization) denir. Bu özellik büyük ölçüde göreli adreslemeye dayanır.</li>
+  <li><b>Tek satırlık bir atlama hatası:</b> 2014'te Apple'ın SSL kodunda iki kez yazılmış bir <code>goto fail;</code> satırı vardı. İkinci satır koşulsuz atlama gibi çalıştı. Bu yüzden sertifika imza doğrulamasının bir bölümü hiç çalışmadı. Bu hata, yanlış yere konmuş bir JMP komutunun yüksek seviyeli dildeki karşılığıdır. Örnek 6'daki "unutulan JMP" hatasının tersidir.</li>
 </ul>
 
 <h3>✍️ Çözümlü Örnekler</h3>
-<p style="font-size:0.85rem;color:#546E7A">İz tablolarında # sütunu yürütülen komutun sırasıdır; her satır, o komut <i>çalıştıktan sonraki</i> durumdur; sarı hücre değişeni, <b>?</b> ise 8086 belgelerine göre <i>tanımsız</i> (undefined) bayrağı gösterir. Başlangıçta tüm register ve bayraklar 0 kabul edilmiştir.</p>
+<p style="font-size:0.85rem;color:#546E7A">İz tablolarında # sütunu yürütülen komutun sırasını gösterir. Her satır, o komut <i>çalıştıktan sonraki</i> durumdur. Sarı hücre değişen değeri gösterir. <b>?</b> ise 8086 belgelerine göre <i>tanımsız</i> (undefined) bayrağı gösterir. Başlangıçta tüm register ve bayraklar 0 kabul edilmiştir.</p>
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 1 (Kolay) — Atlama komutlarının makine kodu</div>
   <p><b>Soru:</b> (a) 0100h adresindeki <code>JMP SHORT HEDEF</code>, HEDEF = 0130h. (b) 0120h adresindeki <code>JNZ GERI</code>, GERI = 0105h. (c) 0100h adresindeki near <code>JMP</code>, hedef 0400h. (d) <code>JMP FAR PTR</code> 2000h:0050h. Makine kodlarını bulun.</p>
@@ -260,19 +260,19 @@ SON:                                         ; BITTI:</code></pre>
 <tr><td>(a)</td><td>0100h + 2 = 0102h</td><td>0130h − 0102h = 002Eh (+46)</td><td><code>EB 2E</code></td></tr>
 <tr><td>(b)</td><td>0120h + 2 = 0122h</td><td>0105h − 0122h = −1Dh → 8 bit 2'ye tümleyen E3h</td><td><code>75 E3</code></td></tr>
 <tr><td>(c)</td><td>0100h + 3 = 0103h</td><td>0400h − 0103h = 02FDh</td><td><code>E9 FD 02</code> (little-endian)</td></tr>
-<tr><td>(d)</td><td colspan="2">Göreli değil; mutlak offset ve segment yazılır</td><td><code>EA 50 00 00 20</code></td></tr>
+<tr><td>(d)</td><td colspan="2">Göreli değil. Mutlak offset ve segment yazılır.</td><td><code>EA 50 00 00 20</code></td></tr>
 </table></div>
-  <p class="co-sonuc"><b>Sonuç:</b> EB 2E, 75 E3, E9 FD 02, EA 50 00 00 20 (dördü de assembler çıktısıyla karşılaştırılarak doğrulandı).</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Uzaklığı komutun kendi adresinden ölçmek (0130h − 0100h = 30h yazmak). İşlemci rel'i eklerken IP zaten bir sonraki komutu gösterir. Far atlamada da offset'in segmentten <i>önce</i> geldiğini unutmamak gerekir.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> EB 2E, 75 E3, E9 FD 02, EA 50 00 00 20. Dördü de assembler çıktısıyla karşılaştırılarak doğrulandı.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Uzaklığı komutun kendi adresinden ölçmek. Yani 0130h − 0100h = 30h yazmak yanlıştır. İşlemci rel değerini eklerken IP zaten bir sonraki komutu gösterir. Far atlamada offset, segmentten <i>önce</i> yazılır. Bunu unutmamak gerekir.</p>
 </div>
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 2 (Kolay) — Aynı CMP, iki farklı karar: JA ve JG</div>
   <p><b>Soru:</b> AL = 80h, BL = 7Fh iken <code>CMP AL,BL</code> yapılıyor. <code>JA</code> ve <code>JG</code> dallanır mı?</p>
   <div class="tablo-kap"><table class="iz"><tr><th>#</th><th>Komut</th><th>AL</th><th>BL</th><th>CF</th><th>ZF</th><th>SF</th><th>OF</th><th>PF</th><th>AF</th></tr><tr><td>1</td><td>MOV AL,80h</td><td class="ch">80</td><td>00</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td>2</td><td>MOV BL,7Fh</td><td>80</td><td class="ch">7F</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td>3</td><td>CMP AL,BL</td><td>80</td><td>7F</td><td>0</td><td>0</td><td>0</td><td class="ch">1</td><td>0</td><td class="ch">1</td></tr></table></div><ol>
-<li>80h − 7Fh = 01h → ZF = 0, SF = 0. İşaretsiz 128 − 127 için ödünç yok → CF = 0.</li>
-<li>İşaretli: (−128) − (+127) = −255, 8 bite sığmaz → <b>OF = 1</b>.</li>
-<li><code>JA</code>: CF = 0 ve ZF = 0 → <b>dallanır</b> (128 &gt; 127).</li>
-<li><code>JG</code>: ZF = 0 ama SF (0) ≠ OF (1) → <b>dallanmaz</b>; aslında <code>JL</code> dallanır (−128 &lt; 127).</li>
+<li>80h − 7Fh = 01h. ZF = 0 ve SF = 0 olur. İşaretsiz 128 − 127 işleminde ödünç yoktur, yani CF = 0.</li>
+<li>İşaretli değerlerde (−128) − (+127) = −255 olur. Bu sonuç 8 bite sığmaz, yani <b>OF = 1</b>.</li>
+<li><code>JA</code>: CF = 0 ve ZF = 0 olduğu için <b>dallanır</b> (128 &gt; 127).</li>
+<li><code>JG</code>: ZF = 0 ama SF (0) ≠ OF (1). Bu yüzden <b>dallanmaz</b>. Aslında <code>JL</code> dallanır (−128 &lt; 127).</li>
 </ol>
   <p class="co-sonuc"><b>Sonuç:</b> JA dallanır, JG dallanmaz. Aynı bit dizileri işaretsiz ve işaretli yorumda farklı sıralanır.</p>
   <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Karakter, adres veya dizi indeksi gibi işaretsiz değerlerde JG/JL kullanmak. Örneğin 'é' gibi 80h üstü kodlar JG ile negatif sayılır ve yanlış karar verilir.</p>
@@ -280,16 +280,16 @@ SON:                                         ; BITTI:</code></pre>
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 3 (Orta) — if/else: işaretli iki sayıdan büyüğünü bulmak</div>
   <p><b>Soru:</b> AX = −5, BX = 3. <code>if (AX &lt; BX) AX = BX;</code> ifadesini yazıp izleyin.</p>
-  <p>Koşul doğruysa atama yapılacak; atlama komutu ise koşulun tersini (AX ≥ BX) sınayıp atamanın üzerinden atlamalı → <code>JGE</code>.</p><div class="tablo-kap"><table class="iz"><tr><th>#</th><th>Komut</th><th>AX</th><th>BX</th><th>CF</th><th>ZF</th><th>SF</th><th>OF</th></tr><tr><td>1</td><td>MOV AX,-5</td><td class="ch">FFFB</td><td>0000</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td>2</td><td>MOV BX,3</td><td>FFFB</td><td class="ch">0003</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td>3</td><td>CMP AX,BX</td><td>FFFB</td><td>0003</td><td>0</td><td>0</td><td class="ch">1</td><td>0</td></tr><tr><td>4</td><td>JGE SON</td><td>FFFB</td><td>0003</td><td>0</td><td>0</td><td>1</td><td>0</td></tr><tr><td>5</td><td>MOV AX,BX</td><td class="ch">0003</td><td>0003</td><td>0</td><td>0</td><td>1</td><td>0</td></tr><tr><td>6</td><td>NOP</td><td>0003</td><td>0003</td><td>0</td><td>0</td><td>1</td><td>0</td></tr></table></div><ol>
-<li><code>CMP AX,BX</code>: FFFBh − 0003h = FFF8h → SF = 1, OF = 0 (−5 − 3 = −8 sığar), CF = 0 (işaretsiz FFFBh &gt; 3!).</li>
-<li><code>JGE SON</code>: SF ≠ OF → koşul yanlış, <b>dallanmaz</b> → MOV çalışır, AX = 3.</li>
+  <p>Koşul doğruysa atama yapılır. Atlama komutu ise koşulun tersini (AX ≥ BX) sınar ve atamanın üzerinden atlar. Bu nedenle <code>JGE</code> kullanılır.</p><div class="tablo-kap"><table class="iz"><tr><th>#</th><th>Komut</th><th>AX</th><th>BX</th><th>CF</th><th>ZF</th><th>SF</th><th>OF</th></tr><tr><td>1</td><td>MOV AX,-5</td><td class="ch">FFFB</td><td>0000</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td>2</td><td>MOV BX,3</td><td>FFFB</td><td class="ch">0003</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td>3</td><td>CMP AX,BX</td><td>FFFB</td><td>0003</td><td>0</td><td>0</td><td class="ch">1</td><td>0</td></tr><tr><td>4</td><td>JGE SON</td><td>FFFB</td><td>0003</td><td>0</td><td>0</td><td>1</td><td>0</td></tr><tr><td>5</td><td>MOV AX,BX</td><td class="ch">0003</td><td>0003</td><td>0</td><td>0</td><td>1</td><td>0</td></tr><tr><td>6</td><td>NOP</td><td>0003</td><td>0003</td><td>0</td><td>0</td><td>1</td><td>0</td></tr></table></div><ol>
+<li><code>CMP AX,BX</code>: FFFBh − 0003h = FFF8h. SF = 1, OF = 0 olur (−5 − 3 = −8 sığar). CF = 0 olur, çünkü işaretsiz FFFBh değeri 3'ten büyüktür.</li>
+<li><code>JGE SON</code>: SF ≠ OF olduğu için koşul yanlıştır ve <b>dallanmaz</b>. MOV çalışır, AX = 3 olur.</li>
 </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> AX = 3 (büyük olan). JAE kullanılsaydı CF = 0 olduğu için dallanır ve AX = −5 kalırdı.</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Koşulu ters çevirmeyi unutmak (<code>JL SON</code> yazmak) — then bloğu tam ters durumda çalışır. Diğer hata: işaretli veride JAE/JB kullanmak.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> AX = 3 (büyük olan). JAE kullanılsaydı CF = 0 olduğu için dallanırdı ve AX = −5 kalırdı.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Koşulu ters çevirmeyi unutmak. <code>JL SON</code> yazmak hatalıdır, çünkü then bloğu tam ters durumda çalışır. Diğer hata ise işaretli veride JAE veya JB kullanmaktır.</p>
 </div>
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 4 (Orta) — for (LOOP) ve while döngüsü</div>
-  <p><b>Soru:</b> (a) LOOP ile 1 + 2 + … + 10 toplamını AX'te bulun. (b) <code>while (AX &lt;= 100) { BX++; AX += BX; }</code> kaç tur döner, sonunda AX ve BX nedir?</p>
+  <p><b>Soru:</b> (a) LOOP ile 1 + 2 + … + 10 toplamını AX'te bulun. (b) <code>while (AX &lt;= 100) { BX++; AX += BX; }</code> kaç tur döner? Sonunda AX ve BX nedir?</p>
   <pre><code>    XOR AX,AX            ; (a)               |      XOR AX,AX       ; (b)
     MOV CX,10                                |      XOR BX,BX
 TOPLA:                                       |  BASLA: CMP AX,100
@@ -298,13 +298,13 @@ TOPLA:                                       |  BASLA: CMP AX,100
                                              |      ADD AX,BX
                                              |      JMP BASLA
                                              |  SON:</code></pre>
-<p>(a) LOOP'un her turdaki durumu (toplam 22 komut yürütülür):</p><div class="tablo-kap"><table class="iz"><tr><th>Tur</th><th>AX (ondalık)</th><th>CX (LOOP sonrası)</th><th>Dallanır mı?</th></tr><tr><td>1</td><td>10</td><td>9</td><td>evet → TOPLA</td></tr><tr><td>2</td><td>19</td><td>8</td><td>evet → TOPLA</td></tr><tr><td>3</td><td>27</td><td>7</td><td>evet → TOPLA</td></tr><tr><td>4</td><td>34</td><td>6</td><td>evet → TOPLA</td></tr><tr><td>5</td><td>40</td><td>5</td><td>evet → TOPLA</td></tr><tr><td>6</td><td>45</td><td>4</td><td>evet → TOPLA</td></tr><tr><td>7</td><td>49</td><td>3</td><td>evet → TOPLA</td></tr><tr><td>8</td><td>52</td><td>2</td><td>evet → TOPLA</td></tr><tr><td>9</td><td>54</td><td>1</td><td>evet → TOPLA</td></tr><tr><td>10</td><td>55</td><td>0</td><td>hayır → çık</td></tr></table></div><p>(b) Her turda AX = 1 + 2 + … + BX olur: 1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 66, 78, 91, 105. AX = 105 olduğunda <code>CMP AX,100</code> → CF = 0, ZF = 0 → <code>JA SON</code> dallanır.</p>
-  <p class="co-sonuc"><b>Sonuç:</b> (a) AX = 55 (10 tur). (b) 14 tur; AX = 105, BX = 14 — yani 1+…+n &gt; 100 olan en küçük n = 14 (emülatörde 74 komut yürütülerek doğrulandı).</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> LOOP için sayaç olarak BX ya da DX kullanmak: LOOP <b>yalnızca CX</b>'e bakar. (b)'de JA yerine JG yazmak bu örnekte çalışır ama AX 32767'yi aşarsa yanlış sonuç verir.</p>
+<p>(a) Her turda LOOP'un durumu aşağıdadır. Toplam 22 komut yürütülür.</p><div class="tablo-kap"><table class="iz"><tr><th>Tur</th><th>AX (ondalık)</th><th>CX (LOOP sonrası)</th><th>Dallanır mı?</th></tr><tr><td>1</td><td>10</td><td>9</td><td>evet → TOPLA</td></tr><tr><td>2</td><td>19</td><td>8</td><td>evet → TOPLA</td></tr><tr><td>3</td><td>27</td><td>7</td><td>evet → TOPLA</td></tr><tr><td>4</td><td>34</td><td>6</td><td>evet → TOPLA</td></tr><tr><td>5</td><td>40</td><td>5</td><td>evet → TOPLA</td></tr><tr><td>6</td><td>45</td><td>4</td><td>evet → TOPLA</td></tr><tr><td>7</td><td>49</td><td>3</td><td>evet → TOPLA</td></tr><tr><td>8</td><td>52</td><td>2</td><td>evet → TOPLA</td></tr><tr><td>9</td><td>54</td><td>1</td><td>evet → TOPLA</td></tr><tr><td>10</td><td>55</td><td>0</td><td>hayır → çık</td></tr></table></div><p>(b) Her turda AX = 1 + 2 + … + BX olur. Değerler sırasıyla şunlardır: 1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 66, 78, 91, 105. AX = 105 olduğunda <code>CMP AX,100</code> komutu CF = 0 ve ZF = 0 üretir. Bu durumda <code>JA SON</code> dallanır.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> (a) AX = 55 (10 tur). (b) 14 tur; AX = 105, BX = 14. Yani 1+…+n &gt; 100 olan en küçük n değeri 14'tür. Emülatörde 74 komut yürütülerek doğrulandı.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> LOOP için sayaç olarak BX ya da DX kullanmak. LOOP <b>yalnızca CX</b> değerine bakar. (b) şıkkında JA yerine JG yazmak bu örnekte çalışır. Ancak AX 32767'yi aşarsa sonuç yanlış olur.</p>
 </div>
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 5 (Orta) — LOOPNE ile karakter arama</div>
-  <p><b>Soru:</b> DS:0200h'de "assembly" (8 byte) metni var. İlk 'm' karakterinin indeksini bulun.</p>
+  <p><b>Soru:</b> DS:0200h adresinde "assembly" (8 byte) metni var. İlk 'm' karakterinin indeksini bulun.</p>
   <pre><code>    MOV BX,0200h        ; metnin başı
     MOV SI,0FFFFh       ; ilk INC ile SI = 0 olacak
     MOV CX,8            ; en fazla 8 karakter
@@ -312,13 +312,13 @@ ARA:
     INC SI
     CMP BYTE PTR [BX+SI],'m'
     LOOPNE ARA          ; CX-- ; CX≠0 ve ZF=0 ise devam</code></pre>
-<div class="tablo-kap"><table class="iz"><tr><th>#</th><th>Komut</th><th>SI</th><th>CX</th><th>ZF</th></tr><tr><td>1</td><td>MOV BX,0200h</td><td>0000</td><td>0000</td><td>0</td></tr><tr><td>2</td><td>MOV SI,0FFFFh</td><td class="ch">FFFF</td><td>0000</td><td>0</td></tr><tr><td>3</td><td>MOV CX,8</td><td>FFFF</td><td class="ch">0008</td><td>0</td></tr><tr><td>4</td><td>INC SI</td><td class="ch">0000</td><td>0008</td><td class="ch">1</td></tr><tr><td>5</td><td>CMP BYTE PTR [BX+SI],&#x27;m&#x27;</td><td>0000</td><td>0008</td><td class="ch">0</td></tr><tr><td>6</td><td>LOOPNE ARA</td><td>0000</td><td class="ch">0007</td><td>0</td></tr><tr><td>7</td><td>INC SI</td><td class="ch">0001</td><td>0007</td><td>0</td></tr><tr><td>8</td><td>CMP BYTE PTR [BX+SI],&#x27;m&#x27;</td><td>0001</td><td>0007</td><td>0</td></tr><tr><td>9</td><td>LOOPNE ARA</td><td>0001</td><td class="ch">0006</td><td>0</td></tr><tr><td>10</td><td>INC SI</td><td class="ch">0002</td><td>0006</td><td>0</td></tr><tr><td>11</td><td>CMP BYTE PTR [BX+SI],&#x27;m&#x27;</td><td>0002</td><td>0006</td><td>0</td></tr><tr><td>12</td><td>LOOPNE ARA</td><td>0002</td><td class="ch">0005</td><td>0</td></tr><tr><td>13</td><td>INC SI</td><td class="ch">0003</td><td>0005</td><td>0</td></tr><tr><td>14</td><td>CMP BYTE PTR [BX+SI],&#x27;m&#x27;</td><td>0003</td><td>0005</td><td>0</td></tr><tr><td>15</td><td>LOOPNE ARA</td><td>0003</td><td class="ch">0004</td><td>0</td></tr><tr><td>16</td><td>INC SI</td><td class="ch">0004</td><td>0004</td><td>0</td></tr><tr><td>17</td><td>CMP BYTE PTR [BX+SI],&#x27;m&#x27;</td><td>0004</td><td>0004</td><td class="ch">1</td></tr><tr><td>18</td><td>LOOPNE ARA</td><td>0004</td><td class="ch">0003</td><td>1</td></tr></table></div><p>Döngü iki sebeple bitebilir: bulundu (ZF = 1) veya karakter kalmadı (CX = 0). Ayırt etmek için döngüden sonra <code>JNZ BULUNAMADI</code> (ZF'ye bakar) kullanılır; LOOPNE ZF'yi değiştirmediği için son CMP'nin sonucu korunur.</p>
-  <p class="co-sonuc"><b>Sonuç:</b> SI = 4 (a-s-s-e-<b>m</b>), CX = 3, ZF = 1 → bulundu.</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Döngü bittikten sonra CX = 0 kontrolüyle "bulunamadı" demek: aranan karakter son konumdaysa CX de 0 olur ama ZF = 1'dir. Doğru sınama ZF ile yapılır.</p>
+<div class="tablo-kap"><table class="iz"><tr><th>#</th><th>Komut</th><th>SI</th><th>CX</th><th>ZF</th></tr><tr><td>1</td><td>MOV BX,0200h</td><td>0000</td><td>0000</td><td>0</td></tr><tr><td>2</td><td>MOV SI,0FFFFh</td><td class="ch">FFFF</td><td>0000</td><td>0</td></tr><tr><td>3</td><td>MOV CX,8</td><td>FFFF</td><td class="ch">0008</td><td>0</td></tr><tr><td>4</td><td>INC SI</td><td class="ch">0000</td><td>0008</td><td class="ch">1</td></tr><tr><td>5</td><td>CMP BYTE PTR [BX+SI],&#x27;m&#x27;</td><td>0000</td><td>0008</td><td class="ch">0</td></tr><tr><td>6</td><td>LOOPNE ARA</td><td>0000</td><td class="ch">0007</td><td>0</td></tr><tr><td>7</td><td>INC SI</td><td class="ch">0001</td><td>0007</td><td>0</td></tr><tr><td>8</td><td>CMP BYTE PTR [BX+SI],&#x27;m&#x27;</td><td>0001</td><td>0007</td><td>0</td></tr><tr><td>9</td><td>LOOPNE ARA</td><td>0001</td><td class="ch">0006</td><td>0</td></tr><tr><td>10</td><td>INC SI</td><td class="ch">0002</td><td>0006</td><td>0</td></tr><tr><td>11</td><td>CMP BYTE PTR [BX+SI],&#x27;m&#x27;</td><td>0002</td><td>0006</td><td>0</td></tr><tr><td>12</td><td>LOOPNE ARA</td><td>0002</td><td class="ch">0005</td><td>0</td></tr><tr><td>13</td><td>INC SI</td><td class="ch">0003</td><td>0005</td><td>0</td></tr><tr><td>14</td><td>CMP BYTE PTR [BX+SI],&#x27;m&#x27;</td><td>0003</td><td>0005</td><td>0</td></tr><tr><td>15</td><td>LOOPNE ARA</td><td>0003</td><td class="ch">0004</td><td>0</td></tr><tr><td>16</td><td>INC SI</td><td class="ch">0004</td><td>0004</td><td>0</td></tr><tr><td>17</td><td>CMP BYTE PTR [BX+SI],&#x27;m&#x27;</td><td>0004</td><td>0004</td><td class="ch">1</td></tr><tr><td>18</td><td>LOOPNE ARA</td><td>0004</td><td class="ch">0003</td><td>1</td></tr></table></div><p>Döngü iki sebeple bitebilir. Karakter bulunabilir (ZF = 1) veya karakter kalmayabilir (CX = 0). İkisini ayırmak için döngüden sonra <code>JNZ BULUNAMADI</code> kullanılır. Bu komut ZF'ye bakar. LOOPNE ZF'yi değiştirmediği için son CMP'nin sonucu korunur.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> SI = 4 (a-s-s-e-<b>m</b>), CX = 3, ZF = 1. Karakter bulundu.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Döngü bittikten sonra CX = 0 kontrolüyle "bulunamadı" demek. Aranan karakter son konumdaysa CX de 0 olur, ama ZF = 1 olur. Doğru sınama ZF ile yapılır.</p>
 </div>
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 6 (Zor) — İç içe yapı: Collatz adım sayısı</div>
-  <p><b>Soru:</b> n = 6 ile başlayarak, n çiftse n/2, tekse 3n + 1 kuralını n = 1 olana kadar uygulayan ve adım sayısını CX'te tutan programı yazıp izleyin.</p>
+  <p><b>Soru:</b> n = 6 ile başlayın. n çiftse n/2, tekse 3n + 1 hesaplayın. Bu kuralı n = 1 olana kadar uygulayın. Adım sayısını CX'te tutan programı yazın ve izleyin.</p>
   <pre><code>    MOV AX,6            ; n
     XOR CX,CX           ; adım = 0
 DONGU:                  ; do {
@@ -337,10 +337,10 @@ DEVAM:
     JNE DONGU           ; } while (n != 1)</code></pre>
 <div class="tablo-kap"><table class="iz"><tr><th>Tur</th><th>AX (giriş)</th><th>TEST AX,1 → ZF</th><th>AX (yeni)</th><th>CX</th><th>JNE</th></tr><tr><td>1</td><td>6</td><td>1 → çift (JZ dallanır)</td><td>3</td><td>1</td><td>JNE → DONGU</td></tr><tr><td>2</td><td>3</td><td>0 → tek (JZ düşer)</td><td>10</td><td>2</td><td>JNE → DONGU</td></tr><tr><td>3</td><td>10</td><td>1 → çift (JZ dallanır)</td><td>5</td><td>3</td><td>JNE → DONGU</td></tr><tr><td>4</td><td>5</td><td>0 → tek (JZ düşer)</td><td>16</td><td>4</td><td>JNE → DONGU</td></tr><tr><td>5</td><td>16</td><td>1 → çift (JZ dallanır)</td><td>8</td><td>5</td><td>JNE → DONGU</td></tr><tr><td>6</td><td>8</td><td>1 → çift (JZ dallanır)</td><td>4</td><td>6</td><td>JNE → DONGU</td></tr><tr><td>7</td><td>4</td><td>1 → çift (JZ dallanır)</td><td>2</td><td>7</td><td>JNE → DONGU</td></tr><tr><td>8</td><td>2</td><td>1 → çift (JZ dallanır)</td><td>1</td><td>8</td><td>ZF=1 → çık</td></tr></table></div><p>Toplam 58 komut yürütülür. Dizi: 6 → 3 → 10 → 5 → 16 → 8 → 4 → 2 → 1.</p>
   <p class="co-sonuc"><b>Sonuç:</b> CX = 8 adım, AX = 1.</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> then bloğunun sonundaki <code>JMP DEVAM</code>'ı unutmak: tek sayı için 3n + 1 hesaplanır, ardından düşerek CIFT bloğu da çalışır ve n yarıya iner. if/else'de then bloğu mutlaka else'in üstünden atlamalıdır.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> then bloğunun sonundaki <code>JMP DEVAM</code> komutunu unutmak. Tek sayıda 3n + 1 hesaplanır. Ardından program düşerek CIFT bloğuna da girer ve n yarıya iner. if/else yapısında then bloğu mutlaka else bloğunun üstünden atlamalıdır.</p>
 </div>
 <h3>🧪 Laboratuvar — Karakter sınıflandırıcı</h3>
-<div class="lab-kutu"><b>Kendin dene:</b> Program klavyeden bir karakter okur (INT 21h, AH=01h) ve rakam / büyük harf / küçük harf / diğer olarak sınıflandırır. Karşılaştırmalar işaretsiz yapıldığı için JB/JA kullanılır. emu8086'da sırasıyla <code>7</code>, <code>Q</code>, <code>q</code>, <code>#</code>, <code>[</code> gir ve her seferinde hangi atlamaların alındığını adım adım izle. (INT 21h çıktıları basit bir DOS taklidiyle doğrulandı: 7 → Rakam, Q → Buyuk harf, q → Kucuk harf, #, [ ve ~ → Diger.)</div>
+<div class="lab-kutu"><b>Kendin dene:</b> Program klavyeden bir karakter okur (INT 21h, AH=01h). Karakteri rakam, büyük harf, küçük harf veya diğer olarak sınıflandırır. Karşılaştırmalar işaretsiz yapıldığı için JB ve JA kullanılır. emu8086'da sırasıyla <code>7</code>, <code>Q</code>, <code>q</code>, <code>#</code> ve <code>[</code> girin. Her seferinde hangi atlamaların alındığını adım adım izleyin. INT 21h çıktıları basit bir DOS taklidiyle doğrulandı: 7 → Rakam, Q → Buyuk harf, q → Kucuk harf, #, [ ve ~ → Diger.</div>
 <pre><code>.MODEL SMALL
 .STACK 100h
 .DATA
@@ -388,42 +388,42 @@ YAZ:
     INT 21h
 MAIN ENDP
 END MAIN</code></pre>
-<p><b>Deneyler:</b> (1) Tüm JB/JA'ları JL/JG yap ve <code>é</code> gibi kodu 80h üzeri bir karakter dene (emu8086'da Alt+130). (2) Programı bir döngüye al: Enter (0Dh) girilene kadar tekrar sorsun.</p>
+<p><b>Deneyler:</b> (1) Tüm JB ve JA komutlarını JL ve JG ile değiştirin. Sonra <code>é</code> gibi 80h üzeri bir karakter deneyin (emu8086'da Alt+130). (2) Programı bir döngüye alın. Enter (0Dh) girilene kadar tekrar sorsun.</p>
 <h3>📝 Alıştırmalar</h3>
 <ol>
-  <li>0200h adresindeki 2 byte'lık <code>JMP SHORT</code>'un kodu <code>EB F0</code>. Hedef adres nedir?
+  <li>0200h adresindeki 2 byte'lık <code>JMP SHORT</code> komutunun kodu <code>EB F0</code>. Hedef adres nedir?
     <details><summary><b>Cevabı göster</b></summary>F0h = −16. Hedef = 0202h − 10h = <b>01F2h</b>.</details>
   </li>
-  <li>AL = 0FEh, BL = 02h iken <code>CMP AL,BL</code> sonrası JA ve JG dallanır mı?
-    <details><summary><b>Cevabı göster</b></summary>İşaretsiz 254 &gt; 2 → JA dallanır. İşaretli −2 &lt; 2 → JG dallanmaz (SF = 1, OF = 0).</details>
+  <li>AL = 0FEh, BL = 02h iken <code>CMP AL,BL</code> komutundan sonra JA ve JG dallanır mı?
+    <details><summary><b>Cevabı göster</b></summary>İşaretsiz 254 &gt; 2 olduğu için JA dallanır. İşaretli −2 &lt; 2 olduğu için JG dallanmaz (SF = 1, OF = 0).</details>
   </li>
-  <li><code>MOV CX,0 / L: INC AX / LOOP L</code> döngüsü kaç kez döner? Nasıl önlenir?
+  <li><code>MOV CX,0 / L: INC AX / LOOP L</code> döngüsü kaç kez döner? Bunu nasıl önlersiniz?
     <details><summary><b>Cevabı göster</b></summary>65536 kez (CX 0 → FFFFh → … → 0). Döngüden önce <code>JCXZ ATLA</code> konur.</details>
   </li>
   <li><code>if (AL == 'q' || AL == 'Q') goto CIKIS;</code> ifadesini yazın.
     <details><summary><b>Cevabı göster</b></summary><code>CMP AL,'q' / JE CIKIS / CMP AL,'Q' / JE CIKIS</code>.</details>
   </li>
-  <li><code>for (SI = 0; SI &lt; 10; SI++) toplam += dizi[SI];</code> (byte dizi, toplam AX'te) yazın.
+  <li><code>for (SI = 0; SI &lt; 10; SI++) toplam += dizi[SI];</code> ifadesini yazın. Dizi byte dizisidir ve toplam AX'te tutulur.
     <details><summary><b>Cevabı göster</b></summary><code>XOR AX,AX / XOR SI,SI / F: CMP SI,10 / JAE BITTI / ADD AL,dizi[SI] / ADC AH,0 / INC SI / JMP F / BITTI:</code></details>
   </li>
   <li>LOOPE ile iki dizinin ilk farklı elemanını bulmak istiyorsunuz. Döngüden çıkınca "tamamı eşit" durumunu nasıl anlarsınız?
-    <details><summary><b>Cevabı göster</b></summary>Döngüden sonra ZF = 1 ise son karşılaştırma da eşitti → tamamı eşit; ZF = 0 ise farklı eleman bulundu (indeks SI−1 vb.).</details>
+    <details><summary><b>Cevabı göster</b></summary>Döngüden sonra ZF = 1 ise son karşılaştırma da eşitti. Yani tamamı eşittir. ZF = 0 ise farklı eleman bulunmuştur. Bu durumda indeks SI−1 gibi bir değerdir.</details>
   </li>
-  <li><code>JE UZAK</code> komutu "out of range" hatası veriyor. Düzeltin.
+  <li><code>JE UZAK</code> komutu "out of range" hatası veriyor. Hatayı düzeltin.
     <details><summary><b>Cevabı göster</b></summary><code>JNE DEVAM / JMP UZAK / DEVAM:</code></details>
   </li>
-  <li>Neden 8086 koşullu atlamaları yalnızca short'tur ve bu tasarım neyi kazandırır?
-    <details><summary><b>Cevabı göster</b></summary>Program döngü ve if'lerinin çoğu kısa mesafelidir; 2 byte'lık kodlama bellekten ve kuyruktan (prefetch queue) tasarruf sağlar. 80386 ile 16/32 bitlik koşullu atlamalar (0F 8x) eklenmiştir.</details>
+  <li>8086 koşullu atlamaları neden yalnızca short tipindedir? Bu tasarım neyi sağlar?
+    <details><summary><b>Cevabı göster</b></summary>Programdaki döngü ve if yapılarının çoğu kısa mesafelidir. 2 byte'lık kodlama bellekten ve kuyruktan (prefetch queue) tasarruf sağlar. 80386 ile 16/32 bitlik koşullu atlamalar (0F 8x) eklenmiştir.</details>
   </li>
   <li>0150h adresindeki <code>JMP SHORT GERI</code> komutunun hedefi GERI = 0100h. Makine kodunu yazın. Hedef 0050h olsaydı short atlama mümkün olur muydu?
-    <details><summary><b>Cevabı göster</b></summary>rel = 0100h − 0152h = −52h → 8 bitte AEh; kod <b>EB AE</b>. Hedef 0050h için rel = 0050h − 0152h = −102h = −258 &lt; −128 → <b>short olamaz</b>; near JMP (E9, 3 byte) gerekir: bir sonraki komut 0153h'te olacağından rel16 = 0050h − 0153h = FEFDh → <b>E9 FD FE</b>.</details>
+    <details><summary><b>Cevabı göster</b></summary>rel = 0100h − 0152h = −52h. 8 bitte bu değer AEh olur. Kod <b>EB AE</b>. Hedef 0050h için rel = 0050h − 0152h = −102h = −258 olur. Bu değer −128'den küçük olduğu için <b>short olamaz</b>. Near JMP (E9, 3 byte) gerekir. Bir sonraki komut 0153h adresinde olduğundan rel16 = 0050h − 0153h = FEFDh olur. Kod <b>E9 FD FE</b>.</details>
   </li>
 </ol>
-<div class="ozet-kutu"><b>📋 Özet:</b> JMP short (EB, ±128), near (E9, segment içi) ve far (EA, CS:IP) olabilir; göreli uzaklık bir sonraki komutun adresinden ölçülür. Koşullu atlamalar bayraklara bakar ve 8086'da yalnızca short'tur; uzak hedef için ters koşul + JMP kullanılır. İşaretsiz karşılaştırmada JA/JAE/JB/JBE (CF, ZF), işaretlide JG/JGE/JL/JLE (SF, OF, ZF) kullanılır. LOOP CX'i azaltır ve bayrak değiştirmez; LOOPE/LOOPNE ayrıca ZF'ye bakar; CX = 0 tuzağına karşı JCXZ kullanılır. if/else = CMP + ters koşullu atlama + then sonunda JMP; while = başta sınama + sonda JMP; do-while/for = sonda sınama veya LOOP.</div>
+<div class="ozet-kutu"><b>📋 Özet:</b> JMP short (EB, ±128), near (E9, segment içi) ve far (EA, CS:IP) olabilir. Göreli uzaklık bir sonraki komutun adresinden ölçülür. Koşullu atlamalar bayraklara bakar. 8086'da yalnızca short tiptedir. Uzak hedef için ters koşul ve JMP kullanılır. İşaretsiz karşılaştırmada JA, JAE, JB ve JBE kullanılır (CF, ZF). İşaretli karşılaştırmada JG, JGE, JL ve JLE kullanılır (SF, OF, ZF). LOOP, CX değerini azaltır ve bayrak değiştirmez. LOOPE ve LOOPNE ayrıca ZF'ye bakar. CX = 0 tuzağına karşı JCXZ kullanılır. if/else yapısı CMP, ters koşullu atlama ve then sonundaki JMP ile kurulur. while yapısı başta sınama ve sonda JMP ile kurulur. do-while ve for yapıları sonda sınama veya LOOP ile kurulur.</div>
 
 <div class="ders-nav"><a href="/blog/mikro/data7/">← Önceki: Mantık, Kaydırma ve Döndürme Komutları</a><a href="/blog/mikro/">📚 Ders ana sayfası</a><a href="/blog/mikro/data9/">Sonraki: Yığın, Alt Programlar ve Makrolar →</a></div>
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

@@ -23,7 +23,7 @@
 <ul>
   <li>Optik akış (optical flow) nedir; parlaklık sabitliği varsayımı ve optik akış denklemi</li>
   <li>Açıklık problemi (aperture problem) ve Lucas–Kanade yönteminin bunu nasıl çözdüğü</li>
-  <li>Seyrek akış: <code>cv2.goodFeaturesToTrack</code> + <code>cv2.calcOpticalFlowPyrLK</code> ile nokta takibi</li>
+  <li>Seyrek akış: <code>cv2.goodFeaturesToTrack</code> ve <code>cv2.calcOpticalFlowPyrLK</code> ile nokta takibi</li>
   <li>Yoğun akış: <code>cv2.calcOpticalFlowFarneback</code> ve akışı HSV renkleriyle görselleştirme</li>
 </ul>
 </div>
@@ -53,46 +53,46 @@
 
 <div class="intuition-box">
 <b>💡 Sezgi</b><br>
-<b>Optik akış</b>, ardışık iki kare arasında her noktanın ne kadar ve hangi yöne kaydığını gösteren vektör alanıdır. Varsayım: <i>nokta hareket ederken parlaklığı değişmez</i>; o hâlde aynı parlaklığı ikinci karede yakında ararız. Takip, video sabitleme ve hareket tespitinin temelidir.
+<b>Optik akış</b>, ardışık iki kare arasında her noktanın ne kadar ve hangi yöne kaydığını gösteren vektör alanıdır. Varsayım şudur: <i>nokta hareket ederken parlaklığı değişmez</i>. Bu varsayımla, aynı parlaklık ikinci karede yakında aranır. Takip, video sabitleme ve hareket tespitinin temelidir.
 </div>
 
 <h3>1. Optik Akış Denklemi</h3>
 <p><b>Parlaklık sabitliği:</b> I(x, y, t) = I(x + u, y + v, t + 1). Küçük hareket için Taylor açılımı uygulanırsa:</p>
 <p style="text-align:center"><b>I<sub>x</sub>·u + I<sub>y</sub>·v + I<sub>t</sub> = 0</b></p>
 <ul>
-  <li><b>I<sub>x</sub>, I<sub>y</sub></b>: uzaysal gradyanlar (yatay/dikey parlaklık değişimi, Sobel ile hesaplanır).</li>
+  <li><b>I<sub>x</sub>, I<sub>y</sub></b>: uzaysal gradyanlar (yatay ve dikey parlaklık değişimi, Sobel ile hesaplanır).</li>
   <li><b>I<sub>t</sub></b>: zamansal gradyan = I(t+1) − I(t) (aynı pikselde iki kare arasındaki fark).</li>
   <li><b>(u, v)</b>: aranan hareket (piksel/kare).</li>
 </ul>
-<p>Bir piksel için <b>1 denklem, 2 bilinmeyen</b> vardır → tek başına çözülemez.</p>
+<p>Bir piksel için 1 denklem ve 2 bilinmeyen vardır. Bu yüzden tek başına çözülemez.</p>
 <p><b>Ara adım:</b> I(x + u, y + v, t + 1)'i (x, y, t) çevresinde birinci dereceden Taylor serisine açarız (u, v küçük):</p>
 <p style="text-align:center">I(x + u, y + v, t + 1) ≈ I(x, y, t) + I<sub>x</sub>·u + I<sub>y</sub>·v + I<sub>t</sub></p>
-<p>Parlaklık sabitliğinde yerine koyup I(x, y, t)'yi çıkarınca I<sub>x</sub>·u + I<sub>y</sub>·v + I<sub>t</sub> = 0 kalır.</p>
-<p><b>Mini örnek (1 boyut):</b> Parlaklık soldan sağa pikselde 10 artıyor (I<sub>x</sub> = 10, I<sub>y</sub> = 0); sonraki karede aynı pikselde 20 azalmış (I<sub>t</sub> = −20). 10·u + 0·v − 20 = 0 → u = 20/10 = 2: desen 2 piksel sağa kaymıştır (o noktaya 2 piksel soldaki, 20 birim koyu değer gelmiştir).</p>
-<p>İki boyutta denklem (u, v) düzleminde bir <b>doğru</b> tanımlar; ölçülebilen yalnızca gradyan yönündeki bileşendir (<b>normal akış</b>).</p>
+<p>Parlaklık sabitliği denkleminde yerine koyarız. I(x, y, t) çıkarılınca I<sub>x</sub>·u + I<sub>y</sub>·v + I<sub>t</sub> = 0 kalır.</p>
+<p><b>Mini örnek (1 boyut):</b> Bir pikselde parlaklık soldan sağa 10 birim artar (I<sub>x</sub> = 10, I<sub>y</sub> = 0). Sonraki karede aynı pikselde parlaklık 20 birim azalır (I<sub>t</sub> = −20). 10·u + 0·v − 20 = 0 → u = 20/10 = 2. Desen 2 piksel sağa kaymıştır. O noktaya, 2 piksel soldan 20 birim daha koyu bir değer gelmiştir.</p>
+<p>İki boyutta denklem, (u, v) düzleminde bir <b>doğru</b> tanımlar. Ölçülebilen yalnızca gradyan yönündeki bileşendir. Bu bileşene <b>normal akış</b> denir.</p>
 
 
 <h3>2. Açıklık Problemi (Aperture Problem)</h3>
-<p>Küçük bir delikten (açıklıktan) yalnızca düz bir kenarı görüyorsan, kenar boyunca olan hareketi göremezsin; yalnızca kenara dik bileşeni ölçebilirsin. Matematikte: kenar üzerinde gradyan tek yönlüdür, denklem sistemi tekildir. Çözüm: <b>köşe</b> gibi iki yönde de gradyanı olan noktaları kullanmak.</p>
-<p>Örnek: berber direğinin çizgileri yukarı çıkıyormuş gibi görünür; yalnızca çizgiye dik bileşen ölçülür. Dikey kenarda I<sub>x</sub> = 10, I<sub>y</sub> = 0 ise 10·u + I<sub>t</sub> = 0: u bulunur, v denklemde yoktur. Köşede iki farklı gradyan yönü iki doğruyu tek noktada kestirir ve (u, v) belirlenir.</p>
+<p>Küçük bir delikten (açıklıktan) yalnızca düz bir kenar görülüyorsa, kenar boyunca olan hareket görülemez. Yalnızca kenara dik bileşen ölçülebilir. Matematikte: Kenar üzerinde gradyan tek yönlüdür. Denklem sistemi tekildir. Çözüm, iki yönde de gradyanı olan noktaları kullanmaktır. Bu noktalar <b>köşelerdir</b>.</p>
+<p>Örnek: Berber direğinin çizgileri yukarı çıkıyormuş gibi görünür. Yalnızca çizgiye dik bileşen ölçülür. Dikey kenarda I<sub>x</sub> = 10, I<sub>y</sub> = 0 ise 10·u + I<sub>t</sub> = 0 olur. u bulunur. v denklemde yoktur. Köşede iki farklı gradyan yönü, iki doğruyu tek bir noktada keser. Böylece (u, v) belirlenir.</p>
 
 
 <h3>3. Lucas–Kanade (LK)</h3>
-<p>LK, bir noktanın etrafındaki küçük penceredeki (ör. 15×15) tüm piksellerin <b>aynı (u, v)</b> ile hareket ettiğini varsayar. Böylece n denklem, 2 bilinmeyen olur ve en küçük kareler ile çözülür:</p>
+<p>LK, bir noktanın etrafındaki küçük penceredeki (ör. 15×15) tüm piksellerin <b>aynı (u, v)</b> ile hareket ettiğini varsayar. Böylece n denklem ve 2 bilinmeyen oluşur. Bu sistem en küçük kareler yöntemiyle çözülür:</p>
 <pre>
 [ ΣIx·Ix   ΣIx·Iy ] [u]     [ ΣIx·It ]
 [ ΣIx·Iy   ΣIy·Iy ] [v] = − [ ΣIy·It ]        (AᵀA)·d = −Aᵀb
 </pre>
-<p>Türetme: pencerenin i. pikseli A'nın i. satırı [I<sub>x</sub>(i), I<sub>y</sub>(i)], b'nin i. elemanı I<sub>t</sub>(i), d = [u, v]<sup>T</sup> olsun. A·d + b = 0 gürültüyle tam sağlanamaz; ‖A·d + b‖<sup>2</sup> en küçüklenir, d'ye göre türev sıfırlanınca 2Aᵀ(A·d + b) = 0 → (AᵀA)·d = −Aᵀb (<b>normal denklemler</b>). 2×2 sistem için: det = a·c − b² olmak üzere [[a, b],[b, c]]·d = [p, q]<sup>T</sup> → u = (p·c − b·q)/det, v = (a·q − b·p)/det.</p>
+<p>Türetme: Pencerenin i. pikseli için A'nın i. satırı [I<sub>x</sub>(i), I<sub>y</sub>(i)] olur. b'nin i. elemanı I<sub>t</sub>(i)'dir. d = [u, v]<sup>T</sup> olsun. A·d + b = 0 gürültü nedeniyle tam sağlanamaz. Bu yüzden ‖A·d + b‖<sup>2</sup> en küçüklenir. d'ye göre türev sıfıra eşitlenir: 2Aᵀ(A·d + b) = 0 → (AᵀA)·d = −Aᵀb (<b>normal denklemler</b>). 2×2 sistem için, det = a·c − b² olmak üzere [[a, b],[b, c]]·d = [p, q]<sup>T</sup> ise u = (p·c − b·q)/det ve v = (a·q − b·p)/det.</p>
 
-<p>AᵀA matrisinin iki özdeğeri de büyükse (köşe) çözüm kararlıdır. <code>goodFeaturesToTrack</code> (Shi–Tomasi) tam olarak küçük özdeğeri büyük olan noktaları seçer. <b>Piramit</b> (pyramidal LK): görüntü küçültülerek büyük hareketler önce kaba ölçekte, sonra ince ölçekte bulunur.</p>
+<p>AᵀA matrisinin iki özdeğeri de büyükse, yani nokta bir köşedir, çözüm kararlıdır. <code>goodFeaturesToTrack</code> (Shi–Tomasi) tam olarak küçük özdeğeri büyük olan noktaları seçer. <b>Piramit</b> (pyramidal LK) yöntemi görüntüyü küçültür. Büyük hareketler önce kaba ölçekte, sonra ince ölçekte bulunur.</p>
 <table>
   <tr><th>AᵀA özdeğerleri (λ<sub>1</sub> ≥ λ<sub>2</sub>)</th><th>Bölge</th><th>Akış için anlamı</th></tr>
   <tr><td>İkisi de küçük</td><td>Düz, dokusuz bölge</td><td>Hareket belirlenemez (matris neredeyse sıfır)</td></tr>
   <tr><td>λ<sub>1</sub> büyük, λ<sub>2</sub> küçük</td><td>Kenar</td><td>Yalnızca kenara dik bileşen bulunur (açıklık problemi)</td></tr>
   <tr><td>İkisi de büyük</td><td>Köşe / dokulu bölge</td><td>(u, v) güvenilir şekilde bulunur</td></tr>
 </table>
-<p><b>Piramide neden gerek var?</b> Taylor açılımı yalnızca küçük hareketlerde (kabaca 1–2 piksel) geçerlidir. Görüntü her seviyede yarıya küçülürse 20 piksellik hareket 2. seviyede (1/4 ölçek) 20/4 = 5 piksel olur. Kaba tahmin en küçük görüntüde bulunur, 2 ile çarpılarak alt seviyeye taşınır ve yalnızca kalan düzeltme hesaplanır. <code>maxLevel=2</code> orijinalle birlikte 3 seviye demektir.</p>
+<p><b>Piramide neden gerek var?</b> Taylor açılımı yalnızca küçük hareketlerde (kabaca 1–2 piksel) geçerlidir. Görüntü her seviyede yarıya küçülür. 20 piksellik hareket, 2. seviyede (1/4 ölçek) 20/4 = 5 piksel olur. Kaba tahmin en küçük görüntüde bulunur. Bu tahmin 2 ile çarpılarak alt seviyeye taşınır. Sonra yalnızca kalan düzeltme hesaplanır. <code>maxLevel=2</code>, orijinalle birlikte 3 seviye demektir.</p>
 
 <pre>
 import cv2
@@ -126,15 +126,15 @@ while True:
 cap.release(); cv2.destroyAllWindows()
 </pre>
 <ul>
-<li><code>qualityLevel=0.3</code>: en iyi köşe skorunun %30'undan zayıf köşeler atılır; <code>minDistance=7</code>: noktalar birbirine 7 pikselden yakın olamaz.</li>
-<li><code>st</code> = 0: nokta kaybolmuştur (kare dışı, örtülme), listeden çıkarılır; <code>err</code> takip hatasıdır.</li>
+<li><code>qualityLevel=0.3</code>: en iyi köşe skorunun %30'undan zayıf köşeler atılır. <code>minDistance=7</code>: noktalar birbirine 7 pikselden yakın olamaz.</li>
+<li><code>st</code> = 0 ise nokta kaybolmuştur (kare dışında kalmış veya örtülmüştür). Bu nokta listeden çıkarılır. <code>err</code> takip hatasıdır.</li>
 <li><code>criteria</code>: her seviyede en fazla 10 yineleme veya 0,03 pikselden küçük düzeltme.</li>
 </ul>
-<div class="tip">⚠️ <b>Dikkat:</b> Bu döngüde nokta sayısı zamanla yalnızca azalır, çünkü kaybolan noktaların yerine yenisi eklenmez. Uzun videolarda belirli aralıklarla (ör. nokta sayısı belli bir sınırın altına düşünce) <code>goodFeaturesToTrack</code> yeniden çağrılmalıdır.</div>
+<div class="tip">⚠️ <b>Dikkat:</b> Bu döngüde nokta sayısı zamanla yalnızca azalır. Kaybolan noktaların yerine yenisi eklenmez. Uzun videolarda belirli aralıklarla (ör. nokta sayısı belli bir sınırın altına düştüğünde) <code>goodFeaturesToTrack</code> yeniden çağrılmalıdır.</div>
 
 
 <h3>4. Yoğun Akış — Farneback</h3>
-<p>Her pikselin komşuluğunu ikinci dereceden bir polinomla yaklaştırır ve iki kare arasındaki polinom kaymasından hareketi bulur. Çıktı (h, w, 2) boyutunda bir dizidir: <code>flow[y, x] = (u, v)</code>.</p>
+<p>Her pikselin komşuluğunu ikinci dereceden bir polinomla yaklaştırır. İki kare arasındaki polinom kaymasından hareketi bulur. Çıktı, (h, w, 2) boyutunda bir dizidir: <code>flow[y, x] = (u, v)</code>.</p>
 <pre>
 flow = cv2.calcOpticalFlowFarneback(onceki, gri, None,
         pyr_scale=0.5, levels=3, winsize=15,
@@ -147,8 +147,8 @@ hsv[..., 1] = 255                                       # S: tam doygun
 hsv[..., 2] = cv2.normalize(buyukluk, None, 0, 255, cv2.NORM_MINMAX)   # V: hız
 renkli = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
 </pre>
-<p>Parametreler: <code>pyr_scale=0.5</code> her seviye öncekinin yarısı boyutunda; <code>levels=3</code> seviye sayısı; <code>winsize=15</code> ortalama penceresi (büyük pencere gürültüye dayanıklı ama sınırları bulanıklaştırır); <code>poly_n</code>, <code>poly_sigma</code> polinom komşuluğunun boyutu ve yumuşaklığı.</p>
-<p>Görselleştirme: <b>yön</b> → ton (H), <b>büyüklük</b> → parlaklık (V). Açı 0–360° olduğundan OpenCV'nin 0–179 aralığı için 2'ye bölünür. Sağa hareket kırmızı, aşağı hareket (açı 90°) sarı-yeşil, duran bölge siyahtır.</p>
+<p>Parametreler şunlardır. <code>pyr_scale=0.5</code>: Her seviye, öncekinin yarısı boyutundadır. <code>levels=3</code>: Seviye sayısı. <code>winsize=15</code>: Ortalama penceresi. Büyük pencere gürültüye dayanıklıdır, ama sınırları bulanıklaştırır. <code>poly_n</code> ve <code>poly_sigma</code>: Polinom komşuluğunun boyutu ve yumuşaklığı.</p>
+<p>Görselleştirmede yön, ton (H) ile gösterilir. Büyüklük, parlaklık (V) ile gösterilir. Açı 0–360° arasındadır. OpenCV'nin H aralığı 0–179'dur. Bu yüzden açı 2'ye bölünür. Sağa hareket kırmızı, aşağı hareket (açı 90°) sarı-yeşil görünür. Duran bölge siyahtır.</p>
 
 <table>
   <tr><th></th><th>Lucas–Kanade (seyrek)</th><th>Farneback (yoğun)</th></tr>
@@ -167,8 +167,8 @@ renkli = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
   <li>I<sub>x</sub>·u + I<sub>y</sub>·v + I<sub>t</sub> = 0 → 2u + 0·v − 6 = 0 → u = 6/2 = <b>3</b> piksel/kare.</li>
   <li>v denklemde yok → <b>belirlenemez</b> (açıklık problemi: dikey kenar, dikey hareket görünmez).</li>
 </ol>
-<p><b>Sonuç:</b> Yatay hız 3 px/kare; dikey hız bilinmiyor.</p>
-<div class="tip">💡 <b>İpucu:</b> I<sub>t</sub> negatif, I<sub>x</sub> pozitif: parlaklık sağa doğru artıyor ve piksel karardı → daha karanlık sol taraf bu piksele geldi → nesne sağa kaydı.</div>
+<p><b>Sonuç:</b> Yatay hız 3 px/kare. Dikey hız bilinmiyor.</p>
+<div class="tip">💡 <b>İpucu:</b> I<sub>x</sub> pozitif, I<sub>t</sub> negatiftir. Sağ taraf daha parlaktır. Piksel ise karardı. Bu, daha koyu olan sol taraftan bu piksele bir değer geldiğini gösterir. Nesne sağa kaymıştır.</div>
 </div>
 
 <div class="ex-box">
@@ -176,7 +176,7 @@ renkli = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
 <p><b>Soru:</b> Bir penceredeki 4 pikselin gradyanları: I<sub>x</sub> = [1, 0, 1, 2], I<sub>y</sub> = [0, 1, 1, 1], I<sub>t</sub> = [−1, 0.5, −0.5, −1.5]. (u, v) = ?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>Gradyanlar nasıl bulunur (1. piksel için örnek): komşular sol = 10, sağ = 12, üst = 20, alt = 20; merkez I(t) = 15, I(t+1) = 14. I<sub>x</sub> = (12 − 10)/2 = 1; I<sub>y</sub> = (20 − 20)/2 = 0; I<sub>t</sub> = 14 − 15 = −1. Diğer pikseller aynı yolla verildi.</li>
+  <li>Gradyanlar şöyle bulunur. 1. piksel için örnek: sol komşu 10, sağ komşu 12, üst komşu 20, alt komşu 20'dir. Merkez I(t) = 15 ve I(t+1) = 14'tür. I<sub>x</sub> = (12 − 10)/2 = 1. I<sub>y</sub> = (20 − 20)/2 = 0. I<sub>t</sub> = 14 − 15 = −1. Diğer pikseller aynı yolla verilmiştir.</li>
   <li>Piksel başına çarpımlar:
 <table>
 <tr><th>i</th><th>I<sub>x</sub>²</th><th>I<sub>x</sub>I<sub>y</sub></th><th>I<sub>y</sub>²</th><th>I<sub>x</sub>I<sub>t</sub></th><th>I<sub>y</sub>I<sub>t</sub></th></tr>
@@ -191,7 +191,7 @@ renkli = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
   <li>u = (4.5·3 − 3·1.5)/9 = (13.5 − 4.5)/9 = 9/9 = <b>1</b>; v = (6·1.5 − 3·4.5)/9 = (9 − 13.5)/9 = −4.5/9 = <b>−0.5</b>.</li>
   <li>Kontrol: 6·1 + 3·(−0.5) = 4.5 ✓; 3·1 + 3·(−0.5) = 1.5 ✓.</li>
 </ol>
-<p><b>Sonuç:</b> (u, v) = (1, −0.5): 1 px sağa, 0.5 px yukarı (görüntüde y aşağı doğru artar). AᵀA'nın özdeğerleri λ = (9 ± √(81 − 36))/2 = (9 ± 6.71)/2 ≈ 7.85 ve 1.15; ikisi de sıfırdan uzak → güvenilir çözüm (numpy ile doğrulandı).</p>
+<p><b>Sonuç:</b> (u, v) = (1, −0.5): 1 px sağa, 0.5 px yukarı (görüntüde y aşağı doğru artar). AᵀA'nın özdeğerleri λ = (9 ± √(81 − 36))/2 = (9 ± 6.71)/2 ≈ 7.85 ve 1.15. İkisi de sıfırdan uzaktır. Bu yüzden çözüm güvenilirdir (numpy ile doğrulandı).</p>
 <div class="tip">⚠️ <b>Sık hata:</b> Sağ taraftaki eksi işaretini unutmak: (AᵀA)d = <b>−</b>Aᵀb. Unutulursa hareket tam ters yönde bulunur.</div>
 </div>
 
@@ -203,8 +203,8 @@ renkli = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
   <li>ΣI<sub>x</sub>² = 1+4+1+4 = 10, ΣI<sub>x</sub>I<sub>y</sub> = 0, ΣI<sub>y</sub>² = 0.</li>
   <li>AᵀA = [[10, 0], [0, 0]] → det = 10·0 − 0·0 = 0; özdeğerler 10 ve 0. Bölme (u = …/det) yapılamaz.</li>
 </ol>
-<p><b>Sonuç:</b> Tekil matris; v bulunamaz. Pencere düz bir dikey kenar üzerindedir. Bu yüzden LK yalnızca <code>goodFeaturesToTrack</code> ile bulunan köşelerde çalıştırılır.</p>
-<div class="tip">💡 <b>İpucu:</b> Düz (dokusuz) bölgede iki özdeğer de ≈ 0'dır; orada akış hiç bulunamaz.</div>
+<p><b>Sonuç:</b> Tekil matris. v bulunamaz. Pencere düz bir dikey kenar üzerindedir. Bu yüzden LK yalnızca <code>goodFeaturesToTrack</code> ile bulunan köşelerde çalıştırılır.</p>
+<div class="tip">💡 <b>İpucu:</b> Düz (dokusuz) bölgede iki özdeğer de ≈ 0'dır. Orada akış hiç bulunamaz.</div>
 </div>
 
 <div class="ex-box">
@@ -214,16 +214,16 @@ renkli = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
 <ol>
   <li>Büyüklük = √(3² + 4²) = √(9 + 16) = √25 = <b>5</b> px/kare.</li>
   <li>Açı = atan2(4, 3) = atan(4/3) = atan(1.333) ≈ <b>53.13°</b> (<code>cv2.cartToPolar</code> ile aynı).</li>
-  <li>HSV H = 53.13 / 2 = 26.57 → <b>26</b> (tam sayıya yuvarlanınca; turuncu-sarı ton).</li>
+  <li>HSV H = 53.13 / 2 = 26.57 → <b>26</b> (tam sayıya yuvarlanır; turuncu-sarı ton).</li>
   <li>Hız = 5 px/kare × 30 kare/s = <b>150 px/s</b>.</li>
 </ol>
 <p><b>Sonuç:</b> 5 px/kare, 53.1°, H ≈ 26, 150 px/s.</p>
-<div class="tip">⚠️ <b>Sık hata:</b> Açıyı radyan olarak alıp 2'ye bölmek. <code>angleInDegrees=True</code> ver veya radyanı önce dereceye çevir.</div>
+<div class="tip">⚠️ <b>Sık hata:</b> Açıyı radyan olarak alıp 2'ye bölmek. <code>angleInDegrees=True</code> kullanın. Ya da radyanı önce dereceye çevirin.</div>
 </div>
 
 <div class="ex-box">
 <h4>Örnek 5 (zor) — Sentetik hareketle LK'yı doğrulamak</h4>
-<p><b>Soru:</b> 100×100 siyah görüntüye beyaz kare çizilip hafif bulanıklaştırıldı; ikinci kare bunun 3 px sağa, 2 px aşağı ötelenmiş hâli (<code>warpAffine</code> ile). LK'nın ortalama sonucu ne olmalı?</p>
+<p><b>Soru:</b> 100×100 siyah görüntüye beyaz kare çizilip hafif bulanıklaştırıldı. İkinci kare bunun 3 px sağa, 2 px aşağı ötelenmiş hâlidir (<code>warpAffine</code> ile). LK'nın ortalama sonucu ne olmalı?</p>
 <p><b>Çözüm:</b></p>
 <pre>
 f1 = np.zeros((100, 100), np.uint8)
@@ -236,39 +236,39 @@ p0 = cv2.goodFeaturesToTrack(f1, 10, 0.01, 5)      # karenin 4 köşesi
 p1, st, err = cv2.calcOpticalFlowPyrLK(f1, f2, p0, None)
 print((p1 - p0)[st == 1].reshape(-1, 2).mean(axis=0))   # [3. 2.]
 </pre>
-<p><b>Sonuç:</b> 4 köşe bulundu, ortalama yer değiştirme (3.0, 2.0) — beklenen öteleme ile aynı (çalıştırılarak doğrulandı).</p>
-<div class="tip">💡 <b>İpucu:</b> Aynı testte Farneback akışı karenin <b>iç</b> kısmında ≈ 0 çıkar: içerisi düz renkli olduğu için hareket yalnızca kenarlarda görülebilir (yine açıklık problemi).</div>
+<p><b>Sonuç:</b> 4 köşe bulundu. Ortalama yer değiştirme (3.0, 2.0) çıktı. Bu, beklenen öteleme ile aynıdır (çalıştırılarak doğrulandı).</p>
+<div class="tip">💡 <b>İpucu:</b> Aynı testte Farneback akışı karenin <b>iç</b> kısmında ≈ 0 çıkar. İç kısım düz renklidir. Bu yüzden hareket yalnızca kenarlarda görülür (yine açıklık problemi).</div>
 </div>
 
 <h3>⚠️ Kavram Yanılgıları</h3>
 <ul>
-  <li><b>"Optik akış = nesnelerin gerçek hareketi."</b> Akış <i>parlaklık deseninin</i> hareketidir: düz renkli bir top dönerken akış sıfırdır; duran sahnede ışık hareket ederse gölgeler kayar ve akış ölçülür.</li>
-  <li><b>"Akış vektörleri metre/saniye cinsindendir."</b> Akış piksel/kare cinsindendir; yakın araç büyük, uzak araç küçük akış üretir. Gerçek hız için uzaklık ve kalibrasyon (Ders 24) gerekir.</li>
-  <li><b>Hareketli kamerada akışı nesne hareketi saymak:</b> Kamera dönünce tüm sahne akış üretir; önce genel akış (ör. homografi) tahmin edilip çıkarılmalıdır.</li>
+  <li><b>"Optik akış = nesnelerin gerçek hareketi."</b> Akış <i>parlaklık deseninin</i> hareketidir. Düz renkli bir top dönerken akış sıfırdır. Duran sahnede ışık hareket ederse gölgeler kayar ve akış ölçülür.</li>
+  <li><b>"Akış vektörleri metre/saniye cinsindendir."</b> Akış piksel/kare cinsindendir. Yakın araç büyük, uzak araç küçük akış üretir. Gerçek hız için uzaklık ve kalibrasyon (Ders 24) gerekir.</li>
+  <li><b>Hareketli kamerada akışı nesne hareketi saymak:</b> Kamera dönünce tüm sahne akış üretir. Önce genel akış (ör. homografi) tahmin edilip çıkarılmalıdır.</li>
 </ul>
 <p><b>🌍 Gerçek dünya:</b> Görüntü sabitleme, video sıkıştırmada hareket tahmini (Ders 17), dron engelden kaçınma, oyuncu takibi, trafik akış ölçümü ve kare ara değerleme (frame interpolation).</p>
 
 <h3>📝 Alıştırmalar</h3>
 <ol>
   <li>Optik akışın temel varsayımı nedir, hangi durumda bozulur?
-    <details><summary>Cevabı göster</summary>Parlaklık sabitliği ve küçük hareket. Işık aniden değişince, yansıyan yüzeylerde, hızlı/büyük hareketlerde bozulur.</details></li>
+    <details><summary>Cevabı göster</summary>Parlaklık sabitliği ve küçük hareket. Işık aniden değişirse, yansıyan yüzeylerde ve hızlı veya büyük hareketlerde bozulur.</details></li>
   <li><code>st</code> dizisi neden filtrelenir?
-    <details><summary>Cevabı göster</summary>st=0 olan noktalar takip edilemedi (kayboldu/kare dışına çıktı); onların konumu geçersizdir.</details></li>
+    <details><summary>Cevabı göster</summary>st=0 olan noktalar takip edilemedi (kayboldu veya kare dışına çıktı). Onların konumu geçersizdir.</details></li>
   <li>flow = (−2, 0) olan piksel HSV görselleştirmesinde hangi tonda görünür?
     <details><summary>Cevabı göster</summary>Açı 180° → H = 90 (camgöbeği/cyan tonu).</details></li>
   <li>LK'da <code>maxLevel=0</code> yaparsanız büyük hareketlerde ne olur?
-    <details><summary>Cevabı göster</summary>Piramit kullanılmaz; pencere boyutundan büyük hareketler yakalanamaz, takip kopar.</details></li>
+    <details><summary>Cevabı göster</summary>Piramit kullanılmaz. Pencere boyutundan büyük hareketler yakalanamaz ve takip kopar.</details></li>
   <li>Takip edilen nokta sayısı zamanla azalıyor. Ne yaparsınız?
-    <details><summary>Cevabı göster</summary>Belirli aralıklarla (ör. her 20 karede) veya nokta sayısı eşiğin altına düşünce <code>goodFeaturesToTrack</code> ile yeni noktalar ekleyin.</details></li>
+    <details><summary>Cevabı göster</summary>Belirli aralıklarla (ör. her 20 karede) veya nokta sayısı eşiğin altına düştüğünde <code>goodFeaturesToTrack</code> ile yeni noktalar ekleyin.</details></li>
 </ol>
 
 <div class="summary-box">
 <b>📌 Özet</b>
 <ul>
-  <li>Optik akış denklemi: I<sub>x</sub>u + I<sub>y</sub>v + I<sub>t</sub> = 0 → her pikselde 2 bilinmeyen, 1 denklem.</li>
-  <li>Açıklık problemi: kenarda yalnızca kenara dik hareket görülür; köşeler gerekir.</li>
-  <li>Lucas–Kanade: pencere içi sabit hareket + en küçük kareler; <code>calcOpticalFlowPyrLK</code>.</li>
-  <li>Farneback: yoğun akış; açı → ton (H), büyüklük → parlaklık (V) ile renklendirilir.</li>
+  <li>Optik akış denklemi: I<sub>x</sub>u + I<sub>y</sub>v + I<sub>t</sub> = 0. Her pikselde 2 bilinmeyen, 1 denklem vardır.</li>
+  <li>Açıklık problemi: kenarda yalnızca kenara dik hareket görülür. Köşeler gerekir.</li>
+  <li>Lucas–Kanade: pencere içi sabit hareket ve en küçük kareler. <code>calcOpticalFlowPyrLK</code>.</li>
+  <li>Farneback: yoğun akış. Açı → ton (H), büyüklük → parlaklık (V) ile renklendirilir.</li>
 </ul>
 </div>
 

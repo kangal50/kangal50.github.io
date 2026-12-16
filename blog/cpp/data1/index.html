@@ -130,7 +130,7 @@ void demo() {
 </pre>
 
 <div class="ozet-kutu">
-  <b><code>static</code> yerel değişken:</b> Fonksiyona ilk girişte tek seferlik initialize edilir, program bitene kadar yaşar. C++11'den itibaren <b>thread-safe</b> başlatma garanti eder ("magic statics"). Singleton pattern'in temel taşıdır.
+  <b><code>static</code> yerel değişken:</b> Fonksiyona ilk girişte bir kez başlatılır. Program bitene kadar yaşar. C++11'den itibaren <b>thread-safe</b> başlatma garanti edilir ("magic statics"). Singleton pattern'ın temelidir.
 </div>
 
 <h3>2. Tüm Yaşam Süresi Aşamaları</h3>
@@ -138,14 +138,14 @@ void demo() {
 <p>Bir nesnenin yaşam süresi şu sırada gerçekleşir:</p>
 
 <ol>
-  <li><b>Storage allocation:</b> Bellek ayrılır (stack push, heap allocation, vs).</li>
+  <li><b>Storage allocation:</b> Bellek ayrılır (stack'e itme, heap tahsisi vb.).</li>
   <li><b>Initialization:</b> Constructor çağrılır. Bu noktadan önce nesneye erişmek UB'dir.</li>
   <li><b>Aktif yaşam:</b> Nesne kullanılır.</li>
   <li><b>Destruction:</b> Destructor çağrılır.</li>
   <li><b>Storage deallocation:</b> Bellek geri verilir.</li>
 </ol>
 
-<p>2 ile 4 arasında nesne <b>aktif</b>tır; 1↔2 ve 4↔5 aralarında bellek var ama nesne yok ("storage but no object" durumu). <code>placement new</code> tam burada devreye girer:</p>
+<p>2. ile 4. adım arasında nesne <b>aktiftir</b>. 1 ile 2 arasında ve 4 ile 5 arasında bellek vardır, ama nesne yoktur ("storage but no object" durumu). <code>placement new</code> tam burada devreye girer:</p>
 <div class="viz-card">
   <div class="viz-title">⏱️ Şekil 2 — Nesne Yaşam Süresinin Beş Aşaması</div>
   <svg class="viz-svg" viewBox="0 0 640 195" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Zaman çizgisi: 1 storage allocation, 2 constructor, 3 aktif yaşam, 4 destructor, 5 storage deallocation. 1 ile 2 arası ve 4 ile 5 arası gri 'storage var, nesne yok', 2 ile 4 arası mavi 'nesne aktif'.">
@@ -181,9 +181,9 @@ std::destroy_at(p);                       // manuel yıkım (int için no-op)
                                           // → object yok ama buffer hâlâ var
 // Not: p-&gt;~int(); de geçerlidir (sözde yıkıcı çağrısı, hiçbir şey yapmaz).
 // Şablon kodda p-&gt;~T(); da yazılabilir; en okunaklısı std::destroy_at (C++17).</pre>
-<p><b>Placement new</b>, bellek ayırmadan, verilen adreste bir nesne <i>kurar</i>. Bellek senin olduğu için <code>delete p</code> yazılmaz; yalnızca yıkıcı çağrılır. <code>std::vector</code> ve <code>std::optional</code> içeride tam olarak bunu yapar.</p>
+<p><b>Placement new</b>, bellek ayırmadan verilen adreste bir nesne <i>kurar</i>. Bellek sana aittir, bu yüzden <code>delete p</code> yazılmaz. Yalnızca yıkıcı çağrılır. <code>std::vector</code> ve <code>std::optional</code> içeride tam olarak bunu yapar.</p>
 
-<h3>3. Stack Allocation — Niçin Çok Hızlı?</h3>
+<h3>3. Stack Allocation — Neden Çok Hızlı?</h3>
 
 <pre>
 void f() {
@@ -192,15 +192,15 @@ void f() {
 }                          // frame pop — tek talimat (add rsp / leave)
 </pre>
 
-<p>Stack allocation tek bir <code>sub rsp, 4000</code> talimatıdır. Cache-friendly (üst frame zaten L1'de), TLB ısınmış. Heap allocation ise:</p>
+<p>Stack allocation tek bir <code>sub rsp, 4000</code> talimatıdır. Önbellek dostudur (üst frame zaten L1'dedir) ve TLB ısınmıştır. Heap allocation ise:</p>
 
 <ol>
-  <li>Free list / arena araması (malloc internals)</li>
+  <li>Serbest liste (free list) veya arena araması (malloc iç yapısı)</li>
   <li>Bazen sistem çağrısı (<code>brk</code>, <code>mmap</code>)</li>
-  <li>Yeni adres → cache miss olasılığı yüksek; ayrıca çok iplikli programda allocator kilitleri</li>
+  <li>Yeni adres: cache miss olasılığı yüksektir. Ayrıca çok iplikli programda allocator kilitleri devreye girer.</li>
 </ol>
 
-<p>Bu yüzden modern C++ <b>stack-first</b> tasarlar; heap'e dokunmadan binlerce nesne yaratabilirsin.</p>
+<p>Bu yüzden modern C++ <b>stack öncelikli</b> tasarlanır. Heap'e dokunmadan binlerce nesne oluşturabilirsin.</p>
 <div class="viz-card">
   <div class="viz-title">📚 Şekil 3 — <code>f()</code> İçin Stack Çerçevesi</div>
   <svg class="viz-svg" viewBox="0 0 640 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Dikey stack çerçevesi: üstte dönüş adresi, altında kaydedilmiş rbp, altında 4000 byte'lık int arr[1000] bloğu, en altta rsp işaretçisi. Sağda f() dönünce rsp yukarı kayar notu.">
@@ -230,7 +230,7 @@ void f() {
 
 <h3>4. RAII — Resource Acquisition Is Initialization</h3>
 
-<p>C++'ın en güçlü idiomu. <b>Bjarne Stroustrup</b>'un 1980'lerin ortasında ortaya attığı fikir: bir kaynağın sahipliği bir nesneye bağlanır; nesne kapsam dışına çıktığında destructor otomatik çağrılır, kaynak serbest kalır. <i>Manuel</i> serbest bırakma yapılmaz.</p>
+<p>C++'ın en güçlü deyimidir (idiom). <b>Bjarne Stroustrup</b>, 1980'lerin ortasında bu fikri ortaya attı. Bir kaynağın sahipliği bir nesneye bağlanır. Nesne kapsam dışına çıktığında destructor otomatik çağrılır ve kaynak serbest kalır. Manuel serbest bırakma yapılmaz.</p>
 
 <pre>
 // Manuel — kırılgan
@@ -258,11 +258,11 @@ void process(const std::filesystem::path&amp; path) {
 }                                        // exception → stack unwind → ~ifstream → fclose
 </pre>
 
-<p>RAII tüm kaynak türleri için geçerlidir: <b>bellek</b> (smart pointer), <b>dosya handle</b> (<code>fstream</code>), <b>mutex</b> (<code>scoped_lock</code>), <b>OpenGL bufferı, soket, GPU memory</b>...</p>
+<p>RAII tüm kaynak türlerinde geçerlidir: <b>bellek</b> (smart pointer), <b>dosya tutamacı</b> (<code>fstream</code>), <b>mutex</b> (<code>scoped_lock</code>), <b>OpenGL buffer'ı, soket, GPU belleği</b> ve benzerleri.</p>
 
 <h3>5. Undefined Behavior (UB) Kataloğu</h3>
 
-<p><b>Undefined behavior (tanımsız davranış)</b>: standardın sonuç hakkında hiçbir garanti vermediği durum. Modern C++ programcısının en korkması gereken sınıf. UB yapan bir program <i>her şeyi</i> yapabilir — derleyici, UB'nin asla olmayacağını <b>varsayarak</b> optimizasyon yapar:</p>
+<p><b>Undefined behavior (tanımsız davranış)</b>: Standardın sonuç hakkında hiçbir garanti vermediği durum. Modern C++ programcısının en çok çekinmesi gereken sınıf budur. UB içeren bir program her şeyi yapabilir. Derleyici, UB'nin asla olmayacağını <b>varsayarak</b> optimizasyon yapar:</p>
 
 <table>
   <tr><th>UB Türü</th><th>Örnek</th><th>Önlem</th></tr>
@@ -319,7 +319,7 @@ g++ -fsanitize=address,undefined -fno-omit-frame-pointer -g
 <div class="under-hood">
   <div class="uh-tag">UNDER THE HOOD</div>
   <h4>Stack frame'in iç yapısı (System V AMD64 ABI)</h4>
-  <p>Bir fonksiyon çağrıldığında, yerel değişkenler <b>RBP</b> (base pointer) hizalı offsetlerle stack'e yerleşir. Tipik prologue: <code>push %rbp; mov %rsp, %rbp; sub $N, %rsp</code> — N byte yerel değişken alanı ayrılır. Argümanlar ilk 6 integer için register'larda (RDI, RSI, RDX, RCX, R8, R9), kalan stack'te. <b>Yerel diziler</b> bu ayrılan alanın içine yerleşir; alignment 16-byte sınıra uydurulur (SSE/AVX talimatları için). Frame pointer (-fno-omit-frame-pointer) korunduğunda gdb backtrace mükemmel çalışır; <code>-O2</code>'de derleyici onu register kullanmak için elimine edebilir, debugging zorlaşır. <b>Stack canary</b> (-fstack-protector) buffer overflow için fonksiyon prologue'unda yerleştirilen rastgele bir değerdir; epilogue'da değişmiş olması <code>__stack_chk_fail</code>'i tetikler.</p>
+  <p>Bir fonksiyon çağrıldığında yerel değişkenler <b>RBP</b> (base pointer) ile hizalı offset'lerle stack'e yerleşir. Tipik prologue: <code>push %rbp; mov %rsp, %rbp; sub $N, %rsp</code>. Bu komutlar N byte yerel değişken alanı ayırır. İlk 6 tamsayı argüman yazmaçlarda (RDI, RSI, RDX, RCX, R8, R9) geçer, kalanı stack'te. <b>Yerel diziler</b> bu alanın içine yerleşir. Hizalama 16 byte sınırına uydurulur (SSE/AVX talimatları için). <code>-fno-omit-frame-pointer</code> ile frame pointer korunursa gdb backtrace düzgün çalışır. <code>-O2</code>'de derleyici frame pointer'ı yazmaç olarak kullanmak için kaldırabilir. Bu durumda hata ayıklama zorlaşır. <b>Stack canary</b> (<code>-fstack-protector</code>), buffer overflow'u yakalamak için fonksiyon prologue'una yerleştirilen rastgele bir değerdir. Epilogue'da bu değer değişmişse <code>__stack_chk_fail</code> tetiklenir.</p>
 </div>
 
 <div class="quiz-box"><h3 class="quiz-title">🧠 Kendini Sına</h3><div class="quiz-intro">Bu bölümü anladın mı? Aşağıdaki 5 soruyu yanıtla.</div><div class="quiz-body"></div><div class="quiz-result"></div>
@@ -331,7 +331,7 @@ g++ -fsanitize=address,undefined -fno-omit-frame-pointer -g
 
 <div class="cozum">
   <h4>Örnek 1 (kolay) — Hangi değişken nerede yaşar?</h4>
-  <p><b>Soru:</b> Aşağıdaki her değişkenin storage duration'ını ve tipik bellek bölgesini yaz.</p>
+  <p><b>Soru:</b> Aşağıdaki her değişkenin storage duration değerini ve tipik bellek bölgesini yaz.</p>
   <pre>int a = 1;                  // (1)
 static int b;               // (2)
 void f(int c) {             // (3) c
@@ -342,27 +342,27 @@ void f(int c) {             // (3) c
 }</pre>
   <p><b>Çözüm:</b></p>
   <ol>
-    <li><code>a</code>: global, ilk değer sıfırdan farklı → <b>static</b>, DATA bölümü.</li>
-    <li><code>b</code>: ilk değer yok → sıfırla başlar → <b>static</b>, BSS bölümü (diskte yer kaplamaz).</li>
-    <li><code>c</code>: parametre → <b>automatic</b>, stack (veya bir yazmaç).</li>
-    <li><code>d</code>: yerel → <b>automatic</b>, stack.</li>
-    <li><code>e</code>: <code>static</code> yerel → <b>static</b> (program sonuna kadar yaşar), ilk çağrıda bir kez başlatılır.</li>
-    <li><code>p</code> göstericisinin kendisi <b>automatic</b> (stack); gösterdiği <code>*p</code> int'i <b>dynamic</b> (heap).</li>
+    <li><code>a</code>: global, ilk değeri sıfırdan farklı. → <b>static</b>, DATA bölümü.</li>
+    <li><code>b</code>: ilk değeri yok, sıfırla başlar. → <b>static</b>, BSS bölümü (diskte yer kaplamaz).</li>
+    <li><code>c</code>: parametre. → <b>automatic</b>, stack (veya bir yazmaç).</li>
+    <li><code>d</code>: yerel değişken. → <b>automatic</b>, stack.</li>
+    <li><code>e</code>: <code>static</code> yerel değişken. → <b>static</b>. Program sonuna kadar yaşar, ilk çağrıda bir kez başlatılır.</li>
+    <li><code>p</code> işaretçisinin kendisi <b>automatic</b> (stack). Gösterdiği <code>*p</code> int ise <b>dynamic</b> (heap).</li>
   </ol>
-  <div class="ipucu"><b>Sık hata:</b> "<code>p</code> heap'te" demek. Gösterici stack'tedir; yalnızca işaret ettiği nesne heap'tedir. <code>p</code> kapsamdan çıkınca yok olur ama <code>delete</code> edilmemiş heap nesnesi kalır → sızıntı.</div>
+  <div class="ipucu"><b>Sık hata:</b> "<code>p</code> heap'te" demek. İşaretçi stack'tedir. Yalnızca işaret ettiği nesne heap'tedir. <code>p</code> kapsamdan çıkınca yok olur. Ama <code>delete</code> edilmemiş heap nesnesi kalır ve bu bir sızıntıdır.</div>
 </div>
 
 <div class="cozum">
   <h4>Örnek 2 (kolay) — <code>static</code> yerel sayaç</h4>
-  <p><b>Soru:</b> <code>int next(){ static int c = 0; return ++c; }</code> için <code>int a=next(), b=next(), c=next();</code> sonrası <code>a, b, c</code> nedir?</p>
-  <p><b>Çözüm:</b> <code>c</code> yalnızca ilk çağrıda 0 yapılır; sonraki çağrılarda başlatma satırı atlanır ve değer korunur. 1. çağrı: 0→1, 2. çağrı: 1→2, 3. çağrı: 2→3.</p>
+  <p><b>Soru:</b> <code>int next(){ static int c = 0; return ++c; }</code> için <code>int a=next(), b=next(), c=next();</code> sonrasında <code>a, b, c</code> nedir?</p>
+  <p><b>Çözüm:</b> <code>c</code> yalnızca ilk çağrıda 0 yapılır. Sonraki çağrılarda başlatma atlanır ve değer korunur. 1. çağrı: 0→1. 2. çağrı: 1→2. 3. çağrı: 2→3.</p>
   <p><b>Sonuç:</b> <code>a=1, b=2, c=3</code> (program çıktısı <code>123</code>).</p>
-  <div class="ipucu"><b>İpucu:</b> <code>static</code> kelimesini silersen her çağrı yeni bir <code>c=0</code> yaratır ve üçü de 1 olur.</div>
+  <div class="ipucu"><b>İpucu:</b> <code>static</code> kelimesini silersen her çağrı yeni bir <code>c=0</code> oluşturur. Üçü de 1 olur.</div>
 </div>
 
 <div class="cozum">
   <h4>Örnek 3 (orta) — Yapıcı/yıkıcı sırasını takip et</h4>
-  <p><b>Soru:</b> <code>Log</code> sınıfı yapıcıda <code>ctor X</code>, yıkıcıda <code>dtor X</code> yazıyor. Çıktı nedir?</p>
+  <p><b>Soru:</b> <code>Log</code> sınıfı yapıcıda <code>ctor X</code>, yıkıcıda <code>dtor X</code> yazar. Çıktı nedir?</p>
   <pre>Log g("global");
 void f() {
     static Log s("static");
@@ -373,12 +373,12 @@ void f() {
 int main() { std::cout &lt;&lt; "main basi\n"; f(); f(); std::cout &lt;&lt; "main sonu\n"; }</pre>
   <p><b>Çözüm (adım adım):</b></p>
   <ol>
-    <li>Global <code>g</code>, <code>main</code>'den <i>önce</i> kurulur → <code>ctor global</code>.</li>
-    <li><code>main basi</code> yazılır. İlk <code>f()</code>: <code>static</code> nesne ilk kez → <code>ctor static</code>; sonra <code>ctor a</code>.</li>
-    <li>İç blok: <code>ctor b</code>, blok kapanınca hemen <code>dtor b</code>.</li>
-    <li><code>ctor heap</code>. Fonksiyon biterken yerel nesneler <b>oluşturulma sırasının tersiyle</b> yıkılır: önce <code>h</code> (→ <code>dtor heap</code>), sonra <code>a</code> (→ <code>dtor a</code>).</li>
-    <li>İkinci <code>f()</code>: static zaten var, tekrar kurulmaz → <code>ctor a, ctor b, dtor b, ctor heap, dtor heap, dtor a</code>.</li>
-    <li><code>main sonu</code>; <code>main</code> dönünce static nesneler de ters sırayla yıkılır: <code>dtor static</code>, <code>dtor global</code>.</li>
+    <li>Global <code>g</code>, <code>main</code>'den önce kurulur. → <code>ctor global</code>.</li>
+    <li><code>main basi</code> yazılır. İlk <code>f()</code> çağrısında <code>static</code> nesne ilk kez kurulur → <code>ctor static</code>. Sonra <code>ctor a</code>.</li>
+    <li>İç blok: <code>ctor b</code>. Blok kapanınca hemen <code>dtor b</code>.</li>
+    <li><code>ctor heap</code>. Fonksiyon biterken yerel nesneler <b>oluşturulma sırasının tersine</b> yıkılır: önce <code>h</code> (→ <code>dtor heap</code>), sonra <code>a</code> (→ <code>dtor a</code>).</li>
+    <li>İkinci <code>f()</code> çağrısı: static zaten vardır, yeniden kurulmaz. → <code>ctor a, ctor b, dtor b, ctor heap, dtor heap, dtor a</code>.</li>
+    <li><code>main sonu</code> yazılır. <code>main</code> dönünce static nesneler ters sırayla yıkılır: <code>dtor static</code>, <code>dtor global</code>.</li>
   </ol>
   <pre>ctor global
 main basi
@@ -398,56 +398,56 @@ dtor a
 main sonu
 dtor static
 dtor global</pre>
-  <div class="ipucu"><b>Sık hata:</b> Yerel nesnelerin tanım sırasıyla yıkıldığını sanmak. Kural <b>LIFO</b>'dur: son kurulan ilk yıkılır. RAII'nin güvenilirliği bu kesin sıradan gelir.</div>
+  <div class="ipucu"><b>Sık hata:</b> Yerel nesnelerin tanım sırasıyla yıkıldığını sanmak. Kural <b>LIFO</b>'dur: son kurulan ilk yıkılır. RAII'nin güvenilirliği bu kesin sıraya dayanır.</div>
 </div>
 
 <div class="cozum">
   <h4>Örnek 4 (orta) — Dangling reference avı</h4>
-  <p><b>Soru:</b> Hata nerede, nasıl düzeltilir?</p>
+  <p><b>Soru:</b> Hata nerede? Nasıl düzeltilir?</p>
   <pre>const std::string&amp; selam() {
     std::string s = "merhaba";
     return s;
 }</pre>
   <p><b>Çözüm:</b></p>
   <ol>
-    <li><code>s</code> automatic bir yerel değişkendir; <code>return</code> sonrası yıkılır.</li>
-    <li>Fonksiyon, yok olmuş nesneye bir <b>referans</b> döndürür → çağıran taraf onu okursa UB (dangling reference = "boşta sallanan" referans).</li>
+    <li><code>s</code> automatic bir yerel değişkendir. <code>return</code> sonrasında yıkılır.</li>
+    <li>Fonksiyon, yok olmuş nesneye bir <b>referans</b> döndürür. Çağıran taraf bu referansı okursa UB oluşur. (Dangling reference: "sarkan" referans.)</li>
     <li>Derleyici genellikle uyarır: <code>warning: reference to stack memory associated with local variable 's' returned</code>.</li>
-    <li>Düzeltme: <b>değer</b> döndür: <code>std::string selam() { std::string s = "merhaba"; return s; }</code>. NRVO/move sayesinde kopya maliyeti yoktur (Hafta 3).</li>
+    <li>Düzeltme: <b>değer</b> döndür: <code>std::string selam() { std::string s = "merhaba"; return s; }</code>. NRVO ve move sayesinde kopya maliyeti yoktur (Hafta 3).</li>
   </ol>
-  <div class="ipucu"><b>İpucu:</b> <code>-Wall -Wextra</code> uyarılarını her zaman aç; bu tür hataların çoğunu derleyici yakalar.</div>
+  <div class="ipucu"><b>İpucu:</b> <code>-Wall -Wextra</code> uyarılarını her zaman aç. Bu tür hataların çoğunu derleyici yakalar.</div>
 </div>
 
 <div class="cozum">
   <h4>Örnek 5 (zor) — <code>std::bit_cast</code> ile float'ın bitlerini hesapla</h4>
-  <p><b>Soru:</b> <code>std::bit_cast&lt;std::uint32_t&gt;(1.0f)</code> ve <code>std::bit_cast&lt;std::uint32_t&gt;(-2.5f)</code> onaltılık tabanda nedir? (IEEE-754 tek hassasiyet: 1 işaret, 8 üs (bias 127), 23 kesir biti.)</p>
+  <p><b>Soru:</b> <code>std::bit_cast&lt;std::uint32_t&gt;(1.0f)</code> ve <code>std::bit_cast&lt;std::uint32_t&gt;(-2.5f)</code> sonuçları onaltılık tabanda nedir? (IEEE-754 tek hassasiyet: 1 işaret biti, 8 üs biti (bias 127), 23 kesir biti.)</p>
   <p><b>Çözüm:</b></p>
   <ol>
-    <li><code>1.0 = +1.0 × 2<sup>0</sup></code>: işaret 0, üs 0+127 = 127 = <code>01111111</code>, kesir 0.<br>Bitler: <code>0 01111111 000…0</code> → 4'lü gruplar <code>0011 1111 1000 0000 …</code> = <code>0x3F800000</code>.</li>
-    <li><code>-2.5 = -1.25 × 2<sup>1</sup></code>: işaret 1, üs 1+127 = 128 = <code>10000000</code>, kesir <code>.01</code> (0.25 = 2<sup>-2</sup>) → <code>0100…0</code>.<br>Bitler: <code>1 10000000 0100…0</code> → <code>1100 0000 0010 0000 …</code> = <code>0xC0200000</code>.</li>
-    <li>Program ile doğrulama: <code>printf("0x%08X", std::bit_cast&lt;std::uint32_t&gt;(f))</code> → <code>0x3F800000</code> ve <code>0xC0200000</code>.</li>
+    <li><code>1.0 = +1.0 × 2<sup>0</sup></code>. İşaret 0. Üs 0+127 = 127 = <code>01111111</code>. Kesir 0.<br>Bitler: <code>0 01111111 000…0</code>. 4'lü gruplarla <code>0011 1111 1000 0000 …</code> = <code>0x3F800000</code>.</li>
+    <li><code>-2.5 = -1.25 × 2<sup>1</sup></code>. İşaret 1. Üs 1+127 = 128 = <code>10000000</code>. Kesir <code>.01</code> (0.25 = 2<sup>-2</sup>) → <code>0100…0</code>.<br>Bitler: <code>1 10000000 0100…0</code>. 4'lü gruplarla <code>1100 0000 0010 0000 …</code> = <code>0xC0200000</code>.</li>
+    <li>Program ile doğrula: <code>printf("0x%08X", std::bit_cast&lt;std::uint32_t&gt;(f))</code> → <code>0x3F800000</code> ve <code>0xC0200000</code>.</li>
   </ol>
-  <div class="ipucu"><b>Sık hata:</b> Aynı işi <code>*reinterpret_cast&lt;int*&gt;(&amp;f)</code> ile yapmak — strict aliasing ihlali (UB). <code>bit_cast</code> ya da <code>memcpy</code> kullan.</div>
+  <div class="ipucu"><b>Sık hata:</b> Aynı işi <code>*reinterpret_cast&lt;int*&gt;(&amp;f)</code> ile yapmak. Bu strict aliasing ihlalidir (UB). <code>bit_cast</code> ya da <code>memcpy</code> kullan.</div>
 </div>
 
 <h3>🎓 Hafta 2 Alıştırmaları</h3>
 <ol>
-  <li>Bir fonksiyon içinde 1 MB'lık <code>int arr[262144]</code> tanımla — stack overflow oluyor mu? Boyutu artırarak test et.
-    <details><summary>Cevabı göster</summary>1 MB çoğu sistemde taşmaz: Linux ve macOS'ta ana iplik stack'i varsayılan ~8 MB'tır (<code>ulimit -s</code>). Boyutu ~8 MB'ın üstüne çıkarınca <code>Segmentation fault</code> alırsın (derleyici kullanılmayan diziyi silebilir; içine yazıp okuyarak test et). Yeni iplikler genelde daha küçük stack alır (macOS'ta 512 KB).</details></li>
-  <li><code>static</code> yerel değişken kullanan thread-safe sayaç yaz; iki thread'den 1M kez çağır.
-    <details><summary>Cevabı göster</summary><code>int next(){ static std::atomic&lt;int&gt; c{0}; return ++c; }</code>. Static'in <i>başlatılması</i> C++11'den beri thread-safe'tir ama <code>++</code> işlemi değildir; <code>int</code> kullanırsan iki iplik × 1M sonunda 2.000.000'dan küçük değer görürsün. <code>std::atomic</code> ile tam 2.000.000.</details></li>
+  <li>Bir fonksiyon içinde 1 MB'lık <code>int arr[262144]</code> tanımla. Stack overflow oluyor mu? Boyutu artırarak test et.
+    <details><summary>Cevabı göster</summary>1 MB çoğu sistemde taşmaz. Linux ve macOS'ta ana iplik stack'i varsayılan olarak yaklaşık 8 MB'tır (<code>ulimit -s</code>). Boyut 8 MB'ın üstüne çıkınca <code>Segmentation fault</code> alırsın. Derleyici kullanılmayan diziyi silebilir. Bu yüzden diziye yazıp okuyarak test et. Yeni iplikler genelde daha küçük stack alır (macOS'ta 512 KB).</details></li>
+  <li>Static yerel değişken kullanan iş parçacığı güvenli bir sayaç yaz. İki iplikten 1M kez çağır.
+    <details><summary>Cevabı göster</summary><code>int next(){ static std::atomic&lt;int&gt; c{0}; return ++c; }</code>. Static'in <i>başlatılması</i> C++11'den beri thread-safe'tir. Ama <code>++</code> işlemi thread-safe değildir. <code>int</code> kullanırsan iki iplik × 1M sonunda 2.000.000'dan küçük bir değer görürsün. <code>std::atomic</code> ile tam 2.000.000 elde edilir.</details></li>
   <li><code>thread_local</code> ile her iplikte ayrı bir log dosyası tut.
-    <details><summary>Cevabı göster</summary><code>thread_local std::ofstream log("log_" + std::to_string(std::hash&lt;std::thread::id&gt;{}(std::this_thread::get_id())) + ".txt");</code> — her iplik ilk erişimde kendi dosyasını açar, iplik bitince kendi kopyası yıkılır (dosya kapanır).</details></li>
-  <li>RAII ile bir <code>FileGuard</code> sarmalayıcı yaz; constructor'da fopen, destructor'da fclose. Exception güvenli mi?
-    <details><summary>Cevabı göster</summary>Evet: istisna fırlayınca stack unwinding sırasında <code>~FileGuard</code> çağrılır ve <code>fclose</code> yapılır. Kopyalamayı yasakla (<code>FileGuard(const FileGuard&amp;) = delete;</code>), yoksa iki nesne aynı <code>FILE*</code>'ı kapatır (double close).</details></li>
-  <li>Strict aliasing ihlali yapan kod yaz; <code>-O0</code> ve <code>-O3</code> sonuçlarını karşılaştır. Sonra <code>std::bit_cast</code>'la değiştir.
-    <details><summary>Cevabı göster</summary><code>-O0</code>'da genellikle "beklenen" sonuç çıkar; <code>-O3</code>'te derleyici float ve int yazımlarını bağımsız sayıp yeniden sıralayabilir ve farklı sonuç görebilirsin (her derleyicide görünmeyebilir — UB'nin doğası). <code>std::bit_cast</code> her seviyede aynı ve tanımlı sonucu verir (bkz. Örnek 5).</details></li>
-  <li>AddressSanitizer ile use-after-free yapan örneği derle; raporu oku.
-    <details><summary>Cevabı göster</summary><code>int* p = new int(5); delete p; return *p;</code> → <code>==PID==ERROR: AddressSanitizer: heap-use-after-free on address ...</code>; rapor okuma adresini, <code>delete</code> satırını ve ayırma satırını ayrı yığın izleriyle gösterir.</details></li>
-  <li><code>placement new</code> ile bir hizalı buffer üzerinde 10 nesne oluştur ve manuel destruct et.
-    <details><summary>Cevabı göster</summary><code>alignas(T) std::byte buf[10 * sizeof(T)]; T* p = reinterpret_cast&lt;T*&gt;(buf); for (int i=0;i&lt;10;++i) new (p+i) T(i); … std::destroy(p, p+10);</code> (veya ters sırayla <code>std::destroy_at(p+i)</code>). Yıkım çağrılmazsa sınıf kaynak tutuyorsa sızar.</details></li>
+    <details><summary>Cevabı göster</summary><code>thread_local std::ofstream log("log_" + std::to_string(std::hash&lt;std::thread::id&gt;{}(std::this_thread::get_id())) + ".txt");</code> — her iplik ilk erişimde kendi dosyasını açar. İplik bitince kendi kopyası yıkılır ve dosya kapanır.</details></li>
+  <li>RAII ile bir <code>FileGuard</code> sarmalayıcı yaz. Constructor'da fopen, destructor'da fclose çağır. İstisna (exception) güvenli mi?
+    <details><summary>Cevabı göster</summary>Evet. İstisna fırlarsa stack unwinding sırasında <code>~FileGuard</code> çağrılır ve <code>fclose</code> yapılır. Kopyalamayı yasakla (<code>FileGuard(const FileGuard&amp;) = delete;</code>). Yoksa iki nesne aynı <code>FILE*</code>'ı kapatır (double close).</details></li>
+  <li>Strict aliasing ihlali yapan kod yaz. <code>-O0</code> ve <code>-O3</code> sonuçlarını karşılaştır. Sonra <code>std::bit_cast</code> ile değiştir.
+    <details><summary>Cevabı göster</summary><code>-O0</code>'da genellikle beklenen sonuç çıkar. <code>-O3</code>'te derleyici float ve int yazımlarını bağımsız sayıp yeniden sıralayabilir. Farklı sonuç görebilirsin. Bu her derleyicide görünmeyebilir; UB'nin doğası budur. <code>std::bit_cast</code> her seviyede aynı ve tanımlı sonucu verir (bkz. Örnek 5).</details></li>
+  <li>AddressSanitizer ile use-after-free yapan örneği derle. Raporu oku.
+    <details><summary>Cevabı göster</summary><code>int* p = new int(5); delete p; return *p;</code> → <code>==PID==ERROR: AddressSanitizer: heap-use-after-free on address ...</code>. Rapor, hatalı okuma adresini, <code>delete</code> satırını ve ayırma satırını ayrı yığın izleriyle gösterir.</details></li>
+  <li><code>placement new</code> ile hizalı bir buffer üzerinde 10 nesne oluştur. Sonra bunları manuel yık.
+    <details><summary>Cevabı göster</summary><code>alignas(T) std::byte buf[10 * sizeof(T)]; T* p = reinterpret_cast&lt;T*&gt;(buf); for (int i=0;i&lt;10;++i) new (p+i) T(i); … std::destroy(p, p+10);</code> (veya ters sırayla <code>std::destroy_at(p+i)</code>). Yıkım çağrılmazsa ve sınıf kaynak tutuyorsa sızıntı oluşur.</details></li>
   <li>UBSan ile signed overflow yapan kodu test et.
-    <details><summary>Cevabı göster</summary><code>g++ -fsanitize=undefined</code> ile <code>INT_MAX + 1</code> → <code>runtime error: signed integer overflow: 2147483647 + 1 cannot be represented in type 'int'</code>. Program durmaz, raporlayıp devam eder (durması için <code>-fno-sanitize-recover=undefined</code>).</details></li>
+    <details><summary>Cevabı göster</summary><code>g++ -fsanitize=undefined</code> ile <code>INT_MAX + 1</code> → <code>runtime error: signed integer overflow: 2147483647 + 1 cannot be represented in type 'int'</code>. Program durmaz, raporlar ve devam eder. Durması için <code>-fno-sanitize-recover=undefined</code> kullan.</details></li>
 </ol>
 
 
@@ -457,7 +457,7 @@ dtor global</pre>
 </div>
 
           </div>
-        </article>
+</article>
       </div>
     </div>
 

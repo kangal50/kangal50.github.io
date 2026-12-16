@@ -39,22 +39,22 @@
 <ul>
   <li>Anahtar nokta (keypoint) ve tanımlayıcı (descriptor) kavramları</li>
   <li>Harris, FAST, ORB ve SIFT ile özellik bulma; algoritma seçimi</li>
-  <li>BFMatcher / FLANN ile eşleştirme, Lowe oran testi</li>
-  <li>Homografi + RANSAC ile bir nesneyi sahnede bulmak</li>
+  <li>BFMatcher ve FLANN ile eşleştirme; Lowe oran testi</li>
+  <li>Homografi ve RANSAC ile bir nesneyi sahnede bulmak</li>
 </ul>
 </div>
 
 <h3>Giriş — Özellik (Feature) Nedir?</h3>
-<p>Görüntüdeki <b>karakteristik noktalar</b>: köşeler, lekeler (blob), benzersiz desenler. İyi bir özellik, görüntü <b>döndürülse, ölçeklense veya parlaklığı değişse bile</b> yeniden bulunabilir (bu özelliğe <b>değişmezlik / invariance</b> denir). Bu sayede iki farklı fotoğrafta aynı nesneyi tanımak mümkündür.</p>
+<p>Özellik, görüntüdeki karakteristik noktadır: köşeler, lekeler (blob) ve benzersiz desenler. İyi bir özellik yeniden bulunabilir. Görüntü döndürülse, ölçeklense veya parlaklığı değişse de bulunur. Bu özelliğe değişmezlik (invariance) denir. Değişmezlik sayesinde iki farklı fotoğrafta aynı nesne tanınabilir.</p>
 <ul>
   <li><b>Keypoint (anahtar nokta):</b> Özelliğin konumu (x, y), ölçeği (size) ve yönü (angle).</li>
-  <li><b>Descriptor (tanımlayıcı):</b> Noktanın çevresindeki deseni özetleyen sayı vektörü; iki noktanın "benzer mi?" sorusu descriptor'lar arasındaki <b>mesafe</b> ile cevaplanır.</li>
+  <li><b>Descriptor (tanımlayıcı):</b> Noktanın çevresindeki deseni özetleyen sayı vektörü. İki noktanın benzer olup olmadığı, descriptor'lar arasındaki mesafeyle belirlenir.</li>
   <li><b>Eşleştirme (matching):</b> Bir görüntüdeki her descriptor için diğer görüntüde en yakın descriptor'ı bulmak.</li>
 </ul>
 
 <div class="intuition-box">
 <b>💡 Sezgi — Neden köşeler?</b><br>
-Duvarın düz bir bölgesinden küçük bir parça kesip sana versem, onu duvarın neresinden aldığımı bulamazsın; her yer aynı. Düz bir kenar boyunca kesersem kenarın üzerinde nerede olduğu belirsizdir. Ama bir <b>köşe</b> parçasını tek bir yere oturtabilirsin. Özellik algoritmalarının hepsi, bu "tek yere oturabilen" bölgeleri arar.
+Düz bir duvarın küçük bir parçası, duvarın neresinden alındığını belli etmez. Her yer aynıdır. Düz bir kenar boyunca alınan parça da kenarın hangi noktası olduğunu tam belirtmez. Köşe parçası ise tek bir yere oturur. Özellik algoritmalarının tümü bu tek yere oturan bölgeleri arar.
 </div>
 
 <h4>📊 Algoritma Karşılaştırma</h4>
@@ -62,7 +62,7 @@ Duvarın düz bir bölgesinden küçük bir parça kesip sana versem, onu duvar�
   <tr><th>Algoritma</th><th>Hız</th><th>Ücretsiz?</th><th>Notlar</th></tr>
   <tr><td><b>SIFT</b></td><td>Yavaş</td><td>✅ (patent 2020'de doldu; OpenCV 4.4+ ana pakette)</td><td>Ölçek ve dönmeye çok dayanıklı; 128 boyutlu float descriptor</td></tr>
   <tr><td><b>SURF</b></td><td>Hızlı</td><td>❌ (patentli; yalnız contrib + NONFREE derlemede)</td><td>SIFT alternatifi; pip paketlerinde genelde yok</td></tr>
-  <tr><td><b>ORB</b></td><td>Çok hızlı</td><td>✅</td><td>FAST + BRIEF'in dönmeye dayanıklı hâli; 32 bayt ikili descriptor, Hamming mesafesi; mobil için ideal</td></tr>
+  <tr><td><b>ORB</b></td><td>Çok hızlı</td><td>✅</td><td>FAST + BRIEF'in dönmeye dayanıklı hâli; 32 bayt ikili descriptor, Hamming mesafesi; mobil için uygundur</td></tr>
   <tr><td><b>FAST</b></td><td>En hızlı</td><td>✅</td><td>Sadece keypoint bulur</td></tr>
   <tr><td><b>BRIEF</b></td><td>Hızlı</td><td>✅</td><td>Sadece descriptor</td></tr>
 </table>
@@ -108,12 +108,12 @@ Duvarın düz bir bölgesinden küçük bir parça kesip sana versem, onu duvar�
 </div>
 
 
-<p>Tablodaki iki "yapı taşı" ORB'yi anlamak için yeterlidir:</p>
+<p>Tablodaki iki yapı taşı, ORB'yi anlamak için yeterlidir:</p>
 <ul>
-  <li><b>FAST</b>: Aday pikselin çevresindeki 16 piksellik çemberde art arda en az 9 piksel merkezden eşik kadar daha parlak/koyuysa nokta köşedir. Yalnız karşılaştırma yaptığı için çok hızlıdır.</li>
-  <li><b>BRIEF</b>: Yamadaki önceden seçilmiş piksel çiftlerini karşılaştırır ("p, q'dan parlak mı?" evet = 1, hayır = 0). 256 çift → 256 bit = 32 bayt; descriptor bir <b>bit dizisidir</b>.</li>
+  <li><b>FAST</b>: Aday pikselin çevresinde 16 piksellik bir çember vardır. Çemberde art arda en az 9 piksel, merkezden eşik kadar daha parlak veya daha koyuysa, nokta köşedir. FAST yalnızca karşılaştırma yapar. Bu yüzden çok hızlıdır.</li>
+  <li><b>BRIEF</b>: Yamadaki önceden seçilmiş piksel çiftlerini karşılaştırır. Her karşılaştırma şu soruyu yanıtlar: "p, q'dan parlak mı?" Evet ise 1, hayır ise 0 yazılır. 256 çift, 256 bit, yani 32 bayt eder. Descriptor bir bit dizisidir.</li>
 </ul>
-<p>ORB ek olarak FAST noktalarını Harris yanıtıyla sıralar, her noktaya bir <b>yön</b> atar (BRIEF çiftleri bu yönle döndürülür) ve işlemi görüntü piramidinin her katında tekrarlar.</p>
+<p>ORB ayrıca FAST noktalarını Harris yanıtıyla sıralar. Her noktaya bir <b>yön</b> atar. BRIEF çiftleri bu yönle döndürülür. İşlemi görüntü piramidinin her katında tekrarlar.</p>
 <h3>1. ORB — Ücretsiz ve Hızlı</h3>
 <pre>
 import cv2
@@ -142,13 +142,13 @@ img_kp = cv2.drawKeypoints(img, kp, None,
     flags=cv2.DRAW_MATCHES_FLAGS_DRAW_RICH_KEYPOINTS)
 </pre>
 
-<p><b>Ölçek bağımsızlığı:</b> "Köşe" olmak ölçeğe bağlıdır. SIFT, artan σ ile Gauss bulanıklaştırıp ardışık farkları (DoG) alarak bir <b>ölçek uzayı</b> kurar (bkz. Ders 27). Konumda ve ölçekte 26 komşusundan (aynı seviyede 8, alt ve üst seviyelerde 9'ar) büyük/küçük olan nokta seçilir; descriptor seçilen σ'ya göre ölçeklenmiş pencereden hesaplanır.</p>
-<p><b>128 sayı nereden gelir?</b> Pencere baskın gradyan yönüne döndürülür, 4×4 = 16 hücreye bölünür; her hücrede 8 bölmeli yön histogramı çıkar: 16 × 8 = <b>128</b>. Vektör birim uzunluğa normalize edildiği için kontrast değişimine de dayanıklıdır.</p>
+<p><b>Ölçek bağımsızlığı:</b> Köşe olmak ölçeğe bağlıdır. SIFT, σ değerini artırarak Gauss bulanıklaştırması uygular. Ardışık görüntülerin farkını (DoG) alır. Böylece bir <b>ölçek uzayı</b> kurar (bkz. Ders 27). Nokta, konumda ve ölçekte 26 komşusuyla karşılaştırılır. Aynı seviyede 8, alt ve üst seviyelerde 9 komşu vardır. Nokta bu komşulardan büyük veya küçükse seçilir. Descriptor, seçilen σ'ya göre ölçeklenmiş pencereden hesaplanır.</p>
+<p><b>128 sayı nereden gelir?</b> Pencere, baskın gradyan yönüne döndürülür. Sonra 4×4 = 16 hücreye bölünür. Her hücrede 8 bölmeli bir yön histogramı çıkar. 16 × 8 = <b>128</b>. Vektör birim uzunluğa normalize edilir. Bu yüzden kontrast değişimine de dayanıklıdır.</p>
 
 <h3>3. İki Görüntüde Eşleştirme — BFMatcher (Brute-Force)</h3>
-<p><b>Brute-force</b>: Birinci görüntüdeki her descriptor, ikincideki <i>tüm</i> descriptor'larla karşılaştırılır. İkili descriptor'larda (ORB, BRIEF, BRISK) <code>NORM_HAMMING</code> (farklı bit sayısı), float descriptor'larda (SIFT) <code>NORM_L2</code> (Öklid) kullanılır. <code>crossCheck=True</code>: A→B ve B→A en iyi eşleşmeleri karşılıklı tutarsa kabul edilir.</p>
-<p><b>Hamming mesafesi mini-örnek:</b> İki ikili descriptor'ın ilk 8 biti <code>10110010</code> ve <code>10011010</code> olsun. XOR: 10110010 ⊕ 10011010 = 00101000 → 1 olan bit sayısı = <b>2</b> (3. ve 5. bitler). XOR + bit sayma çok hızlıdır; 256 bitlik ORB'da mesafe 0 ile 256 arasındadır.</p>
-<div class="warn-box">⚠️ <b>Dikkat:</b> ORB descriptor'larını <code>NORM_L2</code> ile eşleştirmek hata vermez ama anlamsız sonuç üretir: baytları sayı gibi çıkarır, bitlerin farkını saymaz. Mesafe türü descriptor türüne uymalıdır.</div>
+<p><b>Brute-force</b>: Birinci görüntüdeki her descriptor, ikinci görüntüdeki <i>tüm</i> descriptor'larla karşılaştırılır. İkili descriptor'larda (ORB, BRIEF, BRISK) <code>NORM_HAMMING</code> (farklı bit sayısı) kullanılır. Float descriptor'larda (SIFT) <code>NORM_L2</code> (Öklid) kullanılır. <code>crossCheck=True</code> ise A→B ve B→A en iyi eşleşmeler karşılıklı tutarlıysa eşleşme kabul edilir.</p>
+<p><b>Hamming mesafesi mini örneği:</b> İki ikili descriptor'ın ilk 8 biti <code>10110010</code> ve <code>10011010</code> olsun. XOR işlemi: 10110010 ⊕ 10011010 = 00101000. 1 olan bit sayısı <b>2</b>'dir (3. ve 5. bitler). XOR ve bit sayma çok hızlıdır. 256 bitlik ORB descriptor'ında mesafe 0 ile 256 arasındadır.</p>
+<div class="warn-box">⚠️ <b>Dikkat:</b> ORB descriptor'larını <code>NORM_L2</code> ile eşleştirmek hata vermez. Ama sonuç anlamsız olur. Baytları sayı gibi çıkarır, bitlerin farkını saymaz. Mesafe türü descriptor türüne uygun olmalıdır.</div>
 <pre>
 import cv2
 
@@ -174,8 +174,8 @@ cv2.imshow('Eslesme', img_match)
 </pre>
 
 <h3>4. FLANN ile Hızlı Eşleştirme</h3>
-<p><b>FLANN</b> (Fast Library for Approximate Nearest Neighbors), binlerce descriptor'da en yakın komşuyu yaklaşık ama çok hızlı bulur. Aşağıdaki KD-tree ayarı SIFT gibi float descriptor'lar içindir; ORB ile FLANN kullanacaksan LSH indeksi gerekir (<code>dict(algorithm=6, table_number=6, key_size=12, multi_probe_level=1)</code>). <b>Lowe oran testi</b>: en iyi eşleşme ikinci en iyiden belirgin biçimde daha iyi değilse (ör. oran ≥ 0.7–0.8) eşleşme belirsiz sayılıp atılır.</p>
-<p><b>Neden oran testi?</b> Tekrarlayan desenlerde (aynı pencereler) en yakın komşu neredeyse yazı-tura gibidir; oran r = d₁/d₂ bunu yakalar, bu yüzden <code>knnMatch(..., k=2)</code> kullanılır:</p>
+<p><b>FLANN</b> (Fast Library for Approximate Nearest Neighbors) bir kütüphanedir. Binlerce descriptor içinde en yakın komşuyu yaklaşık, ama çok hızlı bulur. Aşağıdaki KD-tree ayarı SIFT gibi float descriptor'lar içindir. ORB ile FLANN kullanılacaksa LSH indeksi gerekir: <code>dict(algorithm=6, table_number=6, key_size=12, multi_probe_level=1)</code>. <b>Lowe oran testi</b>: En iyi eşleşme, ikinci en iyiden belirgin biçimde iyi değilse eşleşme belirsizdir ve atılır. Oran 0.7–0.8 veya daha büyükse belirsiz sayılır.</p>
+<p><b>Neden oran testi?</b> Tekrarlayan desenlerde (aynı pencereler) en yakın komşu güvenilir değildir. Oran r = d₁/d₂ bu belirsizliği ölçer. Bu yüzden <code>knnMatch(..., k=2)</code> kullanılır:</p>
 <ul>
   <li>d₁ = 20, d₂ = 60: r = 20/60 = 0.33 &lt; 0.7 → belirgin, tutulur.</li>
   <li>d₁ = 40, d₂ = 45: r = 40/45 = 0.89 ≥ 0.7 → belirsiz, atılır.</li>
@@ -203,9 +203,9 @@ print(f'İyi eşleşme sayısı: {len(iyi)}')
 </pre>
 
 <h3>5. Homography ile Nesne Bulma</h3>
-<p><b>Homografi</b>, bir düzlemi başka bir düzleme eşleyen 3×3 matristir (en az 4 eşleşme gerekir). <b>RANSAC</b> rastgele 4'lü eşleşmelerle defalarca model kurup en çok eşleşmeyle uyuşanı seçer; böylece hatalı eşleşmeler (outlier) elenir. <code>5.0</code> = bir eşleşmenin "uyumlu" sayılması için izin verilen en büyük yeniden izdüşüm hatası (piksel).</p>
-<p><b>Neden en az 4 eşleşme?</b> 9 elemanlı H, bir sabitle çarpılınca aynı dönüşümü verir → bağımsız bilinmeyen <b>8</b>. Her eşleşme 2 denklem verir: 4 × 2 = 8 denklem.</p>
-<p><b>RANSAC:</b> (1) rastgele 4 eşleşmeden H hesapla; (2) hatası 5 pikselden küçük eşleşmeleri say (inlier); (3) tekrarla, en çok inlier'lı H'yi seç; (4) H'yi yalnızca inlier'larla yeniden hesapla. <code>mask</code> inlier'ları (1/0) gösterir. Deneme sayısı N = log(1 − p) / log(1 − w<sup>4</sup>); w = 0.5, p = 0.99 için:</p>
+<p><b>Homografi</b>, bir düzlemi başka bir düzleme eşleyen 3×3 matristir. En az 4 eşleşme gerekir. <b>RANSAC</b>, rastgele seçilen 4'lü eşleşmelerle model kurar. Bunu defalarca yapar. En çok eşleşmeyle uyuşan modeli seçer. Böylece hatalı eşleşmeler (outlier) elenir. <code>5.0</code>, bir eşleşmenin "uyumlu" sayılması için izin verilen en büyük yeniden izdüşüm hatasıdır (piksel).</p>
+<p><b>Neden en az 4 eşleşme?</b> 9 elemanlı H, bir sabitle çarpılınca aynı dönüşümü verir. Bu yüzden bağımsız bilinmeyen sayısı <b>8</b>'dir. Her eşleşme 2 denklem verir. 4 × 2 = 8 denklem gerekir.</p>
+<p><b>RANSAC adımları:</b> (1) Rastgele 4 eşleşmeden H hesaplayın. (2) Hatası 5 pikselden küçük olan eşleşmeleri sayın (inlier). (3) Bu işlemi tekrarlayın. En çok inlier'a sahip H'yi seçin. (4) H'yi yalnızca inlier'larla yeniden hesaplayın. <code>mask</code>, inlier'ları (1/0) gösterir. Deneme sayısı N = log(1 − p) / log(1 − w<sup>4</sup>) formülüyle bulunur. w = 0.5 ve p = 0.99 için:</p>
 <ul>
   <li>w<sup>4</sup> = 0.5⁴ = 0.0625; 1 − 0.0625 = 0.9375.</li>
   <li>ln(0.01) = −4.605; ln(0.9375) = −0.0645.</li>
@@ -230,15 +230,15 @@ if len(iyi) &gt;= 10:
 </pre>
 
 <h3>6. Harris Köşe Tespiti (Klasik)</h3>
-<p>Harris, her pikselin çevresindeki gradyanlardan 2×2'lik <b>yapı matrisi</b> M'yi kurar ve köşe yanıtını R = det(M) − k·(iz M)² ile hesaplar (k ≈ 0.04–0.06). M'nin iki özdeğeri λ₁, λ₂ ise: ikisi de büyük → köşe (R büyük pozitif), biri büyük → kenar (R negatif), ikisi de küçük → düz bölge (R ≈ 0). <code>cornerHarris</code> float32 gri görüntü ister.</p>
-<p>Yapı matrisi, pencere içindeki türevlerden kurulur: <b>M = Σ [[I<sub>x</sub>², I<sub>x</sub>I<sub>y</sub>], [I<sub>x</sub>I<sub>y</sub>, I<sub>y</sub>²]]</b>. I<sub>x</sub>, I<sub>y</sub> Sobel türevleridir (<code>ksize</code>); toplam <code>blockSize</code>×<code>blockSize</code> pencere üzerindendir. Özdeğer çözmek yerine det(M) = λ₁λ₂ ve iz(M) = λ₁ + λ₂ kullanılır. Sayısal sağlama (k = 0.04):</p>
+<p>Harris, her pikselin çevresindeki gradyanlardan 2×2'lik <b>yapı matrisi</b> M'yi kurar. Köşe yanıtını R = det(M) − k·(iz M)² ile hesaplar (k ≈ 0.04–0.06). M'nin iki özdeğeri λ₁ ve λ₂'dir. İkisi de büyükse nokta köşedir ve R büyük pozitiftir. Biri büyük, biri küçükse nokta kenardır ve R negatiftir. İkisi de küçükse bölge düzdür ve R ≈ 0'dır. <code>cornerHarris</code>, float32 gri görüntü ister.</p>
+<p>Yapı matrisi, pencere içindeki türevlerden kurulur: <b>M = Σ [[I<sub>x</sub>², I<sub>x</sub>I<sub>y</sub>], [I<sub>x</sub>I<sub>y</sub>, I<sub>y</sub>²]]</b>. I<sub>x</sub> ve I<sub>y</sub>, Sobel türevleridir (<code>ksize</code>). Toplam, <code>blockSize</code>×<code>blockSize</code> pencere üzerinden alınır. Özdeğer çözülmez. Bunun yerine det(M) = λ₁λ₂ ve iz(M) = λ₁ + λ₂ kullanılır. Sayısal sağlama (k = 0.04):</p>
 <table>
   <tr><th>λ₁</th><th>λ₂</th><th>R = λ₁λ₂ − k(λ₁+λ₂)²</th><th>Yorum</th></tr>
   <tr><td>10</td><td>10</td><td>100 − 16 = 84</td><td>Köşe (her yönde değişim)</td></tr>
   <tr><td>10</td><td>0.1</td><td>1 − 4.08 ≈ −3.08</td><td>Kenar (tek yönde değişim)</td></tr>
   <tr><td>0.1</td><td>0.1</td><td>≈ 0.008</td><td>Düz bölge</td></tr>
 </table>
-<div class="warn-box">⚠️ <b>Dikkat:</b> Harris dönmeye dayanıklıdır ama <b>ölçeğe dayanıklı değildir</b>: yakından köşe gibi görünen yuvarlak bir köşe, uzaklaşınca (ya da tersi) farklı yanıt verir. SIFT ve ORB'nin ölçek uzayı/piramit kullanmasının nedeni budur.</div>
+<div class="warn-box">⚠️ <b>Dikkat:</b> Harris dönmeye dayanıklıdır. Ancak ölçeğe dayanıklı değildir. Yakından köşe gibi görünen yuvarlak bir nokta, uzaklaştığında (ya da tersi) farklı yanıt verir. Bu yüzden SIFT ve ORB, ölçek uzayı veya piramit kullanır.</div>
 <pre>
 import cv2
 import numpy as np
@@ -269,8 +269,8 @@ cv2.imshow('Harris', img)
   <li>2. bayt XOR: 01100001 ⊕ 01100011 = 00000010 → 1 bit farklı.</li>
   <li>Toplam = 3.</li>
 </ol>
-<p><b>Sonuç:</b> 3 (<code>cv2.norm(a, b, cv2.NORM_HAMMING)</code> → 3.0, doğrulandı). Tam ORB descriptor'ı 32 bayt = 256 bit olduğu için mesafe 0–256 arasındadır.</p>
-<div class="tip">⚠️ <b>Sık hata:</b> ORB descriptor'larını <code>NORM_L2</code> ile eşleştirmek; çalışır ama anlamsız sonuç verir. İkili descriptor → Hamming.</div>
+<p><b>Sonuç:</b> 3 (<code>cv2.norm(a, b, cv2.NORM_HAMMING)</code> → 3.0, doğrulandı). Tam ORB descriptor'ı 32 bayttır, yani 256 bittir. Bu yüzden mesafe 0 ile 256 arasındadır.</p>
+<div class="tip">⚠️ <b>Sık hata:</b> ORB descriptor'larını <code>NORM_L2</code> ile eşleştirmek. Kod çalışır, ama sonuç anlamsız olur. İkili descriptor için Hamming kullanılır.</div>
 </div>
 
 <div class="ex-box">
@@ -284,7 +284,7 @@ cv2.imshow('Harris', img)
   <li>P3: r = 150/220 ≈ 0.68; eşik 0.7·220 = 154; 150 &lt; 154 → iyi (sınırda).</li>
 </ol>
 <p><b>Sonuç:</b> P1 ve P3.</p>
-<div class="tip">💡 <b>İpucu:</b> Eşik küçüldükçe (0.6) daha az ama daha güvenilir eşleşme kalır; homografi için genelde 0.7–0.75 iyi bir dengedir.</div>
+<div class="tip">💡 <b>İpucu:</b> Eşik küçüldükçe (ör. 0.6) daha az, ama daha güvenilir eşleşme kalır. Homografi için 0.7–0.75 uygun bir değerdir.</div>
 </div>
 
 <div class="ex-box">
@@ -303,8 +303,8 @@ cv2.imshow('Harris', img)
   <li>(10, 0.1): 1 − 0.04·102.01 ≈ <b>−3.08</b> → negatif → <b>kenar</b>.</li>
   <li>(0.1, 0.1): 0.01 − 0.04·0.04 = <b>0.0084</b> → ≈ 0 → <b>düz bölge</b>.</li>
 </ol>
-<p><b>Sonuç:</b> Yalnızca iki yönde de güçlü gradyan olan nokta köşe sayılır.</p>
-<div class="tip">⚠️ <b>Sık hata:</b> <code>cornerHarris</code>'e uint8 görüntü vermek; önce <code>np.float32(gri)</code>.</div>
+<p><b>Sonuç:</b> Yalnızca iki yönde de güçlü gradyanı olan nokta köşe sayılır.</p>
+<div class="tip">⚠️ <b>Sık hata:</b> <code>cornerHarris</code>'e uint8 görüntü vermek. Önce <code>np.float32(gri)</code> kullanın.</div>
 </div>
 
 <div class="ex-box">
@@ -318,38 +318,38 @@ print(len(kp), des.shape)            # 8 (8, 32)
 kp2, d2 = cv2.SIFT_create().detectAndCompute(img, None)
 print(len(kp2), d2.shape)            # 9 (9, 128)
 </pre>
-<p><b>Çözüm:</b> Görüntüde yalnızca 4 köşe ve düz kenarlar var; düz bölge ve kenarlar ayırt edici değildir. Noktalar köşeler çevresinde (farklı ölçeklerde) toplanır.</p>
-<p><b>Sonuç:</b> ORB 8 nokta (her biri 32 bayt), SIFT 9 nokta (her biri 128 float) — çalıştırılarak doğrulandı (OpenCV 5.1; sürüme göre sayı biraz değişebilir). nfeatures=500 bir <b>üst sınırdır</b>, garanti değildir.</p>
-<div class="tip">💡 <b>İpucu:</b> Beyaz duvar, gökyüzü, tek renkli masa gibi dokusuz sahnelerde eşleştirme ve panorama başarısız olur; bu bir hata değil, bilgi eksikliğidir.</div>
+<p><b>Çözüm:</b> Görüntüde yalnızca 4 köşe ve düz kenarlar vardır. Düz bölge ve kenarlar ayırt edici değildir. Noktalar, köşeler çevresinde farklı ölçeklerde toplanır.</p>
+<p><b>Sonuç:</b> ORB 8 nokta bulur. Her biri 32 bayttır. SIFT 9 nokta bulur. Her biri 128 float değerdir. Sonuçlar çalıştırılarak doğrulandı (OpenCV 5.1). Sayı sürüme göre biraz değişebilir. nfeatures=500 bir <b>üst sınırdır</b>. Bu bir garanti değildir.</p>
+<div class="tip">💡 <b>İpucu:</b> Beyaz duvar, gökyüzü ve tek renkli masa gibi dokusuz sahnelerde eşleştirme ve panorama başarısız olur. Bu bir yazılım hatası değildir. Görüntüde yeterli bilgi yoktur.</div>
 </div>
 
-<p><b>Harris neden özdeğer hesaplamaz?</b> det = (ΣI<sub>x</sub>²)(ΣI<sub>y</sub>²) − (ΣI<sub>x</sub>I<sub>y</sub>)² ve iz = ΣI<sub>x</sub>² + ΣI<sub>y</sub>² doğrudan M'nin elemanlarındandır; R = det − k·iz² karekök almadan "iki özdeğer de büyük mü?" sorusunu yanıtlar (milyonlarca piksel için hızlıdır).</p>
+<p><b>Harris neden özdeğer hesaplamaz?</b> det ve iz, doğrudan M'nin elemanlarından hesaplanır. det = (ΣI<sub>x</sub>²)(ΣI<sub>y</sub>²) − (ΣI<sub>x</sub>I<sub>y</sub>)². iz = ΣI<sub>x</sub>² + ΣI<sub>y</sub>². R = det − k·iz², karekök almadan "iki özdeğer de büyük mü?" sorusunu yanıtlar. Milyonlarca piksel için bu yöntem hızlıdır.</p>
 
 <h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
 <ul>
-  <li><b>"Daha çok keypoint = daha iyi."</b> Tekrarlayan desenlerdeki (tuğla, pencere, karo) yüzlerce nokta birbirine benzer descriptor'lar üretir ve yanlış eşleşmeleri artırır. Az ama ayırt edici nokta daha değerlidir.</li>
-  <li><b>Oran testini atlayıp yalnızca en yakın komşuyu almak:</b> Her nokta mutlaka bir "en yakın" bulur; bu onun doğru olduğu anlamına gelmez. Belirsizliği ölçen oran testi ve geometrik tutarlılığı ölçen RANSAC birlikte kullanılmalıdır.</li>
-  <li><b>Homografiyi her sahneye uygulamak:</b> Homografi yalnızca düzlemsel nesneler veya yalnızca dönen kamera için geçerlidir. 3B bir nesneyi (ör. bir kupa) farklı açılardan eşleştirirken inlier oranının düşük çıkması normaldir.</li>
+  <li><b>"Daha çok keypoint = daha iyi."</b> Tekrarlayan desenlerdeki (tuğla, pencere, karo) yüzlerce nokta birbirine benzer descriptor'lar üretir. Bu da yanlış eşleşmeleri artırır. Az ama ayırt edici nokta daha değerlidir.</li>
+  <li><b>Oran testini atlayıp yalnızca en yakın komşuyu almak:</b> Her nokta mutlaka bir "en yakın" bulur. Bu, onun doğru olduğu anlamına gelmez. Belirsizliği ölçen oran testi ve geometrik tutarlılığı ölçen RANSAC birlikte kullanılmalıdır.</li>
+  <li><b>Homografiyi her sahneye uygulamak:</b> Homografi yalnızca düzlemsel nesneler için veya yalnızca dönen kamera için geçerlidir. 3B bir nesneyi (ör. bir kupa) farklı açılardan eşleştirirken inlier oranı düşük çıkar. Bu beklenen bir sonuçtur.</li>
 </ul>
 <p><b>🌍 Gerçek dünya:</b> Panorama (Ders 21), görüntü sabitleme, SLAM (ORB-SLAM), 3B model çıkarma (structure from motion), marker'sız artırılmış gerçeklik ve görsel ürün arama.</p>
 
 <details style="background:#f8f9fa;border-left:4px solid #6a1b9a;padding:12px 16px;margin:14px 0;border-radius:4px;">
   <summary style="font-weight:600;color:#6a1b9a;cursor:pointer;">📝 Mini Sorular</summary>
   <ol style="margin-top:10px;">
-    <li>Feature ne demek?
+    <li>Feature nedir?
       <details><summary>İpucu</summary>Görüntüdeki karakteristik noktalar (köşeler, benzersiz desenler).</details>
     </li>
-    <li>Bir feature neden değişmez (invariant) olmalı?
-      <details><summary>İpucu</summary>Döndürme, ölçek, parlaklık değişse bile aynı kalmalı.</details>
+    <li>Bir feature neden değişmez (invariant) olmalıdır?
+      <details><summary>İpucu</summary>Döndürme, ölçek, parlaklık değişse bile aynı kalmalıdır.</details>
     </li>
-    <li>ORB'un avantajı?
+    <li>ORB'un avantajı nedir?
       <details><summary>İpucu</summary>Hızlı + ücretsiz.</details>
     </li>
-    <li>Lowe's ratio test ne için?
+    <li>Lowe oran testi ne için kullanılır?
       <details><summary>İpucu</summary>Kötü eşleşmeleri filtrelemek (m.distance &lt; 0.7*n.distance).</details>
     </li>
-    <li>Homography ne yapar?
-      <details><summary>İpucu</summary>İki görüntü arasında perspektif dönüşümü hesaplar.</details>
+    <li>Homografi ne yapar?
+      <details><summary>İpucu</summary>İki görüntü arasında perspektif dönüşümünü hesaplar.</details>
     </li>
   </ol>
 </details>
@@ -379,9 +379,9 @@ print(len(kp2), d2.shape)            # 9 (9, 128)
 <details><summary>Cevabı göster (Sorular 1–6 için kısa cevap anahtarı)</summary>
 <ol>
   <li><code>orb = cv2.ORB_create(); kp = orb.detect(gri, None); out = cv2.drawKeypoints(img, kp, None, color=(0,255,0))</code></li>
-  <li><code>len(cv2.SIFT_create().detect(gri, None))</code> ile <code>len(cv2.ORB_create(nfeatures=5000).detect(gri, None))</code> karşılaştırılır; ORB'un sayısı nfeatures ile sınırlıdır, SIFT dokuya bağlıdır.</li>
+  <li><code>len(cv2.SIFT_create().detect(gri, None))</code> ile <code>len(cv2.ORB_create(nfeatures=5000).detect(gri, None))</code> karşılaştırılır. ORB'un sayısı nfeatures ile sınırlıdır. SIFT ise dokuya bağlıdır.</li>
   <li>Bölüm 3'teki kod: ORB + <code>BFMatcher(cv2.NORM_HAMMING, crossCheck=True)</code> + <code>drawMatches</code>.</li>
-  <li><code>knnMatch(des1, des2, k=2)</code>; <code>if m.distance &lt; 0.7*n.distance</code> olanları tut (Örnek 2).</li>
+  <li><code>knnMatch(des1, des2, k=2)</code>; <code>if m.distance &lt; 0.7*n.distance</code> olanları tutun (Örnek 2).</li>
   <li>Bölüm 5: en az 10 iyi eşleşme → <code>findHomography(..., cv2.RANSAC, 5.0)</code> → köşeleri <code>perspectiveTransform</code> → <code>polylines</code>.</li>
   <li>Bölüm 6: <code>cornerHarris(np.float32(gri), 2, 3, 0.04)</code>; <code>dst &gt; 0.01*dst.max()</code> pikselleri boyanır.</li>
 </ol>
@@ -391,7 +391,7 @@ print(len(kp2), d2.shape)            # 9 (9, 128)
 <b>📌 Özet</b>
 <ul>
   <li>Keypoint = nerede; descriptor = neye benziyor. Eşleştirme descriptor mesafesiyle yapılır.</li>
-  <li>ORB (ikili, Hamming, hızlı) · SIFT (float, L2, dayanıklı) · Harris/FAST yalnız nokta bulur.</li>
+  <li>ORB (ikili, Hamming, hızlı) · SIFT (float, L2, dayanıklı) · Harris ve FAST yalnız nokta bulur.</li>
   <li>Lowe oran testi belirsiz eşleşmeleri, RANSAC ise geometrik olarak tutarsız eşleşmeleri eler.</li>
   <li>Homografi ile bir nesnenin sahnedeki konumu ve perspektifi bulunur.</li>
 </ul>

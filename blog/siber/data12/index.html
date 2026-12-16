@@ -88,10 +88,7 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> <b>XSS</b> (Cross-Site Scripting), saldırganın kontrol ettiği verinin bir web sayfasında <b>kod olarak</b>
-çalışmasıdır. Tarayıcı bu kodu sitenin kendi kodu sanar; çerezlere, sayfa içeriğine ve kullanıcının oturum yetkilerine
-erişebilir. Bu derste üç XSS türünü (reflected, stored, DOM-based), <b>bağlama göre çıktı kodlamayı</b> (output encoding),
-güvenli DOM API'lerini, HTML temizlemeyi (DOMPurify) ve <b>Content Security Policy</b>'yi (CSP) öğreneceğiz.
+<b>Özet:</b> <b>XSS</b> (Cross-Site Scripting), saldırganın kontrol ettiği verinin bir web sayfasında <b>kod olarak</b> çalışmasıdır. Tarayıcı bu kodu sitenin kendi kodu sanar. Kod; çerezlere, sayfa içeriğine ve kullanıcının oturum yetkilerine erişebilir. Bu derste üç XSS türünü (reflected, stored, DOM-based) öğreneceksiniz. Ayrıca <b>bağlama göre çıktı kodlamayı</b> (output encoding), güvenli DOM API'lerini, HTML temizlemeyi (DOMPurify) ve <b>Content Security Policy</b>'yi (CSP) ele alacağız.
 </div>
 
 <h2>🎯 Bu Dersin Hedefleri</h2>
@@ -103,11 +100,11 @@ güvenli DOM API'lerini, HTML temizlemeyi (DOMPurify) ve <b>Content Security Pol
 </ul>
 
 <h2>💡 Sezgi: Veri ile Kodun Karışması</h2>
-<p>SQL Injection'da (Ders 11) veri SQL kodu olarak yorumlanıyordu; XSS'te veri <b>HTML/JavaScript</b> olarak yorumlanır.
-Kök neden aynıdır: <b>veri ve kod aynı kanalda</b> taşınıyor ve aralarındaki sınır korunmuyor. Bir kullanıcının adı
-<code>Ayşe</code> olabileceği gibi, <code>&lt;script&gt;...&lt;/script&gt;</code> de olabilir. Sayfa bu "adı" ham olarak
+<p>SQL Injection'da (Ders 11) veri SQL kodu olarak yorumlanıyordu. XSS'te veri <b>HTML/JavaScript</b> olarak yorumlanır.
+Kök neden aynıdır: <b>veri ve kod aynı kanalda</b> taşınır ve aralarındaki sınır korunmaz. Bir kullanıcının adı
+<code>Ayşe</code> olabilir. Ancak <code>&lt;script&gt;...&lt;/script&gt;</code> de olabilir. Sayfa bu "adı" ham olarak
 HTML'e yapıştırırsa tarayıcı onu bir etiket olarak işler. Çözüm: veriyi <b>yerleştirildiği bağlamın kurallarına göre
-kodlamak</b> ki tarayıcı onu her zaman metin olarak görsün.</p>
+kodlayın</b>. Böylece tarayıcı veriyi her zaman metin olarak görür.</p>
 
 <div class="viz-card">
   <div class="viz-title">🧪 Şekil 1 — Üç XSS türünün veri akışı</div>
@@ -140,7 +137,7 @@ kodlamak</b> ki tarayıcı onu her zaman metin olarak görsün.</p>
 
 <h2>1. XSS Türleri</h2>
 <h3>Reflected XSS</h3>
-<p>Girdi, isteğin içinden (genellikle URL parametresi) alınıp <b>aynı yanıtta</b> kodlanmadan geri yansıtılır. Kurbanın
+<p>Girdi, isteğin içinden (genellikle URL parametresi) alınır. Sonra <b>aynı yanıtta</b> kodlanmadan geri yansıtılır. Kurbanın
 hazırlanmış bir bağlantıya tıklaması gerekir.</p>
 <pre># Zafiyetli (Flask) — arama terimi ham hâlde HTML'e ekleniyor
 @app.route("/ara")
@@ -155,11 +152,11 @@ def ara():
 # ara.html:  &lt;h1&gt;Sonuçlar: {{ q }}&lt;/h1&gt;</pre>
 
 <h3>Stored (Kalıcı) XSS</h3>
-<p>Kötü niyetli veri sunucuda (yorum, profil adı, destek talebi) <b>saklanır</b> ve sayfayı görüntüleyen her kullanıcıya
-sunulur. En tehlikeli türdür: tıklama gerekmez ve yönetici panelinde görüntülenirse yetkili hesapları etkiler.</p>
+<p>Kötü niyetli veri sunucuda (yorum, profil adı, destek talebi) <b>saklanır</b>. Bu veri, sayfayı görüntüleyen her kullanıcıya sunulur.
+En tehlikeli türdür. Tıklama gerekmez. Yönetici panelinde görüntülenirse yetkili hesapları etkiler.</p>
 
 <h3>DOM-based XSS</h3>
-<p>Tamamen istemci tarafındaki JavaScript'te gerçekleşir: bir <b>kaynak</b> (source: <code>location.hash</code>,
+<p>Tamamen istemci tarafındaki JavaScript'te gerçekleşir. Bir <b>kaynak</b> (source: <code>location.hash</code>,
 <code>location.search</code>, <code>postMessage</code>, <code>localStorage</code>) bir <b>sink</b>'e
 (<code>innerHTML</code>, <code>outerHTML</code>, <code>document.write</code>, <code>eval</code>, <code>setTimeout(string)</code>,
 <code>element.setAttribute("href", ...)</code>) akar.</p>
@@ -173,36 +170,34 @@ document.getElementById("selam").textContent = "Merhaba " + ad;</pre>
 <h2>2. Etki: XSS ile Neler Olabilir?</h2>
 <ul>
   <li>Oturum çerezine erişim (HttpOnly değilse) ve oturum ele geçirme</li>
-  <li>Kullanıcı adına istek gönderme (CSRF korumalarını da atlatır, çünkü kod sitenin kendi kökeninde çalışır)</li>
-  <li>Sahte giriş formu gösterme (sayfa içi phishing), tuş kaydı</li>
-  <li>Sayfa içeriğini değiştirme (defacement), hassas verinin okunması</li>
+  <li>Kullanıcı adına istek gönderme. Kod sitenin kendi kökeninde çalıştığı için CSRF korumalarını da atlatır.</li>
+  <li>Sahte giriş formu gösterme (sayfa içi phishing) ve tuş kaydı</li>
+  <li>Sayfa içeriğini değiştirme (defacement) ve hassas verinin okunması</li>
 </ul>
 <div class="warn-box">
-<code>alert(1)</code> yalnızca kanıt-kavram (proof of concept) gösterimidir; gerçek etki <b>sitenin kökeninde
-(origin) rastgele kod çalıştırmaktır</b>. Bu yüzden XSS'i "sadece bir popup" diye küçümsemeyin.
+<b>Dikkat:</b> <code>alert(1)</code> yalnızca kanıt-kavram (proof of concept) gösterimidir. Gerçek etki, sitenin kökeninde (origin) rastgele kod çalıştırmaktır. Bu yüzden XSS'i "sadece bir popup" diye küçümsemeyin.
 </div>
 
 <h2>3. Temel Savunma: Bağlama Göre Çıktı Kodlama</h2>
-<p><b>Output encoding</b>, özel karakterleri bulundukları bağlamda zararsız temsillerine çevirmektir. Kural:
-<b>girdide değil, çıktıda</b> ve <b>bağlama uygun</b> kodla.</p>
+<p><b>Output encoding</b>, özel karakterleri bulundukları bağlamda zararsız temsillerine çevirmektir. Kural şudur:
+kodlamayı <b>girdide değil, çıktıda</b> ve <b>bağlama uygun</b> biçimde yapın.</p>
 <table>
   <tr><th>Bağlam</th><th>Örnek</th><th>Doğru kodlama</th></tr>
   <tr><td>HTML gövdesi</td><td><code>&lt;p&gt;VERİ&lt;/p&gt;</code></td><td>HTML entity: <code>&amp; &lt; &gt; " '</code> → <code>&amp;amp; &amp;lt; &amp;gt; &amp;quot; &amp;#x27;</code></td></tr>
-  <tr><td>HTML özniteliği (tırnaklı)</td><td><code>&lt;input value="VERİ"&gt;</code></td><td>HTML öznitelik kodlama; <b>her zaman tırnak kullan</b></td></tr>
-  <tr><td>JavaScript verisi</td><td><code>&lt;script&gt;var x = VERİ;&lt;/script&gt;</code></td><td>JSON serileştirme + <code>&lt;</code> → <code>\u003c</code>; daha iyisi: veriyi <code>data-*</code> özniteliğinde taşı</td></tr>
+  <tr><td>HTML özniteliği (tırnaklı)</td><td><code>&lt;input value="VERİ"&gt;</code></td><td>HTML öznitelik kodlama. <b>Her zaman tırnak kullanın.</b></td></tr>
+  <tr><td>JavaScript verisi</td><td><code>&lt;script&gt;var x = VERİ;&lt;/script&gt;</code></td><td>JSON serileştirme ve <code>&lt;</code> → <code>\u003c</code>. Daha iyisi: veriyi <code>data-*</code> özniteliğinde taşıyın.</td></tr>
   <tr><td>URL parametresi</td><td><code>href="/ara?q=VERİ"</code></td><td>URL (percent) kodlama</td></tr>
-  <tr><td>URL'nin tamamı</td><td><code>href="VERİ"</code></td><td>Şema allowlist: yalnızca <code>https:</code>/<code>mailto:</code>; <code>javascript:</code> reddet</td></tr>
-  <tr><td>CSS</td><td><code>style="color: VERİ"</code></td><td>Kullanıcı verisini CSS'e koymaktan kaçın; allowlist değerler</td></tr>
+  <tr><td>URL'nin tamamı</td><td><code>href="VERİ"</code></td><td>Şema allowlist: yalnızca <code>https:</code> ve <code>mailto:</code>. <code>javascript:</code> reddedilir.</td></tr>
+  <tr><td>CSS</td><td><code>style="color: VERİ"</code></td><td>Kullanıcı verisini CSS'e koymaktan kaçının. Değerleri allowlist ile seçin.</td></tr>
 </table>
 <p><b>Neden tek bir "kaçış" fonksiyonu her yerde yetmez?</b> Tarayıcı bir sayfayı okurken birden fazla
-<b>ayrıştırıcı</b> (parser) kullanır: önce HTML ayrıştırıcısı, sonra <code>&lt;script&gt;</code> içinde JavaScript
-ayrıştırıcısı, <code>href</code> içinde URL ayrıştırıcısı. Her birinin "özel" saydığı karakterler farklıdır. HTML
-gövdesinde tehlikeli olan <code>&lt;</code> karakteridir; ama tırnaksız bir öznitelikte basit bir boşluk yeni bir
-öznitelik başlatabilir, JavaScript dizesinde ise tırnak veya ters bölü işareti dizeden çıkmaya yeter. Bir
-<code>href</code> değerinde hiçbir özel karakter olmadan bile <code>javascript:</code> şeması kod çalıştırır. Yani
-<code>html.escape</code> HTML gövdesi için doğru araçtır ama URL şemasını denetlemez. Benzetmeyle: aynı metni Türkçe,
-İngilizce ve Almanca okuyan üç kişiye veriyorsanız, her birinin dilinde "tehlikeli" anlama gelen kelimeleri ayrı ayrı
-etkisizleştirmeniz gerekir. Bu yüzden kural "veriyi <b>yerleştiği yerin diline</b> göre kodla"dır.</p>
+<b>ayrıştırıcı</b> (parser) kullanır. Önce HTML ayrıştırıcısı çalışır. Sonra <code>&lt;script&gt;</code> içinde JavaScript
+ayrıştırıcısı, <code>href</code> içinde URL ayrıştırıcısı çalışır. Her birinin özel saydığı karakterler farklıdır.
+HTML gövdesinde tehlikeli olan karakter <code>&lt;</code>'dir. Tırnaksız bir öznitelikte basit bir boşluk, yeni bir öznitelik başlatabilir.
+JavaScript dizesinde ise tırnak veya ters bölü işareti, dizeden çıkmaya yeter. Bir
+<code>href</code> değerinde özel karakter olmadan bile <code>javascript:</code> şeması kod çalıştırır. Yani
+<code>html.escape</code> HTML gövdesi için doğru araçtır, ama URL şemasını denetlemez. Bu nedenle kural şudur:
+veriyi <b>yerleştiği yerin kurallarına göre</b> kodlayın.</p>
 
 <h3>Dillere Göre Araçlar</h3>
 <pre># Python
@@ -218,23 +213,23 @@ el.textContent = veri;           // innerHTML değil
 el.setAttribute("title", veri);  // öznitelik değeri olarak güvenli (href/src/on* hariç)</pre>
 <div class="tip-box">
 <b>Modern çatıların koruması:</b> React (JSX), Angular, Vue ve Jinja2/Twig varsayılan olarak kodlar. Korumanın
-<b>kapatıldığı</b> yerler XSS'in yeniden doğduğu yerlerdir: <code>dangerouslySetInnerHTML</code>, <code>v-html</code>,
+<b>kapatıldığı</b> yerlerde XSS yeniden ortaya çıkar: <code>dangerouslySetInnerHTML</code>, <code>v-html</code>,
 Angular <code>bypassSecurityTrustHtml</code>, Jinja2 <code>|safe</code>, Twig <code>|raw</code>. Kod incelemesinde bu
 anahtar kelimeleri arayın.
 </div>
 
 <h2>4. Kullanıcıdan HTML Kabul Etmek: Temizleme (Sanitization)</h2>
 <p>Zengin metin editörü gibi durumlarda HTML'in bir kısmına izin vermek gerekir. Bu durumda kodlama değil
-<b>temizleme</b> yapılır: allowlist'teki etiket/öznitelikler korunur, gerisi silinir. Kendi regex'inizi yazmayın;
-<b>DOMPurify</b> (istemci), <b>bleach/nh3</b> (Python), <b>HTML Purifier</b> (PHP) gibi olgun kütüphaneler kullanın.</p>
+<b>temizleme</b> yapılır. Allowlist'teki etiketler ve öznitelikler korunur. Gerisi silinir. Kendi regex'inizi yazmayın.
+Olgun kütüphaneler kullanın: <b>DOMPurify</b> (istemci), <b>bleach/nh3</b> (Python), <b>HTML Purifier</b> (PHP).</p>
 <pre>// DOMPurify
 const temiz = DOMPurify.sanitize(kirli, { ALLOWED_TAGS: ["b", "i", "a", "p"], ALLOWED_ATTR: ["href"] });
 el.innerHTML = temiz;</pre>
 
 <h2>5. Content Security Policy (CSP)</h2>
-<p><b>CSP</b>, sunucunun HTTP başlığıyla tarayıcıya "bu sayfada <b>hangi kaynaklardan</b> script, stil, resim yüklenebilir"
-demesidir. XSS açığı olsa bile enjekte edilen satır içi (inline) script'in <b>çalışmasını engelleyebilir</b>. CSP ikinci
-savunma hattıdır (defense in depth), kodlamanın yerine geçmez.</p>
+<p><b>CSP</b>, sunucunun HTTP başlığıyla tarayıcıya bildirdiği bir kuraldır. Bu kural, sayfada <b>hangi kaynaklardan</b> script, stil ve resim
+yüklenebileceğini belirtir. XSS açığı olsa bile enjekte edilen satır içi (inline) script'in <b>çalışmasını engelleyebilir</b>.
+CSP ikinci savunma hattıdır (defense in depth). Kodlamanın yerine geçmez.</p>
 <pre># Önerilen: nonce tabanlı "strict" CSP
 Content-Security-Policy: script-src 'nonce-R4nd0mB4se64' 'strict-dynamic'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'
 
@@ -242,84 +237,84 @@ Content-Security-Policy: script-src 'nonce-R4nd0mB4se64' 'strict-dynamic'; objec
 &lt;script nonce="R4nd0mB4se64" src="/app.js"&gt;&lt;/script&gt;</pre>
 <table>
   <tr><th>Direktif / değer</th><th>Anlamı</th></tr>
-  <tr><td><code>'unsafe-inline'</code></td><td>Satır içi script'e izin verir → XSS korumasının çoğunu yok eder</td></tr>
-  <tr><td><code>'unsafe-eval'</code></td><td><code>eval</code>, <code>new Function</code> izni</td></tr>
-  <tr><td><code>'nonce-...'</code> / <code>'sha256-...'</code></td><td>Yalnızca bu nonce'u/hash'i taşıyan script çalışır</td></tr>
-  <tr><td><code>'strict-dynamic'</code></td><td>Güvenilen script'in yüklediği script'lere de güven</td></tr>
-  <tr><td><code>object-src 'none'</code></td><td>Eklenti (Flash vb.) tabanlı yürütmeyi kapatır</td></tr>
-  <tr><td><code>base-uri 'none'</code></td><td><code>&lt;base&gt;</code> etiketiyle göreli URL'lerin kaçırılmasını önler</td></tr>
-  <tr><td><code>report-to</code> / <code>Content-Security-Policy-Report-Only</code></td><td>İhlalleri raporla; önce engellemeden test et</td></tr>
+  <tr><td><code>'unsafe-inline'</code></td><td>Satır içi script'e izin verir. XSS korumasının çoğunu ortadan kaldırır.</td></tr>
+  <tr><td><code>'unsafe-eval'</code></td><td><code>eval</code> ve <code>new Function</code> kullanımına izin verir.</td></tr>
+  <tr><td><code>'nonce-...'</code> / <code>'sha256-...'</code></td><td>Yalnızca bu nonce'u veya hash'i taşıyan script çalışır.</td></tr>
+  <tr><td><code>'strict-dynamic'</code></td><td>Güvenilen script'in yüklediği script'lere de güvenilir.</td></tr>
+  <tr><td><code>object-src 'none'</code></td><td>Eklenti (Flash vb.) tabanlı yürütmeyi kapatır.</td></tr>
+  <tr><td><code>base-uri 'none'</code></td><td><code>&lt;base&gt;</code> etiketiyle göreli URL'lerin kaçırılmasını önler.</td></tr>
+  <tr><td><code>report-to</code> / <code>Content-Security-Policy-Report-Only</code></td><td>İhlalleri raporlar. Önce engellemeden test edin.</td></tr>
 </table>
-<p><b>Nonce neden işe yarar? — adım adım.</b></p>
+<p><b>Nonce neden işe yarar? Adım adım.</b></p>
 <ol>
-  <li>Sunucu her HTTP yanıtı için tahmin edilemez, yeni bir rastgele değer (nonce) üretir ve hem CSP başlığına hem de kendi meşru <code>&lt;script&gt;</code> etiketlerine yazar.</li>
+  <li>Sunucu her HTTP yanıtı için tahmin edilemez, yeni bir rastgele değer (nonce) üretir. Bu değeri hem CSP başlığına hem de meşru <code>&lt;script&gt;</code> etiketlerine yazar.</li>
   <li>Tarayıcı, yalnızca başlıktaki nonce ile aynı değeri taşıyan script'leri çalıştırır.</li>
-  <li>Saldırgan bir XSS açığıyla sayfaya script enjekte etse bile, o yanıt için üretilmiş nonce'u önceden bilemez; enjekte edilen script nonce taşımadığı için engellenir.</li>
+  <li>Saldırgan bir XSS açığıyla script enjekte etse bile, o yanıt için üretilen nonce'ı önceden bilemez. Enjekte edilen script nonce taşımadığı için engellenir.</li>
 </ol>
-<p>Buradan iki kural çıkar: nonce <b>her yanıtta değişmelidir</b> (sabit bir nonce, saldırganın bir kez öğrenip sonsuza
-dek kullanabileceği bir paroladır) ve önbelleğe alınan sayfalarda dikkatli olunmalıdır. Alan adı allowlist'ine dayalı eski
-tarz CSP'ler (<code>script-src https://cdn.ornek.com</code>) ise o alan adındaki herhangi bir dosyanın, örneğin eski ve
-açıklı bir JavaScript kütüphanesinin, saldırgan tarafından çağrılmasına izin verdiği için çoğu zaman beklenenden zayıftır.</p>
+<p>Buradan iki kural çıkar. Nonce <b>her yanıtta değişmelidir</b>. Sabit bir nonce, saldırganın bir kez öğrenip sürekli kullanabileceği bir paroladır.
+Önbelleğe alınan sayfalarda da dikkatli olun. Alan adı allowlist'ine dayalı eski tarz CSP'ler (<code>script-src https://cdn.ornek.com</code>)
+çoğu zaman beklenenden zayıftır. Bu alan adındaki herhangi bir dosyanın, örneğin eski ve açıklı bir JavaScript kütüphanesinin,
+saldırgan tarafından çağrılmasına izin verir.</p>
 <div class="info-box">
-<b>Diğer yardımcı önlemler:</b> Oturum çerezlerinde <code>HttpOnly</code> (JS okuyamaz), <code>Secure</code>,
-<code>SameSite</code> (Ders 13); <b>Trusted Types</b> (<code>require-trusted-types-for 'script'</code>) ile DOM sink'lerine
-yalnızca onaylı değer atanmasını zorunlu kılma. Eski <code>X-XSS-Protection</code> başlığı tarayıcılardan kaldırıldı;
-<code>X-XSS-Protection: 0</code> önerilir ve yerine CSP kullanılır.
+<b>Diğer yardımcı önlemler:</b> Oturum çerezlerinde <code>HttpOnly</code> (JS okuyamaz), <code>Secure</code> ve
+<code>SameSite</code> (Ders 13) kullanın. <b>Trusted Types</b> (<code>require-trusted-types-for 'script'</code>) ile DOM sink'lerine
+yalnızca onaylı değer atanmasını zorunlu kılın. Eski <code>X-XSS-Protection</code> başlığı tarayıcılardan kaldırıldı.
+<code>X-XSS-Protection: 0</code> önerilir. Yerine CSP kullanılır.
 </div>
 
-<h2>6. Tespit ve Test (Savunmacı Bakışı)</h2>
+<h2>6. Tespit ve Test (Savunmacı Bakış)</h2>
 <ul>
-  <li><b>SAST</b>: Semgrep/CodeQL kuralları ile <code>innerHTML</code>, <code>|safe</code>, <code>dangerouslySetInnerHTML</code> kullanımlarını bul.</li>
+  <li><b>SAST</b>: Semgrep veya CodeQL kurallarıyla <code>innerHTML</code>, <code>|safe</code> ve <code>dangerouslySetInnerHTML</code> kullanımlarını bulun.</li>
   <li><b>DAST</b>: OWASP ZAP ile kendi test ortamınızı tarayın.</li>
   <li><b>CSP raporları</b>: Üretimde engellenen script denemeleri, aktif bir saldırının veya hatalı entegrasyonun işaretidir.</li>
-  <li><b>Pratik</b>: Yalnızca izinli eğitim ortamlarında (OWASP Juice Shop, PortSwigger Web Security Academy).</li>
+  <li><b>Pratik</b>: Yalnızca izinli eğitim ortamlarında çalışın (OWASP Juice Shop, PortSwigger Web Security Academy).</li>
 </ul>
 
 <div class="info-box">
-<b>🌍 Gerçek dünyada:</b> Stored XSS'in ne kadar hızlı yayılabileceğinin klasik örneği, 2005'teki "Samy" solucanıdır:
-MySpace profiline yerleştirilen bir script, profili görüntüleyen herkesin profiline kendini kopyalıyor ve yazarı
-arkadaş olarak ekliyordu; bir günden kısa sürede bir milyonu aşkın hesaba yayıldı. Bugün XSS, hata ödül (bug bounty)
+<b>🌍 Gerçek dünyada:</b> Stored XSS'in ne kadar hızlı yayılabileceğinin klasik örneği, 2005'teki "Samy" solucanıdır.
+MySpace profiline yerleştirilen bir script, profili görüntüleyen herkesin profiline kendini kopyalıyordu. Ayrıca yazarı
+arkadaş olarak ekliyordu. Bir günden kısa sürede bir milyonu aşkın hesaba yayıldı. Bugün XSS, hata ödül (bug bounty)
 programlarında en sık raporlanan açık türleri arasındadır. Kurumsal tarafta asıl risk, müşteri destek talepleri veya
-sipariş notları gibi "müşterinin yazdığı" verilerin <b>yönetici panelinde</b> görüntülenmesidir: burada çalışan bir script
-yüksek yetkili bir oturum adına işlem yapabilir. Bu yüzden iç paneller de dış site kadar sıkı kodlama ve CSP ile korunmalıdır.
+sipariş notları gibi "müşterinin yazdığı" verilerin <b>yönetici panelinde</b> görüntülenmesidir. Burada çalışan bir script,
+yüksek yetkili bir oturum adına işlem yapabilir. Bu nedenle iç paneller de dış site kadar sıkı kodlama ve CSP ile korunmalıdır.
 </div>
 
 <div class="warn-box">
 <b>⚠️ Sık yapılan hatalar ve kavram yanılgıları</b>
 <ul>
-  <li><b>Girdide kodlamak:</b> Veriyi veritabanına kaydederken HTML-kodlamak hem çift kodlamaya (<code>&amp;amp;lt;</code>) yol açar hem de aynı verinin farklı bağlamlarda (JSON API, PDF, e-posta) kullanılmasını bozar. Doğru yer çıktıdır.</li>
-  <li><b>"HttpOnly çerez kullandığım için XSS zararsız."</b> HttpOnly yalnızca çerezin JavaScript ile okunmasını engeller; script yine kullanıcı adına istek gönderebilir, sayfayı değiştirebilir, sahte form gösterebilir.</li>
-  <li><b>"React kullanıyorum, XSS olmaz."</b> Varsayılan kodlama yalnızca metin olarak yerleştirilen veriyi korur; <code>dangerouslySetInnerHTML</code>, kullanıcı kontrollü <code>href</code> değerleri ve üçüncü taraf kütüphanelerin DOM işlemleri hâlâ risklidir.</li>
-  <li><b>Kara liste ile filtrelemek:</b> "<code>&lt;script&gt;</code> kelimesini sil" yaklaşımı, olay öznitelikleri, farklı etiketler ve kodlama varyasyonları nedeniyle tekrar tekrar aşılmıştır.</li>
-  <li><b>CSP'yi <code>'unsafe-inline'</code> ile yayımlamak:</b> Uyumluluk sorunlarını hızlıca çözer ama CSP'nin XSS'e karşı sağladığı korumanın büyük kısmını ortadan kaldırır.</li>
+  <li><b>Girdide kodlamak:</b> Veriyi veritabanına kaydederken HTML ile kodlamak iki soruna yol açar. Çift kodlamaya (<code>&amp;amp;lt;</code>) neden olur. Aynı verinin farklı bağlamlarda (JSON API, PDF, e-posta) kullanılmasını bozar. Doğru yer çıktıdır.</li>
+  <li><b>"HttpOnly çerez kullandığım için XSS zararsız."</b> HttpOnly yalnızca çerezin JavaScript ile okunmasını engeller. Script yine kullanıcı adına istek gönderebilir, sayfayı değiştirebilir ve sahte form gösterebilir.</li>
+  <li><b>"React kullanıyorum, XSS olmaz."</b> Varsayılan kodlama yalnızca metin olarak yerleştirilen veriyi korur. <code>dangerouslySetInnerHTML</code>, kullanıcı kontrollü <code>href</code> değerleri ve üçüncü taraf kütüphanelerin DOM işlemleri hâlâ risklidir.</li>
+  <li><b>Kara liste ile filtrelemek:</b> "<code>&lt;script&gt;</code> kelimesini sil" yaklaşımı, olay öznitelikleri, farklı etiketler ve kodlama değişiklikleri nedeniyle tekrar tekrar aşılmıştır.</li>
+  <li><b>CSP'yi <code>'unsafe-inline'</code> ile yayımlamak:</b> Uyumluluk sorunlarını hızlı çözer. Ancak CSP'nin XSS'e karşı sağladığı korumanın büyük kısmını ortadan kaldırır.</li>
 </ul>
 </div>
 
 <h2>✍️ Çözümlü Örnekler</h2>
 
 <div class="ex-box">
-<h4>Örnek 1 (Kolay) — Türü belirle</h4>
-<p><b>Soru:</b> Üç rapor: (a) Forum imzasına yazılan HTML, konuyu açan herkesin tarayıcısında çalışıyor. (b) Hata sayfası
+<h4>Örnek 1 (Kolay) — Türü belirleyin</h4>
+<p><b>Soru:</b> Üç rapor var. (a) Forum imzasına yazılan HTML, konuyu açan herkesin tarayıcısında çalışıyor. (b) Hata sayfası
 <code>/hata?msg=...</code> parametresini sayfaya basıyor. (c) Tek sayfalık uygulama, <code>#sekme=...</code> değerini
-<code>innerHTML</code> ile menüye yazıyor; sunucu loglarında hiçbir şey yok. Türleri nedir?</p>
-<p><b>Çözüm:</b> (a) Veri saklanıp başkalarına sunuluyor → <b>Stored</b>. (b) İstekteki veri aynı yanıtta yansıyor →
-<b>Reflected</b>. (c) Kaynak <code>location.hash</code> (fragment sunucuya gönderilmez), sink <code>innerHTML</code> →
+<code>innerHTML</code> ile menüye yazıyor. Sunucu log'larında hiçbir şey yok. Türleri nedir?</p>
+<p><b>Çözüm:</b> (a) Veri saklanıp başkalarına sunuluyor: <b>Stored</b>. (b) İstekteki veri aynı yanıtta yansıyor:
+<b>Reflected</b>. (c) Kaynak <code>location.hash</code> (fragment sunucuya gönderilmez). Sink <code>innerHTML</code>:
 <b>DOM-based</b>.</p>
 <p><b>İpucu:</b> "Veri nerede saklanıyor ve nerede koda dönüşüyor?" sorusu türü belirler.</p>
 </div>
 
 <div class="ex-box">
-<h4>Örnek 2 (Kolay) — HTML kodlamayı uygula</h4>
+<h4>Örnek 2 (Kolay) — HTML kodlamayı uygulayın</h4>
 <p><b>Soru:</b> Kullanıcı adı <code>&lt;script&gt;alert(1)&lt;/script&gt;</code> olarak kaydedilmiş. Python
-<code>html.escape</code> sonrası sayfaya giden metin nedir, tarayıcı ne gösterir?</p>
+<code>html.escape</code> uygulandıktan sonra sayfaya giden metin nedir? Tarayıcı ne gösterir?</p>
 <p><b>Çözüm:</b></p>
 <pre>&gt;&gt;&gt; html.escape("&lt;script&gt;alert(1)&lt;/script&gt;")
 '&amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt;'</pre>
-<p>Tarayıcı <code>&amp;lt;</code>'ı bir etiket başlangıcı değil "&lt;" karakteri olarak çizer. Ekranda kullanıcı adı aynen
-<b>metin olarak</b> görünür; script çalışmaz.</p>
-<p><b>Sonuç:</b> Veri korunur, anlamı değişmez; yalnızca kod olarak yorumlanması engellenir.</p>
-<p><b>Sık yapılan hata:</b> Veriyi veritabanına yazmadan önce kodlayıp, çıktıda tekrar kodlamak (çift kodlama →
-<code>&amp;amp;lt;</code> görünür) veya yalnızca girdi aşamasında "<code>&lt;script&gt;</code> kelimesini silmek" — kara liste
+<p>Tarayıcı <code>&amp;lt;</code> değerini bir etiket başlangıcı olarak değil, "&lt;" karakteri olarak çizer. Ekranda kullanıcı adı aynen
+<b>metin olarak</b> görünür. Script çalışmaz.</p>
+<p><b>Sonuç:</b> Veri korunur ve anlamı değişmez. Yalnızca kod olarak yorumlanması engellenir.</p>
+<p><b>Sık yapılan hata:</b> Veriyi veritabanına yazmadan önce kodlayıp çıktıda tekrar kodlamak. Bu çift kodlamaya yol açar ve
+<code>&amp;amp;lt;</code> görünür. Bir diğer hata: yalnızca girdi aşamasında "<code>&lt;script&gt;</code>" kelimesini silmek. Bu kara liste
 kolayca atlatılır (<code>&lt;img onerror=...&gt;</code>, <code>&lt;svg onload=...&gt;</code>).</p>
 </div>
 
@@ -329,46 +324,38 @@ kolayca atlatılır (<code>&lt;img onerror=...&gt;</code>, <code>&lt;svg onload=
 karakterlerini kodluyor. Girdi <code>x' autofocus onfocus='alert(1)</code> olursa ne olur? Nasıl düzeltilir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>Oluşan HTML: <code>&lt;input value='x' autofocus onfocus='alert(1)'&gt;</code> — tek tırnak özniteliği kapattı,
-  yeni bir olay işleyici öznitelik eklendi. Hiç <code>&lt;</code> kullanılmadığı için filtre işe yaramadı.</li>
-  <li>Düzeltme: Tırnakları da kodla (<code>'</code> → <code>&amp;#x27;</code>, <code>"</code> → <code>&amp;quot;</code>). Python
-  <code>html.escape(..., quote=True)</code> (varsayılan) ve PHP <code>ENT_QUOTES</code> bunu yapar.</li>
-  <li>Oluşan güvenli HTML: <code>&lt;input value='x&amp;#x27; autofocus onfocus=&amp;#x27;alert(1)'&gt;</code> → tüm girdi değerin içinde kalır.</li>
+  <li>Oluşan HTML: <code>&lt;input value='x' autofocus onfocus='alert(1)'&gt;</code>. Tek tırnak öznitelik değerini kapattı ve yeni bir olay işleyicisi ekledi. Hiç <code>&lt;</code> kullanılmadığı için filtre işe yaramadı.</li>
+  <li>Düzeltme: Tırnakları da kodlayın (<code>'</code> → <code>&amp;#x27;</code>, <code>"</code> → <code>&amp;quot;</code>). Python <code>html.escape(..., quote=True)</code> (varsayılan) ve PHP <code>ENT_QUOTES</code> bunu yapar.</li>
+  <li>Oluşan güvenli HTML: <code>&lt;input value='x&amp;#x27; autofocus onfocus=&amp;#x27;alert(1)'&gt;</code>. Tüm girdi değerin içinde kalır.</li>
 </ol>
-<p><b>Sonuç:</b> Bağlamın "kaçış karakteri" ne ise (burada tırnak) o mutlaka kodlanmalı.</p>
+<p><b>Sonuç:</b> Bağlamın kaçış karakteri (burada tırnak) mutlaka kodlanmalıdır.</p>
 </div>
 
 <div class="ex-box">
 <h4>Örnek 4 (Orta) — JavaScript bağlamında JSON tuzağı</h4>
 <p><b>Soru:</b> Sunucu, kullanıcı verisini şöyle gömüyor: <code>&lt;script&gt;var ayar = {{ json_dumps(veri) }};&lt;/script&gt;</code>.
-JSON geçerli bir JS ifadesi olduğundan güvenli mi?</p>
+JSON geçerli bir JS ifadesidir. Bu nedenle güvenli midir?</p>
 <p><b>Çözüm:</b></p>
 <pre>&gt;&gt;&gt; json.dumps("&lt;/script&gt;&lt;b&gt;x")
 '"&lt;/script&gt;&lt;b&gt;x"'          # &lt;/script&gt; kodlanmadı!</pre>
 <ol>
-  <li>HTML ayrıştırıcı, JS'i yorumlamadan önce <code>&lt;/script&gt;</code> dizisini görünce script bloğunu <b>kapatır</b>;
-  sonrası HTML olarak işlenir. Yani JSON tek başına yetmez.</li>
-  <li>Düzeltme A: <code>json.dumps(veri).replace("&lt;", "\\u003c")</code> (Jinja2'nin <code>|tojson</code> filtresi bunu
-  otomatik yapar).</li>
-  <li>Düzeltme B (tercih edilen): <code>&lt;div id="ayar" data-json="{{ veri_json }}"&gt;</code> ile öznitelikte (HTML kodlanmış)
-  taşı, JS'te <code>JSON.parse(el.dataset.json)</code> ile oku.</li>
+  <li>HTML ayrıştırıcı, JS'i yorumlamadan önce <code>&lt;/script&gt;</code> dizisini görür. Script bloğunu <b>kapatır</b>. Sonrası HTML olarak işlenir. Yani JSON tek başına yetmez.</li>
+  <li>Düzeltme A: <code>json.dumps(veri).replace("&lt;", "\\u003c")</code>. Jinja2'nin <code>|tojson</code> filtresi bunu otomatik yapar.</li>
+  <li>Düzeltme B (tercih edilen): <code>&lt;div id="ayar" data-json="{{ veri_json }}"&gt;</code> ile veriyi öznitelikte taşıyın (HTML kodlanmış olarak). JS'te <code>JSON.parse(el.dataset.json)</code> ile okuyun.</li>
 </ol>
-<p><b>Sonuç:</b> İç içe bağlamlarda (HTML içinde JS) her iki katmanın kuralları da sağlanmalı.</p>
+<p><b>Sonuç:</b> İç içe bağlamlarda (HTML içinde JS) her iki katmanın kuralları da sağlanmalıdır.</p>
 </div>
 
 <div class="ex-box">
 <h4>Örnek 5 (Zor) — CSP denetimi</h4>
 <p><b>Soru:</b> Bir uygulamanın CSP'si:
-<code>default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.ornek-cdn.com; img-src *</code>. Değerlendirin ve
-iyileştirilmiş bir politika önerin.</p>
+<code>default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.ornek-cdn.com; img-src *</code>. Bu politikayı değerlendirin ve iyileştirilmiş bir politika önerin.</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li><code>'unsafe-inline'</code>: Enjekte edilen satır içi script ve <code>onerror=</code> gibi olay işleyicileri
-  <b>çalışır</b> → CSP, XSS'e karşı neredeyse koruma sağlamıyor. En büyük sorun bu.</li>
-  <li>Geniş CDN izni: <code>cdn.ornek-cdn.com</code> herkesin dosya yükleyebildiği bir CDN ise, saldırgan oradan script
-  yükleyebilir (allowlist atlatma). Alan adı allowlist'leri bu yüzden zayıftır.</li>
-  <li><code>object-src</code> ve <code>base-uri</code> açıkça tanımlanmamış: <code>object-src</code> yalnızca <code>default-src 'self'</code>'e düşer (<code>'none'</code> daha sıkıdır); <code>default-src</code> ise <code>base-uri</code>'yi hiç kapsamaz.</li>
-  <li><code>img-src *</code> veri sızdırma kanalı olabilir ama XSS yürütme riski düşüktür; ikincil öncelik.</li>
+  <li><code>'unsafe-inline'</code>: Enjekte edilen satır içi script ve <code>onerror=</code> gibi olay işleyicileri <b>çalışır</b>. CSP, XSS'e karşı neredeyse koruma sağlamaz. En büyük sorun budur.</li>
+  <li>Geniş CDN izni: <code>cdn.ornek-cdn.com</code> herkesin dosya yükleyebildiği bir CDN ise saldırgan oradan script yükleyebilir. Yani allowlist atlatılır. Alan adı allowlist'leri bu yüzden zayıftır.</li>
+  <li><code>object-src</code> ve <code>base-uri</code> açıkça tanımlanmamış. <code>object-src</code> yalnızca <code>default-src 'self'</code> değerine düşer, ama <code>'none'</code> daha sıkıdır. <code>default-src</code> ise <code>base-uri</code> değerini hiç kapsamaz.</li>
+  <li><code>img-src *</code> bir veri sızdırma kanalı olabilir. XSS yürütme riski ise düşüktür. İkincil önceliktir.</li>
 </ol>
 <pre>Content-Security-Policy:
   default-src 'self';
@@ -376,42 +363,41 @@ iyileştirilmiş bir politika önerin.</p>
   object-src 'none'; base-uri 'none'; frame-ancestors 'self';
   img-src 'self' data: https://cdn.ornek-cdn.com;
   report-to csp-endpoint</pre>
-<p><b>Sonuç:</b> Satır içi script'ler nonce'lu hâle getirilir, olay işleyicileri JS dosyalarına taşınır
-(<code>addEventListener</code>). Geçiş önce <code>Content-Security-Policy-Report-Only</code> ile test edilir.</p>
-<p><b>Sık yapılan hata:</b> Nonce'u sabit (her yanıtta aynı) kullanmak — tahmin edilebilir nonce hiç nonce olmamasıyla aynıdır.</p>
+<p><b>Sonuç:</b> Satır içi script'ler nonce'lu hâle getirilir. Olay işleyicileri JS dosyalarına taşınır (<code>addEventListener</code>). Geçiş önce <code>Content-Security-Policy-Report-Only</code> ile test edilir.</p>
+<p><b>Sık yapılan hata:</b> Nonce'ı sabit (her yanıtta aynı) kullanmak. Tahmin edilebilir bir nonce, hiç nonce olmamasıyla aynıdır.</p>
 </div>
 
 <h2>📝 Alıştırmalar</h2>
 <ol>
   <li>DOM-based XSS'i WAF neden çoğu zaman göremez?
-    <details><summary>Cevabı göster</summary>Veri URL fragment'ında (#) olabilir ve sunucuya hiç gönderilmez; tüm işlem tarayıcıda gerçekleşir.</details></li>
+    <details><summary>Cevabı göster</summary>Veri URL fragment'ında (#) olabilir. Fragment sunucuya hiç gönderilmez. Tüm işlem tarayıcıda gerçekleşir.</details></li>
   <li><code>&lt;a href="{{ url }}"&gt;</code> şablonunda HTML kodlama neden yetmez?
-    <details><summary>Cevabı göster</summary><code>javascript:</code> şemasında özel karakter gerekmez; kodlama onu değiştirmez. URL şeması allowlist (https, mailto) ile doğrulanmalı.</details></li>
+    <details><summary>Cevabı göster</summary><code>javascript:</code> şemasında özel karakter gerekmez. Kodlama onu değiştirmez. URL şeması allowlist ile (https, mailto) doğrulanmalıdır.</details></li>
   <li>HttpOnly çerez XSS'i engeller mi?
-    <details><summary>Cevabı göster</summary>Hayır. Yalnızca çerezin JS ile okunmasını engeller; saldırgan kodu yine kullanıcı adına istek gönderebilir. Etkiyi azaltır, açığı kapatmaz.</details></li>
+    <details><summary>Cevabı göster</summary>Hayır. Yalnızca çerezin JS ile okunmasını engeller. Saldırgan kodu yine kullanıcı adına istek gönderebilir. Etkiyi azaltır, açığı kapatmaz.</details></li>
   <li>React'te hangi API XSS riskini geri getirir?
-    <details><summary>Cevabı göster</summary><code>dangerouslySetInnerHTML</code> (ayrıca kullanıcı kontrollü <code>href</code> değerleri).</details></li>
+    <details><summary>Cevabı göster</summary><code>dangerouslySetInnerHTML</code>. Ayrıca kullanıcı kontrollü <code>href</code> değerleri.</details></li>
   <li>Stored XSS yönetici panelinde görüntüleniyorsa neden daha kritiktir?
-    <details><summary>Cevabı göster</summary>Kod yöneticinin yetkileriyle çalışır; kullanıcı oluşturma, ayar değiştirme gibi işlemler yapılabilir — yetki yükseltmeye dönüşür.</details></li>
+    <details><summary>Cevabı göster</summary>Kod yöneticinin yetkileriyle çalışır. Kullanıcı oluşturma veya ayar değiştirme gibi işlemler yapılabilir. Bu, yetki yükseltmeye dönüşür.</details></li>
 </ol>
 
 <div class="sum-box">
 <b>📌 Özet</b>
 <ul>
-  <li>XSS = veri, sayfada kod olarak çalışır. Türler: reflected, stored, DOM-based.</li>
-  <li>Ana savunma: <b>çıktıda, bağlama uygun kodlama</b> + otomatik kodlayan şablon motorları.</li>
-  <li>DOM'da <code>textContent</code>/<code>setAttribute</code>; HTML gerekiyorsa DOMPurify ile temizle.</li>
-  <li>CSP (nonce + strict-dynamic, unsafe-inline yok) ikinci savunma hattıdır; HttpOnly ve Trusted Types etkiyi sınırlar.</li>
+  <li>XSS, verinin sayfada kod olarak çalışmasıdır. Türler: reflected, stored, DOM-based.</li>
+  <li>Ana savunma: <b>çıktıda, bağlama uygun kodlama</b> ve otomatik kodlayan şablon motorları.</li>
+  <li>DOM'da <code>textContent</code> veya <code>setAttribute</code> kullanın. HTML gerekiyorsa DOMPurify ile temizleyin.</li>
+  <li>CSP (nonce ve strict-dynamic, unsafe-inline yok) ikinci savunma hattıdır. HttpOnly ve Trusted Types etkiyi sınırlar.</li>
 </ul>
 </div>
 
 <details style="background:#f8f9fa;border-left:4px solid #b71c1c;padding:12px 16px;margin:18px 0;border-radius:4px;">
   <summary style="font-weight:600;color:#b71c1c;cursor:pointer;">📝 Mini Sorular — XSS</summary>
   <ol style="margin-top:10px;">
-    <li>Source ve sink nedir?<details><summary>İpucu</summary>Source: saldırgan kontrollü verinin girdiği yer; sink: verinin koda dönüşebildiği API</details></li>
-    <li>htmlspecialchars'ta neden ENT_QUOTES?<details><summary>İpucu</summary>Tek tırnağı da kodlamak için (öznitelik bağlamı)</details></li>
-    <li>'unsafe-inline' neden tehlikeli?<details><summary>İpucu</summary>Enjekte edilen satır içi script'lerin çalışmasına izin verir</details></li>
-    <li>Kara liste filtreleme neden yetersiz?<details><summary>İpucu</summary>Sayısız alternatif etiket/olay/kodlama ile atlatılabilir</details></li>
+    <li>Source ve sink nedir?<details><summary>İpucu</summary>Source: saldırgan kontrollü verinin girdiği yer. Sink: verinin koda dönüşebildiği API.</details></li>
+    <li>htmlspecialchars'ta neden ENT_QUOTES kullanılır?<details><summary>İpucu</summary>Tek tırnağı da kodlamak için (öznitelik bağlamı).</details></li>
+    <li>'unsafe-inline' neden tehlikelidir?<details><summary>İpucu</summary>Enjekte edilen satır içi script'lerin çalışmasına izin verir.</details></li>
+    <li>Kara liste filtreleme neden yetersizdir?<details><summary>İpucu</summary>Sayısız alternatif etiket, olay ve kodlama ile atlatılabilir.</details></li>
   </ol>
 </details>
 
@@ -421,7 +407,7 @@ iyileştirilmiş bir politika önerin.</p>
   <a href="/blog/siber/data13/index.html">Ders 13: CSRF, Session ve Cookie →</a>
 </div>
             </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

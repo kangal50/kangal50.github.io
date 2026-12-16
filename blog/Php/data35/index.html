@@ -137,17 +137,17 @@
 <div class="hedef-kutu">
 <b>🎯 Bu derste öğreneceklerin</b>
 <ul>
-<li>Cache (önbellek) kavramını, isabet (hit) / ıskalama (miss) oranını ve ortalama yanıt süresine etkisini hesaplamayı,</li>
-<li>Cache stratejilerini: cache-aside, write-through, write-behind,</li>
-<li>TTL, invalidation (geçersiz kılma) ve "cache stampede" sorununu,</li>
-<li>Redis temel komutlarını (<code>GET</code>, <code>SET</code>, <code>EXPIRE</code>, <code>INCR</code>, <code>DEL</code>) ve PHP'den kullanımını,</li>
-<li>Session'ları Redis'te tutmayı, OPcache'i ve HTTP cache başlıklarını (<code>ETag</code>, <code>Cache-Control</code>).</li>
+<li>Cache (önbellek) kavramını ve isabet (hit) / ıskalama (miss) oranını öğrenmek. Bu oranın ortalama yanıt süresine etkisini hesaplamak.</li>
+<li>Cache stratejilerini öğrenmek: cache-aside, write-through, write-behind.</li>
+<li>TTL, invalidation (geçersiz kılma) ve "cache stampede" sorununu anlamak.</li>
+<li>Redis temel komutlarını (<code>GET</code>, <code>SET</code>, <code>EXPIRE</code>, <code>INCR</code>, <code>DEL</code>) öğrenmek ve PHP'den kullanmak.</li>
+<li>Session'ları Redis'te tutmak, OPcache'i ve HTTP cache başlıklarını (<code>ETag</code>, <code>Cache-Control</code>) kullanmak.</li>
 </ul>
 </div>
 
 <h3>1. Sezgi: Pahalı cevabı bir kez hesapla, sonra hatırla</h3>
-<p><b>Cache</b>, sık kullanılan ve üretmesi pahalı (yavaş veritabanı sorgusu, dış API çağrısı, ağır hesaplama) bir sonucun, ona daha hızlı erişilebilen bir yerde geçici kopyasını tutmaktır. İstenen veri cache'te varsa buna <b>hit</b> (isabet), yoksa <b>miss</b> (ıskalama) denir.</p>
-<p>"Bilgisayar biliminde iki zor şey vardır: cache invalidation ve isim vermek." — Cache hızlıdır ama veri <b>bayatlayabilir</b> (stale): veritabanı güncellendiğinde cache'teki kopya eski kalır. Tüm cache tasarımı, <b>hız ile güncellik arasındaki dengeyi</b> kurmaktır.</p>
+<p><b>Cache</b> (önbellek), sık kullanılan ve üretmesi pahalı bir sonucun kopyasını, daha hızlı erişilen bir yerde tutmaktır. Pahalı sonuç; yavaş bir veritabanı sorgusu, dış API çağrısı veya ağır bir hesaplama olabilir. İstenen veri cache'te varsa buna <b>hit</b> (isabet) denir. Yoksa <b>miss</b> (ıskalama) denir.</p>
+<p>Cache hızlıdır. Ancak veri <b>bayatlayabilir</b> (stale). Veritabanı güncellendiğinde cache'teki kopya eski kalır. Cache tasarımının amacı, <b>hız ile güncellik arasında denge</b> kurmaktır.</p>
 
 <div class="viz-card">
   <div class="viz-title">⚡ Şekil 1 — Katmanlı cache (istemciden veritabanına)</div>
@@ -171,22 +171,22 @@
 </div>
 
 <h3>2. Isabet oranı ve ortalama süre</h3>
-<p><b>Isabet oranı</b> (hit ratio) h = hit sayısı / toplam istek. Cache okuma süresi t<sub>c</sub>, kaynak (DB) süresi t<sub>db</sub> ise, miss'te önce cache'e bakılıp sonra DB'ye gidildiği için:</p>
+<p><b>Isabet oranı</b> (hit ratio) h = hit sayısı / toplam istek. Cache okuma süresi t<sub>c</sub>, kaynak (DB) süresi t<sub>db</sub> olsun. Miss durumunda önce cache'e bakılır, sonra DB'ye gidilir:</p>
 <p style="text-align:center"><b>Ortalama süre = h × t<sub>c</sub> + (1 − h) × (t<sub>c</sub> + t<sub>db</sub>) = t<sub>c</sub> + (1 − h) × t<sub>db</sub></b></p>
-<p>Formül, performansın asıl olarak <b>miss oranına</b> bağlı olduğunu gösterir: h'yi %90'dan %99'a çıkarmak, DB'ye giden yükü 10 kat azaltır.</p>
+<p>Formül, ortalama sürenin asıl olarak <b>miss oranına</b> bağlı olduğunu gösterir. h değerini %90'dan %99'a çıkarmak, DB'ye giden yükü 10 kat azaltır.</p>
 
 <h3>3. Cache stratejileri</h3>
 <table>
 <tr><th>Strateji</th><th>Okuma</th><th>Yazma</th><th>Artı / Eksi</th></tr>
-<tr><td><b>Cache-aside</b> (lazy loading)</td><td>Uygulama önce cache'e bakar; miss'te DB'den okur ve cache'e yazar</td><td>DB'ye yaz, cache anahtarını <b>sil</b></td><td>En yaygın ve basit. İlk istek yavaş; kısa süreli bayat veri mümkün.</td></tr>
-<tr><td><b>Write-through</b></td><td>Cache'ten</td><td>DB'ye ve cache'e <b>aynı anda</b> yaz</td><td>Cache hep güncel; her yazma biraz yavaşlar, hiç okunmayacak veriyi de cache'ler.</td></tr>
-<tr><td><b>Write-behind</b> (write-back)</td><td>Cache'ten</td><td>Önce cache'e yaz, DB'ye sonradan toplu yaz</td><td>Çok hızlı yazma; cache çökerse veri kaybı riski.</td></tr>
+<tr><td><b>Cache-aside</b> (lazy loading)</td><td>Uygulama önce cache'e bakar. Miss olursa DB'den okur ve cache'e yazar.</td><td>DB'ye yazar ve cache anahtarını <b>siler</b>.</td><td>En yaygın ve basit yöntemdir. İlk istek yavaştır. Kısa süreli bayat veri olabilir.</td></tr>
+<tr><td><b>Write-through</b></td><td>Cache'ten okunur.</td><td>DB'ye ve cache'e <b>aynı anda</b> yazılır.</td><td>Cache her zaman güncel kalır. Her yazma biraz yavaşlar. Hiç okunmayacak veri de cache'e yazılır.</td></tr>
+<tr><td><b>Write-behind</b> (write-back)</td><td>Cache'ten okunur.</td><td>Önce cache'e yazılır. DB'ye sonra toplu olarak yazılır.</td><td>Yazma çok hızlıdır. Cache çökerse veri kaybolabilir.</td></tr>
 </table>
-<p><b>TTL</b> (Time To Live — yaşam süresi): Anahtarın kaç saniye sonra otomatik silineceğidir. TTL, invalidation'ı unuttuğun durumlara karşı bir emniyet kemeridir: veri en fazla TTL kadar bayat kalır.</p>
-<p><b>Invalidation</b>: Veri değiştiğinde ilgili cache girdisini silmek veya güncellemek. Cache-aside'da güncellemek yerine <b>silmek</b> tercih edilir; böylece eşzamanlı iki yazmanın cache'e ters sırayla yazılıp eski değeri bırakması riski azalır.</p>
+<p><b>TTL</b> (Time To Live, yaşam süresi): Anahtarın kaç saniye sonra otomatik silineceğidir. Invalidation yapmayı unuttuğunuzda TTL yedek koruma sağlar. Veri en fazla TTL kadar bayat kalır.</p>
+<p><b>Invalidation</b> (geçersiz kılma): Veri değiştiğinde ilgili cache girdisini siler veya günceller. Cache-aside'da <b>silme</b> tercih edilir. Böylece iki eşzamanlı yazmanın cache'e ters sırayla yazıp eski değeri bırakma riski azalır.</p>
 
 <h3>4. Redis'e giriş</h3>
-<p><b>Redis</b>, veriyi RAM'de tutan, anahtar-değer (key-value) tabanlı, çok hızlı bir veri deposudur. String'in yanında liste, küme (set), hash ve sıralı küme (sorted set) tiplerini destekler; komutları tek iş parçacığında sırayla işlediği için <code>INCR</code> gibi komutlar <b>atomiktir</b> (iki istemci aynı anda artırsa da sayı kaybolmaz).</p>
+<p><b>Redis</b>, veriyi RAM'de tutan, anahtar-değer (key-value) tabanlı ve çok hızlı bir veri deposudur. String, liste, küme (set), hash ve sıralı küme (sorted set) tiplerini destekler. Komutları tek iş parçacığında sırayla işler. Bu nedenle <code>INCR</code> gibi komutlar <b>atomiktir</b>. İki istemci aynı anda artırsa bile sayı kaybolmaz.</p>
 <pre><code>127.0.0.1:6379&gt; SET urun:42 "{\"ad\":\"Kalem\",\"fiyat\":12.5}" EX 300
 OK
 127.0.0.1:6379&gt; GET urun:42
@@ -201,7 +201,7 @@ OK
 (integer) 1
 127.0.0.1:6379&gt; GET urun:42
 (nil)</code></pre>
-<p><b>Anahtar adlandırma</b>: <code>nesne:id:alan</code> biçimi (<code>urun:42</code>, <code>kullanici:7:sepet</code>) okunurluk ve toplu yönetim sağlar. <code>TTL</code> komutu kalan süreyi verir; anahtar yoksa <code>-2</code>, süresizse <code>-1</code> döner.</p>
+<p><b>Anahtar adlandırma</b>: <code>nesne:id:alan</code> biçimini kullanın (<code>urun:42</code>, <code>kullanici:7:sepet</code>). Bu biçim okunurluğu ve toplu yönetimi kolaylaştırır. <code>TTL</code> komutu kalan süreyi verir. Anahtar yoksa <code>-2</code>, süresizse <code>-1</code> döner.</p>
 
 <h3>5. PHP'de cache-aside (phpredis)</h3>
 <pre><code>&lt;?php
@@ -236,23 +236,23 @@ function urunGuncelle(PDO $pdo, Redis $redis, int $id, float $fiyat): void
 }</code></pre>
 
 <h3>6. Session'ları Redis'te tutmak</h3>
-<p>PHP varsayılan olarak session'ları sunucunun diskinde dosya olarak saklar. Birden fazla web sunucusu (load balancer arkasında) çalıştığında, kullanıcının bir sonraki isteği farklı sunucuya düşerse oturumu "kaybolur". Session'ları ortak bir Redis'te tutmak bunu çözer:</p>
+<p>PHP varsayılan olarak session'ları sunucunun diskinde dosya olarak saklar. Birden fazla web sunucusu bir load balancer arkasında çalışıyorsa, sonraki istek farklı bir sunucuya gidebilir. Bu durumda oturum kaybolur. Session'ları ortak bir Redis'te tutmak bu sorunu çözer:</p>
 <pre><code>; php.ini (phpredis eklentisi gerekir)
 session.save_handler = redis
 session.save_path    = "tcp://127.0.0.1:6379?prefix=sess:"
 session.gc_maxlifetime = 1440      ; 24 dakika; Redis anahtarına TTL olarak uygulanır</code></pre>
-<p>Uygulama kodu değişmez: <code>session_start()</code> ve <code>$_SESSION</code> aynen kullanılır.</p>
+<p>Uygulama kodu değişmez. <code>session_start()</code> ve <code>$_SESSION</code> aynen kullanılır.</p>
 
 <h3>7. OPcache ve HTTP cache</h3>
-<p><b>OPcache</b>: PHP her istekte <code>.php</code> dosyalarını ayrıştırıp (parse) <b>opcode</b>'a (PHP sanal makinesinin çalıştırdığı ara kod) derler. OPcache bu derlenmiş kodu paylaşımlı bellekte tutar; böylece derleme her istekte tekrarlanmaz. Production'da açık olmalıdır.</p>
+<p><b>OPcache</b>: PHP her istekte <code>.php</code> dosyalarını ayrıştırır (parse) ve <b>opcode</b>'a derler. Opcode, PHP sanal makinesinin çalıştırdığı ara koddur. OPcache bu derlenmiş kodu paylaşımlı bellekte tutar. Böylece derleme her istekte tekrarlanmaz. Production ortamında açık olmalıdır.</p>
 <pre><code>opcache.enable=1
 opcache.memory_consumption=128
 opcache.max_accelerated_files=20000
 opcache.validate_timestamps=0   ; production: dosya değişikliğini kontrol etme (deploy'da PHP-FPM reload)</code></pre>
-<p><b>HTTP cache</b>: Tarayıcı ve CDN'lerin yanıtı saklamasını sağlar; sunucuya hiç istek gelmeyebilir.</p>
+<p><b>HTTP cache</b>: Tarayıcı ve CDN'ler yanıtı saklar. Bu durumda sunucuya hiç istek gelmeyebilir.</p>
 <ul>
-<li><code>Cache-Control: public, max-age=3600</code> — 1 saat boyunca sormadan kullan. <code>private</code> sadece tarayıcı saklasın (kişisel veri), <code>no-store</code> hiç saklama.</li>
-<li><b>ETag</b>: Yanıt içeriğinin "parmak izi". Tarayıcı bir sonraki istekte <code>If-None-Match: "&lt;etag&gt;"</code> gönderir; içerik değişmediyse sunucu gövdesiz <code>304 Not Modified</code> döner → bant genişliği kazancı.</li>
+<li><code>Cache-Control: public, max-age=3600</code>: 1 saat boyunca sunucuya sorulmadan kullanılır. <code>private</code> yalnızca tarayıcının saklamasına izin verir (kişisel veri için). <code>no-store</code> hiçbir yerde saklamaz.</li>
+<li><b>ETag</b>: Yanıt içeriğinin parmak izidir. Tarayıcı bir sonraki istekte <code>If-None-Match: "&lt;etag&gt;"</code> gönderir. İçerik değişmediyse sunucu gövdesiz <code>304 Not Modified</code> döner. Bu, bant genişliğinden tasarruf sağlar.</li>
 </ul>
 <pre><code>&lt;?php
 $govde = json_encode($urunler, JSON_UNESCAPED_UNICODE);
@@ -272,52 +272,52 @@ echo $govde;</code></pre>
 
 <div class="ornek">
 <h4>Örnek 1 (kolay) — Ortalama yanıt süresi</h4>
-<p><b>Soru:</b> Redis okuma 1 ms, DB sorgusu 50 ms. 1000 isteğin 900'ü hit. Ortalama süre nedir? Cache olmasaydı?</p>
+<p><b>Soru:</b> Redis okuması 1 ms sürüyor. DB sorgusu 50 ms sürüyor. 1000 isteğin 900'ü hit. Ortalama süre nedir? Cache olmasaydı ne olurdu?</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>h = 900 / 1000 = 0,9.</li>
 <li>Hit'ler: 900 × 1 = 900 ms. Miss'ler: 100 × (1 + 50) = 5100 ms. Toplam 6000 ms.</li>
 <li>Ortalama = 6000 / 1000 = 6 ms. Formülle: 1 + (1 − 0,9) × 50 = 1 + 5 = 6 ms.</li>
-<li>Cache yokken her istek 50 ms.</li>
+<li>Cache yokken her istek 50 ms sürer.</li>
 </ol>
-<p><b>Sonuç:</b> 6 ms; yaklaşık 50 / 6 ≈ 8,3 kat hızlanma. DB'ye giden sorgu sayısı 1000'den 100'e düşer.</p>
-<div class="ipucu">💡 h = 0,99 olsaydı: 1 + 0,01 × 50 = 1,5 ms. Son yüzde puanlar en büyük kazancı getirir.</div>
+<p><b>Sonuç:</b> Ortalama 6 ms. Yaklaşık 50 / 6 ≈ 8,3 kat hızlanma. DB'ye giden sorgu sayısı 1000'den 100'e düşer.</p>
+<div class="ipucu">💡 h = 0,99 olsaydı ortalama 1 + 0,01 × 50 = 1,5 ms olurdu. Hit oranındaki son yüzde puanlar en büyük kazancı verir.</div>
 </div>
 
 <div class="ornek">
 <h4>Örnek 2 (kolay) — Redis komut çıktıları</h4>
-<p><b>Soru:</b> Boş bir Redis'te sırayla çalıştırılan komutların çıktıları nedir? <code>INCR a</code>, <code>INCR a</code>, <code>INCRBY a 10</code>, <code>GET a</code>, <code>TTL a</code>, <code>EXPIRE a 30</code>, <code>TTL a</code>, <code>TTL yok</code></p>
+<p><b>Soru:</b> Boş bir Redis'te şu komutlar sırayla çalıştırılıyor: <code>INCR a</code>, <code>INCR a</code>, <code>INCRBY a 10</code>, <code>GET a</code>, <code>TTL a</code>, <code>EXPIRE a 30</code>, <code>TTL a</code>, <code>TTL yok</code>. Çıktılar nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>Olmayan anahtar 0 kabul edilir: <code>INCR a</code> → 1, tekrar → 2.</li>
-<li><code>INCRBY a 10</code> → 12. <code>GET a</code> → <code>"12"</code> (Redis değeri string olarak saklar).</li>
-<li>Süre verilmediği için <code>TTL a</code> → -1. <code>EXPIRE a 30</code> → 1 (başarılı). Hemen <code>TTL a</code> → 30.</li>
+<li>Olmayan anahtar 0 kabul edilir. <code>INCR a</code> → 1. Tekrar çalıştırılınca → 2.</li>
+<li><code>INCRBY a 10</code> → 12. <code>GET a</code> → <code>"12"</code>. Redis değeri string olarak saklar.</li>
+<li>Süre verilmediği için <code>TTL a</code> → -1. <code>EXPIRE a 30</code> → 1 (başarılı). Hemen ardından <code>TTL a</code> → 30.</li>
 <li><code>TTL yok</code> → -2 (anahtar yok).</li>
 </ol>
 <p><b>Sonuç:</b> 1, 2, 12, "12", -1, 1, 30, -2</p>
-<div class="ipucu">💡 Sayaç + süre için <code>INCR</code> ve <code>EXPIRE</code>'ı ayrı çalıştırmak, arada süreç çökerse süresiz anahtar bırakabilir; <code>MULTI/EXEC</code> veya Lua betiğiyle atomik yap.</div>
+<div class="ipucu">💡 Sayaç ve süreyi ayrı komutlarla yazmak risklidir. Arada süreç çökerse süresiz anahtar kalabilir. <code>MULTI/EXEC</code> veya Lua betiğiyle işlemi atomik yapın.</div>
 </div>
 
 <div class="ornek">
 <h4>Örnek 3 (orta) — Bayat veri hatası</h4>
-<p><b>Soru:</b> Admin ürün fiyatını 12,5'ten 15'e güncelledi ama kullanıcılar 5 dakika boyunca eski fiyatı gördü. Kodda <code>UPDATE</code> var ama başka bir şey yok. Neden ve nasıl düzeltilir?</p>
+<p><b>Soru:</b> Admin ürün fiyatını 12,5'ten 15'e güncelledi. Kullanıcılar 5 dakika boyunca eski fiyatı gördü. Kodda <code>UPDATE</code> var, başka bir şey yok. Neden olur ve nasıl düzeltilir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>Cache-aside'da okuma yolu cache'e bakar; anahtar silinmediği için TTL (300 sn) dolana kadar eski JSON dönmeye devam eder.</li>
-<li>Düzeltme: Yazma yolunda invalidation — <code>UPDATE</code>'ten sonra <code>$redis-&gt;del("urun:$id")</code> (Bölüm 5'teki <code>urunGuncelle</code>).</li>
-<li>Sıra önemlidir: önce DB güncellenir, sonra cache silinir. Tersi yapılırsa, silme ile UPDATE arasında gelen bir okuma eski değeri DB'den alıp tekrar cache'e yazabilir.</li>
+<li>Cache-aside okuma yolu önce cache'e bakar. Anahtar silinmediği için TTL (300 sn) dolana kadar eski JSON döner.</li>
+<li>Düzeltme: Yazma yolunda invalidation yapın. <code>UPDATE</code>'ten sonra <code>$redis-&gt;del("urun:$id")</code> çalıştırın (Bölüm 5'teki <code>urunGuncelle</code>).</li>
+<li>Sıra önemlidir: Önce DB güncellenir, sonra cache silinir. Tersi yapılırsa, silme ile UPDATE arasındaki bir okuma eski değeri DB'den alıp cache'e tekrar yazabilir.</li>
 </ol>
-<p><b>Sonuç:</b> Fiyat değişikliği bir sonraki istekte görünür; TTL yalnızca unutulmuş invalidation'lar için emniyet kemeri olarak kalır.</p>
-<div class="ipucu">💡 Ürün listesi gibi birden çok anahtarı etkileyen değişikliklerde "versiyonlu anahtar" kullan: <code>urunler:v{$versiyon}:sayfa:1</code>; güncellemede <code>INCR urunler:versiyon</code> tüm eski sayfaları tek hamlede geçersiz kılar.</div>
+<p><b>Sonuç:</b> Fiyat değişikliği bir sonraki istekte görünür. TTL yalnızca unutulmuş invalidation'lar için yedek korumadır.</p>
+<div class="ipucu">💡 Ürün listesi gibi birden çok anahtarı etkileyen değişikliklerde versiyonlu anahtar kullanın: <code>urunler:v{$versiyon}:sayfa:1</code>. Güncellemede <code>INCR urunler:versiyon</code> çalıştırılınca tüm eski sayfalar geçersiz olur.</div>
 </div>
 
 <div class="ornek">
 <h4>Örnek 4 (orta) — Cache stampede ve kilit</h4>
-<p><b>Soru:</b> Ana sayfa verisi 2 saniyede hesaplanıyor ve saniyede 500 istek alıyor. TTL dolduğu an ne olur? Nasıl önlenir?</p>
+<p><b>Soru:</b> Ana sayfa verisi 2 saniyede hesaplanıyor. Saniyede 500 istek geliyor. TTL dolduğunda ne olur? Nasıl önlenir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>TTL dolduğunda, ilk istek veriyi yeniden hesaplarken 2 saniye geçer. Bu sürede gelen 500 × 2 = 1000 istek de miss alır ve <b>hepsi</b> aynı ağır sorguyu çalıştırır → DB çöker. Buna <b>cache stampede</b> (izdiham) denir.</li>
-<li>Çözüm: Yalnızca bir sürecin yeniden hesaplamasına izin veren kısa süreli kilit:</li>
+<li>TTL dolduğunda ilk istek veriyi yeniden hesaplar. Bu 2 saniye sürer. Bu sürede gelen 500 × 2 = 1000 istek de miss alır. Hepsi aynı ağır sorguyu çalıştırır ve DB çöker. Bu duruma <b>cache stampede</b> denir.</li>
+<li>Çözüm: Yalnızca bir sürecin yeniden hesaplamasına izin veren kısa süreli kilit kullanın:</li>
 </ol>
 <pre><code>&lt;?php
 $veri = $redis-&gt;get('anasayfa');
@@ -332,39 +332,39 @@ if ($veri === false) {
         $veri = $redis-&gt;get('anasayfa') ?: json_encode(['durum' =&gt; 'hazırlanıyor']);
     }
 }</code></pre>
-<p><b>Sonuç:</b> Ağır sorgu 1000 kez yerine 1 kez çalışır. Ek önlemler: TTL'ye rastgele "jitter" eklemek (Bölüm 5) ve süresi dolmadan arka planda yenilemek.</p>
-<div class="ipucu">💡 Kilidin <code>EX</code> süresi olmalı; yoksa kilidi alan süreç çökerse kilit sonsuza kadar kalır ve cache hiç dolmaz.</div>
+<p><b>Sonuç:</b> Ağır sorgu 1000 kez yerine 1 kez çalışır. Ek önlemler: TTL'ye rastgele jitter eklemek (Bölüm 5) ve süresi dolmadan arka planda yenilemek.</p>
+<div class="ipucu">💡 Kilidin <code>EX</code> süresi olmalıdır. Yoksa kilidi alan süreç çökerse kilit sonsuza kadar kalır ve cache hiç dolmaz.</div>
 </div>
 
 <div class="ornek">
 <h4>Örnek 5 (zor) — ETag ile bant genişliği kazancı</h4>
-<p><b>Soru:</b> <code>/api/urunler</code> yanıtı 200 KB ve dakikada bir değişiyor. Bir mobil uygulama her 10 saniyede istek atıyor. Bölüm 7'deki ETag koduyla bir saatte aktarılan gövde verisi ne kadar azalır? (<code>max-age</code>'i yok say; her istek sunucuya ulaşsın.)</p>
+<p><b>Soru:</b> <code>/api/urunler</code> yanıtı 200 KB ve dakikada bir değişiyor. Mobil uygulama her 10 saniyede istek atıyor. Bölüm 7'deki ETag koduyla bir saatte aktarılan veri ne kadar azalır? (<code>max-age</code> değerini yok sayın. Her istek sunucuya ulaşsın.)</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Bir saatte istek sayısı: 3600 / 10 = 360.</li>
 <li>ETag yokken: 360 × 200 KB = 72 000 KB ≈ 70,3 MB.</li>
-<li>Veri dakikada bir değişir → saatte 60 farklı sürüm. Her değişiklikten sonraki ilk istek 200 tam yanıt (200 KB), aynı dakikadaki diğer 5 istek 304 (gövdesiz).</li>
-<li>ETag ile: 60 × 200 KB = 12 000 KB ≈ 11,7 MB. Kazanç: 72 000 − 12 000 = 60 000 KB → %83,3 azalma (6 istekte 5'i 304).</li>
+<li>Veri dakikada bir değişir. Saatte 60 farklı sürüm oluşur. Her değişiklikten sonraki ilk istek 200 tam yanıt alır (200 KB). Aynı dakikadaki diğer 5 istek 304 alır (gövdesiz).</li>
+<li>ETag ile: 60 × 200 KB = 12 000 KB ≈ 11,7 MB. Kazanç: 72 000 − 12 000 = 60 000 KB. Bu, %83,3 azalmadır (6 istekten 5'i 304).</li>
 </ol>
-<p><b>Sonuç:</b> Aktarılan gövde 72 000 KB'tan 12 000 KB'a düşer (%83 tasarruf).</p>
-<div class="ipucu">💡 Bu ETag yöntemi bant genişliğini azaltır ama sunucu yine de gövdeyi <b>üretip</b> hash'ler. Üretim maliyetini de kesmek için ETag'i (ör. <code>updated_at</code> zaman damgası) Redis'te tutup gövdeyi hiç üretmeden 304 dönebilirsin.</div>
+<p><b>Sonuç:</b> Aktarılan veri 72 000 KB'tan 12 000 KB'a düşer. Bu, %83 tasarruftur.</p>
+<div class="ipucu">💡 ETag yöntemi bant genişliğini azaltır. Ancak sunucu yine gövdeyi üretir ve hash'ler. Üretim maliyetini de azaltmak için ETag'i (ör. <code>updated_at</code> zaman damgası) Redis'te tutabilirsiniz. Böylece gövde hiç üretilmeden 304 döner.</div>
 </div>
 <h3>📝 Alıştırmalar</h3>
 <ol>
-<li>t<sub>c</sub> = 1 ms, t<sub>db</sub> = 80 ms. Ortalama sürenin 5 ms'nin altında olması için isabet oranı en az kaç olmalı?
-<details><summary>Cevabı göster</summary>1 + (1 − h) × 80 &lt; 5 → (1 − h) &lt; 0,05 → h &gt; 0,95, yani %95'ten büyük.</details></li>
-<li>Kullanıcıya özel bir "sepetim" sayfası için hangi Cache-Control değerini kullanırsın?
-<details><summary>Cevabı göster</summary><code>private, no-cache</code> veya hassasiyete göre <code>no-store</code>; <code>public</code> kullanmak CDN'in bir kullanıcının sepetini başkasına göstermesine yol açabilir.</details></li>
+<li>t<sub>c</sub> = 1 ms, t<sub>db</sub> = 80 ms. Ortalama süre 5 ms'nin altında olacaksa isabet oranı en az kaç olmalı?
+<details><summary>Cevabı göster</summary>1 + (1 − h) × 80 &lt; 5 → (1 − h) &lt; 0,05 → h &gt; 0,95. Yani %95'ten büyük olmalı.</details></li>
+<li>Kullanıcıya özel "sepetim" sayfası için hangi Cache-Control değerini kullanırsın?
+<details><summary>Cevabı göster</summary><code>private, no-cache</code> veya hassasiyete göre <code>no-store</code>. <code>public</code> kullanılırsa CDN, bir kullanıcının sepetini başka bir kullanıcıya gösterebilir.</details></li>
 <li>Bir IP için dakikalık istek sayacını Redis'te nasıl tutarsın? (İpucu: 26. ders)
-<details><summary>Cevabı göster</summary>Anahtar <code>"rl:$ip:" . intdiv(time(), 60)</code>; <code>INCR</code> ve ilk artırmada <code>EXPIRE 60</code>; değer limiti aşarsa 429.</details></li>
-<li>Production'da <code>opcache.validate_timestamps=0</code> iken yeni kodu yükledin ama değişiklik görünmüyor. Neden ve ne yapmalısın?
-<details><summary>Cevabı göster</summary>OPcache dosya değişikliğini kontrol etmiyor, eski opcode'u çalıştırıyor. PHP-FPM'i yeniden yükle (<code>systemctl reload php8.3-fpm</code>) veya <code>opcache_reset()</code> çağır.</details></li>
-<li>Neden cache'e yazmadan önce veriyi <code>json_encode</code> veya <code>serialize</code> ediyoruz?
-<details><summary>Cevabı göster</summary>Redis string değerler saklar; PHP dizisini/nesnesini metne çevirmek gerekir. JSON, farklı dillerin de okuyabilmesi ve güvenlik (<code>unserialize</code> ile nesne enjeksiyonu riski) açısından tercih edilir.</details></li>
+<details><summary>Cevabı göster</summary>Anahtar: <code>"rl:$ip:" . intdiv(time(), 60)</code>. İlk artırmada <code>INCR</code> ve <code>EXPIRE 60</code> çalıştır. Değer limiti aşarsa 429 döndür.</details></li>
+<li>Production'da <code>opcache.validate_timestamps=0</code> iken yeni kodu yükledin. Değişiklik görünmüyor. Neden? Ne yapmalısın?
+<details><summary>Cevabı göster</summary>OPcache dosya değişikliğini kontrol etmez. Eski opcode'u çalıştırmaya devam eder. PHP-FPM'i yeniden yükle (<code>systemctl reload php8.3-fpm</code>) veya <code>opcache_reset()</code> çağır.</details></li>
+<li>Neden cache'e yazmadan önce veriyi <code>json_encode</code> veya <code>serialize</code> ile çeviriyoruz?
+<details><summary>Cevabı göster</summary>Redis string değerler saklar. PHP dizisini veya nesnesini metne çevirmek gerekir. JSON, diğer dillerin de okuyabilmesi için tercih edilir. Ayrıca <code>unserialize</code> nesne enjeksiyonu riski taşır.</details></li>
 </ol>
 
 <div class="ozet-kutu">
-<b>📌 Özet:</b> Cache pahalı sonucu hızlı katmanda saklar; ortalama süre = t<sub>c</sub> + (1 − h) · t<sub>db</sub>. Cache-aside: oku → miss'te DB'den al, cache'e yaz; yazarken DB'yi güncelle, anahtarı sil. TTL emniyet kemeridir, jitter ve kilit (SET NX EX) stampede'i önler. Redis: RAM'de anahtar-değer, atomik <code>INCR</code>, <code>SET ... EX</code>, <code>TTL</code> (-1 süresiz, -2 yok). Session'ı Redis'te tutmak çok sunuculu yapıda oturumu korur. OPcache derlemeyi, <code>Cache-Control</code> ve <code>ETag</code>/304 ağ trafiğini azaltır.
+<b>📌 Özet:</b> Cache, pahalı sonucu hızlı katmanda saklar. Ortalama süre = t<sub>c</sub> + (1 − h) · t<sub>db</sub>. Cache-aside: Oku. Miss olursa DB'den al ve cache'e yaz. Veri yazılırken DB'yi güncelle ve anahtarı sil. TTL yedek korumadır. Jitter ve kilit (SET NX EX) stampede'i önler. Redis: RAM'de anahtar-değer deposu. <code>INCR</code> atomiktir. <code>TTL</code> -1 ise süresiz, -2 ise anahtar yoktur. Session'ı Redis'te tutmak, çok sunuculu yapıda oturumu korur. OPcache derlemeyi azaltır. <code>Cache-Control</code> ve <code>ETag</code>/304 ağ trafiğini azaltır.
 </div>
 
 <div class="ders-nav">
@@ -374,7 +374,7 @@ if ($veri === false) {
 </div>
 
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

@@ -148,31 +148,33 @@
 <div class="hedef-kutu"><b>🎯 Bu haftanın hedefleri</b>
 <ul>
   <li>Bir 8086 projesini gereksinim → modül tasarımı → kodlama → test adımlarıyla yürütmek.</li>
-  <li>Programı tek görevli <code>PROC</code>'lara bölmek; her PROC'un girdi/çıktı register'larını ve koruduğu register'ları belgelemek.</li>
+  <li>Programı tek görevli <code>PROC</code>'lara bölmek. Her PROC'un girdi ve çıktı register'larını belgelemek. Koruduğu register'ları da belgelemek.</li>
   <li>Klavyeden çok basamaklı sayı okuyan, dört işlem yapan ve sonucu ondalık yazan bir hesap makinesi yazmak.</li>
   <li>8255 + 8254 ile donanım zamanlı bir trafik lambası denetleyicisi yazmak (durum tablosu yaklaşımı).</li>
-  <li>emu8086'da adım adım çalıştırma, kesme noktası ve register/yığın izleme ile hata ayıklamak.</li>
-  <li>Aynı projeyi ARM Cortex-M üzerinde C ile nasıl kuracağınızı taslak olarak görmek.</li>
+  <li>emu8086'da adım adım çalıştırmak, kesme noktası koymak ve register/yığın izleyerek hata ayıklamak.</li>
+  <li>Aynı projenin ARM Cortex-M üzerinde C ile nasıl kurulacağını taslak olarak görmek.</li>
 </ul>
 </div>
 
-<h3>💡 Sezgi: Ev yapmak gibi</h3>
-<div class="sezgi-kutu"><b>Benzetme:</b> Kimse bir evi tuğla tuğla, planı olmadan örmez. Önce mimari plan (gereksinim ve modüller), sonra temel (yardımcı PROC'lar), sonra katlar (ana akış), en sonda da tesisat kontrolü (test). Assembly'de "plan"ın önemi daha da büyüktür: yüksek seviyeli dilin size verdiği değişken kapsamı, tip denetimi ve hazır kütüphaneler yoktur — onların yerini <b>disiplin</b> alır.</div>
-<p>Bu son hafta, dönem boyunca öğrendiklerinizi iki projede birleştiriyoruz: <b>A) Konsol hesap makinesi</b> (INT 21h, sayı dönüşümleri, MUL/DIV, bayraklarla hata denetimi) ve <b>B) Trafik lambası</b> (8255 PPI, 8254 zamanlayıcı, port G/Ç). <b>Modüler tasarım</b>, programı her biri tek bir işi yapan, arayüzü (hangi register'dan girdi alıp hangisine çıktı verdiği) belli küçük parçalara ayırmaktır.</p>
+<h3>💡 Sezgi: Neden plan gerekir?</h3>
+<div class="sezgi-kutu"><b>Açıklama:</b> Büyük bir program planlanmadan yazılırsa hata bulmak zorlaşır. Önce gereksinimler ve modüller belirlenir. Sonra yardımcı PROC'lar yazılır. Ardından ana akış kurulur. En son test yapılır. Assembly'de plan daha da önemlidir. Yüksek seviyeli dillerdeki değişken kapsamı, tip denetimi ve hazır kütüphaneler assembly'de yoktur. Bu eksikliği <b>disiplin</b> kapatır.</div>
+<p>Bu son hafta, dönem boyunca öğrendiklerinizi iki projede birleştiriyoruz. <b>A) Konsol hesap makinesi</b>: INT 21h, sayı dönüşümleri, MUL/DIV ve bayraklarla hata denetimi kullanılır. <b>B) Trafik lambası</b>: 8255 PPI, 8254 zamanlayıcı ve port G/Ç kullanılır. <b>Modüler tasarım</b>, programı küçük parçalara ayırmaktır. Her parça tek bir iş yapar. Her parçanın arayüzü bellidir: hangi register'dan girdi alır, hangi register'a çıktı verir.</p>
 
 <h3>1. Proje A — Hesap makinesi</h3>
 <h4>Gereksinimler</h4>
 <ul>
-  <li>Kullanıcı birinci sayıyı (0–65535, Enter ile biter), işlem karakterini (<code>+ - * /</code>) ve ikinci sayıyı girer.</li>
-  <li>Sonuç ondalık yazılır. Çıkarmada negatif sonuç <code>-</code> işaretiyle; bölmede bölüm ve kalan yazılır.</li>
-  <li>Hata durumları: rakam dışı karakter, 65535'i aşan girdi, toplama/çarpma taşması, sıfıra bölme, geçersiz işlem.</li>
+  <li>Kullanıcı birinci sayıyı girer (0–65535, Enter ile biter).</li>
+  <li>Kullanıcı işlem karakterini girer (<code>+ - * /</code>).</li>
+  <li>Kullanıcı ikinci sayıyı girer.</li>
+  <li>Sonuç ondalık yazılır. Çıkarmada negatif sonuç <code>-</code> işaretiyle yazılır. Bölmede bölüm ve kalan yazılır.</li>
+  <li>Hata durumları: rakam dışı karakter, 65535'i aşan girdi, toplama ve çarpma taşması, sıfıra bölme, geçersiz işlem.</li>
 </ul>
 <h4>Modül tasarımı</h4>
 <table>
 <tr><th>PROC</th><th>Görev</th><th>Girdi</th><th>Çıktı</th><th>Korunan</th></tr>
 <tr><td><code>OKU_SAYI</code></td><td>Rakamları okuyup sayıya çevirir: değer = değer × 10 + rakam</td><td>Klavye</td><td>AX = sayı, CF = 1 hata</td><td>BX, CX, DX</td></tr>
 <tr><td><code>YAZ_SAYI</code></td><td>AX'i 10'a bölerek basamaklara ayırır, yığınla ters çevirip yazar</td><td>AX</td><td>Ekran</td><td>Hepsi</td></tr>
-<tr><td><code>HESAPLA</code></td><td>İşleme göre dallanır, taşma/sıfır denetimi yapar</td><td>SAYI1, SAYI2, ISLEM</td><td>Ekran</td><td>—</td></tr>
+<tr><td><code>HESAPLA</code></td><td>İşleme göre dallanır, taşma ve sıfır denetimi yapar</td><td>SAYI1, SAYI2, ISLEM</td><td>Ekran</td><td>—</td></tr>
 <tr><td><code>YAZ_MESAJ</code></td><td>INT 21h/09h sarmalayıcısı</td><td>DS:DX</td><td>Ekran</td><td>AX</td></tr>
 <tr><td><code>MAIN</code></td><td>Akışı yönetir</td><td>—</td><td>—</td><td>—</td></tr>
 </table>
@@ -368,13 +370,13 @@ YAZ_MESAJ PROC
 YAZ_MESAJ ENDP
 END MAIN</code></pre>
 </details>
-<p>Tasarım notları: (1) OKU_SAYI'da <code>MUL BX</code> sonrası CF=1, sonucun 16 bite sığmadığını (DX ≠ 0) gösterir; ardından <code>ADD AX,CX</code>'in CF'si de denetlenir. (2) <code>POP</code> bayrakları değiştirmediği için CF, çağırana kadar bozulmadan taşınır. (3) Çıkarmada işaretsiz sayılar kullandığımız için negatiflik <b>CF</b> ile anlaşılır (ödünç alındıysa sonuç negatiftir), SF ile değil.</p>
+<p>Tasarım notları: (1) OKU_SAYI'da <code>MUL BX</code> sonrası CF=1, sonucun 16 bite sığmadığını (DX ≠ 0) gösterir. Ardından <code>ADD AX,CX</code>'in CF değeri de denetlenir. (2) <code>POP</code> bayrakları değiştirmez. Bu yüzden CF, çağırana kadar bozulmadan taşınır. (3) Çıkarmada işaretsiz sayılar kullanılır. Negatiflik <b>CF</b> ile anlaşılır: ödünç alındıysa sonuç negatiftir. SF ile anlaşılmaz.</p>
 <h4>Test tablosu</h4>
-<p>Aşağıdaki sonuçlar, programın Unicorn üzerinde, INT 21h'in 01h/02h/09h/4Ch servislerini taklit eden küçük bir DOS kancasıyla çalıştırılmasından alındı (⏎ = Enter).</p>
+<p>Aşağıdaki sonuçlar, programın Unicorn üzerinde alınmıştır. Program, INT 21h'in 01h, 02h, 09h ve 4Ch servislerini taklit eden küçük bir DOS kancasıyla çalıştırılmıştır. (⏎ = Enter.)</p>
 <div class="iz-wrap"><table class="iz"><tr><th>#</th><th>Girdi</th><th>Ekranda son satır</th></tr><tr><td>1</td><td><code>47⏎ + 15⏎</code></td><td><code>Sonuc   : 62</code></td></tr><tr><td>2</td><td><code>305⏎ - 1000⏎</code></td><td><code>Sonuc   : -695</code></td></tr><tr><td>3</td><td><code>200⏎ * 300⏎</code></td><td><code>Sonuc   : 60000</code></td></tr><tr><td>4</td><td><code>300⏎ * 300⏎</code></td><td><code>Sonuc   : TASMA (> 65535)</code></td></tr><tr><td>5</td><td><code>100⏎ / 7⏎</code></td><td><code>Sonuc   : 14 kalan 2</code></td></tr><tr><td>6</td><td><code>5⏎ / 0⏎</code></td><td><code>Sonuc   : HATA: sifira bolme</code></td></tr><tr><td>7</td><td><code>65535⏎ + 1⏎</code></td><td><code>Sonuc   : TASMA (> 65535)</code></td></tr><tr><td>8</td><td><code>70000⏎</code></td><td><code>HATA: gecersiz sayi!</code></td></tr><tr><td>9</td><td><code>12a</code></td><td><code>HATA: gecersiz sayi!</code></td></tr><tr><td>10</td><td><code>9⏎ % 3⏎</code></td><td><code>Sonuc   : HATA: gecersiz islem</code></td></tr></table></div>
 
 <h3>2. Proje B — Trafik lambası (8255 + 8254)</h3>
-<p>Donanım, 12. haftadaki adres çözme devresidir: <b>8255</b> 80h–83h, <b>8254</b> 84h–87h. PA'nın 6 biti iki yönün lambalarını sürer; 8254 iki sayacı art arda bağlanarak (2 MHz → 1 kHz → 1 Hz) <b>PC0</b>'a 1 Hz kare dalga verir. Program saniyeleri bu dalganın <b>yükselen kenarlarını</b> sayarak ölçer — böylece gecikme işlemci hızından bağımsız olur.</p>
+<p>Donanım, 12. haftadaki adres çözme devresidir. <b>8255</b> 80h–83h adreslerini, <b>8254</b> 84h–87h adreslerini kullanır. PA'nın 6 biti iki yönün lambalarını sürer. 8254 iki sayacı art arda bağlar: 2 MHz → 1 kHz → 1 Hz. Böylece <b>PC0</b>'a 1 Hz kare dalga verir. Program saniyeleri bu dalganın <b>yükselen kenarlarını</b> sayarak ölçer. Gecikme, işlemci hızından bağımsız olur.</p>
 <table>
 <tr><th>Durum</th><th>Yön 1 (K1 S1 Y1)</th><th>Yön 2 (K2 S2 Y2)</th><th>PA (Y2 S2 K2 Y1 S1 K1)</th><th>Süre</th></tr>
 <tr><td>0</td><td>Yeşil</td><td>Kırmızı</td><td>00 1100b = <b>0Ch</b></td><td>5 s</td></tr>
@@ -474,28 +476,28 @@ B_SIFIR:
 BEKLE_SN ENDP
 END MAIN</code></pre>
 </details>
-<p><b>Doğrulama:</b> Program Unicorn'da, PC0 okumalarına periyodik 0/1 dalga döndüren bir port kancasıyla iki çevrim çalıştırıldı. Port kaydı: 83h←81h, 87h←36h, 84h←D0h, 84h←07h, 87h←76h, 85h←E8h, 85h←03h; ardından PA'ya 0Ch, 0Ah, 21h, 11h (×2) ve çıkışta 09h yazıldı. Her desen gösterilirken sayılan yükselen kenar sayısı sırasıyla 5, 2, 5, 2 çıktı. <code>INT 21h/0Bh</code> (tuş var mı?) gerçek DOS'ta denenmeli.</p>
+<p><b>Doğrulama:</b> Program Unicorn'da çalıştırıldı. PC0 okumalarına periyodik 0/1 dalga döndüren bir port kancası kullanıldı. İki çevrim çalıştırıldı. Port kaydı: 83h←81h, 87h←36h, 84h←D0h, 84h←07h, 87h←76h, 85h←E8h, 85h←03h. Ardından PA'ya 0Ch, 0Ah, 21h, 11h (×2) yazıldı. Çıkışta 09h yazıldı. Her desen gösterilirken sayılan yükselen kenar sayısı sırasıyla 5, 2, 5, 2 çıktı. <code>INT 21h/0Bh</code> (tuş var mı?) gerçek DOS'ta denenmelidir.</p>
 
 <h3>3. Test ve hata ayıklama (emu8086)</h3>
 <ul>
-  <li><b>Tek adım</b> (<i>single step</i>, F8): her komuttan sonra register'lar ve bayraklar güncellenir. Bir PROC'un içine girmeden geçmek için <i>step over</i>.</li>
-  <li><b>Kesme noktası</b>: şüpheli satırda durup (<i>run until</i>) değerleri inceleyin. Döngülerde CX'i, PROC dönüşlerinde SP'yi izleyin: bir PROC'tan çıkarken SP, girişteki değerine dönmelidir.</li>
-  <li><b>Yığın penceresi</b> (<i>aux → stack</i>): PUSH/POP dengesizliği ve RET'in yanlış adrese dönmesi burada görülür.</li>
-  <li><b>Önce modül, sonra bütün</b>: YAZ_SAYI'yı sabit AX değerleriyle (0, 9, 10, 65535) tek başına test edin; sonra OKU_SAYI'yı; en son MAIN'i.</li>
-  <li><b>Sınır değerleri</b>: 0, 65535, 65536, boş girdi (yalnız Enter → 0), sıfıra bölme.</li>
-  <li><b>Donanım projesi için</b>: emu8086'daki portlar gerçek bir 8255/8254'e bağlı değildir; PC0 hep aynı değeri okuyacağından BEKLE_SN takılır. Mantığı denemek için BEKLE_SN'yi geçici olarak bir yazılım gecikme döngüsüyle değiştirin; gerçek zamanlamayı bir 8086 deney kartında ya da 8086/8255/8253 modelleri bulunan bir devre simülatöründe (ör. Proteus) test edin.</li>
+  <li><b>Tek adım</b> (<i>single step</i>, F8): Her komuttan sonra register'lar ve bayraklar güncellenir. Bir PROC'un içine girmeden geçmek için <i>step over</i> kullanılır.</li>
+  <li><b>Kesme noktası</b>: Şüpheli satırda durun (<i>run until</i>) ve değerleri inceleyin. Döngülerde CX'i, PROC dönüşlerinde SP'yi izleyin. Bir PROC'tan çıkarken SP, girişteki değerine dönmelidir.</li>
+  <li><b>Yığın penceresi</b> (<i>aux → stack</i>): PUSH/POP dengesizliği ve yanlış adrese dönen RET burada görülür.</li>
+  <li><b>Önce modül, sonra bütün</b>: YAZ_SAYI'yı sabit AX değerleriyle (0, 9, 10, 65535) tek başına test edin. Sonra OKU_SAYI'yı test edin. En son MAIN'i test edin.</li>
+  <li><b>Sınır değerleri</b>: 0, 65535, 65536, boş girdi (yalnız Enter, sonuç 0) ve sıfıra bölme.</li>
+  <li><b>Donanım projesi için</b>: emu8086'daki portlar gerçek bir 8255/8254'e bağlı değildir. PC0 hep aynı değeri okur, bu yüzden BEKLE_SN takılır. Mantığı denemek için BEKLE_SN'yi geçici olarak bir yazılım gecikme döngüsüyle değiştirin. Gerçek zamanlamayı bir 8086 deney kartında veya 8086/8255/8253 modelleri bulunan bir devre simülatöründe (ör. Proteus) test edin.</li>
 </ul>
 <h4>Belirtiden nedene: hızlı hata ayıklama tablosu</h4>
-<p>Dönem boyunca gördüğümüz hataların çoğu birkaç tipik belirtiyle ortaya çıkar. Programınız beklenmedik davrandığında önce belirtiyi aşağıdaki listede arayın:</p>
+<p>Dönem boyunca gördüğümüz hataların çoğu birkaç tipik belirtiyle ortaya çıkar. Program beklenmedik davranırsa önce belirtiyi aşağıdaki listede arayın:</p>
 <ul>
-  <li><b>Program rastgele bir adrese atlıyor ya da donuyor:</b> PUSH/POP sayısı eşit değil, RET yanlış word'ü dönüş adresi sanıyor (9. hafta). PROC girişi ile RET anındaki SP'yi karşılaştırın.</li>
-  <li><b>"Divide overflow" / program bölmede duruyor:</b> DIV'den önce DX (ya da AH) temizlenmemiş veya bölüm sığmıyor. Kural: DX &lt; bölen olmalı (6. hafta).</li>
-  <li><b>Ekrana anlamsız karakterler basılıyor:</b> 09h ile yazılan metnin sonunda '$' yok ya da DS veri segmentine ayarlanmamış (10. hafta).</li>
-  <li><b>Karşılaştırma bazı değerlerde ters sonuç veriyor:</b> İşaretli veride JA/JB veya işaretsiz veride JG/JL kullanılmış (8. hafta).</li>
+  <li><b>Program rastgele bir adrese atlıyor ya da donuyor:</b> PUSH ve POP sayısı eşit değildir. RET, yanlış word'ü dönüş adresi sanıyor (9. hafta). PROC girişindeki SP ile RET anındaki SP'yi karşılaştırın.</li>
+  <li><b>"Divide overflow" / program bölmede duruyor:</b> DIV'den önce DX (ya da AH) temizlenmemiş olabilir. Ya da bölüm sığmıyor. Kural: DX &lt; bölen olmalı (6. hafta).</li>
+  <li><b>Ekrana anlamsız karakterler basılıyor:</b> 09h ile yazılan metnin sonunda '$' yok. Ya da DS veri segmentine ayarlanmamış (10. hafta).</li>
+  <li><b>Karşılaştırma bazı değerlerde ters sonuç veriyor:</b> İşaretli veride JA/JB, işaretsiz veride JG/JL kullanılmış (8. hafta).</li>
   <li><b>Döngü bitmiyor ya da 65 536 kez dönüyor:</b> CX = 0 ile LOOP'a girilmiş ya da döngü içinde CX bozulmuş (8. hafta).</li>
   <li><b>32 bitlik sonuç küçük çıkıyor:</b> ADD ile ADC arasına CF'yi bozan bir komut girmiş (5–6. hafta).</li>
 </ul>
-<p><b>🌍 Sahada:</b> Gerçek trafik kontrol cihazları da bu projedeki durum tablosu mantığıyla çalışır, ama iki ek güvenlik katmanı taşır. Birincisi <b>bekçi zamanlayıcısıdır</b> (watchdog timer): yazılım belirli aralıklarla onu "beslemezse" (program bir döngüde takılırsa) donanım sistemi yeniden başlatır. İkincisi <b>güvenli duruma geçiştir</b> (fail-safe): bir hata algılanırsa kontrolcü çelişkili yeşiller yakmak yerine tüm yönlerde yanıp sönen sarıya geçer. Projenizi geliştirirken "program takılırsa lambalar hangi durumda kalır?" sorusunu sormak, gömülü sistem mühendisliğinin ilk adımıdır.</p>
+<p><b>🌍 Sahada:</b> Gerçek trafik kontrol cihazları bu projedeki durum tablosu mantığıyla çalışır. Ancak iki ek güvenlik katmanı vardır. Birincisi <b>bekçi zamanlayıcısıdır</b> (watchdog timer). Yazılım belirli aralıklarla bu zamanlayıcıyı "besler". Program bir döngüde takılırsa besleme durur ve donanım sistemi yeniden başlatır. İkincisi <b>güvenli duruma geçiştir</b> (fail-safe). Bir hata algılanırsa kontrolcü çelişkili yeşiller yakmaz. Bunun yerine tüm yönlerde yanıp sönen sarıya geçer. Projenizi geliştirirken şu soruyu sorun: "Program takılırsa lambalar hangi durumda kalır?" Bu soru, gömülü sistem mühendisliğinin ilk adımıdır.</p>
 
 <h3>4. Değerlendirme ölçütleri</h3>
 <table>
@@ -503,13 +505,13 @@ END MAIN</code></pre>
 <tr><td>Doğru çalışma</td><td>30</td><td>Test tablosundaki tüm durumlar beklenen çıktıyı veriyor</td></tr>
 <tr><td>Modüler yapı</td><td>20</td><td>Tek görevli PROC'lar, belgelenmiş girdi/çıktı, register'ları koruma</td></tr>
 <tr><td>Hata denetimi</td><td>15</td><td>Geçersiz girdi, taşma, sıfıra bölme yakalanıyor; program çökmüyor</td></tr>
-<tr><td>Test raporu</td><td>15</td><td>Test tablosu + en az bir hata ayıklama öyküsü (ekran görüntüsüyle)</td></tr>
+<tr><td>Test raporu</td><td>15</td><td>Test tablosu ve en az bir hata ayıklama öyküsü (ekran görüntüsüyle)</td></tr>
 <tr><td>Okunurluk</td><td>10</td><td>Anlamlı etiketler, EQU sabitleri, her bloğa yorum</td></tr>
 <tr><td>ARM/C taslağı ve sunum</td><td>10</td><td>Aynı tasarımın Cortex-M karşılığı ve karşılaştırma</td></tr>
 </table>
 
 <h3>5. Aynı projenin ARM Cortex-M / C taslağı</h3>
-<p>Cortex-M'de çevre birimleri bellek-eşlemelidir; 8255'in yerini GPIO portları, 8254'ün yerini SysTick veya bir TIM zamanlayıcısı, INT 21h'in yerini UART alır. Aşağıdaki taslak STM32 HAL kütüphanesi varsayımıyla yazılmıştır (pin atamaları örnektir):</p>
+<p>Cortex-M'de çevre birimleri bellek eşlemelidir. 8255'in yerini GPIO portları alır. 8254'ün yerini SysTick veya bir TIM zamanlayıcısı alır. INT 21h'in yerini UART alır. Aşağıdaki taslak, STM32 HAL kütüphanesi varsayımıyla yazılmıştır. Pin atamaları örnektir.</p>
 <pre><code>/* Trafik lambası: PA0..PA5 = K1 S1 Y1 K2 S2 Y2 */
 typedef struct { uint8_t desen; uint16_t sure_ms; } Durum;
 static const Durum tablo[4] = { {0x0C, 5000}, {0x0A, 2000}, {0x21, 5000}, {0x11, 2000} };
@@ -537,26 +539,26 @@ if (scanf("%lu %c %lu", &amp;a, &amp;op, &amp;b) == 3) {
     default:  printf("HATA: gecersiz islem\r\n");
     }
 }</code></pre>
-<p>Karşılaştırma: 8086'da yüzlerce satır süren sayı okuma/yazma, C'de <code>scanf</code>/<code>printf</code>'e iner; ama derleyicinin ürettiği kod, altta yine "×10 + rakam" ve "÷10, kalanı yığına" algoritmalarını çalıştırır. 32-bit register'lar sayesinde taşma sınırı 4 294 967 295'e çıkar.</p>
+<p>Karşılaştırma: 8086'da yüzlerce satır süren sayı okuma ve yazma, C'de <code>scanf</code> ve <code>printf</code> çağrılarına iner. Derleyicinin ürettiği kod altta yine "×10 + rakam" ve "÷10, kalanı yığına" algoritmalarını çalıştırır. 32 bitlik register'lar sayesinde taşma sınırı 4 294 967 295'e çıkar.</p>
 
 <h3>✍️ Çözümlü Örnekler</h3>
-<p>Register/bayrak tabloları, ilgili PROC'lar Unicorn'da çalıştırılarak alındı (INT 21h küçük bir DOS taklidiyle). Uzun izlerde yalnızca anlamlı satırlar gösterilmiştir.</p>
+<p>Register ve bayrak tabloları, ilgili PROC'lar Unicorn'da çalıştırılarak alındı. INT 21h, küçük bir DOS taklidiyle çalıştırıldı. Uzun izlerde yalnızca anlamlı satırlar gösterilmiştir.</p>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 1 — Gereksinimden modüllere <span class="co-seviye">Kolay</span></div>
-  <p><b>Soru:</b> Hesap makinesine "sonucu onaltılık da göster" özelliği eklenecek. Hangi modül(ler) değişir, hangi yeni PROC gerekir, arayüzü ne olmalı?</p>
+  <p><b>Soru:</b> Hesap makinesine "sonucu onaltılık da göster" özelliği eklenecek. Hangi modüller değişir, hangi yeni PROC gerekir, arayüzü ne olmalı?</p>
   <ol>
-    <li>Sayı okuma ve hesaplama değişmez → OKU_SAYI, HESAPLA'nın hesap kısmı aynı kalır.</li>
-    <li>Yeni PROC: <code>YAZ_HEX</code> — girdi AX, çıktı ekran, tüm register'ları korur (YAZ_SAYI ile aynı sözleşme). Algoritma: 4 kez <code>ROL AX,4</code> ile en üst nibble'ı alta getir, <code>AND 0Fh</code>, 0–9 → '0'+n, A–F → 'A'+n−10.</li>
-    <li>HESAPLA'nın <code>H_YAZ</code> etiketi: <code>CALL YAZ_SAYI</code> + bir boşluk + <code>CALL YAZ_HEX</code>.</li>
+    <li>Sayı okuma ve hesaplama değişmez. OKU_SAYI ve HESAPLA'nın hesap kısmı aynı kalır.</li>
+    <li>Yeni PROC: <code>YAZ_HEX</code>. Girdisi AX, çıktısı ekrandır. Tüm register'ları korur (YAZ_SAYI ile aynı sözleşme). Algoritma: 4 kez <code>ROL AX,4</code> ile en üst nibble'ı alta getirin. <code>AND 0Fh</code> uygulayın. 0–9 ise '0'+n, A–F ise 'A'+n−10 yazın.</li>
+    <li>HESAPLA'nın <code>H_YAZ</code> etiketinde: <code>CALL YAZ_SAYI</code> çağrısını yapın. Bir boşluk yazın. Sonra <code>CALL YAZ_HEX</code> çağrısını yapın.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> Tek bir yeni PROC ve tek bir çağrı noktası; diğer modüllere dokunulmaz. ("ROL AX,4" 80186+ yazımıdır; saf 8086'da <code>MOV CL,4 / ROL AX,CL</code>.)</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Yeni özelliği MAIN'in ortasına satır satır gömmek. Bir sonraki değişiklikte aynı kod üç yerde kopyalanmış olur ve biri hep unutulur.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> Tek bir yeni PROC ve tek bir çağrı noktası vardır. Diğer modüllere dokunulmaz. ("ROL AX,4" 80186+ yazımıdır. Saf 8086'da <code>MOV CL,4 / ROL AX,CL</code> kullanın.)</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Yeni özelliği MAIN'in ortasına satır satır gömmek. Bir sonraki değişiklikte aynı kod üç yerde kopyalanmış olur. Biri hep unutulur.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 2 — OKU_SAYI'nın izi: "47⏎" <span class="co-seviye">Orta</span></div>
-  <p><b>Soru:</b> Kullanıcı 4, 7 ve Enter'a basıyor. BX (biriken değer) ve bayraklar nasıl değişir?</p>
+  <p><b>Soru:</b> Kullanıcı 4, 7 ve Enter tuşlarına basıyor. BX (biriken değer) ve bayraklar nasıl değişir?</p>
   <div class="iz-wrap"><table class="iz"><tr><th>#</th><th>Komut</th><th>AX</th><th>BX</th><th>CX</th><th>DX</th><th>CF</th><th>ZF</th><th>SF</th><th>OF</th><th>PF</th><th>AF</th></tr>
 <tr><td>1</td><td><code>INT 21h</code></td><td>0134h</td><td>0000h</td><td>0000h</td><td>0000h</td><td>0</td><td>1</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
 <tr><td>2</td><td><code>SUB AL,30h</code></td><td>0104h</td><td>0000h</td><td>0000h</td><td>0000h</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
@@ -573,13 +575,13 @@ if (scanf("%lu %c %lu", &amp;a, &amp;op, &amp;b) == 3) {
 <tr><td>13</td><td><code>CLC</code></td><td>002Fh</td><td>002Fh</td><td>0007h</td><td>0000h</td><td>0</td><td>1</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
 </table></div>
   <ol>
-    <li>INT 21h/01h, AL'ye ASCII '4' = 34h döndürür (AX = 0134h, AH hâlâ 01h). <code>SUB AL,'0'</code> → 04h.</li>
-    <li>İlk turda BX=0: <code>MUL BX</code> → 10 × 0 = 0, DX=0, <b>CF=OF=0</b> (sığdı). <code>ADD AX,CX</code> → 4 → BX=4.</li>
-    <li>İkinci tur: '7' → 07h; 10 × 4 = 40 = 28h; + 7 = 47 = <b>2Fh</b> → BX=2Fh.</li>
-    <li>Üçüncü okuma AL=0Dh (Enter) → <code>MOV AX,BX</code>, <code>CLC</code> → AX = 002Fh = 47, CF=0.</li>
+    <li>INT 21h/01h, AL'ye ASCII '4' = 34h yazar (AX = 0134h, AH hâlâ 01h). <code>SUB AL,'0'</code> sonucu 04h olur.</li>
+    <li>İlk turda BX=0. <code>MUL BX</code> sonucu 10 × 0 = 0 olur, DX=0, <b>CF=OF=0</b> olur. Sayı sığar. <code>ADD AX,CX</code> sonucu 4 olur ve BX=4 olur.</li>
+    <li>İkinci turda '7' → 07h. 10 × 4 = 40 = 28h. 28h + 7 = 47 = <b>2Fh</b>. BX=2Fh olur.</li>
+    <li>Üçüncü okumada AL=0Dh (Enter) gelir. <code>MOV AX,BX</code> ve <code>CLC</code> çalışır. AX = 002Fh = 47 olur, CF=0 olur.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> AX = 47 (002Fh), CF = 0. MUL'dan sonra ZF/SF/PF tanımsızdır; tabloda görülen değerler emülatöre özgüdür, onlara güvenilmez.</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> ASCII'yi rakama çevirmeyi unutmak: '4' + '7' gibi işlemlerde 34h × 10 + 37h = 52 × 10 + 55 = 575 çıkar. Bir diğeri: <code>MUL</code>'un DX'i bozduğunu unutmak — DX'te tutulan bir değer kaybolur (OKU_SAYI bu yüzden DX'i yığına saklar).</p>
+  <p class="co-sonuc"><b>Sonuç:</b> AX = 47 (002Fh), CF = 0. MUL'dan sonra ZF, SF ve PF tanımsızdır. Tabloda görülen bu değerler emülatöre özgüdür. Bu değerlere güvenilmez.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> ASCII değerini rakama çevirmeyi unutmak. Örneğin '4' ve '7' için 34h × 10 + 37h = 52 × 10 + 55 = 575 çıkar. Bir diğer hata: <code>MUL</code>'un DX'i bozduğunu unutmak. DX'te tutulan bir değer kaybolur. Bu yüzden OKU_SAYI DX'i yığına saklar.</p>
 </div>
 
 <div class="cozum-ornek">
@@ -600,12 +602,12 @@ if (scanf("%lu %c %lu", &amp;a, &amp;op, &amp;b) == 3) {
 <tr><td>12</td><td><code>ADD DL,30h</code></td><td>0200h</td><td>0001h</td><td>0035h</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
 </table></div>
   <ol>
-    <li>305 ÷ 10 = 30 kalan <b>5</b>; 30 ÷ 10 = 3 kalan <b>0</b>; 3 ÷ 10 = 0 kalan <b>3</b>. Kalanlar en düşük basamaktan başlayarak <b>5, 0, 3</b> sırasıyla çıkar.</li>
-    <li>Her kalan yığına itilir, CX basamak sayısını tutar (3). AX = 0 olunca <code>CMP AX,0</code> ZF=1 verir ve bölme biter.</li>
-    <li>POP sırası ters: 3, 0, 5 → her birine '0' (30h) eklenip yazılır: <code>ADD DL,'0'</code> satırlarında DL = 33h, 30h, 35h.</li>
+    <li>305 ÷ 10 = 30, kalan <b>5</b>. 30 ÷ 10 = 3, kalan <b>0</b>. 3 ÷ 10 = 0, kalan <b>3</b>. Kalanlar en düşük basamaktan başlayarak <b>5, 0, 3</b> sırasıyla çıkar.</li>
+    <li>Her kalan yığına itilir. CX basamak sayısını tutar (3). AX = 0 olunca <code>CMP AX,0</code> ZF=1 verir ve bölme biter.</li>
+    <li>POP sırası ters olur: 3, 0, 5. Her birine '0' (30h) eklenir ve yazılır. <code>ADD DL,'0'</code> satırlarında DL = 33h, 30h, 35h olur.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> Ekranda "305". Yığın, basamakları ters çevirmenin en kısa yoludur (LIFO).</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Döngüyü <code>CMP AX,0</code> yerine "CX=5 kez böl" diye kurmak: 305 için "00305" yazılır. AX = 0 girdisi için de döngünün <b>en az bir kez</b> çalışması gerekir (do-while), yoksa ekrana hiçbir şey yazılmaz.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> Ekranda "305" yazılır. Yığın, basamakları ters çevirmenin en kısa yoludur (LIFO).</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Döngüyü <code>CMP AX,0</code> yerine "CX=5 kez böl" diye kurmak. Bu durumda 305 için "00305" yazılır. AX = 0 girdisi için döngünün <b>en az bir kez</b> çalışması gerekir (do-while). Aksi halde ekrana hiçbir şey yazılmaz.</p>
 </div>
 
 <div class="cozum-ornek">
@@ -624,17 +626,17 @@ if (scanf("%lu %c %lu", &amp;a, &amp;op, &amp;b) == 3) {
 <tr><td>10</td><td><code>NEG AX</code></td><td>02B7h</td><td>03E8h</td><td>0000h</td><td>1</td><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td></tr>
 </table></div>
   <ol>
-    <li>300 × 300 = 90 000 = 1 5F90h → DX = <b>0001h</b>, AX = 5F90h; DX ≠ 0 olduğu için <b>CF = OF = 1</b> → "TASMA".</li>
-    <li>200 × 300 = 60 000 = EA60h → DX = 0, CF = OF = 0 → 60000 yazılır. (İşaretli bakılsa EA60h negatiftir; ama MUL işaretsizdir, sonuç doğrudur.)</li>
-    <li>305 − 1000: SUB sonrası AX = FD49h, <b>CF = 1</b> (ödünç) → negatif. <code>NEG AX</code> → 02B7h = 695; ekrana "-695". NEG, sıfırdan farklı işlenende CF=1 yapar.</li>
+    <li>300 × 300 = 90 000 = 1 5F90h. DX = <b>0001h</b>, AX = 5F90h. DX ≠ 0 olduğu için <b>CF = OF = 1</b> olur ve "TASMA" yazılır.</li>
+    <li>200 × 300 = 60 000 = EA60h. DX = 0, CF = OF = 0 olur. 60000 yazılır. İşaretli bakılsa EA60h negatiftir. Ancak MUL işaretsizdir ve sonuç doğrudur.</li>
+    <li>305 − 1000: SUB sonrası AX = FD49h ve <b>CF = 1</b> olur (ödünç). Sonuç negatiftir. <code>NEG AX</code> sonucu 02B7h = 695 olur. Ekrana "-695" yazılır. NEG, sıfırdan farklı işlenende CF=1 yapar.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> TASMA, 60000, −695 — üçü de test tablosuyla uyumlu.</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Çarpma taşmasını <code>JO</code>/<code>JS</code> ile ya da AX'in işaret bitine bakarak denetlemek. İşaretsiz <code>MUL</code>'da ölçüt DX ≠ 0 yani CF=1'dir. Çıkarmada da negatifliği SF ile denetlemek yanlıştır: 60000 − 1 sonucu SF=1 verir ama sonuç pozitiftir.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> TASMA, 60000 ve −695. Üçü de test tablosuyla uyumludur.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Çarpma taşmasını <code>JO</code> ya da <code>JS</code> ile denetlemek. Ya da AX'in işaret bitine bakmak. İşaretsiz <code>MUL</code>'da ölçüt DX ≠ 0, yani CF=1 değeridir. Çıkarmada negatifliği SF ile denetlemek de yanlıştır. 60000 − 1 sonucu SF=1 verir, ama sonuç pozitiftir.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 5 — Trafik lambası durum tablosu ve zamanlayıcı ayarı <span class="co-seviye">Orta</span></div>
-  <p><b>Soru:</b> (a) Kavşağa her çevrimde 1 s'lik "her iki yön kırmızı" güvenlik arası eklenecek (sarıların ardından). DURUM/SURE tabloları nasıl olur, çevrim kaç saniye sürer? (b) Kart 2 MHz yerine 4 MHz saatle gelirse ne değişir?</p>
+  <p><b>Soru:</b> (a) Kavşağa her çevrimde 1 s'lik "her iki yön kırmızı" güvenlik arası eklenecek. Sarıların ardından eklenir. DURUM ve SURE tabloları nasıl olur? Çevrim kaç saniye sürer? (b) Kart 2 MHz yerine 4 MHz saatle gelirse ne değişir?</p>
   <ol>
     <li>Her iki yön kırmızı: K1 (bit0) + K2 (bit3) = 0000 1001b = <b>09h</b>.</li>
     <li>Yeni sıra: 0Ch (5 s), 0Ah (2 s), <b>09h (1 s)</b>, 21h (5 s), 11h (2 s), <b>09h (1 s)</b>.
@@ -643,15 +645,15 @@ SURE    DB 5,   2,   1,   5,   2,   1
         ...
         CMP SI,6          ; 4 yerine 6 durum</code></pre></li>
     <li>Çevrim = 5 + 2 + 1 + 5 + 2 + 1 = <b>16 s</b>.</li>
-    <li>(b) 1 kHz için N0 = 4 000 000 / 1000 = <b>4000 = 0FA0h</b>; yalnız <code>KUR_8254</code>'teki <code>MOV AX,2000</code> → <code>MOV AX,4000</code> değişir. Sayaç 1 (1000) ve programın geri kalanı aynı kalır — modüler tasarımın kazancı.</li>
+    <li>(b) 1 kHz için N0 = 4 000 000 / 1000 = <b>4000 = 0FA0h</b>. Yalnız <code>KUR_8254</code> içindeki <code>MOV AX,2000</code> değişir. <code>MOV AX,4000</code> yazılır. Sayaç 1 (1000) ve programın geri kalanı aynı kalır. Bu, modüler tasarımın kazancıdır.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> 6 durumlu tablo, 16 s çevrim; 4 MHz için N0 = 4000.</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Tabloyu büyütüp <code>CMP SI,4</code>'ü güncellemeyi unutmak (son iki durum hiç gösterilmez). Daha sağlamı: <code>DURUM_SAY EQU 6</code> tanımlayıp <code>CMP SI,DURUM_SAY</code> yazmak.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> 6 durumlu tablo, 16 s çevrim. 4 MHz için N0 = 4000.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Tabloyu büyütüp <code>CMP SI,4</code> satırını güncellemeyi unutmak. Bu durumda son iki durum hiç gösterilmez. Daha sağlam yol: <code>DURUM_SAY EQU 6</code> tanımlayıp <code>CMP SI,DURUM_SAY</code> yazmak.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 6 — Hata ayıklama öyküsü: "XOR DX,DX nerede?" <span class="co-seviye">Zor</span></div>
-  <p><b>Soru:</b> Bir öğrenci YAZ_SAYI'da <code>XOR DX,DX</code>'i döngünün <b>önüne</b> (bir kez) koymuş. AX = 14 için program "14" yazmak yerine kilitleniyor. emu8086'da adım adım izleyerek nedeni bulun.</p>
+  <p><b>Soru:</b> Bir öğrenci YAZ_SAYI'da <code>XOR DX,DX</code> komutunu döngünün <b>önüne</b> bir kez yazmış. AX = 14 için program "14" yazmak yerine kilitleniyor. emu8086'da adım adım izleyerek nedeni bulun.</p>
 <pre><code>        XOR CX,CX
         XOR DX,DX              ; HATA: döngünün DIŞINDA
 YAZ_B:  DIV BX                 ; DX:AX / 10
@@ -670,54 +672,55 @@ YAZ_B:  DIV BX                 ; DX:AX / 10
 <tr><td>8</td><td><code>INC CX</code></td><td>7439h</td><td>0004h</td><td>0003h</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 </table></div>
   <ol>
-    <li>1. tur: DX:AX = 0000:000E = 14 → AX = 1, DX = 4. Buraya kadar doğru.</li>
-    <li>2. tur: DX sıfırlanmadığı için bölünen <b>0004:0001h</b> = 4 × 65536 + 1 = 262 145 → AX = 26 214, DX = 5. Artık sayı "büyüdü"!</li>
-    <li>3. tur: 5 × 65536 + 26 214 = 353 894 → AX = 35 389, DX = 4; 4. tur: 297 533 → AX = 29 753 …</li>
-    <li>DX hep 1–9 arasında kaldıkça AX hiçbir zaman 0 olmaz. Python ile sürdürülen aynı hesap AX'in ancak <b>4875.</b> turda 0'a indiğini gösteriyor: bu sırada yığına 4875 word (9750 bayt) itilir; <code>.STACK 100h</code> (256 bayt) çoktan taşmış, yığın veri ve kodun üzerine yazmıştır → kilitlenme.</li>
-    <li>Düzeltme: <code>XOR DX,DX</code> döngünün <b>içine</b>, DIV'in hemen önüne. Düzeltilmiş PROC, DX = 2 ile çağrılsa bile "14" yazdı (emülatörde denendi).</li>
+    <li>1. tur: DX:AX = 0000:000E = 14. AX = 1 ve DX = 4 olur. Bu noktaya kadar doğrudur.</li>
+    <li>2. tur: DX sıfırlanmadığı için bölünen <b>0004:0001h</b> olur. Bu değer 4 × 65536 + 1 = 262 145 eder. AX = 26 214 ve DX = 5 olur. Artık sayı büyümüştür.</li>
+    <li>3. tur: 5 × 65536 + 26 214 = 353 894. AX = 35 389 ve DX = 4 olur. 4. tur: 297 533. AX = 29 753 olur.</li>
+    <li>DX hep 1–9 arasında kaldığı sürece AX hiçbir zaman 0 olmaz. Aynı hesap Python ile sürdürüldüğünde AX'in ancak <b>4875.</b> turda 0'a indiği görülür. Bu sırada yığına 4875 word (9750 bayt) itilir. <code>.STACK 100h</code> (256 bayt) çoktan taşmıştır. Yığın, veri ve kodun üzerine yazmıştır. Sonuç kilitlenmedir.</li>
+    <li>Düzeltme: <code>XOR DX,DX</code> komutunu döngünün <b>içine</b>, DIV'in hemen önüne koyun. Düzeltilmiş PROC, DX = 2 ile çağrılsa bile "14" yazdı (emülatörde denendi).</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> Kök neden: 16-bit DIV'in bölünenin DX:AX (32 bit) olması. Belirti: anlamsız büyüyen AX, sürekli azalan SP.</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Belirtiye (kilitlenme) bakıp yığını büyütmek (<code>.STACK 1000h</code>). Hata ayıklamada kural: önce <b>ilk yanlış değeri</b> bulun (burada 2. turdaki AX = 26 214), sonra onu üreten komutun girdilerine bakın. Ayrıca emu8086'da SP'nin sürekli azalması, dengesiz PUSH/POP'un en hızlı göstergesidir.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> Kök neden: 16 bitlik DIV'de bölünen DX:AX (32 bit) çiftidir. Belirti: anlamsız büyüyen AX ve sürekli azalan SP.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Belirtiye (kilitlenme) bakıp yığını büyütmek (<code>.STACK 1000h</code>). Hata ayıklamada kural: önce <b>ilk yanlış değeri</b> bulun. Burada bu, 2. turdaki AX = 26 214 değeridir. Sonra bu değeri üreten komutun girdilerine bakın. Ayrıca emu8086'da SP'nin sürekli azalması, dengesiz PUSH/POP'un en hızlı göstergesidir.</p>
 </div>
 
 <h3>🧪 Laboratuvar: Projeyi derle, çalıştır, raporla</h3>
-<div class="lab-kutu"><b>emu8086:</b> HESAP.ASM'yi açın → <i>emulate</i> → önce <i>single step</i> ile OKU_SAYI'ya girip "47⏎" yazın, Örnek 2'deki tabloyu kendi ekranınızla karşılaştırın; sonra <i>run</i>.<br>
-<b>DOSBox + MASM:</b> <code>masm hesap.asm;</code> → <code>link hesap.obj;</code> → <code>hesap</code>. <b>TASM:</b> <code>tasm hesap</code> → <code>tlink hesap</code> → <code>hesap</code>. Hata ayıklamak için <code>td hesap</code> (Turbo Debugger) ya da <code>debug hesap.exe</code> (<code>t</code> = tek adım, <code>r</code> = register'lar).<br>
-<b>Trafik lambası:</b> 8086 deney kartında ya da 8086 + 8255 + 8253/8254 içeren bir devre simülasyonunda; emu8086'da yalnızca mantığı (BEKLE_SN yerine yazılım gecikmesiyle).</div>
-<p><b>Teslim edilecekler:</b> (1) Kaynak kodlar, (2) test tablosu (bu sayfadaki 10 satır + kendi ekledikleriniz), (3) en az bir hata ayıklama öyküsü: belirti → ilk yanlış değer → kök neden → düzeltme, (4) ARM/C taslağı ve bir paragraf karşılaştırma.</p>
+<div class="lab-kutu"><b>emu8086:</b> HESAP.ASM'yi açın. <i>emulate</i> düğmesine basın. Önce <i>single step</i> ile OKU_SAYI'ya girin ve "47⏎" yazın. Örnek 2'deki tabloyu kendi ekranınızla karşılaştırın. Sonra <i>run</i> düğmesine basın.<br>
+<b>DOSBox + MASM:</b> <code>masm hesap.asm;</code> → <code>link hesap.obj;</code> → <code>hesap</code>. <b>TASM:</b> <code>tasm hesap</code> → <code>tlink hesap</code> → <code>hesap</code>. Hata ayıklamak için <code>td hesap</code> (Turbo Debugger) ya da <code>debug hesap.exe</code> kullanın. <code>t</code> tek adım, <code>r</code> register'ları gösterir.<br>
+<b>Trafik lambası:</b> 8086 deney kartında ya da 8086 + 8255 + 8253/8254 içeren bir devre simülasyonunda deneyin. emu8086'da yalnızca mantığı deneyin. Bu durumda BEKLE_SN yerine yazılım gecikmesi kullanın.</div>
+<p><b>Teslim edilecekler:</b> (1) Kaynak kodlar, (2) test tablosu (bu sayfadaki 10 satır ve kendi eklediğiniz satırlar), (3) en az bir hata ayıklama öyküsü: belirti → ilk yanlış değer → kök neden → düzeltme, (4) ARM/C taslağı ve bir paragraf karşılaştırma.</p>
 
 <h3>📝 Alıştırmalar (proje uzantıları)</h3>
 <ol>
   <li>Boş girdi (yalnızca Enter) şu an 0 kabul ediliyor. Bunu hata saymak için OKU_SAYI'ya ne eklenmeli?
-    <details><summary><b>Cevabı göster</b></summary>Okunan rakam sayısını tutan bir sayaç (ör. SI); Enter geldiğinde <code>CMP SI,0 / JE OKU_HATA</code>. Sayacı da PUSH/POP ile korumayı unutmayın.</details></li>
+    <details><summary><b>Cevabı göster</b></summary>Okunan rakam sayısını tutan bir sayaç (ör. SI) ekleyin. Enter geldiğinde <code>CMP SI,0 / JE OKU_HATA</code> komutlarını kullanın. Sayacı da PUSH/POP ile korumayı unutmayın.</details></li>
   <li>Girişte Backspace (08h) desteği nasıl eklenir?
-    <details><summary><b>Cevabı göster</b></summary>AL = 08h ise biriken değeri 10'a böl (<code>MOV AX,BX / XOR DX,DX / MOV CX,10 / DIV CX / MOV BX,AX</code>), ekranda karakteri silmek için boşluk + 08h yaz. En kolayı ise metni önce INT 21h/0Ah ile tampona okuyup sonra çevirmektir (düzenlemeyi DOS yapar).</details></li>
-  <li>Toplamada sınır 65535. Sonucu 32 bit (DX:AX) tutup 131070'e kadar doğru yazmak için ne gerekir?
-    <details><summary><b>Cevabı göster</b></summary><code>ADD AX,BX / ADC DX,0</code> ile 32-bit toplam; YAZ_SAYI'nın 32-bit sürümü: her basamakta önce DX'i 10'a böl (yüksek kısım), kalanı DX'e koyup AX'i böl (iki aşamalı bölme), böylece bölüm taşması olmaz.</details></li>
+    <details><summary><b>Cevabı göster</b></summary>AL = 08h ise biriken değeri 10'a bölün (<code>MOV AX,BX / XOR DX,DX / MOV CX,10 / DIV CX / MOV BX,AX</code>). Ekrandaki karakteri silmek için boşluk ve 08h yazın. Daha kolay yol: Metni önce INT 21h/0Ah ile tampona okuyun. Sonra çevirin. Düzenlemeyi DOS yapar.</details></li>
+  <li>Toplamada sınır 65535'tir. Sonucu 32 bit (DX:AX) tutup 131070'e kadar doğru yazmak için ne gerekir?
+    <details><summary><b>Cevabı göster</b></summary><code>ADD AX,BX / ADC DX,0</code> ile 32 bitlik toplam alınır. YAZ_SAYI'nın 32 bitlik sürümü gerekir. Her basamakta önce DX'i 10'a bölün (yüksek kısım). Kalanı DX'e koyun ve AX'i bölün (iki aşamalı bölme). Böylece bölüm taşması olmaz.</details></li>
   <li>300 × 300 için "TASMA" yerine 90000 yazdırmak istiyoruz. Hangi PROC değişmeli?
-    <details><summary><b>Cevabı göster</b></summary>MUL zaten DX:AX = 0001:5F90h üretiyor; yalnızca 32-bit YAZ_SAYI32 gerekir (önceki sorudaki iki aşamalı bölme). HESAPLA'da <code>JC H_TASMA</code> yerine <code>CALL YAZ_SAYI32</code>.</details></li>
-  <li>Trafik lambasına yaya butonu (PC1, basılınca 0) eklenecek: buton basılırsa yeşil süresi kısalsın. BEKLE_SN'de ne değişir?
-    <details><summary><b>Cevabı göster</b></summary>Kenar bekleme döngüsünde PC0 ile birlikte PC1'i de test et: <code>TEST AL,02h / JZ BUTON</code>; BUTON'da CL'yi 1'e indir (kalan bekleme kısalır). PC alt yarı zaten giriş (kontrol kelimesi 81h) olduğundan donanım ayarı değişmez.</details></li>
+    <details><summary><b>Cevabı göster</b></summary>MUL zaten DX:AX = 0001:5F90h üretir. Yalnızca 32 bitlik YAZ_SAYI32 gerekir (önceki sorudaki iki aşamalı bölme). HESAPLA'da <code>JC H_TASMA</code> yerine <code>CALL YAZ_SAYI32</code> kullanın.</details></li>
+  <li>Trafik lambasına yaya butonu (PC1, basılınca 0) eklenecek. Buton basılırsa yeşil süresi kısalsın. BEKLE_SN'de ne değişir?
+    <details><summary><b>Cevabı göster</b></summary>Kenar bekleme döngüsünde PC0 ile birlikte PC1'i de test edin: <code>TEST AL,02h / JZ BUTON</code>. BUTON'da CL'yi 1'e indirin. Kalan bekleme kısalır. PC alt yarısı zaten giriş olarak ayarlıdır (kontrol kelimesi 81h). Bu yüzden donanım ayarı değişmez.</details></li>
   <li>BEKLE_SN'yi kenar saymak yerine yazılım döngüsüyle (iç içe LOOP) yazmanın sakıncası nedir?
-    <details><summary><b>Cevabı göster</b></summary>Süre, işlemci saat hızına, bekleme durumlarına ve kesmelere bağlı olur; 5 MHz'te ayarlanan gecikme 10 MHz'te yarıya iner. 8254'ten gelen 1 Hz referansı hızdan bağımsızdır.</details></li>
+    <details><summary><b>Cevabı göster</b></summary>Süre, işlemci saat hızına, bekleme durumlarına ve kesmelere bağlı olur. 5 MHz'te ayarlanan gecikme 10 MHz'te yarıya iner. 8254'ten gelen 1 Hz referansı hızdan bağımsızdır.</details></li>
   <li>Trafik lambası programını zamanlayıcı kesmesiyle (8254 OUT1 → 8259A IR0) yazarsanız ana döngü ne yapar?
-    <details><summary><b>Cevabı göster</b></summary>ISR her saniye bir sayacı azaltır, sıfırlanınca bir sonraki duruma geçip PA'ya yazar ve EOI gönderir. Ana döngü serbest kalır (ör. klavye, ekran); yoklama yerine kesme — 11. haftanın konusu.</details></li>
+    <details><summary><b>Cevabı göster</b></summary>ISR her saniye bir sayacı azaltır. Sayaç sıfırlanınca bir sonraki duruma geçer, PA'ya yazar ve EOI gönderir. Ana döngü serbest kalır (ör. klavye, ekran). Yoklama yerine kesme kullanılır. Bu, 11. haftanın konusudur.</details></li>
 </ol>
 
 <div class="ozet-kutu"><b>📋 Özet:</b>
 <ul>
-  <li>Proje akışı: gereksinim → modül tablosu (girdi/çıktı/korunan register) → modül modül test → bütünleştirme → test tablosu.</li>
-  <li>Sayı okuma: değer = değer × 10 + (ASCII − '0'); taşma MUL sonrası CF ile. Sayı yazma: ÷10, kalanları yığına, ters sırada yaz; her DIV'den önce DX = 0.</li>
-  <li>Hata bilgisi bayrakla (CF) taşınabilir; POP bayrakları bozmaz.</li>
-  <li>Trafik lambası: durum tablosu (desen + süre) + 8254'ten gelen 1 Hz'in kenar sayımı; 8255 kontrol kelimesi 81h.</li>
-  <li>Hata ayıklama: tek adım, kesme noktası, SP takibi; "ilk yanlış değeri bul" kuralı.</li>
-  <li>ARM/C karşılığı: GPIO (8255), SysTick/TIM (8254), UART (INT 21h); algoritmalar aynı kalır.</li>
+  <li>Proje akışı: gereksinim → modül tablosu (girdi, çıktı, korunan register) → modül modül test → bütünleştirme → test tablosu.</li>
+  <li>Sayı okuma: değer = değer × 10 + (ASCII − '0'). Taşma, MUL sonrası CF ile anlaşılır. Sayı yazma: ÷10, kalanları yığına koyun, ters sırada yazın. Her DIV'den önce DX = 0 olmalıdır.</li>
+  <li>Hata bilgisi bayrakla (CF) taşınabilir. POP bayrakları bozmaz.</li>
+  <li>Trafik lambası: durum tablosu (desen ve süre) ile 8254'ten gelen 1 Hz'in kenar sayımı. 8255 kontrol kelimesi 81h.</li>
+  <li>Hata ayıklama: tek adım, kesme noktası, SP takibi. Kural: "ilk yanlış değeri bul".</li>
+  <li>ARM/C karşılığı: GPIO (8255), SysTick/TIM (8254), UART (INT 21h). Algoritmalar aynı kalır.</li>
 </ul>
 </div>
 
 <div class="ders-nav"><a href="/blog/mikro/data13/">← Önceki: Modern İşlemcilere Geçiş: x86-64 ve ARM Cortex-M</a><a href="/blog/mikro/">📚 Ders ana sayfası</a><span></span></div>
           </div>
-        </article>
+
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

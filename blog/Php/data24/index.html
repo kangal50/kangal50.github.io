@@ -148,27 +148,27 @@
 <b>🎯 Bu derste öğreneceklerin</b>
 <ul>
   <li>REST'in temel fikri: kaynak (resource), URL ve HTTP method'ları</li>
-  <li>Doğru HTTP durum kodlarını (status code) seçmek ve tutarlı JSON yanıtı üretmek</li>
-  <li>Saf PHP ile küçük bir router; <code>php://input</code> ile JSON gövde okumak</li>
-  <li>Sayfalama (pagination), filtreleme, sıralama, CORS ve versiyonlama</li>
+  <li>Doğru HTTP durum kodlarını (status code) seçmek ve tutarlı bir JSON yanıtı üretmek</li>
+  <li>Saf PHP ile küçük bir router yazmak; <code>php://input</code> ile JSON gövdeyi okumak</li>
+  <li>Sayfalama (pagination), filtreleme, sıralama, CORS ve sürümleme (versiyonlama)</li>
 </ul>
 </div>
 
 <h3>1. Sezgi: API neden REST?</h3>
-<p><b>API</b> (Application Programming Interface), bir programın başka bir programla konuşma kurallarıdır. Mobil uygulama, React arayüzü veya başka bir sunucu, PHP backend'ine HTML değil <b>veri</b> (çoğunlukla JSON) ister. <b>REST</b> (Representational State Transfer) bu konuşmayı HTTP'nin zaten var olan kavramlarıyla düzenleyen bir mimari stildir: "Ne?" sorusunu <b>URL</b> (kaynak), "Ne yapılacak?" sorusunu <b>HTTP method</b>, "Sonuç ne oldu?" sorusunu <b>durum kodu</b> cevaplar. Böylece her API'yi öğrenmek kolaylaşır: <code>GET /api/urunler/5</code> hemen "5 numaralı ürünü getir" diye okunur.</p>
+<p><b>API</b> (Application Programming Interface), iki programın birbiriyle konuşma kurallarıdır. Mobil uygulama, React arayüzü veya başka bir sunucu PHP backend'inden HTML değil <b>veri</b> (çoğunlukla JSON) ister. <b>REST</b> (Representational State Transfer), HTTP'nin mevcut kavramlarıyla bu konuşmayı düzenleyen bir mimari stildir. Üç soruyu üç parça yanıtlar: "Ne?" sorusunu <b>URL</b> (kaynak), "Ne yapılacak?" sorusunu <b>HTTP method</b>, "Sonuç ne oldu?" sorusunu <b>durum kodu</b> yanıtlar. Örneğin <code>GET /api/urunler/5</code> "5 numaralı ürünü getir" anlamına gelir.</p>
 
 <h3>2. Kaynaklar ve method'lar</h3>
-<p><b>Kaynak</b>, API'nin yönettiği bir varlıktır (ürün, kullanıcı, sipariş). URL'de <b>çoğul isim</b> kullanılır, fiil kullanılmaz: <code>/urunler</code>, <code>/urunler/5</code>, <code>/kullanicilar/3/siparisler</code>.</p>
+<p><b>Kaynak</b>, API'nin yönettiği bir varlıktır (ürün, kullanıcı, sipariş). URL'de <b>çoğul isim</b> kullanılır. URL'de fiil kullanılmaz: <code>/urunler</code>, <code>/urunler/5</code>, <code>/kullanicilar/3/siparisler</code>.</p>
 <table>
   <tr><th>Method</th><th>URL</th><th>Anlam</th><th>Başarı kodu</th><th>Idempotent?</th></tr>
   <tr><td>GET</td><td><code>/urunler</code></td><td>Listele</td><td>200</td><td>Evet</td></tr>
   <tr><td>GET</td><td><code>/urunler/5</code></td><td>Tekini getir</td><td>200 (yoksa 404)</td><td>Evet</td></tr>
   <tr><td>POST</td><td><code>/urunler</code></td><td>Yeni oluştur</td><td>201 + <code>Location</code> başlığı</td><td>Hayır</td></tr>
   <tr><td>PUT</td><td><code>/urunler/5</code></td><td>Tamamen değiştir</td><td>200 / 204</td><td>Evet</td></tr>
-  <tr><td>PATCH</td><td><code>/urunler/5</code></td><td>Kısmen güncelle</td><td>200</td><td>Genelde hayır</td></tr>
+  <tr><td>PATCH</td><td><code>/urunler/5</code></td><td>Kısmen güncelle</td><td>200</td><td>Hayır (uygulamaya bağlı)</td></tr>
   <tr><td>DELETE</td><td><code>/urunler/5</code></td><td>Sil</td><td>204</td><td>Evet</td></tr>
 </table>
-<p><b>Idempotent</b>: Aynı isteği bir kez de yapsan on kez de yapsan sunucudaki sonuç aynı kalır. <code>DELETE /urunler/5</code> ikinci kez çağrılınca ürün zaten silinmiştir (durum değişmez); <code>POST /urunler</code> ise her çağrıda yeni bir ürün yaratır. Ağ hatasında hangi isteklerin güvenle tekrarlanabileceğini bu özellik belirler.</p>
+<p><b>Idempotent</b>: Aynı isteği bir kez de on kez de gönderseniz sunucudaki sonuç aynı kalır. <code>DELETE /urunler/5</code> ikinci kez gönderilince ürün zaten silinmiştir; durum değişmez. <code>POST /urunler</code> ise her çağrıda yeni bir ürün oluşturur. Ağ hatasında hangi isteğin güvenle tekrarlanabileceğini bu özellik belirler.</p>
 
 <h3>3. Durum kodları</h3>
 <table>
@@ -186,7 +186,7 @@
   <tr><td>429</td><td>Too Many Requests</td><td>Hız sınırı aşıldı</td></tr>
   <tr><td>500</td><td>Internal Server Error</td><td>Sunucuda beklenmeyen hata</td></tr>
 </table>
-<p>Hatırlatma kuralı: <b>2xx</b> başarı, <b>4xx</b> istemcinin hatası, <b>5xx</b> sunucunun hatası. Hata durumunda 200 dönüp gövdeye <code>"success": false</code> yazmak, istemcilerin ve izleme araçlarının hatayı görmesini engeller.</p>
+<p>Kural: <b>2xx</b> başarıdır, <b>4xx</b> istemci hatasıdır, <b>5xx</b> sunucu hatasıdır. Hata durumunda 200 dönüp gövdeye <code>"success": false</code> yazmayın. Bu, istemcinin ve izleme araçlarının hatayı görmesini engeller.</p>
 
 <h3>4. JSON yanıtı ve gövde okuma</h3>
 <pre><code>&lt;?php
@@ -207,7 +207,7 @@ function govde(): array {
     }
     return is_array($veri) ? $veri : [];
 }</code></pre>
-<p>JSON gövdesi <code>$_POST</code>'a <b>düşmez</b>: <code>$_POST</code> yalnızca <code>application/x-www-form-urlencoded</code> ve <code>multipart/form-data</code> için doldurulur. JSON için <code>php://input</code> akışı okunur. <code>never</code> dönüş tipi (PHP 8.1) fonksiyonun asla normal dönmeyeceğini (exit veya istisna) belirtir.</p>
+<p>JSON gövdesi <code>$_POST</code>'a <b>düşmez</b>. <code>$_POST</code> yalnızca <code>application/x-www-form-urlencoded</code> ve <code>multipart/form-data</code> isteklerinde dolar. JSON için <code>php://input</code> akışı okunur. <code>never</code> dönüş tipi (PHP 8.1), fonksiyonun normal dönmeyeceğini belirtir. Fonksiyon <code>exit</code> ile biter veya istisna fırlatır.</p>
 
 <h4>Tutarlı hata biçimi</h4>
 <pre><code>{
@@ -219,7 +219,7 @@ function govde(): array {
 }</code></pre>
 
 <h3>5. Saf PHP ile mini router</h3>
-<p><b>Router</b>, gelen isteğin method ve yoluna bakıp hangi kodun çalışacağına karar veren yapıdır. Tüm istekler tek bir giriş noktasına (<code>public/index.php</code>, <i>front controller</i>) yönlendirilir. Apache'de <code>.htaccess</code> ile, geliştirmede <code>php -S localhost:8000 -t public public/index.php</code> (son argüman router betiğidir) ile çalıştırılabilir.</p>
+<p><b>Router</b>, gelen isteğin method ve yoluna bakarak hangi kodun çalışacağına karar verir. Tüm istekler tek bir giriş noktasına (<code>public/index.php</code>, <i>front controller</i>) yönlendirilir. Apache'de <code>.htaccess</code> ile yönlendirme yapılır. Geliştirme sırasında şu komutu çalıştırın: <code>php -S localhost:8000 -t public public/index.php</code>. Son argüman router betiğidir.</p>
 <pre><code>&lt;?php
 // public/index.php
 require __DIR__ . '/../src/yardimci.php';   // json(), govde()
@@ -272,9 +272,9 @@ function urunSil(int $id): never {
 <p>Liste uç noktaları (endpoint) binlerce kayıt döndürmemelidir. Parametreler query string ile verilir:</p>
 <p><code>GET /api/v1/urunler?kategori=kirtasiye&amp;min_fiyat=10&amp;sort=-fiyat&amp;page=2&amp;per_page=20</code></p>
 <ul>
-  <li><b>Filtre</b>: <code>kategori</code>, <code>min_fiyat</code> → SQL <code>WHERE</code> (hazırlanmış sorguyla).</li>
-  <li><b>Sıralama</b>: <code>sort=-fiyat</code> → eksi işareti azalan demektir; sütun adı <b>beyaz listeden</b> seçilmelidir (SQL'e doğrudan yazılamaz).</li>
-  <li><b>Sayfalama</b>: <code>LIMIT per_page OFFSET (page−1)×per_page</code>; <code>per_page</code> için üst sınır koy (ör. 100).</li>
+  <li><b>Filtre</b>: <code>kategori</code> ve <code>min_fiyat</code> değerleri SQL <code>WHERE</code> koşuluna dönüşür. Hazırlanmış sorgu kullanın.</li>
+  <li><b>Sıralama</b>: <code>sort=-fiyat</code> değerinde eksi işareti azalan sıra demektir. Sütun adı <b>beyaz listeden</b> seçilmelidir; SQL'e doğrudan yazılmaz.</li>
+  <li><b>Sayfalama</b>: <code>LIMIT per_page OFFSET (page−1)×per_page</code>. <code>per_page</code> için bir üst sınır koyun (ör. 100).</li>
 </ul>
 <pre><code>{
   "data": [ { "id": 21, "ad": "Kalem", "fiyat": 15.5 } ],
@@ -282,7 +282,7 @@ function urunSil(int $id): never {
 }</code></pre>
 
 <h3>7. CORS</h3>
-<p>Tarayıcılar güvenlik için <b>aynı köken politikası</b> (same-origin policy) uygular: <code>http://localhost:5173</code>'te çalışan bir React uygulaması, <code>http://localhost:8000</code>'deki API'ye yaptığı fetch isteğinin yanıtını, sunucu izin vermedikçe okuyamaz. <b>Köken</b> (origin) = protokol + alan adı + port. <b>CORS</b> (Cross-Origin Resource Sharing), sunucunun yanıt başlıklarıyla "şu kökenlere izin veriyorum" demesidir. JSON gövdeli veya <code>Authorization</code> başlıklı isteklerde tarayıcı önce bir <b>OPTIONS ön kontrol</b> (preflight) isteği yollar.</p>
+<p>Tarayıcılar güvenlik için <b>aynı köken politikası</b> (same-origin policy) uygular. Örnek: <code>http://localhost:5173</code> üzerinde çalışan bir React uygulaması, <code>http://localhost:8000</code> adresindeki API'nin yanıtını, sunucu izin vermedikçe okuyamaz. <b>Köken</b> (origin), protokol, alan adı ve porttan oluşur. <b>CORS</b> (Cross-Origin Resource Sharing), sunucunun yanıt başlıklarıyla hangi kökenlere izin verdiğini bildirmesidir. JSON gövdeli veya <code>Authorization</code> başlıklı isteklerde tarayıcı önce bir <b>OPTIONS ön kontrol</b> (preflight) isteği gönderir.</p>
 <pre><code>&lt;?php
 $izinli = ['http://localhost:5173', 'https://app.ornek.com'];
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
@@ -294,16 +294,16 @@ if (in_array($origin, $izinli, true)) {
     header('Access-Control-Max-Age: 600');
 }
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(204); exit; }</code></pre>
-<p>CORS bir <b>tarayıcı</b> kuralıdır; curl veya Postman gibi araçlar onu umursamaz. Yani CORS kimlik doğrulamanın yerini tutmaz. Kimlik bilgisi (cookie) gönderen isteklerde <code>Access-Control-Allow-Origin: *</code> kullanılamaz.</p>
+<p>CORS bir <b>tarayıcı</b> kuralıdır; curl veya Postman bu kuralı uygulamaz. CORS, kimlik doğrulamanın yerini tutmaz. Cookie gönderen isteklerde <code>Access-Control-Allow-Origin: *</code> kullanılamaz.</p>
 
 <h3>8. Versiyonlama</h3>
-<p>API'yi kullanan istemcileri bozmadan değişiklik yapabilmek için sürüm numarası verilir. En yaygın yol URL'dir: <code>/api/v1/...</code>, <code>/api/v2/...</code>. Yeni alan eklemek geriye uyumludur (sürüm gerektirmez); alan silmek veya anlamını değiştirmek <b>kırıcı değişikliktir</b> ve yeni sürüm gerektirir.</p>
+<p>API'yi kullanan istemcileri bozmadan değişiklik yapmak için sürüm numarası verilir. En yaygın yol URL'dir: <code>/api/v1/...</code>, <code>/api/v2/...</code>. Yeni alan eklemek geriye uyumludur ve yeni sürüm gerektirmez. Alan silmek veya bir alanın anlamını değiştirmek <b>kırıcı değişikliktir</b>; yeni sürüm gerekir.</p>
 
 <h3>✍️ Çözümlü Örnekler</h3>
 
 <div class="ornek">
 <h4>Örnek 1 (kolay) — Doğru method ve URL</h4>
-<p><b>Soru:</b> Aşağıdaki işlemler için REST uç noktası tasarla: (a) 7 numaralı kullanıcının siparişlerini listele (b) Yeni sipariş oluştur (c) 12 numaralı siparişin yalnızca durumunu "kargoda" yap (d) Yorum sil.</p>
+<p><b>Soru:</b> Aşağıdaki işlemler için REST uç noktası tasarlayın: (a) 7 numaralı kullanıcının siparişlerini listele. (b) Yeni sipariş oluştur. (c) 12 numaralı siparişin yalnızca durumunu "kargoda" yap. (d) Yorum sil.</p>
 <p><b>Çözüm:</b></p>
 <ol>
   <li>(a) <code>GET /api/v1/kullanicilar/7/siparisler</code> → 200</li>
@@ -311,24 +311,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(204); exit; }
   <li>(c) Kısmi güncelleme: <code>PATCH /api/v1/siparisler/12</code> gövde <code>{"durum": "kargoda"}</code> → 200</li>
   <li>(d) <code>DELETE /api/v1/yorumlar/{id}</code> → 204</li>
 </ol>
-<div class="ipucu">💡 Sık hata: <code>POST /api/siparisSil?id=12</code> gibi fiilli URL'ler. Eylem method'dadır, URL yalnızca kaynağı adlandırır.</div>
+<div class="ipucu">💡 Sık hata: <code>POST /api/siparisSil?id=12</code> gibi fiilli URL'ler. Eylem method'dadır; URL yalnızca kaynağı adlandırır.</div>
 </div>
 
 <div class="ornek">
 <h4>Örnek 2 (kolay) — Hangi durum kodu?</h4>
-<p><b>Soru:</b> Kod seç: (a) Kayıtta e-posta zaten var (b) <code>fiyat: -5</code> gönderildi (c) Token yok (d) Normal kullanıcı admin uç noktasına erişti (e) <code>PUT /urunler</code> (koleksiyona PUT desteklenmiyor).</p>
+<p><b>Soru:</b> Kod seçin: (a) Kayıtta e-posta zaten var. (b) <code>fiyat: -5</code> gönderildi. (c) Token yok. (d) Normal kullanıcı admin uç noktasına erişti. (e) <code>PUT /urunler</code> (koleksiyona PUT desteklenmiyor).</p>
 <p><b>Çözüm:</b> (a) <b>409</b> Conflict (b) <b>422</b> doğrulama hatası (c) <b>401</b> (d) <b>403</b> (e) <b>405</b> + <code>Allow: GET, POST</code> başlığı.</p>
-<div class="ipucu">💡 401 ile 403'ü karıştırma: 401 "seni tanımıyorum", 403 "tanıyorum ama iznin yok".</div>
+<div class="ipucu">💡 401 ile 403'ü karıştırmayın: 401 "seni tanımıyorum", 403 "tanıyorum ama iznin yok" demektir.</div>
 </div>
 
 <div class="ornek">
 <h4>Örnek 3 (orta) — Sayfalama meta bilgisi</h4>
-<p><b>Soru:</b> Toplam 57 ürün, <code>per_page=20</code>, <code>page=3</code> isteniyor. OFFSET, dönen kayıt sayısı ve <code>total_pages</code> nedir? <code>page=4</code> istenirse?</p>
+<p><b>Soru:</b> Toplam 57 ürün var. <code>per_page=20</code> ve <code>page=3</code> isteniyor. OFFSET, dönen kayıt sayısı ve <code>total_pages</code> nedir? <code>page=4</code> istenirse ne olur?</p>
 <p><b>Çözüm:</b></p>
 <ol>
   <li>total_pages = ⌈57 / 20⌉ = ⌈2.85⌉ = <b>3</b> → <code>(int)ceil(57 / 20)</code></li>
-  <li>OFFSET = (3 − 1) × 20 = <b>40</b>; kalan kayıt 57 − 40 = <b>17</b> (LIMIT 20 olsa da 17 gelir).</li>
-  <li>page=4 → OFFSET 60 &gt; 57 → <code>data: []</code> boş dizi ile 200 dönülür (hata değildir); istemci <code>total_pages</code>'e bakarak durmalıdır.</li>
+  <li>OFFSET = (3 − 1) × 20 = <b>40</b>; kalan kayıt 57 − 40 = <b>17</b> (LIMIT 20 olsa da 17 kayıt gelir).</li>
+  <li>page=4 → OFFSET 60 &gt; 57 → <code>data: []</code> boş dizi ile 200 dönülür. Bu bir hata değildir. İstemci <code>total_pages</code> değerine bakarak durmalıdır.</li>
 </ol>
 <pre><code>&lt;?php
 $page    = max(1, (int)($_GET['page'] ?? 1));
@@ -339,12 +339,12 @@ echo json_encode(['page' =&gt; $page, 'per_page' =&gt; $perPage, 'offset' =&gt; 
                   'total' =&gt; $total, 'total_pages' =&gt; (int)ceil($total / $perPage)]);</code></pre>
 <pre class="out">{"page":3,"per_page":20,"offset":40,"total":57,"total_pages":3}</pre>
 <p>(Çıktı <code>?page=3</code> isteği için verilmiştir.)</p>
-<div class="ipucu">💡 <code>per_page=100000</code> ile sunucunu yormaya çalışan istemcilere karşı <code>min(100, ...)</code> üst sınırı şarttır.</div>
+<div class="ipucu">💡 <code>per_page=100000</code> gibi büyük değerlerle sunucuyu yormaya çalışan istemcilere karşı <code>min(100, ...)</code> üst sınırı şarttır.</div>
 </div>
 
 <div class="ornek">
 <h4>Örnek 4 (orta) — Güvenli sıralama parametresi</h4>
-<p><b>Soru:</b> <code>?sort=-fiyat,ad</code> parametresini SQL <code>ORDER BY</code> ifadesine güvenle çevir. İzinli sütunlar: ad, fiyat, eklenme.</p>
+<p><b>Soru:</b> <code>?sort=-fiyat,ad</code> parametresini SQL <code>ORDER BY</code> ifadesine güvenle çevirin. İzinli sütunlar: ad, fiyat, eklenme.</p>
 <pre><code>&lt;?php
 function siralama(string $s, array $izinli): string {
     $parcalar = [];
@@ -359,8 +359,8 @@ echo siralama('-fiyat,ad', ['ad', 'fiyat', 'eklenme']), "\n";
 echo siralama('fiyat;DROP TABLE urunler', ['ad', 'fiyat', 'eklenme']), "|\n";</code></pre>
 <pre class="out">ORDER BY fiyat DESC, ad ASC
 |</pre>
-<p>İkinci satırda alan adı "fiyat;DROP TABLE urunler" beyaz listede olmadığı için atlandı ve boş string döndü.</p>
-<div class="ipucu">💡 Hazırlanmış sorgular (<code>?</code> yer tutucular) yalnızca <b>değerler</b> için çalışır; sütun adı ve ASC/DESC bağlanamaz. Bu yüzden sütunlar için beyaz liste zorunludur.</div>
+<p>İkinci satırda "fiyat;DROP TABLE urunler" beyaz listede yoktur. Bu yüzden atlandı ve boş metin döndü.</p>
+<div class="ipucu">💡 Hazırlanmış sorgular (<code>?</code> yer tutucular) yalnızca <b>değerler</b> için çalışır. Sütun adı ve ASC/DESC bağlanamaz. Bu yüzden sütunlar için beyaz liste zorunludur.</div>
 </div>
 
 <div class="ornek">
@@ -369,22 +369,22 @@ echo siralama('fiyat;DROP TABLE urunler', ['ad', 'fiyat', 'eklenme']), "|\n";</c
 <p><b>Çözüm:</b></p>
 <ol>
   <li>(a) PATCH kısmi günceller: yalnızca gelen alan değişir → <code>{"id":5,"ad":"Kalem","fiyat":18,"stok":40}</code>. PHP'de: <code>$yeni = array_merge($kayit, array_intersect_key($govde, array_flip(['ad','fiyat','stok'])));</code></li>
-  <li>(b) PUT kaynağı <b>tamamen</b> değiştirir: gönderilmeyen alanlar varsayılana döner ya da istek 422 ile reddedilir ("ad ve stok zorunlu"). Doğru PUT gövdesi tüm alanları içermelidir: <code>{"ad":"Kalem","fiyat":18,"stok":40}</code>.</li>
+  <li>(b) PUT kaynağı <b>tamamen</b> değiştirir. Gönderilmeyen alanlar varsayılana döner veya istek 422 ile reddedilir ("ad ve stok zorunlu"). Doğru PUT gövdesi tüm alanları içermelidir: <code>{"ad":"Kalem","fiyat":18,"stok":40}</code>.</li>
 </ol>
-<div class="ipucu">💡 <code>array_intersect_key</code> ile beyaz liste uygulamazsan istemci <code>{"id": 1}</code> veya <code>{"rol": "admin"}</code> göndererek değiştirmemesi gereken alanları değiştirebilir (mass assignment açığı).</div>
+<div class="ipucu">💡 <code>array_intersect_key</code> ile beyaz liste uygulamazsanız istemci <code>{"id": 1}</code> veya <code>{"rol": "admin"}</code> göndererek değiştirilmemesi gereken alanları değiştirebilir (mass assignment açığı).</div>
 </div>
 
 
 <h3>📝 Alıştırmalar</h3>
 <ol>
-  <li>Router'a <code>PUT /api/v1/urunler/{id}</code> rotası ekle; tüm alanlar zorunlu olsun.
-    <details><summary>Cevabı göster</summary><code>['PUT', '#^/api/v1/urunler/(\d+)$#', 'urunDegistir']</code> ekle; işleyicide <code>ad</code>, <code>fiyat</code>, <code>stok</code> üçü de yoksa 422, kayıt yoksa 404, başarıda tüm kaydı değiştirip 200 + yeni kayıt döndür.</details>
+  <li>Router'a <code>PUT /api/v1/urunler/{id}</code> rotası ekleyin; tüm alanlar zorunlu olsun.
+    <details><summary>Cevabı göster</summary><code>['PUT', '#^/api/v1/urunler/(\d+)$#', 'urunDegistir']</code> ekleyin. İşleyicide <code>ad</code>, <code>fiyat</code>, <code>stok</code> üçü de yoksa 422 dönün. Kayıt yoksa 404 dönün. Başarıda tüm kaydı değiştirip 200 ile yeni kaydı döndürün.</details>
   </li>
   <li><code>DELETE /urunler/5</code> ikinci kez çağrılınca ne dönmeli? Bu idempotentliği bozar mı?
-    <details><summary>Cevabı göster</summary>Genelde 404 (veya 204). Yanıt kodu farklı olsa da sunucudaki durum değişmediği için idempotentlik bozulmaz.</details>
+    <details><summary>Cevabı göster</summary>404 (veya 204) dönmelidir. Yanıt kodu farklı olsa da sunucudaki durum değişmediği için idempotentlik bozulmaz.</details>
   </li>
-  <li>Bir istemci 1 dakikada 100'den fazla istek atarsa ne dönersin? Hangi başlık yardımcı olur?
-    <details><summary>Cevabı göster</summary>429 Too Many Requests ve <code>Retry-After: 60</code> başlığı (34–35. derslerde Redis ile rate limit).</details>
+  <li>Bir istemci 1 dakikada 100'den fazla istek atarsa ne dönmeli? Hangi başlık yardımcı olur?
+    <details><summary>Cevabı göster</summary>429 Too Many Requests ve <code>Retry-After: 60</code> başlığı (34–35. derslerde Redis ile hız sınırı).</details>
   </li>
   <li><code>json_encode(["ad" =&gt; "Çiğdem", "url" =&gt; "a/b"])</code> bayraksız ve <code>JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES</code> ile ne üretir?
     <details><summary>Cevabı göster</summary>Bayraksız: <code>{"ad":"Çiğdem","url":"a\/b"}</code> (Türkçe karakterler \uXXXX olarak kaçışlanır). Bayraklı: <code>{"ad":"Çiğdem","url":"a/b"}</code>.</details>
@@ -395,11 +395,11 @@ echo siralama('fiyat;DROP TABLE urunler', ['ad', 'fiyat', 'eklenme']), "|\n";</c
 <b>📌 Özet</b>
 <ul>
   <li>URL kaynağı (çoğul isim), method eylemi, durum kodu sonucu anlatır.</li>
-  <li>GET/PUT/DELETE idempotent, POST değil. POST → 201 + Location, DELETE → 204.</li>
-  <li>4xx istemci, 5xx sunucu hatası; hata gövdesi tutarlı bir JSON biçiminde olmalı.</li>
-  <li>JSON gövde <code>php://input</code> ile okunur; yanıtta <code>Content-Type: application/json</code>.</li>
-  <li>Sayfalama: LIMIT/OFFSET + meta; sıralama sütunları beyaz listeden; <code>per_page</code> üst sınırı.</li>
-  <li>CORS tarayıcı kuralıdır: izinli origin listesi + OPTIONS preflight. Sürüm: <code>/api/v1</code>.</li>
+  <li>GET, PUT ve DELETE idempotenttir; POST değildir. POST → 201 + Location, DELETE → 204.</li>
+  <li>4xx istemci, 5xx sunucu hatasıdır. Hata gövdesi tutarlı bir JSON biçiminde olmalıdır.</li>
+  <li>JSON gövde <code>php://input</code> ile okunur. Yanıtta <code>Content-Type: application/json</code> kullanılır.</li>
+  <li>Sayfalama: LIMIT/OFFSET ve meta bilgisi. Sıralama sütunları beyaz listeden seçilir. <code>per_page</code> için üst sınır konur.</li>
+  <li>CORS bir tarayıcı kuralıdır: izinli origin listesi ve OPTIONS preflight. Sürüm: <code>/api/v1</code>.</li>
 </ul>
 </div>
 
@@ -410,7 +410,7 @@ echo siralama('fiyat;DROP TABLE urunler', ['ad', 'fiyat', 'eklenme']), "|\n";</c
 </div>
 
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

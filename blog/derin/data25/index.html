@@ -109,7 +109,7 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> Diffusion modelleri, üretken AI'nin son nesil hâkim mimarisidir. Mantık çocukça basit: <b>"görüntüye yavaş yavaş gürültü ekle, sonra ağa bu süreci tersine almayı öğret"</b>. Modül 24.2'deki Denoising AE'in T-adımlı versiyonu. Bu kapanış modülünde forward (gürültüleme) ve reverse (denoising) süreçlerini, DDPM kayıp türetimini, sayısal gürültü programını, DDIM hızlandırmasını, classifier-free guidance'ı ve Stable Diffusion'ın "latent diffusion" sırrını inceleyeceğiz. Müfredatın sonunda 25 modülün nasıl tek bir resimde birleştiğini özetleyeceğiz.
+<b>Özet:</b> Diffüzyon modelleri, üretken yapay zekânın (AI) son nesil baskın mimarisidir. Temel fikir basittir: <b>"görüntüye adım adım gürültü ekle, sonra ağa bu süreci tersine çevirmeyi öğret"</b>. Bu modül, Modül 24.2'deki Denoising AE'nin T adımlı sürümüdür. Bu kapanış modülünde şunları inceleyeceğiz: ileri süreç (gürültü ekleme) ve geri süreç (gürültü temizleme), DDPM kayıp fonksiyonunun türetilmesi, gürültü programı, DDIM ile hızlandırma, sınıflandırıcısız yönlendirme (classifier-free guidance) ve Stable Diffusion'daki gizli uzayda diffüzyon (latent diffusion) yöntemi. Müfredatın sonunda 25 modülün tek bir resimde nasıl birleştiğini özetleyeceğiz.
 </div>
 
 <div class="tip-box">
@@ -117,45 +117,45 @@
 <ul>
 <li><b>Gürültü programı (noise schedule) $\beta_t$:</b> $t$. adımda eklenen gürültünün varyansı.</li>
 <li><b>Markov zinciri:</b> Her adımın yalnızca bir önceki adıma bağlı olduğu süreç.</li>
-<li><b>Sampling (örnekleme):</b> Eğitilmiş modelle saf gürültüden yeni bir görüntü üretmek.</li>
-<li><b>U-Net:</b> Önce küçülten sonra büyüten, aynı çözünürlükteki katmanları skip bağlantılarıyla birleştiren CNN; giriş ve çıkış boyutu aynıdır.</li>
+<li><b>Örnekleme (sampling):</b> Eğitilmiş modelle saf gürültüden yeni bir görüntü üretmek.</li>
+<li><b>U-Net:</b> Girdiyi önce küçülten, sonra büyüten bir CNN. Aynı çözünürlükteki katmanları skip bağlantılarıyla birleştirir. Giriş ve çıkış boyutu aynıdır.</li>
 </ul>
-<b>Sezgi:</b> Bir mürekkep damlasının suda yavaşça dağılmasını düşün (fizikteki difüzyon). Dağılmayı geri sarmak tek hamlede imkânsızdır, ama "bir an önceki hâl neydi?" sorusu küçük ve öğrenilebilir bir sorudur. Diffusion modeli bu küçük soruyu binlerce kez yanıtlayarak gürültüden görüntüye ulaşır.
+<b>Temel fikir:</b> Su içindeki mürekkep zamanla dağılır (fizikte bu olaya difüzyon denir). Dağılmış mürekkebin eski hâlini tek adımda geri almak mümkün değildir. Ama "bir önceki adımda ne vardı?" sorusu küçük ve öğrenilebilir bir sorudur. Diffüzyon modeli bu küçük soruyu binlerce kez yanıtlayarak gürültüden görüntüye ulaşır.
 </div>
 
 <!-- ===================================================== -->
 <!-- 25.1 NEDEN DIFFUSION?                                  -->
 <!-- ===================================================== -->
-<h2>25.1) Neden Diffusion? Üretken Modeller Tarihi</h2>
+<h2>25.1) Neden Diffüzyon? Üretken Modeller Tarihi</h2>
 
 <table>
 <tr><th>Aile</th><th>Yıl</th><th>Güçlü yönü</th><th>Zayıflığı</th></tr>
 <tr><td>VAE (Modül 24)</td><td>2013</td><td>Stabil eğitim, latent kontrol</td><td>Bulanık çıktı</td></tr>
-<tr><td>GAN</td><td>2014</td><td>Keskin görüntü, hızlı sampling</td><td>Mode collapse, eğitim kararsız</td></tr>
+<tr><td>GAN</td><td>2014</td><td>Keskin görüntü, hızlı örnekleme</td><td>Mode collapse, eğitim kararsız</td></tr>
 <tr><td>Normalizing Flow</td><td>2014-18</td><td>Tam olasılık</td><td>Sınırlı ifade gücü</td></tr>
-<tr><td><b>Diffusion</b></td><td>2020+</td><td>SOTA kalite, stabil, kontrol kolay</td><td>Sampling yavaş (T adım)</td></tr>
+<tr><td><b>Diffüzyon</b></td><td>2020+</td><td>SOTA kalite, stabil, kontrol kolay</td><td>Örnekleme yavaş (T adım)</td></tr>
 </table>
 
-<p><b>2021'in dönüm noktası:</b> Dhariwal &amp; Nichol "Diffusion Models Beat GANs on Image Synthesis". Sonra DALL-E 2 (2022), Stable Diffusion (2022), Imagen, Midjourney — vision üretken AI'nin merkezi taşındı.</p>
+<p><b>2021'in dönüm noktası:</b> Dhariwal &amp; Nichol "Diffusion Models Beat GANs on Image Synthesis". Sonra DALL-E 2 (2022), Stable Diffusion (2022), Imagen ve Midjourney geldi. Görsel üretimde merkez bu modellere kaydı.</p>
 
 <!-- ===================================================== -->
 <!-- 25.2 FORWARD                                           -->
 <!-- ===================================================== -->
-<h2>25.2) Forward Process: Gürültü Ekle (Markov Zinciri)</h2>
+<h2>25.2) İleri Süreç (Forward Process): Gürültü Ekle (Markov Zinciri)</h2>
 
-<p>Gerçek görüntü $x_0$'dan başla. Her adımda küçük Gauss gürültüsü ekle:</p>
+<p>Gerçek görüntü $x_0$ ile başlarız. Her adımda küçük bir Gauss gürültüsü ekleriz:</p>
 
 $$\boxed{\;q(x_t \mid x_{t-1}) = \mathcal{N}\!\bigl(x_t;\ \sqrt{1-\beta_t}\, x_{t-1},\ \beta_t I\bigr)\;}$$
 
-<p>$\beta_t$ = "noise schedule" (örn. lineer 0.0001 → 0.02 boyunca $T=1000$ adım). $\beta$ küçük → her adım az gürültü; ama $T$ büyük olunca toplam $x_T$ yaklaşık $\mathcal{N}(0, I)$.</p>
+<p>$\beta_t$: gürültü programı (noise schedule). Örneğin lineer olarak 0.0001'den 0.02'ye, $T=1000$ adım boyunca artar. $\beta$ küçükse her adımda az gürültü eklenir. $T$ büyükse toplam $x_T$ yaklaşık $\mathcal{N}(0, I)$ olur.</p>
 
-<h3>Kapalı Form (Reparam Trick'in Tekrar Sahnede)</h3>
+<h3>Kapalı Form (Yeniden Parametreleme Hilesi)</h3>
 
-<p>Markov zincirini açarsan:</p>
+<p>Markov zincirini açarak yazarsak:</p>
 
 $$\boxed{\;q(x_t \mid x_0) = \mathcal{N}\!\bigl(x_t;\ \sqrt{\bar\alpha_t}\, x_0,\ (1 - \bar\alpha_t) I\bigr)\;}$$
 
-<p>$\alpha_t = 1 - \beta_t$, $\bar\alpha_t = \prod_{s=1}^{t} \alpha_s$. Yani <b>$x_t$'yi $x_0$'dan tek adımda örnekleyebiliriz</b>:</p>
+<p>Burada $\alpha_t = 1 - \beta_t$ ve $\bar\alpha_t = \prod_{s=1}^{t} \alpha_s$'dir. Sonuç: <b>$x_t$'yi $x_0$'dan tek adımda örnekleyebiliriz</b>:</p>
 
 $$x_t = \sqrt{\bar\alpha_t}\, x_0 + \sqrt{1 - \bar\alpha_t}\, \epsilon, \qquad \epsilon \sim \mathcal{N}(0, I)$$
 
@@ -237,14 +237,14 @@ $$x_t = \sqrt{\bar\alpha_t}\, x_0 + \sqrt{1 - \bar\alpha_t}\, \epsilon, \qquad \
 <!-- 25.3 SAYISAL                                           -->
 <!-- ===================================================== -->
 <h3>Kapalı Form Neden Doğru? İki Adımda Türetme</h3>
-<p>Tek adımı reparameterization ile yazalım: $x_t = \sqrt{\alpha_t}\,x_{t-1} + \sqrt{\beta_t}\,\epsilon_t$, $\epsilon_t \sim \mathcal{N}(0, I)$ ve her adımın gürültüsü bağımsızdır. İki adımı art arda uygulayalım:</p>
+<p>Tek adımı yeniden parametreleme ile yazalım: $x_t = \sqrt{\alpha_t}\,x_{t-1} + \sqrt{\beta_t}\,\epsilon_t$, $\epsilon_t \sim \mathcal{N}(0, I)$. Her adımın gürültüsü bağımsızdır. İki adımı art arda uygulayalım:</p>
 $$x_2 = \sqrt{\alpha_2}\bigl(\sqrt{\alpha_1}\,x_0 + \sqrt{\beta_1}\,\epsilon_1\bigr) + \sqrt{\beta_2}\,\epsilon_2 = \sqrt{\alpha_1\alpha_2}\,x_0 + \underbrace{\sqrt{\alpha_2\beta_1}\,\epsilon_1 + \sqrt{\beta_2}\,\epsilon_2}_{\text{iki bağımsız Gauss'un toplamı}}$$
-<p>Bağımsız sıfır ortalamalı Gauss değişkenlerinin toplamı yine Gauss'tur ve varyansları toplanır: $\alpha_2\beta_1 + \beta_2 = \alpha_2(1-\alpha_1) + (1-\alpha_2) = 1 - \alpha_1\alpha_2 = 1 - \bar\alpha_2$. Böylece $x_2 = \sqrt{\bar\alpha_2}\,x_0 + \sqrt{1-\bar\alpha_2}\,\epsilon$ elde edilir; tümevarımla her $t$ için aynı biçim çıkar. Aşağıdaki programla kontrol: $\alpha_2\beta_1 + \beta_2 = 0.8\cdot0.1 + 0.2 = 0.28 = 1 - 0.72$ ✓.</p>
-<p><b>Neden önemli?</b> Eğitimde rastgele bir $t$ seçip $x_t$'yi $t$ adım simüle etmeden <b>tek seferde</b> üretebiliriz; 1000 adımlık bir zinciri her eğitim örneği için baştan çalıştırmak gerekmez. Sezgi: bir bardak suya damla damla mürekkep eklemek ile toplam mürekkebi tek seferde dökmek, sonuçta aynı bulanıklığı verir — önemli olan toplam miktardır.</p>
+<p>Bağımsız, sıfır ortalamalı Gauss değişkenlerinin toplamı yine Gauss'tur. Varyanslar toplanır: $\alpha_2\beta_1 + \beta_2 = \alpha_2(1-\alpha_1) + (1-\alpha_2) = 1 - \alpha_1\alpha_2 = 1 - \bar\alpha_2$. Böylece $x_2 = \sqrt{\bar\alpha_2}\,x_0 + \sqrt{1-\bar\alpha_2}\,\epsilon$ elde ederiz. Tümevarımla her $t$ için aynı biçim çıkar. Aşağıdaki programla kontrol ederiz: $\alpha_2\beta_1 + \beta_2 = 0.8\cdot0.1 + 0.2 = 0.28 = 1 - 0.72$ ✓.</p>
+<p><b>Neden önemli?</b> Eğitimde rastgele bir $t$ seçeriz ve $x_t$'yi tek seferde üretiriz. Her eğitim örneği için 1000 adımlık zinciri baştan çalıştırmayız. Sonuç: $x_t$ yalnızca $\bar\alpha_t$'ye bağlıdır, ara adımların ayrıntısına bağlı değildir.</p>
 
 <h2>25.3) Sayısal Örnek: $T=4$ ile Gürültü Programı</h2>
 
-<p>Lineer schedule $\beta = (0.1,\ 0.2,\ 0.3,\ 0.4)$ alalım (gerçekte daha küçük $\beta$, daha büyük $T$):</p>
+<p>Gürültü programı olarak $\beta = (0.1,\ 0.2,\ 0.3,\ 0.4)$ alalım (gerçekte $\beta$ daha küçük, $T$ daha büyüktür):</p>
 
 $$\alpha = 1 - \beta = (0.9,\ 0.8,\ 0.7,\ 0.6)$$
 
@@ -261,33 +261,33 @@ $$\bar\alpha_t = \prod_{s=1}^{t} \alpha_s$$
 <p>$x_0 = 1.0$ ve $\epsilon = 0.5$ için:</p>
 $$x_4 = \sqrt{0.3024} \cdot 1.0 + \sqrt{0.6976} \cdot 0.5 = 0.5499 + 0.4176 = \boxed{0.9675}$$
 
-<p>$T=1000$, lineer $\beta \in [10^{-4}, 0.02]$ ile: $\bar\alpha_T \approx 4 \times 10^{-5}$ → $x_T$ tamamen Gauss.</p>
+<p>$T=1000$ ve lineer $\beta \in [10^{-4}, 0.02]$ ile $\bar\alpha_T \approx 4 \times 10^{-5}$ olur. Bu durumda $x_T$ neredeyse tamamen Gauss gürültüsüdür.</p>
 
 <!-- ===================================================== -->
 <!-- 25.4 REVERSE                                           -->
 <!-- ===================================================== -->
-<h2>25.4) Reverse Process: Denoise Etmeyi Öğren</h2>
+<h2>25.4) Geri Süreç (Reverse Process): Gürültüyü Temizlemeyi Öğren</h2>
 
-<p>Asıl iş: $p(x_{t-1} \mid x_t)$'i öğren. $x_0$ bilinseydi, gerçek geri adım Bayes kuralıyla kapalı formda yazılabilirdi:</p>
+<p>Asıl iş: $p(x_{t-1} \mid x_t)$ dağılımını öğrenmektir. $x_0$ bilinseydi, gerçek geri adım Bayes kuralıyla kapalı formda yazılabilirdi:</p>
 
 $$q(x_{t-1} \mid x_t, x_0) \propto q(x_t \mid x_{t-1}) \cdot q(x_{t-1} \mid x_0)$$
 
-<p>İki Gauss'un çarpımı yine Gauss'tur; ortalaması $\tilde\mu_t = \frac{\sqrt{\bar\alpha_{t-1}}\,\beta_t}{1-\bar\alpha_t}x_0 + \frac{\sqrt{\alpha_t}(1-\bar\alpha_{t-1})}{1-\bar\alpha_t}x_t$, varyansı $\tilde\beta_t = \frac{1-\bar\alpha_{t-1}}{1-\bar\alpha_t}\beta_t$. Üretim sırasında $x_0$ bilinmediği için onu (dolaylı olarak) ağ tahmin eder. Standart parametrizasyon:</p>
+<p>İki Gauss'un çarpımı yine Gauss'tur. Ortalama $\tilde\mu_t = \frac{\sqrt{\bar\alpha_{t-1}}\,\beta_t}{1-\bar\alpha_t}x_0 + \frac{\sqrt{\alpha_t}(1-\bar\alpha_{t-1})}{1-\bar\alpha_t}x_t$, varyans $\tilde\beta_t = \frac{1-\bar\alpha_{t-1}}{1-\bar\alpha_t}\beta_t$ olur. Üretim sırasında $x_0$ bilinmez. Bu yüzden ağ onu dolaylı olarak tahmin eder. Standart parametreleme şöyledir:</p>
 
 $$p_\theta(x_{t-1} \mid x_t) = \mathcal{N}(x_{t-1};\ \mu_\theta(x_t, t),\ \Sigma_\theta(x_t, t))$$
 
-<h3>Ho et al. (2020) Şahane Sadeleştirme</h3>
+<h3>Ho ve ark. (2020): Basitleştirme</h3>
 
-<p>$\mu$'yu doğrudan tahmin etmek yerine, <b>eklenmiş gürültü</b> $\epsilon$'u tahmin et:</p>
+<p>$\mu$'yu doğrudan tahmin etmek yerine <b>eklenen gürültü</b> $\epsilon$'u tahmin ederiz:</p>
 
 $$\mu_\theta(x_t, t) = \dfrac{1}{\sqrt{\alpha_t}}\!\left(x_t - \dfrac{\beta_t}{\sqrt{1 - \bar\alpha_t}}\, \epsilon_\theta(x_t, t)\right)$$
 
-<p>Sonuç: kayıp dramatik basitleşir. Sadece "ne kadar gürültü vardı?" tahmini.</p>
+<p>Sonuç: kayıp fonksiyonu çok basitleşir. Model yalnızca "ne kadar gürültü eklendi?" sorusunu yanıtlar.</p>
 
 $$\boxed{\;\mathcal{L}_{\text{simple}} = \mathbb{E}_{t,\, x_0,\, \epsilon}\!\left[\bigl\|\epsilon - \epsilon_\theta\bigl(\sqrt{\bar\alpha_t}\, x_0 + \sqrt{1-\bar\alpha_t}\,\epsilon,\ t\bigr)\bigr\|^2\right]\;}$$
 
 <div class="success-box">
-<b>"Aha" momenti:</b> Üretken AI'nin en pahalı modeli (DALL-E, Stable Diffusion) sadece <b>MSE</b> ile eğitiliyor. Ne KL, ne adversarial — sadece "eklenen gürültüyü tahmin et". Tüm karmaşıklık schedule + sampling'te.
+<b>Önemli nokta:</b> Üretken yapay zekânın en pahalı modelleri (DALL-E, Stable Diffusion) yalnızca <b>MSE</b> ile eğitilir. KL veya çekişmeli (adversarial) kayıp kullanılmaz. Model yalnızca "eklenen gürültüyü tahmin et" görevini öğrenir. Karmaşıklık gürültü programında ve örneklemede yer alır.
 </div>
 
 <!-- ===================================================== -->
@@ -305,12 +305,12 @@ $$\boxed{\;\mathcal{L}_{\text{simple}} = \mathbb{E}_{t,\, x_0,\, \epsilon}\!\lef
     θ   ← θ − η · ∇L
 until yakınsama</pre>
 
-<p>Gözlem: forward süreç tamamen kapalı form. Sadece bir <b>U-Net</b> $\epsilon_\theta(x_t, t)$ eğit — t embedding ile koşullu.</p>
+<p>Not: İleri süreç tamamen kapalı formdadır. Yalnızca bir <b>U-Net</b> $\epsilon_\theta(x_t, t)$ eğitilir. Bu ağ, $t$ gömüsü (embedding) ile koşullandırılır.</p>
 
 <!-- ===================================================== -->
 <!-- 25.6 SAMPLING                                          -->
 <!-- ===================================================== -->
-<h2>25.6) Reverse Sampling: Gürültüden Görüntü</h2>
+<h2>25.6) Geri Yönde Örnekleme: Gürültüden Görüntüye</h2>
 
 <div class="viz-card">
   <div class="viz-title">✨ Şekil 2 — Reverse Diffusion: Saf Gürültüden Görüntü</div>
@@ -373,7 +373,7 @@ until yakınsama</pre>
   <div class="viz-caption">Forward'ın tersi: T adım boyunca model "bu gürültüyü çıkarırsam ne kalır?" sorusunu cevaplar. Her adım küçük bir denoising; T=1000'inci adım sonunda anlamlı görüntü doğar.</div>
 </div>
 
-<h3>DDPM Sampling Algoritması</h3>
+<h3>DDPM Örnekleme Algoritması</h3>
 
 <pre>x_T ← N(0, I)                              # tamamen gürültü
 for t = T, T−1, ..., 1:
@@ -382,51 +382,51 @@ for t = T, T−1, ..., 1:
     x_{t−1} = (1/√α_t) (x_t − (β_t/√(1−ᾱ_t)) ε̂) + σ_t · z
 return x_0</pre>
 
-<p>1000 adım sonra elde: gerçekçi görüntü.</p>
+<p>1000 adımın sonunda gerçekçi bir görüntü elde edilir.</p>
 
 <!-- ===================================================== -->
 <!-- 25.7 DDIM                                              -->
 <!-- ===================================================== -->
-<h2>25.7) DDIM: 1000 → 25 Adıma Düşür</h2>
+<h2>25.7) DDIM: 1000 Adımdan 25 Adıma İndir</h2>
 
-<p>Song et al. (2020): DDPM'in stokastik güncelleme yerine <b>deterministik</b> ODE çözücü. Aynı eğitilmiş modelle, T'yi atlayarak (örn. her 40. adımda bir):</p>
+<p>Song ve ark. (2020): DDPM'in stokastik güncellemesi yerine <b>deterministik</b> bir ODE çözücü kullanılır. Aynı eğitilmiş model ile $T$ adımlarından bazılarını atlarız (örneğin her 40. adımda bir):</p>
 
 $$x_{t-1} = \sqrt{\bar\alpha_{t-1}}\!\left(\dfrac{x_t - \sqrt{1-\bar\alpha_t}\,\epsilon_\theta}{\sqrt{\bar\alpha_t}}\right) + \sqrt{1-\bar\alpha_{t-1}}\,\epsilon_\theta$$
 
-<p>Benzer kalitede, 1000 yerine 25 adımla <b>40× hızlı</b> (formülde $t-1$ yerine atlanan bir önceki adım $t'$ kullanılır). Modern Stable Diffusion 25-50 adım. Daha gelişmişler (DPM-Solver, UniPC) 10-20 adıma indi.</p>
+<p>Kalite benzerdir. 1000 adım yerine 25 adım kullanılır; bu <b>40× hızlı</b> demektir. Formülde $t-1$ yerine atlanan bir önceki adım $t'$ kullanılır. Modern Stable Diffusion 25-50 adım kullanır. Daha gelişmiş yöntemler (DPM-Solver, UniPC) 10-20 adıma indi.</p>
 
 <!-- ===================================================== -->
 <!-- 25.8 CFG                                               -->
 <!-- ===================================================== -->
-<h2>25.8) Classifier-Free Guidance (CFG)</h2>
+<h2>25.8) Sınıflandırıcısız Yönlendirme (Classifier-Free Guidance, CFG)</h2>
 
-<p>Metin-koşullu üretimin sırrı. Aynı modeli iki modda eğit: <b>koşullu</b> $\epsilon_\theta(x_t, t, c)$ ve <b>koşulsuz</b> $\epsilon_\theta(x_t, t, \emptyset)$ (eğitimde örneklerin ~%10-20'sinde $c$ boş koşulla $\emptyset$ değiştirilir; böylece tek ağ iki işi de öğrenir).</p>
+<p>Metin koşullu üretimin temel yöntemi budur. Aynı modeli iki modda eğitiriz: <b>koşullu</b> $\epsilon_\theta(x_t, t, c)$ ve <b>koşulsuz</b> $\epsilon_\theta(x_t, t, \emptyset)$. Eğitimde örneklerin yaklaşık %10-20'sinde $c$ boş koşul $\emptyset$ ile değiştirilir. Böylece tek ağ iki işi de öğrenir.</p>
 
-<p>Sampling'de <b>karıştır</b>:</p>
+<p>Örneklemede iki tahmin birleştirilir:</p>
 
 $$\boxed{\;\hat\epsilon = \epsilon_\theta(x_t, t, \emptyset) + w\cdot\bigl(\epsilon_\theta(x_t, t, c) - \epsilon_\theta(x_t, t, \emptyset)\bigr)\;}$$
 
-<p>$w$ "guidance scale". $w=1$ koşullu, $w=0$ koşulsuz. Pratikte $w=7.5$ → metni "abartılı" takip eder.</p>
+<p>$w$: yönlendirme ölçeği (guidance scale). $w=1$ koşullu, $w=0$ koşulsuz tahmindir. Pratikte $w=7.5$ kullanılır; bu değerde model metni güçlü biçimde izler.</p>
 
 <table>
 <tr><th>$w$</th><th>Davranış</th></tr>
-<tr><td>0</td><td>Promptu hiç umursamaz</td></tr>
+<tr><td>0</td><td>İstemi (prompt) dikkate almaz</td></tr>
 <tr><td>1</td><td>Doğal koşullu üretim</td></tr>
 <tr><td>5-9</td><td>Tipik aralık (Stable Diffusion varsayılanı 7.5)</td></tr>
-<tr><td>15+</td><td>Aşırı doygun, "yapay" görüntü</td></tr>
+<tr><td>15+</td><td>Aşırı doygun, yapay görünümlü görüntü</td></tr>
 </table>
 
 <!-- ===================================================== -->
 <!-- 25.9 LATENT DIFFUSION                                  -->
 <!-- ===================================================== -->
-<h2>25.9) Latent Diffusion: Stable Diffusion'ın Sırrı</h2>
+<h2>25.9) Latent Diffüzyon: Stable Diffusion'ın Temeli</h2>
 
-<p>Rombach et al. (2022). 512×512 görüntüde T=1000 adım = 786,432 boyutlu uzayda 1000 forward — pahalı! Çözüm:</p>
+<p>Rombach ve ark. (2022). 512×512 görüntüde T=1000 adım, 786,432 boyutlu uzayda 1000 ileri adım demektir. Bu maliyetlidir. Çözüm şu adımlardır:</p>
 
 <ol>
-<li><b>VAE encoder</b> (Modül 24) ile 512×512×3 → 64×64×4 latent (uzamsal 8×8 = 64 kat küçültme; toplam boyut $786\,432 \to 16\,384$, yani 48× daha küçük)</li>
-<li>Latent uzayda diffusion eğit (U-Net 64×64 üzerinde)</li>
-<li>Final latent'i VAE decoder ile 512×512'ye geri döndür</li>
+<li>Modül 24'teki <b>VAE encoder</b> ile 512×512×3 görüntüyü 64×64×4 latent uzaya dönüştürün. Uzamsal boyut 8×8 = 64 kat küçülür. Toplam boyut $786\,432 \to 16\,384$ olur; yani 48× daha küçüktür.</li>
+<li>Latent uzayda diffüzyon modelini eğitin (U-Net 64×64 üzerinde).</li>
+<li>Son latent'i VAE decoder ile 512×512 boyutuna geri döndürün.</li>
 </ol>
 
 <div class="viz-card">
@@ -482,15 +482,15 @@ $$\boxed{\;\hat\epsilon = \epsilon_\theta(x_t, t, \emptyset) + w\cdot\bigl(\epsi
 <!-- ===================================================== -->
 <!-- 25.10 MODERN                                           -->
 <!-- ===================================================== -->
-<h2>25.10) Modern Trendler (2023-2024)</h2>
+<h2>25.10) Modern Gelişmeler (2023-2024)</h2>
 
 <table>
 <tr><th>Model</th><th>Yenilik</th><th>Etki</th></tr>
-<tr><td>SDXL (2023)</td><td>Daha büyük U-Net + iki text encoder</td><td>1024² görüntü</td></tr>
-<tr><td>DALL-E 3 (2023)</td><td>GPT ile prompt zenginleştirme</td><td>Daha sadık talimat</td></tr>
-<tr><td>Flow Matching</td><td>Gürültüden veriye giden bir ODE'nin hız alanını doğrudan (simülasyonsuz) öğren</td><td>Daha basit, daha hızlı</td></tr>
-<tr><td>Consistency Models</td><td>1 adımda örnekle</td><td>Real-time üretim</td></tr>
-<tr><td>Sora (2024)</td><td>Video diffusion + Diffusion Transformer (DiT)</td><td>Gerçek-dünya simülatörleri</td></tr>
+<tr><td>SDXL (2023)</td><td>Daha büyük U-Net ve iki metin kodlayıcı (text encoder)</td><td>1024² görüntü</td></tr>
+<tr><td>DALL-E 3 (2023)</td><td>GPT ile istem zenginleştirme</td><td>Daha sadık talimat</td></tr>
+<tr><td>Flow Matching</td><td>Gürültüden veriye giden ODE'nin hız alanını doğrudan öğren (simülasyon yok)</td><td>Daha basit, daha hızlı</td></tr>
+<tr><td>Consistency Models</td><td>1 adımda örnekle</td><td>Gerçek zamanlı üretim</td></tr>
+<tr><td>Sora (2024)</td><td>Video diffüzyonu + Diffusion Transformer (DiT)</td><td>Gerçek dünya simülasyonu</td></tr>
 <tr><td>Stable Diffusion 3</td><td>MM-DiT (Transformer tabanlı)</td><td>Daha iyi metin işleme</td></tr>
 <tr><td>Rectified Flow</td><td>Düz yörüngeler</td><td>Az adım, yüksek kalite</td></tr>
 </table>
@@ -577,7 +577,7 @@ image.save("output.png")</pre>
 <!-- ===================================================== -->
 <h2>✍️ Çözümlü Örnekler</h2>
 
-<h3>Örnek 1 (Kolay) — Sabit schedule ile $\bar\alpha_t$</h3>
+<h3>Örnek 1 (Kolay) — Sabit gürültü programı ile $\bar\alpha_t$</h3>
 <p><b>Soru:</b> Tüm adımlarda $\beta_t = 0.02$ olsun. $t=10$ için $\bar\alpha_{10}$, sinyal katsayısı ve gürültü katsayısı nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
@@ -585,10 +585,10 @@ image.save("output.png")</pre>
 <li>$\bar\alpha_{10} = 0.98^{10} = 0.8171$.</li>
 <li>Sinyal: $\sqrt{0.8171} = 0.9039$; gürültü: $\sqrt{1-0.8171} = \sqrt{0.1829} = 0.4277$.</li>
 </ol>
-<p><b>Sonuç:</b> $x_{10} = 0.9039\,x_0 + 0.4277\,\epsilon$. On adımda bile sinyal hâlâ baskın.</p>
-<div class="warn-box"><b>Sık yapılan hata:</b> $\bar\alpha_t$ yerine $1 - t\beta$ (= 0.8) kullanmak. $\bar\alpha_t$ bir <b>çarpım</b>dır, toplam değil; küçük $\beta$ için yakın çıksa da büyük $t$'de fark büyür.</div>
+<p><b>Sonuç:</b> $x_{10} = 0.9039\,x_0 + 0.4277\,\epsilon$. On adımda bile sinyal hâlâ baskındır.</p>
+<div class="warn-box"><b>Dikkat, sık yapılan hata:</b> $\bar\alpha_t$ yerine $1 - t\beta$ (= 0.8) kullanmak. $\bar\alpha_t$ bir <b>çarpım</b>dır, toplam değil. Küçük $\beta$ için sonuçlar yakın çıkar, ama büyük $t$'de fark büyür.</div>
 
-<h3>Örnek 2 (Kolay) — Guidance scale ile $\hat\epsilon$</h3>
+<h3>Örnek 2 (Kolay) — Yönlendirme ölçeği ile $\hat\epsilon$</h3>
 <p><b>Soru:</b> Bir piksel için $\epsilon_\theta(x_t,t,\emptyset) = 0.2$, $\epsilon_\theta(x_t,t,c) = 0.5$. $w = 0,\ 1,\ 7.5$ için $\hat\epsilon$ nedir?</p>
 <p><b>Çözüm:</b> $\hat\epsilon = 0.2 + w\,(0.5-0.2) = 0.2 + 0.3w$.</p>
 <ul>
@@ -596,21 +596,21 @@ image.save("output.png")</pre>
 <li>$w=1$: $0.5$ (saf koşullu).</li>
 <li>$w=7.5$: $0.2 + 2.25 = 2.45$.</li>
 </ul>
-<p><b>Sonuç:</b> $w>1$ koşullu yönü <b>abartarak</b> (extrapolation) uygular; prompt'a sadakat artar, çeşitlilik azalır.</p>
-<div class="warn-box"><b>Sık yapılan hata:</b> CFG'nin iki ağ gerektirdiğini sanmak. Tek ağ, aynı adımda iki kez (biri boş koşulla) çalıştırılır — bu yüzden CFG örnekleme maliyetini ~2 katına çıkarır.</div>
+<p><b>Sonuç:</b> $w>1$ koşullu yönü <b>daha güçlü</b> uygular (dışa doğru ekstrapolasyon, extrapolation). Prompt'a sadakat artar, çeşitlilik azalır.</p>
+<div class="warn-box"><b>Dikkat, sık yapılan hata:</b> CFG'nin iki ağ gerektirdiğini sanmak. Tek ağ, aynı adımda iki kez çalıştırılır (biri boş koşulla). Bu nedenle CFG örnekleme maliyetini yaklaşık 2 katına çıkarır.</div>
 
-<h3>Örnek 3 (Orta) — $x_0$ tahmini ve DDIM sıçraması</h3>
-<p><b>Soru:</b> 25.3'teki oyuncak programda $x_4 = 0.9675$ ve ağ gürültüyü mükemmel tahmin ediyor: $\epsilon_\theta = 0.5$. (a) $\hat x_0$'ı bulun. (b) DDIM ile $t=4$'ten doğrudan $t=2$'ye atlayın.</p>
+<h3>Örnek 3 (Orta) — $x_0$ tahmini ve DDIM adımı</h3>
+<p><b>Soru:</b> 25.3'teki küçük örnekte $x_4 = 0.9675$ ve ağ gürültüyü mükemmel tahmin ediyor: $\epsilon_\theta = 0.5$. (a) $\hat x_0$'ı bulun. (b) DDIM ile $t=4$'ten doğrudan $t=2$'ye atlayın.</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>Kapalı formu $x_0$ için çöz: $\hat x_0 = \dfrac{x_4 - \sqrt{1-\bar\alpha_4}\,\epsilon_\theta}{\sqrt{\bar\alpha_4}} = \dfrac{0.9675 - 0.8352\cdot0.5}{0.5499} = \dfrac{0.5499}{0.5499} = 1.000$.</li>
+<li>Kapalı formu $x_0$ için çözün: $\hat x_0 = \dfrac{x_4 - \sqrt{1-\bar\alpha_4}\,\epsilon_\theta}{\sqrt{\bar\alpha_4}} = \dfrac{0.9675 - 0.8352\cdot0.5}{0.5499} = \dfrac{0.5499}{0.5499} = 1.000$.</li>
 <li>DDIM: $x_2 = \sqrt{\bar\alpha_2}\,\hat x_0 + \sqrt{1-\bar\alpha_2}\,\epsilon_\theta = 0.8485\cdot1 + 0.5292\cdot0.5 = 0.8485 + 0.2646 = 1.1131$.</li>
 </ol>
-<p><b>Sonuç:</b> $\hat x_0 = 1.0$ (gerçek değer), $x_2 = 1.1131$. DDIM adımı = "önce temiz görüntüyü tahmin et, sonra onu hedef gürültü seviyesine geri gürültüle".</p>
-<div class="tip-box"><b>İpucu:</b> DDIM deterministik olduğu için aynı başlangıç gürültüsü $x_T$ her zaman aynı görüntüyü verir; bu, görüntüler arası interpolasyonu mümkün kılar.</div>
+<p><b>Sonuç:</b> $\hat x_0 = 1.0$ (gerçek değer), $x_2 = 1.1131$. DDIM adımı iki işlemden oluşur: önce temiz görüntü $\hat x_0$ tahmin edilir, sonra bu tahmin hedef gürültü seviyesine geri gürültülenir.</p>
+<div class="tip-box"><b>İpucu:</b> DDIM deterministik olduğu için aynı başlangıç gürültüsü $x_T$ her zaman aynı görüntüyü verir. Bu, görüntüler arası interpolasyonu mümkün kılar.</div>
 
 <h3>Örnek 4 (Orta) — Bir DDPM geri adımı</h3>
-<p><b>Soru:</b> Aynı programda $x_4 = 0.9675$, $\epsilon_\theta = 0.5$, $z=0$ alarak $\mu_\theta(x_4, 4)$'ü hesaplayın; gerçek posterior ortalaması $\tilde\mu_4$ ile karşılaştırın.</p>
+<p><b>Soru:</b> Aynı programda $x_4 = 0.9675$, $\epsilon_\theta = 0.5$ ve $z=0$ alarak $\mu_\theta(x_4, 4)$'ü hesaplayın. Sonucu gerçek posterior ortalama $\tilde\mu_4$ ile karşılaştırın.</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>$\mu_\theta = \dfrac{1}{\sqrt{\alpha_4}}\left(x_4 - \dfrac{\beta_4}{\sqrt{1-\bar\alpha_4}}\epsilon_\theta\right) = \dfrac{1}{\sqrt{0.6}}\left(0.9675 - \dfrac{0.4}{0.8352}\cdot0.5\right)$.</li>
@@ -618,8 +618,8 @@ image.save("output.png")</pre>
 <li>Posterior: $\tilde\mu_4 = \dfrac{\sqrt{0.504}\cdot0.4}{0.6976}\cdot1 + \dfrac{\sqrt{0.6}\cdot0.496}{0.6976}\cdot0.9675 = 0.4071 + 0.5328 = 0.9399$.</li>
 <li>Varyans seçeneği: $\sigma_4^2=\beta_4 = 0.4$ ya da $\tilde\beta_4 = \frac{0.496}{0.6976}\cdot0.4 = 0.2844$.</li>
 </ol>
-<p><b>Sonuç:</b> $\mu_\theta = \tilde\mu_4 = 0.9399$: gürültü doğru tahmin edilirse ε-parametrizasyonu tam olarak gerçek geri adımın ortalamasını verir. Gerçek örneklemede $x_3 = 0.9399 + \sigma_4 z$ olur.</p>
-<div class="warn-box"><b>Sık yapılan hata:</b> Son adımda ($t=1$) da gürültü $z$ eklemek. Son adımda $z=0$ alınır; yoksa üretilen görüntü gereksiz yere gürültülü kalır.</div>
+<p><b>Sonuç:</b> $\mu_\theta = \tilde\mu_4 = 0.9399$. Gürültü doğru tahmin edilirse ε-parametrizasyonu tam olarak gerçek geri adımın ortalamasını verir. Gerçek örneklemede $x_3 = 0.9399 + \sigma_4 z$ olur.</p>
+<div class="warn-box"><b>Dikkat, sık yapılan hata:</b> Son adımda ($t=1$) gürültü $z$ eklemek. Son adımda $z=0$ alınır. Aksi hâlde üretilen görüntü gereksiz yere gürültülü kalır.</div>
 
 <h3>Örnek 5 (Zor) — Latent boyutları ve $\bar\alpha_T$</h3>
 <p><b>Soru:</b> (a) VAE her kenarı 8 kat küçültüp 4 kanal üretiyor. 512² ve 1024² (SDXL) RGB görüntüler için latent boyutu ve sıkıştırma oranı nedir? (b) Lineer $\beta\in[10^{-4},0.02]$, $T=1000$ için $\bar\alpha_T$ yaklaşık kaçtır?</p>
@@ -629,8 +629,8 @@ image.save("output.png")</pre>
 <li>1024²: latent $128\times128\times4 = 65\,536$; piksel $3\,145\,728$ → oran yine 48.</li>
 <li>$\ln\bar\alpha_T = \sum_t \ln(1-\beta_t) \approx -\sum_t \beta_t = -1000\cdot\frac{10^{-4}+0.02}{2} = -10.05$ → $\bar\alpha_T \approx e^{-10.05} \approx 4.3\times10^{-5}$. Tam çarpım: $4.04\times10^{-5}$.</li>
 </ol>
-<p><b>Sonuç:</b> Latent uzay her iki çözünürlükte 48× küçük; $\sqrt{\bar\alpha_T}\approx0.006$ olduğu için $x_T$'de orijinal görüntüden neredeyse hiçbir iz kalmaz.</p>
-<div class="warn-box"><b>Sık yapılan hata:</b> Uzamsal küçültmeyi (64×) toplam sıkıştırmayla (48×) karıştırmak — kanal sayısı 3'ten 4'e çıktığını unutma.</div>
+<p><b>Sonuç:</b> Latent uzay her iki çözünürlükte 48 kat küçüktür. $\sqrt{\bar\alpha_T}\approx0.006$ olduğu için $x_T$'de orijinal görüntüden neredeyse hiçbir bilgi kalmaz.</p>
+<div class="warn-box"><b>Dikkat, sık yapılan hata:</b> Uzamsal küçültmeyi (64×) toplam sıkıştırmayla (48×) karıştırmak. Kanal sayısının 3'ten 4'e çıktığını unutmayın.</div>
 
 <h3>Alıştırmalar</h3>
 <ol>
@@ -646,32 +646,32 @@ image.save("output.png")</pre>
 <!-- BÖLÜM SONU                                             -->
 <!-- ===================================================== -->
 <div class="info-box">
-<b>Sezgi — neden tek büyük adım yerine çok sayıda küçük adım?</b> Saf gürültüden bir anda gerçekçi bir yüz üretmek, tek hamlede çözülmesi çok zor bir problemdir (GAN'ların yapmaya çalıştığı budur). Diffusion bu zor problemi binlerce kolay probleme böler: her adımda yalnızca "bu görüntü biraz gürültülü; gürültünün bir kısmını temizle" denir. Bir heykeltıraşın mermer bloğunu tek darbede değil, binlerce küçük dokunuşla şekillendirmesi gibi. Her küçük adım neredeyse Gauss olduğundan basit bir MSE kaybıyla öğrenilebilir; karmaşıklık adımların birikiminden doğar.
+<b>Neden tek büyük adım yerine çok sayıda küçük adım?</b> Saf gürültüden tek adımda gerçekçi bir yüz üretmek çok zor bir problemdir (GAN'ların denediği budur). Diffüzyon bu problemi çok sayıda kolay probleme böler. Her adımda yalnızca şu soru yanıtlanır: bu görüntü biraz gürültülü; gürültünün bir kısmı nasıl temizlenir? Her küçük adım neredeyse Gauss olduğundan basit bir MSE kaybıyla öğrenilebilir. Karmaşıklık adımların birikiminden doğar.
 </div>
 
 <h3>Sık Yapılan Hatalar / Kavram Yanılgıları</h3>
 <ul>
-<li><b>"Model doğrudan temiz görüntüyü tahmin eder."</b> DDPM'de ağ, eklenmiş <i>gürültüyü</i> ($\epsilon$) tahmin eder; temiz görüntü tahmini ($\hat x_0$) bu tahminden kapalı formla türetilir (Örnek 3).</li>
-<li><b>Zaman adımı $t$'yi ağa vermemek.</b> Aynı ağ hem çok gürültülü hem az gürültülü görüntüleri temizler; hangi gürültü seviyesinde olduğunu bilmesi için $t$ (genellikle sinüzoidal bir gömü ile) girdi olarak verilmelidir.</li>
-<li><b>"Guidance ölçeği ne kadar büyükse o kadar iyi."</b> Büyük $w$ prompta sadakati artırır ama çeşitliliği azaltır ve aşırı doygun, yapay görüntülere yol açar (25.8'deki tablo).</li>
-<li><b>Diffusion'ı yalnızca görüntüye özgü sanmak.</b> Aynı çerçeve ses, video, 3B şekil ve molekül üretiminde de kullanılır; gereken tek şey verinin sürekli bir vektör (veya latent) olarak ifade edilebilmesidir.</li>
+<li><b>"Model doğrudan temiz görüntüyü tahmin eder."</b> DDPM'de ağ, eklenen gürültüyü ($\epsilon$) tahmin eder. Temiz görüntü tahmini ($\hat x_0$) bu tahminden kapalı formla türetilir (Örnek 3).</li>
+<li><b>Zaman adımı $t$'yi ağa vermemek.</b> Aynı ağ hem çok gürültülü hem az gürültülü görüntüleri işler. Hangi gürültü seviyesinde olduğunu bilmesi için $t$ girdi olarak verilmelidir (genellikle sinüzoidal bir gömü ile).</li>
+<li><b>"Yönlendirme ölçeği ne kadar büyükse o kadar iyi."</b> Büyük $w$ istemine sadakati artırır. Ancak çeşitliliği azaltır ve aşırı doygun, yapay görüntülere yol açar (25.8'deki tablo).</li>
+<li><b>Diffüzyonu yalnızca görüntüye özgü sanmak.</b> Aynı çerçeve ses, video, 3B şekil ve molekül üretiminde de kullanılır. Tek gereksinim, verinin sürekli bir vektör (veya latent) olarak ifade edilebilmesidir.</li>
 </ul>
 
 <div class="info-box">
-<b>Sahada:</b> Metinden görüntü üreten sistemler, fotoğraf düzenleme araçlarındaki "eksik bölgeyi doldurma" (inpainting) ve çözünürlük artırma özellikleri, ses sentezi ve video üretimi diffusion tabanlı modellerin bugünkü başlıca uygulamalarıdır. Bilimde ise protein yapısı tasarımı ve yeni molekül önerme gibi alanlarda kullanılmaktadır. Pratikte en büyük mühendislik sorunu örnekleme hızıdır: bu yüzden DDIM gibi az adımlı örnekleyiciler, latent uzayda çalışma (25.9) ve çok adımlı modeli az adımlı bir modele damıtma (distillation) teknikleri yaygın olarak kullanılır.
+<b>Sahada:</b> Metinden görüntü üreten sistemler, fotoğraf düzenleme araçlarındaki "eksik bölgeyi doldurma" (inpainting) ve çözünürlük artırma özellikleri, ses sentezi ve video üretimi, diffüzyon tabanlı modellerin bugünkü başlıca uygulamalarıdır. Bilimde protein yapısı tasarımı ve yeni molekül önerme gibi alanlarda kullanılır. Pratikte en büyük mühendislik sorunu örnekleme hızıdır. Bu nedenle şu yöntemler yaygın olarak kullanılır: DDIM gibi az adımlı örnekleyiciler, latent uzayda çalışma (25.9) ve çok adımlı modeli az adımlı bir modele damıtma (distillation).
 </div>
 
 <h2>📋 Bölüm Özeti</h2>
 
 <table>
 <tr><th>Konu</th><th>Anahtar formül</th><th>Not</th></tr>
-<tr><td>Forward (Markov)</td><td>$q(x_t \mid x_{t-1}) = \mathcal{N}(\sqrt{1-\beta_t} x_{t-1}, \beta_t I)$</td><td>Sabit, öğrenilmez</td></tr>
-<tr><td>Forward (kapalı)</td><td>$x_t = \sqrt{\bar\alpha_t} x_0 + \sqrt{1-\bar\alpha_t} \epsilon$</td><td>Tek adımda örnekle</td></tr>
-<tr><td>DDPM kayıp</td><td>$\|\epsilon - \epsilon_\theta(x_t, t)\|^2$</td><td>Sade MSE!</td></tr>
-<tr><td>Reverse adımı</td><td>$x_{t-1} = \frac{1}{\sqrt{\alpha_t}}(x_t - \frac{\beta_t}{\sqrt{1-\bar\alpha_t}}\epsilon_\theta) + \sigma z$</td><td>1000 adım örnekleme</td></tr>
+<tr><td>İleri süreç (Markov)</td><td>$q(x_t \mid x_{t-1}) = \mathcal{N}(\sqrt{1-\beta_t} x_{t-1}, \beta_t I)$</td><td>Sabit, öğrenilmez</td></tr>
+<tr><td>İleri süreç (kapalı)</td><td>$x_t = \sqrt{\bar\alpha_t} x_0 + \sqrt{1-\bar\alpha_t} \epsilon$</td><td>Tek adımda örnekle</td></tr>
+<tr><td>DDPM kayıp</td><td>$\|\epsilon - \epsilon_\theta(x_t, t)\|^2$</td><td>Basit MSE</td></tr>
+<tr><td>Geri adım</td><td>$x_{t-1} = \frac{1}{\sqrt{\alpha_t}}(x_t - \frac{\beta_t}{\sqrt{1-\bar\alpha_t}}\epsilon_\theta) + \sigma z$</td><td>1000 adım örnekleme</td></tr>
 <tr><td>DDIM</td><td>Deterministik ODE</td><td>40× hızlı</td></tr>
 <tr><td>CFG</td><td>$\hat\epsilon = \epsilon_\emptyset + w(\epsilon_c - \epsilon_\emptyset)$</td><td>Metin sadakati</td></tr>
-<tr><td>Latent diffusion</td><td>VAE'de + diffusion</td><td>Stable Diffusion</td></tr>
+<tr><td>Latent diffüzyon</td><td>VAE ile birlikte diffüzyon</td><td>Stable Diffusion</td></tr>
 <tr><td>DiT</td><td>U-Net yerine Transformer</td><td>Sora, SD3</td></tr>
 </table>
 
@@ -681,10 +681,10 @@ image.save("output.png")</pre>
 <h2>🎓 Müfredat Sonu: 25 Modülün Tek Resmi</h2>
 
 <div class="success-box" style="font-size:1.05em;">
-<b>Tebrikler — derin öğrenmenin temellerinden modern üretken AI'ya uzanan 25 modülün sonuna geldin.</b>
+<b>Tebrikler — derin öğrenmenin temellerinden modern üretken yapay zekâya uzanan 25 modülün sonuna geldin.</b>
 </div>
 
-<p>Geriye dönüp bakınca bütün müfredat <b>tek bir mantığın</b> evrimidir:</p>
+<p>Müfredata geriye dönüp baktığında tek bir mantığın gelişimini görürsün:</p>
 
 <table>
 <tr><th>Tema</th><th>Modüller</th><th>Çıkardığımız anahtar</th></tr>
@@ -696,34 +696,34 @@ image.save("output.png")</pre>
 <tr><td>Üretken Modeller</td><td>24-25</td><td>AE → VAE → Diffusion</td></tr>
 </table>
 
-<p>Diffusion modellerinde gördüğün her parça aslında daha önce karşılaştığın bir şey:</p>
+<p>Diffüzyon modellerindeki her parça, daha önce gördüğün bir konuya dayanır:</p>
 
 <ul>
-<li><b>U-Net</b> → CNN (Modül 13) + skip connection (Modül 14)</li>
+<li><b>U-Net</b> → CNN (Modül 13) ve skip connection (Modül 14)</li>
 <li><b>Cross-attention</b> ile metin koşullama → Modül 20</li>
 <li><b>VAE encoder/decoder</b> → Modül 24</li>
 <li><b>MSE loss</b> → Modül 6</li>
 <li><b>AdamW optimizer</b> → Modül 7</li>
-<li><b>Cosine schedule</b> → Modül 9 (orada öğrenme oranı için; diffusion'da aynı fikir gürültü programı $\bar\alpha_t$ için kullanılır)</li>
+<li><b>Cosine schedule</b> → Modül 9 (orada öğrenme oranı için; diffüzyonda aynı fikir gürültü programı $\bar\alpha_t$ için kullanılır)</li>
 <li><b>GroupNorm/LayerNorm</b> (U-Net'te GroupNorm) → Modül 11</li>
 <li><b>Reparameterization trick</b> → Modül 24</li>
 <li><b>CLIP encoder</b> → Modül 22 (Transformer tabanlı)</li>
 <li><b>DiT (Sora)</b> → Modül 21 (Transformer mimarisi)</li>
 </ul>
 
-<p>Yani <b>Stable Diffusion = 25 modülün sentezi</b>. Modern AI sıfırdan icat edilmiş bir şey değil; <b>her adımı iyi anlaşılmış parçaların ustaca birleştirilmesi</b>.</p>
+<p>Yani <b>Stable Diffusion, 25 modülün birleşimidir</b>. Modern yapay zekâ sıfırdan icat edilmedi. Her adım, iyi bilinen parçaların birleştirilmesiyle oluşur.</p>
 
 <div class="info-box">
 <b>Buradan nereye?</b>
 <ul style="margin:6px 0 0 18px;">
-<li><b>Uygulama:</b> Hugging Face <code>transformers</code> + <code>diffusers</code> ile bir prototip kur. Kod yaz, modelle.</li>
+<li><b>Uygulama:</b> Hugging Face <code>transformers</code> ve <code>diffusers</code> ile bir prototip geliştir. Kod yaz ve modeli dene.</li>
 <li><b>Derinleş:</b> Bilmediğin alanlarda makaleler oku — Distill.pub, "The Annotated Transformer", Lilian Weng blogu.</li>
-<li><b>Üret:</b> Küçük bir model eğit (mini-GPT, mini-VAE). Kendi koduyla üretmek 10 makaleden fazla öğretir.</li>
+<li><b>Üret:</b> Küçük bir model eğit (mini-GPT, mini-VAE). Kendi kodunla üretmek 10 makaleden fazla şey öğretir.</li>
 <li><b>Topluluk:</b> Papers With Code, OpenReview, Twitter/X'te araştırmacı hesaplarını takip et.</li>
 </ul>
 </div>
 
-<p>Modern derin öğrenme dünyası hâlâ hızla değişiyor — ama temeller (matris çarpımı, gradient akışı, attention, normalizasyon, residual) <b>kalıcı</b>. Bu temeller varsa yeni bir makale 1 saatte sindirilir; yoksa aylar.</p>
+<p>Modern derin öğrenme hızla değişiyor. Ancak temeller (matris çarpımı, gradyan akışı, attention, normalizasyon, residual) <b>kalıcıdır</b>. Bu temeller varsa yeni bir makale yaklaşık 1 saatte anlaşılır. Yoksa bu süre aylara çıkar.</p>
 
 <p style="margin-top:32px;">
 <a href="/blog/derin/data24/" style="background:#003566;color:#fff;padding:8px 18px;border-radius:6px;text-decoration:none;font-weight:600;">← Modül 24</a>
@@ -732,7 +732,7 @@ image.save("output.png")</pre>
 </p>
 
             </div>
-        </article>
+</article>
       </div>
     </div>
 

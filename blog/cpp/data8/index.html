@@ -78,32 +78,32 @@
           <div class="container">
 
 <div class="ozet-kutu">
-  <b>Sezgi / Neden önemli?</b> Bazı değerler programın çalışmasını beklemeden bilinebilir (bir tablonun boyutu, sabit bir hash, 5!). <b>Sabit ifade</b> (constant expression), derleyicinin derleme sırasında hesaplayabildiği ifadedir. Bu hesabı derleyiciye yaptırırsak çalışma zamanında maliyet sıfırlanır ve hatalar (<code>static_assert</code> ile) daha program çalışmadan yakalanır. Bu haftanın ikinci yarısı ise "değer olmayabilir" veya "hata olabilir" durumunu tipin kendisiyle ifade eden <code>optional</code>/<code>variant</code>/<code>expected</code> araçlarıdır.
+  <b>Sezgi / Neden önemli?</b> Bazı değerler program çalışmadan bilinebilir. Örneğin bir tablonun boyutu, sabit bir hash veya 5!. <b>Sabit ifade</b> (constant expression), derleyicinin derleme sırasında hesaplayabildiği ifadedir. Bu hesabı derleyiciye yaptırırsanız çalışma zamanı maliyeti sıfırlanır. Hatalar <code>static_assert</code> ile program çalışmadan yakalanır. Haftanın ikinci yarısı ise "değer olmayabilir" veya "hata olabilir" durumunu tipin kendisiyle ifade eden <code>optional</code>, <code>variant</code> ve <code>expected</code> araçlarını anlatır.
 </div>
 
-<h3>1. <code>constexpr</code> — Compile-time'da da Çalışabilen</h3>
+<h3>1. <code>constexpr</code> — Derleme Zamanında da Çalışabilen</h3>
 
 <pre>
 constexpr int factorial(int n) {
     return (n &lt;= 1) ? 1 : n * factorial(n - 1);
 }
 
-// Compile-time evaluation
+// Derleme zamanında değerlendirme
 constexpr int f5 = factorial(5);            // 120, derleme zamanında
 static_assert(f5 == 120);
 
-// Runtime evaluation — argüman değişken olduğunda
+// Çalışma zamanında değerlendirme — argüman değişken olduğunda
 int n;
 std::cin &gt;&gt; n;
-int fn = factorial(n);                      // ← runtime
+int fn = factorial(n);                      // ← çalışma zamanı
 </pre>
 
-<p><code>constexpr</code> fonksiyon "derleme zamanında <i>çalışabilir</i>" demektir, zorunluluk değildir: argümanlar sabitse ve sonuç sabit gerektiren bir yerde kullanılıyorsa derleme zamanında, aksi halde normal fonksiyon gibi çalışma zamanında hesaplanır. C++14'ten itibaren <code>constexpr</code> içinde döngü, <code>if</code>, lokal değişken kullanılabilir; <code>throw</code> da yazılabilir ama derleme zamanı değerlendirmesinde o satıra ulaşılırsa derleme hatası olur. C++20'de <code>std::vector</code>, <code>std::string</code>, <code>new</code>/<code>delete</code> de derleme zamanında kullanılabilir — ancak yalnızca <b>geçici</b> (transient) olarak: ayrılan bellek aynı sabit ifade bitmeden serbest bırakılmalıdır.</p>
+<p><code>constexpr</code> fonksiyon "derleme zamanında çalışabilir" demektir. Zorunluluk değildir. Argümanlar sabitse ve sonuç sabit gereken bir yerde kullanılıyorsa derleme zamanında hesaplanır. Aksi halde normal fonksiyon gibi çalışma zamanında hesaplanır. C++14'ten itibaren <code>constexpr</code> içinde döngü, <code>if</code> ve yerel değişken kullanılabilir. <code>throw</code> da yazılabilir. Ama derleme zamanı değerlendirmesinde o satıra ulaşılırsa derleme hatası oluşur. C++20'de <code>std::vector</code>, <code>std::string</code>, <code>new</code> ve <code>delete</code> de derleme zamanında kullanılabilir. Ancak yalnızca geçici olarak. Ayrılan bellek aynı sabit ifade bitmeden serbest bırakılmalıdır.</p>
 
-<h3>2. <code>consteval</code> — Sadece Derleme Zamanı (C++20)</h3>
+<h3>2. <code>consteval</code> — Yalnızca Derleme Zamanı (C++20)</h3>
 
 <pre>
-consteval int compileTimeOnly(int x) {       // sadece derleme
+consteval int compileTimeOnly(int x) {       // yalnızca derleme zamanı
     return x * x;
 }
 
@@ -113,7 +113,7 @@ int n = 10;
 </pre>
 
 <h3>3. <code>constinit</code> — Static Fiasco'yu Çözer</h3>
-<p><b>Static initialization order fiasco</b>: farklı .cpp dosyalarındaki global nesnelerin dinamik başlatma sırası belirtilmemiştir; bir global, başka dosyadaki henüz başlatılmamış bir globali kullanırsa hata oluşur. <code>constinit</code>, değişkenin <i>sabit başlatma</i> ile (program başlamadan, tüm dinamik başlatmalardan önce) başlatılmasını garanti eder; garanti edilemiyorsa derleme hatası verir. <code>constexpr</code>'den farkı: değişken <code>const</code> olmak zorunda değildir, sonradan değiştirilebilir.</p>
+<p><b>Static initialization order fiasco</b>: Farklı .cpp dosyalarındaki global nesnelerin dinamik başlatma sırası belirtilmemiştir. Bir global, başka dosyadaki henüz başlatılmamış bir globali kullanırsa hata oluşur. <code>constinit</code>, değişkenin sabit başlatma ile başlatılmasını garanti eder. Bu başlatma program başlamadan ve tüm dinamik başlatmalardan önce yapılır. Garanti edilemiyorsa derleme hatası verilir. <code>constexpr</code>'den farkı şudur: değişken <code>const</code> olmak zorunda değildir. Sonradan değiştirilebilir.</p>
 <div class="viz-card">
   <div class="viz-title">Şekil 2 — Static Initialization Order Fiasco ve constinit</div>
   <svg class="viz-svg" viewBox="0 0 640 255" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Üstte iki kaynak dosya arasında belirsiz başlatma sırası (g1 önce ya da g2 önce), altta constinit ile sıra sorununun ortadan kalkması">
@@ -138,18 +138,18 @@ int n = 10;
 
 <pre>
 // Klasik static initialization order fiasco:
-// dosya1.cpp ve dosya2.cpp'deki global'ler hangisi önce init?
-// → standartta BELİRTİLMEMİŞ (unspecified; TU sırası belirsiz)
+// dosya1.cpp ve dosya2.cpp'deki global'ler hangisi önce başlatılır?
+// → standartta BELİRTİLMEMİŞTİR (sıra belirsiz)
 
-// Çözüm: constinit garanti compile-time init
-constinit int g_max = 1024;                  // ✅ static-init phase'de
+// Çözüm: constinit ile derleme zamanı başlatma garantisi
+constinit int g_max = 1024;                  // ✅ static başlatma aşamasında
 constinit MyClass obj{42};                   // ✅ MyClass ctor'u constexpr olmalı
 
-// constinit OLMADAN dynamic init runtime'da yapılır;
-// init order belirsiz, kullanım hâlâ izin verilir ama tehlikeli
+// constinit OLMADAN dinamik başlatma çalışma zamanında yapılır.
+// Sıra belirsizdir. Kullanıma izin verilir ama tehlikelidir.
 </pre>
 
-<h3>4. Derleme-Zamanı std::vector ve string (C++20)</h3>
+<h3>4. Derleme Zamanında <code>std::vector</code> ve <code>string</code> (C++20)</h3>
 
 <pre>
 constexpr std::vector&lt;int&gt; primesUpTo(int n) {
@@ -164,9 +164,9 @@ constexpr std::vector&lt;int&gt; primesUpTo(int n) {
     return out;
 }
 
-// ❌ constexpr auto p = primesUpTo(20);    // HATA: ayrılan bellek sabit ifadeden "kaçıyor"
+// ❌ constexpr auto p = primesUpTo(20);    // HATA: ayrılan bellek sabit ifadeden çıkamaz
 
-// ✅ Vektörü sabit ifadenin içinde kullanıp sonucu dışarı al:
+// ✅ Vektörü sabit ifade içinde kullanın, sonucu dışarı alın:
 constexpr std::size_t cnt = primesUpTo(20).size();     // 8
 constexpr auto primes = [] {
     std::array&lt;int, cnt&gt; a{};
@@ -178,11 +178,11 @@ static_assert(primes[7] == 19);
 </pre>
 
 <div class="ozet-kutu">
-  <b>Kısıt:</b> Constexpr <code>std::vector</code> oluşturulup <i>compile-time</i>'da kullanılabilir, ama <i>runtime</i>'a "geçirilmesi" için içeriğin heap kullanmayan bir kapsayıcıya kopyalanması gerekir (örn. yukarıdaki gibi <code>std::array</code> + size). Bu kısıtlama C++23'te de geçerlidir; derleme zamanında ayrılıp çalışma zamanına kalan ("non-transient") bellek hâlâ standartta yoktur.
+  <b>Kısıt:</b> Constexpr <code>std::vector</code> derleme zamanında oluşturulup kullanılabilir. Ama çalışma zamanına aktarmak için içeriğin heap kullanmayan bir kapsayıcıya kopyalanması gerekir. Örneğin yukarıdaki gibi <code>std::array</code> ve boyut kullanılır. Bu kısıt C++23'te de geçerlidir. Derleme zamanında ayrılıp çalışma zamanına kalan bellek hâlâ standartta yoktur.
 </div>
 
 <h3>5. <code>std::optional</code> — "Olabilir, Olmayabilir"</h3>
-<p><code>std::optional&lt;T&gt;</code>, ya bir <code>T</code> değeri ya da "hiçbir şey" (<code>std::nullopt</code>) tutar. Sihirli değerler (-1, <code>nullptr</code>) yerine "sonuç olmayabilir" bilgisini tipe yazar. <code>*r</code> değere erişir (boşsa tanımsız davranış!), <code>r.value()</code> boşsa exception atar, <code>r.value_or(x)</code> boşsa <code>x</code> döndürür.</p>
+<p><code>std::optional&lt;T&gt;</code>, ya bir <code>T</code> değeri ya da hiçbir şey (<code>std::nullopt</code>) tutar. Sihirli değerler (-1, <code>nullptr</code>) yerine "sonuç olmayabilir" bilgisi tipe yazılır. <code>*r</code> değere erişir. Boşsa tanımsız davranış oluşur. <code>r.value()</code> boşsa exception atar. <code>r.value_or(x)</code> boşsa <code>x</code> döndürür.</p>
 
 <pre>
 #include &lt;optional&gt;
@@ -198,14 +198,14 @@ if (auto r = safeDivide(10, 3); r) {
     std::cout &lt;&lt; "div by zero\n";
 }
 
-// Monadic operations (C++23)
+// Monadik işlemler (C++23)
 auto result = safeDivide(10, 3)
-    .transform([](double x) { return x * 2; })   // varsa 2 ile çarp
+    .transform([](double x) { return x * 2; })   // değer varsa 2 ile çarp
     .or_else([] { return std::optional&lt;double&gt;{0}; }); // yoksa 0
 </pre>
 
-<h3>6. <code>std::variant</code> — Sum Type</h3>
-<p><b>Sum type</b> (toplam tipi): değeri, listelenen tiplerden <i>tam olarak birine</i> ait olan tip. <code>std::variant</code> hangi tipin aktif olduğunu küçük bir etiketle (index) tutar; <code>std::visit</code>, aktif tipe uygun fonksiyonu çağırır.</p>
+<h3>6. <code>std::variant</code> — Toplam Tipi (Sum Type)</h3>
+<p><b>Sum type</b> (toplam tipi), değeri listelenen tiplerden tam olarak birine ait olan tiptir. <code>std::variant</code>, hangi tipin aktif olduğunu küçük bir etiketle (index) tutar. <code>std::visit</code>, aktif tipe uygun fonksiyonu çağırır.</p>
 
 <pre>
 #include &lt;variant&gt;
@@ -214,7 +214,7 @@ std::variant&lt;int, std::string, double&gt; v = 42;
 v = std::string("hello");
 v = 3.14;
 
-// Visit pattern
+// Visit deseni
 std::visit([](auto&amp;&amp; x) {
     using T = std::decay_t&lt;decltype(x)&gt;;
     if constexpr (std::is_same_v&lt;T, int&gt;)         std::cout &lt;&lt; "int: " &lt;&lt; x;
@@ -222,7 +222,7 @@ std::visit([](auto&amp;&amp; x) {
     else                                            std::cout &lt;&lt; "str: " &lt;&lt; x;
 }, v);
 
-// Overloaded lambda visitor (C++17 idiom; C++20'de ikinci satır — deduction guide — gerekmez)
+// Aşırı yüklenmiş lambda ziyaretçi (C++17 deyimi; C++20'de ikinci satır, yani deduction guide, gerekmez)
 template &lt;typename... Ts&gt; struct overloaded : Ts... { using Ts::operator()...; };
 template &lt;typename... Ts&gt; overloaded(Ts...) -&gt; overloaded&lt;Ts...&gt;;
 
@@ -234,7 +234,7 @@ std::visit(overloaded{
 </pre>
 
 <h3>7. <code>std::expected</code> (C++23) — Exception'sız Hata</h3>
-<p><code>std::expected&lt;T, E&gt;</code> ya başarılı sonuç <code>T</code>'yi ya da hata bilgisi <code>E</code>'yi tutar. <code>optional</code>'dan farkı: başarısızlığın <i>nedenini</i> de taşır. Hata değeri <code>std::unexpected(e)</code> ile döndürülür.</p>
+<p><code>std::expected&lt;T, E&gt;</code>, ya başarılı sonucu <code>T</code> ya da hata bilgisini <code>E</code> tutar. <code>optional</code>'dan farkı, başarısızlığın nedenini de taşımasıdır. Hata değeri <code>std::unexpected(e)</code> ile döndürülür.</p>
 <div class="viz-card">
   <div class="viz-title">Şekil 3 — expected Boru Hattı: Değer Yolu ve Hata Yolu</div>
   <svg class="viz-svg" viewBox="0 0 640 215" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Üst satırda parse('42') değeri 42, transform ile 84, and_then ile 84 olarak ilerler; alt satırda parse('abc') hatası Malformed olarak taşınır ve transform ile and_then atlanır">
@@ -274,7 +274,7 @@ auto r = parse("42");
 if (r) std::cout &lt;&lt; *r;
 else   std::cout &lt;&lt; "error code " &lt;&lt; static_cast&lt;int&gt;(r.error());
 
-// Monadic chain (C++23):
+// Monadik zincir (C++23):
 auto pipeline = parse("42")
     .transform([](int x) { return x * 2; })
     .and_then([](int x) -&gt; std::expected&lt;int, ParseError&gt; {
@@ -283,22 +283,22 @@ auto pipeline = parse("42")
     });                                           // pipeline == 84
 </pre>
 
-<h3>8. Hata Yönetimi Yaklaşımları Karşılaştırması</h3>
+<h3>8. Hata Yönetimi Yaklaşımlarının Karşılaştırması</h3>
 
 <table>
   <tr><th>Yaklaşım</th><th>Maliyet</th><th>Tercih</th></tr>
-  <tr><td>Exception</td><td>Sıfır mutlu yolda; throw'da pahalı</td><td>Beklenmedik, kurtarılamaz hatalar</td></tr>
-  <tr><td>Error code (int)</td><td>Düşük; ama unutmak kolay</td><td>C uyumu, eski API</td></tr>
-  <tr><td><code>std::optional</code></td><td>Düşük</td><td>"Yok" anlamlı</td></tr>
+  <tr><td>Exception</td><td>Mutlu yolda sıfır. throw sırasında pahalı.</td><td>Beklenmedik, kurtarılamaz hatalar</td></tr>
+  <tr><td>Hata kodu (int)</td><td>Düşük. Ama unutmak kolaydır.</td><td>C uyumu, eski API</td></tr>
+  <tr><td><code>std::optional</code></td><td>Düşük</td><td>"Yok" anlamlıysa</td></tr>
   <tr><td><code>std::variant</code></td><td>Düşük</td><td>Çok tipli sonuç</td></tr>
-  <tr><td><code>std::expected</code></td><td>Düşük</td><td>"Tamam veya hata" — modern tercih</td></tr>
+  <tr><td><code>std::expected</code></td><td>Düşük</td><td>"Tamam veya hata". Modern tercih.</td></tr>
 </table>
 
 <div class="anti-pattern">
-  <h4>YAYGIN HATA: Hot path'te exception</h4>
+  <h4>YAYGIN HATA: Sıcak yolda exception</h4>
   <div class="bad">int parseInt(std::string_view s) {
-    return std::stoi(std::string(s));   // ❌ kötü input → exception
-}                                          //   exception fırlatma/unwind = binlerce CPU döngüsü</div>
+    return std::stoi(std::string(s));   // ❌ kötü girdi → exception
+}                                          //   exception fırlatma ve açma binlerce CPU döngüsü harcar</div>
   <div class="good">std::expected&lt;int, ParseError&gt; parseInt(std::string_view s) {
     int v;
     auto r = std::from_chars(s.data(), s.data() + s.size(), v);
@@ -310,26 +310,26 @@ auto pipeline = parse("42")
 <div class="under-hood">
   <div class="uh-tag">UNDER THE HOOD</div>
   <h4>constexpr'in iç işleyişi</h4>
-  <p>Compiler bir <code>constexpr</code> fonksiyon çağrısına denk geldiğinde, argümanları <i>core constant expressions</i> olarak değerlendirip değerlendiremeyeceğini sorar. Eğer cevap evet ise compiler <i>kendi içinde</i> bir mini-yorumlayıcı çalıştırır: AST (soyut sözdizim ağacı) üzerinde gezilir, değişkenlerin değerleri izlenir, kontrol akışı simüle edilir. Sonuç tek bir literal değer olur ve binary'e gömülür. Derleme zamanında değerlendirilen bir ifade tanımsız davranışa (UB; ör. taşma, sınır dışı erişim) çarparsa derleyicinin hata vermesi de bu yüzdendir — yorumlayıcı UB'ye katlanmaz. (Aynı fonksiyon çalışma zamanında çağrılırsa bu kontrol yapılmaz.) Bu mekanizma C++20'de <code>std::vector</code>'ün constexpr olmasına izin verecek kadar güçlendirildi: yorumlayıcı sanal bir heap tutar, <code>new</code>/<code>delete</code> oradan dağıtır. <b>consteval</b> fonksiyonları runtime kodunda hiç yer almaz; yalnızca compiler'ın yorumlayıcısı içinde "yaşar". Bu yüzden <code>consteval</code> + <code>std::format</code>'ın (C++20) format string'i derleme zamanında doğrulayabilmesi mümkün oldu — runtime'da hata olmaz.</p>
+  <p>Derleyici bir <code>constexpr</code> fonksiyon çağrısına denk geldiğinde, argümanları <i>core constant expression</i> olarak değerlendirip değerlendiremeyeceğini kontrol eder. Cevap evetse derleyici kendi içinde küçük bir yorumlayıcı çalıştırır. AST (soyut sözdizim ağacı) üzerinde gezilir. Değişkenlerin değerleri izlenir. Kontrol akışı simüle edilir. Sonuç tek bir literal değer olur ve binary'e gömülür. Derleme zamanında değerlendirilen bir ifade tanımsız davranışa (UB), örneğin taşmaya veya sınır dışı erişime, giderse derleyici hata verir. Yorumlayıcı UB'ye katlanmaz. Aynı fonksiyon çalışma zamanında çağrılırsa bu kontrol yapılmaz. Bu mekanizma C++20'de <code>std::vector</code>'ün constexpr olmasına izin verecek kadar güçlendi. Yorumlayıcı sanal bir heap tutar. <code>new</code> ve <code>delete</code> bu heap'ten yer dağıtır. <b>consteval</b> fonksiyonları çalışma zamanı kodunda hiç yer almaz. Yalnızca derleyicinin yorumlayıcısında çalışır. Bu sayede <code>std::format</code> (C++20) format string'ini derleme zamanında doğrulayabilir. Çalışma zamanında hata oluşmaz.</p>
 </div>
 
 <h3>✍️ Çözümlü Örnekler</h3>
 
 <h4>Örnek 1 (kolay) — Derleme zamanı mı, çalışma zamanı mı?</h4>
-<p><b>Soru:</b> <code>constexpr int sumTo(int n)</code> 1'den n'e toplasın. Aşağıdaki satırların hangisi derleme zamanında hesaplanmak <i>zorundadır</i>?<br>
+<p><b>Soru:</b> <code>constexpr int sumTo(int n)</code> fonksiyonu 1'den n'e kadar toplasın. Aşağıdaki satırların hangisi derleme zamanında hesaplanmak <i>zorundadır</i>?<br>
 (a) <code>constexpr int a = sumTo(10);</code> (b) <code>int b = sumTo(10);</code> (c) <code>int k; std::cin &gt;&gt; k; int c = sumTo(k);</code> (d) <code>static_assert(sumTo(10) == 55);</code></p>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
-  <li>(a) <code>constexpr</code> değişken sabit ifade ister → derleme zamanı <b>zorunlu</b>; değer 1+2+…+10 = 10·11/2 = <b>55</b>.</li>
-  <li>(b) Sonuç sıradan bir değişkene gidiyor; derleyici optimizasyonla önceden hesaplayabilir ama zorunlu değildir.</li>
-  <li>(c) <code>k</code> çalışma zamanında okunuyor → kesinlikle çalışma zamanı.</li>
-  <li>(d) <code>static_assert</code> koşulu sabit ifade olmalı → <b>zorunlu</b>.</li>
+  <li>(a) <code>constexpr</code> değişken sabit ifade ister. Derleme zamanı <b>zorunludur</b>. Değer 1+2+…+10 = 10·11/2 = <b>55</b>.</li>
+  <li>(b) Sonuç sıradan bir değişkene gider. Derleyici optimizasyonla önceden hesaplayabilir ama zorunlu değildir.</li>
+  <li>(c) <code>k</code> çalışma zamanında okunur. Kesinlikle çalışma zamanıdır.</li>
+  <li>(d) <code>static_assert</code> koşulu sabit ifade olmalıdır. Derleme zamanı <b>zorunludur</b>.</li>
 </ol>
-<p><b>Sonuç:</b> (a) ve (d) zorunlu derleme zamanı; (b) derleyiciye kalmış; (c) çalışma zamanı.</p>
-<div class="ozet-kutu"><b>Sık hata:</b> "Fonksiyon <code>constexpr</code> ise her çağrısı derleme zamanında yapılır" sanmak. Zorlamak istiyorsan sonucu <code>constexpr</code> değişkene ata veya fonksiyonu <code>consteval</code> yap.</div>
+<p><b>Sonuç:</b> (a) ve (d) zorunlu derleme zamanıdır. (b) derleyiciye kalmıştır. (c) çalışma zamanıdır.</p>
+<div class="ozet-kutu"><b>Sık hata:</b> "Fonksiyon <code>constexpr</code> ise her çağrısı derleme zamanında yapılır" sanmak. Derleme zamanında zorlamak için sonucu <code>constexpr</code> değişkene atayın veya fonksiyonu <code>consteval</code> yapın.</div>
 
 <h4>Örnek 2 (orta) — Newton yöntemiyle <code>constexpr</code> tamsayı karekök</h4>
-<p><b>Soru:</b> ⌊√n⌋ hesaplayan <code>constexpr int isqrt(int n)</code> yaz ve <code>isqrt(99)</code> için iterasyonları göster.</p>
+<p><b>Soru:</b> ⌊√n⌋ değerini hesaplayan <code>constexpr int isqrt(int n)</code> fonksiyonunu yazın. <code>isqrt(99)</code> için iterasyonları gösterin.</p>
 <pre>
 constexpr int isqrt(int n) {
     if (n &lt; 2) return n;
@@ -339,65 +339,65 @@ constexpr int isqrt(int n) {
 }
 static_assert(isqrt(16) == 4 &amp;&amp; isqrt(17) == 4 &amp;&amp; isqrt(99) == 9 &amp;&amp; isqrt(100) == 10);
 </pre>
-<p><b>Adım adım çözüm</b> (n = 99): x=99, y=50 → x=50, y=(50+1)/2=25 → x=25, y=(25+3)/2=14 → x=14, y=(14+7)/2=10 → x=10, y=(10+9)/2=9 → x=9, y=(9+11)/2=10; artık y &lt; x değil, döngü biter.</p>
-<p><b>Sonuç:</b> <code>isqrt(99) == 9</code> (9² = 81 ≤ 99 &lt; 100 = 10²). Tüm <code>static_assert</code>'ler derleme zamanında geçer.</p>
-<div class="ozet-kutu"><b>İpucu:</b> <code>x * x &lt;= n</code> gibi bir koşul büyük n'de <code>int</code> taşmasına yol açabilir; derleme zamanında bu UB derleme hatası olarak yakalanır. <code>n / x</code> ile karşılaştırmak taşmayı önler.</div>
+<p><b>Adım adım çözüm</b> (n = 99): x=99, y=50 → x=50, y=(50+1)/2=25 → x=25, y=(25+3)/2=14 → x=14, y=(14+7)/2=10 → x=10, y=(10+9)/2=9 → x=9, y=(9+11)/2=10. Artık y &lt; x değildir. Döngü biter.</p>
+<p><b>Sonuç:</b> <code>isqrt(99) == 9</code>. (9² = 81 ≤ 99 &lt; 100 = 10²). Tüm <code>static_assert</code> kontrolleri derleme zamanında geçer.</p>
+<div class="ozet-kutu"><b>İpucu:</b> <code>x * x &lt;= n</code> gibi bir koşul büyük n'de <code>int</code> taşmasına yol açabilir. Derleme zamanında bu UB, derleme hatası olarak yakalanır. <code>n / x</code> ile karşılaştırmak taşmayı önler.</div>
 
 <h4>Örnek 3 (orta) — <code>consteval</code> FNV-1a hash</h4>
-<p><b>Soru:</b> 32-bit FNV-1a hash'i yalnızca derleme zamanında hesaplayan fonksiyon yaz; <code>fnv1a("a")</code> değerini hesapla.</p>
+<p><b>Soru:</b> 32 bitlik FNV-1a hash'ini yalnızca derleme zamanında hesaplayan fonksiyonu yazın. <code>fnv1a("a")</code> değerini hesaplayın.</p>
 <pre>
 consteval std::uint32_t fnv1a(std::string_view s) {
     std::uint32_t h = 2166136261u;               // offset basis
-    for (char c : s) { h ^= (unsigned char)c; h *= 16777619u; }   // FNV prime
+    for (char c : s) { h ^= (unsigned char)c; h *= 16777619u; }   // FNV çarpanı
     return h;
 }
 </pre>
-<p><b>Adım adım çözüm:</b> h = 2166136261 = 0x811C9DC5. 'a' = 0x61 → XOR: 0x811C9DA4. Bu, 16777619 ile çarpılıp mod 2³² alınır (unsigned taşma tanımlıdır) → 0xE40C292C.</p>
-<p><b>Sonuç:</b> <code>fnv1a("a") == 3826002220</code> (0xE40C292C). <code>switch (fnv1a(cmd))</code> içinde <code>case fnv1a("start"):</code> gibi kullanılabilir — ama <code>fnv1a(cmd)</code> çalışma zamanı değeriyse <code>consteval</code> derlemez; o taraf için <code>constexpr</code> sürüm gerekir.</p>
-<div class="ozet-kutu"><b>Sık hata:</b> Hash'i <code>int</code> (işaretli) ile yapmak: işaretli taşma UB'dir ve derleme zamanında hata verir. Her zaman <code>std::uint32_t</code> gibi işaretsiz tip kullan.</div>
+<p><b>Adım adım çözüm:</b> h = 2166136261 = 0x811C9DC5. 'a' = 0x61. XOR sonucu 0x811C9DA4 olur. Bu değer 16777619 ile çarpılır ve mod 2³² alınır. İşaretsiz taşma tanımlıdır. Sonuç 0xE40C292C olur.</p>
+<p><b>Sonuç:</b> <code>fnv1a("a") == 3826002220</code> (0xE40C292C). <code>switch (fnv1a(cmd))</code> içinde <code>case fnv1a("start"):</code> gibi kullanılabilir. Ancak <code>fnv1a(cmd)</code> çalışma zamanı değeriyse <code>consteval</code> derlenmez. Bu durumda <code>constexpr</code> sürüm gerekir.</p>
+<div class="ozet-kutu"><b>Sık hata:</b> Hash'i <code>int</code> (işaretli) ile yapmak. İşaretli taşma UB'dir ve derleme zamanında hata verir. Her zaman <code>std::uint32_t</code> gibi işaretsiz tip kullanın.</div>
 
 <h4>Örnek 4 (orta) — <code>optional</code> zincirleme</h4>
-<p><b>Soru:</b> <code>safeDivide(10, 0).transform([](double x){ return x * 2; }).value_or(-1)</code> ve aynı ifade <code>safeDivide(9, 3)</code> ile ne verir?</p>
+<p><b>Soru:</b> <code>safeDivide(10, 0).transform([](double x){ return x * 2; }).value_or(-1)</code> ifadesi ve aynı ifade <code>safeDivide(9, 3)</code> ile ne verir?</p>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
-  <li><code>safeDivide(10, 0)</code> → <code>nullopt</code>. <code>transform</code> boş optional'da lambda'yı <i>çağırmaz</i>, yine boş döner. <code>value_or(-1)</code> → -1.</li>
+  <li><code>safeDivide(10, 0)</code> → <code>nullopt</code>. <code>transform</code>, boş optional üzerinde lambda'yı çağırmaz. Yine boş döner. <code>value_or(-1)</code> → -1.</li>
   <li><code>safeDivide(9, 3)</code> → 3.0. <code>transform</code> → 6.0. <code>value_or</code> değeri döndürür → 6.</li>
 </ol>
 <p><b>Sonuç:</b> <code>-1</code> ve <code>6</code>.</p>
-<div class="ozet-kutu"><b>Sık hata:</b> <code>*opt</code> ile boş bir optional'a erişmek (UB). Emin değilsen <code>if (opt)</code>, <code>value_or</code> veya <code>value()</code> kullan.</div>
+<div class="ozet-kutu"><b>Sık hata:</b> Boş bir optional'a <code>*opt</code> ile erişmek (UB). Emin değilsen <code>if (opt)</code>, <code>value_or</code> veya <code>value()</code> kullanın.</div>
 
 <h4>Örnek 5 (zor) — <code>expected</code> boru hattının sonucu</h4>
 <p><b>Soru:</b> Bölüm 7'deki <code>parse → transform(x*2) → and_then(x&lt;1000 ? ok : Overflow)</code> zinciri "42", "600", "abc" ve "" için ne döndürür?</p>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
-  <li>"42": parse → 42; transform → 84; 84 &lt; 1000 → <b>84</b>.</li>
-  <li>"600": parse → 600; transform → 1200; 1200 ≥ 1000 → <b>unexpected(Overflow)</b>.</li>
-  <li>"abc": <code>from_chars</code> rakam bulamaz → <code>invalid_argument</code> → <b>Malformed</b>; <code>transform</code> ve <code>and_then</code> hata durumunda atlanır.</li>
+  <li>"42": parse → 42. transform → 84. 84 &lt; 1000 olduğundan sonuç <b>84</b>.</li>
+  <li>"600": parse → 600. transform → 1200. 1200 ≥ 1000 olduğundan <b>unexpected(Overflow)</b>.</li>
+  <li>"abc": <code>from_chars</code> rakam bulamaz. <code>invalid_argument</code> döner → <b>Malformed</b>. <code>transform</code> ve <code>and_then</code> hata durumunda atlanır.</li>
   <li>"": ilk kontrol → <b>Empty</b>.</li>
 </ol>
 <p><b>Sonuç:</b> 84, Overflow, Malformed, Empty.</p>
-<div class="ozet-kutu"><b>İpucu:</b> <code>transform</code> "değeri dönüştür" (lambda düz değer döndürür), <code>and_then</code> "başarısız olabilecek bir adım daha" (lambda <code>expected</code> döndürür). Ayrıca <code>from_chars</code> "42abc" için 42 döndürür ve <code>ptr</code>'yi 'a'ya bırakır; tam eşleşme istiyorsan <code>ptr == s.data() + s.size()</code> kontrolü ekle.</div>
-<div class="quiz-box"><h3 class="quiz-title">🧠 Kendini Sına</h3><div class="quiz-intro">Bu bölümü anladın mı? Aşağıdaki 5 soruyu yanıtla.</div><div class="quiz-body"></div><div class="quiz-result"></div>
+<div class="ozet-kutu"><b>İpucu:</b> <code>transform</code> "değeri dönüştür" anlamına gelir. Lambda düz bir değer döndürür. <code>and_then</code> ise "başarısız olabilecek bir adım daha" anlamına gelir. Lambda <code>expected</code> döndürür. Ayrıca <code>from_chars</code>, "42abc" için 42 döndürür ve <code>ptr</code>'yi 'a' karakterine bırakır. Tam eşleşme istiyorsanız <code>ptr == s.data() + s.size()</code> kontrolü ekleyin.</div>
+<div class="quiz-box"><h3 class="quiz-title">🧠 Kendini Sına</h3><div class="quiz-intro">Bu bölümü anladınız mı? Aşağıdaki 5 soruyu yanıtlayın.</div><div class="quiz-body"></div><div class="quiz-result"></div>
 <script type="application/json" class="quiz-data">{"questions":[{"q":"Bir <code>constexpr</code> fonksiyon hakkında hangisi doğrudur?","opts":["Argümanlar sabitse ve sonuç sabit gerekiyorsa derleme zamanında, aksi halde çalışma zamanında hesaplanabilir","Her çağrısı mutlaka derleme zamanında yapılır","Yalnızca çalışma zamanında çalışır, derleme zamanında kullanılamaz","Yalnızca C++20 ile derlenebilir"],"correct":0,"explain":"<code>constexpr</code> derleme zamanında çalışabilir demektir, zorunluluk değildir. Zorlamak için sonucu <code>constexpr</code> bir değişkene ata ya da fonksiyonu <code>consteval</code> yap."},{"q":"<code>consteval int compileTimeOnly(int x)</code> fonksiyonu için <code>int n = 10;</code> tanımlandıktan sonra <code>compileTimeOnly(n)</code> çağrısı ne olur?","opts":["Çalışma zamanında 100 döner","Derleme hatası oluşur; argüman sabit ifade değildir","Derleyici uyarı verir ve 0 döndürür","Tanımsız davranış oluşur ama derleme başarılı olur"],"correct":1,"explain":"<code>consteval</code> çağrısının argümanı derleme zamanında bilinmek zorundadır. <code>n</code> bir değişken olduğu için bu bir derleme hatasıdır."},{"q":"<code>constinit</code> hangi sorunu çözer?","opts":["Değişkenin <code>const</code> olmasını zorunlu kılar","Değişkenin thread güvenli olmasını sağlar","Global değişkenin sabit (derleme zamanı) başlatılmasını garanti eder; garanti edilemezse derleme hatası verir","Değişkeni her zaman çalışma zamanında başlatır"],"correct":2,"explain":"<code>constinit</code> değişkeni <code>const</code> yapmaz; yalnızca başlatmanın sabit olmasını ister. Böylece static initialization order fiasco engellenir."},{"q":"Bölüm 7'deki <code>parse</code> fonksiyonunu <code>parse(\"abc\")</code> ile çağırırsak hangi hata değeri döner?","opts":["Empty","Overflow","Sonuç 0 döner, hata yoktur","Malformed"],"correct":3,"explain":"<code>std::from_chars</code> rakam bulamaz ve <code>invalid_argument</code> döndürür; kod bunu <code>ParseError::Malformed</code> olarak eşler. Girdi boş olmadığı için <code>Empty</code> değildir."},{"q":"<code>safeDivide(10, 0).transform([](double x){ return x * 2; }).value_or(-1)</code> ifadesinin sonucu nedir?","opts":["0","-1","Tanımsız davranış","Exception fırlatılır"],"correct":1,"explain":"Boş bir optional üzerinde <code>transform</code> lambda'yı çağırmaz, boş kalır. <code>value_or(-1)</code> de -1 döndürür; sonuç <code>double</code> türündedir."}]}</script></div>
 
 <h3>🎓 Hafta 9 Alıştırmaları</h3>
 <ol>
-  <li><code>constexpr int sqrt</code> Newton iterasyonu yaz; <code>static_assert</code> ile test et.
-    <details><summary>Cevabı göster</summary>Örnek 2'deki <code>isqrt</code>. Test: <code>static_assert(isqrt(0)==0 &amp;&amp; isqrt(1)==1 &amp;&amp; isqrt(99)==9 &amp;&amp; isqrt(100)==10);</code> (Adı <code>sqrt</code> koyarsan <code>std::sqrt</code> ile karışabilir.)</details></li>
-  <li><code>consteval</code> ile sadece derleme zamanında çalışan <code>fnv1a</code> hash yaz.
+  <li><code>constexpr int sqrt</code> Newton iterasyonu yazın. <code>static_assert</code> ile test edin.
+    <details><summary>Cevabı göster</summary>Örnek 2'deki <code>isqrt</code>. Test: <code>static_assert(isqrt(0)==0 &amp;&amp; isqrt(1)==1 &amp;&amp; isqrt(99)==9 &amp;&amp; isqrt(100)==10);</code> (Adı <code>sqrt</code> koyarsanız <code>std::sqrt</code> ile karışabilir.)</details></li>
+  <li><code>consteval</code> ile yalnızca derleme zamanında çalışan <code>fnv1a</code> hash fonksiyonu yazın.
     <details><summary>Cevabı göster</summary>Örnek 3. Kontrol: <code>static_assert(fnv1a("a") == 0xE40C292Cu);</code></details></li>
-  <li><code>std::optional</code> ile <code>find_user(id)</code> yaz; monadic <code>transform</code> ile chain.
+  <li><code>std::optional</code> ile <code>find_user(id)</code> fonksiyonunu yazın. Monadik <code>transform</code> ile zincirleyin.
     <details><summary>Cevabı göster</summary><code>std::optional&lt;User&gt; find_user(int id)</code> bulamazsa <code>std::nullopt</code> döner. <code>find_user(7).transform([](const User&amp; u){ return u.name; }).value_or("anonim")</code> (C++23).</details></li>
-  <li><code>std::variant</code> + <code>overloaded</code> visitor ile JSON tipi hiyerarşisi modelleyen mini parser.
-    <details><summary>Cevabı göster</summary><code>struct Json; using Array = std::vector&lt;Json&gt;; using Object = std::map&lt;std::string, Json&gt;; struct Json { std::variant&lt;std::nullptr_t, bool, double, std::string, Array, Object&gt; v; };</code> — özyinelemeli tip için variant'ı bir struct'a sarmak gerekir. Yazdırma için <code>overloaded{...}</code> içinde her alternatife bir lambda.</details></li>
-  <li><code>std::expected</code> ile <code>parseConfig</code> yaz; her olası hatayı enum ile göster.
-    <details><summary>Cevabı göster</summary><code>enum class CfgErr { FileNotFound, MissingKey, BadValue };</code> → <code>std::expected&lt;Config, CfgErr&gt; parseConfig(std::string_view path);</code> Her adım (<code>readFile</code>, <code>parseLines</code>, <code>validate</code>) <code>and_then</code> ile zincirlenir; çağıran <code>switch (r.error())</code> ile mesaj üretir.</details></li>
-  <li><code>constinit</code> ile global lookup tablosu (256 byte hash key) tanımla.
-    <details><summary>Cevabı göster</summary><code>constexpr std::array&lt;std::uint8_t,256&gt; makeTable() { std::array&lt;std::uint8_t,256&gt; t{}; for (int i = 0; i &lt; 256; ++i) t[i] = (i * 167 + 13) &amp; 0xFF; return t; }</code> ve <code>constinit std::array&lt;std::uint8_t,256&gt; g_table = makeTable();</code> — sabit başlatılır ama <code>const</code> değildir.</details></li>
-  <li><code>std::vector</code> compile-time primesUpTo benchmark'ini godbolt'ta gör.
-    <details><summary>Cevabı göster</summary>Bölüm 4'teki <code>primes</code> dizisi çıktıda yalnızca <code>.long 2, 3, 5, ...</code> gibi sabit veri olarak görünür; çalışma zamanında elek kodu çalışmaz. <code>constexpr auto p = primesUpTo(20);</code> yazarsan derleyicinin "must be initialized by a constant expression" hatasını görürsün.</details></li>
-  <li>Exception vs expected — micro-benchmark (1M çağrı, %10 hata oranı).
-    <details><summary>Cevabı göster</summary>Tipik sonuç: hata yolu nadirse ikisi yakın; %10 hata oranında exception sürümü belirgin şekilde yavaşlar, çünkü her <code>throw</code> yığın çözme (unwind) ve tablo araması yapar. Ölçümü <code>-O2</code> ile yap ve sonucu kullan.</details></li>
+  <li><code>std::variant</code> ve <code>overloaded</code> ziyaretçisi ile JSON tipi hiyerarşisini modelleyen mini bir ayrıştırıcı yazın.
+    <details><summary>Cevabı göster</summary><code>struct Json; using Array = std::vector&lt;Json&gt;; using Object = std::map&lt;std::string, Json&gt;; struct Json { std::variant&lt;std::nullptr_t, bool, double, std::string, Array, Object&gt; v; };</code> Özyinelemeli tip için variant'ı bir struct içine sarmak gerekir. Yazdırma için <code>overloaded{...}</code> içinde her alternatife bir lambda yazın.</details></li>
+  <li><code>std::expected</code> ile <code>parseConfig</code> fonksiyonunu yazın. Her olası hatayı enum ile gösterin.
+    <details><summary>Cevabı göster</summary><code>enum class CfgErr { FileNotFound, MissingKey, BadValue };</code> → <code>std::expected&lt;Config, CfgErr&gt; parseConfig(std::string_view path);</code> Her adım (<code>readFile</code>, <code>parseLines</code>, <code>validate</code>) <code>and_then</code> ile zincirlenir. Çağıran taraf <code>switch (r.error())</code> ile mesaj üretir.</details></li>
+  <li><code>constinit</code> ile global bir arama tablosu (256 byte hash anahtarı) tanımlayın.
+    <details><summary>Cevabı göster</summary><code>constexpr std::array&lt;std::uint8_t,256&gt; makeTable() { std::array&lt;std::uint8_t,256&gt; t{}; for (int i = 0; i &lt; 256; ++i) t[i] = (i * 167 + 13) &amp; 0xFF; return t; }</code> ve <code>constinit std::array&lt;std::uint8_t,256&gt; g_table = makeTable();</code>. Tablo sabit başlatılır ama <code>const</code> değildir.</details></li>
+  <li><code>std::vector</code> ile derleme zamanı <code>primesUpTo</code> örneğini godbolt'ta inceleyin.
+    <details><summary>Cevabı göster</summary>Bölüm 4'teki <code>primes</code> dizisi, çıktıda yalnızca <code>.long 2, 3, 5, ...</code> gibi sabit veri olarak görünür. Çalışma zamanında elek kodu çalışmaz. <code>constexpr auto p = primesUpTo(20);</code> yazarsanız derleyicinin "must be initialized by a constant expression" hatasını görürsünüz.</details></li>
+  <li>Exception ile expected karşılaştırması için bir mikro karşılaştırma yapın (1 milyon çağrı, %10 hata oranı).
+    <details><summary>Cevabı göster</summary>Tipik sonuç: hata yolu nadirse ikisi birbirine yakındır. %10 hata oranında exception sürümü belirgin şekilde yavaşlar. Her <code>throw</code>, yığın çözme (unwind) ve tablo araması yapar. Ölçümü <code>-O2</code> ile yapın ve sonucu kullanın.</details></li>
 </ol>
 
 
@@ -407,7 +407,7 @@ consteval std::uint32_t fnv1a(std::string_view s) {
 </div>
 
           </div>
-        </article>
+</article>
       </div>
     </div>
 

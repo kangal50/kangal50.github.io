@@ -100,14 +100,14 @@
           <div class="container">
 <div class="hedef-kutu"><b>🎯 Bu derste:</b>
 <ul>
-<li>Linux'ta kullanıcı kimliğinin (UID/GID) nerede saklandığını: <code>/etc/passwd</code>, <code>/etc/shadow</code>, <code>/etc/group</code></li>
-<li><code>rwx</code> izinlerini oktal sayıya çevirmeyi, <code>umask</code> hesabını ve özel bitleri (SUID, SGID, sticky)</li>
-<li>DAC, MAC, RBAC ve ABAC erişim kontrol modellerinin farkını</li>
-<li><code>sudo</code>/<code>sudoers</code> ile güvenli yetki devrini ve SUID dosyalarının neden risk olduğunu</li>
-<li>POSIX capabilities ile "root'un tamamı yerine sadece gereken parça" (en az yetki) ilkesini uygulamayı</li>
+<li>Linux'ta kullanıcı kimliğinin (UID/GID) saklandığı yerler: <code>/etc/passwd</code>, <code>/etc/shadow</code>, <code>/etc/group</code></li>
+<li><code>rwx</code> izinlerini oktal sayıya çevirme, <code>umask</code> hesabı ve özel bitler (SUID, SGID, sticky)</li>
+<li>DAC, MAC, RBAC ve ABAC erişim kontrol modellerinin farkı</li>
+<li><code>sudo</code>/<code>sudoers</code> ile güvenli yetki devri ve SUID dosyalarının neden risk olduğu</li>
+<li>POSIX capabilities ile en az yetki ilkesi: root'un tamamı yerine yalnızca gereken parça</li>
 </ul></div>
 
-<p><b>Sezgi:</b> Bir apartman düşün. Her dairenin anahtarı sahibinde (kullanıcı), bazı odaların anahtarı tüm aileye verilmiş (grup), ortak alanlara herkes girebiliyor (diğerleri). Kapıcının (root) maymuncuğu ise her kapıyı açar. Güvenlik açısından asıl soru şudur: <i>Kapıcının maymuncuğunu kaç kişiye, ne kadar süreyle ve hangi kapılar için veriyoruz?</i> Bu derste Linux'un bu soruya verdiği cevapları — dosya izinleri, sudo ve capabilities — sırasıyla inceleyeceğiz.</p>
+<p><b>Temel soru:</b> Bir sistemde kim, hangi dosyaya, hangi yetkiyle erişebilir? Linux bu soruyu dosya izinleri, sudo ve capabilities ile yanıtlar. Her dosyanın bir sahibi ve bir grubu vardır. Diğer kullanıcılar için ayrı izinler tanımlanır. root (UID 0), DAC izin kontrollerini atlayabilir. Asıl güvenlik sorusu şudur: root yetkisi kaç kişiye, ne kadar süreyle ve hangi işler için verilir? Bu derste Linux'un bu soruya verdiği cevapları inceleyeceğiz: dosya izinleri, sudo ve capabilities.</p>
 <div class="viz-card">
   <div class="viz-title">🔑 Bir Dosyaya Erişim Kararı — Linux Neyi Sırayla Kontrol Eder?</div>
   <svg class="viz-svg" viewBox="0 0 660 300" xmlns="http://www.w3.org/2000/svg">
@@ -142,7 +142,7 @@
 </div>
 
 <h3>👤 Kullanıcı Veritabanı: passwd, shadow, group</h3>
-<p>Linux için bir kullanıcı aslında bir sayıdır: <b>UID</b> (User ID). Kullanıcı adı sadece insanlar için bir etikettir. <b>GID</b> (Group ID) ise grubun numarasıdır. UID 0 = <b>root</b>, yani kernel'in "her şeye izin ver" dediği hesaptır.</p>
+<p>Linux'ta bir kullanıcı bir sayıdır: <b>UID</b> (User ID). Kullanıcı adı yalnızca insanlar için bir etikettir. <b>GID</b> (Group ID) grubun numarasıdır. UID 0 = <b>root</b>. Bu hesap DAC izin kontrollerini atlayabilir.</p>
 <pre><code># /etc/passwd — herkes okuyabilir (644), parola İÇERMEZ
 # kullanıcı:x:UID:GID:açıklama:ev_dizini:kabuk
 ayse:x:1001:1001:Ayse Yilmaz:/home/ayse:/bin/bash
@@ -156,9 +156,9 @@ ayse:$y$j9T$Qm...$Hk...:20050:0:90:7:14::
 
 # /etc/group
 devops:x:1500:ayse,mehmet</code></pre>
-<p><b>Neden shadow ayrı?</b> Eskiden hash'ler <code>/etc/passwd</code> içindeydi ve herkes okuyabiliyordu; bu da hash'lerin çevrimdışı (offline) tahmin edilmesine yol açıyordu. Shadow dosyası hash'leri yalnız root'un okuyabileceği bir yere taşır. <b>Tuzlama (salt)</b>: her hash'e rastgele bir değer eklenir; böylece aynı parolalar farklı hash üretir ve önceden hesaplanmış tablolar işe yaramaz.</p>
-<p><b>Shadow alanlarını okumak.</b> Yukarıdaki <code>ayse</code> satırında <code>20050</code>, parolanın son değiştirildiği günü 1 Ocak 1970'ten itibaren <i>gün sayısı</i> olarak verir: 1970-01-01 + 20050 gün = 23 Kasım 2024. <code>0</code> (min) parolanın hemen yeniden değiştirilebileceğini, <code>90</code> (max) en geç 90 gün sonra (21 Şubat 2025) değiştirilmesi gerektiğini, <code>7</code> (uyarı) bitişten 7 gün önce uyarı verileceğini, <code>14</code> (pasif) süre dolduktan sonra hesabın 14 gün daha kullanılabilir olup sonra kilitleneceğini söyler.</p>
-<p><b>Hash neden yavaş olmalı?</b> Parola hash'i, SHA-256 gibi "hızlı" bir özet fonksiyonu değil, bilerek <i>yavaşlatılmış</i> bir anahtar türetme fonksiyonudur (yescrypt, SHA-512-crypt'te çok sayıda tur). Meşru kullanıcı giriş yaparken bir hash hesaplar; birkaç milisaniyelik gecikmeyi fark etmez. Shadow dosyasını çalan saldırgan ise milyarlarca tahmin denemek zorundadır; her tahminin maliyeti artınca saldırı pratik olmaktan çıkar. Tuz (salt) ise her kullanıcı için ayrı hesap yapmayı zorunlu kılar: iki kullanıcı da <code>Yaz2024!</code> parolasını seçse bile hash'leri farklıdır, saldırgan bir kez hesaplayıp herkese uygulayamaz.</p>
+<p><b>Neden shadow ayrıdır?</b> Eskiden hash'ler <code>/etc/passwd</code> içindeydi ve herkes okuyabiliyordu. Bu, hash'lerin çevrimdışı tahmin edilmesine yol açıyordu. Shadow dosyası hash'leri yalnızca root'un okuyabileceği yere taşır. <b>Tuzlama (salt):</b> Her hash'e rastgele bir değer eklenir. Böylece aynı parolalar farklı hash üretir. Önceden hesaplanmış tablolar işe yaramaz.</p>
+<p><b>Shadow alanlarını okumak.</b> Yukarıdaki <code>ayse</code> satırında <code>20050</code>, parolanın son değiştirildiği günü verir. Bu değer 1 Ocak 1970'ten itibaren gün sayısıdır: 1970-01-01 + 20050 gün = 23 Kasım 2024. <code>0</code> (min): parola hemen yeniden değiştirilebilir. <code>90</code> (max): parola en geç 90 gün sonra, yani 21 Şubat 2025'te değiştirilmelidir. <code>7</code> (uyarı): bitişten 7 gün önce uyarı verilir. <code>14</code> (pasif): süre dolduktan sonra hesap 14 gün daha kullanılır, sonra kilitlenir.</p>
+<p><b>Hash neden yavaş olmalı?</b> Parola hash'i, SHA-256 gibi hızlı bir özet fonksiyonu değildir. Bilerek yavaşlatılmış bir anahtar türetme fonksiyonudur (yescrypt, SHA-512-crypt; çok sayıda tur). Meşru kullanıcı giriş yaparken tek bir hash hesaplar. Birkaç milisaniyelik gecikmeyi fark etmez. Shadow dosyasını çalan saldırgan ise milyarlarca tahmin denemek zorundadır. Maliyet arttıkça saldırı pratik olmaktan çıkar. Tuz, her kullanıcı için ayrı hesap yapmayı zorunlu kılar. İki kullanıcı <code>Yaz2024!</code> parolasını seçse bile hash'leri farklıdır. Saldırgan bir kez hesaplayıp herkese uygulayamaz.</p>
 <pre><code># Savunma kontrolleri
 sudo awk -F: '($2==""){print $1" PAROLASIZ!"}' /etc/shadow   # boş parola var mı?
 awk -F: '($3==0){print $1}' /etc/passwd                        # root dışında UID 0 olmamalı
@@ -166,7 +166,7 @@ sudo chage -l ayse                                              # parola yaşlan
 grep -E '^(ENCRYPT_METHOD|PASS_MAX_DAYS)' /etc/login.defs</code></pre>
 
 <h3>📂 rwx İzinleri, Oktal Gösterim ve umask</h3>
-<p>Her dosyanın bir <b>sahibi (u)</b>, bir <b>grubu (g)</b> ve "geri kalan herkes" için <b>diğer (o)</b> izinleri vardır. Her sınıf için üç bit: <b>r</b>=4 (oku), <b>w</b>=2 (yaz), <b>x</b>=1 (çalıştır). Dizinlerde anlam farklıdır: <code>r</code> = içeriği listele, <code>w</code> = içinde dosya oluştur/sil, <code>x</code> = dizine gir (yol üzerinden geç).</p>
+<p>Her dosyanın bir <b>sahibi (u)</b>, bir <b>grubu (g)</b> ve <b>diğer (o)</b> izinleri vardır. Diğer, geri kalan herkesi kapsar. Her sınıf için üç bit vardır: <b>r</b> = 4 (oku), <b>w</b> = 2 (yaz), <b>x</b> = 1 (çalıştır). Dizinlerde anlam farklıdır. <code>r</code>: içeriği listele. <code>w</code>: içinde dosya oluştur veya sil. <code>x</code>: dizine gir, yani yol üzerinden geç.</p>
 <table>
   <tr><th>Sembolik</th><th>Hesap</th><th>Oktal</th><th>Tipik kullanım</th></tr>
   <tr><td><code>rw-r--r--</code></td><td>(4+2) (4) (4)</td><td>644</td><td>Normal dosya</td></tr>
@@ -174,53 +174,53 @@ grep -E '^(ENCRYPT_METHOD|PASS_MAX_DAYS)' /etc/login.defs</code></pre>
   <tr><td><code>rw-------</code></td><td>(4+2) 0 0</td><td>600</td><td>SSH özel anahtarı</td></tr>
   <tr><td><code>rwxr-x---</code></td><td>7 5 0</td><td>750</td><td>Grup içi paylaşılan dizin</td></tr>
 </table>
-<p><b>umask</b>: yeni oluşturulan dosyadan <i>çıkarılacak</i> izinlerin maskesidir. Hesap: dosyalar için <code>666 AND NOT umask</code>, dizinler için <code>777 AND NOT umask</code> (yeni dosyalara çalıştırma biti varsayılan olarak hiç verilmez).</p>
-<p><b>İzin kontrolü hangi sırayla yapılır?</b> Kernel üç sınıfı <i>toplamaz</i>; ilk eşleşen sınıfı uygular ve durur: önce "süreç dosyanın sahibi mi?" diye bakar, evetse yalnızca <i>sahip</i> bitlerini kullanır; değilse "dosyanın grubunda mı?" diye bakar, evetse yalnızca <i>grup</i> bitlerini kullanır; hiçbiri değilse <i>diğer</i> bitleri geçerlidir.</p>
-<div class="dikkat">⚠️ <b>Dikkat:</b> Bu "ilk eşleşme" kuralı sezgiye ters sonuçlar verir. İzni <code>---rw-rw-</code> (066) olan bir dosyayı, sahibi okuyamaz — oysa gruptaki ve dışarıdaki herkes okuyup yazabilir. Sahip, sahip bitlerine takılır ve grup/diğer bitlerine "düşmez". (Root ise DAC kontrollerini <code>CAP_DAC_OVERRIDE</code> sayesinde atlar.)</div>
-<p><b>Somut örnek — DAC kararı:</b> <code>/srv/rapor.txt</code> dosyası <code>mehmet:devops</code> sahipliğinde ve <code>-rw-r-----</code> (640) izinlidir. Ayşe bu dosyanın sahibi değil ve <code>devops</code> grubunun üyesi değilse tipik çıktı şöyledir:</p>
+<p><b>umask:</b> Yeni oluşturulan dosyadan çıkarılacak izinlerin maskesidir. Dosyalar için hesap: <code>666 AND NOT umask</code>. Dizinler için hesap: <code>777 AND NOT umask</code>. Yeni dosyalara çalıştırma biti varsayılan olarak verilmez.</p>
+<p><b>İzin kontrolü hangi sırayla yapılır?</b> Kernel üç sınıfı toplamaz. İlk eşleşen sınıfı uygular ve durur. Önce süreç dosyanın sahibi mi diye bakar. Evetse yalnızca <i>sahip</i> bitleri kullanılır. Değilse dosyanın grubunda mı diye bakar. Evetse yalnızca <i>grup</i> bitleri kullanılır. Hiçbiri değilse <i>diğer</i> bitleri geçerlidir.</p>
+<div class="dikkat">⚠️ <b>Dikkat:</b> Bu "ilk eşleşme" kuralı sezgiye ters sonuç verir. İzni <code>---rw-rw-</code> (066) olan bir dosyanın sahibi okuyamaz. Oysa gruptaki ve dışarıdaki herkes okuyup yazabilir. Sahip, sahip bitlerine takılır ve grup/diğer bitlerine geçmez. (Root ise DAC kontrollerini <code>CAP_DAC_OVERRIDE</code> sayesinde atlar.)</div>
+<p><b>Somut örnek — DAC kararı:</b> <code>/srv/rapor.txt</code> dosyası <code>mehmet:devops</code> sahipliğindedir ve izni <code>-rw-r-----</code> (640) dir. Ayşe dosyanın sahibi değildir. Ayşe <code>devops</code> grubunda değilse tipik çıktı şöyledir:</p>
 <pre><code>ayse$ cat /srv/rapor.txt
 cat: /srv/rapor.txt: Permission denied</code></pre>
-<p>Kernel önce sahip mi diye bakar (hayır), sonra grup mu diye bakar (hayır), en son "diğer" bitlerine bakar. 640 içinde diğerleri için hiçbir bit yoktur; istek EACCES ile reddedilir. Ayşe <code>devops</code> grubuna eklenirse grup bitleri (r--) devreye girer ve aynı komut içeriği gösterir.</p>
-<p><b>umask hesabı adım adım.</b> umask bir "çıkarma" değil, bit düzeyinde <i>maskelemedir</i>: umask'ta 1 olan her bit, sonuçta 0 yapılır.</p>
+<p>Kernel önce sahip mi diye bakar: hayır. Sonra grup mu diye bakar: hayır. En son diğer bitlerine bakar. 640 içinde diğerleri için hiçbir bit yoktur. İstek EACCES ile reddedilir. Ayşe <code>devops</code> grubuna eklenirse grup bitleri (<code>r--</code>) devreye girer ve aynı komut içeriği gösterir.</p>
+<p><b>umask hesabı adım adım.</b> umask bir çıkarma işlemi değildir. Bit düzeyinde <i>maskelemedir</i>: umask'ta 1 olan her bit, sonuçta 0 yapılır.</p>
 <table>
   <tr><th>umask</th><th>Dosya (666 AND NOT umask)</th><th>Dizin (777 AND NOT umask)</th><th>Ne zaman?</th></tr>
   <tr><td><code>022</code></td><td>644 <code>rw-r--r--</code></td><td>755 <code>rwxr-xr-x</code></td><td>Çoğu dağıtımın varsayılanı</td></tr>
   <tr><td><code>027</code></td><td>640 <code>rw-r-----</code></td><td>750 <code>rwxr-x---</code></td><td>Sunucular için önerilen sertleştirme</td></tr>
   <tr><td><code>077</code></td><td>600 <code>rw-------</code></td><td>700 <code>rwx------</code></td><td>Gizli veri üreten servis hesapları</td></tr>
 </table>
-<div class="dikkat">⚠️ <b>Dikkat:</b> Oktal çıkarma yapmak yanlış sonuç verebilir. umask <code>033</code> için 666 − 033 = 633 (<code>rw--wx-wx</code>) gibi anlamsız bir izin çıkar; doğru hesap 666 AND NOT 033 = <b>644</b>'tür, çünkü 666'da zaten olmayan <code>x</code> bitini "çıkarmak" hiçbir şey yapmaz.</div>
+<div class="dikkat">⚠️ <b>Dikkat:</b> Oktal çıkarma yanlış sonuç verebilir. umask <code>033</code> için 666 − 033 = 633 (<code>rw--wx-wx</code>) anlamsız bir izin verir. Doğru hesap 666 AND NOT 033 = <b>644</b>'tür. Çünkü 666'da zaten olmayan <code>x</code> bitini "çıkarmak" hiçbir şey yapmaz.</div>
 
 <h4>Özel bitler</h4>
 <table>
   <tr><th>Bit</th><th>Oktal</th><th>Dosyada</th><th>Dizinde</th><th><code>ls</code> görünümü</th></tr>
   <tr><td>SUID</td><td>4000</td><td>Program, <b>dosya sahibinin</b> UID'siyle çalışır (euid)</td><td>(Linux'ta etkisiz)</td><td><code>rwsr-xr-x</code></td></tr>
   <tr><td>SGID</td><td>2000</td><td>Grup kimliğiyle çalışır</td><td>Yeni dosyalar dizinin grubunu miras alır</td><td><code>rwxr-sr-x</code></td></tr>
-  <tr><td>Sticky</td><td>1000</td><td>(etkisiz)</td><td>Sadece dosyanın sahibi silebilir (<code>/tmp</code>)</td><td><code>rwxrwxrwt</code></td></tr>
+  <tr><td>Sticky</td><td>1000</td><td>(etkisiz)</td><td>Yalnızca dosyanın sahibi silebilir (<code>/tmp</code>)</td><td><code>rwxrwxrwt</code></td></tr>
 </table>
-<p>Büyük harf (<code>S</code>, <code>T</code>) özel bitin set olduğunu ama altındaki <code>x</code> bitinin olmadığını gösterir — genellikle yanlış yapılandırma işaretidir.</p>
+<p>Büyük harf (<code>S</code>, <code>T</code>) özel bitin ayarlı olduğunu, ama altındaki <code>x</code> bitinin olmadığını gösterir. Bu, çoğu zaman yanlış yapılandırmanın işaretidir.</p>
 
-<p><b>Dizin izinlerinin şaşırtıcı sonucu:</b> Bir dosyayı <i>silmek</i> dosyanın değil, içinde bulunduğu <b>dizinin</b> <code>w</code> iznine bağlıdır, çünkü silme işlemi dizin kaydını değiştirir. Örneğin <code>/srv/ortak</code> dizini <code>777</code> ise Ayşe, Mehmet'in <code>400</code> izinli (yalnızca sahibi okuyabilir) dosyasını okuyamaz ama <b>silebilir</b>. <code>/tmp</code>'te sticky bit'in olmasının nedeni budur: sticky bit, yazılabilir bir dizinde dosyayı yalnızca sahibinin (veya dizin sahibinin ya da root'un) silebilmesini sağlar. Tersi de geçerlidir: <code>x</code> izni olmayan bir dizinin içindeki dosyaya, dosyanın kendi izni <code>644</code> olsa bile ulaşılamaz; yol üzerindeki <i>her</i> dizinde <code>x</code> gerekir.</p>
+<p><b>Dizin izinlerinin şaşırtıcı sonucu:</b> Bir dosyayı <i>silmek</i>, dosyanın değil, içinde bulunduğu <b>dizinin</b> <code>w</code> iznine bağlıdır. Silme işlemi dizin kaydını değiştirir. Örnek: <code>/srv/ortak</code> dizini <code>777</code> ise Ayşe, Mehmet'in <code>400</code> izinli dosyasını okuyamaz. Ama silebilir. <code>/tmp</code> dizininde sticky bit olmasının nedeni budur. Sticky bit, yazılabilir bir dizinde dosyayı yalnızca sahibinin, dizin sahibinin veya root'un silmesine izin verir. Tersi de geçerlidir: <code>x</code> izni olmayan bir dizindeki dosyaya, dosyanın izni <code>644</code> olsa bile erişilemez. Yol üzerindeki <i>her</i> dizinde <code>x</code> gerekir.</p>
 
 <h3>🏛️ Erişim Kontrol Modelleri: DAC, MAC, RBAC, ABAC</h3>
 <table>
   <tr><th>Model</th><th>Kim karar verir?</th><th>Örnek</th><th>Güçlü / Zayıf yan</th></tr>
-  <tr><td><b>DAC</b> (Discretionary — isteğe bağlı)</td><td>Nesnenin sahibi</td><td><code>chmod</code>, POSIX ACL</td><td>Esnek; ama sahip (veya onun adına çalışan zararlı kod) izni herkese açabilir</td></tr>
-  <tr><td><b>MAC</b> (Mandatory — zorunlu)</td><td>Sistem politikası (yönetici)</td><td>SELinux, AppArmor</td><td>Kullanıcı politikayı değiştiremez; yazımı zor</td></tr>
-  <tr><td><b>RBAC</b> (Role-Based)</td><td>Rol tanımları</td><td>sudo grupları, Kubernetes RBAC</td><td>Büyük ekiplerde yönetimi kolay; rol patlaması riski</td></tr>
-  <tr><td><b>ABAC</b> (Attribute-Based)</td><td>Özniteliklere dayalı kurallar (saat, konum, etiket)</td><td>AWS IAM koşulları, OPA</td><td>Çok ince ayarlı; test etmesi zor</td></tr>
+  <tr><td><b>DAC</b> (Discretionary — isteğe bağlı)</td><td>Nesnenin sahibi</td><td><code>chmod</code>, POSIX ACL</td><td>Esnektir. Ancak sahip, ya da onun adına çalışan zararlı kod, izni herkese açabilir</td></tr>
+  <tr><td><b>MAC</b> (Mandatory — zorunlu)</td><td>Sistem politikası (yönetici)</td><td>SELinux, AppArmor</td><td>Kullanıcı politikayı değiştiremez. Yazımı zordur</td></tr>
+  <tr><td><b>RBAC</b> (Role-Based)</td><td>Rol tanımları</td><td>sudo grupları, Kubernetes RBAC</td><td>Büyük ekiplerde yönetimi kolaydır. Rol sayısı artabilir</td></tr>
+  <tr><td><b>ABAC</b> (Attribute-Based)</td><td>Özniteliklere dayalı kurallar (saat, konum, etiket)</td><td>AWS IAM koşulları, OPA</td><td>Çok ince ayarlıdır. Test etmesi zordur</td></tr>
 </table>
 
-<p><b>DAC'ın temel zayıflığı: Truva atı.</b> DAC'ta izinleri dosya sahibi belirler; ama işletim sistemi açısından "sahip", sahibin <i>adına çalışan her programdır</i>. Ayşe'nin indirip çalıştırdığı zararlı bir eklenti, Ayşe'nin UID'siyle koşar ve <code>chmod 644 ~/.ssh/id_ed25519</code> yaparak özel anahtarı herkese açabilir — DAC buna itiraz etmez, çünkü istek "sahipten" gelmiştir. MAC'te ise politika sistem genelindedir: SELinux, tarayıcı sürecinin <code>ssh_home_t</code> etiketli dosyalara hiç dokunamayacağını söylüyorsa, Ayşe'nin kendi isteği bile bunu değiştiremez. Bu yüzden ciddi sistemlerde DAC "ilk filtre", MAC "son söz" olarak birlikte kullanılır (7. ders).</p>
+<p><b>DAC'ın temel zayıflığı: Truva atı.</b> DAC'ta izinleri dosya sahibi belirler. İşletim sistemi açısından "sahip", sahibin adına çalışan her programdır. Ayşe'nin indirip çalıştırdığı zararlı bir eklenti, Ayşe'nin UID'siyle çalışır. Bu eklenti <code>chmod 644 ~/.ssh/id_ed25519</code> yaparak özel anahtarı herkese açabilir. DAC buna itiraz etmez, çünkü istek sahipten gelmiştir. MAC'te ise politika sistem genelindedir. SELinux, tarayıcı sürecinin <code>ssh_home_t</code> etiketli dosyalara hiç dokunamayacağını belirlerse, Ayşe'nin kendi isteği bile bunu değiştiremez. Bu nedenle ciddi sistemlerde DAC "ilk filtre", MAC "son söz" olarak birlikte kullanılır (7. ders).</p>
 <p><b>Somut örnek — root bile reddedilebilir:</b> SELinux etkin bir sistemde, sürecin etiketi bu dosyayı okumaya yetkili değilse, root olarak çalışan bir komut da reddedilebilir. Tipik çıktı (ayrıntılar sisteme göre değişir):</p>
 <pre><code>root# cat /srv/rapor.txt
 cat: /srv/rapor.txt: Permission denied
 root# ausearch -m avc -ts recent | tail -n 1
 type=AVC ... avc:  denied  { read } for  comm="cat" ... tclass=file permissive=0</code></pre>
-<p>Burada DAC kontrolü (root'un CAP_DAC_OVERRIDE yetkisi) izni geçer, ama MAC politikası reddeder. Gerekçe audit kaydında (AVC) görünür. Bu yüzden "root her şeyi yapar" varsayımı yanlıştır.</p>
-<p>RBAC'ın günlük karşılığı da yukarıdaki sudoers satırlarıdır: izinleri tek tek kişilere değil, <code>%admin</code> gibi gruplara (rollere) vermek, işe giren veya ayrılan kişide yalnızca grup üyeliğini değiştirmeyi yeterli kılar.</p>
+<p>Burada DAC kontrolü (root'un CAP_DAC_OVERRIDE yetkisi) izni geçer. Ama MAC politikası reddeder. Gerekçe audit kaydında (AVC) görünür. Bu nedenle "root her şeyi yapar" varsayımı yanlıştır.</p>
+<p>RBAC'ın günlük karşılığı, aşağıdaki sudoers satırlarıdır. İzinleri tek tek kişilere değil, <code>%admin</code> gibi gruplara (rollere) verirsiniz. Böylece işe giren veya ayrılan kişide yalnızca grup üyeliğini değiştirmek yeterlidir.</p>
 
 <h3>🛂 sudo ve sudoers — Kontrollü Yetki Yükseltme</h3>
-<p><b>sudo</b>, belirli kullanıcıların belirli komutları başka bir kullanıcı (genelde root) olarak çalıştırmasına izin verir ve her kullanımı loglar. Kurallar <code>/etc/sudoers</code> ve <code>/etc/sudoers.d/</code> altındadır; <b>daima <code>visudo</code> ile</b> düzenlenmelidir (sözdizimi hatası tüm sudo erişimini kilitleyebilir).</p>
+<p><b>sudo</b>, belirli kullanıcıların belirli komutları başka bir kullanıcı (genellikle root) olarak çalıştırmasına izin verir. Her kullanım loglanır. Kurallar <code>/etc/sudoers</code> ve <code>/etc/sudoers.d/</code> altındadır. Bu dosyalar <b>daima <code>visudo</code> ile</b> düzenlenmelidir. Sözdizimi hatası tüm sudo erişimini kilitleyebilir.</p>
 <pre><code># Biçim:  KİM  HANGİ_MAKİNE=(HANGİ_KULLANICI)  KOMUTLAR
 %admin   ALL=(ALL:ALL) ALL                          # admin grubu her şeyi (parolayla)
 deploy   ALL=(root) /usr/bin/systemctl restart nginx # tek komut, tam yol
@@ -234,15 +234,15 @@ Defaults timestamp_timeout=5         # parola önbelleği 5 dk
 # Denetim
 sudo -l -U deploy                    # kullanıcının neyi çalıştırabileceğini listele
 sudo visudo -c                       # sözdizimi kontrolü</code></pre>
-<p><b>Ayarlar neyi engeller?</b> <code>use_pty</code>, root olarak çalışan komutu ayrı bir sanal terminalde çalıştırır; böylece arka planda kalan kötü niyetli bir süreç, sudo bittikten sonra kullanıcının terminaline sahte tuş vuruşları enjekte edemez. <code>timestamp_timeout</code> kısa tutulursa, kullanıcının başından kalktığı açık bir terminalde başkasının parolasız sudo kullanabileceği pencere daralır.</p>
-<p><b>Tespit tarafı:</b> Her sudo kullanımı log'a "kim, hangi dizinde, hangi komutu, kimin adına" bilgisiyle düşer. <code>journalctl _COMM=sudo</code> (veya Debian/Ubuntu'da <code>/var/log/auth.log</code>, RHEL'de <code>/var/log/secure</code>) ile incelenir. Özellikle <code>authentication failure</code> ve <code>user NOT in sudoers</code> satırları, ele geçirilmiş bir hesabın yetki yükseltme denemesinin erken işaretidir ve merkezi log sisteminde alarm kuralına bağlanmalıdır (9. ders).</p>
+<p><b>Ayarlar neyi engeller?</b> <code>use_pty</code>, root olarak çalışan komutu ayrı bir sanal terminalde çalıştırır. Böylece arka planda kalan kötü niyetli bir süreç, sudo bittikten sonra kullanıcının terminaline sahte tuş vuruşu gönderemez. <code>timestamp_timeout</code> kısa tutulursa, kullanıcının uzaklaştığı açık bir terminalde başkasının parolasız sudo kullanabileceği süre kısalır.</p>
+<p><b>Tespit tarafı:</b> Her sudo kullanımı loga yazılır. Kayıtta kim, hangi dizinde, hangi komutu, kimin adına çalıştırdığı bulunur. Bu kayıtlar <code>journalctl _COMM=sudo</code> ile incelenir. Debian ve Ubuntu'da <code>/var/log/auth.log</code>, RHEL'de <code>/var/log/secure</code> dosyasına bakılır. <code>authentication failure</code> ve <code>user NOT in sudoers</code> satırları, ele geçirilmiş bir hesabın yetki yükseltme denemesinin erken işaretidir. Bu satırlar merkezi log sisteminde alarm kuralına bağlanmalıdır (9. ders).</p>
 
 <div class="antipattern">
-  <b>❌ Anti-Pattern: "Shell'e kaçabilen" komutlara sudo izni.</b> <code>vim</code>, <code>less</code>, <code>find</code>, <code>awk</code>, <code>python</code>, <code>tar</code> gibi programlar içeriden komut çalıştırmaya izin verir. Bunlara root olarak sudo izni vermek, pratikte <code>ALL</code> vermekle aynıdır. Dosya düzenletmek için <code>sudoedit</code>, servis yönetimi için tam argümanlı <code>systemctl</code> satırı kullan. Ayrıca <code>NOPASSWD</code> ve joker karakterli (<code>*</code>) kurallardan kaçın.
+  <b>❌ Anti-Pattern: "Shell'e kaçabilen" komutlara sudo izni.</b> <code>vim</code>, <code>less</code>, <code>find</code>, <code>awk</code>, <code>python</code> ve <code>tar</code> gibi programlar içeriden komut çalıştırmaya izin verir. Bunlara root olarak sudo izni vermek, pratikte <code>ALL</code> vermekle aynıdır. Dosya düzenletmek için <code>sudoedit</code> kullanın. Servis yönetimi için tam argümanlı <code>systemctl</code> satırı kullanın. <code>NOPASSWD</code> kurallarından ve joker karakterli (<code>*</code>) kurallardan kaçının.
 </div>
 
 <h3>⚠️ SUID Tehlikesi</h3>
-<p>SUID'li bir program, onu kim çalıştırırsa çalıştırsın dosya sahibinin (çoğunlukla root) yetkisiyle koşar. Bu programda tek bir hata (girdi doğrulama, ortam değişkeni, yol) yerel yetki yükseltmeye dönüşür. Bu yüzden savunmacının ilk işi <b>SUID envanteri</b> çıkarmak ve gereksizleri kaldırmaktır.</p>
+<p>SUID'li bir program, onu kim çalıştırırsa çalıştırsın dosya sahibinin (çoğunlukla root) yetkisiyle çalışır. Bu programda tek bir hata (girdi doğrulama, ortam değişkeni, yol) yerel yetki yükseltmeye dönüşebilir. Bu nedenle savunmacının ilk işi <b>SUID envanteri</b> çıkarmak ve gereksizleri kaldırmaktır.</p>
 <pre><code># Envanter (savunma amaçlı denetim)
 sudo find / -xdev -type f \( -perm -4000 -o -perm -2000 \) -exec ls -l {} \; 2>/dev/null > suid_bugun.txt
 diff suid_referans.txt suid_bugun.txt    # yeni SUID belirdiyse alarm!
@@ -254,7 +254,7 @@ sudo chmod u-s /usr/bin/ornek_program
 # /etc/fstab:  /dev/sdb1  /home  ext4  defaults,nosuid,nodev  0 2</code></pre>
 
 <h3>🧩 POSIX Capabilities — Root'u Parçalara Bölmek</h3>
-<p>Geleneksel modelde ya root'sun (her şey) ya değilsin. <b>Capabilities</b>, root'un gücünü ~40 bağımsız parçaya böler. Bir programa sadece ihtiyacı olan parça verilir; bu, <b>en az yetki ilkesinin</b> (least privilege — "işini yapmaya yetecek kadar, fazlası değil") doğrudan uygulamasıdır.</p>
+<p>Geleneksel modelde ya root'sunuz (her şey) ya değilsiniz. <b>Capabilities</b>, root'un gücünü yaklaşık 40 bağımsız parçaya böler. Bir programa yalnızca ihtiyacı olan parça verilir. Bu, <b>en az yetki ilkesinin</b> (least privilege: işini yapmaya yetecek kadar, fazlası değil) doğrudan uygulamasıdır.</p>
 <table>
   <tr><th>Capability</th><th>Ne sağlar?</th><th>Tipik kullanıcı</th></tr>
   <tr><td><code>CAP_NET_BIND_SERVICE</code></td><td>1024 altı portu dinlemek</td><td>Web sunucusu (80/443)</td></tr>
@@ -273,7 +273,7 @@ capsh --decode=0000000000000400              # hex → isim (cap_net_bind_servic
 # AmbientCapabilities=CAP_NET_BIND_SERVICE
 # CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 # NoNewPrivileges=yes</code></pre>
-<p>Kümeler: <b>Permitted</b> (kullanılabilecekler), <b>Effective</b> (şu an etkin olanlar), <b>Inheritable/Ambient</b> (exec sonrası aktarılanlar), <b>Bounding</b> (asla aşılamayacak üst sınır). <code>+ep</code> = dosya çalışınca bu yetki permitted ve effective kümelere girsin.</p>
+<p>Kümeler: <b>Permitted</b> (kullanılabilecekler), <b>Effective</b> (şu an etkin olanlar), <b>Inheritable/Ambient</b> (exec sonrası aktarılanlar), <b>Bounding</b> (asla aşılamayacak üst sınır). <code>+ep</code> ise dosya çalıştığında bu yetkinin permitted ve effective kümelere girmesi demektir.</p>
 <div class="viz-card">
   <div class="viz-title">🧩 Capability Kümeleri — İç İçe Sınırlar</div>
   <svg class="viz-svg" viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg">
@@ -305,110 +305,110 @@ capsh --decode=0000000000000400              # hex → isim (cap_net_bind_servic
 
 <div class="uh-box">
   <div class="uh-title">🎓 Altında Ne Var? — Real, Effective ve Saved UID</div>
-  <p>Her sürecin üç UID'si vardır: <b>ruid</b> (seni başlatan gerçek kullanıcı), <b>euid</b> (izin kontrolünde kullanılan), <b>suid</b> (saklanan, geri dönmek için). SUID'li <code>passwd</code> çalıştırdığında ruid=1001 ama euid=0 olur; program işi bitince yetkisini düşürmelidir (<code>setresuid</code>). İyi yazılmış SUID programları işin başında gerekeni yapıp yetkiyi hemen bırakır — buna <b>privilege dropping</b> denir.</p>
+  <p>Her sürecin üç UID'si vardır. <b>ruid</b>: sizi başlatan gerçek kullanıcı. <b>euid</b>: izin kontrolünde kullanılan kimlik. <b>suid</b>: geri dönmek için saklanan kimlik. SUID'li <code>passwd</code> çalıştırıldığında ruid=1001, euid=0 olur. Program işini bitirince yetkisini düşürmelidir (<code>setresuid</code>). İyi yazılmış SUID programları gereken işi başta yapar ve yetkiyi hemen bırakır. Buna <b>privilege dropping</b> denir.</p>
 </div>
 
 <h3>🔑 Kimlik Doğrulama Katmanı: PAM ve Hesap Yaşam Döngüsü</h3>
-<p>Buraya kadar <i>yetkilendirme</i>yi (kim neye erişebilir) konuştuk. Ondan önce gelen <i>kimlik doğrulama</i> (kullanıcı gerçekten iddia ettiği kişi mi) Linux'ta <b>PAM</b> (Pluggable Authentication Modules) ile yapılır. <code>login</code>, <code>sshd</code> ve <code>sudo</code> gibi programlar parolayı kendileri denetlemez; <code>/etc/pam.d/</code> altındaki yapılandırmada sıralanmış modüllere sorar. Bu modüler yapı sayesinde, programları değiştirmeden politika eklenebilir: <code>pam_pwquality</code> parola karmaşıklığını, <code>pam_faillock</code> belirli sayıda başarısız denemeden sonra hesabı geçici olarak kilitlemeyi sağlar; iki faktörlü doğrulama da (ör. TOTP modülü) aynı yolla eklenir.</p>
-<p>Hesapların bir de <b>yaşam döngüsü</b> vardır ve en sık ihmal edilen aşaması işten ayrılmadır (offboarding). Ayrılan bir çalışanın hesabı silinmek yerine önce kilitlenmeli, dosyaları gözden geçirilmeli, sonra kaldırılmalıdır:</p>
+<p>Şimdiye kadar <i>yetkilendirmeyi</i> (kim neye erişebilir) inceledik. Ondan önce <i>kimlik doğrulama</i> gelir: kullanıcı iddia ettiği kişi mi? Linux'ta bu işi <b>PAM</b> (Pluggable Authentication Modules) yapar. <code>login</code>, <code>sshd</code> ve <code>sudo</code> parolayı kendileri denetlemez. Bu programlar <code>/etc/pam.d/</code> altındaki yapılandırmaya başvurur. Yapılandırmada sıralanmış modüller bulunur. Bu yapı sayesinde programlar değiştirilmeden politika eklenebilir. <code>pam_pwquality</code> parola karmaşıklığını denetler. <code>pam_faillock</code> ise belirli sayıda başarısız denemeden sonra hesabı geçici olarak kilitler. İki faktörlü doğrulama (ör. TOTP modülü) da aynı yolla eklenir.</p>
+<p>Hesapların bir <b>yaşam döngüsü</b> de vardır. En sık ihmal edilen aşama işten ayrılmadır (offboarding). Ayrılan çalışanın hesabı önce kilitlenmelidir. Dosyaları gözden geçirilmelidir. Sonra hesap kaldırılmalıdır:</p>
 <pre><code>sudo usermod -L -e 1 ali          # parolayı kilitle + hesabın süresini geçmişe ayarla
 sudo chage -l ali                 # hesap/parola son kullanma bilgisi
 sudo find / -xdev -user ali 2&gt;/dev/null | head   # bu kullanıcıya ait dosyalar</code></pre>
-<p>Dikkat: <code>usermod -L</code> yalnızca parolayı kilitler; kullanıcının <code>~/.ssh/authorized_keys</code> dosyasındaki SSH anahtarıyla girişi bundan etkilenmeyebilir. Hesabın son kullanma tarihini geçmişe çekmek (<code>-e 1</code>) ya da anahtarları kaldırmak bu yüzden ayrıca gereklidir.</p>
+<p><b>Dikkat:</b> <code>usermod -L</code> yalnızca parolayı kilitler. Kullanıcının <code>~/.ssh/authorized_keys</code> dosyasındaki SSH anahtarıyla girişi bundan etkilenmeyebilir. Bu nedenle hesabın son kullanma tarihini geçmişe çekmek (<code>-e 1</code>) ya da anahtarları kaldırmak ayrıca gereklidir.</p>
 
 <h3>✍️ Çözümlü Örnekler</h3>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 1 (Kolay) — Sembolikten oktale</div>
-<p><b>Soru:</b> <code>ls -l</code> çıktısı <code>-rwsr-xr-x 1 root root ... /usr/bin/passwd</code>. Bu iznin dört haneli oktal karşılığı nedir? Kim bu dosyayı hangi yetkiyle çalıştırır?</p>
+<p><b>Soru:</b> <code>ls -l</code> çıktısı <code>-rwsr-xr-x 1 root root ... /usr/bin/passwd</code>. Bu iznin dört haneli oktal karşılığı nedir? Dosyayı hangi yetkiyle kim çalıştırır?</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Üçlülere ayır: <code>rws</code> | <code>r-x</code> | <code>r-x</code>.</li>
-<li><code>s</code> sahip sınıfında = x biti + SUID. Sahip: r(4)+w(2)+x(1)=7.</li>
+<li>Sahip sınıfındaki <code>s</code>, x biti ile SUID demektir. Sahip: r(4)+w(2)+x(1)=7.</li>
 <li>Grup: r(4)+x(1)=5. Diğer: 5.</li>
 <li>Özel bit hanesi: SUID=4, SGID=0, sticky=0 → 4.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> <code>4755</code>. Herkes çalıştırabilir; süreç euid=0 (root) ile koşar — parola değiştirmek için shadow'a yazabilmesi gerekir.</div>
-<div class="ipucu"><b>⚠️ Sık hata:</b> <code>s</code>'yi ayrı bir izin sanıp 8 gibi bir değer eklemek. Özel bitler dördüncü (en soldaki) haneye gider.</div></div>
+<div class="sonuc"><b>Sonuç:</b> <code>4755</code>. Herkes çalıştırabilir. Süreç euid=0 (root) ile çalışır. Parola değiştirmek için shadow'a yazabilmesi gerekir.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> <code>s</code>'yi ayrı bir izin sanıp 8 gibi bir değer eklemek. Özel bitler dördüncü, en soldaki haneye yazılır.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 2 (Kolay) — umask hesabı</div>
 <p><b>Soru:</b> Bir sunucuda <code>umask 027</code> ayarlı. Yeni oluşturulan bir dosya ve bir dizin hangi izinlerle oluşur?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>Dosya taban izni 666 (<code>rw-rw-rw-</code>), dizin taban izni 777.</li>
-<li>umask 027 = grup'tan w(2), diğer'den rwx(7) çıkar.</li>
-<li>Dosya: sahip 6&amp;~0=6, grup 6&amp;~2=4, diğer 6&amp;~7=0 → 640. (Bit düzeyinde: <code>666 &amp; ~027 = 640</code>.)</li>
+<li>Dosyanın taban izni 666 (<code>rw-rw-rw-</code>). Dizinin taban izni 777.</li>
+<li>umask 027: grup için w(2), diğer için rwx(7) çıkarılır.</li>
+<li>Dosya: sahip 6&amp;~0=6, grup 6&amp;~2=4, diğer 6&amp;~7=0 → 640. Bit düzeyinde: <code>666 &amp; ~027 = 640</code>.</li>
 <li>Dizin: 7&amp;~0=7, 7&amp;~2=5, 7&amp;~7=0 → 750.</li>
 </ol>
 <div class="sonuc"><b>Sonuç:</b> Dosya <code>rw-r-----</code> (640), dizin <code>rwxr-x---</code> (750). Python ile doğrulandı: <code>oct(0o666 &amp; ~0o027) = '0o640'</code>.</div>
-<div class="ipucu"><b>⚠️ Sık hata:</b> Aritmetik çıkarma yapmak. umask 033 için 666−033=633 değil, <code>666 &amp; ~033 = 644</code>'tür; mantıksal AND-NOT kullan.</div></div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Aritmetik çıkarma yapmak. umask 033 için 666−033=633 değil, <code>666 &amp; ~033 = 644</code>'tür. Mantıksal AND-NOT kullan.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 3 (Orta) — Ekip için paylaşılan dizin</div>
-<p><b>Soru:</b> <code>devops</code> grubundaki herkesin dosya oluşturup okuyabileceği, ama kimsenin başkasının dosyasını silemeyeceği, grup dışındakilerin hiç göremeyeceği <code>/srv/proje</code> dizinini kur.</p>
+<p><b>Soru:</b> <code>devops</code> grubundaki herkes dosya oluşturup okuyabilsin. Ama kimse başkasının dosyasını silemesin. Grup dışındakiler hiçbir şey göremesin. <code>/srv/proje</code> dizinini kur.</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Sahiplik: <code>sudo chown root:devops /srv/proje</code>.</li>
-<li>Grup üyeleri okuyup yazsın + girsin: grup için rwx (7); diğer: 0.</li>
-<li>Yeni dosyalar otomatik <code>devops</code> grubuna ait olsun → SGID (2).</li>
-<li>Başkasının dosyasını silmesin → sticky (1). Özel hane: 2+1=3.</li>
-<li><code>sudo chmod 3770 /srv/proje</code> → <code>ls -ld</code>: <code>drwxrws--T</code>.</li>
+<li>Grup üyeleri okuyup yazsın ve dizine girsin: grup için rwx (7). Diğer: 0.</li>
+<li>Yeni dosyalar otomatik <code>devops</code> grubuna ait olsun: SGID (2).</li>
+<li>Başkasının dosyasını silmesin: sticky (1). Özel hane: 2+1=3.</li>
+<li><code>sudo chmod 3770 /srv/proje</code>. <code>ls -ld</code> çıktısı: <code>drwxrws--T</code>.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> <code>chmod 3770</code>. Sticky "T" büyük çıkar çünkü diğer sınıfının x biti yok — burada bu kasıtlıdır ve sorun değildir.</div>
-<div class="ipucu"><b>⚠️ Sık hata:</b> Kullanıcıların umask'ı 077 ise grup yine dosyayı okuyamaz. Ya ekipte <code>umask 007</code> kullanılmalı ya da varsayılan ACL eklenmeli (Ders 4).</div></div>
+<div class="sonuc"><b>Sonuç:</b> <code>chmod 3770</code>. Sticky "T" büyük çıkar, çünkü diğer sınıfının x biti yoktur. Bu kasıtlıdır ve sorun değildir.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Kullanıcıların umask'ı 077 ise grup dosyayı okuyamaz. Ekipte <code>umask 007</code> kullanılmalı ya da varsayılan ACL eklenmelidir (Ders 4).</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 4 (Orta) — Riskli sudoers kuralını düzelt</div>
 <p><b>Soru:</b> Denetimde şu satır bulundu: <code>stajyer ALL=(root) NOPASSWD: /usr/bin/vim /etc/nginx/*</code>. Riskleri nelerdir ve nasıl düzeltilir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li><b>vim</b> root olarak çalışır; vim içinden kabuk komutu çalıştırılabildiği için bu fiilen tam root yetkisidir.</li>
-<li><b>Joker <code>*</code></b>: argüman olarak birden fazla dosya, hatta <code>/etc/nginx/../shadow</code> gibi yollar eşleşebilir.</li>
-<li><b>NOPASSWD</b>: hesap ele geçirilirse ikinci bir engel yoktur.</li>
-<li>Düzeltme: <code>stajyer ALL=(root) sudoedit /etc/nginx/nginx.conf</code>. sudoedit dosyanın geçici bir kopyasını <i>kullanıcının kendi yetkisiyle</i> açar, kaydedince root olarak geri yazar; editör root olmaz.</li>
+<li><b>vim</b> root olarak çalışır. vim içinden kabuk komutu çalıştırılabildiği için bu fiilen tam root yetkisidir.</li>
+<li><b>Joker <code>*</code></b>: Birden fazla dosya eşleşebilir. <code>/etc/nginx/../shadow</code> gibi yollar da eşleşebilir.</li>
+<li><b>NOPASSWD</b>: Hesap ele geçirilirse ikinci bir engel yoktur.</li>
+<li>Düzeltme: <code>stajyer ALL=(root) sudoedit /etc/nginx/nginx.conf</code>. sudoedit, dosyanın geçici kopyasını <i>kullanıcının kendi yetkisiyle</i> açar. Kaydedince root olarak geri yazar. Editör root olarak çalışmaz.</li>
 <li>Doğrula: <code>sudo visudo -c</code> ve <code>sudo -l -U stajyer</code>.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> Editör yerine <code>sudoedit</code>, tek ve tam dosya yolu, parola zorunlu.</div>
-<div class="ipucu"><b>⚠️ Sık hata:</b> "Sadece vim'e izin verdim, sorun yok" demek. sudo kuralını değerlendirirken programın ne yaptığına değil, <i>neler yapabildiğine</i> bak (GTFOBins listesi savunmacı için iyi bir kontrol listesidir).</div></div>
+<div class="sonuc"><b>Sonuç:</b> Editör yerine <code>sudoedit</code>. Tek ve tam dosya yolu. Parola zorunlu.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> "Sadece vim'e izin verdim, sorun yok" demek. Bir sudo kuralını değerlendirirken programın ne yaptığına değil, <i>neler yapabildiğine</i> bakın. GTFOBins listesi savunmacı için iyi bir kontrol listesidir.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 5 (Zor) — SUID yerine capability</div>
-<p><b>Soru:</b> Kendi yazdığın <code>/opt/izleme/agent</code> 443 portunu dinlemek için şu an <code>root</code> sahipli ve SUID (4755). Bunu en az yetkiyle nasıl çalıştırırsın?</p>
+<p><b>Soru:</b> Kendi yazdığınız <code>/opt/izleme/agent</code>, 443 portunu dinlemek için şu an <code>root</code> sahipli ve SUID (4755). Bunu en az yetkiyle nasıl çalıştırırsınız?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>Gereken tek ayrıcalık 1024 altı porta bağlanmak → <code>CAP_NET_BIND_SERVICE</code>.</li>
-<li>SUID'i kaldır ve sahipliği servis hesabına ver: <code>sudo chmod 0755 /opt/izleme/agent; sudo chown izleme:izleme /opt/izleme/agent</code>.</li>
-<li>Seçenek A (dosya capability): <code>sudo setcap cap_net_bind_service=+ep /opt/izleme/agent</code>, kontrol: <code>getcap /opt/izleme/agent</code>.</li>
+<li>Gereken tek ayrıcalık: 1024 altı porta bağlanmak. Bu, <code>CAP_NET_BIND_SERVICE</code> yetkisidir.</li>
+<li>SUID'i kaldırın ve sahipliği servis hesabına verin: <code>sudo chmod 0755 /opt/izleme/agent; sudo chown izleme:izleme /opt/izleme/agent</code>.</li>
+<li>Seçenek A (dosya capability): <code>sudo setcap cap_net_bind_service=+ep /opt/izleme/agent</code>. Kontrol: <code>getcap /opt/izleme/agent</code>.</li>
 <li>Seçenek B (tercih edilen, systemd): <code>User=izleme</code>, <code>AmbientCapabilities=CAP_NET_BIND_SERVICE</code>, <code>CapabilityBoundingSet=CAP_NET_BIND_SERVICE</code>, <code>NoNewPrivileges=yes</code>.</li>
-<li>Doğrula: <code>grep CapEff /proc/$(pidof agent)/status</code> → <code>0000000000000400</code>; <code>capsh --decode=400</code> → <code>cap_net_bind_service</code> (bit 10, 2<sup>10</sup>=0x400).</li>
+<li>Doğrula: <code>grep CapEff /proc/$(pidof agent)/status</code> çıktısı <code>0000000000000400</code> olmalıdır. <code>capsh --decode=400</code> çıktısı <code>cap_net_bind_service</code> olur (bit 10, 2<sup>10</sup>=0x400).</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> Program artık root değil; ele geçirilse bile saldırganın elinde sadece "düşük porta bağlanma" yetkisi olur.</div>
-<div class="ipucu"><b>⚠️ Sık hata:</b> Kolaylık olsun diye <code>cap_sys_admin</code> vermek. Bu capability o kadar geniştir ki SUID root'tan pek farkı kalmaz. Ayrıca dosya güncellendiğinde (yeni sürüm kopyalanınca) dosya capability'si kaybolur — systemd yöntemi bu yüzden daha sağlamdır.</div></div>
+<div class="sonuc"><b>Sonuç:</b> Program artık root değildir. Ele geçirilse bile saldırganın elinde yalnızca düşük porta bağlanma yetkisi olur.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Kolaylık olsun diye <code>cap_sys_admin</code> vermek. Bu capability o kadar geniştir ki SUID root'tan pek farkı kalmaz. Ayrıca dosya güncellendiğinde (yeni sürüm kopyalandığında) dosya capability'si kaybolur. systemd yöntemi bu nedenle daha sağlamdır.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 6 (Zor) — Parola hash algoritmasının etkisi</div>
-<p><b>Soru:</b> 8 karakterli, 95 yazdırılabilir ASCII karakterden rastgele seçilmiş bir parola var. Shadow dosyası sızarsa, saniyede 10<sup>10</sup> deneme yapan bir donanıma karşı (hızlı, tuzsuz bir hash varsayımıyla) tüm uzay kaç günde taranır? Yescrypt gibi yavaş bir hash bunu nasıl değiştirir?</p>
+<p><b>Soru:</b> 8 karakterli bir parola, 95 yazdırılabilir ASCII karakterden rastgele seçilmiştir. Shadow dosyası sızarsa, saniyede 10<sup>10</sup> deneme yapan bir donanıma karşı (hızlı, tuzsuz bir hash varsayımıyla) tüm uzay kaç günde taranır? Yescrypt gibi yavaş bir hash bunu nasıl değiştirir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Uzay: 95<sup>8</sup> ≈ 6,63 × 10<sup>15</sup> (≈ 52,6 bit).</li>
-<li>Süre: 6,63×10<sup>15</sup> / 10<sup>10</sup> ≈ 6,63×10<sup>5</sup> s ≈ <b>7,7 gün</b> (ortalama yarısı: ~3,8 gün).</li>
-<li>Yescrypt/argon2 gibi bellek-yoğun (memory-hard) bir hash deneme hızını örneğin 10<sup>4</sup>/s'ye düşürürse: 6,63×10<sup>11</sup> s ≈ 21 000 yıl.</li>
+<li>Süre: 6,63×10<sup>15</sup> / 10<sup>10</sup> ≈ 6,63×10<sup>5</sup> s ≈ <b>7,7 gün</b>. Ortalama, yarısı: yaklaşık 3,8 gün.</li>
+<li>Yescrypt veya argon2 gibi bellek yoğun (memory-hard) bir hash, deneme hızını örneğin 10<sup>4</sup>/s değerine düşürürse: 6,63×10<sup>11</sup> s ≈ <b>21 000 yıl</b>.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> Zayıf hash ile ~1 hafta, yavaş hash ile on binlerce yıl. Hash seçimi (<code>ENCRYPT_METHOD YESCRYPT</code> veya <code>SHA512</code> + yüksek round) ve uzun parola birlikte koruma sağlar.</div>
-<div class="ipucu"><b>⚠️ Sık hata:</b> Sadece "shadow root'a özel, yeterli" demek. Yedekler, imajlar ve log'lar üzerinden shadow sızabilir; derinlemesine savunma için güçlü hash şarttır.</div></div>
+<div class="sonuc"><b>Sonuç:</b> Zayıf hash ile yaklaşık 1 hafta. Yavaş hash ile on binlerce yıl. Hash seçimi (<code>ENCRYPT_METHOD YESCRYPT</code> veya <code>SHA512</code> + yüksek round) ve uzun parola birlikte koruma sağlar.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> "Shadow root'a özeldir, yeterlidir" demek. Yedekler, imajlar ve log'lar üzerinden shadow sızabilir. Derinlemesine savunma için güçlü hash şarttır.</div></div>
 
 <div class="exercise-box"><h3 class="ex-title">📝 Ders Sonu Alıştırmaları</h3><ol>
 <li><code>rwxr-----</code> izninin oktal karşılığını yaz.<details><summary>Cevabı göster</summary>7-4-0 → <code>740</code>.</details></li>
 <li><code>umask 077</code> iken oluşturulan dosya ve dizinin izinleri nedir?<details><summary>Cevabı göster</summary>Dosya 600 (<code>rw-------</code>), dizin 700 (<code>rwx------</code>).</details></li>
-<li><code>/tmp</code> dizini neden 1777 iznindedir?<details><summary>Cevabı göster</summary>Herkes yazabilsin (777) ama sticky bit (1) sayesinde kimse başkasının dosyasını silemesin/yeniden adlandıramasın.</details></li>
-<li>DAC ile MAC arasındaki temel farkı tek cümleyle açıkla.<details><summary>Cevabı göster</summary>DAC'ta izni nesnenin sahibi belirler ve değiştirebilir; MAC'ta merkezi politika belirler ve kullanıcı (root bile) bunu aşamaz.</details></li>
-<li><code>sudo</code> kuralında <code>less</code> komutuna izin vermek neden tehlikelidir?<details><summary>Cevabı göster</summary><code>less</code> içinden <code>!komut</code> ile kabuk çalıştırılabilir; root olarak çalışan less root kabuğu verir.</details></li>
+<li><code>/tmp</code> dizini neden 1777 iznindedir?<details><summary>Cevabı göster</summary>Herkes yazabilsin (777). Sticky bit (1) sayesinde kimse başkasının dosyasını silemez veya yeniden adlandıramaz.</details></li>
+<li>DAC ile MAC arasındaki temel farkı tek cümleyle açıkla.<details><summary>Cevabı göster</summary>DAC'ta izni nesnenin sahibi belirler ve değiştirebilir. MAC'ta merkezi politika belirler; kullanıcı, root bile, bunu aşamaz.</details></li>
+<li><code>sudo</code> kuralında <code>less</code> komutuna izin vermek neden tehlikelidir?<details><summary>Cevabı göster</summary><code>less</code> içinden <code>!komut</code> ile kabuk çalıştırılabilir. Root olarak çalışan less, root kabuğu verir.</details></li>
 <li>Sistemdeki tüm SUID dosyaları bulup bir referansla karşılaştıran iki komutu yaz.<details><summary>Cevabı göster</summary><code>find / -xdev -type f -perm -4000 2&gt;/dev/null | sort &gt; bugun.txt</code> ve <code>diff referans.txt bugun.txt</code>.</details></li>
 <li><code>CapEff: 0000000000003000</code> hangi capability'leri içerir? (İpucu: bit 12 = CAP_NET_ADMIN, bit 13 = CAP_NET_RAW)<details><summary>Cevabı göster</summary>0x3000 = 2<sup>12</sup> + 2<sup>13</sup> = 4096 + 8192 → <code>CAP_NET_ADMIN</code> ve <code>CAP_NET_RAW</code>.</details></li>
 <li>Bir servis hesabının etkileşimli giriş yapmasını nasıl engellersin?<details><summary>Cevabı göster</summary>Kabuğunu <code>/usr/sbin/nologin</code> yap (<code>usermod -s</code>) ve parolasını kilitle (<code>passwd -l</code>, shadow'da <code>!</code>).</details></li>
 </ol></div>
 <script type="application/json" class="quiz-data">{"title":"Bölüm Testi: İzinler, sudo ve Capabilities","intro":"Her soruyu yanıtla; cevap anında gösterilir ve açıklama görünür.","questions":[{"q":"rwxr-x--- izninin oktal karşılığı nedir?","opts":["750","755","700","740"],"a":0,"explain":"rwx = 7, r-x = 5, --- = 0. Sonuç 750'dir."},{"q":"umask 027 ayarlıyken oluşturulan yeni bir dosyanın izni nedir?","opts":["644","640","600","750"],"a":1,"explain":"666 AND NOT 027 = 640 (rw-r-----). Dizin için aynı hesap 750 verir."},{"q":"Hangi özel bit /tmp dizininde bulunur ve neyi sağlar?","opts":["SUID, programın sahibinin yetkisiyle çalışmasını sağlar","SGID, yeni dosyalara dizinin grubunu verir","Sticky, yalnızca dosyanın sahibinin silmesine izin verir","Immutable, dosyanın değiştirilmesini engeller"],"a":2,"explain":"/tmp herkesin yazabildiği bir dizindir (1777). Sticky bit olmasa herkes başkasının dosyasını silebilirdi."},{"q":"Aşağıdaki sudoers kurallarından hangisi en az risklidir?","opts":["stajyer ALL=(root) NOPASSWD: /usr/bin/vim *","stajyer ALL=(root) sudoedit /etc/nginx/nginx.conf","%admin ALL=(ALL:ALL) ALL","stajyer ALL=(ALL) NOPASSWD: ALL"],"a":1,"explain":"sudoedit tek bir dosya yolu için çalışır, editör root olarak çalışmaz ve parola istenir. vim ile joker kullanımı kabuğa kaçışa izin verir."},{"q":"CAP_NET_BIND_SERVICE capability'si ne sağlar?","opts":["1024 altındaki bir porta bağlanma","Dosya sistemi bağlama (mount)","Ham paket gönderme","Tüm kullanıcı parolalarını okuma"],"a":0,"explain":"Bu capability yalnızca 1024 altı portları dinlemeye izin verir; root olmadan web sunucusunun 80 ve 443 portlarını açmasını sağlar."}]}</script>
 
-<div class="ozet-kutu"><b>📌 Özet:</b> Linux kimliği UID/GID sayılarıdır; parola hash'leri yalnız root'un okuyabildiği <code>/etc/shadow</code>'dadır ve güçlü (yescrypt/SHA-512) olmalıdır. İzinler r=4, w=2, x=1 ile oktal yazılır; umask yeni dosyalardan bit siler (AND-NOT). SUID/SGID/sticky dördüncü hanedir; SUID en riskli bittir, envanteri tutulmalıdır. sudo'da tam yol, tek komut, <code>sudoedit</code> kullan; shell'e kaçabilen programlara izin verme. Root yerine capabilities ve systemd <code>AmbientCapabilities</code> + <code>NoNewPrivileges</code> ile en az yetki ilkesini uygula.</div>
+<div class="ozet-kutu"><b>📌 Özet:</b> Linux kimliği UID/GID sayılarıdır. Parola hash'leri yalnızca root'un okuyabildiği <code>/etc/shadow</code> dosyasındadır ve güçlü (yescrypt veya SHA-512) olmalıdır. İzinler r=4, w=2, x=1 ile oktal yazılır. umask, yeni dosyalardan bit siler (AND-NOT). SUID, SGID ve sticky dördüncü hanededir. SUID en riskli bittir; envanteri tutulmalıdır. sudo'da tam yol, tek komut ve <code>sudoedit</code> kullanın. Shell'e kaçabilen programlara izin vermeyin. Root yerine capabilities kullanın. systemd <code>AmbientCapabilities</code> ve <code>NoNewPrivileges</code> ile en az yetki ilkesini uygulayın.</div>
 
 <div class="ders-nav"><a href="/blog/sistem/data2/">← 2. İşletim Sistemi Güvenliği</a><a href="/blog/sistem/">📚 Ders ana sayfası</a><a href="/blog/sistem/data4/">4. Dosya Sistemi Güvenliği →</a></div>
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>

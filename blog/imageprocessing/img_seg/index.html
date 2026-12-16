@@ -44,10 +44,10 @@
 </div>
 
 <h3>Giriş — Segmentasyon Nedir?</h3>
-<p>Segmentasyon, bir görüntüdeki her pikseli bir <b>bölgeye/etikete</b> atayarak görüntüyü <b>anlamlı parçalara</b> ayırma işlemidir. Örneğin bir manzara fotoğrafında gökyüzünü, denizi ve ağaçları ayırmak. Tespit (Ders 16) nesneyi kutu ile gösterirken segmentasyon nesnenin <b>piksel piksel</b> sınırını verir.</p>
+<p>Segmentasyon, bir görüntüdeki her pikseli bir <b>bölgeye (etikete)</b> atar. Böylece görüntü <b>anlamlı parçalara</b> ayrılır. Örneğin bir manzara fotoğrafında gökyüzünü, denizi ve ağaçları ayırmak. Tespit (Ders 16) nesneyi kutu ile gösterir. Segmentasyon ise nesnenin <b>piksel piksel</b> sınırını verir.</p>
 <div class="intuition-box">
 <b>💡 Sezgi</b><br>
-Bir boyama kitabındaki çizgileri düşün: segmentasyon, fotoğrafın çizgilerini yeniden çizip her bölgeyi ayrı renge boyamaktır. Klasik yöntemler bunu benzer renkleri gruplayarak (K-Means), parlaklığı bir arazi gibi düşünüp su doldurarak (Watershed) veya kullanıcının verdiği ipucundan renk modeli öğrenerek (GrabCut) yapar.
+Segmentasyon, görüntüdeki bölgeleri ayırır ve her bölgeye ayrı bir etiket verir. Klasik yöntemler üç farklı yol izler. Benzer renkleri gruplarlar (K-Means). Parlaklık değerlerine göre bölgeleri büyütürler (Watershed). Kullanıcının verdiği dikdörtgenden renk modeli öğrenirler (GrabCut).
 </div>
 
 <div class="viz-card">
@@ -92,7 +92,7 @@ Bir boyama kitabındaki çizgileri düşün: segmentasyon, fotoğrafın çizgile
 </div>
 
 <h3>1. K-Means Color Quantization</h3>
-<p><b>K-Means</b>, verileri (burada her pikselin [B,G,R] değeri) K kümeye ayıran bir kümeleme algoritmasıdır: K merkez seç → her pikseli en yakın merkeze ata → merkezleri kümenin ortalaması yap → değişim durana kadar tekrarla. Sonuçta görüntü K renge indirgenir (<b>color quantization</b>) ve aynı kümedeki pikseller bir bölge oluşturur. <code>cv2.kmeans</code> float32 veri ister; dönen ilk değer <b>compactness</b> = her noktanın merkezine uzaklık karelerinin toplamıdır.</p>
+<p><b>K-Means</b>, verileri K kümeye ayıran bir kümeleme algoritmasıdır. Burada veriler her pikselin [B,G,R] değeridir. Adımlar şunlardır: K merkez seçilir. Her piksel en yakın merkeze atanır. Merkezler kümenin ortalaması yapılır. Değişim duruncaya kadar bu adımlar tekrarlanır. Sonuçta görüntü K renge indirgenir (<b>color quantization</b>). Aynı kümedeki pikseller bir bölge oluşturur. <code>cv2.kmeans</code> float32 veri ister. Dönen ilk değer <b>compactness</b> değeridir. Bu değer, her noktanın merkezine uzaklık karelerinin toplamıdır.</p>
 <pre>
 import cv2
 import numpy as np
@@ -115,16 +115,16 @@ cv2.waitKey(0)
 </pre>
 
 <h4>K-Means neden durur? Neyi en küçükler?</h4>
-<p>K-Means aslında şu amaç fonksiyonunu (objective) küçültmeye çalışır: <b>J = Σ<sub>i</sub> ‖x<sub>i</sub> − μ<sub>c(i)</sub>‖²</b>, yani her noktanın kendi küme merkezine uzaklık karelerinin toplamı (OpenCV'nin compactness dediği değer). İki adımın her biri J'yi <b>artıramaz</b>:</p>
+<p>K-Means, şu amaç fonksiyonunu (objective) küçültmeye çalışır: <b>J = Σ<sub>i</sub> ‖x<sub>i</sub> − μ<sub>c(i)</sub>‖²</b>. Yani her noktanın kendi küme merkezine uzaklık karelerinin toplamı. OpenCV bu değere compactness adını verir. İki adımın her biri J değerini <b>artıramaz</b>:</p>
 <ul>
-  <li><b>Atama adımı:</b> Her noktayı en yakın merkeze vermek, o noktanın terimini olabilecek en küçük değere indirir.</li>
-  <li><b>Güncelleme adımı:</b> Bir küme için Σ ‖x<sub>i</sub> − μ‖² ifadesinin μ'ye göre türevini sıfıra eşitlersek μ = (1/n)·Σ x<sub>i</sub>, yani ortalama çıkar. Merkezi ortalamaya taşımak, o kümenin toplamını en aza indirir.</li>
+  <li><b>Atama adımı:</b> Her noktayı en yakın merkeze vermek, o noktanın terimini en küçük değere indirir.</li>
+  <li><b>Güncelleme adımı:</b> Bir küme için Σ ‖x<sub>i</sub> − μ‖² ifadesinin μ'ye göre türevini sıfıra eşitlersek μ = (1/n)·Σ x<sub>i</sub> bulunur. Bu, ortalamadır. Merkezi ortalamaya taşımak, o kümenin toplamını en aza indirir.</li>
 </ul>
-<p>J artmadığı ve olası atama sayısı sonlu olduğu için algoritma durur; ancak <b>yerel minimumda</b> kalabilir. <code>attempts=10</code> bu yüzden 10 farklı başlangıçtan en düşük compactness'i seçer; <code>KMEANS_PP_CENTERS</code> ilk merkezleri birbirinden uzak seçer.</p>
-<p><b>Sınırlama:</b> K-Means yalnızca renge bakar, <b>konuma</b> bakmaz; uzak iki kırmızı nesne aynı kümeye düşer (küme ≠ bağlı bölge). Çözüm: ardından bağlı bileşen etiketleme veya özniteliğe (x, y) eklemek.</p>
+<p>J değeri artmaz ve olası atama sayısı sonludur. Bu nedenle algoritma durur. Ancak <b>yerel minimumda</b> kalabilir. <code>attempts=10</code> bu yüzden 10 farklı başlangıçtan en düşük compactness değerini seçer. <code>KMEANS_PP_CENTERS</code> ilk merkezleri birbirinden uzak seçer.</p>
+<p><b>Sınırlama:</b> K-Means yalnızca renge bakar, <b>konuma</b> bakmaz. Uzak iki kırmızı nesne aynı kümeye düşer. Küme ile bağlı bölge aynı şey değildir. Çözüm: ardından bağlı bileşen etiketleme yapın veya özniteliğe (x, y) ekleyin.</p>
 
 <h3>2. Watershed Algoritması</h3>
-<p>Gri görüntüyü bir arazi gibi düşün: parlaklık = yükseklik. Belirlenen <b>işaretçilerden (marker)</b> su basılır; farklı kaynaklardan gelen sular buluştuğu yerde "set" (sınır) çekilir. Birbirine değen nesneleri (paralar, hücreler) ayırmada çok etkilidir. Adımlar: kesin arka plan (dilate) → kesin ön plan (<b>distance transform</b>: her beyaz pikselin en yakın siyah piksele uzaklığı; nesne merkezlerinde en büyüktür) → bilinmeyen bölge = arka plan − ön plan → işaretçiler → <code>cv2.watershed</code>. Sınır pikselleri −1 etiketini alır.</p>
+<p>Gri görüntüde parlaklık, yükseklik gibi yorumlanır. Belirlenen <b>işaretçilerden (marker)</b> başlanarak su basılır. Farklı kaynaklardan gelen sular buluştuğu yerde sınır (set) oluşur. Watershed, birbirine değen nesneleri (paralar, hücreler) ayırmada etkilidir. Adımlar şunlardır: kesin arka plan bulunur (dilate). Kesin ön plan bulunur (<b>distance transform</b>: her beyaz pikselin en yakın siyah piksele uzaklığı. Nesne merkezlerinde en büyüktür). Bilinmeyen bölge hesaplanır: arka plan − ön plan. İşaretçiler oluşturulur. Son olarak <code>cv2.watershed</code> çalıştırılır. Sınır pikselleri −1 etiketini alır.</p>
 <pre>
 import cv2
 import numpy as np
@@ -163,10 +163,10 @@ img[markers == -1] = [0, 0, 255]  # Sınırları kırmızı çiz
 cv2.imshow('Watershed', img)
 </pre>
 
-<p><b>Neden işaretçi?</b> Her yerel minimumdan su basılırsa gürültü yüzlerce küçük bölge üretir (<b>aşırı bölütleme</b>). İşaretçiler suyun yalnızca seçilen kaynaklardan basılmasını sağlar. Değen iki paranın ikili maskesi tek lekedir; uzaklık haritasında ise her paranın merkezi ayrı tepe, temas boğazı vadidir. Tepeler işaretçi olunca set temas noktasına çekilir.</p>
+<p><b>Neden işaretçi?</b> Her yerel minimumdan su basılırsa gürültü yüzlerce küçük bölge üretir (<b>aşırı bölütleme</b>). İşaretçiler suyun yalnızca seçilen kaynaklardan basılmasını sağlar. Değen iki paranın ikili maskesi tek bir lekedir. Uzaklık haritasında ise her paranın merkezi ayrı bir tepe, temas noktası ise bir çukurdur. Tepeler işaretçi olunca sınır temas noktasında oluşur.</p>
 
 <h3>3. GrabCut — İnteraktif Segmentasyon</h3>
-<p>Kullanıcı nesneyi içine alan bir dikdörtgen (x, y, genişlik, yükseklik) verir; dışarısı kesin arka plan kabul edilir. GrabCut ön ve arka plan için renk modelleri (Gauss karışım modeli, GMM) öğrenir ve graf kesme (graph cut) ile her pikseli etiketler. Maske değerleri: <code>0 = GC_BGD</code> (kesin arka plan), <code>1 = GC_FGD</code> (kesin ön plan), <code>2 = GC_PR_BGD</code> (olası arka plan), <code>3 = GC_PR_FGD</code> (olası ön plan).</p>
+<p>Kullanıcı nesneyi içine alan bir dikdörtgen verir (x, y, genişlik, yükseklik). Dikdörtgenin dışı kesin arka plan kabul edilir. GrabCut, ön plan ve arka plan için renk modelleri öğrenir. Bu modeller Gauss karışım modelidir (GMM). Sonra GrabCut, graf kesme (graph cut) ile her pikseli etiketler. Maske değerleri şunlardır: <code>0 = GC_BGD</code> (kesin arka plan), <code>1 = GC_FGD</code> (kesin ön plan), <code>2 = GC_PR_BGD</code> (olası arka plan), <code>3 = GC_PR_FGD</code> (olası ön plan).</p>
 <pre>
 import cv2
 import numpy as np
@@ -189,11 +189,11 @@ img_cikti = img * mask2[:, :, np.newaxis]
 cv2.imshow('GrabCut', img_cikti)
 </pre>
 
-<p><b>Graf kesme sezgisi:</b> Her piksel bir düğümdür; komşularına ve "ön plan"/"arka plan" düğümlerine iplerle bağlıdır. Renk modele uyuyorsa ilgili ip kalındır; benzer komşular arasındaki ip de kalındır. Toplam kalınlığı en küçük kesim (min-cut) renklerin hızla değiştiği yerden, yani nesne sınırından geçer. Enerji <b>E = Σ<sub>p</sub> D<sub>p</sub>(etiket<sub>p</sub>) + λ · Σ<sub>(p,q) komşu, etiketler farklı</sub> e<sup>−β‖z<sub>p</sub> − z<sub>q</sub>‖²</sup></b> biçimindedir: ilk terim "renk modele uyuyor mu?", ikinci terim "benzer komşuları ayırma" cezasıdır. GrabCut kesimi bulur, GMM'leri yeniden öğrenir; bunu 5 tur tekrarlar.</p>
-<p><b>Mini hesap (β = 0.01):</b> komşu iki piksel gri 100 ve 104 ise ‖Δ‖² = 16, ceza = e<sup>−0.01·16</sup> = e<sup>−0.16</sup> ≈ 0.85 (ayırması pahalı); 100 ve 160 ise ‖Δ‖² = 3600, ceza = e<sup>−36</sup> ≈ 0 (kesmek ucuz, sınır burada).</p>
+<p><b>Graf kesme yöntemi:</b> Her piksel bir düğümdür. Her düğüm, komşu piksellere ve "ön plan" ile "arka plan" düğümlerine bağlıdır. Renk modele uyuyorsa ilgili bağlantının ağırlığı büyüktür. Benzer komşular arasındaki bağlantının ağırlığı da büyüktür. Toplam ağırlığı en küçük olan kesim (min-cut), renklerin hızla değiştiği yerden, yani nesne sınırından geçer. Enerji şu biçimdedir: <b>E = Σ<sub>p</sub> D<sub>p</sub>(etiket<sub>p</sub>) + λ · Σ<sub>(p,q) komşu, etiketler farklı</sub> e<sup>−β‖z<sub>p</sub> − z<sub>q</sub>‖²</sup></b>. İlk terim, "renk modele uyuyor mu?" sorusunu ölçer. İkinci terim, benzer komşuları ayırma cezasıdır. GrabCut kesimi bulur, GMM'leri yeniden öğrenir. Bu işlemi 5 tur tekrarlar.</p>
+<p><b>Örnek hesap (β = 0.01):</b> Komşu iki pikselin gri değeri 100 ve 104 ise ‖Δ‖² = 16 olur. Ceza = e<sup>−0.01·16</sup> = e<sup>−0.16</sup> ≈ 0.85. Bu ayırma pahalıdır. Değerler 100 ve 160 ise ‖Δ‖² = 3600 olur. Ceza = e<sup>−36</sup> ≈ 0. Bu ayırma ucuzdur, sınır burada oluşur.</p>
 
 <h3>4. Connected Components — Bağlı Bileşenler</h3>
-<p>İkili görüntüde birbirine dokunan beyaz piksel gruplarına ayrı etiket (1, 2, 3…) verir; 0 arka plandır. <b>Bağlantılılık</b>: 4-komşuluk (yalnız sağ/sol/üst/alt) veya 8-komşuluk (çaprazlar da dahil, varsayılan). <code>stats</code> her etiket için [x, y, w, h, alan] verir.</p>
+<p>İkili görüntüde birbirine dokunan beyaz pikseller gruplanır. Her gruba ayrı etiket (1, 2, 3…) verilir. 0 arka plandır. <b>Bağlantılılık</b> iki türlüdür. 4-komşuluk, yalnız sağ, sol, üst ve alt komşuları sayar. 8-komşuluk ise çaprazları da sayar. 8-komşuluk varsayılandır. <code>stats</code> her etiket için [x, y, w, h, alan] değerlerini verir.</p>
 <pre>
 import cv2
 
@@ -210,21 +210,21 @@ for i in range(1, num_labels):
 </pre>
 
 <h3>5. Mean Shift</h3>
-<p>Her pikseli, konum + renk uzayında yoğunluğun en yüksek olduğu noktaya doğru kaydırır; benzer renkli komşu bölgeler aynı renge "düzleşir". <code>pyrMeanShiftFiltering(img, sp, sr)</code>: sp = uzaysal pencere yarıçapı, sr = renk penceresi yarıçapı. Girdi 8-bit, 3 kanallı olmalıdır.</p>
+<p>Her piksel, konum ve renk uzayında yoğunluğun en yüksek olduğu noktaya doğru kaydırılır. Benzer renkli komşu bölgeler aynı renge düzleşir. <code>pyrMeanShiftFiltering(img, sp, sr)</code> çağrısında sp uzaysal pencere yarıçapıdır. sr ise renk penceresi yarıçapıdır. Girdi 8-bit ve 3 kanallı olmalıdır.</p>
 <pre>
 shifted = cv2.pyrMeanShiftFiltering(img, 21, 51)
 cv2.imshow('Mean Shift', shifted)
 </pre>
-<p><b>Sezgi:</b> Her adımda pencere içindeki noktaların ortalamasına kayarsın ve yoğunluğun yerel maksimumuna (<b>mod</b>) varırsın; aynı moda varan pikseller aynı bölgedir. K-Means'ten farkı: K yerine pencere boyutları (sp, sr) seçilir; sr büyüdükçe bölge sayısı azalır.</p>
+<p><b>Sezgi:</b> Her adımda piksel, pencere içindeki noktaların ortalamasına doğru kayar. Piksel yerel yoğunluk maksimumuna (<b>mod</b>) ulaşır. Aynı moda ulaşan pikseller aynı bölgededir. K-Means'ten farkı şudur: K değeri yerine pencere boyutları (sp, sr) seçilir. sr büyüdükçe bölge sayısı azalır.</p>
 
 <h3>⚠️ Sık Yapılan Hatalar ve Yöntem Seçimi</h3>
 <ul>
-  <li><b>"K-Means bölgeleri bulur."</b> Renk gruplarını bulur; aynı kümedeki pikseller birbirinden kopuk olabilir.</li>
-  <li><b>Watershed'i işaretçisiz kullanmak</b> → aşırı bölütleme. İşaretçilerin kalitesi sonucun kalitesini belirler.</li>
+  <li><b>"K-Means bölgeleri bulur."</b> Yanlış. K-Means renk gruplarını bulur. Aynı kümedeki pikseller birbirinden kopuk olabilir.</li>
+  <li><b>Watershed'i işaretçisiz kullanmak</b> aşırı bölütlemeye yol açar. İşaretçilerin kalitesi sonucun kalitesini belirler.</li>
   <li><b>Watershed'e ikili maske yerine renkli görüntü vermeyi unutmak:</b> <code>cv2.watershed</code> 3 kanallı 8-bit görüntü ve int32 işaretçi dizisi ister.</li>
-  <li><b>Yöntem seçimi:</b> Renk/doku farkı belirginse K-Means veya Mean Shift; değen benzer nesneler (hücre, para, tane) için Watershed; tek bir nesneyi kullanıcı yardımıyla temiz kesmek için GrabCut; zaten ikili bir maske varsa bağlı bileşenler.</li>
+  <li><b>Yöntem seçimi:</b> Renk veya doku farkı belirginse K-Means ya da Mean Shift kullanın. Değen benzer nesneler (hücre, para, tane) için Watershed kullanın. Tek bir nesneyi kullanıcı yardımıyla temiz kesmek için GrabCut kullanın. Zaten ikili bir maske varsa bağlı bileşenleri kullanın.</li>
 </ul>
-<p><b>🌍 Gerçek dünya:</b> Tıbbi görüntüde tümör/organ sınırı, mikroskopide hücre sayımı, uydu görüntüsünde arazi ve bina çıkarma, otonom sürüşte yol/yaya ayrımı, telefonlarda portre modu. Derin öğrenme baskındır; klasik yöntemler etiketli veri azken ve ön/son işlemede kullanılır.</p>
+<p><b>🌍 Gerçek dünya:</b> Tıbbi görüntüde tümör ve organ sınırı, mikroskopta hücre sayımı, uydu görüntüsünde arazi ve bina çıkarma, otonom sürüşte yol ve yaya ayrımı, telefonlarda portre modu. Derin öğrenme yöntemleri baskındır. Klasik yöntemler ise etiketli veri azken ve ön veya son işlemede kullanılır.</p>
 
 
 <h3>✍️ Çözümlü Örnekler</h3>
@@ -245,11 +245,11 @@ cv2.imshow('Mean Shift', shifted)
       <li>205: 195² = 38 025 | 5² = 25 → c₂</li>
     </ul></li>
   <li>Yeni merkezler: c₁ = (10+12+11)/3 = 33/3 = 11; c₂ = (200+210+205)/3 = 615/3 = 205.</li>
-  <li>Tekrar atama: 10, 12, 11 için d₁² = 1, 1, 0 ve d₂² ≥ 193² (çok büyük) → c₁; 200, 210, 205 için d₂² = 25, 25, 0 → c₂. Atama değişmedi, algoritma durdu.</li>
+  <li>Tekrar atama: 10, 12, 11 için d₁² = 1, 1, 0 ve d₂² ≥ 193² (çok büyük) → c₁. 200, 210, 205 için d₂² = 25, 25, 0 → c₂. Atama değişmedi, algoritma durdu.</li>
   <li>Compactness = (1² + 1² + 0²) + (5² + 5² + 0²) = 2 + 50 = 52.</li>
 </ol>
 <p><b>Sonuç:</b> Merkezler 11 ve 205, compactness 52 (<code>cv2.kmeans</code> ile doğrulandı; etiket numaraları 0/1 rastgele sırada gelebilir).</p>
-<div class="tip">⚠️ <b>Sık hata:</b> Veriyi <code>np.float32</code>'ye çevirmeden kmeans'e vermek → hata. Sonucu görüntüye çevirirken merkezleri <code>np.uint8</code> yapmayı unutmamak.</div>
+<div class="tip">⚠️ <b>Sık hata:</b> Veriyi <code>np.float32</code>'ye çevirmeden kmeans'e vermek hataya yol açar. Sonucu görüntüye çevirirken merkezleri <code>np.uint8</code> yapmayı unutmayın.</div>
 </div>
 
 <div class="ex-box">
@@ -258,23 +258,23 @@ cv2.imshow('Mean Shift', shifted)
 <p><b>Çözüm:</b></p>
 <ol>
   <li>İki 2×2 blok yalnızca köşeden (çapraz) dokunuyor: (1,1) ve (2,2).</li>
-  <li>4-komşulukta çapraz bağlantı sayılmaz → 2 nesne; 8-komşulukta sayılır → 1 nesne.</li>
+  <li>4-komşulukta çapraz bağlantı sayılmaz. Sonuç 2 nesnedir. 8-komşulukta çapraz bağlantı sayılır. Sonuç 1 nesnedir.</li>
   <li><code>connectedComponents</code> arka planı da etiket 0 olarak sayar.</li>
 </ol>
-<p><b>Sonuç:</b> connectivity=4 → n = 3 (2 nesne + arka plan); connectivity=8 → n = 2 (1 nesne). Doğrulandı.</p>
-<div class="tip">⚠️ <b>Sık hata:</b> Nesne sayısını <code>num_labels</code> olarak raporlamak; doğrusu <code>num_labels − 1</code>.</div>
+<p><b>Sonuç:</b> connectivity=4 için n = 3 (2 nesne + arka plan). connectivity=8 için n = 2 (1 nesne). Doğrulandı.</p>
+<div class="tip">⚠️ <b>Sık hata:</b> Nesne sayısını <code>num_labels</code> olarak raporlamak. Doğrusu <code>num_labels − 1</code> değeridir.</div>
 </div>
 
 <div class="ex-box">
 <h4>Örnek 3 (orta) — Distance transform ve kesin ön plan</h4>
-<p><b>Soru:</b> 7×7 görüntüde 5×5 beyaz kare (satır/sütun 1–5). <code>distanceTransform</code> (L2, 5) değerleri ve <code>0.7·max</code> eşiğiyle kesin ön plan?</p>
+<p><b>Soru:</b> 7×7 görüntüde 5×5 beyaz kare var (satır ve sütun 1–5). <code>distanceTransform</code> (L2, 5) değerleri ve 0.7·max eşiğiyle kesin ön plan nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>Kenar halkası 1, bir içi 2, merkez 3: max = 3.</li>
-  <li>Eşik = 0.7·3 = 2.1 → yalnızca merkez piksel (3) eşiği geçer.</li>
+  <li>Kenar halkası 1, bir içi 2, merkez 3. Yani max = 3.</li>
+  <li>Eşik = 0.7·3 = 2.1. Yalnızca merkez piksel (3) eşiği geçer.</li>
 </ol>
-<p><b>Sonuç:</b> Kesin ön plan = merkezdeki tek piksel. Değen iki paranın merkezleri ayrı tepeler oluşturduğu için her biri ayrı işaretçi olur; Watershed bu sayede onları ayırır.</p>
-<div class="tip">💡 <b>İpucu:</b> Eşik oranı (0.7) büyükse küçük nesneler işaretçisiz kalabilir; küçükse değen nesnelerin işaretçileri birleşir. 0.4–0.7 arası deneyin.</div>
+<p><b>Sonuç:</b> Kesin ön plan, merkezdeki tek pikseldir. Değen iki paranın merkezleri ayrı tepeler oluşturur. Her biri ayrı işaretçi olur. Watershed bu sayede onları ayırır.</p>
+<div class="tip">💡 <b>İpucu:</b> Eşik oranı (0.7) büyükse küçük nesneler işaretçisiz kalabilir. Küçükse değen nesnelerin işaretçileri birleşir. 0.4–0.7 arası deneyin.</div>
 </div>
 
 <div class="ex-box">
@@ -287,7 +287,7 @@ cv2.imshow('Mean Shift', shifted)
   <li><code>np.where((mask==2)|(mask==0), 0, 1)</code> → [0, 0, 1, 1, 1, 0].</li>
 </ol>
 <p><b>Sonuç:</b> [0, 0, 1, 1, 1, 0].</p>
-<div class="tip">⚠️ <b>Sık hata:</b> Yalnızca <code>mask == 1</code> almak; GrabCut'ın rect modunda ön plan piksellerinin çoğu 3 (olası ön plan) olarak işaretlenir ve neredeyse boş bir maske elde edilir.</div>
+<div class="tip">⚠️ <b>Sık hata:</b> Yalnızca <code>mask == 1</code> almak. GrabCut'ın rect modunda ön plan piksellerinin çoğu 3 (olası ön plan) olarak işaretlenir. Bu durumda neredeyse boş bir maske elde edilir.</div>
 </div>
 
 <div class="ex-box">
@@ -295,11 +295,11 @@ cv2.imshow('Mean Shift', shifted)
 <p><b>Soru:</b> Gri değerler {1, 2, 3, 10}, düz pencere yarıçapı 3, başlangıç x₀ = 4. Hangi moda varılır?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>Pencere [4−3, 4+3] = [1, 7] → içinde 1, 2, 3 var (10 dışarıda).</li>
+  <li>Pencere [4−3, 4+3] = [1, 7]. İçinde 1, 2, 3 vardır. 10 dışarıdadır.</li>
   <li>x₁ = (1+2+3)/3 = 6/3 = 2.</li>
-  <li>Pencere [−1, 5] → yine 1, 2, 3; x₂ = 6/3 = 2. Kayma = 0 → durur.</li>
+  <li>Pencere [−1, 5]. Yine 1, 2, 3 vardır. x₂ = 6/3 = 2. Kayma 0 olduğu için durulur.</li>
 </ol>
-<p><b>Sonuç:</b> Mod = 2; 1, 2, 3 aynı bölgeye, 10 kendi moduna (kendi penceresinde yalnız kendisi var) gider.</p>
+<p><b>Sonuç:</b> Mod = 2. 1, 2, 3 aynı bölgeye ait olur. 10 kendi moduna gider, çünkü kendi penceresinde yalnız kendisi vardır.</p>
 </div>
 
 <details style="background:#f8f9fa;border-left:4px solid #6a1b9a;padding:12px 16px;margin:14px 0;border-radius:4px;">
@@ -348,21 +348,21 @@ cv2.imshow('Mean Shift', shifted)
 <details><summary>Cevabı göster (Sorular 1–6 için kısa cevap anahtarı)</summary>
 <ol>
   <li>Bölüm 1'deki kodda <code>K = 5</code>.</li>
-  <li>Bölüm 2'deki akış: Otsu (INV) → opening → dilate (arka plan) → distanceTransform + eşik (ön plan) → connectedComponents → watershed; para sayısı = farklı etiket sayısı − 1 (arka plan; −1 sınır etiketi sayılmaz).</li>
-  <li>Bölüm 3: nesneyi kapsayan rect ile <code>GC_INIT_WITH_RECT</code>, sonra maske 1/3 olan pikselleri tut.</li>
-  <li><code>n, _, stats, _ = cv2.connectedComponentsWithStats(ikili)</code>; nesne sayısı <code>n − 1</code> (gürültü için alan filtresi uygulayın).</li>
-  <li>K = 2, 4, 8, 16 için döngü; sonuçları <code>np.hstack</code> ile yan yana koyun. K arttıkça orijinale benzerlik artar, compactness azalır.</li>
-  <li>GrabCut maskesiyle <code>img * mask2[:, :, None]</code>; arka planı beyaz yapmak için <code>img[mask2 == 0] = 255</code>.</li>
+  <li>Bölüm 2'deki akış: Otsu (INV) → opening → dilate (arka plan) → distanceTransform + eşik (ön plan) → connectedComponents → watershed. Para sayısı = farklı etiket sayısı − 1 (arka plan). −1 sınır etiketi sayılmaz.</li>
+  <li>Bölüm 3: nesneyi kapsayan rect ile <code>GC_INIT_WITH_RECT</code>. Sonra maske 1 veya 3 olan pikselleri tutun.</li>
+  <li><code>n, _, stats, _ = cv2.connectedComponentsWithStats(ikili)</code>. Nesne sayısı <code>n − 1</code>. Gürültü için alan filtresi uygulayın.</li>
+  <li>K = 2, 4, 8, 16 için döngü kurun. Sonuçları <code>np.hstack</code> ile yan yana koyun. K arttıkça orijinale benzerlik artar, compactness azalır.</li>
+  <li>GrabCut maskesiyle <code>img * mask2[:, :, None]</code>. Arka planı beyaz yapmak için <code>img[mask2 == 0] = 255</code>.</li>
 </ol>
 </details>
 
 <div class="summary-box">
 <b>📌 Özet</b>
 <ul>
-  <li>Segmentasyon her piksele bölge etiketi atar; tespitten daha ayrıntılıdır.</li>
-  <li>K-Means renk kümeler (float32 veri), Watershed işaretçilerden "su basarak" değen nesneleri ayırır.</li>
-  <li>GrabCut dikdörtgen ipucuyla ön planı çıkarır; maske değerleri 0/1/2/3.</li>
-  <li>connectedComponents nesneleri sayar (arka plan dahil); Mean Shift renk bölgelerini düzleştirir.</li>
+  <li>Segmentasyon her piksele bölge etiketi atar. Tespitten daha ayrıntılıdır.</li>
+  <li>K-Means renkleri kümeler (float32 veri). Watershed, işaretçilerden başlayarak değen nesneleri ayırır.</li>
+  <li>GrabCut, dikdörtgen ipucuyla ön planı çıkarır. Maske değerleri 0, 1, 2 ve 3'tür.</li>
+  <li>connectedComponents nesneleri sayar (arka plan dahil). Mean Shift renk bölgelerini düzleştirir.</li>
 </ul>
 </div>
 
@@ -372,7 +372,8 @@ cv2.imshow('Mean Shift', shifted)
   <a href="/blog/imageprocessing/img_feature/index.html">19. Feature Detection →</a>
 </div>
 
-      </div></article></div></div>
+      </div>
+</article></div></div>
     <footer class="fixed-bottom">© Copyright 2025 Evrim Ersin Kangal.</footer>
   <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script><script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script></body>
 </html>

@@ -96,19 +96,19 @@
 <ul>
 <li>CIDR gösterimini (/n) ve alt ağ maskesini birbirine çevirmek,</li>
 <li>Bir IP adresinin <b>ağ adresini</b>, <b>yayın adresini</b> ve <b>kullanılabilir host aralığını</b> bulmak,</li>
-<li>Bir ağı eşit alt ağlara bölmek (FLSM) ve ihtiyaca göre farklı boylarda bölmek (<b>VLSM</b>),</li>
+<li>Bir ağı eşit alt ağlara bölmek (FLSM) ve ihtiyaca göre farklı boyutlarda bölmek (<b>VLSM</b>),</li>
 <li>Rota özetleme (supernetting) yapmak.</li>
 </ul>
 </div>
 
 <h2>Sezgi: Neden alt ağ?</h2>
-<p>Bir şirkete 192.168.10.0/24 bloğu verildiğini düşün: 254 cihaz tek bir yayın alanında olur. Her ARP sorgusu, her DHCP mesajı 254 cihazı da rahatsız eder; muhasebe ile misafir Wi-Fi aynı ağda olur. <b>Alt ağlama</b> (subnetting), host kısmından bit "ödünç alarak" bu bloğu daha küçük, yönetilebilir ve birbirinden yalıtılmış ağlara bölmektir. Bölüm ile apartman benzetmesi: Bina (ağ) aynı, ama her kata ayrı bir numara bloğu verirsin.</p>
+<p>Bir şirkete 192.168.10.0/24 bloğu verildiğini varsayın. Bu durumda 254 cihaz tek bir yayın alanında olur. Her ARP sorgusu ve her DHCP mesajı tüm 254 cihaza ulaşır. Muhasebe ve misafir Wi-Fi aynı ağda olur. <b>Alt ağlama</b> (subnetting), host kısmından bit ödünç alarak bu bloğu daha küçük, yönetilebilir ve birbirinden yalıtılmış ağlara böler.</p>
 
 <h2>1. CIDR ve alt ağ maskesi</h2>
-<p><b>CIDR</b> (Classless Inter-Domain Routing, 1993): Ağ kısmının uzunluğunu sınıftan bağımsız olarak <code>/n</code> ile belirtir. <code>/n</code> = maskede soldan \(n\) tane 1 biti. <b>Alt ağ maskesi</b>, IP ile bit-bit AND'lendiğinde ağ adresini veren 32 bitlik sayıdır.</p>
+<p><b>CIDR</b> (Classless Inter-Domain Routing, 1993), ağ kısmının uzunluğunu <code>/n</code> ile belirtir. <code>/n</code>, maskede soldan \(n\) tane 1 bitidir. <b>Alt ağ maskesi</b>, IP ile bit bit AND işlemine girdiğinde ağ adresini veren 32 bitlik sayıdır.</p>
 $$\text{Ağ adresi} = \text{IP} \;\&\; \text{Maske}, \qquad \text{Yayın adresi} = \text{Ağ adresi} \;|\; \lnot\text{Maske}$$
 $$\text{Toplam adres} = 2^{32-n}, \qquad \text{Kullanılabilir host} = 2^{32-n} - 2$$
-<p>(/31 noktadan noktaya bağlantılarda 2 adresin ikisi de kullanılabilir — RFC 3021; /32 tek bir host'u gösterir.)</p>
+<p>/31 noktadan noktaya bağlantılarda iki adresin ikisi de kullanılabilir (RFC 3021). /32 tek bir host'u gösterir.</p>
 
 <table>
 <tr><th>CIDR</th><th>Maske</th><th>Son oktet (ikilik)</th><th>Blok boyu</th><th>Kullanılabilir host</th></tr>
@@ -121,13 +121,13 @@ $$\text{Toplam adres} = 2^{32-n}, \qquad \text{Kullanılabilir host} = 2^{32-n} 
 <tr><td>/30</td><td>255.255.255.252</td><td>11111100</td><td>4</td><td>2</td></tr>
 </table>
 
-<h3>"Sihirli sayı" (blok boyu) yöntemi</h3>
-<p>Elle hızlı hesap için: Maskenin 255 olmayan ilk oktetine <b>ilginç oktet</b> denir. <b>Blok boyu</b> = 256 − (o oktetteki maske değeri). Alt ağlar bu oktette 0, blok, 2×blok, … değerlerinden başlar.</p>
+<h3>"Blok boyu" yöntemi</h3>
+<p>Elle hızlı hesap yapmak için şu yöntemi kullanın. Maskenin 255 olmayan ilk oktetine <b>ilginç oktet</b> denir. <b>Blok boyu</b> = 256 − (o oktetteki maske değeri). Alt ağlar bu oktette 0, blok, 2×blok, … değerlerinden başlar.</p>
 <ol>
-<li>İlginç okteti ve blok boyunu bul.</li>
-<li>IP'nin o oktetteki değerinden küçük-eşit olan en büyük blok katı = ağ adresinin o okteti.</li>
-<li>Bir sonraki blok başlangıcının bir eksiği = yayın adresi. Sağdaki oktetler ağda 0, yayında 255 olur.</li>
-<li>İlk host = ağ + 1, son host = yayın − 1.</li>
+<li>İlginç oktetini ve blok boyunu bulun.</li>
+<li>IP'nin o oktetteki değerinden küçük veya eşit olan en büyük blok katını bulun. Bu, ağ adresinin o oktetidir.</li>
+<li>Bir sonraki blok başlangıcının bir eksiği yayın adresidir. Sağdaki oktetler ağ adresinde 0, yayın adresinde 255 olur.</li>
+<li>İlk host = ağ adresi + 1. Son host = yayın adresi − 1.</li>
 </ol>
 
 <div class="viz-card">
@@ -146,31 +146,32 @@ $$\text{Toplam adres} = 2^{32-n}, \qquad \text{Kullanılabilir host} = 2^{32-n} 
 </div>
 
 <h2>2. Eşit bölme (FLSM)</h2>
-<p>\(k\) alt ağ gerekiyorsa host kısmından \(s\) bit ödünç al: \(2^s \ge k\). Yeni önek \(n + s\), her alt ağda \(2^{32-n-s} - 2\) host. Alternatif olarak host sayısından başla: \(2^h - 2 \ge H\) → önek \(32 - h\).</p>
+<p>\(k\) alt ağ gerekiyorsa, host kısmından \(s\) bit ödünç alın. Bu işlem \(2^s \ge k\) koşulunu sağlamalıdır. Yeni önek \(n + s\) olur. Her alt ağda \(2^{32-n-s} - 2\) host bulunur. Alternatif olarak host sayısından başlayabilirsiniz. \(2^h - 2 \ge H\) koşulunu sağlayan en küçük \(h\) değerini bulun. Yeni önek \(32 - h\) olur.</p>
 
 <h2>3. VLSM (Variable Length Subnet Mask)</h2>
-<p>Gerçek ağlarda bölümlerin büyüklükleri farklıdır: 100 kişilik bir kat ile 2 adresli router–router bağlantısına aynı /25'i vermek israftır. VLSM'de her alt ağa ihtiyacı kadar blok verilir. <b>Altın kural:</b> İhtiyaçları <b>büyükten küçüğe</b> sırala ve adresleri baştan, blok sınırına hizalı ver; böylece çakışma ve boşluk oluşmaz.</p>
+<p>Gerçek ağlarda bölümlerin büyüklüğü farklıdır. 100 kişilik bir kat ile 2 adresli router–router bağlantısına aynı /25 bloğunu vermek israftır. VLSM'de her alt ağa ihtiyacı kadar blok verilir. <b>Altın kural:</b> İhtiyaçları <b>büyükten küçüğe</b> sıralayın. Adresleri baştan, blok sınırına hizalı verin. Böylece çakışma ve boşluk oluşmaz.</p>
 
 <h2>4. Rota özetleme (supernetting)</h2>
-<p>Ardışık alt ağları tek bir daha kısa önekle ilan etmektir; router tablolarını küçültür. Yöntem: Adresleri ikilik yaz, <b>ortak baştaki bitleri</b> say → yeni önek. Özetin geçerli olması için blok sayısının 2'nin kuvveti olması ve ilk bloğun o boya hizalı olması gerekir.</p>
-<p><b>Neden özetleme işe yarar?</b> Bir benzetme: Ankara'dan İzmir'e giden bir kargo görevlisi, İzmir'deki her mahalle için ayrı bir talimat tutmaz; "İzmir'e giden her şey şu kamyona" der. Uzaktaki router için de 192.168.0.0/24 … 192.168.3.0/24 ağlarının hepsi aynı yöne gidiyorsa, dört satır yerine tek bir 192.168.0.0/22 satırı yeterlidir. Ayrıca içerideki bir alt ağ çöküp geri geldiğinde dışarıya yalnızca özet ilan edildiği için uzak router'ların tablosu değişmez; bu da yönlendirmeyi daha kararlı yapar.</p>
+<p>Ardışık alt ağları tek bir daha kısa önekle ilan etmeye rota özetleme denir. Bu işlem router tablolarını küçültür. Yöntem: Adresleri ikilik olarak yazın ve <b>ortak baştaki bitleri</b> sayın. Bu sayı yeni önektir. Özetin geçerli olması için iki koşul gerekir. Blok sayısı 2'nin kuvveti olmalıdır. İlk blok, o boyuta hizalı olmalıdır.</p>
+<p><b>Neden özetleme işe yarar?</b> Uzaktaki bir router için 192.168.0.0/24, 192.168.1.0/24, 192.168.2.0/24 ve 192.168.3.0/24 ağlarının hepsi aynı yöne gidiyorsa, dört satır yerine tek satır yeterlidir: 192.168.0.0/22. Ayrıca içerideki bir alt ağ çöküp geri geldiğinde, dışarıya yalnızca özet ilan edilir. Uzak router'ların tablosu değişmez. Bu da yönlendirmeyi daha kararlı yapar.</p>
 
 <h2>5. Bilgisayar "yerel mi, uzak mı?" kararını nasıl verir?</h2>
 <p>Alt ağ maskesinin asıl görevi bu karardır. Bir bilgisayar paket göndermeden önce şu adımları uygular:</p>
 <ol>
-<li>Kendi IP'sini kendi maskesiyle AND'leyerek <b>kendi ağ adresini</b> bulur.</li>
-<li>Hedef IP'yi de <b>kendi maskesiyle</b> AND'ler.</li>
-<li>İki sonuç aynıysa hedef aynı alt ağdadır: hedefin MAC adresini ARP ile sorar ve çerçeveyi doğrudan ona yollar.</li>
-<li>Farklıysa hedef uzaktadır: çerçeveyi <b>varsayılan ağ geçidine</b> (router) gönderir.</li>
+<li>Kendi IP adresini kendi maskesiyle AND işlemine sokar. Sonuç, <b>kendi ağ adresidir</b>.</li>
+<li>Hedef IP adresini de <b>kendi maskesiyle</b> AND işlemine sokar.</li>
+<li>İki sonuç aynıysa hedef aynı alt ağdadır. Bilgisayar hedefin MAC adresini ARP ile sorar ve çerçeveyi doğrudan hedefe gönderir.</li>
+<li>Sonuçlar farklıysa hedef uzaktadır. Bilgisayar çerçeveyi <b>varsayılan ağ geçidine</b> (router) gönderir.</li>
 </ol>
-<p><b>Sayısal örnek:</b> Bilgisayar 192.168.1.70/26. Kendi ağı: 70 AND 192 = 64 → 192.168.1.64 (aralık .64–.127). Hedef 192.168.1.100 → 100 AND 192 = 64 → aynı ağ, doğrudan gönderilir. Hedef 192.168.1.130 → 130 AND 192 = 128 → farklı ağ, ağ geçidine gider. Şimdi bu bilgisayarın ağ geçidi yanlışlıkla 192.168.1.1 girilmiş olsun: 1 AND 192 = 0 → ağ geçidi bilgisayarın kendi alt ağında değildir, yani bilgisayar ona ARP ile bile ulaşamaz. Sonuç: aynı alt ağdaki cihazlarla konuşabilir ama İnternet'e çıkamaz. Ağ geçidinin aynı alt ağda olması (burada .65–.126 arasında bir adres) zorunludur.</p>
+<p><b>Sayısal örnek:</b> Bilgisayarın adresi 192.168.1.70/26 olsun. Kendi ağı: 70 AND 192 = 64. Yani ağ adresi 192.168.1.64 olur ve aralık .64–.127 arasıdır. Hedef 192.168.1.100 ise: 100 AND 192 = 64. Aynı ağdadır, doğrudan gönderilir. Hedef 192.168.1.130 ise: 130 AND 192 = 128. Farklı ağdadır, ağ geçidine gönderilir.</p>
+<p>Şimdi ağ geçidi yanlışlıkla 192.168.1.1 olarak girilmiş olsun. 1 AND 192 = 0. Ağ geçidi, bilgisayarın kendi alt ağında değildir. Bilgisayar ona ARP ile bile ulaşamaz. Sonuç: Bilgisayar aynı alt ağdaki cihazlarla konuşabilir. Ancak İnternet'e çıkamaz. Ağ geçidi aynı alt ağda olmalıdır. Bu örnekte .65–.126 arasında bir adres zorunludur.</p>
 <h3>Sık yapılan kavram yanılgıları</h3>
 <ul>
-<li><b>"İki adres aynı ilk üç oktete sahipse aynı ağdadır."</b> Bu yalnızca /24 için doğrudur; yukarıdaki örnekte 192.168.1.100 ve 192.168.1.130 /26 ile farklı ağlardadır.</li>
-<li><b>"Alt ağ sayısı = ödünç alınan bit sayısı."</b> Alt ağ sayısı \(2^s\)'dir; 3 bit ödünç almak 8 alt ağ verir.</li>
-<li><b>"Bir ağdaki tüm adresler cihazlara verilebilir."</b> Ağ ve yayın adresi atanamaz; ayrıca genelde bir adres ağ geçidine ayrılır.</li>
+<li><b>"İki adres aynı ilk üç oktete sahipse aynı ağdadır."</b> Yanlıştır. Bu yalnızca /24 için doğrudur. Yukarıdaki örnekte 192.168.1.100 ve 192.168.1.130, /26 ile farklı ağlardadır.</li>
+<li><b>"Alt ağ sayısı, ödünç alınan bit sayısına eşittir."</b> Yanlıştır. Alt ağ sayısı \(2^s\)'dir. 3 bit ödünç almak 8 alt ağ verir.</li>
+<li><b>"Bir ağdaki tüm adresler cihazlara verilebilir."</b> Yanlıştır. Ağ ve yayın adresleri atanamaz. Ayrıca genellikle bir adres ağ geçidine ayrılır.</li>
 </ul>
-<p><b>Sahada nerede kullanılır?</b> Bir kurumun adres planı (IPAM — IP Address Management) genellikle tam bu derste yaptığın gibi hazırlanır: her bina, kat veya VLAN için büyümeyi de hesaba katan bir blok ayrılır, router–router bağlantılarına /30 veya /31 verilir. Bulut ortamlarında sanal ağ (VPC) ve alt ağ oluştururken de CIDR bloğu seçmek zorunludur; sonradan büyütmek zor olduğu için baştan doğru boyutlandırmak önemlidir. Ayrıca şirket ağı ile buluttaki ağın adres blokları <b>çakışmamalıdır</b>; çakışan bloklar aralarına VPN kurulduğunda yönlendirmeyi imkânsız hale getirir.</p>
+<p><b>Sahada nerede kullanılır?</b> Bir kurumun adres planı (IPAM, IP Address Management) genellikle bu derste yaptığınız gibi hazırlanır. Her bina, kat veya VLAN için büyümeyi de hesaba katan bir blok ayrılır. Router–router bağlantılarına /30 veya /31 verilir. Bulut ortamlarında sanal ağ (VPC) ve alt ağ oluştururken CIDR bloğu seçmek zorunludur. Sonradan büyütmek zor olduğu için baştan doğru boyutlandırmak önemlidir. Ayrıca şirket ağı ile bulut ağının adres blokları <b>çakışmamalıdır</b>. Çakışan bloklar, aralarına VPN kurulduğunda yönlendirmeyi imkânsız hale getirir.</p>
 
 <h2>✍️ Çözümlü Örnekler</h2>
 
@@ -179,46 +180,46 @@ $$\text{Toplam adres} = 2^{32-n}, \qquad \text{Kullanılabilir host} = 2^{32-n} 
 <p><b>Soru:</b> 192.168.1.130/26 adresinin ağ adresi, yayın adresi, kullanılabilir aralığı ve host sayısı nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>/26 → maske 255.255.255.192; ilginç oktet 4. oktet; blok = 256 − 192 = 64.</li>
-<li>Bloklar: 0, 64, 128, 192. 130'dan küçük-eşit en büyük: 128 → ağ 192.168.1.128.</li>
-<li>Sonraki blok 192 → yayın = 191 → 192.168.1.191.</li>
-<li>Aralık: .129 – .190; host = 2⁶ − 2 = 62.</li>
-<li>İkilik kontrol: 130 = 10000010, maske 11000000 → AND = 10000000 = 128 ✔</li>
+<li>/26 maskesi 255.255.255.192'dir. İlginç oktet 4. oktettir. Blok = 256 − 192 = 64.</li>
+<li>Bloklar: 0, 64, 128, 192. 130'dan küçük veya eşit en büyük blok 128'dir. Ağ adresi 192.168.1.128 olur.</li>
+<li>Sonraki blok 192'dir. Yayın adresi 191 olur: 192.168.1.191.</li>
+<li>Aralık: .129 – .190. Host sayısı 2⁶ − 2 = 62.</li>
+<li>İkilik kontrol: 130 = 10000010, maske = 11000000. AND = 10000000 = 128 ✔</li>
 </ol>
-<div class="ex-res"><b>Sonuç:</b> Ağ 192.168.1.128, yayın 192.168.1.191, host .129–.190 (62 host).</div>
+<div class="ex-res"><b>Sonuç:</b> Ağ 192.168.1.128, yayın 192.168.1.191, host aralığı .129–.190 (62 host).</div>
 </div>
 
 <div class="ex-box">
 <h4>Örnek 2 (kolay) — Eşit alt ağlar</h4>
-<p><b>Soru:</b> 192.168.10.0/24 ağı 6 departmana eşit bölünecek. Yeni önek, alt ağ sayısı ve her birindeki host sayısı nedir? İlk üç alt ağı yazın.</p>
+<p><b>Soru:</b> 192.168.10.0/24 ağı 6 departmana eşit olarak bölünecek. Yeni önek, alt ağ sayısı ve her alt ağdaki host sayısı nedir? İlk üç alt ağı yazın.</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>\(2^s \ge 6\) → s = 3 (2² = 4 yetmez). Yeni önek /27, maske 255.255.255.224.</li>
-<li>Alt ağ sayısı 2³ = 8 (2 tanesi yedek); host = 2⁵ − 2 = 30.</li>
-<li>Blok 32: 192.168.10.0/27 (.1–.30), 192.168.10.32/27 (.33–.62), 192.168.10.64/27 (.65–.94) …</li>
+<li>\(2^s \ge 6\) koşulundan s = 3 bulunur (2² = 4 yetmez). Yeni önek /27 olur. Maske 255.255.255.224'tür.</li>
+<li>Alt ağ sayısı 2³ = 8'dir. İkisi yedek kalır. Her alt ağda host sayısı 2⁵ − 2 = 30'dur.</li>
+<li>Blok 32'dir: 192.168.10.0/27 (.1–.30), 192.168.10.32/27 (.33–.62), 192.168.10.64/27 (.65–.94) ve diğerleri.</li>
 </ol>
-<div class="ex-res"><b>Sonuç:</b> /27, 8 alt ağ, her birinde 30 host.</div>
-<p><b>⚠️ Sık hata:</b> 6 alt ağ için "6 bit" ödünç almak. Ödünç alınan bit sayısı \(\lceil \log_2 k \rceil\)'dır.</p>
+<div class="ex-res"><b>Sonuç:</b> /27, 8 alt ağ. Her birinde 30 host.</div>
+<p><b>⚠️ Sık hata:</b> 6 alt ağ için 6 bit ödünç almak. Ödünç alınan bit sayısı \(\lceil \log_2 k \rceil\) kadardır.</p>
 </div>
 
 <div class="ex-box">
 <h4>Örnek 3 (orta) — Üçüncü oktette sınır</h4>
-<p><b>Soru:</b> 172.16.45.200/20 için ağ ve yayın adresi, host sayısı?</p>
+<p><b>Soru:</b> 172.16.45.200/20 için ağ adresi, yayın adresi ve host sayısı nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>/20 → 255.255.<b>240</b>.0; ilginç oktet 3. oktet; blok = 256 − 240 = 16.</li>
-<li>3. oktet katları: 0, 16, 32, 48 … 45 → 32. Ağ: 172.16.32.0 (4. oktet 0).</li>
-<li>Sonraki blok 48 → yayın 172.16.47.255.</li>
-<li>Host = 2¹² − 2 = 4094; aralık 172.16.32.1 – 172.16.47.254.</li>
+<li>/20 maskesi 255.255.<b>240</b>.0'dır. İlginç oktet 3. oktettir. Blok = 256 − 240 = 16.</li>
+<li>3. oktetin katları: 0, 16, 32, 48 … 45 değeri 32 katına denk gelir. Ağ adresi: 172.16.32.0.</li>
+<li>Sonraki blok 48'dir. Yayın adresi 172.16.47.255 olur.</li>
+<li>Host sayısı 2¹² − 2 = 4094. Aralık: 172.16.32.1 – 172.16.47.254.</li>
 </ol>
 <div class="ex-res"><b>Sonuç:</b> 172.16.32.0/20, yayın 172.16.47.255, 4094 host.</div>
-<p><b>⚠️ Sık hata:</b> Yayın adresini 172.16.47.0 ya da 172.16.32.255 yazmak; ilginç oktetin sağındaki tüm oktetler yayında 255'tir.</p>
+<p><b>⚠️ Sık hata:</b> Yayın adresini 172.16.47.0 veya 172.16.32.255 olarak yazmak. İlginç oktetin sağındaki tüm oktetler yayın adresinde 255 olur.</p>
 </div>
 
 <div class="ex-box">
 <h4>Örnek 4 (zor) — VLSM tasarımı</h4>
-<p><b>Soru:</b> 192.168.50.0/24 bloğuyla: LAN-A 100 host, LAN-B 50 host, LAN-C 25 host ve iki router–router WAN bağlantısı (her biri 2 host) adreslenecek.</p>
-<p><b>Çözüm:</b> Büyükten küçüğe, her biri için \(2^h - 2 \ge H\):</p>
+<p><b>Soru:</b> 192.168.50.0/24 bloğuyla şu bölümler adreslenecek: LAN-A 100 host, LAN-B 50 host, LAN-C 25 host. Ayrıca iki router–router WAN bağlantısı var. Her WAN bağlantısında 2 host vardır.</p>
+<p><b>Çözüm:</b> Büyükten küçüğe sıralayın. Her bölüm için \(2^h - 2 \ge H\) koşulunu kullanın.</p>
 <table>
 <tr><th>Bölüm</th><th>Gerekli</th><th>h</th><th>Önek</th><th>Ağ adresi</th><th>Host aralığı</th><th>Yayın</th></tr>
 <tr><td>LAN-A</td><td>100</td><td>7 (126)</td><td>/25</td><td>192.168.50.0</td><td>.1 – .126</td><td>.127</td></tr>
@@ -227,20 +228,20 @@ $$\text{Toplam adres} = 2^{32-n}, \qquad \text{Kullanılabilir host} = 2^{32-n} 
 <tr><td>WAN-1</td><td>2</td><td>2 (2)</td><td>/30</td><td>192.168.50.224</td><td>.225 – .226</td><td>.227</td></tr>
 <tr><td>WAN-2</td><td>2</td><td>2 (2)</td><td>/30</td><td>192.168.50.228</td><td>.229 – .230</td><td>.231</td></tr>
 </table>
-<div class="ex-res"><b>Sonuç:</b> Kullanılan: 128+64+32+4+4 = 232 adres; .232 – .255 (24 adres) gelecekteki büyüme için boş kalır.</div>
-<p><b>💡 İpucu:</b> Küçükten başlasaydık (ör. WAN'ı .0/30'a koysak) /25 için .0 hizası bozulurdu ve LAN-A'yı .128'e kaydırmak zorunda kalırdık — parçalanma (fragmentation) olur.</p>
+<div class="ex-res"><b>Sonuç:</b> Kullanılan adres sayısı 128+64+32+4+4 = 232'dir. .232 – .255 arası (24 adres) gelecekteki büyüme için boş kalır.</div>
+<p><b>💡 İpucu:</b> Küçükten başlasaydınız, örneğin WAN'ı .0/30 adresine koysaydınız, /25 bloğunun .0 hizası bozulurdu. LAN-A'yı .128 adresine kaydırmak zorunda kalırdınız. Bu durumda adres alanı parçalanırdı.</p>
 </div>
 
 <div class="ex-box">
 <h4>Örnek 5 (orta) — Rota özetleme ve aynı ağ kontrolü</h4>
-<p><b>Soru:</b> (a) 192.168.0.0/24, 192.168.1.0/24, 192.168.2.0/24, 192.168.3.0/24 ağlarını tek rota ile özetleyin. (b) 10.1.1.10/28 ile 10.1.1.20/28 aynı alt ağda mı?</p>
+<p><b>Soru:</b> (a) 192.168.0.0/24, 192.168.1.0/24, 192.168.2.0/24 ve 192.168.3.0/24 ağlarını tek rota ile özetleyin. (b) 10.1.1.10/28 ve 10.1.1.20/28 aynı alt ağda mıdır?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>(a) 3. oktetler: 0 = 000000<b>00</b>, 1 = 000000<b>01</b>, 2 = 000000<b>10</b>, 3 = 000000<b>11</b>. İlk 6 bit ortak → 16 + 6 = 22 ortak bit → <b>192.168.0.0/22</b>.</li>
-<li>(b) /28 → blok 16: .10 → ağ .0 (0–15); .20 → ağ .16 (16–31). Farklı ağlar.</li>
+<li>(a) 3. oktetler: 0 = 000000<b>00</b>, 1 = 000000<b>01</b>, 2 = 000000<b>10</b>, 3 = 000000<b>11</b>. İlk 6 bit ortaktır. Toplam ortak bit sayısı 16 + 6 = 22'dir. Özet: <b>192.168.0.0/22</b>.</li>
+<li>(b) /28 bloğu 16'dır. .10 adresinin ağ adresi .0'dır (0–15 aralığı). .20 adresinin ağ adresi .16'dır (16–31 aralığı). İki adres farklı ağlardadır.</li>
 </ol>
-<div class="ex-res"><b>Sonuç:</b> (a) 192.168.0.0/22; (b) hayır — iletişim için router gerekir.</div>
-<p><b>⚠️ Sık hata:</b> 192.168.1.0–192.168.4.0'ı /22 ile özetlemeye çalışmak: 1–4 hizalı bir blok değildir; /22 bloğu 0–3 veya 4–7 olmalıdır.</p>
+<div class="ex-res"><b>Sonuç:</b> (a) 192.168.0.0/22. (b) Hayır. Aralarında iletişim için router gerekir.</div>
+<p><b>⚠️ Sık hata:</b> 192.168.1.0–192.168.4.0 ağlarını /22 ile özetlemeye çalışmak. Bu aralık hizalı bir blok değildir. /22 bloğu 0–3 veya 4–7 gibi hizalı olmalıdır.</p>
 </div>
 
 <h2>Python ile doğrulama</h2>
@@ -258,28 +259,28 @@ print(list(I.collapse_addresses(I.ip_network(f'192.168.{i}.0/24') for i in range
 
 <h2>Alıştırmalar</h2>
 <ol>
-<li>200.10.5.77/29 için ağ ve yayın adresi? <details class="ans"><summary>Cevabı göster</summary>Blok 8: 72 ≤ 77 &lt; 80 → ağ 200.10.5.72, yayın 200.10.5.79, hostlar .73–.78.</details></li>
+<li>200.10.5.77/29 için ağ adresi ve yayın adresi nedir? <details class="ans"><summary>Cevabı göster</summary>Blok 8: 72 ≤ 77 &lt; 80. Ağ adresi 200.10.5.72, yayın 200.10.5.79. Host aralığı .73–.78.</details></li>
 <li>500 host gerektiren bir ağ için en küçük önek nedir? <details class="ans"><summary>Cevabı göster</summary>2⁹ − 2 = 510 ≥ 500 → h = 9 → /23 (255.255.254.0).</details></li>
-<li>10.20.30.40/13'ün ağ ve yayın adresi? <details class="ans"><summary>Cevabı göster</summary>/13 → 255.248.0.0; 2. oktet blok 8: 20 → 16. Ağ 10.16.0.0, yayın 10.23.255.255; 2¹⁹ − 2 = 524 286 host.</details></li>
-<li>255.255.255.240 maskesi kaç bitlik öneke karşılık gelir? <details class="ans"><summary>Cevabı göster</summary>24 + 4 = /28.</details></li>
-<li>10.0.8.0/24 – 10.0.11.0/24 arasındaki 4 ağın özeti nedir? <details class="ans"><summary>Cevabı göster</summary>8 = 00001000 … 11 = 00001011 → ilk 6 bit ortak → 10.0.8.0/22.</details></li>
-<li>192.168.100.0/24 ile 60, 28, 12 host ve 1 WAN bağlantısı için VLSM planı yapın. <details class="ans"><summary>Cevabı göster</summary>60 → /26: .0–.63; 28 → /27: .64–.95; 12 → /28: .96–.111; WAN → /30: .112–.115.</details></li>
+<li>10.20.30.40/13 için ağ adresi ve yayın adresi nedir? <details class="ans"><summary>Cevabı göster</summary>/13 maskesi 255.248.0.0'dır. 2. oktetin blok boyu 8'dir. 20 değeri 16 ile biter. Ağ adresi 10.16.0.0, yayın 10.23.255.255. Host sayısı 2¹⁹ − 2 = 524 286.</details></li>
+<li>255.255.255.240 maskesi kaç bitlik bir öneke karşılık gelir? <details class="ans"><summary>Cevabı göster</summary>24 + 4 = /28.</details></li>
+<li>10.0.8.0/24 – 10.0.11.0/24 arasındaki 4 ağın özeti nedir? <details class="ans"><summary>Cevabı göster</summary>8 = 00001000 … 11 = 00001011. İlk 6 bit ortaktır. Özet: 10.0.8.0/22.</details></li>
+<li>192.168.100.0/24 ağı ile 60, 28 ve 12 host ile 1 WAN bağlantısı için VLSM planı yapın. <details class="ans"><summary>Cevabı göster</summary>60 host için /26: .0–.63. 28 host için /27: .64–.95. 12 host için /28: .96–.111. WAN için /30: .112–.115.</details></li>
 </ol>
 
 <div class="tip-box">
 <b>📌 Özet</b>
 <ul>
-<li>/n = n tane 1; host = 2^(32−n) − 2. Ağ = IP AND maske, yayın = ağ OR (NOT maske).</li>
-<li>Blok boyu = 256 − ilginç oktetteki maske; ağlar blok katlarından başlar.</li>
+<li>/n, n tane 1 bittir. Host sayısı 2^(32−n) − 2'dir. Ağ adresi = IP AND maske. Yayın adresi = ağ adresi OR (NOT maske).</li>
+<li>Blok boyu = 256 − ilginç oktetteki maske değeri. Ağlar blok katlarından başlar.</li>
 <li>k alt ağ için ⌈log₂k⌉ bit ödünç alınır.</li>
-<li>VLSM: büyükten küçüğe sırala, hizalı yerleştir.</li>
-<li>Özetleme: ortak baştaki bit sayısı yeni önektir; blok 2'nin kuvveti ve hizalı olmalı.</li>
+<li>VLSM: Büyükten küçüğe sıralayın. Hizalı olarak yerleştirin.</li>
+<li>Özetleme: Ortak baştaki bit sayısı yeni önektir. Blok sayısı 2'nin kuvveti olmalıdır ve blok hizalı olmalıdır.</li>
 </ul>
 </div>
 
 <div class="nav-lessons"><a href="/blog/network/data4/index.html">&larr; Önceki ders (4)</a><a href="/blog/network/index.html">Ders ana sayfası</a><a href="/blog/network/data6/index.html">Sonraki ders (6) &rarr;</a></div>
             </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

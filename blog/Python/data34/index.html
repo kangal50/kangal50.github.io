@@ -90,20 +90,20 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> <b>SQLAlchemy</b>, Python'un en yaygın veritabanı kütüphanesidir. İki katmanı vardır: SQL'i Python ifadeleriyle kuran <b>Core</b> ve tabloları sınıflara, satırları nesnelere eşleyen <b>ORM</b> (Object–Relational Mapper). Bu derste 2.0 stilini öğreniyoruz: <code>DeclarativeBase</code>, <code>Mapped[...]</code>, <code>mapped_column</code>, <code>select()</code> ve <code>Session</code>.
+<b>Özet:</b> <b>SQLAlchemy</b>, Python'un en yaygın veritabanı kütüphanesidir. İki katmanı vardır. <b>Core</b>, SQL'i Python ifadeleriyle kurar. <b>ORM</b> (Object–Relational Mapper), tabloları sınıflara ve satırları nesnelere eşler. Bu derste 2.0 stilini öğreniyoruz: <code>DeclarativeBase</code>, <code>Mapped[...]</code>, <code>mapped_column</code>, <code>select()</code> ve <code>Session</code>.
 </div>
 
 <h2>🎯 Bu Derste Hedefler</h2>
 <ul>
-  <li>Engine, Session, model (mapped class) kavramlarını açıklamak.</li>
+  <li>Engine, Session ve model (mapped class) kavramlarını açıklamak.</li>
   <li>2.0 stilinde tablo modeli tanımlamak ve tabloları oluşturmak.</li>
-  <li>CRUD: ekleme, <code>select/where/order_by</code> ile sorgulama, güncelleme, silme.</li>
-  <li>Bire-çok ilişki (<code>relationship</code>), <code>join</code> ve gruplama (<code>func.count</code>).</li>
-  <li>N+1 sorgu problemini ve eager loading'i (<code>selectinload</code>) tanımak; Alembic'in rolünü bilmek.</li>
+  <li>CRUD işlemleri yapmak: ekleme, <code>select/where/order_by</code> ile sorgulama, güncelleme, silme.</li>
+  <li>Bire-çok ilişki (<code>relationship</code>), <code>join</code> ve gruplama (<code>func.count</code>) kullanmak.</li>
+  <li>N+1 sorgu problemini tanımak, eager loading (<code>selectinload</code>) kullanmak ve Alembic'in rolünü bilmek.</li>
 </ul>
 
 <h2>Sezgi: Tablo = Sınıf, Satır = Nesne</h2>
-<p>İlişkisel veritabanı veriyi tablolarda tutar ve SQL ile konuşur; Python ise nesnelerle çalışır. <b>ORM</b> bu iki dünya arasında tercümandır: <code>Ogrenci</code> sınıfı <code>ogrenci</code> tablosuna, her <code>Ogrenci(...)</code> nesnesi bir satıra karşılık gelir. <code>session.add(ogr)</code> dediğinizde SQLAlchemy sizin yerinize <code>INSERT</code> yazar. Avantajı: SQL enjeksiyonuna karşı güvenli parametreler, veritabanı bağımsızlığı (SQLite → PostgreSQL geçişi kolay) ve tip ipucu desteği.</p>
+<p>İlişkisel veritabanı veriyi tablolarda tutar ve SQL ile çalışır. Python ise nesnelerle çalışır. <b>ORM</b> bu iki yapıyı birbirine çevirir. <code>Ogrenci</code> sınıfı <code>ogrenci</code> tablosuna karşılık gelir. Her <code>Ogrenci(...)</code> nesnesi bir satıra karşılık gelir. <code>session.add(ogr)</code> çağrısında SQLAlchemy, sizin yerinize <code>INSERT</code> sorgusu yazar. Avantajları şunlardır: SQL enjeksiyonuna karşı güvenli parametreler, veritabanı bağımsızlığı (SQLite'tan PostgreSQL'e geçiş kolaydır) ve tip ipucu desteği.</p>
 
 <div class="viz-card">
   <div class="viz-title">🗄️ Şekil 1 — SQLAlchemy Katmanları</div>
@@ -146,7 +146,7 @@
 </table>
 
 <h2>Model Tanımlama (2.0 Stili)</h2>
-<p><code>Mapped[int]</code> sütunun Python tipini, <code>mapped_column(...)</code> veritabanı ayrıntılarını (birincil anahtar, uzunluk, benzersizlik) verir. <code>Mapped[str | None]</code> sütunu NULL olabilir yapar; <code>None</code>'suz tipler <code>NOT NULL</code> olur.</p>
+<p><code>Mapped[int]</code>, sütunun Python tipini belirler. <code>mapped_column(...)</code>, veritabanı ayrıntılarını verir: birincil anahtar, uzunluk ve benzersizlik. <code>Mapped[str | None]</code> sütunu NULL olabilir. <code>None</code> olmayan tipler <code>NOT NULL</code> olur.</p>
 <pre data-run>from sqlalchemy import create_engine, String, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, Session
 
@@ -186,15 +186,15 @@ with Session(engine) as s:
   <tr><td>Birincil anahtarla</td><td><code>s.get(M, 5)</code> (yoksa <code>None</code>)</td></tr>
   <tr><td>Koşul</td><td><code>select(M).where(M.gno &gt;= 3, M.bolum == "BM")</code> (virgül = AND)</td></tr>
   <tr><td>VEYA / IN / LIKE</td><td><code>or_(…)</code>, <code>M.bolum.in_(["BM","EE"])</code>, <code>M.ad.like("A%")</code></td></tr>
-  <tr><td>NULL</td><td><code>M.gno.is_(None)</code> (<code>== None</code> da çalışır)</td></tr>
+  <tr><td>NULL</td><td><code>M.gno.is_(None)</code> (<code>== None</code> ile de çalışır)</td></tr>
   <tr><td>Sıralama / limit</td><td><code>.order_by(M.gno.desc()).limit(3)</code></td></tr>
   <tr><td>Tek sonuç</td><td><code>s.scalars(q).first()</code>, <code>.one()</code>, <code>.one_or_none()</code></td></tr>
   <tr><td>Toplama</td><td><code>select(M.bolum, func.avg(M.gno)).group_by(M.bolum)</code></td></tr>
 </table>
-<p><code>s.scalars(...)</code> her satırın ilk sütununu (çoğunlukla model nesnesi) verir; birden çok sütun seçtiğinizde <code>s.execute(...)</code> satır (tuple benzeri) döndürür.</p>
+<p><code>s.scalars(...)</code>, her satırın ilk sütununu verir. Çoğunlukla bu bir model nesnesidir. Birden çok sütun seçtiğinizde <code>s.execute(...)</code> satır (tuple benzeri) döndürür.</p>
 
 <h2>İlişkiler: Bire-Çok</h2>
-<p>Bir bölümün çok öğrencisi olur. <b>Yabancı anahtar</b> (<code>ForeignKey</code>) veritabanı düzeyindeki bağlantıdır; <code>relationship</code> ise Python tarafında <code>bolum.ogrenciler</code> / <code>ogrenci.bolum</code> gibi nesne erişimi sağlar. <code>back_populates</code> iki yönü birbirine bağlar.</p>
+<p>Bir bölümün çok öğrencisi olur. <b>Yabancı anahtar</b> (<code>ForeignKey</code>), veritabanı düzeyindeki bağlantıdır. <code>relationship</code> ise Python tarafında <code>bolum.ogrenciler</code> ve <code>ogrenci.bolum</code> gibi nesne erişimi sağlar. <code>back_populates</code>, iki yönü birbirine bağlar.</p>
 <pre data-run>from sqlalchemy import create_engine, ForeignKey, select, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, Session
 
@@ -232,10 +232,10 @@ with Session(engine) as s:
 [('Bilgisayar', 2), ('Elektrik', 1)]</pre>
 
 <h2>N+1 Problemi ve Eager Loading</h2>
-<p>İlişkiler varsayılan olarak <b>tembel</b> (lazy) yüklenir: <code>bolum.ogrenciler</code>'e ilk erişildiğinde ayrı bir SELECT çalışır. 100 bölümü listeleyip her birinin öğrencilerine erişirseniz 1 + 100 sorgu olur — buna <b>N+1 problemi</b> denir. Çözüm: <code>select(Bolum).options(selectinload(Bolum.ogrenciler))</code> ile tüm öğrencileri tek ek sorguda yüklemek (<code>joinedload</code> ise JOIN ile tek sorguda).</p>
+<p>İlişkiler varsayılan olarak <b>tembel</b> (lazy) yüklenir. <code>bolum.ogrenciler</code> alanına ilk erişildiğinde ayrı bir SELECT çalışır. 100 bölümü listeleyip her birinin öğrencilerine erişirseniz 1 + 100 sorgu çalışır. Buna <b>N+1 problemi</b> denir. Çözüm, <code>select(Bolum).options(selectinload(Bolum.ogrenciler))</code> kullanmaktır. Bu, tüm öğrencileri tek bir ek sorguda yükler. <code>joinedload</code> ise JOIN ile tek sorguda yükler.</p>
 
 <h2>Alembic: Şema Göçleri</h2>
-<p><code>create_all</code> yalnızca <b>olmayan</b> tabloları oluşturur; mevcut tabloya sütun eklemez. Üretimde şema değişiklikleri <b>Alembic</b> ile sürümlenir:</p>
+<p><code>create_all</code> yalnızca <b>olmayan</b> tabloları oluşturur. Mevcut tabloya sütun eklemez. Üretimde şema değişiklikleri <b>Alembic</b> ile sürümlenir:</p>
 <pre>pip install alembic
 alembic init migrations
 # env.py icinde: target_metadata = Base.metadata
@@ -248,7 +248,7 @@ alembic downgrade -1        # geri al</pre>
 <div class="cozum">
 <h4>Örnek 1 (kolay) — SQL'i ORM'e çevirmek</h4>
 <p><b>Soru:</b> <code>SELECT ad, gno FROM ogrenci WHERE gno &gt;= 3.0 ORDER BY gno DESC LIMIT 2</code> sorgusunu 2.0 stilinde yazın.</p>
-<p><b>Çözüm:</b> Her SQL parçası bir metoda karşılık gelir: <code>select(Ogrenci.ad, Ogrenci.gno)</code> → <code>.where(Ogrenci.gno &gt;= 3.0)</code> → <code>.order_by(Ogrenci.gno.desc())</code> → <code>.limit(2)</code>. İki sütun seçildiği için <code>execute</code> kullanılır. Üretilen SQL'i <code>print(q)</code> ile görebilirsiniz.</p>
+<p><b>Çözüm:</b> Her SQL parçası bir metoda karşılık gelir: <code>select(Ogrenci.ad, Ogrenci.gno)</code>, <code>.where(Ogrenci.gno &gt;= 3.0)</code>, <code>.order_by(Ogrenci.gno.desc())</code> ve <code>.limit(2)</code>. İki sütun seçildiği için <code>execute</code> kullanılır. Üretilen SQL'i <code>print(q)</code> ile görebilirsiniz.</p>
 <pre data-run>from sqlalchemy import create_engine, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, Session
 class Base(DeclarativeBase): pass
@@ -266,13 +266,13 @@ with Session(e) as s:
     print(" ".join(str(q).split()))</pre>
 <pre class="out">[('Su', 3.9), ('Ece', 3.6)]
 SELECT ogrenci.ad, ogrenci.gno FROM ogrenci WHERE ogrenci.gno &gt;= :gno_1 ORDER BY ogrenci.gno DESC LIMIT :param_1</pre>
-<p><b>İpucu:</b> <code>:gno_1</code> bir <b>bağlı parametredir</b> (bound parameter): değer SQL metnine gömülmez, ayrı gönderilir → SQL enjeksiyonu olmaz.</p>
+<p><b>İpucu:</b> <code>:gno_1</code> bir <b>bağlı parametredir</b> (bound parameter). Değer SQL metnine gömülmez, ayrı gönderilir. Bu nedenle SQL enjeksiyonu olmaz.</p>
 </div>
 
 <div class="cozum">
 <h4>Örnek 2 (orta) — Güncelleme, silme ve commit'in önemi</h4>
-<p><b>Soru:</b> Can'ın GNO'sunu 3.1 yapın, Ali'yi silin; commit etmeden önce ve sonra başka bir oturumdan bakınca ne görülür?</p>
-<p><b>Çözüm:</b> Nesnenin özniteliğini değiştirmek yeterlidir; Session değişikliği izler (<b>dirty</b> takibi) ve <code>commit()</code>'te <code>UPDATE</code> üretir. Silme <code>s.delete(nesne)</code>. Commit'ten önce değişiklikler yalnızca o oturumun işlemindedir (transaction).</p>
+<p><b>Soru:</b> Can'ın GNO değerini 3.1 yapın, Ali'yi silin. Commit etmeden önce ve sonra başka bir oturumdan bakınca ne görülür?</p>
+<p><b>Çözüm:</b> Nesnenin özniteliğini değiştirmek yeterlidir. Session, değişikliği izler (<b>dirty</b> takibi) ve <code>commit()</code> sırasında <code>UPDATE</code> üretir. Silme için <code>s.delete(nesne)</code> kullanılır. Commit yapılmadan önce değişiklikler yalnızca o oturumun işlemindedir (transaction).</p>
 <pre data-run>import os
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, Session
@@ -300,13 +300,13 @@ print("commit sonrasi:", durum())
 os.remove("okul_ornek.db")</pre>
 <pre class="out">commit oncesi : [('Can', 2.9), ('Ali', 3.2)]
 commit sonrasi: [('Can', 3.1)]</pre>
-<p><b>Sık hata:</b> <code>commit()</code>'i unutmak — <code>with Session(...)</code> bloğu biterken commit <b>yapılmaz</b>, değişiklikler geri alınır (rollback). Otomatik commit için <code>with Session(e) as s, s.begin():</code> kalıbı kullanılabilir.</p>
+<p><b>Sık hata:</b> <code>commit()</code> çağrısını unutmak. <code>with Session(...)</code> bloğu bittiğinde commit <b>yapılmaz</b>. Değişiklikler geri alınır (rollback). Otomatik commit için <code>with Session(e) as s, s.begin():</code> kalıbı kullanılabilir.</p>
 </div>
 
 <div class="cozum">
 <h4>Örnek 3 (orta) — Bölüm başına ortalama GNO</h4>
-<p><b>Soru:</b> Her bölümün öğrenci sayısını ve ortalama GNO'sunu, ortalaması 3.0'ın üstünde olanlar için listeleyin.</p>
-<p><b>Çözüm:</b> SQL'deki <code>GROUP BY … HAVING</code>, SQLAlchemy'de <code>.group_by(...).having(...)</code>. Veri: BM {3.6, 3.2} → ort 3.4; EE {2.9, 2.7} → 2.8 (elenir); MAK {3.5} → 3.5.</p>
+<p><b>Soru:</b> Her bölümün öğrenci sayısını ve ortalama GNO değerini listeleyin. Yalnızca ortalaması 3.0'ın üstünde olan bölümleri gösterin.</p>
+<p><b>Çözüm:</b> SQL'deki <code>GROUP BY … HAVING</code>, SQLAlchemy'de <code>.group_by(...).having(...)</code> ile yazılır. Veri: BM {3.6, 3.2} → ortalama 3.4. EE {2.9, 2.7} → 2.8 (elenir). MAK {3.5} → 3.5.</p>
 <pre data-run>from sqlalchemy import create_engine, select, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, Session
 class Base(DeclarativeBase): pass
@@ -325,13 +325,13 @@ with Session(e) as s:
          .group_by(Ogrenci.bolum).having(ort &gt; 3.0).order_by(Ogrenci.bolum))
     print(s.execute(q).all())</pre>
 <pre class="out">[('BM', 2, 3.4), ('MAK', 1, 3.5)]</pre>
-<p><b>İpucu:</b> <code>where</code> gruplamadan <b>önce</b> satırları, <code>having</code> gruplamadan <b>sonra</b> grupları süzer.</p>
+<p><b>İpucu:</b> <code>where</code>, gruplamadan <b>önce</b> satırları süzer. <code>having</code>, gruplamadan <b>sonra</b> grupları süzer.</p>
 </div>
 
 <div class="cozum">
 <h4>Örnek 4 (zor) — N+1'i saymak ve düzeltmek</h4>
-<p><b>Soru:</b> 3 bölümün öğrenci sayılarını yazdırırken kaç SQL sorgusu çalışır? <code>selectinload</code> ile kaça iner?</p>
-<p><b>Çözüm:</b> Sorguları saymak için Engine'e bir <code>before_cursor_execute</code> olay dinleyicisi bağlarız. Tembel yüklemede: 1 (bölümler) + 3 (her bölümün öğrencileri) = <b>4</b>. <code>selectinload</code> ile: 1 (bölümler) + 1 (tüm öğrenciler, <code>WHERE bolum_id IN (...)</code>) = <b>2</b>.</p>
+<p><b>Soru:</b> 3 bölümün öğrenci sayılarını yazdırırken kaç SQL sorgusu çalışır? <code>selectinload</code> ile bu sayı kaça iner?</p>
+<p><b>Çözüm:</b> Sorguları saymak için Engine'e bir <code>before_cursor_execute</code> olay dinleyicisi bağlarız. Tembel yüklemede sorgu sayısı 1 (bölümler) + 3 (her bölümün öğrencileri) = <b>4</b> olur. <code>selectinload</code> ile sorgu sayısı 1 (bölümler) + 1 (tüm öğrenciler, <code>WHERE bolum_id IN (...)</code>) = <b>2</b> olur.</p>
 <pre data-run>from sqlalchemy import create_engine, ForeignKey, select, event
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, Session, selectinload
 class Base(DeclarativeBase): pass
@@ -362,7 +362,7 @@ for secenek in [None, selectinload(Bolum.ogrenciler)]:
         print([(b.ad, len(b.ogrenciler)) for b in s.scalars(q)], "sorgu:", sayac[0])</pre>
 <pre class="out">[('BM', 2), ('EE', 1), ('MAK', 3)] sorgu: 4
 [('BM', 2), ('EE', 1), ('MAK', 3)] sorgu: 2</pre>
-<p><b>Ders:</b> Liste sayfalarında ilişkiye erişecekseniz eager loading kullanın; 1000 kayıtta fark 1001 sorguya karşı 2 sorgudur.</p>
+<p><b>Ders:</b> Liste sayfalarında ilişkiye erişecekseniz eager loading kullanın. 1000 kayıtta fark, 1001 sorgu ile 2 sorgu arasındadır.</p>
 </div>
 
 <h2>📝 Alıştırmalar</h2>
@@ -374,19 +374,19 @@ for secenek in [None, selectinload(Bolum.ogrenciler)]:
   <li><code>s.get(Ogrenci, 99)</code> kayıt yoksa ne döndürür?
     <details><summary>Cevabı göster</summary><code>None</code> (hata fırlatmaz).</details></li>
   <li><code>create_all</code> neden var olan tabloya yeni sütun eklemez, ne kullanılır?
-    <details><summary>Cevabı göster</summary>Yalnızca eksik tabloları oluşturur, şemayı değiştirmez; göçler için Alembic kullanılır.</details></li>
+    <details><summary>Cevabı göster</summary>Yalnızca eksik tabloları oluşturur, şemayı değiştirmez. Göçler için Alembic kullanılır.</details></li>
   <li>Kullanıcı girdisini f-string ile SQL'e gömmek neden tehlikelidir?
-    <details><summary>Cevabı göster</summary>SQL enjeksiyonu: <code>' OR 1=1 --</code> gibi bir girdi sorgunun anlamını değiştirir. ORM/Core bağlı parametre kullanır; ham SQL gerekiyorsa <code>text("... WHERE ad = :ad")</code> + parametre verin.</details></li>
+    <details><summary>Cevabı göster</summary>SQL enjeksiyonu: <code>' OR 1=1 --</code> gibi bir girdi sorgunun anlamını değiştirir. ORM/Core bağlı parametre kullanır. Ham SQL gerekiyorsa <code>text("... WHERE ad = :ad")</code> ve parametre verin.</details></li>
 </ol>
 
 <div class="info-box">
 <b>📌 Özet</b>
 <ul>
-  <li><code>create_engine(url)</code> → bağlantı; <code>Session</code> → işlem birimi; <code>commit()</code> şart.</li>
-  <li>Model: <code>class M(Base)</code> + <code>Mapped[tip] = mapped_column(...)</code>.</li>
-  <li>Sorgu: <code>select(M).where(...).order_by(...).limit(...)</code>; <code>s.scalars</code> nesne, <code>s.execute</code> satır döndürür.</li>
-  <li>İlişki: <code>ForeignKey</code> + <code>relationship(back_populates=…)</code>; N+1'e karşı <code>selectinload</code>.</li>
-  <li>Şema değişiklikleri için Alembic.</li>
+  <li><code>create_engine(url)</code> bağlantıyı, <code>Session</code> işlem birimini oluşturur. <code>commit()</code> şarttır.</li>
+  <li>Model: <code>class M(Base)</code> ve <code>Mapped[tip] = mapped_column(...)</code>.</li>
+  <li>Sorgu: <code>select(M).where(...).order_by(...).limit(...)</code>. <code>s.scalars</code> nesne, <code>s.execute</code> satır döndürür.</li>
+  <li>İlişki: <code>ForeignKey</code> ve <code>relationship(back_populates=…)</code>. N+1 problemine karşı <code>selectinload</code> kullanılır.</li>
+  <li>Şema değişiklikleri için Alembic kullanılır.</li>
 </ul>
 </div>
 
@@ -396,7 +396,7 @@ for secenek in [None, selectinload(Bolum.ogrenciler)]:
   <a href="/blog/Python/data35/index.html">Sonraki: Beautiful Soup →</a>
 </div>
             </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

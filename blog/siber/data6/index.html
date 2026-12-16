@@ -88,27 +88,19 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> İnternetin temel protokolleri (ARP, IP, TCP, UDP, DNS, DHCP) 1970–80'lerde, katılımcıların birbirine
-güvendiği küçük ağlar için tasarlandı; çoğunda <b>kimlik doğrulama yoktur</b>. Bu derste TCP/IP katmanlarını,
-her katmandaki tipik zayıflıkları (ARP zehirleme, DNS sahteciliği, MITM, sniffing) ve bunlara karşı
-<b>tespit ve savunma</b> yöntemlerini (Dynamic ARP Inspection, DNSSEC, şifreli protokoller, Wireshark ile analiz)
-inceleyeceğiz.
+<b>Özet:</b> İnternetin temel protokolleri (ARP, IP, TCP, UDP, DNS, DHCP) 1970–80'lerde, katılımcıların birbirine güvendiği küçük ağlar için tasarlandı. Çoğunda <b>kimlik doğrulama yoktur</b>. Bu derste TCP/IP katmanlarını, her katmandaki tipik zayıflıkları (ARP zehirleme, DNS sahteciliği, MITM, sniffing) ve bunlara karşı <b>tespit ve savunma</b> yöntemlerini (Dynamic ARP Inspection, DNSSEC, şifreli protokoller, Wireshark ile analiz) inceleyeceğiz.
 </div>
 
 <h2>🎯 Bu Dersin Hedefleri</h2>
 <ul>
-  <li>OSI ve TCP/IP modellerini karşılaştırıp her katmandaki tehditleri sınıflandırmak</li>
+  <li>OSI ve TCP/IP modellerini karşılaştırmak ve her katmandaki tehditleri sınıflandırmak</li>
   <li>ARP zehirleme ve DNS sahteciliğinin <b>neden mümkün olduğunu</b> açıklamak ve belirtilerini tanımak</li>
-  <li>MITM (araya girme) saldırısına karşı katmanlı savunmayı tasarlamak</li>
+  <li>MITM (araya girme) saldırısına karşı katmanlı savunma tasarlamak</li>
   <li>Wireshark görüntüleme filtreleriyle şüpheli trafiği bulmak</li>
 </ul>
 
-<h2>💡 Sezgi: Kimliksiz Postacılar</h2>
-<p>Bir apartmanda herkes "Ben 5 numarayım, 5'in mektuplarını bana ver" diye bağırabiliyorsa ve postacı bunu
-doğrulamıyorsa, mektuplar yanlış kişiye gider. ARP tam olarak böyle çalışır: yerel ağda "192.168.1.1 benim MAC
-adresimdir" diyen <b>herhangi bir</b> cihaza inanılır. Benzer şekilde klasik DNS'te ilk gelen ve biçimi doğru olan
-yanıt kabul edilir. Savunmanın özü: <b>doğrulama eklemek</b> (DNSSEC, TLS, 802.1X) veya <b>gözlem yapmak</b>
-(ARP izleme, IDS).</p>
+<h2>💡 Giriş: Doğrulamasız iletişim</h2>
+<p>Yerel ağda "192.168.1.1 benim MAC adresimdir" diyen herhangi bir cihaza inanılır. ARP bu şekilde çalışır. Klasik DNS'te ilk gelen ve biçimi doğru olan yanıt kabul edilir. Savunmanın özü iki yöntemdir. Birincisi <b>doğrulama eklemektir</b> (DNSSEC, TLS, 802.1X). İkincisi <b>gözlem yapmaktır</b> (ARP izleme, IDS).</p>
 
 <div class="viz-card">
   <div class="viz-title">🌐 Şekil 1 — TCP/IP katmanları ve tipik tehditler</div>
@@ -136,22 +128,15 @@ yanıt kabul edilir. Savunmanın özü: <b>doğrulama eklemek</b> (DNSSEC, TLS, 
   <tr><td>3 Ağ</td><td>İnternet</td><td>IPv4, IPv6, ICMP</td><td>Paket</td></tr>
   <tr><td>2 Veri bağı, 1 Fiziksel</td><td>Ağ erişim</td><td>Ethernet, 802.11, ARP</td><td>Çerçeve (frame) / bit</td></tr>
 </table>
-<p><b>Kapsülleme</b> (encapsulation): Her katman üstten gelen veriye kendi başlığını ekler. Bir HTTP isteği önce TCP
-segmentine, sonra IP paketine, en sonda Ethernet çerçevesine sarılır.</p>
-<p>Kapsüllemenin güvenlik açısından önemli bir sonucu vardır: her katman yalnızca <b>kendi başlığını</b> okur ve
-üstündeki içeriğe dokunmaz. Bu nedenle 2. katmanda (ARP) ya da 3. katmanda (IP) araya giren biri paketleri kendi
-üzerinden geçirebilir; ama veri 7. katmanda TLS ile şifrelenmişse eline geçen yalnızca anlamsız baytlardır. Postane
-benzetmesiyle: zarfın üzerindeki adres (IP/MAC başlıkları) herkese açıktır ve değiştirilebilir, ama mühürlü zarfın içini
-(TLS'li uygulama verisi) açmadan okuyamaz, açarsa da mühür bozulur.</p>
+<p><b>Kapsülleme</b> (encapsulation): Her katman, üstten gelen veriye kendi başlığını ekler. Bir HTTP isteği önce TCP segmentine sarılır. Sonra IP paketine girer. En sonda Ethernet çerçevesine girer.</p>
+<p>Kapsüllemenin güvenlik açısından önemli bir sonucu vardır. Her katman yalnızca <b>kendi başlığını</b> okur. Üstündeki içeriğe dokunmaz. Bu nedenle 2. katmanda (ARP) ya da 3. katmanda (IP) araya giren biri paketleri kendi üzerinden geçirebilir. Ancak veri 7. katmanda TLS ile şifrelenmişse, eline geçen yalnızca anlamsız baytlardır. Zarfın üzerindeki adres (IP ve MAC başlıkları) açıktır ve değiştirilebilir. TLS ile şifrelenmiş içerik okunamaz. İçerik değiştirilirse TLS bunu fark eder ve bağlantıyı keser.</p>
 
 <h2>2. ARP ve ARP Zehirleme (ARP Spoofing)</h2>
-<p><b>ARP</b> (Address Resolution Protocol), aynı yerel ağda bir IP adresinin hangi <b>MAC adresine</b> (ağ kartının
-donanım adresi) karşılık geldiğini bulur. Cihazlar bu eşleşmeleri <b>ARP önbelleğinde</b> tutar.</p>
+<p><b>ARP</b> (Address Resolution Protocol), aynı yerel ağda bir IP adresinin hangi <b>MAC adresine</b> (ağ kartının donanım adresi) karşılık geldiğini bulur. Cihazlar bu eşleşmeleri <b>ARP önbelleğinde</b> tutar.</p>
 <ul>
-  <li>ARP'de kimlik doğrulama yoktur; istek gönderilmemiş olsa bile gelen yanıtlar (<i>gratuitous ARP</i>) önbelleği güncelleyebilir.</li>
-  <li><b>ARP zehirleme</b>: Saldırgan, kurbanın önbelleğine "ağ geçidinin (gateway) IP'si = saldırganın MAC'i" kaydı
-  yerleştirir; trafik saldırgan üzerinden akar → <b>MITM</b>.</li>
-  <li>Etki alanı yalnızca <b>aynı yayın alanı</b> (broadcast domain/VLAN) ile sınırlıdır; internetten yapılamaz.</li>
+  <li>ARP'de kimlik doğrulama yoktur. İstek gönderilmemiş olsa bile gelen yanıtlar (<i>gratuitous ARP</i>) önbelleği güncelleyebilir.</li>
+  <li><b>ARP zehirleme</b>: Saldırgan, kurbanın önbelleğine "ağ geçidinin (gateway) IP'si = saldırganın MAC'i" kaydını yerleştirir. Trafik saldırgan üzerinden akar. Bu bir <b>MITM</b> saldırısıdır.</li>
+  <li>Etki alanı yalnızca <b>aynı yayın alanı</b> (broadcast domain/VLAN) ile sınırlıdır. İnternet üzerinden yapılamaz.</li>
 </ul>
 
 <h3>Belirtiler ve Tespit</h3>
@@ -170,67 +155,45 @@ arp.opcode == 2                     # yalnızca ARP yanıtları</pre>
 
 <h3>Savunma</h3>
 <ul>
-  <li><b>DHCP Snooping + Dynamic ARP Inspection (DAI)</b>: Yönetilebilir anahtarda (switch), DHCP ile verilen
-  IP–MAC eşleşmelerine uymayan ARP paketlerini düşürür. Kurumsal ağlarda en etkili önlem.</li>
+  <li><b>DHCP Snooping + Dynamic ARP Inspection (DAI)</b>: Yönetilebilir anahtarda (switch), DHCP ile verilen IP–MAC eşleşmelerine uymayan ARP paketleri düşürülür. Kurumsal ağlarda en etkili önlemdir.</li>
   <li><b>Port Security / 802.1X</b>: Porta bağlanabilecek cihazları sınırlar ve kimlik doğrular.</li>
-  <li><b>Statik ARP kaydı</b>: Kritik sunucular için (ölçeklenmez).</li>
-  <li><b>İzleme</b>: arpwatch, IDS (Zeek, Suricata) ARP anomali uyarıları.</li>
-  <li><b>Şifreleme</b>: Trafik TLS/SSH/VPN ile şifreliyse, araya giren kişi içeriği okuyamaz/değiştiremez.</li>
+  <li><b>Statik ARP kaydı</b>: Kritik sunucular için kullanılır. Ölçeklenmez.</li>
+  <li><b>İzleme</b>: arpwatch ve IDS (Zeek, Suricata) ARP anomali uyarıları üretir.</li>
+  <li><b>Şifreleme</b>: Trafik TLS, SSH veya VPN ile şifreliyse, araya giren kişi içeriği okuyamaz ve değiştiremez.</li>
 </ul>
 
 <h2>3. DNS Güvenliği</h2>
-<p><b>DNS</b> (Domain Name System), alan adlarını IP adreslerine çevirir. Klasik DNS çoğunlukla UDP 53 üzerinden,
-<b>şifresiz ve imzasız</b> çalışır.</p>
+<p><b>DNS</b> (Domain Name System), alan adlarını IP adreslerine çevirir. Klasik DNS çoğunlukla UDP 53 üzerinden çalışır. Şifresiz ve imzasızdır.</p>
 <table>
   <tr><th>Tehdit</th><th>Açıklama</th><th>Savunma</th></tr>
   <tr><td><b>DNS spoofing</b></td><td>Ağdaki saldırgan sahte DNS yanıtı gönderir</td><td>DNSSEC doğrulama, DoH/DoT, TLS</td></tr>
-  <tr><td><b>Cache poisoning</b></td><td>Çözümleyicinin (resolver) önbelleğine sahte kayıt yerleştirme; o resolver'ı kullanan herkes etkilenir</td><td>Kaynak port + TXID rastgeleleştirme, DNSSEC</td></tr>
-  <tr><td><b>Kaminsky saldırısı</b> (2008)</td><td>Rastgele alt alan adlarıyla sürekli yeni sorgu tetikleyip çok sayıda tahmin hakkı kazanma</td><td>Kaynak port rastgeleleştirme (tüm resolver'lara acil yama)</td></tr>
-  <tr><td><b>DNS tünelleme</b></td><td>Veriyi DNS sorgularına gömerek dışarı sızdırma / C2 kanalı</td><td>DNS log analizi: uzun, yüksek entropili alt alan adları</td></tr>
+  <tr><td><b>Cache poisoning</b></td><td>Çözümleyicinin (resolver) önbelleğine sahte kayıt yerleştirir; o resolver'ı kullanan herkes etkilenir</td><td>Kaynak port + TXID rastgeleleştirme, DNSSEC</td></tr>
+  <tr><td><b>Kaminsky saldırısı</b> (2008)</td><td>Rastgele alt alan adlarıyla sürekli yeni sorgu tetikleyip çok sayıda tahmin hakkı kazanır</td><td>Kaynak port rastgeleleştirme (tüm resolver'lara acil yama)</td></tr>
+  <tr><td><b>DNS tünelleme</b></td><td>Veriyi DNS sorgularına gömerek dışarı sızdırır / C2 kanalı kurar</td><td>DNS log analizi: uzun, yüksek entropili alt alan adları</td></tr>
   <tr><td><b>Domain hijacking</b></td><td>Alan adı kayıt hesabının ele geçirilmesi</td><td>Registrar MFA, registry lock</td></tr>
 </table>
-<p><b>Rastgeleleştirme neden işe yarar? — mini hesap.</b> Bir resolver, gelen yanıtı yalnızca kendi sorgusuyla
-eşleşirse kabul eder: 16 bitlik işlem kimliği (TXID) ve UDP kaynak portu tutmalıdır. Kaynak port sabitse saldırganın
-tek bir sahte yanıtla isabet ettirme şansı 1/2<sup>16</sup> = 1/65 536'dır; Kaminsky tekniği çok sayıda deneme hakkı
-ürettiği için bu oran yetersiz kalır. Port da rastgele seçildiğinde (ör. 28 000 farklı port) olasılık
-1/(65 536 × 28 000) ≈ 1/1,8 × 10<sup>9</sup>'a düşer. Bu bir <b>olasılık yükseltme</b> önlemidir, kesin çözüm değildir;
-kesin çözüm yanıtın kaynağını kriptografik olarak doğrulayan DNSSEC'tir.</p>
-<p><b>DNS tünellemeyi nasıl fark ederiz?</b> Normal alan adları (<code>mail.ornek.com</code>) kısa ve okunabilirdir.
-Tünelleme yapan zararlı ise veriyi kodlayıp alt alan adı olarak gönderir; bu etiketler uzun, rastgele görünümlü (yüksek
-<b>entropili</b>) olur ve tek bir alan adına alışılmadık sayıda benzersiz sorgu gider. SOC ekipleri bu yüzden DNS
-log'larında etiket uzunluğu, benzersiz alt alan adı sayısı ve TXT sorgu oranı gibi ölçütlere bakar.</p>
+<p><b>Rastgeleleştirme neden işe yarar? Mini hesap.</b> Bir resolver, gelen yanıtı yalnızca kendi sorgusuyla eşleşirse kabul eder. Bunun için 16 bitlik işlem kimliği (TXID) ve UDP kaynak portu tutmalıdır. Kaynak port sabitse, saldırganın tek bir sahte yanıtla isabet ettirme şansı 1/2<sup>16</sup> = 1/65 536'dır. Kaminsky tekniği çok sayıda deneme hakkı ürettiği için bu oran yetersiz kalır. Port da rastgele seçilirse (ör. 28 000 farklı port), olasılık 1/(65 536 × 28 000) ≈ 1/1,8 × 10<sup>9</sup> değerine düşer. Bu bir <b>olasılık yükseltme</b> önlemidir. Kesin çözüm değildir. Kesin çözüm, yanıtın kaynağını kriptografik olarak doğrulayan DNSSEC'tir.</p>
+<p><b>DNS tünellemeyi nasıl fark ederiz?</b> Normal alan adları (<code>mail.ornek.com</code>) kısa ve okunabilirdir. Tünelleme yapan zararlı, veriyi kodlayıp alt alan adı olarak gönderir. Bu etiketler uzun ve rastgele görünümlü olur (yüksek <b>entropili</b>). Tek bir alan adına alışılmadık sayıda benzersiz sorgu gider. SOC ekipleri bu yüzden DNS log'larında etiket uzunluğuna, benzersiz alt alan adı sayısına ve TXT sorgu oranına bakar.</p>
 
 <h3>DNSSEC, DoT ve DoH</h3>
 <ul>
-  <li><b>DNSSEC</b>: DNS kayıtlarına dijital imza ekler (RRSIG, DNSKEY, DS). Yanıtın <b>bütünlüğünü ve kaynağını</b>
-  doğrular, ancak <b>gizlilik sağlamaz</b>.</li>
-  <li><b>DNSSEC güven zinciri</b>: PKI'daki sertifika zincirine benzer. Her bölge (zone) kayıtlarını kendi DNSKEY'iyle
-  imzalar (RRSIG). Üst bölge, alt bölgenin anahtarının hash'ini bir <b>DS</b> kaydı olarak yayınlar ve bunu da kendi
-  anahtarıyla imzalar: kök (.) → <code>.com</code> → <code>example.com</code>. Doğrulayan resolver yalnızca kök bölgenin
-  anahtarına (trust anchor) önceden güvenir; geri kalanını zincir boyunca kontrol eder.</li>
-  <li><b>DoT</b> (DNS over TLS, 853/TCP) ve <b>DoH</b> (DNS over HTTPS, 443): İstemci ile resolver arasını şifreler;
-  yerel ağdaki dinleme/sahteciliği önler. Kurumsal tarafta DNS görünürlüğünü azalttığı için politika gerektirir.</li>
+  <li><b>DNSSEC</b>: DNS kayıtlarına dijital imza ekler (RRSIG, DNSKEY, DS). Yanıtın <b>bütünlüğünü ve kaynağını</b> doğrular. Gizlilik sağlamaz.</li>
+  <li><b>DNSSEC güven zinciri</b>: PKI'daki sertifika zinciriyle aynı mantıkta çalışır. Her bölge (zone) kayıtlarını kendi DNSKEY'iyle imzalar (RRSIG). Üst bölge, alt bölgenin anahtarının hash'ini bir <b>DS</b> kaydı olarak yayınlar. Bu DS kaydını da kendi anahtarıyla imzalar. Zincir şöyledir: kök (.) → <code>.com</code> → <code>example.com</code>. Doğrulayan resolver yalnızca kök bölgenin anahtarına (trust anchor) önceden güvenir. Geri kalanını zincir boyunca kontrol eder.</li>
+  <li><b>DoT</b> (DNS over TLS, 853/TCP) ve <b>DoH</b> (DNS over HTTPS, 443): İstemci ile resolver arasını şifreler. Yerel ağdaki dinlemeyi ve sahteciliği önler. Kurumsal tarafta DNS görünürlüğünü azalttığı için politika gerektirir.</li>
 </ul>
 <pre># DNSSEC doğrulamasını gözlemlemek (savunma/teşhis)
 dig +dnssec example.com A
 # Yanıtta "ad" (authenticated data) bayrağı → resolver imzayı doğruladı</pre>
 
 <h2>4. MITM (Man-in-the-Middle)</h2>
-<p><b>MITM</b>, saldırganın iki taraf arasına girip trafiği okuması veya değiştirmesidir. ARP zehirleme, sahte Wi-Fi
-erişim noktası (<i>evil twin</i>), sahte DHCP sunucusu veya DNS sahteciliği MITM'e yol açabilir.</p>
+<p><b>MITM</b>, saldırganın iki taraf arasına girip trafiği okuması veya değiştirmesidir. ARP zehirleme, sahte Wi-Fi erişim noktası (<i>evil twin</i>), sahte DHCP sunucusu ve DNS sahteciliği MITM'e yol açabilir.</p>
 <div class="warn-box">
-<b>Kritik fikir:</b> MITM'in <i>konumunu</i> engellemek her zaman mümkün değildir (ör. halka açık Wi-Fi). Ama
-<b>uçtan uca kimlik doğrulamalı şifreleme</b> (TLS + doğru sertifika doğrulama + HSTS) varsa, araya giren kişi yalnızca
-şifreli bayt görür ve değişiklik yaparsa bağlantı kopar.
+<b>Dikkat:</b> MITM'in <i>konumunu</i> engellemek her zaman mümkün değildir. Halka açık Wi-Fi bunun bir örneğidir. Ama <b>uçtan uca kimlik doğrulamalı şifreleme</b> (TLS + doğru sertifika doğrulama + HSTS) varsa durum değişir. Araya giren kişi yalnızca şifreli bayt görür. Değişiklik yaparsa bağlantı kopar.
 </div>
-<p><b>SSL stripping</b>: Kullanıcı <code>http://</code> ile başladığında saldırgan HTTPS'e yönlendirmeyi engelleyip
-bağlantıyı düz HTTP'de tutar. Savunma: <b>HSTS</b> ve HSTS preload listesi (Ders 8).</p>
+<p><b>SSL stripping</b>: Kullanıcı <code>http://</code> ile başladığında saldırgan HTTPS'e yönlendirmeyi engeller. Bağlantıyı düz HTTP'de tutar. Savunma: <b>HSTS</b> ve HSTS preload listesi (Ders 8).</p>
 
 <h2>5. TCP/IP Katmanı Saldırıları</h2>
-<p>Uygulama katmanından sonra bir alt kata, taşıma katmanına inelim. Buradaki saldırıları anlamak için önce TCP'nin
-bağlantı kurma adımlarını hatırlamak gerekir: istemci <b>SYN</b> gönderir, sunucu <b>SYN-ACK</b> ile yanıt verip
-bağlantı için bellekte kayıt açar, istemci <b>ACK</b> gönderince bağlantı kurulur (üçlü el sıkışma). Sunucu, son ACK
-gelene kadar "yarım açık" bağlantıyı bir kuyrukta bekletir; bu kuyruğun boyutu sınırlıdır.</p>
+<p>Şimdi taşıma katmanındaki saldırılara bakalım. Bunları anlamak için önce TCP bağlantı kurma adımlarını hatırlayın. İstemci <b>SYN</b> gönderir. Sunucu <b>SYN-ACK</b> ile yanıt verir ve bağlantı için bellekte kayıt açar. İstemci <b>ACK</b> gönderince bağlantı kurulur. Bu üçlü el sıkışmadır. Sunucu, son ACK gelene kadar "yarım açık" bağlantıyı bir kuyrukta bekletir. Bu kuyruğun boyutu sınırlıdır.</p>
 <div class="viz-card">
   <div class="viz-title">🤝 Şekil 2 — Normal üçlü el sıkışma ve SYN flood</div>
   <svg class="viz-svg" viewBox="0 0 600 190" xmlns="http://www.w3.org/2000/svg">
@@ -255,29 +218,17 @@ gelene kadar "yarım açık" bağlantıyı bir kuyrukta bekletir; bu kuyruğun b
   </svg>
   <div class="viz-caption">Kuyruk dolunca meşru istemcilerin SYN'leri de reddedilir; SYN cookies bu kuyruğa ihtiyacı ortadan kaldırır.</div>
 </div>
-<p><b>SYN cookies nasıl çalışır?</b> Sunucu, kuyrukta kayıt tutmak yerine bağlantı bilgilerini (kaynak/hedef adres ve
-port, zaman, gizli bir anahtar) özetleyen bir değeri SYN-ACK'in başlangıç sıra numarasına (ISN) kodlar ve hiçbir şey
-saklamaz. Gerçek istemci ACK gönderdiğinde bu sayıyı +1 olarak geri getirir; sunucu değeri yeniden hesaplayıp tutarlıysa
-bağlantıyı o anda oluşturur. Sahte kaynaklı SYN'ler ACK göndermediği için sunucuda hiç kaynak tüketmez.</p>
+<p><b>SYN cookies nasıl çalışır?</b> Sunucu kuyrukta kayıt tutmaz. Bağlantı bilgilerini (kaynak ve hedef adres ve port, zaman, gizli bir anahtar) özetleyen bir değer hesaplar. Bu değeri SYN-ACK'in başlangıç sıra numarasına (ISN) kodlar. Hiçbir şey saklamaz. Gerçek istemci ACK gönderdiğinde bu sayıyı +1 olarak geri getirir. Sunucu değeri yeniden hesaplar. Değer tutarlıysa bağlantıyı o anda oluşturur. Sahte kaynaklı SYN'ler ACK göndermediği için sunucuda kaynak tüketmez.</p>
 <ul>
-  <li><b>SYN flood</b>: Çok sayıda yarım açık bağlantı (SYN gönderip ACK'i tamamlamamak) ile sunucu kaynaklarını
-  tüketme. Savunma: <b>SYN cookies</b>, rate limiting, DDoS koruma hizmetleri.</li>
-  <li><b>IP spoofing</b>: Kaynak IP adresini sahtelemek. Yanıt sahte adrese gittiğinden çoğunlukla tek yönlü saldırılarda
-  (yansıtma/amplification DDoS) kullanılır. Savunma: ISP'lerde <b>BCP 38</b> giriş filtrelemesi.</li>
-  <li><b>Yükseltme (amplification) katsayısı</b>: Yansıtma saldırılarının tehlikesi, küçük bir isteğin çok daha büyük
-  bir yanıt üretmesinden gelir. Katsayı = yanıt boyutu / istek boyutu. Örneğin 60 baytlık bir sorgu 3000 baytlık yanıt
-  üretiyorsa katsayı 50'dir: saldırganın gönderdiği her 1 Mbit/s, kurbana 50 Mbit/s olarak ulaşır. Savunmacı açısından
-  çıkarım: internete açık, herkese yanıt veren DNS/NTP/memcached gibi servisleri kapatmak veya hız sınırı koymak,
-  kendi altyapınızın başkalarına karşı silah olarak kullanılmasını önler.</li>
-  <li><b>Port tarama</b>: Açık servisleri keşfetme. Savunmacı açısından: kendi ağınızı yetkili olarak tarayıp
-  gereksiz servisleri kapatın; IDS'te tarama örüntülerini izleyin.</li>
-  <li><b>DHCP sahteciliği / starvation</b>: Sahte DHCP sunucusu yanlış gateway/DNS dağıtır; starvation ise sahte isteklerle adres havuzunu tüketir. Savunma: DHCP snooping (starvation için ayrıca port security).</li>
+  <li><b>SYN flood</b>: Çok sayıda yarım açık bağlantı (SYN gönderip ACK'i tamamlamamak) ile sunucu kaynaklarını tüketir. Savunma: <b>SYN cookies</b>, rate limiting ve DDoS koruma hizmetleri.</li>
+  <li><b>IP spoofing</b>: Kaynak IP adresini sahtelemek. Yanıt sahte adrese gittiği için çoğunlukla tek yönlü saldırılarda (yansıtma/amplification DDoS) kullanılır. Savunma: ISP'lerde <b>BCP 38</b> giriş filtrelemesi.</li>
+  <li><b>Yükseltme (amplification) katsayısı</b>: Yansıtma saldırılarının tehlikesi, küçük bir isteğin çok daha büyük bir yanıt üretmesinden gelir. Katsayı = yanıt boyutu / istek boyutu. Örneğin 60 baytlık bir sorgu 3000 baytlık yanıt üretiyorsa katsayı 50'dir. Saldırganın gönderdiği her 1 Mbit/s, kurbana 50 Mbit/s olarak ulaşır. Savunma: internete açık ve herkese yanıt veren DNS, NTP ve memcached gibi servisleri kapatın veya hız sınırı koyun. Böylece kendi altyapınız başkalarına karşı kullanılamaz.</li>
+  <li><b>Port tarama</b>: Açık servisleri keşfetmek. Savunmacı açısından: kendi ağınızı yetkili olarak tarayın ve gereksiz servisleri kapatın. IDS'te tarama örüntülerini izleyin.</li>
+  <li><b>DHCP sahteciliği / starvation</b>: Sahte DHCP sunucusu yanlış gateway veya DNS dağıtır. Starvation ise sahte isteklerle adres havuzunu tüketir. Savunma: DHCP snooping. Starvation için ayrıca port security kullanın.</li>
 </ul>
 
 <h2>6. Sniffing ve Wireshark ile Analiz</h2>
-<p><b>Sniffing</b>, ağdaki paketlerin yakalanıp incelenmesidir. Hem saldırgan hem savunmacı aracıdır; savunmacılar
-sorun giderme, olay incelemesi ve <b>şifresiz protokol tespiti</b> için kullanır. Yalnızca <b>yetkili olduğunuz</b>
-ağlarda yakalama yapın.</p>
+<p><b>Sniffing</b>, ağdaki paketlerin yakalanıp incelenmesidir. Hem saldırgan hem savunmacı bu aracı kullanır. Savunmacılar sorun giderme, olay incelemesi ve <b>şifresiz protokol tespiti</b> için kullanır. Yalnızca <b>yetkili olduğunuz</b> ağlarda yakalama yapın.</p>
 <table>
   <tr><th>Amaç</th><th>Wireshark görüntüleme filtresi</th></tr>
   <tr><td>Belirli bir host</td><td><code>ip.addr == 10.0.0.5</code></td></tr>
@@ -289,8 +240,7 @@ ağlarda yakalama yapın.</p>
   <tr><td>TLS el sıkışmasında SNI</td><td><code>tls.handshake.extensions_server_name</code></td></tr>
 </table>
 <div class="tip-box">
-<b>Yakalama filtresi ≠ görüntüleme filtresi.</b> Yakalama filtresi (BPF, ör. <code>port 53</code>) neyin diske
-yazılacağını belirler; görüntüleme filtresi (ör. <code>dns</code>) yakalanmış veride neyin gösterileceğini.
+<b>Yakalama filtresi ≠ görüntüleme filtresi.</b> Yakalama filtresi (BPF, ör. <code>port 53</code>) neyin diske yazılacağını belirler. Görüntüleme filtresi (ör. <code>dns</code>) yakalanmış veride neyin gösterileceğini belirler.
 </div>
 
 <h2>7. Güvenli Protokol Karşılıkları</h2>
@@ -305,25 +255,17 @@ yazılacağını belirler; görüntüleme filtresi (ör. <code>dns</code>) yakal
 </table>
 
 <div class="info-box">
-<b>🌍 Gerçek dünyada — internetin "ARP'si": BGP.</b> Bu dersteki "doğrulamasız güven" sorunu yalnızca yerel ağlarda
-değil, internetin omurgasında da vardır. İnternet servis sağlayıcıları hangi IP bloklarına ulaşabildiklerini birbirlerine
-<b>BGP</b> (Border Gateway Protocol) ile duyurur ve tarihsel olarak bu duyurular büyük ölçüde güvene dayalıdır. 2008'de
-Pakistan Telecom'un YouTube'a ait bir IP bloğunu yanlışlıkla dünyaya duyurması, YouTube trafiğinin önemli bir kısmının
-yaklaşık iki saat boyunca yanlış yere akmasına yol açtı. Yerel ağdaki ARP zehirlemenin küresel ölçekli bir karşılığı
-olarak düşünülebilir. Savunma da benzer mantıktadır: <b>RPKI</b> (Resource Public Key Infrastructure) ile bir IP bloğunu
-hangi ağın duyurmaya yetkili olduğu kriptografik olarak imzalanır ve yönlendiriciler yetkisiz duyuruları reddedebilir.
-Uygulama katmanında ise yine aynı ders geçerlidir: trafik yanlış yere gitse bile TLS ve doğru sertifika doğrulaması,
-içeriğin okunmasını ve değiştirilmesini engeller.
+<b>🌍 Gerçek dünyada: BGP.</b> Bu dersteki doğrulamasız güven sorunu, yalnızca yerel ağlarda değil internetin omurgasında da vardır. İnternet servis sağlayıcıları hangi IP bloklarına ulaşabildiklerini birbirlerine <b>BGP</b> (Border Gateway Protocol) ile duyurur. Bu duyurular tarihsel olarak büyük ölçüde güvene dayanır. 2008'de Pakistan Telecom, YouTube'a ait bir IP bloğunu yanlışlıkla dünyaya duyurdu. YouTube trafiğinin önemli bir kısmı yaklaşık iki saat boyunca yanlış yere aktı. Savunma, <b>RPKI</b> (Resource Public Key Infrastructure) ile sağlanır. RPKI, bir IP bloğunu hangi ağın duyurmaya yetkili olduğunu kriptografik olarak imzalar. Yönlendiriciler yetkisiz duyuruları reddedebilir. Uygulama katmanında ise trafik yanlış yere gitse bile TLS ve doğru sertifika doğrulaması, içeriğin okunmasını ve değiştirilmesini engeller.
 </div>
 
 <div class="warn-box">
 <b>⚠️ Sık yapılan hatalar ve kavram yanılgıları</b>
 <ul>
-  <li><b>"HTTPS kullanıyorum, ağdaki kimse ne yaptığımı bilemez."</b> İçerik gizlidir, ama hedef IP adresi, bağlantı zamanları, aktarılan veri miktarı ve çoğu durumda TLS el sıkışmasındaki SNI alanı (hangi alan adına gidildiği) görünür kalır. Şifresiz DNS sorguları da ziyaret edilen alan adlarını ele verir.</li>
-  <li><b>"VLAN bir güvenlik duvarıdır."</b> VLAN yayın alanlarını ayırır ve ARP zehirlemenin etki alanını küçültür; ancak VLAN'lar arası trafik bir yönlendirici üzerinden serbestçe akıyorsa erişim kontrolü yoktur. Ayrım, VLAN'lar arasında ACL veya firewall kurallarıyla anlam kazanır.</li>
-  <li><b>"MAC filtreleme kablosuz ağı korur."</b> MAC adresleri çerçevelerde şifrelenmeden taşınır ve kolayca değiştirilebilir; MAC filtreleme kimlik doğrulama değildir. Kablosuz ağda WPA3 (veya en az WPA2) ve kurumsal ortamda 802.1X kullanılmalıdır.</li>
-  <li><b>"DNSSEC sorgularımı gizler."</b> DNSSEC bütünlük ve kaynak doğrulaması sağlar, gizlilik sağlamaz. Gizlilik için DoT/DoH gerekir; ikisi birbirinin alternatifi değil tamamlayıcısıdır.</li>
-  <li><b>"Sertifika uyarısını geçtim, nasılsa şifreli."</b> Uyarıyı geçmek, karşıdakinin kim olduğunu doğrulamadan şifreli bağlantı kurmak demektir; MITM saldırganı tam olarak bu adımı bekler.</li>
+  <li><b>"HTTPS kullanıyorum, ağdaki kimse ne yaptığımı bilemez."</b> İçerik gizlidir. Ama hedef IP adresi, bağlantı zamanları ve aktarılan veri miktarı görünür kalır. Çoğu durumda TLS el sıkışmasındaki SNI alanı da görünür. Bu alan hangi alan adına gidildiğini belirtir. Şifresiz DNS sorguları da ziyaret edilen alan adlarını ele verir.</li>
+  <li><b>"VLAN bir güvenlik duvarıdır."</b> VLAN yayın alanlarını ayırır ve ARP zehirlemenin etki alanını küçültür. Ancak VLAN'lar arası trafik bir yönlendirici üzerinden serbestçe akıyorsa erişim kontrolü yoktur. Ayrım, VLAN'lar arasında ACL veya firewall kurallarıyla anlam kazanır.</li>
+  <li><b>"MAC filtreleme kablosuz ağı korur."</b> MAC adresleri çerçevelerde şifrelenmeden taşınır ve kolayca değiştirilebilir. MAC filtreleme kimlik doğrulama değildir. Kablosuz ağda WPA3 (veya en az WPA2), kurumsal ortamda 802.1X kullanılmalıdır.</li>
+  <li><b>"DNSSEC sorgularımı gizler."</b> DNSSEC bütünlük ve kaynak doğrulaması sağlar. Gizlilik sağlamaz. Gizlilik için DoT veya DoH gerekir. İkisi birbirinin alternatifi değil, tamamlayıcısıdır.</li>
+  <li><b>"Sertifika uyarısını geçtim, nasılsa şifreli."</b> Uyarıyı geçmek, karşıdakinin kim olduğunu doğrulamadan şifreli bağlantı kurmak demektir. MITM saldırganı tam olarak bu adımı bekler.</li>
 </ul>
 </div>
 
@@ -331,19 +273,15 @@ içeriğin okunmasını ve değiştirilmesini engeller.
 
 <div class="ex-box">
 <h4>Örnek 1 (Kolay) — Tehditleri katmanlara yerleştir</h4>
-<p><b>Soru:</b> Şu olayları TCP/IP katmanlarına yerleştirin: (a) SYN flood, (b) ARP zehirleme, (c) DNS cache poisoning,
-(d) IP spoofing, (e) evil twin Wi-Fi.</p>
-<p><b>Çözüm:</b> (a) Taşıma — TCP el sıkışmasını kötüye kullanır. (b) Ağ erişim — ARP, IP ile MAC arasındaki köprüdür
-(OSI'de 2. katman). (c) Uygulama — DNS bir uygulama protokolüdür. (d) İnternet — IP başlığındaki kaynak alanı.
-(e) Ağ erişim — 802.11 fiziksel/veri bağı.</p>
+<p><b>Soru:</b> Şu olayları TCP/IP katmanlarına yerleştirin: (a) SYN flood, (b) ARP zehirleme, (c) DNS cache poisoning, (d) IP spoofing, (e) evil twin Wi-Fi.</p>
+<p><b>Çözüm:</b> (a) Taşıma — TCP el sıkışmasını kötüye kullanır. (b) Ağ erişim — ARP, IP ile MAC arasındaki köprüdür (OSI'de 2. katman). (c) Uygulama — DNS bir uygulama protokolüdür. (d) İnternet — IP başlığındaki kaynak alanı. (e) Ağ erişim — 802.11 fiziksel/veri bağı katmanındadır.</p>
 <p><b>Sonuç:</b> Taşıma, Ağ erişim, Uygulama, İnternet, Ağ erişim.</p>
-<p><b>İpucu:</b> ARP bazen "2,5. katman" olarak anılır; sınavda gerekçenizi yazın.</p>
+<p><b>İpucu:</b> ARP bazen "2,5. katman" olarak anılır. Sınavda gerekçenizi yazın.</p>
 </div>
 
 <div class="ex-box">
 <h4>Örnek 2 (Kolay) — ARP tablosundan zehirleme tespiti</h4>
-<p><b>Soru:</b> Bir istemcinin ARP tablosu aşağıdadır. Gateway 192.168.1.1'dir ve gerçek MAC'i
-<code>aa:bb:cc:00:00:01</code>'dir. Şüpheli bir durum var mı?</p>
+<p><b>Soru:</b> Bir istemcinin ARP tablosu aşağıdadır. Gateway 192.168.1.1'dir ve gerçek MAC'i <code>aa:bb:cc:00:00:01</code>'dir. Şüpheli bir durum var mı?</p>
 <pre>192.168.1.1   de:ad:be:ef:00:99
 192.168.1.20  de:ad:be:ef:00:99
 192.168.1.35  aa:bb:cc:12:34:56
@@ -351,8 +289,8 @@ içeriğin okunmasını ve değiştirilmesini engeller.
 <p><b>Çözüm:</b></p>
 <ol>
   <li>MAC → IP ters eşlemesi çıkarılır: <code>de:ad:be:ef:00:99</code> → {192.168.1.1, 192.168.1.20}.</li>
-  <li>İki farklı IP aynı MAC'te; biri <b>gateway</b>.</li>
-  <li>Gateway'in kayıtlı MAC'i bilinen değerden farklı → 192.168.1.20'deki cihaz gateway gibi davranıyor olabilir.</li>
+  <li>İki farklı IP aynı MAC'te. Bunlardan biri <b>gateway</b>dir.</li>
+  <li>Gateway'in kayıtlı MAC'i bilinen değerden farklıdır. 192.168.1.20'deki cihaz gateway gibi davranıyor olabilir.</li>
 </ol>
 <pre>from collections import defaultdict
 tablo = {"192.168.1.1":"de:ad:be:ef:00:99","192.168.1.20":"de:ad:be:ef:00:99",
@@ -361,48 +299,40 @@ ters = defaultdict(list)
 for ip, mac in tablo.items(): ters[mac].append(ip)
 print({m: ips for m, ips in ters.items() if len(ips) &gt; 1})
 # {'de:ad:be:ef:00:99': ['192.168.1.1', '192.168.1.20']}</pre>
-<p><b>Sonuç:</b> Olası ARP zehirleme; olay olarak raporlanmalı, anahtar portu tespit edilip izole edilmeli.</p>
-<p><b>Sık yapılan hata:</b> Aynı MAC'e çok IP eşlenmesini her zaman saldırı saymak — router'lar, sanal makineler veya
-proxy ARP meşru nedenler olabilir. Belirleyici olan <b>gateway MAC'inin değişmesi</b>dir.</p>
+<p><b>Sonuç:</b> Olası ARP zehirleme. Olay olarak raporlanmalı. Anahtar portu tespit edilip izole edilmelidir.</p>
+<p><b>Sık yapılan hata:</b> Aynı MAC'e çok IP eşlenmesini her zaman saldırı saymak. Router'lar, sanal makineler veya proxy ARP meşru nedenler olabilir. Belirleyici olan, <b>gateway MAC'inin değişmesidir</b>.</p>
 </div>
 
 <div class="ex-box">
 <h4>Örnek 3 (Orta) — DNS rastgeleleştirmenin değeri</h4>
-<p><b>Soru:</b> Bir resolver yalnızca 16 bitlik işlem kimliği (TXID) rastgeleleştiriyor, kaynak portu sabit. Saldırgan
-her sorgu için 100 sahte yanıt yarıştırabiliyor ve (Kaminsky yöntemiyle) 1000 farklı sorgu tetikleyebiliyor.
-Başarı olasılığı nedir? Kaynak port da ~16 bit rastgeleleştirilirse ne olur?</p>
+<p><b>Soru:</b> Bir resolver yalnızca 16 bitlik işlem kimliği (TXID) rastgeleleştiriyor, kaynak portu sabit. Saldırgan her sorgu için 100 sahte yanıt yarıştırabiliyor ve (Kaminsky yöntemiyle) 1000 farklı sorgu tetikleyebiliyor. Başarı olasılığı nedir? Kaynak port da ~16 bit rastgeleleştirilirse ne olur?</p>
 <p><b>Çözüm:</b></p>
 <ol>
   <li>Tek sorguda başarı: p = 100 / 2<sup>16</sup> = 100 / 65536 ≈ 0,001526.</li>
   <li>1000 denemede en az bir başarı: 1 − (1 − p)<sup>1000</sup> ≈ 1 − e<sup>−1,526</sup> ≈ <b>0,78 (%78)</b>.</li>
-  <li>Port da rastgele: tahmin uzayı 2<sup>16</sup> × 2<sup>16</sup> = 2<sup>32</sup>. p = 100 / 2<sup>32</sup>;
-  1000 denemede ≈ 100 000 / 4,29 × 10<sup>9</sup> ≈ <b>2,3 × 10<sup>−5</sup></b>.</li>
+  <li>Port da rastgele: tahmin uzayı 2<sup>16</sup> × 2<sup>16</sup> = 2<sup>32</sup>. p = 100 / 2<sup>32</sup>. 1000 denemede ≈ 100 000 / 4,29 × 10<sup>9</sup> ≈ <b>2,3 × 10<sup>−5</sup></b>.</li>
 </ol>
-<p><b>Sonuç:</b> %78 → yaklaşık yüz binde 2. Port rastgeleleştirme olasılığı ~33 000 kat düşürür; ama sıfırlamaz —
-kalıcı çözüm kriptografik doğrulama (<b>DNSSEC</b>).</p>
+<p><b>Sonuç:</b> %78 değerinden yaklaşık yüz binde 2 değerine düşer. Port rastgeleleştirme olasılığı yaklaşık 33 000 kat düşürür. Ama sıfırlamaz. Kalıcı çözüm kriptografik doğrulamadır (<b>DNSSEC</b>).</p>
 </div>
 
 <div class="ex-box">
 <h4>Örnek 4 (Orta) — Wireshark ile şüpheli trafik avı</h4>
-<p><b>Soru:</b> Bir SOC analisti, bir istemcinin (10.0.0.23) bilgi sızdırıyor olabileceğinden şüpheleniyor. (a) Bu istemcinin
-şifresiz kimlik bilgisi gönderip göndermediğini, (b) olağandışı DNS davranışını görmek için hangi filtreleri kullanır?</p>
+<p><b>Soru:</b> Bir SOC analisti, bir istemcinin (10.0.0.23) bilgi sızdırıyor olabileceğinden şüpheleniyor. (a) Bu istemcinin şifresiz kimlik bilgisi gönderip göndermediğini, (b) olağandışı DNS davranışını görmek için hangi filtreleri kullanır?</p>
 <p><b>Çözüm:</b></p>
 <pre>(a) ip.src == 10.0.0.23 &amp;&amp; (http.request.method == "POST" || ftp.request.command == "PASS" || telnet)
 (b) ip.src == 10.0.0.23 &amp;&amp; dns.qry.name.len &gt; 50
     ip.src == 10.0.0.23 &amp;&amp; dns.qry.type == 16        # TXT sorguları (tünellemede sık)</pre>
 <ol>
-  <li>(a) Düz metin protokollerde parola görünür → protokolü kapatma/yükseltme ihtiyacı.</li>
-  <li>(b) Çok uzun, rastgele görünen alt alan adları (ör. <code>a9f3k2...x7.ornek-c2.net</code>) ve yoğun TXT sorguları
-  DNS tünellemenin tipik izleridir. Sorgu sayısı/dakika ve benzersiz alt alan adı sayısı ile doğrulanır.</li>
+  <li>(a) Düz metin protokollerde parola görünür. Protokolün kapatılması veya yükseltilmesi gerekir.</li>
+  <li>(b) Çok uzun, rastgele görünen alt alan adları (ör. <code>a9f3k2...x7.ornek-c2.net</code>) ve yoğun TXT sorguları DNS tünellemenin tipik izleridir. Sorgu sayısı/dakika ve benzersiz alt alan adı sayısı ile doğrulanır.</li>
 </ol>
-<p><b>Sonuç:</b> Filtreler kanıt toplamaya yarar; karar, bağlam (iş gereksinimi, hedef alan adının itibarı) ile verilir.</p>
+<p><b>Sonuç:</b> Filtreler kanıt toplamaya yarar. Karar, bağlamla (iş gereksinimi, hedef alan adının itibarı) verilir.</p>
 <p><b>İpucu:</b> <code>Statistics → Conversations</code> ve <code>Statistics → DNS</code> menüleri hızlı özet verir.</p>
 </div>
 
 <div class="ex-box">
 <h4>Örnek 5 (Zor) — Kafe Wi-Fi'ında katmanlı savunma tasarımı</h4>
-<p><b>Soru:</b> Bir şirket çalışanları sık sık halka açık Wi-Fi kullanıyor. ARP zehirleme, evil twin ve DNS sahteciliği
-risklerine karşı her biri farklı katmanda olan en az dört önlem önerin ve hangi tehdidi karşıladığını belirtin.</p>
+<p><b>Soru:</b> Bir şirket çalışanları sık sık halka açık Wi-Fi kullanıyor. ARP zehirleme, evil twin ve DNS sahteciliği risklerine karşı her biri farklı katmanda olan en az dört önlem önerin ve hangi tehdidi karşıladığını belirtin.</p>
 <p><b>Çözüm:</b></p>
 <table>
   <tr><th>Önlem</th><th>Katman</th><th>Karşıladığı tehdit</th></tr>
@@ -412,19 +342,18 @@ risklerine karşı her biri farklı katmanda olan en az dört önlem önerin ve 
   <tr><td>Phishing'e dayanıklı MFA (FIDO2)</td><td>Kimlik</td><td>Sahte giriş sayfası ile parola çalma</td></tr>
   <tr><td>EDR + cihaz güvenlik duvarı</td><td>Uç nokta</td><td>Aynı ağdaki cihazlardan gelen bağlantılar</td></tr>
 </table>
-<p><b>Sonuç:</b> Yerel ağın güvenilmez olduğu varsayılır (Zero Trust düşüncesi, Ders 24); güvenlik ağdan değil uçtan uca
-kriptografiden ve kimlikten gelir.</p>
-<p><b>Sık yapılan hata:</b> "Wi-Fi parolalı, demek ki güvenli" sanmak — WPA2-PSK'de parolayı bilen herkes ağın içindedir.</p>
+<p><b>Sonuç:</b> Yerel ağın güvenilmez olduğu varsayılır (Zero Trust düşüncesi, Ders 24). Güvenlik ağdan gelmez. Güvenlik, uçtan uca kriptografiden ve kimlikten gelir.</p>
+<p><b>Sık yapılan hata:</b> "Wi-Fi parolalı, demek ki güvenli" sanmak. WPA2-PSK'de parolayı bilen herkes ağın içindedir.</p>
 </div>
 
 <h2>📝 Alıştırmalar</h2>
 <ol>
   <li>ARP zehirlemesi neden internet üzerinden uzak bir hedefe yapılamaz?
-    <details><summary>Cevabı göster</summary>ARP yalnızca aynı yayın alanında çalışır; yönlendiriciler ARP paketlerini iletmez.</details></li>
+    <details><summary>Cevabı göster</summary>ARP yalnızca aynı yayın alanında çalışır. Yönlendiriciler ARP paketlerini iletmez.</details></li>
   <li>DNSSEC hangi güvenlik hedefini sağlar, hangisini sağlamaz?
-    <details><summary>Cevabı göster</summary>Bütünlük ve kaynak doğrulama sağlar; gizlilik sağlamaz (sorgular hâlâ okunabilir). Gizlilik için DoT/DoH.</details></li>
+    <details><summary>Cevabı göster</summary>Bütünlük ve kaynak doğrulama sağlar. Gizlilik sağlamaz; sorgular hâlâ okunabilir. Gizlilik için DoT/DoH gerekir.</details></li>
   <li>SYN cookies SYN flood'a karşı nasıl korur?
-    <details><summary>Cevabı göster</summary>Sunucu yarım açık bağlantı için bellek ayırmaz; durum bilgisini SYN-ACK'in sıra numarasına kodlar, yalnızca geçerli ACK gelince bağlantıyı oluşturur.</details></li>
+    <details><summary>Cevabı göster</summary>Sunucu yarım açık bağlantı için bellek ayırmaz. Durum bilgisini SYN-ACK'in sıra numarasına kodlar. Bağlantıyı yalnızca geçerli ACK geldiğinde oluşturur.</details></li>
   <li>Wireshark'ta yalnızca 192.168.1.1'den gelen ARP yanıtlarını gösteren filtreyi yazın.
     <details><summary>Cevabı göster</summary><code>arp.opcode == 2 &amp;&amp; arp.src.proto_ipv4 == 192.168.1.1</code></details></li>
   <li>Dynamic ARP Inspection hangi veriye dayanarak karar verir?
@@ -434,11 +363,11 @@ kriptografiden ve kimlikten gelir.</p>
 <div class="sum-box">
 <b>📌 Özet</b>
 <ul>
-  <li>Temel ağ protokolleri kimlik doğrulama içermez; bu, sahtecilik ve MITM'e kapı açar.</li>
-  <li>ARP zehirleme yerel ağla sınırlıdır; DHCP snooping + DAI, 802.1X ve izleme ile önlenir/tespit edilir.</li>
+  <li>Temel ağ protokolleri kimlik doğrulama içermez. Bu durum sahteciliğe ve MITM'e kapı açar.</li>
+  <li>ARP zehirleme yerel ağla sınırlıdır. DHCP snooping + DAI, 802.1X ve izleme ile önlenir veya tespit edilir.</li>
   <li>DNS için: port/TXID rastgeleleştirme, DNSSEC (bütünlük), DoT/DoH (gizlilik).</li>
   <li>MITM'e karşı en güçlü savunma: doğru doğrulanan uçtan uca şifreleme (TLS + HSTS, VPN).</li>
-  <li>Wireshark, savunmacının en önemli teşhis aracıdır — yalnızca yetkili ağlarda kullanın.</li>
+  <li>Wireshark, savunmacının en önemli teşhis aracıdır. Yalnızca yetkili ağlarda kullanın.</li>
 </ul>
 </div>
 
@@ -458,7 +387,7 @@ kriptografiden ve kimlikten gelir.</p>
   <a href="/blog/siber/data7/index.html">Ders 7: Firewall, IDS ve IPS →</a>
 </div>
             </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

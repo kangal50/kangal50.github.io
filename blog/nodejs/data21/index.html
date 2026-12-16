@@ -27,24 +27,24 @@ svg text{font-family:Arial,sans-serif}
 <li><b>Image</b>, <b>container</b>, <b>layer</b> ve <b>registry</b> kavramlarını,</li>
 <li>Bir Node.js uygulaması için Dockerfile yazmayı ve <b>katman önbelleğini</b> (layer cache) doğru kullanmayı,</li>
 <li><b>Multi-stage build</b> ile küçük ve güvenli production image'ı üretmeyi,</li>
-<li><code>docker-compose</code> ile Node + MongoDB + Redis'i birlikte ayağa kaldırmayı,</li>
+<li><code>docker-compose</code> ile Node + MongoDB + Redis'i birlikte başlatmayı,</li>
 <li>Port eşleme, ortam değişkenleri, volume'ler, healthcheck ve <b>graceful shutdown</b>'ı.</li>
 </ul></div>
 
-<h2>1. Sezgi: Konteyner Gemisi</h2>
+<h2>1. Neden Docker?</h2>
 <div class="intuition">
-<p>"Benim bilgisayarımda çalışıyordu!" cümlesinin sebebi ortam farklarıdır: farklı Node sürümü, eksik sistem kütüphanesi, farklı işletim sistemi. Konteyner taşımacılığından önce her yük farklı şekilde paketlenirdi; standart konteyner gelince içinde ne olursa olsun her gemi, vinç ve tır onu taşıyabildi.</p>
-<p><b>Docker</b> yazılım için aynısını yapar: uygulamanı, Node sürümünü ve tüm bağımlılıklarını tek bir <b>image</b> (imaj) içine paketlersin; bu image laptop'ta, CI'da ve sunucuda <b>aynı</b> şekilde çalışır.</p>
+<p>"Benim bilgisayarımda çalışıyordu!" sorununun nedeni ortam farklarıdır. Farklı Node sürümü, eksik sistem kütüphanesi ve farklı işletim sistemi bu farkları oluşturur.</p>
+<p><b>Docker</b>, uygulamayı, Node sürümünü ve tüm bağımlılıkları tek bir <b>image</b> (imaj) içinde paketler. Bu image laptopta, CI ortamında ve sunucuda aynı şekilde çalışır.</p>
 </div>
 <table>
-<tr><th>Kavram</th><th>Tanım</th><th>Benzetme</th></tr>
-<tr><td><b>Image</b></td><td>Uygulama + çalışma ortamının salt okunur şablonu</td><td>Sınıf / kalıp</td></tr>
-<tr><td><b>Container</b></td><td>Image'dan başlatılmış, izole çalışan süreç</td><td>Nesne / kalıptan çıkan ürün</td></tr>
-<tr><td><b>Layer</b></td><td>Dockerfile'daki her talimatın ürettiği dosya sistemi farkı; önbelleğe alınır</td><td>Pastanın katları</td></tr>
-<tr><td><b>Registry</b></td><td>Image deposu (Docker Hub, GHCR, ECR)</td><td>npm registry'nin image karşılığı</td></tr>
-<tr><td><b>Volume</b></td><td>Container silinse de kalan kalıcı veri alanı</td><td>Harici disk</td></tr>
+<tr><th>Kavram</th><th>Tanım</th><th>Örnek</th></tr>
+<tr><td><b>Image</b></td><td>Uygulama ile çalışma ortamının salt okunur şablonu</td><td><code>my-api:1.0</code></td></tr>
+<tr><td><b>Container</b></td><td>Image'dan başlatılmış, izole çalışan süreç</td><td><code>docker run</code> ile başlatılan <code>api</code></td></tr>
+<tr><td><b>Layer</b> (katman)</td><td>Dockerfile'daki her talimatın ürettiği dosya sistemi farkı; önbelleğe alınır</td><td><code>COPY package*.json</code> adımının ürettiği katman</td></tr>
+<tr><td><b>Registry</b></td><td>Image deposu</td><td>Docker Hub, GHCR, ECR</td></tr>
+<tr><td><b>Volume</b></td><td>Container silinse de kalan kalıcı veri alanı</td><td><code>mongo-data</code> (MongoDB verileri)</td></tr>
 </table>
-<p><b>Sanal makineden farkı:</b> VM tam bir işletim sistemi çekirdeği çalıştırır (GB'lar, dakikalar); container ana makinenin çekirdeğini paylaşır, yalnızca süreç ve dosya sistemi izoledir (MB'lar, saniyeler).</p>
+<p><b>Sanal makineden farkı:</b> Sanal makine (VM) ayrı bir işletim sistemi çekirdeği çalıştırır. Boyutu GB düzeyindedir ve açılması dakikalar sürer. Container ana makinenin çekirdeğini paylaşır. Yalnızca süreç ve dosya sistemi izoledir. Boyutu MB düzeyindedir ve saniyeler içinde başlar.</p>
 
 <h2>2. İlk Dockerfile</h2>
 <pre># Dockerfile
@@ -82,27 +82,27 @@ docker run -d -p 8080:3000 --name api \
 docker logs -f api                     # logları izle
 docker exec -it api sh                 # container içine kabuk
 docker stop api &amp;&amp; docker rm api</pre>
-<p><b>Not:</b> Eski örneklerde sık görülen <code>node:18-alpine</code> artık kullanılmamalı; Node 18'in desteği Nisan 2025'te sona erdi. Yeni projelerde güncel bir LTS sürümü (ör. <code>node:22-alpine</code> veya <code>node:24-alpine</code>) kullan ve etiketi sabitle (<code>latest</code> kullanma).</p>
+<p><b>Not:</b> Eski örneklerde sık görülen <code>node:18-alpine</code> artık kullanılmaz. Node 18 desteği Nisan 2025'te sona erdi. Yeni projelerde güncel bir LTS sürümü kullanın (ör. <code>node:22-alpine</code> veya <code>node:24-alpine</code>). Etiketi sabitleyin; <code>latest</code> kullanmayın.</p>
 
 <h3>Talimatlar</h3>
 <table>
 <tr><th>Talimat</th><th>Görev</th></tr>
 <tr><td><code>FROM</code></td><td>Temel image</td></tr>
 <tr><td><code>WORKDIR</code></td><td>Çalışma dizini (yoksa oluşturur)</td></tr>
-<tr><td><code>COPY</code></td><td>Build bağlamından image'a dosya kopyala</td></tr>
-<tr><td><code>RUN</code></td><td>Build sırasında komut çalıştır (yeni layer)</td></tr>
+<tr><td><code>COPY</code></td><td>Build bağlamından image'a dosya kopyalar</td></tr>
+<tr><td><code>RUN</code></td><td>Build sırasında komut çalıştırır (yeni layer oluşturur)</td></tr>
 <tr><td><code>ENV</code></td><td>Ortam değişkeni</td></tr>
-<tr><td><code>EXPOSE</code></td><td>Dinlenen portu belgeler (portu kendisi açmaz!)</td></tr>
-<tr><td><code>USER</code></td><td>Sonraki komutları hangi kullanıcıyla çalıştır</td></tr>
+<tr><td><code>EXPOSE</code></td><td>Dinlenen portu belgeler; portu kendisi açmaz</td></tr>
+<tr><td><code>USER</code></td><td>Sonraki komutları hangi kullanıcıyla çalıştırır</td></tr>
 <tr><td><code>CMD</code></td><td>Container'ın varsayılan başlangıç komutu (exec formu: JSON dizi)</td></tr>
-<tr><td><code>HEALTHCHECK</code></td><td>Container'ın sağlıklı olup olmadığını periyodik test eden komut</td></tr>
+<tr><td><code>HEALTHCHECK</code></td><td>Container'ın sağlıklı olup olmadığını periyodik olarak test eden komut</td></tr>
 </table>
 
 <h2>3. Katman Önbelleği</h2>
-<p>Docker her talimatı bir katman olarak önbelleğe alır. Bir talimatın girdisi (kopyalanan dosyalar veya komut metni) değişmemişse önbellekten kullanılır; <b>bir katman değişirse, ondan sonraki tüm katmanlar yeniden oluşturulur</b>. Bu yüzden sık değişen şeyler (kaynak kod) sona, seyrek değişenler (bağımlılıklar) başa yazılır.</p>
+<p>Docker her talimatı bir katman olarak önbelleğe alır. Bir talimatın girdisi (kopyalanan dosyalar veya komut metni) değişmemişse önbellekten kullanılır. <b>Bir katman değişirse, ondan sonraki tüm katmanlar yeniden oluşturulur.</b> Bu yüzden sık değişen şeyler (kaynak kod) sona yazılır. Seyrek değişen şeyler (bağımlılıklar) başa yazılır.</p>
 
 <h2>4. Multi-stage Build</h2>
-<p>TypeScript derlemek veya frontend build'i yapmak için devDependencies (tsc, vite…) gerekir, ama production'da gerekmez. <b>Multi-stage build</b>: bir aşamada derle, sonraki aşamaya yalnızca çıktıyı kopyala.</p>
+<p>TypeScript derlemek veya frontend build almak için devDependencies (tsc, vite…) gerekir. Production ortamında bunlara ihtiyaç yoktur. <b>Multi-stage build</b> bu sorunu çözer. Bir aşamada derleme yapılır. Sonraki aşamaya yalnızca çıktı kopyalanır.</p>
 <pre># ---------- 1. aşama: build ----------
 FROM node:22-alpine AS build
 WORKDIR /app
@@ -129,10 +129,10 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
   CMD wget -qO- http://localhost:3000/health || exit 1
 CMD ["node", "dist/index.js"]</pre>
-<p>Son image yalnızca runtime aşamasını içerir: derleyici, kaynak TS dosyaları ve devDependencies yoktur → daha küçük, daha hızlı indirilir, saldırı yüzeyi daha dar.</p>
+<p>Son image yalnızca runtime aşamasını içerir. Derleyici, kaynak TS dosyaları ve devDependencies bu image'da yoktur. Image daha küçük olur ve daha hızlı indirilir. Saldırı yüzeyi de daha dardır.</p>
 
 <h2>5. docker-compose: Node + MongoDB + Redis</h2>
-<p><b>Docker Compose</b>, birden çok container'ı (servis) tek bir YAML dosyasıyla tanımlayıp birlikte başlatır. Compose servisleri ortak bir ağa koyar; her servis diğerine <b>servis adıyla</b> ulaşır (dahili DNS).</p>
+<p><b>Docker Compose</b>, birden fazla container'ı (servis) tek bir YAML dosyasıyla tanımlar ve birlikte başlatır. Compose servisleri ortak bir ağa koyar. Her servis diğerine <b>servis adıyla</b> ulaşır (dahili DNS).</p>
 <pre># docker-compose.yml
 services:
   api:
@@ -170,10 +170,10 @@ docker compose ps                # durum
 docker compose logs -f api       # api logları
 docker compose down              # durdur ve sil (volume'ler kalır)
 docker compose down -v           # volume'leri de sil (VERİ GİDER)</pre>
-<p><b>Not:</b> Eski sürümlerde komut <code>docker-compose</code> (tireli, ayrı program) idi; güncel Docker'da <code>docker compose</code> (eklenti) kullanılır. Dosyanın başındaki <code>version:</code> alanı artık gerekmez.</p>
+<p><b>Not:</b> Eski sürümlerde komut <code>docker-compose</code> idi (tireli, ayrı bir program). Güncel Docker'da <code>docker compose</code> kullanılır (eklenti). Dosyanın başındaki <code>version:</code> alanı artık gerekmez.</p>
 
 <h2>6. Graceful Shutdown</h2>
-<p>Docker bir container'ı durdururken (<code>docker stop</code>, yeni sürüm dağıtımı) ana sürece önce <b>SIGTERM</b> sinyali gönderir, varsayılan 10 saniye bekler, hâlâ kapanmadıysa <b>SIGKILL</b> ile öldürür. <b>Graceful shutdown</b>: SIGTERM gelince yeni bağlantı kabul etmeyi bırakıp devam eden istekleri bitirmek, DB bağlantılarını kapatmak ve sonra çıkmaktır.</p>
+<p>Docker bir container'ı durdururken (<code>docker stop</code>, yeni sürüm dağıtımı) ana sürece önce <b>SIGTERM</b> sinyali gönderir. Varsayılan olarak 10 saniye bekler. Süreç hâlâ kapanmadıysa <b>SIGKILL</b> ile sonlandırır. <b>Graceful shutdown</b>, SIGTERM geldiğinde yeni bağlantı kabul etmeyi bırakmaktır. Devam eden istekleri bitirir, DB bağlantılarını kapatır ve sonra çıkar.</p>
 <pre>const server = app.listen(PORT);
 
 function shutdown(signal) {
@@ -188,10 +188,10 @@ function shutdown(signal) {
 }
 process.on('SIGTERM', () =&gt; shutdown('SIGTERM'));
 process.on('SIGINT', () =&gt; shutdown('SIGINT'));    // Ctrl+C</pre>
-<div class="warn-box"><b>⚠️ PID 1 tuzağı:</b> <code>CMD npm start</code> (veya shell formu <code>CMD node index.js</code>) kullanırsan PID 1 <code>npm</code>/<code>sh</code> olur ve SIGTERM her zaman Node'a iletilmeyebilir → container 10 sn bekleyip SIGKILL ile ölür. Exec formunu kullan: <code>CMD ["node", "src/index.js"]</code>. Alt süreç (zombie) toplama için <code>docker run --init</code> veya compose'ta <code>init: true</code> eklenebilir.</div>
+<div class="warn-box"><b>⚠️ Dikkat: PID 1 sorunu:</b> <code>CMD npm start</code> (veya shell formu <code>CMD node index.js</code>) kullanırsanız PID 1 <code>npm</code> veya <code>sh</code> olur. Bu durumda SIGTERM her zaman Node'a iletilmeyebilir. Container 10 saniye bekler ve SIGKILL ile sonlanır. Exec formunu kullanın: <code>CMD ["node", "src/index.js"]</code>. Alt süreç (zombie) toplamak için <code>docker run --init</code> komutunu kullanın veya compose dosyasında <code>init: true</code> ekleyin.</div>
 
 <h2>✍️ Çözümlü Örnekler</h2>
-<p><i>Not: Bu ortamda Docker kurulu olmadığı için Dockerfile/compose örnekleri burada çalıştırılmadı; Docker dokümantasyonuna göre kontrol edildi. Graceful shutdown kodu Node.js + Express ile gerçekten çalıştırıldı.</i></p>
+<p><i>Not: Bu ortamda Docker kurulu değildi. Dockerfile ve compose örnekleri çalıştırılmadı; Docker dokümantasyonuna göre kontrol edildi. Graceful shutdown kodu Node.js ve Express ile çalıştırıldı.</i></p>
 
 <div class="example">
 <h3>Örnek 1 (kolay) — Hangi katmanlar yeniden oluşur?</h3>
@@ -204,41 +204,41 @@ process.on('SIGINT', () =&gt; shutdown('SIGINT'));    // Ctrl+C</pre>
 <tr><td><code>RUN npm ci</code></td><td><b>önbellek</b> 🎉</td><td><b>yeniden</b> (önceki katman değişti)</td></tr>
 <tr><td><code>COPY . .</code> ve sonrası</td><td><b>yeniden</b></td><td><b>yeniden</b></td></tr>
 </table>
-<div class="result"><b>Sonuç:</b> (a)'da en pahalı adım (<code>npm ci</code>, belki 60 sn) atlanır; build birkaç saniye sürer.</div>
-<div class="pitfall"><b>Sık hata:</b> <code>COPY . .</code>'yı <code>RUN npm ci</code>'den <b>önce</b> yazmak: her kod değişikliği bağımlılıkları sıfırdan kurdurur. Ve <code>.dockerignore</code>'a <code>node_modules</code> yazmamak: yereldeki (macOS için derlenmiş) modüller image'a kopyalanıp Linux'ta native modüllerin (bcrypt, sharp) bozulmasına yol açar.</div>
+<div class="result"><b>Sonuç:</b> (a) durumunda en pahalı adım (<code>npm ci</code>, yaklaşık 60 sn) atlanır. Build birkaç saniye sürer.</div>
+<div class="pitfall"><b>Dikkat:</b> <code>COPY . .</code> komutunu <code>RUN npm ci</code> komutundan önce yazmak, her kod değişikliğinde bağımlılıkları sıfırdan kurdurur. <code>.dockerignore</code> dosyasına <code>node_modules</code> yazmamak da sorun çıkarır. Yerel modüller (macOS için derlenmiş) image'a kopyalanır. Linux'ta native modüller (bcrypt, sharp) bozulur.</div>
 </div>
 
 <div class="example">
 <h3>Örnek 2 (orta) — Multi-stage ile boyut hesabı</h3>
-<p><span class="lbl">Soru:</span> Temsilî değerler: <code>node:22-alpine</code> ≈ 160 MB, tüm bağımlılıklar (dev dahil) 280 MB, yalnızca production bağımlılıkları 60 MB, kaynak + build çıktısı 15 MB, derlenmiş <code>dist/</code> 3 MB. Tek aşamalı (her şeyi kopyalayıp <code>npm ci</code>) ve multi-stage image boyutlarını karşılaştırın.</p>
+<p><span class="lbl">Soru:</span> Örnek değerler: <code>node:22-alpine</code> ≈ 160 MB, tüm bağımlılıklar (dev dahil) 280 MB, yalnızca production bağımlılıkları 60 MB, kaynak + build çıktısı 15 MB, derlenmiş <code>dist/</code> 3 MB. Tek aşamalı (her şeyi kopyalayıp <code>npm ci</code>) ve multi-stage image boyutlarını karşılaştırın.</p>
 <p><span class="lbl">Çözüm:</span></p>
 <ol>
 <li>Tek aşama: 160 + 280 + 15 ≈ <b>455 MB</b>.</li>
 <li>Multi-stage runtime: 160 + 60 + 3 ≈ <b>223 MB</b>.</li>
 <li>Kazanç: (455 − 223) / 455 ≈ <b>%51</b> daha küçük.</li>
 </ol>
-<div class="result"><b>Sonuç:</b> ~455 MB → ~223 MB. Daha küçük image = daha hızlı push/pull, daha hızlı otomatik ölçekleme, saldırıya açık paket sayısı daha az.</div>
-<div class="pitfall"><b>İpucu:</b> Gerçek boyutları <code>docker images</code> ile, katman katman dağılımı <code>docker history my-api:1.0</code> ile gör. <code>-slim</code> (Debian) tabanı da iyi bir seçenektir; Alpine musl libc kullandığı için bazı native modüllerde sorun çıkabilir.</div>
+<div class="result"><b>Sonuç:</b> ~455 MB → ~223 MB. Daha küçük image daha hızlı push ve pull işlemi yapar. Otomatik ölçekleme daha hızlı olur. Saldırıya açık paket sayısı da azalır.</div>
+<div class="pitfall"><b>Not:</b> Gerçek boyutları <code>docker images</code> ile görün. Katman katman dağılımı <code>docker history my-api:1.0</code> ile görün. <code>-slim</code> (Debian) tabanı da iyi bir seçenektir. Alpine musl libc kullandığı için bazı native modüllerde sorun çıkabilir.</div>
 </div>
 
 <div class="example">
 <h3>Örnek 3 (kolay) — <code>localhost</code> neden çalışmıyor?</h3>
 <p><span class="lbl">Soru:</span> Compose ile çalışan API, <code>MONGO_URL=mongodb://localhost:27017/app</code> ile <code>ECONNREFUSED 127.0.0.1:27017</code> hatası veriyor. Neden?</p>
-<p><span class="lbl">Çözüm:</span> Her container'ın kendi ağ ad alanı vardır; API container'ı içindeki <code>localhost</code>, <b>API container'ının kendisidir</b>. MongoDB başka bir container'da çalışıyor. Compose ağında ona servis adıyla ulaşılır.</p>
-<div class="result"><b>Sonuç:</b> <code>MONGO_URL=mongodb://mongo:27017/app</code>. (Tersi: kendi bilgisayarından, compose dışında çalışan bir Node uygulaması Mongo'ya, port eşlenmişse <code>localhost:27017</code> ile bağlanır.)</div>
-<div class="pitfall"><b>İpucu:</b> Aynı sebeple container içinde dinleyen sunucu <code>127.0.0.1</code>'e değil <code>0.0.0.0</code>'a (tüm arayüzler) bağlanmalıdır; <code>app.listen(3000)</code> varsayılan olarak zaten tüm arayüzleri dinler, ama <code>app.listen(3000, '127.0.0.1')</code> yazarsan port eşlemesi çalışmaz.</div>
+<p><span class="lbl">Çözüm:</span> Her container'ın kendi ağ ad alanı vardır. API container'ı içindeki <code>localhost</code>, API container'ının kendisidir. MongoDB başka bir container'da çalışıyor. Compose ağında ona servis adıyla ulaşılır.</p>
+<div class="result"><b>Sonuç:</b> <code>MONGO_URL=mongodb://mongo:27017/app</code>. Tersi durumda, compose dışında çalışan bir Node uygulaması Mongo'ya, port eşlenmişse <code>localhost:27017</code> ile bağlanır.</div>
+<div class="pitfall"><b>Not:</b> Container içinde dinleyen sunucu <code>127.0.0.1</code> yerine <code>0.0.0.0</code> adresine (tüm arayüzler) bağlanmalıdır. <code>app.listen(3000)</code> varsayılan olarak tüm arayüzleri dinler. Ancak <code>app.listen(3000, '127.0.0.1')</code> yazarsanız port eşlemesi çalışmaz.</div>
 </div>
 
 <div class="example">
 <h3>Örnek 4 (kolay) — Port eşleme</h3>
 <p><span class="lbl">Soru:</span> <code>ports: ["8080:3000"]</code> ayarında (a) tarayıcıda hangi adres açılır? (b) Aynı makinede ikinci bir kopya <code>"8080:3000"</code> ile başlatılırsa? (c) <code>EXPOSE 3000</code> tek başına portu dışarı açar mı?</p>
-<p><span class="lbl">Çözüm:</span> Biçim <b>HOST:CONTAINER</b>'dır.</p>
+<p><span class="lbl">Çözüm:</span> Biçim <b>HOST:CONTAINER</b> şeklindedir.</p>
 <ol>
-<li>(a) <code>http://localhost:8080</code> → container'ın 3000 portuna iletilir.</li>
-<li>(b) Host'un 8080 portu dolu → <code>port is already allocated</code> hatası. İkinciyi <code>"8081:3000"</code> yap; container içindeki portlar çakışmaz çünkü her container izoledir.</li>
-<li>(c) Hayır; <code>EXPOSE</code> yalnızca belgelemedir. Dışarı açmak için <code>-p</code> / <code>ports</code> gerekir.</li>
+<li>(a) <code>http://localhost:8080</code> açılır. İstek container'ın 3000 portuna iletilir.</li>
+<li>(b) Host'un 8080 portu doludur. <code>port is already allocated</code> hatası alınır. İkinci kopya için <code>"8081:3000"</code> yazın. Container içindeki portlar çakışmaz, çünkü her container izoledir.</li>
+<li>(c) Hayır. <code>EXPOSE</code> yalnızca belgelemedir. Portu dışarı açmak için <code>-p</code> veya <code>ports</code> gerekir.</li>
 </ol>
-<div class="pitfall"><b>Güvenlik ipucu:</b> Veritabanı servislerine (<code>mongo</code>, <code>redis</code>) production'da <code>ports</code> verme; API onlara dahili ağdan ulaşır. Port açmak gerekiyorsa <code>"127.0.0.1:27017:27017"</code> ile yalnızca yerel arayüze bağla.</div>
+<div class="pitfall"><b>Dikkat:</b> Veritabanı servislerine (<code>mongo</code>, <code>redis</code>) production ortamında <code>ports</code> vermeyin. API onlara dahili ağdan ulaşır. Port açmanız gerekirse <code>"127.0.0.1:27017:27017"</code> kullanın. Bu ayar portu yalnızca yerel arayüze bağlar.</div>
 </div>
 
 <div class="example">
@@ -257,26 +257,26 @@ exit=0
 istemci: bitti 1057 ms        ← SIGTERM'den SONRA bile devam eden istek tamamlandı
 # kapanıştan sonra yeni curl → bağlantı reddedildi</pre>
 <ol>
-<li><code>server.close()</code> dinlemeyi hemen bırakır (yeni bağlantılar reddedilir) ama açık istekleri bitirmesini bekler.</li>
-<li>İstek 1 sn'de bitince callback çalışır, kaynaklar kapatılır, çıkış kodu 0.</li>
-<li>Dinleyici olmasaydı: Node SIGTERM'de anında sonlanır; istemci cevap yerine bağlantı hatası (<code>socket hang up</code>) alırdı.</li>
+<li><code>server.close()</code> dinlemeyi hemen bırakır. Yeni bağlantılar reddedilir. Açık istekleri bitirmesini bekler.</li>
+<li>İstek 1 sn'de biter ve callback çalışır. Kaynaklar kapatılır. Çıkış kodu 0 olur.</li>
+<li>Dinleyici olmasaydı Node, SIGTERM ile hemen sonlanırdı. İstemci cevap yerine bağlantı hatası (<code>socket hang up</code>) alırdı.</li>
 </ol>
-<div class="pitfall"><b>Dikkat:</b> Keep-alive bağlantıları <code>server.close</code>'u geciktirebilir; Node 19+ <code>close()</code> boştaki keep-alive bağlantıları da kapatır, gerekirse <code>server.closeIdleConnections()</code> kullan. Zaman aşımı (yukarıda 8 sn) Docker'ın SIGKILL süresinden kısa olmalı; uzun işler için <code>docker stop -t 30</code> / compose <code>stop_grace_period</code>.</div>
+<div class="pitfall"><b>Dikkat:</b> Keep-alive bağlantıları <code>server.close</code> işlemini geciktirebilir. Node 19+ sürümünde <code>close()</code> boştaki keep-alive bağlantılarını da kapatır. Gerekirse <code>server.closeIdleConnections()</code> kullanın. Zaman aşımı (yukarıda 8 sn) Docker'ın SIGKILL süresinden kısa olmalıdır. Uzun işler için <code>docker stop -t 30</code> komutunu veya compose dosyasında <code>stop_grace_period</code> alanını kullanın.</div>
 </div>
 
 <div class="example">
 <h3>Örnek 6 (zor) — Container sürekli yeniden başlıyor</h3>
-<p><span class="lbl">Soru:</span> <code>docker compose ps</code>'te <code>api</code> servisi "Restarting (1)" durumunda. Sistematik olarak nasıl hata ayıklarsın?</p>
+<p><span class="lbl">Soru:</span> <code>docker compose ps</code> çıktısında <code>api</code> servisi "Restarting (1)" durumunda. Sistematik olarak nasıl hata ayıklarsınız?</p>
 <p><span class="lbl">Çözüm:</span></p>
 <ol>
-<li><b>Logları oku:</b> <code>docker compose logs --tail=50 api</code>. Çıkış kodu 1 = uygulama hatası (ör. <code>Cannot find module 'express'</code>, <code>ECONNREFUSED mongo:27017</code>).</li>
-<li><code>Cannot find module</code> → <code>npm ci</code> adımı veya <code>--omit=dev</code> ile runtime'da gereken bir paketin devDependencies'te kalması; <code>.dockerignore</code>/<code>COPY</code> yollarını kontrol et.</li>
-<li><code>ECONNREFUSED mongo</code> → Mongo henüz hazır değilken API başladı: <code>depends_on</code> + <code>condition: service_healthy</code> ve uygulamada bağlantı için yeniden deneme (retry) ekle.</li>
-<li>Çıkış kodu <b>137</b> = 128 + 9 (SIGKILL) → genelde bellek sınırı (OOM). <code>docker inspect api --format '{{.State.OOMKilled}}'</code> ile doğrula.</li>
-<li>İçeriden bak: <code>docker compose run --rm api sh</code> ile aynı image'da kabuk aç, <code>ls</code>, <code>env</code>, <code>node -e "require('express')"</code> dene.</li>
+<li><b>Logları okuyun:</b> <code>docker compose logs --tail=50 api</code>. Çıkış kodu 1, uygulama hatası demektir (ör. <code>Cannot find module 'express'</code>, <code>ECONNREFUSED mongo:27017</code>).</li>
+<li><code>Cannot find module</code> hatasında <code>npm ci</code> adımını ve <code>--omit=dev</code> ayarını kontrol edin. Runtime'da gereken bir paket devDependencies içinde kalmış olabilir. <code>.dockerignore</code> ve <code>COPY</code> yollarını da kontrol edin.</li>
+<li><code>ECONNREFUSED mongo</code> hatasında API, Mongo hazır olmadan başlamıştır. <code>depends_on</code> ve <code>condition: service_healthy</code> kullanın. Uygulamaya bağlantı için yeniden deneme (retry) ekleyin.</li>
+<li>Çıkış kodu <b>137</b> = 128 + 9 (SIGKILL). Genellikle bellek sınırı (OOM) nedeniyledir. <code>docker inspect api --format '{{.State.OOMKilled}}'</code> komutuyla doğrulayın.</li>
+<li>İçeriden bakın: <code>docker compose run --rm api sh</code> ile aynı image'da kabuk açın. <code>ls</code>, <code>env</code> ve <code>node -e "require('express')"</code> komutlarını deneyin.</li>
 </ol>
-<div class="result"><b>Sonuç:</b> Kural: önce log → çıkış kodu (1 uygulama, 137 SIGKILL/OOM, 143 = 128 + 15 SIGTERM) → bağımlı servisler → ortam değişkenleri.</div>
-<div class="pitfall"><b>Sık hata:</b> <code>.env</code> dosyasını <code>.dockerignore</code>'a ekleyip (doğru!) sonra ortam değişkenlerini compose'a vermeyi unutmak. Çözüm: <code>env_file: .env</code> veya <code>environment:</code> bloğu; gizli anahtarları image'ın içine asla gömme.</div>
+<div class="result"><b>Sonuç:</b> Önce logu okuyun. Sonra çıkış kodunu inceleyin: 1 uygulama hatası, 137 SIGKILL (genellikle OOM), 143 = 128 + 15 SIGTERM. Ardından bağımlı servislere ve ortam değişkenlerine bakın.</div>
+<div class="pitfall"><b>Dikkat:</b> <code>.env</code> dosyasını <code>.dockerignore</code> dosyasına eklemek doğrudur. Ancak ortam değişkenlerini compose dosyasına vermeyi unutmayın. Çözüm: <code>env_file: .env</code> veya <code>environment:</code> bloğunu kullanmak. Gizli anahtarları asla image'ın içine gömmeyin.</div>
 </div>
 
 <h2>📝 Alıştırmalar</h2>
@@ -286,7 +286,7 @@ istemci: bitti 1057 ms        ← SIGTERM'den SONRA bile devam eden istek tamaml
 COPY . .
 RUN npm install
 CMD npm start</pre>
-<details><summary>Cevabı göster</summary><p>(1) <code>latest</code> etiketi tekrarlanabilir değil ve büyük; sabit bir LTS + alpine/slim kullan. (2) <code>COPY . .</code> bağımlılık kurulumundan önce → önbellek kullanılamaz; ayrıca <code>WORKDIR</code> yok, <code>.dockerignore</code> olmadan <code>node_modules</code>/<code>.env</code> kopyalanır; <code>npm install</code> yerine <code>npm ci --omit=dev</code>. (3) <code>CMD npm start</code> shell formu + npm PID 1 → SIGTERM sorunları; <code>CMD ["node", "src/index.js"]</code>. Bonus: <code>USER node</code> eksik (root çalışıyor).</p></details></li>
+<details><summary>Cevabı göster</summary><p>(1) <code>latest</code> etiketi tekrarlanabilir değildir ve image büyüktür. Sabit bir LTS sürümü ve alpine veya slim tabanı kullanın. (2) <code>COPY . .</code> bağımlılık kurulumundan önce yazılmıştır. Önbellek kullanılamaz. <code>WORKDIR</code> yoktur. <code>.dockerignore</code> olmadan <code>node_modules</code> ve <code>.env</code> kopyalanır. <code>npm install</code> yerine <code>npm ci --omit=dev</code> kullanın. (3) <code>CMD npm start</code> shell formundadır ve npm PID 1 olur. SIGTERM sorunları çıkar. <code>CMD ["node", "src/index.js"]</code> kullanın. Bonus: <code>USER node</code> yoktur. Container root olarak çalışır.</p></details></li>
 <li><p>Compose dosyasına <code>postgres:16</code> servisi ekleyin: parola ortam değişkeniyle, veri kalıcı volume'de; API'nin bağlantı URL'sini yazın.</p>
 <details><summary>Cevabı göster</summary><pre>  db:
     image: postgres:16
@@ -300,24 +300,25 @@ CMD npm start</pre>
 # volumes:
 #   pg-data:</pre></details></li>
 <li><p><code>docker compose down</code> sonrası MongoDB verileri duruyor, <code>down -v</code> sonrası gidiyor. Neden?</p>
-<details><summary>Cevabı göster</summary><p>Veri, isimli volume <code>mongo-data</code>'da tutuluyor; <code>down</code> container'ları ve ağı siler ama volume'leri bırakır. <code>-v</code> isimli volume'leri de siler.</p></details></li>
-<li><p>Bir container 143 koduyla çıktı. Ne anlama gelir; graceful shutdown doğru çalışıyorsa kaç olmalıydı?</p>
-<details><summary>Cevabı göster</summary><p>143 = 128 + 15 → süreç SIGTERM ile sonlandı ve sinyali yakalayıp kendi çıkış kodunu vermedi. Shutdown handler <code>process.exit(0)</code> çağırıyorsa çıkış kodu 0 olmalıydı.</p></details></li>
+<details><summary>Cevabı göster</summary><p>Veri, isimli volume <code>mongo-data</code> içinde tutulur. <code>down</code> container'ları ve ağı siler, volume'leri bırakır. <code>-v</code> ise isimli volume'leri de siler.</p></details></li>
+<li><p>Bir container 143 koduyla çıktı. Ne anlama gelir? Graceful shutdown doğru çalışıyorsa çıkış kodu kaç olmalıydı?</p>
+<details><summary>Cevabı göster</summary><p>143 = 128 + 15. Süreç SIGTERM ile sonlandı. Süreç sinyali yakalayıp kendi çıkış kodunu vermedi. Shutdown handler <code>process.exit(0)</code> çağırıyorsa çıkış kodu 0 olmalıydı.</p></details></li>
 </ol>
 
 <div class="summary-box"><b>📌 Özet</b>
 <ul>
-<li>Image = şablon, container = çalışan örnek, layer = önbelleğe alınan adım, volume = kalıcı veri.</li>
-<li>Dockerfile sırası: <code>package*.json</code> → <code>npm ci</code> → kaynak kod (önbellek dostu); <code>.dockerignore</code> şart.</li>
-<li>Multi-stage: build aşamasında derle, runtime'a yalnızca <code>dist</code> + prod bağımlılıkları; <code>USER node</code>.</li>
-<li>Compose: servisler birbirine <b>servis adıyla</b> ulaşır; <code>ports</code> = HOST:CONTAINER; <code>EXPOSE</code> port açmaz.</li>
-<li>SIGTERM → <code>server.close()</code> → kaynakları kapat → <code>exit(0)</code>; exec formu <code>CMD ["node", …]</code>.</li>
-<li>Hata ayıklama: <code>logs</code>, çıkış kodu (1 / 137 / 143), <code>exec</code>/<code>run … sh</code>.</li>
+<li>Image şablondur, container çalışan örnektir, layer önbelleğe alınan adımdır, volume kalıcı veridir.</li>
+<li>Dockerfile sırası: <code>package*.json</code>, <code>npm ci</code>, kaynak kod (önbellek dostu). <code>.dockerignore</code> zorunludur.</li>
+<li>Multi-stage build: build aşamasında derleyin, runtime aşamasına yalnızca <code>dist</code> ve prod bağımlılıklarını kopyalayın. <code>USER node</code> kullanın.</li>
+<li>Compose: servisler birbirine <b>servis adıyla</b> ulaşır. <code>ports</code> alanı HOST:CONTAINER biçimindedir. <code>EXPOSE</code> port açmaz.</li>
+<li>SIGTERM, <code>server.close()</code>, kaynakların kapatılması, <code>exit(0)</code> sırasıyla gerçekleşir. Exec formu <code>CMD ["node", …]</code> kullanın.</li>
+<li>Hata ayıklama: <code>logs</code>, çıkış kodu (1 / 137 / 143), <code>exec</code> ve <code>run … sh</code>.</li>
 </ul></div>
 
 <div class="lesson-nav"><a href="/blog/nodejs/data20/index.html">← 20. Testing — Jest + Supertest</a><a href="/blog/nodejs/index.html">📚 Ders ana sayfası</a><a href="/blog/nodejs/data22/index.html">22. CI/CD ve Monitoring →</a></div>
 
-</div></article></div></div>
+</div>
+</article></div></div>
 <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>

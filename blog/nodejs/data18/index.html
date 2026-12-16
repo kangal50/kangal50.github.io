@@ -20,11 +20,11 @@
 <li>Birden çok sunucuda Redis adapter ile ölçeklemek</li>
 </ul></div>
 
-<h2>0. Sezgi: Mektup mu telefon mu?</h2>
-<p>HTTP bir mektuplaşmadır: istemci her seferinde yeni bir mektup (istek) yazar, sunucu cevap verir ve bağlantı biter. Sunucu, istemci sormadan bir şey <i>söyleyemez</i>. Chat'te yeni mesaj var mı diye her saniye sormak (<b>polling</b>) hem israftır hem de gecikmelidir. <b>WebSocket</b> ise açık bir telefon hattıdır: bağlantı bir kez kurulur, iki taraf da istediği an konuşabilir.</p>
+<h2>0. Neden WebSocket?</h2>
+<p>HTTP'de istemci her seferinde bir istek gönderir. Sunucu cevap verir ve bağlantı kapanır. Sunucu, istemci istemeden veri gönderemez. Chat'te yeni mesaj olup olmadığını her saniye sormak (<b>polling</b>) hem gereksiz istek üretir hem de gecikmeye yol açar. <b>WebSocket</b> ise bağlantıyı bir kez kurar. Bağlantı açık kalır ve iki taraf istediği zaman veri gönderebilir.</p>
 
 <h2>1. WebSocket Protokolü</h2>
-<p>HTTP'nin aksine WebSocket <b>çift yönlü (full-duplex) ve kalıcı</b> bir bağlantıdır. Önce normal bir HTTP isteğiyle “<b>Upgrade</b>” el sıkışması yapılır; sunucu <code>101 Switching Protocols</code> ile kabul edince aynı TCP bağlantısı üzerinde <b>frame</b> (çerçeve) tabanlı mesajlaşmaya geçilir. URI şeması: <code>ws://</code> veya TLS ile şifreli <code>wss://</code> (production'da her zaman <code>wss://</code>).</p>
+<p>WebSocket, HTTP'den farklı olarak <b>çift yönlü (full-duplex) ve kalıcı</b> bir bağlantıdır. Önce normal bir HTTP isteğiyle "<b>Upgrade</b>" el sıkışması yapılır. Sunucu <code>101 Switching Protocols</code> ile kabul edince aynı TCP bağlantısı üzerinde <b>frame</b> (çerçeve) tabanlı mesajlaşmaya geçilir. URI şeması: <code>ws://</code> veya TLS ile şifreli <code>wss://</code>. Production ortamında her zaman <code>wss://</code> kullan.</p>
 <pre>GET /chat HTTP/1.1
 Host: api.app.com
 Upgrade: websocket
@@ -43,8 +43,8 @@ Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=</pre>
 <tr><td>Server push yok</td><td>Server istemciye anlık veri gönderir</td></tr>
 </table>
 
-<h2>2. Socket.io — Üst Katman</h2>
-<p><b>Socket.io</b>, WebSocket üzerine kurulu bir kütüphanedir (kendi protokolü vardır; düz bir WebSocket istemcisi Socket.io sunucusuna bağlanamaz). Sağladıkları: <b>olay adlı</b> mesajlar (<code>emit('chat:message', veri)</code>), otomatik yeniden bağlanma (reconnection), room/namespace, onay (acknowledgment) ve WebSocket kullanılamayan ağlarda <b>HTTP long-polling</b>'e geri düşme (fallback).</p>
+<h2>2. Socket.io: Üst Katman</h2>
+<p><b>Socket.io</b>, WebSocket üzerine kurulu bir kütüphanedir. Kendi protokolü vardır. Düz bir WebSocket istemcisi Socket.io sunucusuna bağlanamaz. Socket.io şunları sağlar: <b>olay adlı</b> mesajlar (<code>emit('chat:message', veri)</code>), otomatik yeniden bağlanma (reconnection), room ve namespace, onay (acknowledgment) ve WebSocket kullanılamayan ağlarda <b>HTTP long-polling</b>'e geri dönme (fallback).</p>
 
 <pre>npm install socket.io
 
@@ -68,8 +68,8 @@ io.on('connection', (socket) =&gt; {             // her istemci için bir socket
 
 server.listen(3000);                          // app.listen DEĞİL, server.listen</pre>
 
-<h2>3. Frontend Bağlantı</h2>
-<p>İstemci kütüphanesi, Socket.io sunucusu tarafından otomatik olarak <code>/socket.io/socket.io.js</code> adresinden sunulur; CDN kullanacaksan sürümü tam yaz (ör. <code>https://cdn.socket.io/4.8.1/socket.io.min.js</code>). Paket yöneticisiyle: <code>npm i socket.io-client</code>.</p>
+<h2>3. Frontend Bağlantısı</h2>
+<p>Socket.io sunucusu istemci kütüphanesini <code>/socket.io/socket.io.js</code> adresinden otomatik sunar. CDN kullanacaksan sürümü tam yaz (ör. <code>https://cdn.socket.io/4.8.1/socket.io.min.js</code>). Paket yöneticisiyle kurmak için: <code>npm i socket.io-client</code>.</p>
 <pre>&lt;script src="/socket.io/socket.io.js"&gt;&lt;/script&gt;
 &lt;script&gt;
 const socket = io('https://api.app.com', { auth: { token: 'jwt-here' } });
@@ -83,8 +83,8 @@ document.getElementById('send').onclick = () =&gt; {
 };
 &lt;/script&gt;</pre>
 
-<h2>4. Rooms — Grup Mesajlaşma</h2>
-<p><b>Room</b> (oda), sunucu tarafında socket'leri gruplamak için kullanılan bir etikettir; istemci odaları göremez, yalnızca sunucu <code>join/leave</code> yapar (aşağıdaki örnekte istemci olay gönderir, katılma kararını sunucu verir; gerçek uygulamada istemcinin o odaya girmeye yetkisi olup olmadığını mutlaka kontrol et). Her socket otomatik olarak kendi <code>socket.id</code>'si adındaki odadadır (birebir mesaj için).</p>
+<h2>4. Rooms: Grup Mesajlaşma</h2>
+<p><b>Room</b> (oda), sunucu tarafında socket'leri gruplamak için kullanılan bir etiket. İstemci odaları göremez. Yalnızca sunucu <code>join</code> ve <code>leave</code> işlemlerini yapar. Aşağıdaki örnekte istemci olay gönderir, katılma kararını sunucu verir. Gerçek uygulamada istemcinin o odaya girme yetkisi olup olmadığını mutlaka kontrol et. Her socket, kendi <code>socket.id</code>'si adındaki odada otomatik bulunur. Bu oda birebir mesaj için kullanılır.</p>
 <pre>io.on('connection', (socket) =&gt; {
 
   socket.on('room:join', (roomId) =&gt; {
@@ -111,7 +111,7 @@ document.getElementById('send').onclick = () =&gt; {
 </table>
 
 <h2>5. Namespaces</h2>
-<p><b>Namespace</b>, aynı bağlantı üzerinde ayrı “kanallar” açar; her birinin kendi olay dinleyicileri, odaları ve middleware'leri vardır. Varsayılan namespace <code>/</code>'dir. İstemci <code>io('https://api.app.com/admin')</code> ile bağlanır.</p>
+<p><b>Namespace</b>, aynı bağlantı üzerinde ayrı kanallar açar. Her kanalın kendi olay dinleyicileri, odaları ve middleware'leri vardır. Varsayılan namespace <code>/</code>'dir. İstemci <code>io('https://api.app.com/admin')</code> ile bağlanır.</p>
 <pre>// /chat namespace
 const chat = io.of('/chat');
 chat.on('connection', (socket) =&gt; { /* ... */ });
@@ -124,7 +124,7 @@ admin.use((socket, next) =&gt; {
 });</pre>
 
 <h2>6. Auth Middleware</h2>
-<p><code>io.use</code> middleware'i bağlantı kurulmadan <b>bir kez</b> çalışır. <code>next(new Error(...))</code> çağrılırsa bağlantı reddedilir ve istemcide <code>connect_error</code> olayı bu mesajla tetiklenir.</p>
+<p><code>io.use</code> middleware'i, bağlantı kurulmadan <b>bir kez</b> çalışır. <code>next(new Error(...))</code> çağrılırsa bağlantı reddedilir. İstemcide bu mesajla <code>connect_error</code> olayı tetiklenir.</p>
 <pre>const jwt = require('jsonwebtoken');
 
 io.use((socket, next) =&gt; {
@@ -142,14 +142,14 @@ io.on('connection', (socket) =&gt; {
   socket.join(`user:${socket.user.id}`);   // kullanıcının tüm sekmelerine ulaşmak için
 });</pre>
 
-<h2>7. Multi-Server: Redis Adapter</h2>
-<p>2+ Node sunucu (veya PM2 cluster) kullanıyorsan her sunucu yalnızca <i>kendine bağlı</i> istemcileri tanır. A sunucusundaki <code>io.emit</code>'in B'deki istemcilere de ulaşması için emit'leri Redis pub/sub üzerinden senkronize eden adapter şarttır. (Load balancer'da long-polling fallback kullanılıyorsa <b>sticky session</b> da gerekir.)</p>
+<h2>7. Çoklu Sunucu: Redis Adapter</h2>
+<p>İki veya daha fazla Node sunucusu (ya da PM2 cluster) kullanıyorsan her sunucu yalnızca kendine bağlı istemcileri tanır. A sunucusundaki <code>io.emit</code> çağrısının B sunucusundaki istemcilere de ulaşması için adapter gerekir. Adapter, emit'leri Redis pub/sub üzerinden senkronize eder. Load balancer'da long-polling fallback kullanılıyorsa <b>sticky session</b> de gerekir.</p>
 <pre>npm install @socket.io/redis-adapter redis
 
 const { createAdapter } = require('@socket.io/redis-adapter');
 const { createClient } = require('redis');
 
-async function setupAdapter(io) {             // CommonJS'te top-level await yok → async fonksiyon
+async function setupAdapter(io) {             // CommonJS'te top-level await yok, bu yüzden async fonksiyon
   const pubClient = createClient({ url: process.env.REDIS_URL });
   const subClient = pubClient.duplicate();
   await Promise.all([pubClient.connect(), subClient.connect()]);
@@ -157,8 +157,8 @@ async function setupAdapter(io) {             // CommonJS'te top-level await yok
 }
 setupAdapter(io).then(() =&gt; server.listen(3000));</pre>
 
-<h2>8. Acknowledgments — Teslim Onayı</h2>
-<p><b>Acknowledgment</b>, emit'in son argümanı olarak verilen ve karşı tarafın çağırdığı callback'tir; HTTP'deki istek-cevap gibi çalışır. Mesajın karşı tarafa <i>ulaşıp işlendiğini</i> doğrular. Bağlantı koparsa callback hiç çağrılmayabilir; bu yüzden <code>timeout</code> ile kullan ve gerekirse yeniden gönder.</p>
+<h2>8. Acknowledgments: Teslim Onayı</h2>
+<p><b>Acknowledgment</b>, emit'in son argümanı olarak verilen callback fonksiyonudur. Karşı taraf bu fonksiyonu çağırır. HTTP'deki istek-cevap yapısı gibi çalışır. Mesajın karşı tarafa ulaşıp işlendiğini doğrular. Bağlantı koparsa callback hiç çağrılmayabilir. Bu yüzden <code>timeout</code> ile kullan ve gerekirse yeniden gönder.</p>
 <pre>// Client
 socket.emit('action', payload, (response) =&gt; {
   console.log('server cevabı:', response);
@@ -179,14 +179,14 @@ socket.on('action', (payload, callback) =&gt; {
 
 <h2>9. Pratik Kullanım Alanları</h2>
 <ul>
-<li><b>Chat / Messaging</b> — WhatsApp benzeri</li>
-<li><b>Notification</b> — Bildirimleri tarayıcıya push</li>
-<li><b>Live dashboards</b> — Stock ticker, sensor data</li>
-<li><b>Collaborative editing</b> — Google Docs benzeri (CRDT ile)</li>
-<li><b>Online games</b> — Multiplayer state sync</li>
-<li><b>Live tracking</b> — Uber/Yemeksepeti kurye konumu</li>
+<li><b>Chat / Messaging:</b> WhatsApp benzeri uygulamalar</li>
+<li><b>Notification:</b> Bildirimleri tarayıcıya push etme</li>
+<li><b>Live dashboards:</b> Borsa ticker'ı, sensör verisi</li>
+<li><b>Collaborative editing:</b> Eş zamanlı belge düzenleme (CRDT ile)</li>
+<li><b>Online games:</b> Çok oyunculu durum senkronizasyonu</li>
+<li><b>Live tracking:</b> Kurye konumu takibi</li>
 </ul>
-<div class="tip-box"><b>💡 Ne zaman WebSocket gerekmez?</b> Sadece sunucudan istemciye tek yönlü akış gerekiyorsa (bildirim, canlı skor) <b>Server-Sent Events</b> (SSE, <code>text/event-stream</code>) daha basittir; düz HTTP üzerinde çalışır ve otomatik yeniden bağlanır.</div>
+<div class="tip-box"><b>💡 Ne zaman WebSocket gerekmez?</b> Sunucudan istemciye yalnızca tek yönlü veri akışı gerekiyorsa (bildirim, canlı skor) <b>Server-Sent Events</b> (SSE, <code>text/event-stream</code>) daha basittir. SSE düz HTTP üzerinde çalışır ve otomatik yeniden bağlanır.</div>
 
 <h2>✍️ Çözümlü Örnekler</h2>
 
@@ -206,7 +206,7 @@ io.emit      A B C
 socket.to    B
 io.to        A B</pre>
 <p class="res"><b>Sonuç:</b> Yukarıdaki tablo, gerçek bir Socket.io 4.8 sunucusu ve 3 istemciyle çalıştırılarak elde edildi.</p>
-<p class="hint">⚠️ Sık hata: Chat'te kendi mesajını iki kez görmek. İstemci mesajı ekrana zaten ekliyorsa sunucu <code>socket.to(oda)</code> kullanmalı; <code>io.to(oda)</code> gönderene de yollar.</p></div>
+<p class="hint">⚠️ Dikkat: Chat'te kendi mesajını iki kez görmek sık yapılan bir hatadır. İstemci mesajı ekrana zaten ekliyorsa sunucu <code>socket.to(oda)</code> kullanmalıdır. <code>io.to(oda)</code> gönderene de mesaj yollar.</p></div>
 
 <div class="ex"><h3>Örnek 2 (orta) — El sıkışma anahtarını hesaplamak</h3>
 <p class="q">Soru: İstemci <code>Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==</code> gönderdi. Sunucunun döndürmesi gereken <code>Sec-WebSocket-Accept</code> nedir?</p>
@@ -222,39 +222,39 @@ const accept = crypto.createHash('sha1')
   .digest('base64');
 console.log(accept);   // s3pPLMBiTxaQ9kYGzzhZRbK+xOo=</pre>
 <p class="res"><b>Sonuç:</b> <code>s3pPLMBiTxaQ9kYGzzhZRbK+xOo=</code> (Node ile doğrulandı; RFC'deki örnekle aynı).</p>
-<p class="hint">💡 Bu bir güvenlik/şifreleme mekanizması değildir; sadece sunucunun gerçekten WebSocket konuştuğunu ve cevabın önbellekten gelmediğini kanıtlar. Güvenlik için <code>wss://</code> + kimlik doğrulama gerekir.</p></div>
+<p class="hint">💡 Bu bir güvenlik veya şifreleme mekanizması değildir. Sunucunun gerçekten WebSocket konuştuğunu ve cevabın önbellekten gelmediğini gösterir. Güvenlik için <code>wss://</code> ve kimlik doğrulama gerekir.</p></div>
 
 <div class="ex"><h3>Örnek 3 (orta) — Polling ile WebSocket'in maliyetini karşılaştırmak</h3>
-<p class="q">Soru: 10 000 kullanıcı bir panoyu her saniye HTTP polling ile yeniliyor; her istek + cevap ortalama 800 byte header taşıyor ve çoğu zaman yeni veri yok. WebSocket ile, sadece veri değişince ve 6 byte frame başlığıyla gönderilseydi header kaynaklı trafik ne olurdu?</p>
+<p class="q">Soru: 10 000 kullanıcı bir panoyu her saniye HTTP polling ile yeniliyor. Her istek ve cevap ortalama 800 byte header taşıyor. Çoğu zaman yeni veri yok. WebSocket ile, yalnızca veri değiştiğinde ve 6 byte frame başlığıyla gönderilseydi header kaynaklı trafik ne olurdu?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>Polling: 10 000 istek/s × 800 B = 8 000 000 B/s ≈ <b>7,6 MiB/s</b> sadece header (8 MB/s), veri olsun olmasın. Ayrıca sunucu saniyede 10 000 HTTP isteği işler.</li>
+<li>Polling: 10 000 istek/s × 800 B = 8 000 000 B/s ≈ <b>7,6 MiB/s</b> sadece header (8 MB/s). Veri olsun olmasın bu trafik oluşur. Ayrıca sunucu saniyede 10 000 HTTP isteği işler.</li>
 <li>WebSocket: Boşta iken yalnız ara sıra ping/pong (birkaç byte). Saniyede 1 güncelleme olsa bile 10 000 × 6 B = 60 000 B/s ≈ <b>59 KiB/s</b> başlık.</li>
-<li>Oran: 8 000 000 / 60 000 ≈ <b>133 kat</b> daha az başlık trafiği; gecikme de “en kötü 1 s” yerine anlık.</li>
+<li>Oran: 8 000 000 / 60 000 ≈ <b>133 kat</b> daha az başlık trafiği. Gecikme de "en kötü 1 s" yerine anlıktır.</li>
 </ol>
-<p class="res"><b>Sonuç:</b> ≈8 MB/s → ≈60 KB/s. Karşılığında sunucu 10 000 açık bağlantıyı bellekte tutar (bağlantı başına birkaç KB–onlarca KB).</p></div>
+<p class="res"><b>Sonuç:</b> ≈8 MB/s → ≈60 KB/s. Bunun karşılığında sunucu 10 000 açık bağlantıyı bellekte tutar (bağlantı başına birkaç KB–onlarca KB).</p></div>
 
 <div class="ex"><h3>Örnek 4 (orta) — Reddedilen bağlantı ve zaman aşımlı ack</h3>
 <p class="q">Soru: Bölüm 6'daki gibi bir auth middleware'i olan sunucuya (a) yanlış token ile bağlanan istemci ne görür? (b) Sunucunun hiç cevap vermediği bir olaya <code>socket.timeout(500).emit('slow', {}, cb)</code> gönderilirse ne olur? (c) Cevap veren bir olayda?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>(a) Middleware <code>next(new Error('Unauthorized'))</code> çağırır → <code>connection</code> olayı hiç tetiklenmez; istemcide <code>connect_error</code> olayı <code>err.message === 'Unauthorized'</code> ile gelir.</li>
-<li>(b) 500 ms içinde callback çağrılmaz → cb'nin ilk argümanı bir hata olur: <code>operation has timed out</code>.</li>
-<li>(c) Sunucu <code>callback({status:'ok', id:123})</code> çağırır → istemci bu nesneyi alır.</li>
+<li>(a) Middleware <code>next(new Error('Unauthorized'))</code> çağırır. <code>connection</code> olayı hiç tetiklenmez. İstemcide <code>connect_error</code> olayı gelir ve <code>err.message === 'Unauthorized'</code> olur.</li>
+<li>(b) 500 ms içinde callback çağrılmaz. cb'nin ilk argümanı bir hata olur: <code>operation has timed out</code>.</li>
+<li>(c) Sunucu <code>callback({status:'ok', id:123})</code> çağırır. İstemci bu nesneyi alır.</li>
 </ol>
 <pre>connect_error: Unauthorized
 ack {"status":"ok","id":123}
 timeout ack err: operation has timed out</pre>
-<p class="res"><b>Sonuç:</b> Çıktılar gerçek sunucu/istemci ile doğrulandı.</p>
-<p class="hint">⚠️ Token süresi dolduğunda bağlantı açık kalmaya devam eder (middleware yalnız bağlantı anında çalışır). Uzun bağlantılarda token süresini periyodik kontrol edip <code>socket.disconnect()</code> yap.</p></div>
+<p class="res"><b>Sonuç:</b> Çıktılar gerçek sunucu ve istemci ile doğrulandı.</p>
+<p class="hint">⚠️ Dikkat: Token süresi dolduğunda bağlantı açık kalmaya devam eder. Middleware yalnızca bağlantı anında çalışır. Uzun bağlantılarda token süresini periyodik kontrol et ve gerekirse <code>socket.disconnect()</code> çağır.</p></div>
 
 <div class="ex"><h3>Örnek 5 (zor) — Bir kullanıcıya tüm cihazlarında bildirim</h3>
-<p class="q">Soru: Ada aynı anda telefon ve iki tarayıcı sekmesinden bağlı (3 socket). Uygulama 2 Node sunucusunda çalışıyor; socket'ler sunuculara dağılmış. Bir REST endpoint'i (<code>POST /orders</code>) sipariş oluşunca Ada'nın 3 cihazına da bildirim göndermeli. Nasıl tasarlarsın?</p>
+<p class="q">Soru: Ada aynı anda telefon ve iki tarayıcı sekmesinden bağlı (3 socket). Uygulama 2 Node sunucusunda çalışıyor. Socket'ler sunuculara dağılmış. Bir REST endpoint'i (<code>POST /orders</code>) sipariş oluşunca Ada'nın 3 cihazına da bildirim göndermeli. Nasıl tasarlarsın?</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Her bağlantıda kullanıcıya özel odaya katıl: <code>socket.join(`user:${socket.user.id}`)</code> (Bölüm 6). Ada'nın 3 socket'i de <code>user:42</code> odasında olur.</li>
-<li>Socket'ler iki sunucuya dağıldığı için Redis adapter kur (Bölüm 7); <code>io.to('user:42').emit</code> Redis üzerinden diğer sunucuya da iletilir.</li>
-<li>REST handler'dan <code>io</code>'ya erişim: <code>app.set('io', io)</code> → handler içinde <code>req.app.get('io')</code>.</li>
+<li>Socket'ler iki sunucuya dağıldığı için Redis adapter kur (Bölüm 7). <code>io.to('user:42').emit</code> çağrısı Redis üzerinden diğer sunucuya da iletilir.</li>
+<li>REST handler'dan <code>io</code>'ya erişim: <code>app.set('io', io)</code> ile kaydet, handler içinde <code>req.app.get('io')</code> ile al.</li>
 </ol>
 <pre>// server.js
 app.set('io', io);
@@ -265,34 +265,35 @@ router.post('/', auth, async (req, res) =&gt; {
   req.app.get('io').to(`user:${req.user.id}`).emit('order:created', { id: order.id });
   res.status(201).json(order);
 });</pre>
-<p class="res"><b>Sonuç:</b> Kullanıcı odası + Redis adapter → sipariş hangi sunucuda oluşursa oluşsun 3 cihaz da <code>order:created</code> alır.</p>
-<p class="hint">💡 Kullanıcı o anda çevrimdışıysa mesaj kaybolur; kalıcı bildirimler için önce DB'ye yaz, istemci yeniden bağlanınca okunmamışları çeksin.</p></div>
+<p class="res"><b>Sonuç:</b> Kullanıcı odası ve Redis adapter birlikte kullanılınca sipariş hangi sunucuda oluşursa oluşsun 3 cihaz da <code>order:created</code> olayını alır.</p>
+<p class="hint">💡 Kullanıcı o anda çevrimdışıysa mesaj kaybolur. Kalıcı bildirimler için önce veritabanına yaz. İstemci yeniden bağlanınca okunmamış bildirimleri çeksin.</p></div>
 
 <h2>📝 Alıştırmalar</h2>
 <ol>
 <li><code>app.listen(3000)</code> ile başlatılan bir Express uygulamasına Socket.io neden bağlanamaz?
-<details><summary>Cevabı göster</summary><code>new Server(server)</code> bir <code>http.Server</code> ister. <code>app.listen</code> kendi sunucusunu oluşturup döndürür; ya <code>const server = app.listen(3000); new Server(server)</code> yaz ya da <code>http.createServer(app)</code> + <code>server.listen</code> kullan.</details></li>
+<details><summary>Cevabı göster</summary><code>new Server(server)</code> bir <code>http.Server</code> ister. <code>app.listen</code> kendi sunucusunu oluşturup döndürür. Ya <code>const server = app.listen(3000); new Server(server)</code> yaz ya da <code>http.createServer(app)</code> ile <code>server.listen</code> kullan.</details></li>
 <li>Bir odaya mesaj gönderen ama kendi mesajını almayan kod hangisidir?
 <details><summary>Cevabı göster</summary><code>socket.to(roomId).emit(...)</code>.</details></li>
 <li>PM2 cluster ile 4 süreçte çalışan Socket.io uygulamasında <code>io.emit</code> bazı kullanıcılara ulaşmıyor. Neden?
-<details><summary>Cevabı göster</summary>Her süreç yalnız kendi bağlantılarını bilir. Redis adapter (veya <code>@socket.io/pm2</code>/cluster adapter) gerekir; long-polling için sticky session da ayarlanmalıdır.</details></li>
+<details><summary>Cevabı göster</summary>Her süreç yalnız kendi bağlantılarını bilir. Redis adapter (veya cluster adapter) gerekir. Long-polling için sticky session da ayarlanmalıdır.</details></li>
 <li>Acknowledgment, mesajın kesin teslimini garanti eder mi?
-<details><summary>Cevabı göster</summary>Hayır; yalnızca karşı taraf callback'i çağırırsa teslimi <i>doğrular</i>. Bağlantı koparsa callback gelmez — timeout + yeniden gönderme (ve tekrar işlemeye karşı mesaj id'si) gerekir.</details></li>
+<details><summary>Cevabı göster</summary>Hayır. Yalnızca karşı taraf callback'i çağırırsa teslimi doğrular. Bağlantı koparsa callback gelmez. Bu durumda timeout ve yeniden gönderme gerekir. Tekrar işlemeyi önlemek için mesaj id'si kullan.</details></li>
 </ol>
 
 <div class="sum-box"><b>📌 Özet</b>
 <ul>
-<li>WebSocket: HTTP Upgrade → 101 → kalıcı, çift yönlü, düşük başlık maliyetli frame'ler; production'da <code>wss://</code>.</li>
-<li>Socket.io: olay tabanlı API, reconnection, fallback, rooms, namespaces, ack.</li>
-<li><code>socket.to</code> gönderen hariç, <code>io.to</code> gönderen dahil; kullanıcıya özel oda ile çoklu cihaz.</li>
-<li><code>io.use</code> ile bağlantı anında auth; reddedilince istemcide <code>connect_error</code>.</li>
-<li>Çok sunucu/cluster: Redis adapter (+ sticky session).</li>
+<li>WebSocket: HTTP Upgrade, sonra 101 cevabı. Kalıcı, çift yönlü ve düşük başlık maliyetli frame'ler. Production'da <code>wss://</code> kullan.</li>
+<li>Socket.io: olay tabanlı API, yeniden bağlanma, fallback, rooms, namespaces ve ack.</li>
+<li><code>socket.to</code> gönderen hariç, <code>io.to</code> gönderen dahildir. Kullanıcıya özel oda ile çoklu cihaza bildirim gönderilir.</li>
+<li><code>io.use</code> ile bağlantı anında kimlik doğrulama yapılır. Reddedilince istemcide <code>connect_error</code> olayı tetiklenir.</li>
+<li>Birden çok sunucu veya cluster: Redis adapter kullan (ve sticky session ekle).</li>
 </ul></div>
 
 
 <div class="tip-box navrow"><a href="/blog/nodejs/data17/index.html">← 17. Security Best Practices</a><a href="/blog/nodejs/">📚 Ders ana sayfası</a><a href="/blog/nodejs/data19/index.html">19. File Upload — Multer →</a></div>
 
-</div></article></div></div>
+</div>
+</article></div></div>
 <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>

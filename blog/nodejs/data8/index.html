@@ -9,19 +9,19 @@
 <body class="fixed-top-nav"><header><nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top"><div class="container"><a class="navbar-brand title font-weight-lighter" href="https://kangal50.github.io/"><span class="font-weight-bold">Evrim Ersin</span> Kangal</a><button class="navbar-toggler collapsed ml-auto" type="button" data-toggle="collapse" data-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation"><span class="sr-only">Toggle navigation</span><span class="icon-bar top-bar"></span><span class="icon-bar middle-bar"></span><span class="icon-bar bottom-bar"></span></button><div class="collapse navbar-collapse text-right" id="navbarNav"><ul class="navbar-nav ml-auto flex-nowrap"><li class="nav-item"><a class="nav-link" href="/">about</a></li><li class="nav-item active"><a class="nav-link" href="/blog/">blog</a></li><li class="nav-item"><a class="nav-link" href="/projects/">projects</a></li></ul></div></div></nav></header>
 <div class="container mt-5"><div class="post"><header class="post-header"><h2 class="post-title">8. Request/Response Handling</h2></header><article class="post-content"><div class="container">
 
-<p style="text-align:center;color:#555;font-style:italic;">Body parsing, durum kodları, header&#x27;lar, içerik müzakeresi ve streaming</p>
+<p style="text-align:center;color:#555;font-style:italic;">Gövde ayrıştırma, durum kodları, header&#x27;lar, içerik müzakeresi ve streaming</p>
 
 <div class="goal-box"><b>🎯 Bu derste öğreneceklerin</b>
 <ul>
 <li>Bir HTTP isteğinin ve cevabının parçalarını (satır, header, gövde) tanımak</li>
-<li><code>express.json()</code> / <code>express.urlencoded()</code> ile gövdeyi ayrıştırmak, boyut sınırı koymak</li>
-<li>Doğru <b>status code</b>'u seçmek (2xx/3xx/4xx/5xx)</li>
-<li>Header okumak/yazmak, <code>res.format()</code> ile içerik müzakeresi yapmak</li>
+<li><code>express.json()</code> ve <code>express.urlencoded()</code> ile gövdeyi ayrıştırmak ve boyut sınırı koymak</li>
+<li>Doğru <b>status code</b>'u seçmek (2xx, 3xx, 4xx, 5xx)</li>
+<li>Header okumak ve yazmak. <code>res.format()</code> ile içerik müzakeresi yapmak</li>
 <li>Dosyaları <code>res.sendFile</code>, <code>res.download</code> ve <b>stream</b> ile göndermek</li>
 </ul></div>
 
-<h2>1. Sezgi: Mektup ve zarf</h2>
-<p>HTTP mesajı bir mektuba benzer. <b>Başlangıç satırı</b> ne istendiğini söyler (<code>POST /users HTTP/1.1</code>), <b>header</b>'lar zarfın üstündeki etiketlerdir (içerik türü, uzunluk, kimlik), <b>gövde</b> (body) ise mektubun kendisidir. Sunucu cevapta önce bir <b>durum kodu</b> (status code) ile “mektubun ne olduğunu” bildirir, sonra kendi header'larını ve gövdesini gönderir.</p>
+<h2>1. Genel bakış: HTTP mesajının yapısı</h2>
+<p>Bir HTTP mesajı üç bölümden oluşur. <b>Başlangıç satırı</b> ne istendiğini söyler (<code>POST /users HTTP/1.1</code>). <b>Header</b>'lar içerik türü, uzunluk ve kimlik gibi ek bilgileri taşır. <b>Gövde</b> (body) asıl veriyi taşır. Sunucu cevapta önce bir <b>durum kodu</b> (status code) gönderir. Bu kod isteğin sonucunu bildirir. Ardından kendi header'larını ve gövdesini gönderir.</p>
 <pre>POST /users HTTP/1.1                      ← istek satırı: metot, yol, sürüm
 Host: api.app.com
 Content-Type: application/json            ← gövdenin biçimi
@@ -48,18 +48,18 @@ Location: /users/9
 </table>
 
 <h2>3. Body parsing (gövde ayrıştırma)</h2>
-<p>Ağdan gelen gövde ham byte akışıdır. <b>Body parser</b>, bu byte'ları <code>Content-Type</code>'a göre JavaScript nesnesine çevirip <code>req.body</code>'ye koyan middleware'dir.</p>
+<p>Ağdan gelen gövde ham byte akışıdır. <b>Body parser</b> (gövde ayrıştırıcı), bu byte'ları <code>Content-Type</code> değerine göre JavaScript nesnesine çevirir ve <code>req.body</code>'ye koyar.</p>
 <pre>app.use(express.json({ limit: '100kb' }));            // application/json
 app.use(express.urlencoded({ extended: false }));     // HTML form: a=1&amp;b=2
 // multipart/form-data (dosya yükleme) → multer (Ders 19)
 // ham metin / binary → express.text(), express.raw()</pre>
 <table>
 <tr><th>Durum</th><th>Express 4 davranışı</th></tr>
-<tr><td>Geçerli JSON</td><td><code>req.body</code> = nesne; sayılar sayı olarak kalır</td></tr>
-<tr><td>Form verisi</td><td>Tüm değerler <b>string</b> (<code>yas: '20'</code>)</td></tr>
-<tr><td>Bozuk JSON</td><td>Hata (<code>type: 'entity.parse.failed'</code>, status 400) error middleware'e gider</td></tr>
-<tr><td>Sınırı aşan gövde</td><td>Hata (<code>entity.too.large</code>, status <b>413</b>)</td></tr>
-<tr><td>Content-Type eşleşmiyor</td><td>Parser atlanır, <code>req.body</code> = <code>{}</code> (Express 5'te <code>undefined</code>)</td></tr>
+<tr><td>Geçerli JSON</td><td><code>req.body</code> nesnedir. Sayılar sayı olarak kalır.</td></tr>
+<tr><td>Form verisi</td><td>Tüm değerler <b>string</b> olur (<code>yas: '20'</code>).</td></tr>
+<tr><td>Bozuk JSON</td><td>Hata oluşur (<code>type: 'entity.parse.failed'</code>, status 400). Error middleware'e gider.</td></tr>
+<tr><td>Sınırı aşan gövde</td><td>Hata oluşur (<code>entity.too.large</code>, status <b>413</b>).</td></tr>
+<tr><td>Content-Type eşleşmiyor</td><td>Parser atlanır. <code>req.body</code> = <code>{}</code> olur (Express 5'te <code>undefined</code>).</td></tr>
 </table>
 
 <h2>4. <code>res</code> nesnesi: cevap üretmek</h2>
@@ -72,29 +72,29 @@ res.location('/users/9');                 // Location header
 res.redirect(301, '/yeni-adres');         // yönlendirme
 res.cookie('sid', 'abc', { httpOnly: true, secure: true, sameSite: 'lax' });
 res.type('text/csv');                     // Content-Type kısayolu</pre>
-<div class="warn-box"><b>⚠️ Tek cevap kuralı:</b> Her istek için <b>yalnızca bir kez</b> cevap gönderilir. İkinci <code>res.json()</code> çağrısı <code>ERR_HTTP_HEADERS_SENT: Cannot set headers after they are sent to the client</code> hatası verir. Çözüm: cevap gönderdikten sonra <code>return</code>.</div>
+<div class="warn-box"><b>⚠️ Tek cevap kuralı:</b> Her istek için <b>yalnızca bir kez</b> cevap gönderilir. İkinci bir <code>res.json()</code> çağrısı <code>ERR_HTTP_HEADERS_SENT: Cannot set headers after they are sent to the client</code> hatası verir. Çözüm: cevabı gönderdikten sonra <code>return</code> yazın.</div>
 
 <h2>5. HTTP durum kodları</h2>
 <table>
 <tr><th>Sınıf</th><th>Kod</th><th>Ne zaman?</th></tr>
-<tr><td rowspan="3">2xx Başarı</td><td>200 OK</td><td>GET/PUT/PATCH başarılı, gövde var</td></tr>
+<tr><td rowspan="3">2xx Başarı</td><td>200 OK</td><td>GET, PUT ve PATCH başarılı; gövde var</td></tr>
 <tr><td>201 Created</td><td>POST ile kaynak oluşturuldu (+ <code>Location</code>)</td></tr>
-<tr><td>204 No Content</td><td>Başarılı ama gövde yok (DELETE)</td></tr>
-<tr><td rowspan="2">3xx Yönlendirme</td><td>301 / 308</td><td>Kalıcı taşındı (308 metodu korur)</td></tr>
+<tr><td>204 No Content</td><td>Başarılı, ama gövde yok (DELETE)</td></tr>
+<tr><td rowspan="2">3xx Yönlendirme</td><td>301 / 308</td><td>Kalıcı olarak taşındı (308 metodu korur)</td></tr>
 <tr><td>304 Not Modified</td><td>Önbellekteki kopya hâlâ geçerli (ETag eşleşti)</td></tr>
-<tr><td rowspan="6">4xx İstemci hatası</td><td>400 Bad Request</td><td>Bozuk/eksik istek</td></tr>
-<tr><td>401 Unauthorized</td><td>Kimlik doğrulanmamış (token yok/geçersiz)</td></tr>
-<tr><td>403 Forbidden</td><td>Kimlik belli ama yetkisi yok</td></tr>
+<tr><td rowspan="6">4xx İstemci hatası</td><td>400 Bad Request</td><td>Bozuk ya da eksik istek</td></tr>
+<tr><td>401 Unauthorized</td><td>Kimlik doğrulanmadı (token yok ya da geçersiz)</td></tr>
+<tr><td>403 Forbidden</td><td>Kimlik belli, ama yetki yok</td></tr>
 <tr><td>404 Not Found</td><td>Kaynak yok</td></tr>
 <tr><td>409 Conflict</td><td>Çakışma (ör. e-posta zaten kayıtlı)</td></tr>
 <tr><td>413 / 415 / 422 / 429</td><td>Gövde çok büyük / desteklenmeyen tür / anlamsal doğrulama hatası / çok fazla istek</td></tr>
 <tr><td rowspan="2">5xx Sunucu hatası</td><td>500 Internal Server Error</td><td>Beklenmeyen hata (bug)</td></tr>
-<tr><td>502 / 503 / 504</td><td>Ağ geçidi hatası / servis kullanılamaz / ağ geçidi zaman aşımı</td></tr>
+<tr><td>502 / 503 / 504</td><td>Ağ geçidi hatası / servis kullanılamıyor / ağ geçidi zaman aşımı</td></tr>
 </table>
-<div class="tip-box"><b>💡 Akılda tut:</b> 4xx = “sen hatalısın, isteği düzelt”; 5xx = “ben hatalıyım, tekrar dene”. İstemciler genellikle 5xx'te yeniden dener, 4xx'te denemez — bu yüzden doğru sınıfı seçmek önemlidir.</div>
+<div class="tip-box"><b>💡 Akılda tut:</b> 4xx: İstemci hatalıdır, isteği düzeltmesi gerekir. 5xx: Sunucu hatalıdır, istek tekrar denenebilir. İstemciler genellikle 5xx'te yeniden dener, 4xx'te denemez. Bu yüzden doğru sınıfı seçmek önemlidir.</div>
 
 <h2>6. Content negotiation (içerik müzakeresi)</h2>
-<p>İstemci <code>Accept</code> header'ı ile hangi biçimleri kabul ettiğini ve tercih ağırlıklarını (<code>q</code> değeri, 0–1 arası, varsayılan 1) bildirir. Sunucu en uygun biçimi seçer.</p>
+<p>İstemci, <code>Accept</code> header'ı ile hangi biçimleri kabul ettiğini bildirir. Tercih ağırlıkları <code>q</code> değeriyle verilir (0–1 arası, varsayılan 1). Sunucu en uygun biçimi seçer.</p>
 <pre>app.get('/user/:id', (req, res) =&gt; {
   const user = { id: Number(req.params.id), name: 'Ada' };
   res.format({
@@ -122,38 +122,38 @@ app.get('/export', (req, res) =&gt; {
   stream.on('error', () =&gt; res.status(500).end());
   stream.pipe(res);          // Transfer-Encoding: chunked
 });</pre>
-<p><b>Stream</b> (akış), veriyi tek seferde değil küçük parçalar (chunk, varsayılan 64 KB) hâlinde işleyen yapıdır. 2 GB'lık dosyayı <code>fs.readFile</code> ile okumak 2 GB RAM ister; stream ile bellek kullanımı birkaç yüz KB'de kalır.</p>
-<div class="warn-box"><b>⚠️ Güvenlik:</b> <code>res.sendFile(req.query.file)</code> gibi kullanıcı girdisini doğrudan dosya yoluna koyma; <code>../../etc/passwd</code> ile <b>path traversal</b> saldırısı yapılabilir. <code>sendFile(name, { root: 'public' })</code> kullan.</div>
+<p><b>Stream</b> (akış), veriyi tek seferde değil, küçük parçalar (chunk, varsayılan 64 KB) hâlinde işler. 2 GB'lık bir dosyayı <code>fs.readFile</code> ile okumak 2 GB RAM gerektirir. Stream ile bellek kullanımı birkaç yüz KB'de kalır.</p>
+<div class="warn-box"><b>⚠️ Güvenlik:</b> <code>res.sendFile(req.query.file)</code> gibi kullanıcı girdisini doğrudan dosya yoluna koymayın. <code>../../etc/passwd</code> gibi değerlerle <b>path traversal</b> saldırısı yapılabilir. Bunun yerine <code>sendFile(name, { root: 'public' })</code> kullanın.</div>
 
 <h2>✍️ Çözümlü Örnekler</h2>
 
 <div class="ex"><h3>Örnek 1 (kolay) — Durum kodu seçimi</h3>
-<p class="q">Soru: Aşağıdaki durumlar için doğru durum kodunu seç: (a) yeni kullanıcı oluşturuldu, (b) token yok, (c) normal kullanıcı admin sayfasını istiyor, (d) aynı e-posta ile ikinci kayıt, (e) veritabanı bağlantısı koptu, (f) kullanıcı silindi.</p>
-<p><b>Çözüm:</b> Önce “hata kimde?” (istemci → 4xx, sunucu → 5xx), sonra ayrıntı:</p>
+<p class="q">Soru: Aşağıdaki durumlar için doğru durum kodunu seçin: (a) yeni kullanıcı oluşturuldu, (b) token yok, (c) normal kullanıcı admin sayfasını istiyor, (d) aynı e-posta ile ikinci kayıt, (e) veritabanı bağlantısı koptu, (f) kullanıcı silindi.</p>
+<p><b>Çözüm:</b> Önce hatanın kimde olduğuna bakın. İstemci hatasıysa 4xx, sunucu hatasıysa 5xx. Sonra ayrıntıya geçin:</p>
 <ol>
 <li>(a) Kaynak oluştu → <b>201 Created</b> (+ <code>Location: /users/9</code>).</li>
 <li>(b) Kimlik yok → <b>401 Unauthorized</b>.</li>
 <li>(c) Kimlik var, yetki yok → <b>403 Forbidden</b>.</li>
-<li>(d) Kaynak durumu ile çakışma → <b>409 Conflict</b>.</li>
-<li>(e) Sunucu tarafı sorun → <b>503 Service Unavailable</b> (geçici) ya da 500.</li>
+<li>(d) Kaynağın durumuyla çakışma → <b>409 Conflict</b>.</li>
+<li>(e) Sunucu tarafında sorun → <b>503 Service Unavailable</b> (geçici) ya da 500.</li>
 <li>(f) Başarılı, gövde gerekmez → <b>204 No Content</b>.</li>
 </ol>
 <p class="res"><b>Sonuç:</b> 201, 401, 403, 409, 503, 204.</p>
-<p class="hint">⚠️ Sık hata: Her şeye <code>200</code> dönüp gövdeye <code>{ success: false }</code> yazmak. İstemci kütüphaneleri, monitoring ve cache durum koduna bakar.</p></div>
+<p class="hint">⚠️ Sık hata: Her duruma <code>200</code> dönüp gövdeye <code>{ success: false }</code> yazmak. İstemci kütüphaneleri, izleme araçları ve önbellekler durum koduna bakar.</p></div>
 
 <div class="ex"><h3>Örnek 2 (kolay) — JSON ve form gövdesi farkı</h3>
-<p class="q">Soru: <code>POST /echo</code> (kod: <code>res.json({ body: req.body })</code>) aynı veriyi önce JSON (<code>{"ad":"Ali","yas":20}</code>), sonra form (<code>ad=Ali&amp;yas=20</code>) olarak alıyor. <code>req.body.yas</code> tipleri ne olur?</p>
+<p class="q">Soru: <code>POST /echo</code> (kod: <code>res.json({ body: req.body })</code>) aynı veriyi önce JSON (<code>{"ad":"Ali","yas":20}</code>), sonra form (<code>ad=Ali&amp;yas=20</code>) olarak alıyor. <code>req.body.yas</code> değerlerinin tipi ne olur?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>JSON'da sayı tipi vardır; <code>express.json()</code> <code>JSON.parse</code> kullanır → <code>yas: 20</code> (number).</li>
-<li>URL-encoded biçimde tip yoktur, her şey metindir → <code>yas: '20'</code> (string).</li>
+<li>JSON'da sayı tipi vardır. <code>express.json()</code>, <code>JSON.parse</code> kullanır. Sonuç: <code>yas: 20</code> (number).</li>
+<li>URL-encoded biçimde tip yoktur. Her değer metindir. Sonuç: <code>yas: '20'</code> (string).</li>
 </ol>
 <pre>json 200 {"body":{"ad":"Ali","yas":20}}
 form 200 {"body":{"ad":"Ali","yas":"20"}}</pre>
-<p class="res"><b>Sonuç:</b> number vs string (supertest ile doğrulandı). Bu yüzden form verisinde <code>yas + 1</code> işlemi <code>21</code> değil <code>'201'</code> (string birleştirme) verir; doğrulama katmanında <code>coerce</code> gerekir (Ders 10).</p></div>
+<p class="res"><b>Sonuç:</b> Number ile string farkı (supertest ile doğrulandı). Form verisinde <code>yas + 1</code> işlemi <code>21</code> değil <code>'201'</code> verir, çünkü metinler birleştirilir. Bu nedenle doğrulama katmanında <code>coerce</code> gerekir (Ders 10).</p></div>
 
 <div class="ex"><h3>Örnek 3 (orta) — Bozuk ve büyük gövdeler</h3>
-<p class="q">Soru: <code>express.json({ limit: '100b' })</code> kullanan bir uygulamaya (a) <code>{"ad": "Ali",}</code> (sondaki virgül), (b) 200 karakterlik bir JSON gönderiliyor. Ne olur ve kullanıcıya düzgün hata nasıl dönülür?</p>
+<p class="q">Soru: <code>express.json({ limit: '100b' })</code> kullanan bir uygulamaya iki istek geliyor: (a) <code>{"ad": "Ali",}</code> (sondaki virgül), (b) 200 karakterlik bir JSON. Ne olur? Kullanıcıya düzgün bir hata nasıl döner?</p>
 <pre>app.use((err, req, res, next) =&gt; {
   if (err.type === 'entity.parse.failed')
     return res.status(400).json({ error: 'Geçersiz JSON' });
@@ -163,25 +163,25 @@ form 200 {"body":{"ad":"Ali","yas":"20"}}</pre>
 });</pre>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>(a) <code>JSON.parse</code> sondaki virgülü kabul etmez → parser <code>err.status = 400</code>, <code>err.type = 'entity.parse.failed'</code> ile <code>next(err)</code> çağırır.</li>
-<li>(b) Gövde 100 byte'ı aşar → <code>err.status = 413</code>, <code>err.type = 'entity.too.large'</code>. Gövde okunmaz bile.</li>
-<li>4 parametreli error middleware bu tipleri yakalayıp anlaşılır mesaja çevirir.</li>
+<li>(a) <code>JSON.parse</code> sondaki virgülü kabul etmez. Parser <code>err.status = 400</code> ve <code>err.type = 'entity.parse.failed'</code> ile <code>next(err)</code> çağırır.</li>
+<li>(b) Gövde 100 byte'ı aşar. <code>err.status = 413</code> ve <code>err.type = 'entity.too.large'</code> olur. Gövde okunmaz bile.</li>
+<li>4 parametreli error middleware bu tipleri yakalar ve anlaşılır mesaja çevirir.</li>
 </ol>
 <pre>bozuk 400 {"type":"entity.parse.failed","status":400}
 büyük 413 {"type":"entity.too.large","status":413}</pre>
-<p class="res"><b>Sonuç:</b> 400 ve 413. Varsayılan limit 100 KB'tır; makul bir limit, büyük gövdeyle bellek tüketme saldırısını önler.</p></div>
+<p class="res"><b>Sonuç:</b> 400 ve 413. Varsayılan limit 100 KB'tır. Makul bir limit, büyük gövdeyle bellek tüketme saldırısını önler.</p></div>
 
 <div class="ex"><h3>Örnek 4 (orta) — Accept başlığına göre cevap</h3>
-<p class="q">Soru: Bölüm 6'daki <code>/user/:id</code> route'una şu <code>Accept</code> değerleriyle istek gidiyor. Her biri için durum ve Content-Type nedir? (a) <code>text/plain</code> (b) <code>image/png</code> (c) <code>text/html;q=0.5, application/json;q=0.9</code> (d) <code>*/*</code></p>
+<p class="q">Soru: Bölüm 6'daki <code>/user/:id</code> route'una şu <code>Accept</code> değerleriyle istek gidiyor. Her biri için durum kodu ve Content-Type nedir? (a) <code>text/plain</code> (b) <code>image/png</code> (c) <code>text/html;q=0.5, application/json;q=0.9</code> (d) <code>*/*</code></p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>(a) Doğrudan eşleşme → 200, <code>text/plain</code>, gövde <code>Ada</code>.</li>
-<li>(b) Hiçbir anahtar eşleşmez → <code>default</code> → <b>406</b>.</li>
-<li>(c) İki tür de destekleniyor; q değerleri karşılaştırılır: 0,9 &gt; 0,5 → <b>JSON</b>.</li>
-<li>(d) Her şey kabul → <code>res.format</code>'taki <b>ilk</b> anahtar seçilir → JSON.</li>
+<li>(a) Doğrudan eşleşme. Sonuç: 200, <code>text/plain</code>, gövde <code>Ada</code>.</li>
+<li>(b) Hiçbir anahtar eşleşmez. <code>default</code> çalışır. Sonuç: <b>406</b>.</li>
+<li>(c) İki tür de destekleniyor. q değerleri karşılaştırılır: 0,9 &gt; 0,5. Sonuç: <b>JSON</b>.</li>
+<li>(d) Her tür kabul edilir. <code>res.format</code> içindeki <b>ilk</b> anahtar seçilir. Sonuç: JSON.</li>
 </ol>
-<p class="res"><b>Sonuç:</b> (a) 200 text/plain (b) 406 (c) 200 application/json (d) 200 application/json — doğrulandı.</p>
-<p class="hint">💡 İpucu: <code>res.format</code> otomatik olarak <code>Vary: Accept</code> header'ı ekler; böylece CDN'ler aynı URL'nin JSON ve HTML sürümlerini karıştırmaz.</p></div>
+<p class="res"><b>Sonuç:</b> (a) 200 text/plain (b) 406 (c) 200 application/json (d) 200 application/json. Test ile doğrulandı.</p>
+<p class="hint">💡 İpucu: <code>res.format</code>, otomatik olarak <code>Vary: Accept</code> header'ı ekler. Böylece CDN'ler aynı URL'nin JSON ve HTML sürümlerini karıştırmaz.</p></div>
 
 <div class="ex"><h3>Örnek 5 (orta) — “Headers already sent” hatası</h3>
 <p class="q">Soru: Aşağıdaki handler neden hata verir ve istemci ne alır?</p>
@@ -193,50 +193,51 @@ büyük 413 {"type":"entity.too.large","status":413}</pre>
 });</pre>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>Gövde boşsa ilk <code>if</code> 422 cevabını gönderir; ama <code>return</code> olmadığı için fonksiyon devam eder.</li>
-<li>İkinci <code>res.status(201).json()</code> header yazmaya çalışır; header'lar zaten gönderildi → <code>ERR_HTTP_HEADERS_SENT</code>.</li>
-<li>İstemci ilk cevabı (422) alır; sunucu logunda hata görünür.</li>
+<li>Gövde boşsa ilk <code>if</code> 422 cevabını gönderir. Ama <code>return</code> olmadığı için fonksiyon devam eder.</li>
+<li>İkinci <code>res.status(201).json()</code> header yazmaya çalışır. Header'lar zaten gönderildiği için <code>ERR_HTTP_HEADERS_SENT</code> hatası oluşur.</li>
+<li>İstemci ilk cevabı (422) alır. Hata sunucu logunda görünür.</li>
 </ol>
-<p class="res"><b>Sonuç:</b> Düzeltme: <code>return res.status(422).json(...)</code>. Doğru sürüm <code>{}</code> için 422, <code>{"email":"a@b.c"}</code> için 201 + <code>Location: /users/9</code> döndü.</p></div>
+<p class="res"><b>Sonuç:</b> Düzeltme: <code>return res.status(422).json(...)</code>. Doğru sürümde <code>{}</code> için 422, <code>{"email":"a@b.c"}</code> için 201 ve <code>Location: /users/9</code> döndü.</p></div>
 
 <div class="ex"><h3>Örnek 6 (zor) — ETag ve 304 ile bant genişliği tasarrufu</h3>
 <p class="q">Soru: Express, <code>res.json({v:1})</code> cevabına otomatik bir <code>ETag</code> ekler. İstemci aynı isteği <code>If-None-Match: &lt;etag&gt;</code> ile tekrarlarsa ne olur? Cevap 50 KB olsaydı, günde 10 000 tekrar istekte ne kadar veri tasarrufu olurdu?</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li><b>ETag</b>, gövdenin özetinden üretilen bir sürüm etiketidir: <code>W/"7-BThvKNFhT+yxx+MpvYJBf7SN1FI"</code> (7 = gövde uzunluğu, ardından özet; <code>W/</code> = weak).</li>
-<li>İkinci istekte Express yeni gövdenin ETag'ini hesaplar; eşitse gövdeyi göndermez, <b>304 Not Modified</b> döner.</li>
-<li>Tasarruf: 10 000 × 50 KB = 500 000 KB ≈ <b>488 MB/gün</b> (1 MB = 1024 KB) daha az aktarım. (Not: sunucu yine gövdeyi üretir; kazanç ağ tarafındadır.)</li>
+<li>İkinci istekte Express yeni gövdenin ETag'ini hesaplar. Eşitse gövdeyi göndermez ve <b>304 Not Modified</b> döner.</li>
+<li>Tasarruf: 10 000 × 50 KB = 500 000 KB ≈ <b>488 MB/gün</b> (1 MB = 1024 KB). Sunucu yine gövdeyi üretir. Kazanç ağ tarafındadır.</li>
 </ol>
 <pre>etag 200 W/"7-BThvKNFhT+yxx+MpvYJBf7SN1FI" 7
 cond 304 ""</pre>
-<p class="res"><b>Sonuç:</b> 304, boş gövde; yaklaşık 488 MB/gün tasarruf.</p>
-<p class="hint">⚠️ ETag yalnız <code>GET</code>/<code>HEAD</code> için anlamlıdır. Kişiye özel veride <code>Cache-Control: private</code> eklemeyi unutma.</p></div>
+<p class="res"><b>Sonuç:</b> 304, boş gövde. Yaklaşık 488 MB/gün tasarruf.</p>
+<p class="hint">⚠️ ETag yalnızca <code>GET</code> ve <code>HEAD</code> için anlamlıdır. Kişiye özel veride <code>Cache-Control: private</code> eklemeyi unutmayın.</p></div>
 
 <h2>📝 Alıştırmalar</h2>
 <ol>
 <li><code>req.body</code> neden <code>{}</code> geliyor? İstemci <code>Content-Type: text/plain</code> ile JSON metni gönderiyor.
-<details><summary>Cevabı göster</summary><code>express.json()</code> yalnız <code>application/json</code> türünü ayrıştırır; tür eşleşmeyince atlanır. İstemci doğru header'ı göndermeli (veya özel durumda <code>express.json({ type: '*/*' })</code>).</details></li>
-<li>Kalıcı olarak taşınan bir POST endpoint'i için 301 mi 308 mi kullanırsın?
-<details><summary>Cevabı göster</summary>308. 301/302'de tarayıcılar metodu GET'e çevirebilir; 307/308 metodu ve gövdeyi korur.</details></li>
-<li>Hesap gerektiren bir CSV raporunu 1 GB olarak üretiyorsun. <code>res.send(buffer)</code> mı stream mi?
-<details><summary>Cevabı göster</summary>Stream (<code>pipe(res)</code>). Bellek kullanımı sabit kalır, istemci ilk byte'ları hemen almaya başlar (düşük TTFB).</details></li>
+<details><summary>Cevabı göster</summary><code>express.json()</code> yalnızca <code>application/json</code> türünü ayrıştırır. Tür eşleşmezse parser atlanır. İstemci doğru header'ı göndermelidir. Özel durumda <code>express.json({ type: '*/*' })</code> kullanılabilir.</details></li>
+<li>Kalıcı olarak taşınan bir POST endpoint'i için 301 mi 308 mi kullanırsınız?
+<details><summary>Cevabı göster</summary>308. 301 ve 302'de tarayıcılar metodu GET'e çevirebilir. 307 ve 308 metodu ve gövdeyi korur.</details></li>
+<li>1 GB'lık bir CSV raporu üretiyorsunuz. <code>res.send(buffer)</code> mı, stream mi?
+<details><summary>Cevabı göster</summary>Stream (<code>pipe(res)</code>). Bellek kullanımı sabit kalır. İstemci ilk byte'ları hemen almaya başlar (düşük TTFB).</details></li>
 <li><code>res.sendStatus(404)</code> gövdeye ne yazar?
-<details><summary>Cevabı göster</summary>Durum metnini: <code>Not Found</code> (text/plain).</details></li>
+<details><summary>Cevabı göster</summary>Durum metnini yazar: <code>Not Found</code> (text/plain).</details></li>
 </ol>
 
 <div class="sum-box"><b>📌 Özet</b>
 <ul>
 <li>HTTP mesajı = başlangıç satırı + header'lar + gövde.</li>
-<li>Gövde için parser middleware şart; <code>limit</code> koy, 400/413 hatalarını error middleware'de çevir.</li>
-<li>Doğru durum kodu: 2xx başarı, 4xx istemci, 5xx sunucu. Her istekte tek cevap — <code>return res...</code>.</li>
-<li><code>Accept</code> + <code>res.format</code> = içerik müzakeresi; ETag + 304 = bant genişliği tasarrufu.</li>
-<li>Büyük dosyalar stream ile; dosya yolunu kullanıcı girdisinden oluşturma.</li>
+<li>Gövde için parser middleware gerekir. <code>limit</code> koyun. 400 ve 413 hatalarını error middleware'de çevirin.</li>
+<li>Doğru durum kodu: 2xx başarı, 4xx istemci hatası, 5xx sunucu hatası. Her istekte tek cevap verin: <code>return res...</code>.</li>
+<li><code>Accept</code> ve <code>res.format</code> içerik müzakeresini; ETag ve 304 bant genişliği tasarrufunu sağlar.</li>
+<li>Büyük dosyaları stream ile gönderin. Dosya yolunu kullanıcı girdisinden oluşturmayın.</li>
 </ul></div>
 
 
 <div class="tip-box navrow"><a href="/blog/nodejs/data7/index.html">← 7. Middleware Mimarisi</a><a href="/blog/nodejs/">📚 Ders ana sayfası</a><a href="/blog/nodejs/data9/index.html">9. REST İlkeleri ve URL Tasarımı →</a></div>
 
-</div></article></div></div>
+</div>
+</article></div></div>
 <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>

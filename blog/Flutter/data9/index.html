@@ -208,24 +208,24 @@
   <b class="bas">🎯 Bu bölümün sonunda şunları yapabileceksiniz:</b>
   <ol>
     <li>Senkron ve asenkron kod arasındaki farkı ve <b>event loop</b>'un çalışma mantığını açıklamak,</li>
-    <li><code>Future</code>, <code>async</code> / <code>await</code>, <code>then</code> ile tek seferlik asenkron sonuçları yönetmek,</li>
+    <li><code>Future</code>, <code>async</code> / <code>await</code> ve <code>then</code> ile tek seferlik asenkron sonuçları yönetmek,</li>
     <li><code>Future.wait</code> ve <code>Future.any</code> ile işleri paralel başlatıp toplam süreyi hesaplamak,</li>
     <li><code>Stream</code>, <code>async*</code> / <code>yield</code>, <code>await for</code> ve <code>StreamController</code> ile veri akışı üretmek ve dinlemek,</li>
     <li>CPU'yu yoran işleri <code>Isolate</code> ile arayüzü dondurmadan çalıştırmak.</li>
   </ol>
 </div>
 
-<p>Bir uygulama internetten veri çekerken, dosya okurken ya da veritabanına yazarken bu işlemler milisaniyeler hatta saniyeler sürebilir. Program bu süre boyunca <b>bekleyip donarsa</b> (bloke olursa) kullanıcı butonlara basamaz, animasyonlar takılır. <b>Asenkron programlama</b>, uzun süren bir işi başlatıp sonucunu beklerken programın başka işlere devam edebilmesini sağlar.</p>
+<p>Bir uygulama internetten veri çekerken, dosya okurken veya veritabanına yazarken bu işlemler milisaniyeler, hatta saniyeler sürebilir. Program bu süre boyunca <b>bekleyip donarsa</b> (bloke olursa) kullanıcı düğmelere basamaz; animasyonlar takılır. <b>Asenkron programlama</b>, uzun süren bir işi başlatıp sonucunu beklerken programın başka işlere devam etmesini sağlar.</p>
 
-<div class="sezgi"><span class="sz-bas">💡 SEZGİ — Kafede sipariş fişi</span><p>Kafede kahve sipariş ettiğinizde kasiyer size bir <b>fiş</b> verir ve sıradaki müşteriye geçer; kahve hazırlanınca adınız çağrılır. Fiş = <b>Future</b>: “değer henüz yok ama ileride gelecek” sözü. Kasiyerin tek başına herkese sırayla hizmet etmesi = Dart'ın <b>tek iş parçacıklı (single-threaded) event loop</b>'u. Barista birden çok kahve hazırlıyorsa ve her biri hazır oldukça çağırıyorsa, bu da bir <b>Stream</b>'dir.</p></div>
+<div class="sezgi"><span class="sz-bas">💡 KAVRAM — Future ve Stream</span><p><b>Future</b>, ileride gelecek tek bir değerin temsilcisidir. "Değer henüz yok, ama sonra gelecek" anlamına gelir. <b>Stream</b> ise zaman içinde birden çok değer üretir. Dart kodu tek bir iş parçacığında çalışır; bu yapıya <b>tek iş parçacıklı (single-threaded) event loop</b> denir.</p></div>
 
 <h3>1. Event Loop: Dart Kodu Nasıl Sıralanır?</h3>
 <p>Dart kodunuz tek bir iş parçacığında (thread) çalışır. Bekleyen işler iki kuyrukta tutulur:</p>
 <ul>
-  <li><b>Microtask kuyruğu:</b> Çok kısa, “hemen sonra” yapılacak işler (<code>Future.microtask</code>, tamamlanmış Future'ların <code>then</code>'leri). Önceliklidir.</li>
-  <li><b>Event kuyruğu:</b> Zamanlayıcılar, G/Ç (ağ, dosya), kullanıcı dokunuşları, <code>Future(() =&gt; ...)</code>, <code>Future.delayed</code>.</li>
+  <li><b>Microtask kuyruğu:</b> Çok kısa, "hemen sonra" yapılacak işler (<code>Future.microtask</code>, tamamlanmış Future'ların <code>then</code> blokları). Önceliklidir.</li>
+  <li><b>Event kuyruğu:</b> Zamanlayıcılar, G/Ç (ağ, dosya), kullanıcı dokunuşları, <code>Future(() =&gt; ...)</code> ve <code>Future.delayed</code>.</li>
 </ul>
-<p>Kural: önce o anki senkron kod sonuna kadar çalışır → sonra microtask kuyruğu <b>tamamen</b> boşaltılır → sonra event kuyruğundan <b>bir</b> iş alınır → tekrar microtask'lara bakılır… </p>
+<p>Kural: Önce mevcut senkron kod sonuna kadar çalışır. Sonra microtask kuyruğu tamamen boşaltılır. Sonra event kuyruğundan bir iş alınır. Ardından yine microtask kuyruğuna bakılır.</p>
 <p><b>Örnek (kavram):</b> Aşağıdaki kodda çıktı sırası, işlerin hangi kuyruğa girdiğine göre belirlenir.</p>
 <pre>
 import 'dart:async';
@@ -270,10 +270,10 @@ void main() {
 <h3>2. Future, async ve await</h3>
 <div class="tanim">
   <h4>TANIM — Future&lt;T&gt;</h4>
-  <p>İleride <code>T</code> tipinde bir değer (ya da bir hata) üretecek işlemin temsilcisidir. Üç durumu vardır: <b>bekliyor</b> (uncompleted), <b>değerle tamamlandı</b>, <b>hatayla tamamlandı</b>.</p>
+  <p>İleride <code>T</code> tipinde bir değer ya da bir hata üretecek işlemin temsilcisidir. Üç durumu vardır: <b>bekliyor</b> (uncompleted), <b>değerle tamamlandı</b> ve <b>hatayla tamamlandı</b>.</p>
   <ul style="margin:4px 0 0">
-    <li><code>async</code>: Fonksiyonun asenkron olduğunu belirtir; dönüş değeri otomatik olarak <code>Future</code>'a sarılır.</li>
-    <li><code>await</code>: Future tamamlanana kadar <b>yalnızca o fonksiyonu</b> duraklatır; program (event loop) çalışmaya devam eder. Sadece <code>async</code> fonksiyon içinde kullanılır.</li>
+    <li><code>async</code>: Fonksiyonun asenkron olduğunu belirtir. Dönüş değeri otomatik olarak <code>Future</code> içine sarılır.</li>
+    <li><code>await</code>: Future tamamlanana kadar <b>yalnızca o fonksiyonu</b> duraklatır. Program (event loop) çalışmaya devam eder. Yalnızca <code>async</code> fonksiyon içinde kullanılır.</li>
   </ul>
 </div>
 <pre>
@@ -318,11 +318,11 @@ Future&lt;void&gt; main() async {
 <div class="tablo-kap"><table>
   <tr><th>Yöntem</th><th>Ne yapar?</th><th>Süre (1 sn, 2 sn, 3 sn'lik üç iş)</th></tr>
   <tr><td>Arka arkaya <code>await</code></td><td>Biri bitince diğerini başlatır</td><td>1 + 2 + 3 = <b>6 sn</b></td></tr>
-  <tr><td><code>Future.wait([...])</code></td><td>Hepsini aynı anda başlatır, hepsi bitince sonuç <b>listesini</b> verir</td><td>max(1, 2, 3) = <b>3 sn</b></td></tr>
+  <tr><td><code>Future.wait([...])</code></td><td>Hepsini aynı anda başlatır. Hepsi bitince sonuç <b>listesini</b> verir.</td><td>max(1, 2, 3) = <b>3 sn</b></td></tr>
   <tr><td><code>Future.any([...])</code></td><td>İlk tamamlananın sonucunu verir</td><td>min = <b>1 sn</b></td></tr>
 </table></div>
-<p><code>Future.wait</code>'te işlerden biri hata verirse dönen Future da o hatayla tamamlanır.</p>
-<p><b>Örnek (kavram):</b> Üç işi aynı anda başlatıp sonuçları birlikte alalım.</p>
+<p><code>Future.wait</code> içinde işlerden biri hata verirse, dönen Future da o hatayla tamamlanır.</p>
+<p><b>Örnek (kavram):</b> Üç işi aynı anda başlatın ve sonuçları birlikte alın.</p>
 <pre>
 Future&lt;int&gt; bekle(int sn, int deger) async {
   await Future.delayed(Duration(seconds: sn));
@@ -343,7 +343,7 @@ Future&lt;void&gt; main() async {
 <h3>4. Stream: Zaman İçinde Gelen Değerler</h3>
 <div class="tanim">
   <h4>TANIM — Stream&lt;T&gt;</h4>
-  <p>Zaman içinde <b>sıfır veya daha çok</b> değer (ve isteğe bağlı hata) yayan, sonunda “bitti” (done) sinyali verebilen asenkron veri dizisidir. Future tek değer, Stream çok değer.</p>
+  <p>Zaman içinde <b>sıfır veya daha fazla</b> değer (ve isteğe bağlı bir hata) yayan asenkron veri dizisidir. Sonunda "bitti" (done) sinyali verebilir. Future tek değer, Stream çok değer üretir.</p>
 </div>
 <div class="tablo-kap"><table>
   <tr><th></th><th>Senkron</th><th>Asenkron</th></tr>
@@ -372,7 +372,7 @@ Future&lt;void&gt; main() async {
 Başla!</div>
 
 <h4>StreamController</h4>
-<p>Değerleri dışarıdan (ör. bir butona basıldıkça) akışa eklemek için <code>StreamController</code> kullanılır. <code>sink</code>/<code>add</code> ile eklenir, <code>stream</code> ile dinlenir. Varsayılan controller tek dinleyicilidir (single-subscription); birden çok dinleyici için <code>StreamController.broadcast()</code> kullanılır.</p>
+<p>Değerleri dışarıdan ekleyin (ör. bir düğmeye her basıldığında). <code>sink</code> ve <code>add</code> ile ekleyin, <code>stream</code> ile dinleyin. Varsayılan controller tek dinleyicilidir (single-subscription). Birden çok dinleyici için <code>StreamController.broadcast()</code> kullanın.</p>
 <div class="viz-card">
   <div class="viz-title">🚰 Şekil 2 — StreamController: ekle, akıt, dinle</div>
   <svg class="viz-svg" viewBox="0 0 640 225" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="StreamController akışı: add ile eklenen değerler stream üzerinden listen ile dinleyiciye ulaşır, close ile akış kapanır ve onDone çalışır">
@@ -429,7 +429,7 @@ Gelen: dünya
 Akış kapandı</div>
 
 <h3>5. Isolate: Gerçek Paralellik</h3>
-<p><code>async</code> kod <b>paralel değil</b>, eşzamanlıdır (concurrent): beklerken başka iş yapılır ama hesaplama yine aynı iş parçacığında olur. 100 milyon sayıyı toplamak gibi <b>CPU-yoğun</b> bir iş, <code>async</code> içinde de olsa arayüzü dondurur. <b>Isolate</b>, kendi belleği ve kendi event loop'u olan ayrı bir işçidir; isolate'ler belleği paylaşmaz, birbirine <b>mesaj</b> gönderir.</p>
+<p><code>async</code> kod <b>paralel değil</b>, eşzamanlıdır (concurrent). Beklerken başka iş yapılır; ama hesaplama yine aynı iş parçacığında yapılır. Örneğin 100 milyon sayıyı toplamak, <code>async</code> içinde de olsa <b>CPU yoğun</b> bir iştir ve arayüzü dondurur. <b>Isolate</b>, kendi belleği ve kendi event loop'u olan ayrı bir işçidir. Isolate'ler bellek paylaşmaz; birbirine <b>mesaj</b> gönderir.</p>
 <pre>
 import 'dart:isolate';
 
@@ -471,16 +471,16 @@ void main() {
 </pre>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-  <li>Senkron satır: “Sipariş verildi”.</li>
-  <li><code>siparis()</code> bir zamanlayıcı kurar ve <b>hemen</b> bekleyen bir Future döndürür; <code>then</code> sadece “hazır olunca şunu yap” kaydıdır.</li>
-  <li>Program beklemeden sonraki satıra geçer: “Masaya oturuldu”.</li>
-  <li>2 saniye sonra zamanlayıcı event kuyruğuna düşer → “Kahve hazır”.</li>
+  <li>Senkron satır: "Sipariş verildi".</li>
+  <li><code>siparis()</code> bir zamanlayıcı kurar ve hemen bekleyen bir Future döndürür. <code>then</code> yalnızca "hazır olunca şunu yap" kaydıdır.</li>
+  <li>Program beklemeden sonraki satıra geçer: "Masaya oturuldu".</li>
+  <li>2 saniye sonra zamanlayıcı event kuyruğuna düşer → "Kahve hazır".</li>
 </ol>
 <div class="cikti">Sipariş verildi
 Masaya oturuldu
 Kahve hazır</div>
 <p><b>Sonuç:</b> Asenkron işin sonucu, sonraki senkron satırlardan <b>sonra</b> gelir.</p>
-<p><b>⚠️ Sık hata / ipucu:</b> “Kod yukarıdan aşağı okunduğuna göre önce kahve gelir” sanmak. <code>await siparis()</code> yazılsaydı sıra Sipariş → Kahve → Masaya olurdu (ve <code>main</code>'in <code>async</code> olması gerekirdi).</p>
+<p><b>⚠️ Sık hata / ipucu:</b> Kodu yukarıdan aşağı okuyup önce kahvenin geleceğini sanmak. <code>await siparis()</code> yazılsaydı sıra Sipariş → Kahve → Masaya olurdu. Bu durumda <code>main</code> fonksiyonu <code>async</code> olmalıydı.</p>
 </div>
 
 <div class="kod-acik"><b class="bas">Örnek 2 (Orta) — Microtask mı event mi?</b>
@@ -495,8 +495,8 @@ void main() {
 </pre>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-  <li>Senkron kod sonuna kadar: <b>1</b>, <b>4</b>. (2 ve 3 sadece kuyruğa eklendi.)</li>
-  <li><code>main</code> bitti → microtask kuyruğu boşaltılır: <b>3</b>.</li>
+  <li>Senkron kod sonuna kadar çalışır: <b>1</b> ve <b>4</b> yazdırılır. 2 ve 3 yalnızca kuyruğa eklenir.</li>
+  <li><code>main</code> bitince microtask kuyruğu boşaltılır: <b>3</b>.</li>
   <li>Sonra event kuyruğundan iş alınır: <b>2</b>.</li>
 </ol>
 <div class="cikti">1
@@ -504,11 +504,11 @@ void main() {
 3
 2</div>
 <p><b>Sonuç:</b> 1, 4, 3, 2.</p>
-<p><b>⚠️ Sık hata / ipucu:</b> Kuyruğa ekleme sırası (2 önce eklendi) belirleyici değildir; <b>kuyruğun önceliği</b> belirleyicidir. Microtask kuyruğuna sürekli iş eklemek event'leri (dokunuşlar dahil) aç bırakır.</p>
+<p><b>⚠️ Sık hata / ipucu:</b> Kuyruğa ekleme sırası (2 önce eklendi) belirleyici değildir. Belirleyici olan, <b>kuyruğun önceliğidir</b>. Microtask kuyruğuna sürekli iş eklemek, event'lerin (dokunuşlar dahil) işlenmesini geciktirir.</p>
 </div>
 
 <div class="kod-acik"><b class="bas">Örnek 3 (Orta) — Sıralı mı paralel mi? Süreyi hesapla</b>
-<p><b>Soru:</b> Profil 1 sn, gönderiler 2 sn, bildirimler 3 sn sürüyor. (a) Arka arkaya await, (b) <code>Future.wait</code>, (c) <code>Future.any</code> ile toplam süre ve sonuç ne olur?</p>
+<p><b>Soru:</b> Profil 1 sn, gönderiler 2 sn, bildirimler 3 sn sürüyor. (a) Arka arkaya await, (b) <code>Future.wait</code> ve (c) <code>Future.any</code> ile toplam süre ve sonuç ne olur?</p>
 <pre>
 Future&lt;String&gt; is_(String ad, int sn) =&gt;
     Future.delayed(Duration(seconds: sn), () =&gt; ad);
@@ -537,14 +537,14 @@ Future&lt;void&gt; main() async {
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
   <li>(a) Her <code>await</code> bir öncekinin bitmesini bekler: 1 + 2 + 3 = <b>6 sn</b>.</li>
-  <li>(b) Üç Future da liste oluşturulurken <b>aynı anda</b> başlar; en uzunu 3 sn → <b>3 sn</b>. Sonuç listesi, <b>bitiş sırasına değil verilen sıraya</b> göredir.</li>
-  <li>(c) İlk biten “profil” (1 sn) → <b>1 sn</b>. (Diğerleri arka planda bitmeye devam eder, sonuçları yok sayılır.)</li>
+  <li>(b) Üç Future da liste oluşturulurken <b>aynı anda</b> başlar. En uzunu 3 sn sürer → <b>3 sn</b>. Sonuç listesi, bitiş sırasına değil verilen sıraya göredir.</li>
+  <li>(c) İlk biten "profil" (1 sn) → <b>1 sn</b>. Diğerleri arka planda bitmeye devam eder; sonuçları yok sayılır.</li>
 </ol>
 <div class="cikti">sıralı: 6 sn
 wait: [profil, gönderi, bildirim] 3 sn
 any: profil 1 sn</div>
-<p><b>Sonuç:</b> Birbirine bağımlı olmayan istekleri <code>Future.wait</code> ile başlatmak süreyi 6 sn'den 3 sn'ye indirir.</p>
-<p><b>⚠️ Sık hata / ipucu:</b> İkinci istek birincinin sonucuna ihtiyaç duyuyorsa (ör. önce kullanıcı id'si, sonra onun siparişleri) paralel yapılamaz; o durumda sıralı <code>await</code> doğrudur.</p>
+<p><b>Sonuç:</b> Birbirine bağlı olmayan istekleri <code>Future.wait</code> ile başlatmak süreyi 6 sn'den 3 sn'ye indirir.</p>
+<p><b>⚠️ Sık hata / ipucu:</b> İkinci istek birincinin sonucuna ihtiyaç duyuyorsa (ör. önce kullanıcı id'si, sonra onun siparişleri), paralel yapılamaz. Bu durumda sıralı <code>await</code> doğrudur.</p>
 </div>
 
 <div class="kod-acik"><b class="bas">Örnek 4 (Orta) — async* stream'i dönüştürmek</b>
@@ -562,21 +562,21 @@ Future&lt;void&gt; main() async {
 </pre>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-  <li><code>geriSay(5)</code> sırayla 5, 4, 3, 2, 1 yayar (her biri 1 sn arayla).</li>
-  <li><code>where(isOdd)</code>: 5, 3, 1. <code>map(x*10)</code>: 50, 30, 10.</li>
-  <li><code>fold</code> stream bitince tek değer (Future) üretir: 50 + 30 + 10 = 90.</li>
-  <li>Her akış ayrı ayrı dinlendiği için <code>geriSay(5)</code> iki kez baştan çalışır; toplam süre ≈ 10 sn.</li>
+  <li><code>geriSay(5)</code> sırayla 5, 4, 3, 2, 1 yayar. Her değer arasında 1 sn bekler.</li>
+  <li><code>where(isOdd)</code> 5, 3, 1 değerlerini seçer. <code>map(x*10)</code> bunları 50, 30, 10 yapar.</li>
+  <li><code>fold</code>, stream bitince tek bir değer (Future) üretir: 50 + 30 + 10 = 90.</li>
+  <li>Her akış ayrı ayrı dinlendiği için <code>geriSay(5)</code> iki kez baştan çalışır. Toplam süre yaklaşık 10 sn olur.</li>
 </ol>
 <div class="cikti">50
 30
 10
 Toplam: 90</div>
 <p><b>Sonuç:</b> Stream'ler de List gibi <code>where/map/fold</code> metotlarını destekler (7. dersteki fonksiyonel düşünce).</p>
-<p><b>⚠️ Sık hata / ipucu:</b> Aynı tek-abonelikli stream nesnesini iki kez <code>listen</code> etmek <code>Bad state: Stream has already been listened to</code> hatası verir. Burada iki kez <code>geriSay(5)</code> çağırarak iki ayrı stream ürettik.</p>
+<p><b>⚠️ Sık hata / ipucu:</b> Aynı tek abonelikli stream nesnesini iki kez <code>listen</code> etmek <code>Bad state: Stream has already been listened to</code> hatası verir. Burada iki kez <code>geriSay(5)</code> çağırarak iki ayrı stream ürettik.</p>
 </div>
 
 <div class="kod-acik"><b class="bas">Örnek 5 (Zor) — Zaman aşımı ve hata yönetimi</b>
-<p><b>Soru:</b> 5 sn süren bir isteği en fazla 2 sn bekleyin; aşılırsa kullanıcıya mesaj gösterin. Çıktı ve süre nedir?</p>
+<p><b>Soru:</b> 5 sn süren bir isteği en fazla 2 sn bekleyin. Süre aşılırsa kullanıcıya mesaj gösterin. Çıktı ve süre nedir?</p>
 <pre>
 import 'dart:async';
 
@@ -599,27 +599,27 @@ Future&lt;void&gt; main() async {
 </pre>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-  <li><code>timeout(2 sn)</code>, orijinal Future 2 sn içinde tamamlanmazsa <code>TimeoutException</code> ile tamamlanan yeni bir Future döndürür.</li>
-  <li><code>await</code> bu hatayı normal bir exception gibi fırlatır → <code>on TimeoutException</code> yakalar (2 sn'de).</li>
+  <li><code>timeout(2 sn)</code>, özgün Future 2 sn içinde tamamlanmazsa <code>TimeoutException</code> ile tamamlanan yeni bir Future döndürür.</li>
+  <li><code>await</code> bu hatayı normal bir exception gibi fırlatır. <code>on TimeoutException</code> bloğu bunu 2. saniyede yakalar.</li>
   <li><code>finally</code> her durumda çalışır.</li>
 </ol>
 <div class="cikti">Sunucu yanıt vermedi (2 sn)
 Bitti</div>
 <p><b>Sonuç:</b> Kullanıcı 5 sn yerine 2 sn sonra bilgilendirildi.</p>
-<p><b>⚠️ Sık hata / ipucu:</b> <code>timeout</code> asıl işi <b>iptal etmez</b>; 5 sn'lik zamanlayıcı yine çalışır, sadece sonucu yok sayılır. <code>TimeoutException</code> için <code>import 'dart:async';</code> gerekir.</p>
+<p><b>⚠️ Sık hata / ipucu:</b> <code>timeout</code> asıl işi <b>iptal etmez</b>. 5 sn'lik zamanlayıcı yine çalışır; yalnızca sonucu yok sayılır. <code>TimeoutException</code> için <code>import 'dart:async';</code> gerekir.</p>
 </div>
 
 <div class="kod-acik"><b class="bas">Örnek 6 (Zor) — Isolate ile ağır hesap</b>
-<p><b>Soru:</b> 1'den 10.000.000'a kadar sayıların toplamını Isolate'te hesaplayın ve sonucu formülle doğrulayın. Neden <code>async</code> yetmez?</p>
+<p><b>Soru:</b> 1'den 10.000.000'a kadar sayıların toplamını Isolate içinde hesaplayın ve sonucu formülle doğrulayın. Neden <code>async</code> yetmez?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-  <li><code>agirToplam</code> fonksiyonu yukarıdaki gibi bir döngüdür; hiç <code>await</code> içermez, bu yüzden ana isolate'te çalışsaydı bitene kadar event loop dururdu (Flutter'da kare atlama, “jank”).</li>
-  <li><code>Isolate.run</code> fonksiyonu yeni bir isolate'te çalıştırır, sonucu mesajla geri yollar; ana isolate bu sırada ekranı çizmeye devam eder.</li>
+  <li><code>agirToplam</code> fonksiyonu bir döngüdür ve hiç <code>await</code> içermez. Ana isolate'te çalışsaydı, bitene kadar event loop durur. Flutter'da bu, kare atlamaya (jank) yol açar.</li>
+  <li><code>Isolate.run</code>, işi yeni bir isolate'te çalıştırır ve sonucu mesajla geri yollar. Ana isolate bu sırada ekranı çizmeye devam eder.</li>
   <li>Doğrulama: n(n + 1) / 2 = 10.000.000 × 10.000.001 / 2 = <b>50.000.005.000.000</b>.</li>
 </ol>
 <div class="cikti">50000005000000</div>
 <p><b>Sonuç:</b> 50000005000000.</p>
-<p><b>⚠️ Sık hata / ipucu:</b> Isolate'ler bellek paylaşmaz: başka isolate'te bir listeyi değiştirmek ana isolate'teki listeyi değiştirmez; veri <b>kopyalanarak</b> gider. Küçük işler için isolate açmak, kopyalama maliyeti yüzünden daha yavaş olabilir.</p>
+<p><b>⚠️ Sık hata / ipucu:</b> Isolate'ler bellek paylaşmaz. Bir isolate'teki listeyi değiştirmek, ana isolate'teki listeyi değiştirmez; veri <b>kopyalanarak</b> gönderilir. Küçük işler için isolate açmak, kopyalama maliyeti yüzünden daha yavaş olabilir.</p>
 </div>
 
 <h3>🎓 Ders Sonu Alıştırmaları</h3>
@@ -632,23 +632,24 @@ Bitti</div>
     <details><summary>Cevabı göster</summary><code>await Future.wait([istek1(), istek2()]);</code> → yaklaşık 4 sn (sıralı olsaydı 6 sn).</details></li>
   <li>1'den <code>n</code>'e kadar kareleri yayan bir <code>async*</code> stream yazın.
     <details><summary>Cevabı göster</summary><code>Stream&lt;int&gt; kareler(int n) async* { for (var i = 1; i &lt;= n; i++) yield i * i; }</code></details></li>
-  <li>Bir hata fırlatan Future'ı <code>try/catch</code> ile ve <code>catchError</code> ile ayrı ayrı yakalayın.
+  <li>Hata fırlatan bir Future'ı <code>try/catch</code> ile ve <code>catchError</code> ile ayrı ayrı yakalayın.
     <details><summary>Cevabı göster</summary><code>try { await f(); } catch (e) { ... }</code> veya <code>f().catchError((e) { print(e); return varsayilan; });</code></details></li>
-  <li>Bir <code>StreamController&lt;int&gt;.broadcast()</code> oluşturup iki ayrı dinleyiciye 1, 2, 3 gönderin.
+  <li>Bir <code>StreamController&lt;int&gt;.broadcast()</code> oluşturun ve iki ayrı dinleyiciye 1, 2, 3 gönderin.
     <details><summary>Cevabı göster</summary><code>final c = StreamController&lt;int&gt;.broadcast(); c.stream.listen(print); c.stream.listen((x) =&gt; print('2. dinleyici: $x')); for (final x in [1, 2, 3]) c.add(x); await c.close();</code></details></li>
-  <li><code>async</code> fonksiyonda <code>for</code> ile 1 milyar kez dönen bir döngü neden arayüzü dondurur? Çözüm?
-    <details><summary>Cevabı göster</summary><code>async</code> kod aynı isolate'te çalışır; içinde <code>await</code> yoksa döngü bitene kadar event loop'a sıra gelmez. Çözüm: <code>Isolate.run</code> / Flutter'da <code>compute</code>.</details></li>
+  <li><code>async</code> fonksiyonda <code>for</code> ile 1 milyar kez dönen bir döngü neden arayüzü dondurur? Çözümü nedir?
+    <details><summary>Cevabı göster</summary><code>async</code> kod aynı isolate'te çalışır. İçinde <code>await</code> yoksa döngü bitene kadar event loop'a sıra gelmez. Çözüm: <code>Isolate.run</code> veya Flutter'da <code>compute</code>.</details></li>
   <li><code>await for</code> ile <code>listen</code> arasındaki fark nedir?
-    <details><summary>Cevabı göster</summary><code>await for</code> stream bitene kadar fonksiyonu bekletir (sonraki satırlar akış kapanınca çalışır). <code>listen</code> abone olur ve hemen devam eder; geri çağırma fonksiyonları değer geldikçe çalışır, iptal için <code>StreamSubscription.cancel()</code> kullanılır.</details></li>
+    <details><summary>Cevabı göster</summary><code>await for</code>, stream bitene kadar fonksiyonu bekletir; sonraki satırlar akış kapanınca çalışır. <code>listen</code> abone olur ve hemen devam eder; geri çağırma fonksiyonları değer geldikçe çalışır. İptal için <code>StreamSubscription.cancel()</code> kullanılır.</details></li>
 </ol>
-<div class="ozet-kutu"><b>💡 Özet:</b> Dart tek iş parçacıklı bir event loop ile çalışır: senkron kod → microtask'lar → bir event. <code>Future</code> tek gelecek değer, <code>Stream</code> çok değer. <code>await</code> yalnızca o fonksiyonu duraklatır. Bağımsız işler <code>Future.wait</code> ile paralel başlatılır. Hata için <code>try/catch</code>, süre sınırı için <code>timeout</code>. CPU-yoğun işler <code>Isolate.run</code> / <code>compute</code> ile.</div>
-<div class="quiz-box"><h3 class="quiz-title">🧠 Kendini Sına</h3><div class="quiz-intro">Bu bölümü anladın mı? Aşağıdaki 5 soruyu yanıtla.</div><div class="quiz-body"></div><div class="quiz-result"></div>
+<div class="ozet-kutu"><b>💡 Özet:</b> Dart tek iş parçacıklı bir event loop ile çalışır. Sıra şöyledir: senkron kod, microtask'lar, sonra bir event. <code>Future</code> tek gelecek değeri, <code>Stream</code> çok değeri temsil eder. <code>await</code> yalnızca o fonksiyonu duraklatır. Bağımsız işleri <code>Future.wait</code> ile paralel başlatın. Hata için <code>try/catch</code>, süre sınırı için <code>timeout</code> kullanın. CPU yoğun işler için <code>Isolate.run</code> veya <code>compute</code> kullanın.</div>
+<div class="quiz-box"><h3 class="quiz-title">🧠 Kendini Sına</h3><div class="quiz-intro">Bu bölümü anladınız mı? Aşağıdaki 5 soruyu yanıtlayın.</div><div class="quiz-body"></div><div class="quiz-result"></div>
 <script type="application/json" class="quiz-data">{"questions":[{"q":"Dart'ta microtask kuyruğu ile event kuyruğu arasında hangisi önceliklidir?","opts":["Event kuyruğu","Microtask kuyruğu","İkisi her zaman eşittir","Hangisi önce eklenmişse o"],"correct":1,"explain":"Microtask kuyruğu tamamen boşalmadan sıradaki event işlenmez."},{"q":"async bir fonksiyonun dönüş değeri otomatik olarak neye sarılır?","opts":["Stream","Iterable","Future","Isolate"],"correct":2,"explain":"async fonksiyon her zaman bir Future döndürür; return edilen değer Future içine sarılır."},{"q":"await ifadesi programın neyini duraklatır?","opts":["Tüm programı","Yalnızca çağıran async fonksiyonu","Yalnızca main fonksiyonunu","Tüm isolate'i"],"correct":1,"explain":"await yalnızca o async fonksiyonun devamını bekletir; event loop çalışmaya devam eder."},{"q":"Future.wait ile 1, 2 ve 3 saniyelik üç iş paralel başlatılırsa yaklaşık kaç saniyede biter?","opts":["1 saniye","2 saniye","3 saniye","6 saniye"],"correct":2,"explain":"İşler aynı anda başlar; en uzun iş (3 sn) bitince sonuç listesi döner. Arka arkaya await olsaydı 6 sn sürerdi."},{"q":"Aşağıdakilerden hangisi Stream için doğrudur?","opts":["Tek bir değer döner","Senkron bir Iterable'dır","Her zaman bir isolate üzerinde çalışır","Sıfır veya daha çok değer yayabilir"],"correct":3,"explain":"Stream zaman içinde sıfır veya daha çok değer yayar ve sonunda done sinyali verebilir."}]}</script></div>
 
 <div class="ozet-kutu" style="text-align:center"><a href="/blog/Flutter/data8/index.html">← Önceki: Exception ve Generic Tipler</a> · <a href="/blog/Flutter/index.html">Ders ana sayfası</a> · <a href="/blog/Flutter/data10/index.html">Sonraki: Null Safety →</a></div>
 
           </div>
-        </article>
+
+</article>
       </div>
     </div>
     <!-- Footer -->    

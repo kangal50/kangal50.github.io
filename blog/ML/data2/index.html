@@ -87,24 +87,24 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> Gerçek veri setlerinde bazı hücreler boştur (<code>NaN</code>, <code>None</code>, boş string). Çoğu scikit-learn modeli eksik değerle çalışamaz.
-Bu derste eksikliğin <b>türlerini</b> (MCAR, MAR, MNAR), <b>silme</b> ve <b>doldurma (imputation)</b> yöntemlerini
-(SimpleImputer, KNNImputer, IterativeImputer) ve en sık yapılan hata olan <b>veri sızıntısını (data leakage)</b> öğreneceğiz.
+<b>Özet:</b> Gerçek veri setlerinde bazı hücreler boştur (<code>NaN</code>, <code>None</code> veya boş metin). Çoğu scikit-learn modeli eksik değerle çalışamaz.
+Bu derste eksik verinin <b>türlerini</b> (MCAR, MAR, MNAR), <b>silme</b> ve <b>doldurma (imputation)</b> yöntemlerini
+(SimpleImputer, KNNImputer, IterativeImputer) ve en sık yapılan hatayı, yani <b>veri sızıntısını (data leakage)</b> öğreneceğiz.
 </div>
 
 <h2>🎯 Bu Derste Hedefler</h2>
 <ul>
-<li>Eksik veriyi pandas ile tespit edip oranını raporlayabilmek.</li>
+<li>Eksik veriyi pandas ile bulabilmek ve oranını raporlayabilmek.</li>
 <li>MCAR, MAR ve MNAR mekanizmalarını örneklerle ayırt edebilmek.</li>
-<li>Ortalama / medyan / mod, KNN ve iteratif doldurmayı elle hesaplayabilmek.</li>
-<li>Imputer'ı yalnızca eğitim verisinde <code>fit</code> etmenin neden şart olduğunu açıklayabilmek.</li>
+<li>Ortalama, medyan, mod, KNN ve iteratif doldurmayı elle hesaplayabilmek.</li>
+<li>Imputer'ı yalnızca eğitim verisinde <code>fit</code> etmenin neden zorunlu olduğunu açıklayabilmek.</li>
 </ul>
 
-<h2>Sezgi: Neden Önemli?</h2>
-<p>Bir hastane veri setinde kolesterol değeri olmayan hastaları düşünün. Bu satırları silersek veri azalır; üstelik
-kolesterolü ölçülmeyenler belki de daha genç ve sağlıklı hastalardır — o zaman kalan veri artık <b>temsil edici değildir</b>.
-Boşlukları rastgele bir sayıyla doldurursak bu sefer sahte bilgi üretiriz. Eksik veriyle başa çıkmak, "boşluğun neden
-oluştuğunu" anlamakla başlar.</p>
+<h2>Neden Önemli?</h2>
+<p>Bir hastane veri setinde kolesterol değeri olmayan hastaları düşünün. Bu satırları silersek veri azalır. Üstelik
+kolesterolü ölçülmeyenler belki de daha genç ve sağlıklı hastalardır. O zaman kalan veri <b>temsil edici değildir</b>.
+Boşlukları rastgele bir sayıyla doldurursak bu kez sahte bilgi üretiriz. Eksik veriyle çalışmak için önce
+boşluğun <b>neden oluştuğunu</b> anlamak gerekir.</p>
 
 <h2>1) Eksik Veriyi Tespit Etmek</h2>
 <pre><code>import numpy as np
@@ -120,58 +120,62 @@ print(df.isna().sum())          # sutun basina eksik sayisi
 print(df.isna().mean() * 100)   # sutun basina eksik yuzdesi
 print(df.isna().any(axis=1).sum(), "satirda en az bir eksik var")
 </code></pre>
-<p>Bu küçük tabloda <code>yas</code> ve <code>gelir</code> sütunlarında 2'şer, <code>sehir</code>'de 1 eksik vardır;
-6 satırın 4'ünde en az bir eksik bulunur. Yani "eksik içeren satırı sil" dersek elimizde yalnızca <b>2 satır</b> (Ankara'daki 25 ve 41 yaşındaki kişiler) kalır — verinin üçte ikisi gider!</p>
-<p>Bu kodda üç farklı soru soruyoruz. <code>df.isna()</code> tablo ile aynı boyutta bir <b>True/False maskesi</b> üretir: hücre boşsa True.
-Python'da True = 1, False = 0 sayıldığı için bu maskenin sütun toplamı (<code>.sum()</code>) <b>eksik sayısını</b>, sütun ortalaması
-(<code>.mean()</code>) ise <b>eksik oranını</b> verir; örneğin <code>yas</code> için 2/6 ≈ %33. <code>.any(axis=1)</code> ise "bu satırın
-herhangi bir hücresi boş mu?" sorusunu satır satır sorar. Sütun bazlı oranlar "hangi özellik sorunlu?", satır bazlı sayı ise
-"silersem ne kadar veri kaybederim?" sorusunun cevabıdır.</p>
-<div class="warn-box"><b>⚠️ Dikkat:</b> Eksiklik her zaman <code>NaN</code> olarak gelmez. Pek çok veri setinde boşluklar <code>-1</code>, <code>999</code>,
-<code>"?"</code> veya boş string ile kodlanmıştır ve <code>isna()</code> bunları <b>görmez</b>. Önce <code>df.describe()</code> ve
-<code>value_counts()</code> ile şüpheli değerleri arayın, sonra <code>df.replace(999, np.nan)</code> gibi bir adımla gerçek <code>NaN</code>'a çevirin.</div>
+<p>Bu küçük tabloda <code>yas</code> ve <code>gelir</code> sütunlarında 2'şer, <code>sehir</code> sütununda 1 eksik vardır.
+6 satırın 4'ünde en az bir eksik bulunur. "Eksik içeren satırı sil" derseniz yalnızca <b>2 satır</b> kalır
+(Ankara'daki 25 ve 41 yaşındaki kişiler). Verinin üçte ikisi gider.</p>
+<p>Bu kodda üç farklı soru sorulur. <code>df.isna()</code>, tabloyla aynı boyutta bir <b>True/False maskesi</b> üretir.
+Hücre boşsa değer True olur. Python'da True = 1 ve False = 0 sayılır. Bu nedenle maskenin sütun toplamı (<code>.sum()</code>)
+<b>eksik sayısını</b> verir. Sütun ortalaması (<code>.mean()</code>) ise <b>eksik oranını</b> verir. Örneğin <code>yas</code> için
+2/6 ≈ %33'tür. <code>.any(axis=1)</code>, her satır için "bu satırın herhangi bir hücresi boş mu?" sorusunu sorar.
+Sütun bazlı oranlar "hangi özellik sorunlu?" sorusunun cevabıdır. Satır bazlı sayı ise "silersem ne kadar veri kaybederim?"
+sorusunun cevabıdır.</p>
+<div class="warn-box"><b>⚠️ Dikkat:</b> Eksik veri her zaman <code>NaN</code> olarak gelmez. Pek çok veri setinde boşluklar <code>-1</code>, <code>999</code>,
+<code>"?"</code> veya boş metinle kodlanır. <code>isna()</code> bunları <b>görmez</b>. Önce <code>df.describe()</code> ve
+<code>value_counts()</code> ile şüpheli değerleri bulun. Sonra <code>df.replace(999, np.nan)</code> gibi bir adımla gerçek <code>NaN</code> değerine çevirin.</div>
 
 <h2>2) Eksiklik Mekanizmaları: MCAR, MAR, MNAR</h2>
-<p>Rubin'in (1976) sınıflandırması, eksikliğin <b>neye bağlı olduğunu</b> anlatır. \(R\) = "değer eksik mi?" göstergesi olsun.</p>
-<p>Biraz daha açık yazalım: \(R\), değer eksikse 1, doluysa 0 olan bir değişkendir. \(X_{\text{gözlenen}}\) elimizde olan hücreleri,
-\(X_{\text{eksik}}\) ise boş kalan (ama gerçekte bir değeri olan) hücreleri temsil eder. \(P(R \mid \ldots)\) ifadesi "dikey çizginin
-sağındakileri bilirsek, bir hücrenin eksik olma olasılığı değişir mi?" diye sorar. MCAR'da bu olasılık hiçbir şeye bağlı değildir;
-MAR'da yalnızca <b>gördüğümüz</b> sütunlara bağlıdır; MNAR'da ise <b>göremediğimiz</b> değerin kendisine bağlıdır.</p>
-<p>Günlük hayat benzetmesi: Bir sınıfta yoklama kâğıdı dolaşıyor. Kâğıt rastgele bir sırada kaybolup bazı öğrencilere hiç ulaşmadıysa
-eksik imzalar MCAR'dır. Kâğıt yalnızca arka sıralara ulaşmadıysa ve oturma düzenini biliyorsak MAR'dır (eksikliği açıklayan bilgi
-elimizde). Derse gelmeyenler imza atamadığı için eksikse MNAR'dır: eksikliğin sebebi tam da ölçmek istediğimiz şeydir (devamsızlık).</p>
+<p>Rubin'in (1976) sınıflandırması, eksikliğin <b>neye bağlı olduğunu</b> anlatır. \(R\), "değer eksik mi?" göstergesi olsun.</p>
+<p>\(R\), değer eksikse 1, doluysa 0 olan bir değişkendir. \(X_{\text{gözlenen}}\) elimizde olan hücreleri,
+\(X_{\text{eksik}}\) ise boş kalan hücreleri temsil eder. Bu hücrelerin gerçekte bir değeri vardır.
+\(P(R \mid \ldots)\) ifadesi şunu sorar: "Dikey çizginin sağındakileri bilirsek, bir hücrenin eksik olma olasılığı değişir mi?"
+MCAR'da bu olasılık hiçbir şeye bağlı değildir. MAR'da yalnızca <b>gözlediğimiz</b> sütunlara bağlıdır.
+MNAR'da ise <b>gözlemediğimiz</b> değerin kendisine bağlıdır.</p>
+<p>Örnek: Bir anket formu sınıftaki öğrencilere dolaşıyor. Form rastgele bir sırada kaybolup bazı öğrencilere hiç ulaşmadıysa
+eksik yanıtlar MCAR'dır. Form yalnızca arka sıralara ulaşmadıysa ve oturma düzenini biliyorsak eksik yanıtlar MAR'dır, çünkü
+eksikliği açıklayan bilgi elimizdedir. Derse gelmeyenler formu doldurmadıysa eksik yanıtlar MNAR'dır. Bu durumda eksikliğin sebebi,
+ölçmek istediğimiz şeyin kendisidir (devamsızlık).</p>
 <table>
 <tr><th>Tür</th><th>Tanım</th><th>Örnek</th><th>Silmek yanlılık yaratır mı?</th></tr>
-<tr><td><b>MCAR</b> (Missing Completely At Random)</td><td>Eksiklik hiçbir değişkene bağlı değil: \(P(R \mid X_{\text{gözlenen}}, X_{\text{eksik}}) = P(R)\)</td><td>Laboratuvarda tüplerin rastgele kırılması</td><td>Hayır (yalnızca veri kaybı)</td></tr>
-<tr><td><b>MAR</b> (Missing At Random)</td><td>Eksiklik <b>gözlenen</b> değişkenlere bağlı: \(P(R \mid X_{\text{gözlenen}})\)</td><td>Gençler gelir sorusunu daha sık boş bırakıyor (yaş biliniyor)</td><td>Evet, ama diğer sütunlar kullanılarak düzeltilebilir</td></tr>
-<tr><td><b>MNAR</b> (Missing Not At Random)</td><td>Eksiklik <b>eksik değerin kendisine</b> bağlı</td><td>Yüksek gelirliler gelirini yazmıyor</td><td>Evet, ve yalnızca veriden düzeltilemez</td></tr>
+<tr><td><b>MCAR</b> (Missing Completely At Random)</td><td>Eksiklik hiçbir değişkene bağlı değildir: \(P(R \mid X_{\text{gözlenen}}, X_{\text{eksik}}) = P(R)\)</td><td>Laboratuvarda tüplerin rastgele kırılması</td><td>Hayır (yalnızca veri kaybı)</td></tr>
+<tr><td><b>MAR</b> (Missing At Random)</td><td>Eksiklik <b>gözlenen</b> değişkenlere bağlıdır: \(P(R \mid X_{\text{gözlenen}})\)</td><td>Gençler gelir sorusunu daha sık boş bırakıyor (yaş biliniyor)</td><td>Evet, ama diğer sütunlar kullanılarak düzeltilebilir</td></tr>
+<tr><td><b>MNAR</b> (Missing Not At Random)</td><td>Eksiklik <b>eksik değerin kendisine</b> bağlıdır</td><td>Yüksek gelirliler gelirini yazmıyor</td><td>Evet, ve yalnızca veriden düzeltilemez</td></tr>
 </table>
-<div class="warn-box"><b>Dikkat:</b> Bir veride hangi mekanizmanın geçerli olduğunu yalnızca veriye bakarak kesin olarak <b>ispatlayamazsınız</b>;
-alan bilgisi gerekir. MNAR şüphesi varsa "eksik mi?" bilgisini ayrı bir özellik olarak eklemek (missing indicator) iyi bir savunmadır.</div>
+<div class="warn-box"><b>Dikkat:</b> Hangi mekanizmanın geçerli olduğunu yalnızca veriye bakarak <b>kesin olarak kanıtlayamazsınız</b>.
+Alan bilgisi gerekir. MNAR şüphesi varsa "eksik mi?" bilgisini ayrı bir özellik olarak eklemek (missing indicator) iyi bir savunmadır.</div>
 
 <h2>3) Silme (Deletion)</h2>
 <ul>
 <li><b>Listwise deletion</b> (<code>df.dropna()</code>): Eksik içeren her satırı siler. MCAR'da yansızdır ama veri kaybı büyüktür.</li>
-<li><b>Sütun silme</b> (<code>df.dropna(axis=1, thresh=...)</code>): Çok yüksek oranda (ör. %60+) eksik olan sütunlar için.</li>
+<li><b>Sütun silme</b> (<code>df.dropna(axis=1, thresh=...)</code>): Çok yüksek oranda (ör. %60 ve üzeri) eksik olan sütunlar için kullanılır.</li>
 <li><b>Pairwise deletion</b>: Her hesapta (ör. korelasyon) yalnızca o ikili için eksik olmayan satırlar kullanılır.</li>
 </ul>
 <p>Listwise ve pairwise silme arasındaki farkı 1. bölümdeki tabloyla görelim. Listwise silmede üç sütunun hepsi dolu olan yalnızca
-2 satır kalır ve <b>her</b> hesap bu 2 satırla yapılır. Pairwise silmede ise <code>yas</code>'ın ortalaması yaşı dolu 4 satırdan,
-<code>gelir</code>'in ortalaması geliri dolu 4 satırdan hesaplanır; <code>yas</code>–<code>gelir</code> korelasyonu ise ikisinin de dolu
-olduğu satırlardan (yine 2 satır) bulunur. Yani pairwise silme her hesap için mümkün olan en fazla veriyi kullanır.</p>
-<div class="warn-box"><b>⚠️ Dikkat:</b> Pairwise silmenin bedeli tutarsızlıktır: farklı hücreleri farklı satır kümelerinden hesaplanan
-bir korelasyon matrisi matematiksel olarak geçersiz olabilir (pozitif yarı-tanımlı olmayabilir), bu da onu kullanan regresyon/PCA
-gibi yöntemleri bozabilir. Ayrıca her istatistiğin örneklem büyüklüğü farklı olduğu için sonuçları karşılaştırmak zorlaşır.</div>
-<p>Pratik kural: Eksik oranı çok küçükse (%1–2) ve MCAR makulse silmek kabul edilebilir; aksi hâlde doldurma tercih edilir.
-Şimdi silmek yerine boşlukları <b>doldurmanın</b> en basit yolundan başlayalım.</p>
+2 satır kalır. <b>Her</b> hesap bu 2 satırla yapılır. Pairwise silmede ise <code>yas</code> ortalaması, yaşı dolu 4 satırdan hesaplanır.
+<code>gelir</code> ortalaması, geliri dolu 4 satırdan hesaplanır. <code>yas</code> ile <code>gelir</code> arasındaki korelasyon ise
+ikisinin de dolu olduğu satırlardan (yine 2 satır) bulunur. Yani pairwise silme, her hesap için mümkün olan en fazla veriyi kullanır.</p>
+<div class="warn-box"><b>⚠️ Dikkat:</b> Pairwise silmenin bedeli tutarsızlıktır. Farklı hücreler farklı satır kümelerinden hesaplanır.
+Bu durumda elde edilen korelasyon matrisi matematiksel olarak geçersiz olabilir (pozitif yarı-tanımlı olmayabilir).
+Bu da regresyon ve PCA gibi yöntemleri bozabilir. Ayrıca her istatistiğin örneklem büyüklüğü farklı olduğu için sonuçları karşılaştırmak zorlaşır.</div>
+<p>Pratik kural: Eksik oranı çok küçükse (%1–2) ve mekanizma MCAR'a yakınsa silme kabul edilebilir. Aksi hâlde doldurma tercih edilir.
+Şimdi silmek yerine boşlukları <b>doldurmanın</b> en basit yolunu inceleyelim.</p>
 
 <h2>4) Basit Doldurma: SimpleImputer</h2>
 <table>
 <tr><th>strategy</th><th>Ne yapar?</th><th>Ne zaman?</th></tr>
-<tr><td><code>"mean"</code></td><td>Sütun ortalaması</td><td>Simetrik, aykırı değersiz sayısal veri</td></tr>
+<tr><td><code>"mean"</code></td><td>Sütun ortalaması</td><td>Simetrik, aykırı değeri olmayan sayısal veri</td></tr>
 <tr><td><code>"median"</code></td><td>Sütun medyanı</td><td>Çarpık veya aykırı değerli sayısal veri (gelir, fiyat)</td></tr>
 <tr><td><code>"most_frequent"</code></td><td>En sık değer (mod)</td><td>Kategorik veri</td></tr>
-<tr><td><code>"constant"</code></td><td><code>fill_value</code> ile sabit</td><td>"Bilinmiyor" kategorisi, 0 anlamlıysa</td></tr>
+<tr><td><code>"constant"</code></td><td><code>fill_value</code> ile sabit değer</td><td>"Bilinmiyor" kategorisi veya değeri 0 olan anlamlı durumlar</td></tr>
 </table>
 <pre><code>from sklearn.impute import SimpleImputer
 
@@ -181,21 +185,21 @@ print(imp.fit_transform(X))
 # Medyanlar: yas -> 32, gelir -> 5100
 # add_indicator=True: her eksik iceren sutun icin 0/1 "eksik miydi?" sutunu eklenir
 </code></pre>
-<div class="tip-box"><b>Sezgi:</b> Ortalama ile doldurmak sütunun ortalamasını korur ama <b>varyansı küçültür</b> ve diğer
-sütunlarla <b>korelasyonu zayıflatır</b>, çünkü doldurulan tüm değerler aynı noktaya yığılır (bkz. Çözümlü Örnek 2).</div>
+<div class="tip-box"><b>Ne olur?</b> Ortalamayla doldurma, sütunun ortalamasını korur. Ancak <b>varyansı küçültür</b> ve
+diğer sütunlarla <b>korelasyonu zayıflatır</b>. Doldurulan tüm değerler aynı noktaya yığılır (bkz. Çözümlü Örnek 2).</div>
 
 <h2>5) KNN ile Doldurma: KNNImputer</h2>
 <p>Eksik değeri, o satıra en çok benzeyen \(k\) satırın (komşu) değerlerinin ortalamasıyla doldurur. Benzerlik,
 eksik koordinatları atlayan <b>nan_euclidean</b> uzaklığıyla ölçülür:</p>
 $$d(a,b) = \sqrt{\frac{\text{toplam koordinat sayısı}}{\text{ikisinde de dolu koordinat sayısı}} \sum_{\text{dolu } j} (a_j - b_j)^2}$$
-<p>Formülün parçaları: \(a\) ve \(b\) karşılaştırılan iki satır, \(a_j\) ve \(b_j\) bunların \(j\). sütundaki değerleridir. Toplam yalnızca
-<b>her iki satırda da dolu</b> olan sütunlar üzerinden alınır. Baştaki oran bir <b>telafi çarpanıdır</b>: yalnızca birkaç sütunu
-karşılaştırabildiğimizde kareler toplamı doğal olarak küçük çıkar ve bu satır yapay biçimde "yakın" görünür. Oran, eksik sütunlarda da
-benzer farklar olduğunu varsayarak toplamı tam boyuta ölçekler.</p>
-<p>Mini örnek: \(a = (1,\ ?,\ 3)\), \(b = (2,\ 5,\ 5)\). Ortak dolu sütunlar 1. ve 3. sütun: \((1-2)^2 + (3-5)^2 = 1 + 4 = 5\).
-Toplam 3 sütundan 2'si kullanılabildiği için çarpan \(3/2\): \(d = \sqrt{1.5 \times 5} = \sqrt{7.5} \approx 2.74\).
-Komşular bulunduktan sonra eksik değer, komşuların <b>o sütundaki</b> değerlerinin ortalamasıdır (<code>weights="distance"</code> seçilirse
-yakın komşu daha fazla ağırlık alır).</p>
+<p>Formülün parçaları şunlardır: \(a\) ve \(b\) karşılaştırılan iki satırdır. \(a_j\) ve \(b_j\) bunların \(j\). sütundaki değerleridir.
+Toplam yalnızca <b>her iki satırda da dolu</b> olan sütunlar üzerinden alınır. Baştaki oran bir <b>telafi çarpanıdır</b>.
+Birkaç sütunu karşılaştırdığımızda kareler toplamı doğal olarak küçük çıkar. Bu durumda satır yapay olarak "yakın" görünür.
+Oran, eksik sütunlarda da benzer farklar olduğunu varsayarak toplamı tam boyuta ölçekler.</p>
+<p>Örnek: \(a = (1,\ ?,\ 3)\), \(b = (2,\ 5,\ 5)\). Ortak dolu sütunlar 1. ve 3. sütunlardır: \((1-2)^2 + (3-5)^2 = 1 + 4 = 5\).
+Toplam 3 sütundan 2'si kullanılabildiği için çarpan \(3/2\). Sonuç: \(d = \sqrt{1.5 \times 5} = \sqrt{7.5} \approx 2.74\).
+Komşular bulunduktan sonra eksik değer, komşuların <b>o sütundaki</b> değerlerinin ortalamasıdır.
+<code>weights="distance"</code> seçilirse yakın komşu daha fazla ağırlık alır.</p>
 <pre><code>from sklearn.impute import KNNImputer
 
 X = np.array([[1.0, 2.0], [2.0, 3.0], [8.0, 9.0], [1.5, np.nan]])
@@ -207,21 +211,21 @@ print(imp.fit_transform(X))
 büyük ölçekli sütun (ör. gelir) komşu seçimini tek başına belirler.</div>
 
 <h2>6) İteratif Doldurma: IterativeImputer (MICE)</h2>
-<p>Her eksik içeren sütun, diğer sütunlardan bir regresyon modeliyle tahmin edilir; bu işlem tüm sütunlar için sırayla ve
-birkaç tur tekrarlanır (MICE: Multivariate Imputation by Chained Equations). MAR varsayımı altında en güçlü yöntemlerden biridir.</p>
-<p>"Zincirleme" kelimesinin ne anlattığını adım adım görelim:</p>
+<p>Eksik değer içeren her sütun, diğer sütunlardan bir regresyon modeliyle tahmin edilir. Bu işlem tüm sütunlar için sırayla ve
+birkaç tur boyunca tekrarlanır. MICE, Multivariate Imputation by Chained Equations anlamına gelir. MAR varsayımı altında en güçlü
+yöntemlerden biridir.</p>
+<p>"Zincirleme" kelimesinin anlamı şu adımlarla açıklanır:</p>
 <ol>
-<li><b>Başlangıç:</b> Tüm boşluklar önce basit bir değerle (varsayılan: sütun ortalaması) geçici olarak doldurulur.</li>
-<li><b>Bir sütunu seç:</b> Örneğin \(x_2\). Onun geçici değerleri tekrar "boş" sayılır; \(x_2\)'nin dolu olduğu satırlarda
+<li><b>Başlangıç:</b> Tüm boşluklar önce geçici bir değerle (varsayılan: sütun ortalaması) doldurulur.</li>
+<li><b>Bir sütunu seç:</b> Örneğin \(x_2\). Onun geçici değerleri yeniden "boş" sayılır. \(x_2\)'nin dolu olduğu satırlarda
 \(x_2\), diğer sütunlardan (\(x_1, x_3, \ldots\)) bir regresyon modeliyle öğrenilir.</li>
-<li><b>Tahmin et:</b> Bu model, \(x_2\)'nin eksik olduğu satırlar için yeni değerler üretir ve geçici değerlerin yerine yazılır.</li>
-<li><b>Sıradaki sütun:</b> Aynı işlem \(x_3\), \(x_4\), … için yapılır; her model, bir önceki adımda <b>güncellenmiş</b> değerleri kullanır.
-Bütün sütunların bir kez dolaşılması bir <b>tur</b>dur.</li>
-<li><b>Tekrarla:</b> Doldurulan değerler turdan tura çok az değişmeye başlayınca (veya <code>max_iter</code> turuna ulaşılınca) durulur.</li>
+<li><b>Tahmin et:</b> Bu model, \(x_2\)'nin eksik olduğu satırlar için yeni değerler üretir. Bu değerler geçici değerlerin yerine yazılır.</li>
+<li><b>Sıradaki sütun:</b> Aynı işlem \(x_3\), \(x_4\), … için yapılır. Her model, bir önceki adımda <b>güncellenmiş</b> değerleri kullanır.
+Bütün sütunların bir kez dolaşılmasına bir <b>tur</b> denir.</li>
+<li><b>Tekrarla:</b> Doldurulan değerler turdan tura çok az değişmeye başlayınca veya <code>max_iter</code> turuna ulaşılınca işlem durur.</li>
 </ol>
-<p>Neden tek tur yetmez? İlk turda \(x_2\)'yi tahmin ederken \(x_3\)'ün boşlukları hâlâ kaba ortalamalarla doludur. \(x_3\) daha iyi
-tahmin edildikçe \(x_2\)'nin tahmini de iyileşir; turlar, sütunların birbirini karşılıklı düzeltmesini sağlar. Bu, bir bulmacada
-emin olduğunuz kareleri doldurup diğer ipuçlarına dönmeye benzer.</p>
+<p>Neden tek tur yetmez? İlk turda \(x_2\)'yi tahmin ederken \(x_3\)'ün boşlukları hâlâ kaba ortalamalarla doludur.
+\(x_3\) daha iyi tahmin edildikçe \(x_2\)'nin tahmini de iyileşir. Turlar, sütunların birbirini karşılıklı olarak düzeltmesini sağlar.</p>
 <pre><code>from sklearn.experimental import enable_iterative_imputer  # noqa: F401  (deneysel API'yi acar)
 from sklearn.impute import IterativeImputer
 
@@ -231,9 +235,9 @@ print(imp.fit_transform(X).round(2))
 # x2 ~ 2*x1 iliskisi ogrenilir -> eksik deger ~ 8
 </code></pre>
 
-<h2>7) Altın Kural: Sızıntıyı Önle — Pipeline Kullan</h2>
+<h2>7) Altın Kural: Sızıntıyı Önleyin, Pipeline Kullanın</h2>
 <p>Imputer'ın öğrendiği istatistikler (ortalama, medyan, komşular) <b>yalnızca eğitim kümesinden</b> gelmelidir. Tüm veriyle
-<code>fit</code> etmek test bilgisini modele sızdırır ve skoru yapay olarak iyileştirir.</p>
+<code>fit</code> yapmak test bilgisini modele sızdırır ve skoru yapay olarak yükseltir.</p>
 <pre><code>from sklearn.pipeline import Pipeline
 from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import StandardScaler, OneHotEncoder
@@ -258,112 +262,116 @@ model = Pipeline([("on", on_isleme), ("clf", LogisticRegression())])
 <h2>Yöntem Karşılaştırması</h2>
 <table>
 <tr><th>Yöntem</th><th>Avantaj</th><th>Dezavantaj</th></tr>
-<tr><td>Silme</td><td>Basit, MCAR'da yansız</td><td>Veri kaybı; MAR/MNAR'da yanlılık</td></tr>
-<tr><td>Ortalama / medyan</td><td>Hızlı, sağlam bir baseline</td><td>Varyansı ve korelasyonları bastırır</td></tr>
-<tr><td>Mod / sabit</td><td>Kategorik veri için doğal</td><td>Baskın kategoriyi şişirir</td></tr>
+<tr><td>Silme</td><td>Basit, MCAR'da yansız</td><td>Veri kaybı; MAR ve MNAR'da yanlılık</td></tr>
+<tr><td>Ortalama ve medyan</td><td>Hızlı, sağlam bir başlangıç noktası</td><td>Varyansı ve korelasyonları baskılar</td></tr>
+<tr><td>Mod ve sabit değer</td><td>Kategorik veri için doğal</td><td>Baskın kategoriyi şişirir</td></tr>
 <tr><td>KNN</td><td>Yerel yapıyı kullanır</td><td>Ölçeğe duyarlı, büyük veride yavaş</td></tr>
 <tr><td>Iterative (MICE)</td><td>Sütunlar arası ilişkiyi kullanır</td><td>Yavaş, deneysel API, yakınsama kontrolü gerekir</td></tr>
 <tr><td>Missing indicator</td><td>MNAR sinyalini korur</td><td>Sütun sayısını artırır</td></tr>
 </table>
-<div class="tip-box"><b>Not:</b> <code>HistGradientBoostingClassifier/Regressor</code>, XGBoost ve LightGBM eksik değerleri <b>yerleşik</b>
-olarak işler (her bölmede eksikleri en iyi tarafa gönderir). Bu modellerde doldurma zorunlu değildir.</div>
+<div class="tip-box"><b>Not:</b> <code>HistGradientBoostingClassifier</code> ve <code>HistGradientBoostingRegressor</code>, XGBoost ve LightGBM eksik değerleri <b>yerleşik</b> olarak işler.
+Her bölmede eksik değerleri en iyi tarafa gönderirler. Bu modellerde doldurma zorunlu değildir.</div>
 
-<p><b>Zaman serilerinde durum farklıdır.</b> Ardışık ölçümler (sıcaklık, hisse fiyatı, kalp atışı) birbirine bağlı olduğu için bir boşluğu tüm sütunun ortalamasıyla doldurmak, komşu zaman noktalarındaki çok daha değerli bilgiyi çöpe atar. Burada iki yaygın yol vardır: <b>ileri taşıma</b> (forward fill, <code>df.ffill()</code>): son bilinen değer bir sonraki ölçüm gelene kadar geçerli sayılır; <b>doğrusal ara değer</b> (linear interpolation, <code>df.interpolate()</code>): iki bilinen nokta arasına düz bir çizgi çekilir. Örneğin eşit aralıklı ölçümler 10, ?, ?, 16 ise ileri taşıma 10, 10, 10, 16; doğrusal ara değer ise adım başına \((16-10)/3 = 2\) artışla 10, 12, 14, 16 verir. Dikkat: interpolasyon <i>sonraki</i> değeri de kullandığı için, geleceği tahmin eden bir modelde o an henüz bilinmeyen bilgiyi kullanmak anlamına gelebilir; tahmin (forecasting) problemlerinde ileri taşıma daha güvenlidir.</p>
+<p><b>Zaman serilerinde durum farklıdır.</b> Ardışık ölçümler (sıcaklık, hisse fiyatı, kalp atışı) birbirine bağlıdır. Bu nedenle bir boşluğu tüm sütunun ortalamasıyla doldurmak, komşu zaman noktalarındaki değerli bilgiyi kaybettirir. İki yaygın yol vardır.
+<b>İleri taşıma</b> (forward fill, <code>df.ffill()</code>): Son bilinen değer, bir sonraki ölçüm gelene kadar geçerli sayılır.
+<b>Doğrusal ara değer</b> (linear interpolation, <code>df.interpolate()</code>): İki bilinen nokta arasına düz bir çizgi çekilir.
+Örneğin eşit aralıklı ölçümler 10, ?, ?, 16 ise ileri taşıma 10, 10, 10, 16 verir. Doğrusal ara değer ise adım başına \((16-10)/3 = 2\) artışla 10, 12, 14, 16 verir.
+Dikkat: İnterpolasyon <i>sonraki</i> değeri de kullandığı için, geleceği tahmin eden bir modelde henüz bilinmeyen bilgiyi kullanmak anlamına gelebilir. Tahmin (forecasting) problemlerinde ileri taşıma daha güvenlidir.</p>
 
-<h2>Sık Yapılan Hatalar ve Kavram Yanılgıları</h2>
+<h2>Sık Yapılan Hatalar ve Yanlış Kavramlar</h2>
 <ul>
-<li><b>"Doldurulan değer artık gerçek veridir."</b> Hayır; imputer'ın bir tahminidir. Doldurulmuş verideki istatistikler (varyans, korelasyon, güven aralığı) belirsizliği olduğundan az gösterir. İstatistiksel çıkarımda bu belirsizliği yansıtmak için <b>çoklu doldurma</b> (multiple imputation: veriyi farklı rastgele doldurmalarla birkaç kez tamamlayıp sonuçları birleştirme) kullanılır.</li>
-<li><b>Hedef değişkeni (y) imputer'a girdi yapmak.</b> Eğitimde y'yi kullanarak X'i doldurmak, tahmin anında y bilinmediği için uygulanamaz ve skoru şişirir. Hedefi eksik olan satırlar ise genellikle eğitimden çıkarılır.</li>
-<li><b>Eksiklik oranını tüm veri için tek sayı olarak raporlamak.</b> Eksiklik genelde birkaç sütunda yoğunlaşır; sütun ve satır bazında ayrı ayrı bakmak gerekir.</li>
-<li><b>"Daha karmaşık yöntem her zaman daha iyidir."</b> MNAR durumunda KNN veya MICE de yanlıdır, çünkü eksikliği açıklayan bilgi veride yoktur. Basit medyan + eksiklik göstergesi çoğu zaman güçlü bir başlangıçtır; yöntemi cross-validation ile karşılaştırın.</li>
+<li><b>"Doldurulan değer artık gerçek veridir."</b> Hayır. Bu değer imputer'ın bir tahminidir. Doldurulmuş verideki istatistikler (varyans, korelasyon, güven aralığı) belirsizliği az gösterir. İstatistiksel çıkarımda bu belirsizliği yansıtmak için <b>çoklu doldurma</b> (multiple imputation) kullanılır. Veri, farklı rastgele doldurmalarla birkaç kez tamamlanır ve sonuçlar birleştirilir.</li>
+<li><b>Hedef değişkeni (y) imputer'a girdi yapmak.</b> Eğitimde y kullanarak X'i doldurmak, tahmin anında y bilinmediği için uygulanamaz. Ayrıca skoru şişirir. Hedefi eksik olan satırlar genellikle eğitimden çıkarılır.</li>
+<li><b>Eksiklik oranını tüm veri için tek sayıyla raporlamak.</b> Eksiklik genelde birkaç sütunda yoğunlaşır. Sütun ve satır bazında ayrı ayrı bakmak gerekir.</li>
+<li><b>"Daha karmaşık yöntem her zaman daha iyidir."</b> MNAR durumunda KNN veya MICE de yanlıdır, çünkü eksikliği açıklayan bilgi veride yoktur. Basit medyan ve eksiklik göstergesi çoğu zaman güçlü bir başlangıçtır. Yöntemleri cross-validation ile karşılaştırın.</li>
 </ul>
 
-<p><b>Gerçek dünyadan:</b> Elektronik sağlık kayıtlarında bir testin <i>istenmemiş olması</i> çoğu zaman doktorun hastayı sağlıklı bulduğunu gösterir; bu yüzden klinik risk modellerinde eksiklik göstergeleri sık sık önemli özellikler arasında çıkar. Anket araştırmalarında gelir gibi hassas sorulardaki boşluklar için çoklu doldurma standart bir uygulamadır. Endüstriyel sensör ve finans verilerinde ise kısa kesintiler için ileri taşıma ve interpolasyon, uzun kesintiler için ilgili dönemin tamamen dışarıda bırakılması yaygındır.</p>
+<p><b>Gerçek dünyadan:</b> Elektronik sağlık kayıtlarında bir testin <i>istenmemiş olması</i>, çoğu zaman doktorun hastayı sağlıklı bulduğunu gösterir. Bu nedenle klinik risk modellerinde eksiklik göstergeleri sık sık önemli özellikler arasında çıkar. Anket araştırmalarında gelir gibi hassas sorulardaki boşluklar için çoklu doldurma standart bir uygulamadır. Endüstriyel sensör ve finans verilerinde kısa kesintiler için ileri taşıma ve interpolasyon, uzun kesintiler için ise ilgili dönemin tamamen dışarıda bırakılması yaygındır.</p>
 
 <h2>✍️ Çözümlü Örnekler</h2>
 
-<h3>Örnek 1 (Kolay) — Ortalama mı, medyan mı?</h3>
-<p><b>Soru:</b> Maaş sütunu (bin TL): 10, 12, ?, 14, 100. Eksik hücre ortalama ve medyanla doldurulursa hangi değer gelir? Hangisi daha uygundur?</p>
+<h3>Örnek 1 (Kolay): Ortalama mı, medyan mı?</h3>
+<p><b>Soru:</b> Maaş sütunu (bin TL): 10, 12, ?, 14, 100. Eksik hücre ortalama ve medyanla doldurulursa hangi değer çıkar? Hangisi daha uygundur?</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Gözlenen değerler: 10, 12, 14, 100 (n = 4).</li>
 <li>Ortalama: \((10+12+14+100)/4 = 136/4 = 34\).</li>
-<li>Medyan: sıralı 10, 12, 14, 100 → ortadaki ikisinin ortalaması \((12+14)/2 = 13\).</li>
+<li>Medyan: Sıralı değerler 10, 12, 14, 100. Ortadaki iki değerin ortalaması \((12+14)/2 = 13\).</li>
 </ol>
-<p><b>Sonuç:</b> Ortalama 34, medyan 13. 100'lük aykırı değer ortalamayı tipik maaşların çok üstüne çekiyor; <b>medyan</b> daha uygundur.</p>
-<div class="tip-box"><b>Sık yapılan hata:</b> Çarpık dağılımlarda varsayılan <code>strategy="mean"</code>'i sorgulamadan kullanmak.</div>
+<p><b>Sonuç:</b> Ortalama 34, medyan 13'tür. 100'lük aykırı değer ortalamayı tipik maaşların çok üstüne çeker. Bu durumda <b>medyan</b> daha uygundur.</p>
+<div class="tip-box"><b>Sık yapılan hata:</b> Çarpık dağılımlarda varsayılan <code>strategy="mean"</code> seçeneğini sorgulamadan kullanmak.</div>
 
-<h3>Örnek 2 (Kolay) — Ortalama ile doldurma varyansı küçültür</h3>
-<p><b>Soru:</b> Gözlenen değerler 2, 4, 6, 8; ayrıca 2 eksik hücre var. Eksikler ortalamayla doldurulursa (popülasyon) varyans nasıl değişir?</p>
+<h3>Örnek 2 (Kolay): Ortalamayla doldurma varyansı küçültür</h3>
+<p><b>Soru:</b> Gözlenen değerler 2, 4, 6, 8'dir. Ayrıca 2 eksik hücre vardır. Eksikler ortalamayla doldurulursa (popülasyon) varyans nasıl değişir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Ortalama \(= 20/4 = 5\). Gözlenenlerin varyansı: \([(−3)^2 + (−1)^2 + 1^2 + 3^2]/4 = 20/4 = 5\).</li>
-<li>Doldurulmuş veri: 2, 4, 6, 8, 5, 5 (ortalama yine 5).</li>
+<li>Doldurulmuş veri: 2, 4, 6, 8, 5, 5. Ortalama yine 5'tir.</li>
 <li>Yeni varyans: \((9+1+1+9+0+0)/6 = 20/6 \approx 3.33\).</li>
 </ol>
-<p><b>Sonuç:</b> Varyans 5 → 3.33 (%33 azaldı). Ortalama korunur ama yayılım yapay olarak daralır.</p>
-<div class="tip-box"><b>İpucu:</b> Eksik oranı arttıkça bu daralma büyür; güven aralıkları ve standart hatalar olduğundan dar çıkar.</div>
+<p><b>Sonuç:</b> Varyans 5'ten 3.33'e düştü (%33 azaldı). Ortalama korunur, ama yayılım yapay olarak daralır.</p>
+<div class="tip-box"><b>İpucu:</b> Eksik oranı arttıkça bu daralma büyür. Güven aralıkları ve standart hatalar bu yüzden olduğundan dar çıkar.</div>
 
-<h3>Örnek 3 (Orta) — KNNImputer'ı elle uygulamak</h3>
-<p><b>Soru:</b> Satırlar: A = (1, 2), B = (2, 3), C = (8, 9), D = (1.5, ?). \(k = 2\), uniform ağırlıkla D'nin eksik değeri nedir?</p>
+<h3>Örnek 3 (Orta): KNNImputer'ı elle uygulamak</h3>
+<p><b>Soru:</b> Satırlar: A = (1, 2), B = (2, 3), C = (8, 9), D = (1.5, ?). \(k = 2\) ve uniform ağırlıkla D'nin eksik değeri nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>D'nin yalnızca 1. koordinatı dolu. nan_euclidean: \(d = \sqrt{\frac{2}{1}(x_1 - x_1')^2}\).</li>
-<li>\(d(D,A) = \sqrt{2 \times 0.25} = 0.707\); \(d(D,B) = \sqrt{2 \times 0.25} = 0.707\); \(d(D,C) = \sqrt{2 \times 42.25} = 9.19\).</li>
-<li>En yakın 2 komşu A ve B → 2. koordinatlarının ortalaması \((2 + 3)/2 = 2.5\).</li>
+<li>D'nin yalnızca 1. koordinatı dolu. nan_euclidean için: \(d = \sqrt{\frac{2}{1}(x_1 - x_1')^2}\).</li>
+<li>\(d(D,A) = \sqrt{2 \times 0.25} = 0.707\). \(d(D,B) = \sqrt{2 \times 0.25} = 0.707\). \(d(D,C) = \sqrt{2 \times 42.25} = 9.19\).</li>
+<li>En yakın 2 komşu A ve B'dir. 2. koordinatlarının ortalaması \((2 + 3)/2 = 2.5\).</li>
 </ol>
-<p><b>Sonuç:</b> D = (1.5, 2.5). (Ortalama ile doldursaydık \((2+3+9)/3 = 4.67\) gelirdi — C'nin etkisiyle çok daha kötü.)</p>
-<div class="tip-box"><b>Sık yapılan hata:</b> Ölçeklemeden KNN kullanmak. Burada sütunlar aynı ölçekte olduğu için sorun yok; gelir/yaş gibi farklı ölçeklerde önce <code>StandardScaler</code> uygulayın.</div>
+<p><b>Sonuç:</b> D = (1.5, 2.5). Ortalamayla doldursaydık \((2+3+9)/3 = 4.67\) çıkardı. C'nin etkisiyle sonuç çok daha kötü olurdu.</p>
+<div class="tip-box"><b>Sık yapılan hata:</b> Ölçeklemeden KNN kullanmak. Burada sütunlar aynı ölçektedir, bu yüzden sorun yoktur. Gelir ve yaş gibi farklı ölçeklerde önce <code>StandardScaler</code> uygulayın.</div>
 
-<h3>Örnek 4 (Orta) — Mekanizmayı tanı</h3>
-<p><b>Soru:</b> Aşağıdaki durumların her biri hangi mekanizmadır? (a) Bir sensör pil bitince rastgele zamanlarda veri göndermiyor. (b) Bir ankette erkekler depresyon sorusunu kadınlardan daha sık boş bırakıyor (cinsiyet kayıtlı). (c) Depresyon düzeyi yüksek olanlar depresyon sorusunu boş bırakıyor.</p>
-<p><b>Çözüm:</b> (a) Eksiklik ölçülen hiçbir şeye bağlı değil → <b>MCAR</b>. (b) Eksiklik gözlenen değişkene (cinsiyet) bağlı → <b>MAR</b>; cinsiyet modele dahil edilerek düzeltilebilir. (c) Eksiklik eksik değerin kendisine bağlı → <b>MNAR</b>.</p>
+<h3>Örnek 4 (Orta): Mekanizmayı belirleyin</h3>
+<p><b>Soru:</b> Aşağıdaki durumların her biri hangi mekanizmadır? (a) Bir sensör pili bittiğinde rastgele zamanlarda veri göndermiyor. (b) Bir ankette erkekler depresyon sorusunu kadınlardan daha sık boş bırakıyor (cinsiyet kayıtlı). (c) Depresyon düzeyi yüksek olanlar depresyon sorusunu boş bırakıyor.</p>
+<p><b>Çözüm:</b> (a) Eksiklik ölçülen hiçbir şeye bağlı değildir. Bu <b>MCAR</b>'dır. (b) Eksiklik gözlenen bir değişkene (cinsiyet) bağlıdır. Bu <b>MAR</b>'dır. Cinsiyet modele dahil edilerek düzeltilebilir. (c) Eksiklik, eksik değerin kendisine bağlıdır. Bu <b>MNAR</b>'dır.</p>
 <p><b>Sonuç:</b> MCAR, MAR, MNAR.</p>
-<div class="tip-box"><b>İpucu:</b> (c)'de medyanla doldurmak depresyon düzeyini sistematik olarak <b>düşük</b> gösterir. En azından bir "cevap vermedi" göstergesi ekleyin.</div>
+<div class="tip-box"><b>İpucu:</b> (c) durumunda medyanla doldurmak depresyon düzeyini sistematik olarak <b>düşük</b> gösterir. En azından bir "cevap vermedi" göstergesi ekleyin.</div>
 
-<h3>Örnek 5 (Zor) — Sızıntı: imputer'ı nerede fit etmeli?</h3>
-<p><b>Soru:</b> Eğitim kümesi: 10, 20, 30 ve bir eksik; test kümesi: 100 ve bir eksik. Ortalama ile doldurmada (a) doğru yöntemle, (b) tüm veriyle fit edilince test kümesindeki eksik hangi değeri alır?</p>
+<h3>Örnek 5 (Zor): Sızıntı. Imputer'ı nerede fit etmeli?</h3>
+<p><b>Soru:</b> Eğitim kümesi: 10, 20, 30 ve bir eksik. Test kümesi: 100 ve bir eksik. Ortalamayla doldurmada (a) doğru yöntemle ve (b) tüm veriyle fit edilirse, test kümesindeki eksik hangi değeri alır?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>(a) Doğru: yalnızca eğitimden ortalama \(= (10+20+30)/3 = 20\) → test eksiği 20 ile doldurulur.</li>
-<li>(b) Yanlış: tüm gözlenen değerler \((10+20+30+100)/4 = 40\) → hem eğitim hem test eksikleri 40 olur.</li>
+<li>(a) Doğru yöntem: Yalnızca eğitim verisinin ortalaması kullanılır. \(= (10+20+30)/3 = 20\). Test eksiği 20 ile doldurulur.</li>
+<li>(b) Yanlış yöntem: Tüm gözlenen değerlerin ortalaması kullanılır. \((10+20+30+100)/4 = 40\). Hem eğitim hem test eksikleri 40 olur.</li>
 </ol>
-<p><b>Sonuç:</b> 20 (doğru) vs 40 (sızıntılı). (b)'de eğitim verisi test kümesindeki 100 değerinden haberdar oldu.</p>
-<div class="tip-box"><b>Sık yapılan hata:</b> <code>SimpleImputer().fit_transform(X)</code>'i <code>train_test_split</code>'ten <b>önce</b> çağırmak. Çözüm: Pipeline + cross-validation.</div>
+<p><b>Sonuç:</b> 20 (doğru) ve 40 (sızıntılı). (b) durumunda eğitim verisi, test kümesindeki 100 değerini bilmiş olur.</p>
+<div class="tip-box"><b>Sık yapılan hata:</b> <code>SimpleImputer().fit_transform(X)</code> işlemini <code>train_test_split</code>'ten <b>önce</b> çağırmak. Çözüm: Pipeline ve cross-validation kullanmak.</div>
 
-<h3>Örnek 6 (Zor) — IterativeImputer'ın tek adımı</h3>
-<p><b>Soru:</b> Tam satırlar (1, 2), (2, 4), (3, 6); dördüncü satır (4, ?). İteratif doldurmanın ilk adımında \(x_2\), \(x_1\)'den doğrusal regresyonla tahmin edilirse sonuç nedir?</p>
+<h3>Örnek 6 (Zor): IterativeImputer'ın tek adımı</h3>
+<p><b>Soru:</b> Tam satırlar (1, 2), (2, 4), (3, 6). Dördüncü satır (4, ?). İteratif doldurmanın ilk adımında \(x_2\), \(x_1\)'den doğrusal regresyonla tahmin edilirse sonuç nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>Tam satırlarda \(\bar x_1 = 2,\ \bar x_2 = 4\); \(\sum(x_1-\bar x_1)(x_2 - \bar x_2) = (−1)(−2) + 0 + (1)(2) = 4\); \(\sum (x_1-\bar x_1)^2 = 2\).</li>
-<li>Eğim \(= 4/2 = 2\), kesişim \(= 4 - 2 \times 2 = 0\) → \(\hat x_2 = 2x_1\).</li>
-<li>\(x_1 = 4\) → \(\hat x_2 = 8\).</li>
+<li>Tam satırlarda \(\bar x_1 = 2,\ \bar x_2 = 4\). \(\sum(x_1-\bar x_1)(x_2 - \bar x_2) = (−1)(−2) + 0 + (1)(2) = 4\). \(\sum (x_1-\bar x_1)^2 = 2\).</li>
+<li>Eğim \(= 4/2 = 2\). Kesişim \(= 4 - 2 \times 2 = 0\). Buna göre \(\hat x_2 = 2x_1\).</li>
+<li>\(x_1 = 4\) için \(\hat x_2 = 8\).</li>
 </ol>
-<p><b>Sonuç:</b> 8. (Ortalama doldurma \((2+4+6)/3 = 4\) verirdi.)</p>
-<div class="tip-box"><b>İpucu:</b> Sütunlar arası ilişki güçlüyse iteratif yöntem çok daha gerçekçi değerler üretir. sklearn'ün varsayılan tahmincisi <code>BayesianRidge</code>'dir; sonuç bu yüzden 8'e çok yakın ama tam 8 olmayabilir.</div>
+<p><b>Sonuç:</b> 8. Ortalamayla doldurma \((2+4+6)/3 = 4\) verirdi.</p>
+<div class="tip-box"><b>İpucu:</b> Sütunlar arası ilişki güçlüyse iteratif yöntem çok daha gerçekçi değerler üretir. sklearn'ün varsayılan tahmincisi <code>BayesianRidge</code>'dir. Bu nedenle sonuç 8'e çok yakındır ama tam 8 olmayabilir.</div>
 
 <h2>Alıştırmalar</h2>
 <ol>
-<li>Kategorik "renk" sütunu: kırmızı, mavi, kırmızı, ?, yeşil, kırmızı. <code>most_frequent</code> ile eksik ne olur?
+<li>Kategorik "renk" sütunu: kırmızı, mavi, kırmızı, ?, yeşil, kırmızı. <code>most_frequent</code> ile eksik değer ne olur?
 <details><summary>Cevabı göster</summary>Kırmızı (3 kez geçiyor).</details></li>
 <li>Bir sütunun %75'i eksik. Ne yaparsınız?
-<details><summary>Cevabı göster</summary>Genelde sütunu silmek ya da yalnızca "eksik mi?" göstergesini tutmak daha güvenlidir; %75'i doldurulan bir sütun çoğunlukla imputer'ın uydurmasını içerir. Alan bilgisi eksikliğin kendisinin anlamlı olduğunu söylüyorsa gösterge özelliği çok değerli olabilir.</details></li>
+<details><summary>Cevabı göster</summary>Genelde sütunu silmek ya da yalnızca "eksik mi?" göstergesini tutmak daha güvenlidir. %75'i doldurulan bir sütun çoğunlukla imputer'ın uydurduğu değerlerden oluşur. Alan bilgisi, eksikliğin kendisinin anlamlı olduğunu söylüyorsa gösterge özelliği çok değerlidir.</details></li>
 <li>Değerler 3, 5, ?, 7, ?, 9. Ortalama ve medyan ile doldurulmuş seriler nedir?
-<details><summary>Cevabı göster</summary>Gözlenenler 3, 5, 7, 9: ortalama 6, medyan 6 → her iki yöntemle de 3, 5, 6, 7, 6, 9.</details></li>
+<details><summary>Cevabı göster</summary>Gözlenenler 3, 5, 7, 9'dur. Ortalama 6, medyan 6'dır. İki yöntemle de seri 3, 5, 6, 7, 6, 9 olur.</details></li>
 <li>KNNImputer'dan önce neden ölçekleme gerekir?
 <details><summary>Cevabı göster</summary>Uzaklık hesabında büyük ölçekli özellik baskın olur ve komşu seçimini tek başına belirler.</details></li>
-<li>"Gelirini yazmayanlar genelde yüksek gelirliler" — mekanizma nedir, medyanla doldurmanın etkisi ne olur?
-<details><summary>Cevabı göster</summary>MNAR. Medyan doldurma bu kişilerin gelirini sistematik olarak düşük tahmin eder (aşağı yönlü yanlılık).</details></li>
+<li>"Gelirini yazmayanlar genelde yüksek gelirlilerdir." Mekanizma nedir? Medyanla doldurmanın etkisi ne olur?
+<details><summary>Cevabı göster</summary>MNAR. Medyanla doldurma, bu kişilerin gelirini sistematik olarak düşük tahmin eder (aşağı yönlü yanlılık).</details></li>
 </ol>
 
 <div class="info-box">
 <b>📌 Özet</b>
 <ul>
-<li>Önce eksikliği ölç: <code>df.isna().mean()</code>.</li>
-<li>Mekanizmayı düşün: MCAR (rastgele), MAR (gözlenenlere bağlı), MNAR (kendisine bağlı).</li>
-<li>Sayısalda medyan güvenli bir başlangıç; ilişki güçlüyse KNN veya IterativeImputer.</li>
-<li>MNAR şüphesinde <code>add_indicator=True</code>.</li>
-<li>Imputer her zaman Pipeline içinde, yalnızca eğitim verisinde fit edilir.</li>
+<li>Önce eksikliği ölçün: <code>df.isna().mean()</code>.</li>
+<li>Mekanizmayı belirleyin: MCAR (rastgele), MAR (gözlenen değişkenlere bağlı), MNAR (kendisine bağlı).</li>
+<li>Sayısal veride medyan güvenli bir başlangıçtır. İlişki güçlüyse KNN veya IterativeImputer kullanın.</li>
+<li>MNAR şüphesinde <code>add_indicator=True</code> kullanın.</li>
+<li>Imputer her zaman Pipeline içinde ve yalnızca eğitim verisinde fit edilir.</li>
 </ul>
 </div>
 
@@ -374,7 +382,7 @@ Sonraki ➡️: <a href="/blog/ML/data2a/index.html">2a. Label &amp; One-Hot Enc
 </p>
 
             </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

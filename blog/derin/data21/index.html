@@ -106,7 +106,7 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> Transformer (Vaswani et al., 2017) <b>recurrence olmadan</b> dizi modelleyen ilk başarılı mimaridir. Modül 17-19'daki RNN'in sıralı işleyişi yerine <b>tüm token'ları paralel</b> işler — Modül 20'deki self-attention ile token-token ilişki kurar. Bu modülde tam encoder-decoder yapısını, positional encoding'in matematiksel temelini, Add &amp; Norm + FFN yapı taşlarını, hesap karmaşıklığını ve modern üç varyantını (BERT-tipi, GPT-tipi, T5-tipi) inceleyeceğiz.
+<b>Özet:</b> Transformer (Vaswani ve diğerleri, 2017) <b>recurrence olmadan</b> dizi modelleyen ilk başarılı mimaridir. Modül 17-19'daki RNN sıralı çalışır. Transformer ise <b>tüm token'ları paralel</b> işler. Modül 20'deki self-attention ile token-token ilişkisi kurar. Bu modülde tam encoder-decoder yapısını, positional encoding'in matematiksel temelini, Add &amp; Norm ve FFN yapı taşlarını, hesap karmaşıklığını ve üç modern varyantı (BERT tipi, GPT tipi, T5 tipi) inceleriz.
 </div>
 
 <div class="tip-box">
@@ -114,35 +114,35 @@
 <ul>
 <li><b>Token:</b> Modelin işlediği en küçük birim (kelime, kelime parçası veya karakter).</li>
 <li><b>Gömü (embedding):</b> Her token'ı $d_{\text{model}}$ boyutlu bir gerçel vektöre çeviren öğrenilebilir tablo.</li>
-<li><b>Recurrence (yineleme):</b> RNN'de $h_t$'nin $h_{t-1}$'den hesaplanması; bu yüzden adımlar sırayla yapılmak zorundadır.</li>
-<li><b>Otoregresif üretim:</b> Çıktıyı token token üretmek; her yeni token, daha önce üretilenlere bakılarak tahmin edilir.</li>
+<li><b>Recurrence (yineleme):</b> RNN'de $h_t$, $h_{t-1}$'den hesaplanır. Bu yüzden adımlar sırayla yapılmak zorundadır.</li>
+<li><b>Otoregresif üretim:</b> Çıktıyı token token üretmek. Her yeni token, daha önce üretilenlere bakılarak tahmin edilir.</li>
 </ul>
-<b>Sezgi:</b> RNN bir cümleyi kulaktan kulağa oyunu gibi işler — mesaj her adımda biraz bozulur. Transformer ise herkesin aynı anda herkese doğrudan soru sorabildiği bir toplantı gibidir; uzaklık önemsizleşir, işlem paralelleşir.
+<b>Sezgi:</b> RNN bilgiyi her adımda bir sonrakine aktarır. Her adımda bilgi biraz kaybolur. Transformer ise her token'ın diğer her token'a doğrudan bakmasını sağlar. Uzaklık önemsizleşir ve işlem paralel yapılır.
 </div>
 
 <!-- ===================================================== -->
 <!-- 21.1 NEDEN TRANSFORMER?                                -->
 <!-- ===================================================== -->
-<h2>21.1) Neden Transformer? Recurrence'ı At!</h2>
+<h2>21.1) Neden Transformer? Recurrence'ı Kaldırın!</h2>
 
 <p>RNN'in zayıflıkları (Modül 17-19'dan):</p>
 
 <table>
 <tr><th>Sorun</th><th>RNN/LSTM</th><th>Transformer</th></tr>
-<tr><td>Paralellik</td><td>Yok ($h_t$ önceki $h_{t-1}$'i bekler)</td><td>Tam — tüm $T$ token aynı anda</td></tr>
-<tr><td>Uzun bağımlılık</td><td>Çok uzun mesafede zayıflar</td><td>Her token her token'ı 1 adımda görür</td></tr>
-<tr><td>Eğitim hızı</td><td>$O(T)$ sıralı</td><td>$O(1)$ paralel (GPU dolar)</td></tr>
-<tr><td>Hesap karmaşıklığı</td><td>$O(T \cdot d^2)$</td><td>$O(T^2 \cdot d)$ — $T < d$ ise daha hızlı</td></tr>
+<tr><td>Paralellik</td><td>Yok ($h_t$ önceki $h_{t-1}$'i bekler)</td><td>Tam. Tüm $T$ token aynı anda işlenir.</td></tr>
+<tr><td>Uzun bağımlılık</td><td>Çok uzun mesafede zayıflar</td><td>Her token, her token'ı tek adımda görür</td></tr>
+<tr><td>Eğitim hızı</td><td>$O(T)$ sıralı</td><td>$O(1)$ paralel (GPU kullanır)</td></tr>
+<tr><td>Hesap karmaşıklığı</td><td>$O(T \cdot d^2)$</td><td>$O(T^2 \cdot d)$. $T < d$ ise daha hızlıdır.</td></tr>
 </table>
 
 <div class="info-box">
-<b>Anahtar mesaj:</b> RNN bilgiyi <b>zincirle</b> taşır → uzunluk arttıkça bozulur. Attention bilgiyi <b>doğrudan</b> alır — "uzaklık" kavramı yok, sadece skor. Bu, derin öğrenmenin son 8 yılındaki en büyük mimarisel atılım.
+<b>Anahtar mesaj:</b> RNN bilgiyi <b>zincirle</b> taşır. Uzunluk arttıkça bilgi bozulur. Attention bilgiyi <b>doğrudan</b> alır. Uzaklık kavramı yoktur, yalnızca skor vardır. Bu, son 8 yılda derin öğrenmedeki en büyük mimari gelişmedir.
 </div>
 
 <!-- ===================================================== -->
 <!-- 21.2 TAM MİMARİ                                        -->
 <!-- ===================================================== -->
-<h2>21.2) Tam Mimari: N×Encoder + N×Decoder</h2>
+<h2>21.2) Tam Mimari: N Encoder + N Decoder</h2>
 
 <div class="viz-card">
   <div class="viz-title">🏗️ Şekil 1 — Vaswani Transformer'ın Tam Görünümü</div>
@@ -223,11 +223,11 @@
 <!-- ===================================================== -->
 <h2>21.3) Positional Encoding: Sıra Bilgisini Geri Kazandırma</h2>
 
-<p>Self-attention <b>permütasyona eşdeğişkendir</b> (permutation-equivariant): girdideki token'ların sırasını karıştırırsan çıktılar da aynı biçimde karışır, ama her token'ın kendi çıktısı değişmez — yani model sırayı <i>göremez</i>! Bu kötü, çünkü "kedi köpeği kovaladı" ile "köpek kediyi kovaladı" farklıdır. Çözüm: konum bilgisini gömüye <b>eklemek</b>:</p>
+<p>Self-attention <b>permütasyona eşdeğişkendir</b> (permutation-equivariant). Girdinin sırasını değiştirirsiniz. Çıktılar da aynı biçimde değişir. Model sırayı göremez. Oysa "kedi köpeği kovaladı" ile "köpek kediyi kovaladı" farklı anlamdadır. Çözüm: konum bilgisini gömüye <b>eklemek</b>:</p>
 
 $$\boxed{\;\mathrm{PE}_{\text{pos}, 2i} = \sin\!\left(\dfrac{\text{pos}}{10000^{2i/d}}\right), \quad \mathrm{PE}_{\text{pos}, 2i+1} = \cos\!\left(\dfrac{\text{pos}}{10000^{2i/d}}\right)\;}$$
 
-<p>Çift indeksler sin, tek indeksler cos. Frekanslar $\omega_i = 1/10000^{2i/d}$ — geometrik dizi.</p>
+<p>Çift indeksler sin, tek indeksler cos kullanır. Frekanslar $\omega_i = 1/10000^{2i/d}$ değerindedir ve geometrik bir dizi oluşturur.</p>
 
 <h3>21.3 — Tam Sayısal Hesap ($d=4$, 4 pozisyon)</h3>
 
@@ -256,7 +256,7 @@ $$\mathrm{PE}_3 = (0.1411, -0.9900, 0.0300, 0.9996)$$
 <tr><td>3</td><td>0.1411</td><td>−0.9900</td><td>0.0300</td><td>0.9996</td></tr>
 </table>
 
-<p><b>Token gömüsüne ekleme:</b> $x_{\text{pos}} = E_{\text{pos}} + \mathrm{PE}_{\text{pos}}$ (toplama, çarpma değil!).</p>
+<p><b>Token gömüsüne ekleme:</b> $x_{\text{pos}} = E_{\text{pos}} + \mathrm{PE}_{\text{pos}}$. Değerler toplanır, çarpılmaz.</p>
 
 <div class="viz-card">
   <div class="viz-title">🌊 Şekil 2 — Positional Encoding: Frekans Piramidi</div>
@@ -292,13 +292,13 @@ $$\mathrm{PE}_3 = (0.1411, -0.9900, 0.0300, 0.9996)$$
 </div>
 
 <div class="info-box">
-<b>Niye sin/cos?</b> Her frekans çifti için $\mathrm{PE}_{\text{pos}+k} = R_k\,\mathrm{PE}_{\text{pos}}$ yazılabilir; burada $R_k$ yalnızca $k$'ya bağlı bir 2×2 dönme matrisidir (toplam açı formülü: $\sin(a+b)=\sin a\cos b+\cos a\sin b$). Yani → model "k kadar kaydır" işlemini lineer dönüşümle öğrenebilir. Modern modeller daha sıkça <b>RoPE</b> (rotary) veya <b>ALiBi</b> kullanır; ama orijinal sin/cos hâlâ kavramsal temel.
+<b>Neden sin/cos?</b> Her frekans çifti için $\mathrm{PE}_{\text{pos}+k} = R_k\,\mathrm{PE}_{\text{pos}}$ yazılabilir. Burada $R_k$, yalnızca $k$'ya bağlı bir 2×2 dönme matrisidir (toplam açı formülü: $\sin(a+b)=\sin a\cos b+\cos a\sin b$). Model, "k kadar kaydır" işlemini doğrusal dönüşümle öğrenebilir. Modern modeller sıklıkla <b>RoPE</b> (rotary) veya <b>ALiBi</b> kullanır. Orijinal sin/cos yine de kavramsal temeldir.
 </div>
 
 <!-- ===================================================== -->
 <!-- 21.4 ENCODER BLOCK                                     -->
 <!-- ===================================================== -->
-<h2>21.4) Encoder Bloğu: 4 Operasyon</h2>
+<h2>21.4) Encoder Bloğu: 4 İşlem</h2>
 
 $$\boxed{\;\begin{aligned}
 \text{Block input: } x &\\
@@ -308,10 +308,10 @@ $$\boxed{\;\begin{aligned}
 4. \quad y &= \mathrm{LayerNorm}(\tilde y)
 \end{aligned}\;}$$
 
-<p>Block 4 bileşenden oluşur: <b>MHA + Add&amp;Norm + FFN + Add&amp;Norm</b>. Bu blok N kez (tipik 6, BERT-base 12, GPT-3 96) yığılır.</p>
+<p>Blok 4 bileşenden oluşur: <b>MHA + Add&amp;Norm + FFN + Add&amp;Norm</b>. Bu blok N kez tekrarlanır. Tipik değerler: 6 (orijinal), 12 (BERT-base), 96 (GPT-3).</p>
 
 <div class="warn-box">
-<b>Pre-LN vs Post-LN:</b> Orijinal makale "Post-LN" (LN sonra). Modern modeller (GPT-2+) <b>"Pre-LN"</b> tercih eder: <code>x + MHA(LN(x))</code>. Pre-LN çok derin ağda warmup gerektirmez; eğitim daha kararlı.
+<b>Pre-LN ve Post-LN:</b> Orijinal makale "Post-LN" kullanır (LN, alt katmandan sonra gelir). Modern modeller (GPT-2 ve sonrası) <b>"Pre-LN"</b> kullanır: <code>x + MHA(LN(x))</code>. Pre-LN, çok derin ağlarda warmup gerektirmez. Eğitim daha kararlıdır.
 </div>
 
 <!-- ===================================================== -->
@@ -319,55 +319,55 @@ $$\boxed{\;\begin{aligned}
 <!-- ===================================================== -->
 <h2>21.5) Feed-Forward Network (FFN)</h2>
 
-<p>Her token için <b>bağımsız</b> uygulanan 2-katmanlı MLP. Token-token etkileşim attention'da; FFN bireysel "düşünme":</p>
+<p>Her token için <b>bağımsız</b> uygulanan 2 katmanlı MLP. Token-token etkileşimi attention'da olur. FFN her token'ı tek tek işler:</p>
 
 $$\mathrm{FFN}(x) = \max(0, xW_1 + b_1) W_2 + b_2$$
 
-<p>Tipik: $W_1 \in \mathbb{R}^{d \times 4d}$, $W_2 \in \mathbb{R}^{4d \times d}$. <b>Genişle-daralt</b> motifi: $d \to 4d \to d$.</p>
+<p>Tipik boyutlar: $W_1 \in \mathbb{R}^{d \times 4d}$, $W_2 \in \mathbb{R}^{4d \times d}$. <b>Genişlet, daralt</b> yapısı: $d \to 4d \to d$.</p>
 
 <table>
 <tr><th>Bileşen</th><th>Param sayısı (BERT-base, $d=768$)</th></tr>
 <tr><td>MHA (4 projeksiyon)</td><td>$4 \cdot 768^2 = 2.36$M</td></tr>
 <tr><td>FFN ($d \to 4d \to d$)</td><td>$2 \cdot 768 \cdot 3072 = 4.72$M</td></tr>
-<tr><td>Toplam blok başına</td><td>~7.1M (FFN ~%66!)</td></tr>
+<tr><td>Toplam blok başına</td><td>~7.1M (FFN ~%66)</td></tr>
 </table>
 
-<p><b>Sürpriz:</b> Çoğu Transformer parametresi attention'da değil, FFN'de. Modern aktivasyon: GELU (Modül 5.6) veya SwiGLU.</p>
+<p><b>Dikkat:</b> Transformer parametrelerinin çoğu attention'da değil, FFN'dedir. Modern aktivasyon fonksiyonu: GELU (Modül 5.6) veya SwiGLU.</p>
 
 <!-- ===================================================== -->
 <!-- 21.6 ADD & NORM                                        -->
 <!-- ===================================================== -->
-<h2>21.6) Add &amp; Norm: Residual + LayerNorm</h2>
+<h2>21.6) Add &amp; Norm: Residual ve LayerNorm</h2>
 
-<p>Her alt-blokta:</p>
+<p>Her alt blokta:</p>
 
 $$\text{output} = \mathrm{LayerNorm}(x + \text{SubLayer}(x))$$
 
 <ul>
-<li><b>Residual (Modül 14):</b> Gradient akışını korur; identity başlangıç noktası → derinlik zarar vermez.</li>
-<li><b>LayerNorm (Modül 11):</b> Her örneğin özellik ekseninde normalize. BN'nin batch'e bağımlılığı yok → küçük batch / RNN-tipi tek-zaman akışında iyi.</li>
+<li><b>Residual (Modül 14):</b> Gradyan akışını korur. Girdiyi doğrudan çıktıya ekler. Derinlik performansı düşürmez.</li>
+<li><b>LayerNorm (Modül 11):</b> Her örneği özellik ekseninde normalize eder. Batch'e bağlı değildir. Bu yüzden küçük batch'lerde ve tek zaman akışında iyi çalışır.</li>
 </ul>
 
 <!-- ===================================================== -->
 <!-- 21.7 DECODER BLOCK                                     -->
 <!-- ===================================================== -->
-<h2>21.7) Decoder Bloğu: 3 Alt-Blok</h2>
+<h2>21.7) Decoder Bloğu: 3 Alt Blok</h2>
 
-<p>Encoder'a göre tek fark: <b>2 attention</b> içerir.</p>
+<p>Encoder'dan tek fark: decoder <b>2 attention</b> içerir.</p>
 
 <ol>
-<li><b>Masked self-attention</b>: kendine bakar ama causal mask ile (Modül 20.9). Otoregresif üretim için: token $t$ sadece $1..t$'yi görmeli.</li>
-<li><b>Cross-attention</b>: $Q$ decoder'dan, $K, V$ encoder çıktısından. Bu <b>kaynak-hedef köprüsü</b>.</li>
-<li><b>FFN</b>: encoder'la aynı.</li>
+<li><b>Masked self-attention</b>: Kendine bakar, ama causal mask kullanır (Modül 20.9). Otoregresif üretimde token $t$ yalnızca $1..t$ konumlarını görür.</li>
+<li><b>Cross-attention</b>: $Q$ decoder'dan gelir, $K$ ve $V$ encoder çıktısından gelir. Bu, <b>kaynak-hedef köprüsüdür</b>.</li>
+<li><b>FFN</b>: Encoder ile aynıdır.</li>
 </ol>
 
-<p>Her alt-blok sonrası Add &amp; Norm.</p>
+<p>Her alt blok sonrasında Add &amp; Norm uygulanır.</p>
 
 <!-- ===================================================== -->
 <!-- 21.8 KARMAŞIKLIK                                       -->
 <!-- ===================================================== -->
 <h3>Bir Cümlenin Yolculuğu: Şekil Takibi</h3>
-<p>Bütün parçaları birleştirelim. Kaynak cümle 4 token'a bölünmüş olsun (batch $B=1$, $T=4$) ve model $d_{\text{model}} = 512$, $h = 8$, $d_{ff} = 2048$ kullansın:</p>
+<p>Tüm parçaları birleştirelim. Kaynak cümle 4 token'a bölünmüş olsun (batch $B=1$, $T=4$). Model $d_{\text{model}} = 512$, $h = 8$, $d_{ff} = 2048$ kullansın:</p>
 <table>
 <tr><th>Adım</th><th>İşlem</th><th>Şekil</th></tr>
 <tr><td>1</td><td>Token kimlikleri (sözlükteki sıra numaraları)</td><td>$(1, 4)$</td></tr>
@@ -378,22 +378,22 @@ $$\text{output} = \mathrm{LayerNorm}(x + \text{SubLayer}(x))$$
 <tr><td>6</td><td>Ağırlıklarla V'yi topla, başlıkları birleştir, $W_O$</td><td>$(1, 4, 512)$</td></tr>
 <tr><td>7</td><td>Residual + LayerNorm</td><td>$(1, 4, 512)$</td></tr>
 <tr><td>8</td><td>FFN: genişlet ve geri daralt</td><td>$(1, 4, 2048) \to (1, 4, 512)$</td></tr>
-<tr><td>9</td><td>Residual + LayerNorm → bir sonraki bloğa</td><td>$(1, 4, 512)$</td></tr>
+<tr><td>9</td><td>Residual + LayerNorm, bir sonraki bloğa gönder</td><td>$(1, 4, 512)$</td></tr>
 </table>
-<p>Dikkat çekici nokta: bir bloğun girdisi ve çıktısı <b>aynı şekildedir</b>. Bu sayede bloklar Lego parçaları gibi istenildiği kadar üst üste yığılabilir ve residual toplama her yerde tanımlıdır. Token'lar arasında bilgi alışverişi yalnızca 5. ve 6. adımlarda (attention) olur; 8. adımdaki FFN her token'a ayrı ayrı uygulanır. Kısacası attention "toplantı", FFN ise toplantıdan sonra herkesin kendi masasında yaptığı "bireysel düşünme"dir.</p>
+<p>Önemli nokta: Bir bloğun girdi ve çıktısı <b>aynı şekildedir</b>. Bu sayede bloklar üst üste istenen sayıda yığılabilir. Residual toplama her yerde tanımlıdır. Token'lar arasında bilgi alışverişi yalnızca 5. ve 6. adımlarda (attention) olur. 8. adımdaki FFN her token'a ayrı ayrı uygulanır.</p>
 
 <h2>21.8) Hesap Karmaşıklığı: Attention'ın İki Yüzü</h2>
 
 <table>
 <tr><th>İşlem</th><th>RNN/LSTM</th><th>Transformer (self-attn)</th></tr>
-<tr><td>Sıralı bağımlılık</td><td>$O(T)$ adım</td><td>$O(1)$ — paralel</td></tr>
+<tr><td>Sıralı bağımlılık</td><td>$O(T)$ adım</td><td>$O(1)$, paralel</td></tr>
 <tr><td>Hesap (FLOPs)</td><td>$O(T \cdot d^2)$</td><td>$O(T^2 \cdot d)$</td></tr>
-<tr><td>Bellek (aktivasyon)</td><td>$O(T \cdot d)$</td><td>$O(T^2)$ — attention matrisi</td></tr>
+<tr><td>Bellek (aktivasyon)</td><td>$O(T \cdot d)$</td><td>$O(T^2)$, attention matrisi</td></tr>
 <tr><td>Maks dizi (V100)</td><td>~10000+</td><td>~2048 (yoğun attention)</td></tr>
 </table>
 
 <div class="danger-box">
-<b>Quadratic curse:</b> $T^2$ bellek ve hesap, uzun dizilerde patlar. 16K token için $T^2 = 2.6 \times 10^8$ giriş — gigabytes. Çözümler: FlashAttention (bellek optimal hesap), sparse attention (Longformer, BigBird), linear attention (Performer), state-space (Mamba).
+<b>Karesel sorun:</b> $T^2$ bellek ve hesap, uzun dizilerde hızla artar. 16K token için $T^2 = 2.6 \times 10^8$ giriş vardır. Bu, gigabayt düzeyindedir. Çözümler: FlashAttention (bellek açısından optimal hesap), seyrek attention (Longformer, BigBird), doğrusal attention (Performer), state-space modeller (Mamba).
 </div>
 
 <!-- ===================================================== -->
@@ -402,16 +402,16 @@ $$\text{output} = \mathrm{LayerNorm}(x + \text{SubLayer}(x))$$
 <h2>21.9) 3 Varyant: BERT, GPT, T5</h2>
 
 <table>
-<tr><th>Özellik</th><th>BERT (encoder-only)</th><th>GPT (decoder-only)</th><th>T5 (encoder-decoder)</th></tr>
-<tr><td>Mask</td><td>Yok (çift yönlü)</td><td>Causal</td><td>Encoder: mask yok (çift yönlü); decoder: causal</td></tr>
-<tr><td>Eğitim hedefi</td><td>Masked LM (%15 token kapat, tahmin et)</td><td>Next token prediction</td><td>Span corruption + text-to-text</td></tr>
-<tr><td>Cross-attn</td><td>—</td><td>—</td><td>Var (decoder→encoder)</td></tr>
-<tr><td>İdeal görev</td><td>Anlama (sınıflama, NER, QA)</td><td>Üretim (chat, kod, hikâye)</td><td>Dönüşüm (çeviri, özet)</td></tr>
+<tr><th>Özellik</th><th>BERT (yalnızca encoder)</th><th>GPT (yalnızca decoder)</th><th>T5 (encoder-decoder)</th></tr>
+<tr><td>Mask</td><td>Yok (çift yönlü)</td><td>Causal</td><td>Encoder: mask yok (çift yönlü). Decoder: causal.</td></tr>
+<tr><td>Eğitim hedefi</td><td>Masked LM (%15 token kapat, tahmin et)</td><td>Sonraki token tahmini</td><td>Span corruption + text-to-text</td></tr>
+<tr><td>Cross-attn</td><td>—</td><td>—</td><td>Var (decoder → encoder)</td></tr>
+<tr><td>İdeal görev</td><td>Anlama (sınıflama, NER, QA)</td><td>Üretim (sohbet, kod, hikâye)</td><td>Dönüşüm (çeviri, özet)</td></tr>
 <tr><td>Tipik boyut</td><td>110M (base) - 340M (large)</td><td>1.5B (GPT-2) - 175B (GPT-3)</td><td>220M - 11B</td></tr>
 </table>
 
 <div class="info-box">
-<b>2024 trendi:</b> Decoder-only baskın (LLaMA, Mistral, GPT-4). Sebep: tek hedef (next-token), kolay ölçekleme, in-context learning. BERT-tipi anlama görevleri için bile büyük decoder LLM'ler yeterli.
+<b>2024 eğilimi:</b> Yalnızca decoder modeller baskındır (LLaMA, Mistral, GPT-4). Neden: tek hedef (sonraki token), kolay ölçeklenme ve in-context learning. Anlama görevleri için bile büyük decoder LLM'ler yeterlidir.
 </div>
 
 <!-- ===================================================== -->
@@ -522,93 +522,93 @@ out = mdl(**inp)
 <li>$\sin 5 = -0.9589$, $\cos 5 = 0.2837$, $\sin 0.05 = 0.0500$, $\cos 0.05 = 0.9988$.</li>
 </ol>
 <p><b>Sonuç:</b> $\mathrm{PE}_5 = (-0.9589,\ 0.2837,\ 0.0500,\ 0.9988)$.</p>
-<div class="warn-box"><b>Sık yapılan hata:</b> Hesap makinesini <i>derece</i> modunda bırakmak. Açılar radyandır. Ayrıca üs $2i/d$'dir; $i$ boyut indeksinin <i>yarısı</i>dır (boyut 2 ve 3 için $i=1$).</div>
+<div class="warn-box"><b>Sık yapılan hata:</b> Hesap makinesini <i>derece</i> modunda bırakmak. Açılar radyandır. Ayrıca üs $2i/d$'dir. $i$, boyut indeksinin <i>yarısıdır</i> (boyut 2 ve 3 için $i=1$).</div>
 
 <h3>Örnek 2 (Kolay) — Causal mask ile softmax</h3>
-<p><b>Soru:</b> 3 token'lı bir decoder'da ölçeklenmiş skor matrisi $S=\begin{pmatrix}2 & 1 & 0.5\\ 1 & 3 & 0\\ 0.5 & 1 & 2\end{pmatrix}$ olsun. Causal mask uygulayıp satır bazında softmax alın.</p>
+<p><b>Soru:</b> 3 token'lı bir decoder'da ölçeklenmiş skor matrisi $S=\begin{pmatrix}2 & 1 & 0.5\\ 1 & 3 & 0\\ 0.5 & 1 & 2\end{pmatrix}$ olsun. Causal mask uygulayın ve satır bazında softmax alın.</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Mask: köşegenin üstü $-\infty$ olur → $\begin{pmatrix}2 & -\infty & -\infty\\ 1 & 3 & -\infty\\ 0.5 & 1 & 2\end{pmatrix}$. ($e^{-\infty}=0$.)</li>
-<li>Satır 1: yalnız kendisi → $(1, 0, 0)$.</li>
+<li>Satır 1: yalnız kendisi var → $(1, 0, 0)$.</li>
 <li>Satır 2: $e^1=2.718,\ e^3=20.086$; toplam $22.804$ → $(0.1192,\ 0.8808,\ 0)$.</li>
 <li>Satır 3: $e^{0.5}=1.649,\ e^1=2.718,\ e^2=7.389$; toplam $11.756$ → $(0.1402,\ 0.2312,\ 0.6285)$.</li>
 </ol>
-<p><b>Sonuç:</b> Ağırlık matrisi alt üçgendir; token $t$ geleceği hiç görmez.</p>
-<div class="warn-box"><b>Sık yapılan hata:</b> Maskeyi softmax'tan <i>sonra</i> 0 ile çarpmak. O zaman satırlar 1'e toplanmaz; maske softmax'tan <i>önce</i>, $-\infty$ ekleyerek uygulanır.</div>
+<p><b>Sonuç:</b> Ağırlık matrisi alt üçgendir. Token $t$, geleceği hiç görmez.</p>
+<div class="warn-box"><b>Sık yapılan hata:</b> Maskeyi softmax'tan <i>sonra</i> 0 ile çarpmak. Bu durumda satırlar 1'e toplanmaz. Maske softmax'tan <i>önce</i> uygulanır ve $-\infty$ eklenir.</div>
 
 <h3>Örnek 3 (Orta) — Bir encoder bloğunun parametre sayısı</h3>
-<p><b>Soru:</b> $d_{\text{model}}=512$, $d_{ff}=2048$ olan bir encoder bloğunun (bias'lar ve LayerNorm dahil) parametre sayısı kaçtır? FFN'in payı nedir?</p>
+<p><b>Soru:</b> $d_{\text{model}}=512$, $d_{ff}=2048$ olan bir encoder bloğunun parametre sayısı kaçtır? (Bias'lar ve LayerNorm dahil.) FFN'in payı nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>MHA: 4 projeksiyon ($W_Q, W_K, W_V, W_O$), her biri $512\times512$ ağırlık + 512 bias → $4(262144+512) = 1\,050\,624$. (Head sayısı toplamı değiştirmez; projeksiyonlar head'lere bölünür.)</li>
+<li>MHA: 4 projeksiyon ($W_Q, W_K, W_V, W_O$). Her biri $512\times512$ ağırlık + 512 bias → $4(262144+512) = 1\,050\,624$. (Head sayısı toplamı değiştirmez. Projeksiyonlar head'lere bölünür.)</li>
 <li>FFN: $512\cdot2048 + 2048 + 2048\cdot512 + 512 = 2\,099\,712$.</li>
 <li>2 LayerNorm × ($\gamma$ + $\beta$) × 512 $= 2048$.</li>
 <li>Toplam: $1\,050\,624 + 2\,099\,712 + 2048 = 3\,152\,384 \approx 3.15$M.</li>
 </ol>
-<p><b>Sonuç:</b> ~3.15M parametre; FFN payı $2\,099\,712/3\,152\,384 \approx \%66.6$. 6 blok → ~18.9M (gömü tablosu hariç).</p>
-<div class="tip-box"><b>İpucu:</b> Hızlı tahmin için bias'ları atla: blok başına $\approx 4d^2 + 8d^2 = 12d^2$. $12\cdot512^2 = 3.15$M — neredeyse aynı.</div>
+<p><b>Sonuç:</b> Yaklaşık 3.15M parametre. FFN payı $2\,099\,712/3\,152\,384 \approx \%66.6$. 6 blok için yaklaşık 18.9M (gömü tablosu hariç).</p>
+<div class="tip-box"><b>İpucu:</b> Hızlı tahmin için bias'ları atlayın: blok başına $\approx 4d^2 + 8d^2 = 12d^2$. $12\cdot512^2 = 3.15$M. Sonuç neredeyse aynıdır.</div>
 
-<h3>Örnek 4 (Orta) — Attention mı FFN mi baskın?</h3>
-<p><b>Soru:</b> $d=768$ için $T=512$ ve $T=4096$ dizi uzunluklarında $T^2 d$ (attention skorları) ile $T d^2$ (projeksiyon/FFN) terimlerini karşılaştırın.</p>
+<h3>Örnek 4 (Orta) — Attention mı, FFN mi baskın?</h3>
+<p><b>Soru:</b> $d=768$ için $T=512$ ve $T=4096$ dizi uzunluklarında $T^2 d$ (attention skorları) ile $T d^2$ (projeksiyon ve FFN) terimlerini karşılaştırın.</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Oran: $\dfrac{T^2 d}{T d^2} = \dfrac{T}{d}$.</li>
 <li>$T=512$: $T^2 d = 2.01\times10^8$, $T d^2 = 3.02\times10^8$, oran $= 512/768 = 0.67$.</li>
 <li>$T=4096$: $T^2 d = 1.29\times10^{10}$, $T d^2 = 2.42\times10^9$, oran $= 4096/768 = 5.33$.</li>
 </ol>
-<p><b>Sonuç:</b> Kısa dizilerde maliyeti $d^2$ terimi (FFN, projeksiyonlar) belirler; $T$, $d$'yi aşınca attention'ın karesel terimi baskın hâle gelir (sabit katsayılar yok sayıldı; gerçekte geçiş yaklaşık $T \approx 6d$ civarındadır).</p>
+<p><b>Sonuç:</b> Kısa dizilerde maliyeti $d^2$ terimi (FFN, projeksiyonlar) belirler. $T$, $d$'yi aştığında attention'ın karesel terimi baskın olur. Sabit katsayılar yok sayılmıştır. Gerçekte geçiş yaklaşık $T \approx 6d$ civarındadır.</p>
 <div class="warn-box"><b>Sık yapılan hata:</b> "Transformer her zaman $O(T^2)$ yüzünden yavaştır" demek. Tipik $T \le d$ eğitim ayarlarında asıl yük FFN'dedir.</div>
 
 <h3>Örnek 5 (Zor) — Attention matrisinin bellek maliyeti</h3>
-<p><b>Soru:</b> 12 head'li bir katmanda, batch $=1$, $T=4096$, float32 (4 bayt) için tek katmanın attention ağırlık matrisleri ne kadar bellek tutar? 12 katman için?</p>
+<p><b>Soru:</b> 12 head'li bir katmanda batch $=1$, $T=4096$ ve float32 (4 bayt) kullanılıyor. Tek katmanın attention ağırlık matrisleri ne kadar bellek tutar? 12 katman için ne kadar tutar?</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Bir head: $T^2 = 4096^2 = 16\,777\,216$ eleman.</li>
 <li>12 head: $201\,326\,592$ eleman × 4 bayt $= 805\,306\,368$ bayt $= 768$ MiB.</li>
 <li>12 katman (geri yayılım için saklanırsa): $12 \times 768$ MiB $= 9$ GiB.</li>
 </ol>
-<p><b>Sonuç:</b> Tek katman ≈ 768 MiB, tüm model ≈ 9 GiB — yalnızca attention matrisleri için! Bu yüzden FlashAttention matrisi hiç tamamen saklamadan, bloklar hâlinde hesaplar.</p>
-<div class="warn-box"><b>Sık yapılan hata:</b> Dizi uzunluğunu 2 katına çıkarınca belleğin 2 kat arttığını sanmak; karesel olduğu için <b>4 kat</b> artar.</div>
+<p><b>Sonuç:</b> Tek katman yaklaşık 768 MiB tutar. Tüm model yaklaşık 9 GiB tutar. Bu yalnızca attention matrisleri içindir. Bu yüzden FlashAttention matrisi hiç tamamen saklamaz. Matrisi bloklar hâlinde hesaplar.</p>
+<div class="warn-box"><b>Sık yapılan hata:</b> Dizi uzunluğunu 2 katına çıkarınca belleğin 2 kat arttığını sanmak. Bellek karesel arttığı için <b>4 kat</b> artar.</div>
 
 <!-- ===================================================== -->
 <!-- BÖLÜM SONU                                             -->
 <!-- ===================================================== -->
 <h3>Sık Yapılan Hatalar / Kavram Yanılgıları</h3>
 <ul>
-<li><b>"Transformer'da hiç sıralı işlem yoktur."</b> Eğitimde tüm token'lar paralel işlenir (teacher forcing + causal mask sayesinde). Ama metin <i>üretirken</i> decoder yine token token, otoregresif çalışır; her yeni token bir öncekini bekler.</li>
-<li><b>Positional encoding'i unutmak.</b> Embedding'lere konum bilgisi eklenmezse model kelime sırasını göremez (bkz. 21.3); hata vermez ama sıraya duyarlı görevlerde başarısız olur.</li>
-<li><b>Padding maskesini unutmak.</b> Bir batch'te kısa cümleler dolgu token'ıyla uzatılır; <code>key_padding_mask</code> verilmezse gerçek token'lar dolgu token'larına da dikkat eder ve temsilleri bozulur. Bu, causal mask'tan ayrı bir maskedir.</li>
-<li><b>BERT ile GPT'yi aynı görev için birbirinin yerine kullanmak.</b> BERT çift yönlü olduğu için metin <i>üretmek</i> üzere tasarlanmamıştır; GPT ise geleceği göremediği için tek başına "her token'ı tüm bağlamla temsil et" görevinde BERT'ten farklı davranır.</li>
+<li><b>"Transformer'da hiç sıralı işlem yoktur."</b> Eğitimde tüm token'lar paralel işlenir (teacher forcing ve causal mask sayesinde). Ama metin <i>üretirken</i> decoder yine token token çalışır. Her yeni token bir öncekini bekler.</li>
+<li><b>Positional encoding'i unutmak.</b> Gömülere konum bilgisi eklenmezse model kelime sırasını göremez (bkz. 21.3). Hata vermez, ama sıraya duyarlı görevlerde başarısız olur.</li>
+<li><b>Padding maskesini unutmak.</b> Bir batch'te kısa cümleler dolgu token'ıyla uzatılır. <code>key_padding_mask</code> verilmezse gerçek token'lar dolgu token'larına da dikkat eder. Temsiller bozulur. Bu maske, causal mask'tan ayrıdır.</li>
+<li><b>BERT ile GPT'yi aynı görev için birbirinin yerine kullanmak.</b> BERT çift yönlüdür, bu yüzden metin üretmek için tasarlanmamıştır. GPT geleceği göremez. Bu yüzden "her token'ı tüm bağlamla temsil et" görevinde BERT'ten farklı davranır.</li>
 </ul>
 
 <div class="info-box">
-<b>Sahada:</b> Transformer bugün sohbet botlarından arama motorlarındaki sorgu anlama sistemlerine, makine çevirisinden kod tamamlama araçlarına kadar geniş bir alanda kullanılan baskın mimaridir. Yalnızca metinle de sınırlı değildir: görüntüyü küçük yamalara (patch) bölüp her yamayı bir token gibi işleyen Vision Transformer, sesi kısa çerçevelere bölen konuşma modelleri ve protein dizilerini işleyen biyoloji modelleri aynı blok yapısını kullanır. Mimarinin bu kadar genel olmasının nedeni, girdinin "token dizisi" olarak ifade edilebilmesinin yeterli olmasıdır.
+<b>Sahada:</b> Transformer bugün sohbet botlarından arama motorlarındaki sorgu anlama sistemlerine, makine çevirisinden kod tamamlama araçlarına kadar geniş bir alanda kullanılan baskın mimaridir. Yalnızca metinle sınırlı değildir. Görüntüyü küçük yamalara (patch) bölüp her yamayı bir token gibi işleyen Vision Transformer, sesi kısa çerçevelere bölen konuşma modelleri ve protein dizilerini işleyen biyoloji modelleri aynı blok yapısını kullanır. Mimari bu kadar geneldir, çünkü girdinin "token dizisi" olarak ifade edilebilmesi yeterlidir.
 </div>
 
 <h3>Alıştırmalar</h3>
 <ol>
 <li>$d=4$ için pos $=0$ konumunun PE vektörü nedir? <i>(Cevap: $(\sin0, \cos0, \sin0, \cos0) = (0, 1, 0, 1)$.)</i></li>
-<li>$d_{\text{model}} = 1024$ olan bir blokta (bias hariç) MHA ve FFN ($d_{ff} = 4d$) parametre sayısı? <i>(Cevap: MHA $4\cdot1024^2 \approx 4.19$M; FFN $2\cdot1024\cdot4096 \approx 8.39$M; blok $\approx 12d^2 \approx 12.6$M.)</i></li>
-<li>$T = 2048$, $d = 768$ için hangi terim baskındır: $T^2d$ mi $Td^2$ mi? <i>(Cevap: oran $T/d = 2048/768 \approx 2.7 &gt; 1$ → sabit katsayılar yok sayılırsa attention skor terimi $T^2d$ baskın.)</i></li>
+<li>$d_{\text{model}} = 1024$ olan bir blokta (bias hariç) MHA ve FFN ($d_{ff} = 4d$) parametre sayısı nedir? <i>(Cevap: MHA $4\cdot1024^2 \approx 4.19$M; FFN $2\cdot1024\cdot4096 \approx 8.39$M; blok $\approx 12d^2 \approx 12.6$M.)</i></li>
+<li>$T = 2048$, $d = 768$ için hangi terim baskındır: $T^2d$ mi, $Td^2$ mi? <i>(Cevap: Oran $T/d = 2048/768 \approx 2.7 &gt; 1$. Sabit katsayılar yok sayılırsa attention skor terimi $T^2d$ baskındır.)</i></li>
 </ol>
 
 <h2>📋 Bölüm Özeti</h2>
 
 <table>
 <tr><th>Konu</th><th>Anahtar fikir</th><th>Not</th></tr>
-<tr><td>Recurrence yok</td><td>Tüm token paralel</td><td>GPU dolar, eğitim hızlı</td></tr>
+<tr><td>Recurrence yok</td><td>Tüm token paralel</td><td>GPU kullanır, eğitim hızlıdır</td></tr>
 <tr><td>Self-attention</td><td>Modül 20</td><td>Token-token doğrudan ilişki</td></tr>
-<tr><td>Positional encoding</td><td>$\sin/\cos$ frekanslar</td><td>Sıra bilgisini geri ver</td></tr>
+<tr><td>Positional encoding</td><td>$\sin/\cos$ frekanslar</td><td>Sıra bilgisini geri verir</td></tr>
 <tr><td>Encoder bloğu</td><td>MHA → Add&amp;Norm → FFN → Add&amp;Norm</td><td>×N tekrar</td></tr>
 <tr><td>Decoder bloğu</td><td>+ Masked self + Cross-attn</td><td>Çift attention</td></tr>
-<tr><td>FFN</td><td>$d \to 4d \to d$</td><td>Param'ın %66'sı</td></tr>
+<tr><td>FFN</td><td>$d \to 4d \to d$</td><td>Parametrelerin %66'sı</td></tr>
 <tr><td>Add &amp; Norm</td><td>Residual + LayerNorm</td><td>Modül 11, 14</td></tr>
-<tr><td>Karmaşıklık</td><td>$O(T^2 d)$ attn, $O(T d^2)$ FFN</td><td>Uzun dizide quadratic curse</td></tr>
-<tr><td>Üç varyant</td><td>BERT / GPT / T5</td><td>Mask + hedef değişir</td></tr>
+<tr><td>Karmaşıklık</td><td>$O(T^2 d)$ attention, $O(T d^2)$ FFN</td><td>Uzun dizide karesel sorun</td></tr>
+<tr><td>Üç varyant</td><td>BERT / GPT / T5</td><td>Mask ve hedef değişir</td></tr>
 </table>
 
 <div class="info-box">
-<b>Sonraki Bölüm:</b> Modül 22'de <b>BERT ve GPT</b>'yi detaylı inceleyeceğiz: bu modüldeki encoder-only ve decoder-only kalıplarının üzerine eklenen pre-training hedefleri (MLM, NSP, causal LM), fine-tuning, prompt engineering, in-context learning.
+<b>Sonraki Bölüm:</b> Modül 22'de <b>BERT ve GPT</b>'yi ayrıntılı inceleyeceğiz. Encoder-only ve decoder-only kalıpların üzerine eklenen ön eğitim hedefleri (MLM, NSP, causal LM), fine-tuning, prompt engineering ve in-context learning konularını ele alacağız.
 </div>
 
 <p style="margin-top:32px;">
@@ -620,7 +620,7 @@ out = mdl(**inp)
 </p>
 
             </div>
-        </article>
+</article>
       </div>
     </div>
 

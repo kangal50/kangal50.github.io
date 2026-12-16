@@ -94,19 +94,19 @@
 <div class="goal-box">
 <b>🎯 Bu derste öğreneceklerin</b>
 <ul>
-<li>Yönlendirme (routing) ile iletme (forwarding) farkını ve yönlendirme tablosunu okumayı,</li>
-<li><b>En uzun önek eşleşmesi</b> (longest prefix match) kuralını uygulamayı,</li>
-<li>Statik ve dinamik yönlendirmeyi, yönetimsel uzaklığı (AD) karşılaştırmayı,</li>
-<li>Uzaklık vektörü (RIP, Bellman-Ford) ve bağlantı durumu (OSPF, Dijkstra) algoritmalarını elle çalıştırmayı,</li>
-<li>BGP'nin otonom sistemler arasında nasıl yol seçtiğini kavramayı.</li>
+<li>Yönlendirme (routing) ile iletme (forwarding) farkını ayırt etmek ve yönlendirme tablosunu okumak,</li>
+<li><b>En uzun önek eşleşmesi</b> (longest prefix match) kuralını uygulamak,</li>
+<li>Statik ve dinamik yönlendirmeyi, yönetimsel uzaklığı (AD) karşılaştırmak,</li>
+<li>Uzaklık vektörü (RIP, Bellman-Ford) ve bağlantı durumu (OSPF, Dijkstra) algoritmalarını elle çalıştırmak,</li>
+<li>BGP'nin otonom sistemler arasında yol seçimini açıklamak.</li>
 </ul>
 </div>
 
 <h2>Sezgi</h2>
-<p>Şehirlerarası bir yolculukta her kavşakta bir tabela vardır: "Ankara → sağ, İzmir → sol". Router da her paket için aynı soruyu sorar: "Bu hedefe gitmek için hangi çıkıştan, hangi komşuya vermeliyim?" <b>İletme</b> (forwarding), tabelaya bakıp paketi doğru porta itmektir (nanosaniyeler, donanımda). <b>Yönlendirme</b> (routing) ise tabelaları <b>hazırlamaktır</b>: komşularla konuşup ağ haritasını öğrenmek ve en iyi yolları hesaplamak (saniyeler, yazılımda).</p>
+<p>Router her paket için bir soruyu yanıtlar: Bu hedefe hangi çıkıştan, hangi komşuya göndermeliyim? <b>İletme</b> (forwarding), tabloya bakıp paketi doğru porta göndermektir. Donanımda yapılır ve nanosaniyeler sürer. <b>Yönlendirme</b> (routing), bu tabloyu hazırlamaktır. Komşularla konuşur, ağ haritasını öğrenir ve en iyi yolları hesaplar. Yazılımda yapılır ve saniyeler sürer.</p>
 
 <h2>1. Yönlendirme tablosu</h2>
-<p>Her satır: <b>hedef ağ/önek</b>, <b>sonraki atlama</b> (next hop — paketin verileceği komşu router'ın IP'si) veya çıkış arayüzü, <b>metrik</b> (yolun maliyeti) ve <b>kaynak</b> (C: doğrudan bağlı, S: statik, O: OSPF, R: RIP, B: BGP).</p>
+<p>Tablodaki her satır şu alanlardan oluşur. <b>Hedef ağ/önek</b> hedefi belirtir. <b>Sonraki atlama</b> (next hop), paketin verileceği komşu router'ın IP adresidir. <b>Metrik</b> yolun maliyetidir. <b>Kaynak</b> rotanın nereden öğrenildiğini gösterir: C doğrudan bağlı, S statik, O OSPF, R RIP, B BGP.</p>
 <pre>Hedef            Sonraki atlama   Arayüz  Kaynak
 10.0.0.0/8       192.0.2.1        Gi0/0   S
 10.1.0.0/16      192.0.2.5        Gi0/1   O
@@ -114,49 +114,49 @@
 0.0.0.0/0        203.0.113.1      Gi0/3   S   ← varsayılan rota</pre>
 
 <h3>En uzun önek eşleşmesi</h3>
-<p>Bir hedef adres birden fazla satırla eşleşebilir. Router <b>en uzun (en özel) öneki</b> seçer. <code>0.0.0.0/0</code> <b>varsayılan rotadır</b> (default route): her adresle eşleşir ama en kısa önek olduğu için yalnızca başka eşleşme yoksa kullanılır.</p>
+<p>Bir hedef adres birden fazla satırla eşleşebilir. Router en uzun (en özel) öneki seçer. <code>0.0.0.0/0</code> bir <b>varsayılan rotadır</b> (default route). Her adresle eşleşir. Ama en kısa önektir, bu yüzden yalnızca başka eşleşme yoksa kullanılır.</p>
 
 <h3>Yönetimsel uzaklık (Administrative Distance)</h3>
-<p>Aynı önek farklı kaynaklardan öğrenilirse hangisine güvenileceğini belirler; <b>küçük olan</b> kazanır (Cisco değerleri):</p>
+<p>Aynı önek farklı kaynaklardan öğrenilirse yönetimsel uzaklık hangisine güveneceğini belirler. <b>Küçük değer</b> kazanır. Aşağıdaki değerler Cisco içindir:</p>
 <table>
 <tr><th>Kaynak</th><th>Doğrudan bağlı</th><th>Statik</th><th>eBGP</th><th>OSPF</th><th>RIP</th><th>iBGP</th></tr>
 <tr><td>AD</td><td>0</td><td>1</td><td>20</td><td>110</td><td>120</td><td>200</td></tr>
 </table>
-<p>Seçim sırası: (1) en uzun önek, (2) aynı önekte en küçük AD, (3) aynı protokolde en küçük metrik.</p>
+<p>Seçim sırası şöyledir: (1) en uzun önek, (2) aynı öneke sahip rotalarda en küçük AD, (3) aynı protokolde en küçük metrik.</p>
 
 <h2>2. Statik ve dinamik yönlendirme</h2>
 <table>
 <tr><th>Özellik</th><th>Statik</th><th>Dinamik</th></tr>
-<tr><td>Yapılandırma</td><td>Yönetici elle yazar: <code>ip route 10.2.0.0 255.255.0.0 192.0.2.1</code></td><td>Protokol komşulardan öğrenir</td></tr>
-<tr><td>Arızaya tepki</td><td>Yok (elle düzeltilmeli)</td><td>Otomatik yeni yol bulur</td></tr>
-<tr><td>Yük</td><td>CPU/bant genişliği harcamaz</td><td>Güncelleme mesajları, hesaplama</td></tr>
-<tr><td>Uygun ağ</td><td>Küçük, uç (stub) ağlar</td><td>Orta-büyük, yedekli ağlar</td></tr>
+<tr><td>Yapılandırma</td><td>Yönetici rotayı elle yazar: <code>ip route 10.2.0.0 255.255.0.0 192.0.2.1</code></td><td>Protokol rotaları komşulardan öğrenir</td></tr>
+<tr><td>Arızaya tepki</td><td>Tepki vermez. Elle düzeltilmelidir.</td><td>Yeni yolu otomatik bulur</td></tr>
+<tr><td>Yük</td><td>CPU ve bant genişliği harcamaz</td><td>Güncelleme mesajları ve hesaplama gerekir</td></tr>
+<tr><td>Uygun ağ</td><td>Küçük, uç (stub) ağlar</td><td>Orta ve büyük, yedekli ağlar</td></tr>
 </table>
-<p>Dinamik protokoller iki gruba ayrılır: <b>IGP</b> (Interior Gateway Protocol — bir kurumun içi: RIP, OSPF, IS-IS, EIGRP) ve <b>EGP</b> (kurumlar/otonom sistemler arası: BGP). <b>Otonom sistem</b> (AS): tek bir yönetimin kontrolündeki ve tek yönlendirme politikası uygulayan ağlar topluluğu; AS numarası (ASN) ile tanımlanır.</p>
+<p>Dinamik protokoller iki gruba ayrılır. <b>IGP</b> (Interior Gateway Protocol) bir kurumun içinde çalışır: RIP, OSPF, IS-IS, EIGRP. <b>EGP</b> (Exterior Gateway Protocol) kurumlar arasında çalışır: BGP. <b>Otonom sistem</b> (AS), tek yönetimin denetimindeki ve tek yönlendirme politikasını uygulayan ağlar topluluğudur. AS numarası (ASN) ile tanımlanır.</p>
 
-<h2>3. Uzaklık vektörü — RIP ve Bellman-Ford</h2>
-<p>Her router yalnızca <b>komşularından</b> "ben şu hedeflere şu uzaklıktayım" listesini (uzaklık vektörü) alır ve <b>Bellman-Ford denklemi</b> ile kendi tablosunu günceller:</p>
+<h2>3. Uzaklık vektörü: RIP ve Bellman-Ford</h2>
+<p>Her router yalnızca komşularından uzaklık vektörünü alır. Bu vektör, komşunun her hedefe olan uzaklığının listesidir. Router, tablosunu <b>Bellman-Ford denklemi</b> ile günceller:</p>
 $$D_x(y) = \min_{v \in \text{komşular}(x)} \big\{ c(x, v) + D_v(y) \big\}$$
-<p>\(c(x,v)\): x ile komşu v arasındaki bağlantı maliyeti; \(D_v(y)\): v'nin y'ye bildirdiği uzaklık.</p>
+<p>\(c(x,v)\): x ile komşu v arasındaki bağlantı maliyeti. \(D_v(y)\): v'nin y'ye bildirdiği uzaklık.</p>
 <ul>
-<li><b>RIP</b> (Routing Information Protocol): Metrik = <b>atlama sayısı</b> (hop count); en fazla 15, <b>16 = sonsuz</b> (ulaşılamaz). Her 30 saniyede tüm tabloyu komşulara gönderir (UDP 520). RIPv1 sınıflıdır (maske taşımaz, broadcast); RIPv2 sınıfsızdır (maske taşır, multicast 224.0.0.9, kimlik doğrulama).</li>
-<li><b>Sonsuza sayma</b> (count-to-infinity) sorunu: Bir bağlantı koptuğunda router'lar birbirine eski bilgiyi geri yansıtıp uzaklığı yavaşça artırır. Önlemler: <b>split horizon</b> (bir rotayı öğrendiğin arayüzden geri ilan etme), <b>poison reverse</b> (geri ilan et ama metrik 16 ile), <b>hold-down</b> zamanlayıcıları, tetiklenmiş güncellemeler.</li>
+<li><b>RIP</b> (Routing Information Protocol): Metrik atlama sayısıdır (hop count). En fazla 15 atlama desteklenir. 16 sonsuz demektir ve hedef ulaşılamazdır. Her 30 saniyede tüm tabloyu komşulara gönderir (UDP 520). RIPv1 sınıflıdır, maske taşımaz ve yayın (broadcast) kullanır. RIPv2 sınıfsızdır, maske taşır ve multicast 224.0.0.9 kullanır. Ayrıca kimlik doğrulama destekler.</li>
+<li><b>Sonsuza sayma</b> (count-to-infinity) sorunu: Bir bağlantı koptuğunda router'lar birbirine eski bilgiyi geri bildirir. Uzaklık yavaşça artar. Önlemler şunlardır: <b>split horizon</b> (bir rotayı öğrendiğin arayüzden geri ilan etme), <b>poison reverse</b> (rotayı geri ilan et, ama metriği 16 yap), <b>hold-down</b> zamanlayıcıları ve tetiklenmiş güncellemeler.</li>
 </ul>
 
-<h2>4. Bağlantı durumu — OSPF ve Dijkstra</h2>
-<p>Her router kendi bağlantılarını ve maliyetlerini <b>LSA</b> (Link State Advertisement) mesajlarıyla tüm alana <b>yayar</b> (flooding). Böylece herkes aynı <b>topoloji haritasına</b> (LSDB) sahip olur ve kendini kök alarak <b>Dijkstra</b> en kısa yol algoritmasını çalıştırır.</p>
+<h2>4. Bağlantı durumu: OSPF ve Dijkstra</h2>
+<p>Her router kendi bağlantılarını ve maliyetlerini <b>LSA</b> (Link State Advertisement) mesajlarıyla alana yayar (flooding). Böylece her router aynı <b>topoloji haritasına</b> (LSDB) sahip olur. Her router kendini kök alarak <b>Dijkstra</b> en kısa yol algoritmasını çalıştırır.</p>
 <ul>
-<li><b>OSPF</b> (Open Shortest Path First): IP protokol numarası 89, multicast 224.0.0.5 / 224.0.0.6. Metrik = <b>maliyet</b> (cost) = Referans bant genişliği / arayüz bant genişliği (varsayılan referans 100 Mbps, sonuç tam sayıya yuvarlanır, en az 1).</li>
-<li>Hiyerarşi: <b>Alan 0</b> (backbone) ve ona bağlı diğer alanlar; ABR (Area Border Router) alanları birleştirir.</li>
-<li>Hızlı yakınsama, döngüsüz, VLSM destekli; ama daha fazla bellek/CPU gerektirir.</li>
+<li><b>OSPF</b> (Open Shortest Path First): IP protokol numarası 89 kullanır. Multicast adresleri 224.0.0.5 ve 224.0.0.6'dır. Metrik maliyettir (cost). Maliyet = referans bant genişliği / arayüz bant genişliği. Varsayılan referans 100 Mbps'tir. Sonuç tam sayıya yuvarlanır ve en az 1 olur.</li>
+<li>Hiyerarşi: <b>Alan 0</b> (backbone) ve ona bağlı diğer alanlar vardır. ABR (Area Border Router) alanları birbirine bağlar.</li>
+<li>Yakınsama hızlıdır, döngü oluşmaz ve VLSM desteklenir. Ancak daha fazla bellek ve CPU gerekir.</li>
 </ul>
 
 <h3>Dijkstra algoritması (adımlar)</h3>
 <ol>
-<li>Kaynağın uzaklığı 0, diğerleri ∞. Hepsi "kesinleşmemiş".</li>
-<li>Kesinleşmemişler içinde uzaklığı en küçük düğüm \(u\)'yu seç ve kesinleştir.</li>
-<li>\(u\)'nun her komşusu \(v\) için: \(D(u) + c(u,v) < D(v)\) ise \(D(v)\)'yi güncelle, önceki(v) = u.</li>
-<li>Tüm düğümler kesinleşene kadar 2–3'ü tekrarla.</li>
+<li>Kaynağın uzaklığını 0 yap. Diğer düğümlerin uzaklığı ∞ olsun. Hepsi "kesinleşmemiş" olsun.</li>
+<li>Kesinleşmemiş düğümler içinde uzaklığı en küçük olan \(u\) düğümünü seç ve kesinleştir.</li>
+<li>\(u\)'nun her komşusu \(v\) için kontrol et: \(D(u) + c(u,v) < D(v)\) ise \(D(v)\)'yi güncelle ve önceki(v) = u yap.</li>
+<li>Tüm düğümler kesinleşene kadar 2. ve 3. adımları tekrarla.</li>
 </ol>
 
 <div class="viz-card">
@@ -184,63 +184,63 @@ $$D_x(y) = \min_{v \in \text{komşular}(x)} \big\{ c(x, v) + D_v(y) \big\}$$
   <div class="viz-caption">Turuncu kenarlar A'dan çıkan en kısa yol ağacının bir kısmını (A→B→C→D→E) gösterir. Örnek 3'te adım adım hesaplanmıştır.</div>
 </div>
 
-<h2>5. BGP — İnternetin yönlendirme protokolü</h2>
-<p><b>BGP</b> (Border Gateway Protocol, v4) bir <b>yol vektörü</b> (path vector) protokolüdür: Her ilan, hedef önekle birlikte geçtiği AS'lerin listesini (<b>AS_PATH</b>) taşır. Router kendi ASN'ini yolda görürse ilanı reddeder → döngü önlenir. TCP port 179 üzerinden çalışır. <b>eBGP</b> farklı AS'ler, <b>iBGP</b> aynı AS içindeki BGP router'ları arasındadır.</p>
-<p>BGP "en kısa" yolu değil, <b>politikaya</b> göre en uygun yolu seçer. Basitleştirilmiş karar sırası: (1) en yüksek LOCAL_PREF, (2) en kısa AS_PATH, (3) en düşük ORIGIN, (4) en düşük MED, (5) eBGP &gt; iBGP, (6) IGP'de next hop'a en yakın olan…</p>
-<p>AS ilişkileri: <b>müşteri–sağlayıcı</b> (müşteri para öder, sağlayıcı İnternete erişim verir) ve <b>eşdüzey</b> (peering — iki AS kendi müşterileri arasındaki trafiği ücretsiz taşır).</p>
+<h2>5. BGP: İnternetin yönlendirme protokolü</h2>
+<p><b>BGP</b> (Border Gateway Protocol, v4) bir <b>yol vektörü</b> (path vector) protokolüdür. Her ilan, hedef öneki ile birlikte geçtiği AS listesini (<b>AS_PATH</b>) taşır. Router kendi ASN'ini bu listede görürse ilanı reddeder. Böylece döngü önlenir. BGP, TCP port 179 üzerinden çalışır. <b>eBGP</b> farklı AS'ler arasında, <b>iBGP</b> aynı AS içindeki BGP router'ları arasında kurulur.</p>
+<p>BGP en kısa yolu değil, politikaya en uygun yolu seçer. Basitleştirilmiş karar sırası şöyledir: (1) en yüksek LOCAL_PREF, (2) en kısa AS_PATH, (3) en düşük ORIGIN, (4) en düşük MED, (5) eBGP, iBGP'den tercih edilir, (6) IGP'de next hop'a en yakın olan.</p>
+<p>AS ilişkileri iki türdür. <b>Müşteri-sağlayıcı</b> ilişkisinde müşteri ücret öder, sağlayıcı İnternete erişim verir. <b>Eşdüzey</b> (peering) ilişkisinde iki AS, kendi müşterileri arasındaki trafiği ücretsiz taşır.</p>
 
 <table>
 <tr><th>Özellik</th><th>RIP</th><th>OSPF</th><th>BGP</th></tr>
 <tr><td>Tür</td><td>Uzaklık vektörü</td><td>Bağlantı durumu</td><td>Yol vektörü</td></tr>
-<tr><td>Algoritma</td><td>Bellman-Ford</td><td>Dijkstra (SPF)</td><td>Politika + yol seçimi</td></tr>
+<tr><td>Algoritma</td><td>Bellman-Ford</td><td>Dijkstra (SPF)</td><td>Politika ve yol seçimi</td></tr>
 <tr><td>Metrik</td><td>Atlama (≤15)</td><td>Maliyet (bant genişliği)</td><td>Öznitelikler (AS_PATH…)</td></tr>
 <tr><td>Kapsam</td><td>IGP, küçük</td><td>IGP, büyük</td><td>EGP, İnternet</td></tr>
 <tr><td>Taşıma</td><td>UDP 520</td><td>IP 89</td><td>TCP 179</td></tr>
 <tr><td>Yakınsama</td><td>Yavaş</td><td>Hızlı</td><td>Yavaş (kararlılık öncelikli)</td></tr>
 </table>
 
-<h3>Dijkstra neden doğru sonuç verir? (sezgi)</h3>
-<p>Dijkstra'nın her adımda "kesinleşmemiş düğümler arasında en küçük geçici uzaklığa sahip olanı kesinleştir" demesinin gerekçesi basittir. Diyelim ki bu düğüm \(u\) ve geçici uzaklığı \(d(u)\). \(u\)'ya daha kısa başka bir yol olsaydı, o yol bir noktada kesinleşmiş kümeden çıkıp kesinleşmemiş bir düğüm \(w\)'den geçmek zorunda kalırdı. Ama \(w\)'nin geçici uzaklığı zaten \(d(u)\)'dan küçük değildir (çünkü en küçük \(u\)'ydu) ve maliyetler negatif olmadığı için \(w\)'den \(u\)'ya giden kalan kısım uzaklığı yalnızca artırabilir. Dolayısıyla daha kısa bir yol olamaz. Bu akıl yürütme, negatif maliyetli kenarlar olduğunda çöker; yönlendirmede maliyetler hep pozitif olduğu için OSPF güvenle Dijkstra kullanır. Benzetmeyle: bir gölete atılan taşın dalgaları gibi, algoritma kaynaktan uzaklık sırasıyla dışa doğru yayılır ve bir noktaya ilk ulaştığı an, oraya varmanın en kısa yoludur.</p>
+<h3>Dijkstra neden doğru sonuç verir?</h3>
+<p>Dijkstra her adımda kesinleşmemiş düğümler arasında geçici uzaklığı en küçük olanı kesinleştirir. Bu düğüm \(u\) olsun ve geçici uzaklığı \(d(u)\) olsun. \(u\)'ya daha kısa bir yol varsa, bu yol kesinleşmemiş bir \(w\) düğümünden geçmek zorundadır. Ama \(w\)'nin geçici uzaklığı \(d(u)\)'dan küçük değildir, çünkü \(u\) en küçüktü. Maliyetler negatif olmadığı için kalan yol uzaklığı yalnızca artırır. Dolayısıyla daha kısa yol olamaz. Bu akıl yürütme negatif maliyetli kenarlarda geçerli değildir. Yönlendirmede maliyetler hep pozitiftir. Bu yüzden OSPF Dijkstra'yı kullanır.</p>
 <h3>Sık yapılan kavram yanılgıları</h3>
 <ul>
-<li><b>"Router paketi hedefe kadar tüm yolu bilerek gönderir."</b> IP yönlendirmesi atlama atlamadır (hop-by-hop): her router yalnızca bir sonraki atlamayı seçer; OSPF'te tüm topoloji bilinse de karar yine yerel tabloya göre verilir.</li>
-<li><b>"Metriği küçük olan rota her zaman seçilir."</b> Önce en uzun önek, sonra yönetimsel uzaklık bakılır; metrik yalnızca aynı protokolden gelen eşit önekli rotaları karşılaştırır.</li>
-<li><b>"BGP en hızlı yolu seçer."</b> BGP gecikme ölçmez; ticari ilişkiler ve politika (LOCAL_PREF), sonra AS_PATH uzunluğu gibi kriterlerle karar verir.</li>
+<li><b>"Router paketi hedefe kadar tüm yolu bilerek gönderir."</b> Yanlıştır. IP yönlendirmesi atlama atlamadır (hop-by-hop). Her router yalnızca bir sonraki atlamayı seçer. OSPF'te tüm topoloji bilinse de karar yerel tabloya göre verilir.</li>
+<li><b>"Metriği küçük olan rota her zaman seçilir."</b> Yanlıştır. Önce en uzun önek, sonra yönetimsel uzaklık bakılır. Metrik yalnızca aynı protokolden gelen, aynı öneke sahip rotaları karşılaştırır.</li>
+<li><b>"BGP en hızlı yolu seçer."</b> Yanlıştır. BGP gecikme ölçmez. Ticari ilişkilere ve politikaya bakar (LOCAL_PREF). Sonra AS_PATH uzunluğuna bakar.</li>
 </ul>
-<p><b>Sahada nerede kullanılır?</b> Kurum içi ağlarda genellikle OSPF (veya IS-IS) çalışır ve İnternet çıkışı için bir varsayılan rota dağıtılır; birden fazla servis sağlayıcıya bağlı kurumlar ve tüm İnternet servis sağlayıcıları ise BGP konuşur. BGP'nin ilanlara varsayılan olarak güvenmesi gerçek kesintilere yol açmıştır: 2008'de bir operatörün YouTube öneki için yaptığı hatalı ve daha özel ilan küresel olarak yayıldı ve YouTube'a erişim yaklaşık iki saat boyunca büyük ölçüde kesildi; en uzun önek eşleşmesinin sahadaki sonucu budur. Bu tür olayları azaltmak için operatörler ilan filtreleri ve RPKI ile kaynak doğrulaması kullanır.</p>
+<p><b>Sahada nerede kullanılır?</b> Kurum içi ağlarda OSPF (veya IS-IS) kullanılır. İnternet çıkışı için bir varsayılan rota dağıtılır. Birden fazla servis sağlayıcıya bağlı kurumlar ve tüm İnternet servis sağlayıcıları BGP kullanır. BGP ilanlara varsayılan olarak güvenir. Bu nedenle gerçek kesintiler yaşanmıştır. 2008'de bir operatör YouTube öneki için hatalı ve daha özel bir ilan yaptı. Bu ilan küresel olarak yayıldı. YouTube'a erişim yaklaşık iki saat büyük ölçüde kesildi. En uzun önek eşleşmesinin sahadaki sonucu budur. Operatörler bu tür olayları ilan filtreleri ve RPKI ile kaynak doğrulaması kullanarak azaltır.</p>
 
 <h2>✍️ Çözümlü Örnekler</h2>
 
 <div class="ex-box">
-<h4>Örnek 1 (kolay) — En uzun önek eşleşmesi</h4>
+<h4>Örnek 1 (kolay): En uzun önek eşleşmesi</h4>
 <p><b>Soru:</b> Yukarıdaki tabloya göre (10.0.0.0/8 → A, 10.1.0.0/16 → B, 10.1.2.0/24 → C, 0.0.0.0/0 → D) şu hedefler nereye gider: 10.1.2.5, 10.1.3.4, 10.200.1.1, 8.8.8.8?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>10.1.2.5: /8 ✔, /16 ✔, /24 ✔ (10.1.2.x), /0 ✔ → en uzun /24 → <b>C</b>.</li>
-<li>10.1.3.4: /24 ✘ (10.1.3 ≠ 10.1.2), /16 ✔ → <b>B</b>.</li>
-<li>10.200.1.1: yalnız /8 ve /0 ✔ → <b>A</b>.</li>
-<li>8.8.8.8: yalnız /0 ✔ → <b>D</b> (varsayılan rota).</li>
+<li>10.1.2.5: /8 ✔, /16 ✔, /24 ✔ (10.1.2.x), /0 ✔. En uzun önek /24 olduğu için <b>C</b>.</li>
+<li>10.1.3.4: /24 ✘ (10.1.3 ≠ 10.1.2), /16 ✔. Sonuç <b>B</b>.</li>
+<li>10.200.1.1: Yalnız /8 ve /0 eşleşir. Sonuç <b>A</b>.</li>
+<li>8.8.8.8: Yalnız /0 eşleşir. Sonuç <b>D</b> (varsayılan rota).</li>
 </ol>
 <div class="ex-res"><b>Sonuç:</b> C, B, A, D.</div>
-<p><b>⚠️ Sık hata:</b> Tablodaki ilk eşleşen satırı seçmek. Sıra değil, önek uzunluğu belirleyicidir.</p>
+<p><b>⚠️ Sık hata:</b> Tablodaki ilk eşleşen satırı seçmek. Belirleyici olan sıra değil, önek uzunluğudur.</p>
 </div>
 
 <div class="ex-box">
-<h4>Örnek 2 (kolay) — OSPF maliyeti</h4>
-<p><b>Soru:</b> Referans 100 Mbps iken 10 Mbps, 100 Mbps ve 1 Gbps arayüzlerin OSPF maliyetleri nedir? R1'den R3'e iki yol var: (i) doğrudan 10 Mbps, (ii) R2 üzerinden iki adet 100 Mbps bağlantı. Hangisi seçilir?</p>
+<h4>Örnek 2 (kolay): OSPF maliyeti</h4>
+<p><b>Soru:</b> Referans 100 Mbps iken 10 Mbps, 100 Mbps ve 1 Gbps arayüzlerin OSPF maliyetleri nedir? R1'den R3'e iki yol var. (i) Doğrudan 10 Mbps bağlantı. (ii) R2 üzerinden iki adet 100 Mbps bağlantı. Hangisi seçilir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>10 Mbps: 100/10 = 10. 100 Mbps: 100/100 = 1. 1 Gbps: 100/1000 = 0,1 → en az 1 → 1.</li>
+<li>10 Mbps: 100/10 = 10. 100 Mbps: 100/100 = 1. 1 Gbps: 100/1000 = 0,1, en az 1 olduğu için 1.</li>
 <li>Yol (i): 10. Yol (ii): 1 + 1 = 2.</li>
 </ol>
-<div class="ex-res"><b>Sonuç:</b> Yol (ii) seçilir (maliyet 2). RIP olsaydı atlama sayısı 1 olan yol (i) seçilirdi!</div>
-<p><b>💡 İpucu:</b> 100 Mbps ile 10 Gbps'nin aynı maliyete (1) düşmesini önlemek için modern ağlarda <code>auto-cost reference-bandwidth 100000</code> (100 Gbps) ayarlanır.</p>
+<div class="ex-res"><b>Sonuç:</b> Yol (ii) seçilir (maliyet 2). RIP kullanılsaydı atlama sayısı 1 olan yol (i) seçilirdi.</div>
+<p><b>💡 İpucu:</b> 100 Mbps ile 10 Gbps aynı maliyete (1) düşmesin diye modern ağlarda <code>auto-cost reference-bandwidth 100000</code> (100 Gbps) ayarlanır.</p>
 </div>
 
 <div class="ex-box">
-<h4>Örnek 3 (orta) — Dijkstra'yı elle çalıştırma</h4>
+<h4>Örnek 3 (orta): Dijkstra'yı elle çalıştırma</h4>
 <p><b>Soru:</b> Şekil 1'deki topolojide A'dan tüm düğümlere en kısa yolları ve A'nın yönlendirme tablosunu bulun.</p>
-<p><b>Çözüm:</b> Her satır bir düğümün kesinleştirildiği adımdır; hücreler "uzaklık, önceki düğüm".</p>
+<p><b>Çözüm:</b> Her satır bir düğümün kesinleştirildiği adımdır. Hücrelerde "uzaklık, önceki düğüm" yazar.</p>
 <table>
 <tr><th>Adım</th><th>Kesinleşen</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
 <tr><td>0</td><td>A (0)</td><td>2, A</td><td>5, A</td><td>∞</td><td>∞</td></tr>
@@ -249,7 +249,7 @@ $$D_x(y) = \min_{v \in \text{komşular}(x)} \big\{ c(x, v) + D_v(y) \big\}$$
 <tr><td>3</td><td>D (4)</td><td>✔</td><td>✔</td><td>✔</td><td><b>6, D</b> (4+2 &lt; 9)</td></tr>
 <tr><td>4</td><td>E (6)</td><td>✔</td><td>✔</td><td>✔</td><td>✔</td></tr>
 </table>
-<p>Yolları geriye doğru izle: E ← D ← C ← B ← A.</p>
+<p>Yolları geriye doğru izleyin: E ← D ← C ← B ← A.</p>
 <table>
 <tr><th>Hedef</th><th>Maliyet</th><th>Yol</th><th>Sonraki atlama (A'nın tablosu)</th></tr>
 <tr><td>B</td><td>2</td><td>A-B</td><td>B</td></tr>
@@ -257,45 +257,45 @@ $$D_x(y) = \min_{v \in \text{komşular}(x)} \big\{ c(x, v) + D_v(y) \big\}$$
 <tr><td>D</td><td>4</td><td>A-B-C-D</td><td>B</td></tr>
 <tr><td>E</td><td>6</td><td>A-B-C-D-E</td><td>B</td></tr>
 </table>
-<div class="ex-res"><b>Sonuç:</b> A tüm hedefler için B'yi sonraki atlama olarak kullanır; doğrudan A–C bağlantısı (5) hiç kullanılmaz.</div>
-<p><b>⚠️ Sık hata:</b> Bir düğümü kesinleştirdikten sonra tekrar güncellemek. Dijkstra (negatif olmayan maliyetlerde) kesinleşen düğümün uzaklığını bir daha değiştirmez.</p>
+<div class="ex-res"><b>Sonuç:</b> A, tüm hedefler için B'yi sonraki atlama olarak kullanır. Doğrudan A-C bağlantısı (5) hiç kullanılmaz.</div>
+<p><b>⚠️ Sık hata:</b> Kesinleşen bir düğümü tekrar güncellemek. Negatif olmayan maliyetlerde Dijkstra, kesinleşen düğümün uzaklığını bir daha değiştirmez.</p>
 </div>
 
 <div class="ex-box">
-<h4>Örnek 4 (orta) — Bellman-Ford güncellemesi</h4>
-<p><b>Soru:</b> X router'ının komşuları Y (maliyet 2) ve Z (maliyet 7). Y'nin vektörü: {W: 3, Z: 1}; Z'nin vektörü: {W: 1, Y: 1}. X'in W ve Z'ye uzaklığı nedir?</p>
+<h4>Örnek 4 (orta): Bellman-Ford güncellemesi</h4>
+<p><b>Soru:</b> X router'ının komşuları Y (maliyet 2) ve Z (maliyet 7). Y'nin vektörü: {W: 3, Z: 1}. Z'nin vektörü: {W: 1, Y: 1}. X'in W ve Z'ye uzaklığı nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>\(D_X(W) = \min\{c(X,Y) + D_Y(W),\; c(X,Z) + D_Z(W)\} = \min\{2+3,\; 7+1\} = \min\{5, 8\} = 5\) → Y üzerinden.</li>
-<li>\(D_X(Z) = \min\{2 + 1,\; 7 + 0\} = 3\) → Y üzerinden (doğrudan bağlantı 7 daha pahalı).</li>
-<li>\(D_X(Y) = \min\{2 + 0,\; 7 + 1\} = 2\) → doğrudan.</li>
+<li>\(D_X(W) = \min\{c(X,Y) + D_Y(W),\; c(X,Z) + D_Z(W)\} = \min\{2+3,\; 7+1\} = \min\{5, 8\} = 5\). Yol Y üzerinden geçer.</li>
+<li>\(D_X(Z) = \min\{2 + 1,\; 7 + 0\} = 3\). Yol Y üzerinden geçer. Doğrudan bağlantı (7) daha pahalıdır.</li>
+<li>\(D_X(Y) = \min\{2 + 0,\; 7 + 1\} = 2\). Doğrudan bağlantı kullanılır.</li>
 </ol>
-<div class="ex-res"><b>Sonuç:</b> X'in vektörü {Y: 2, Z: 3, W: 5}; tüm hedefler için sonraki atlama Y.</div>
+<div class="ex-res"><b>Sonuç:</b> X'in vektörü {Y: 2, Z: 3, W: 5}. Tüm hedefler için sonraki atlama Y'dir.</div>
 </div>
 
 <div class="ex-box">
-<h4>Örnek 5 (zor) — Sonsuza sayma</h4>
-<p><b>Soru:</b> Doğrusal ağ: A — B — [N ağı]. N, B'ye doğrudan bağlıdır (RIP). Başlangıçta B'nin N'ye uzaklığı 1, A'nınki 2 (B üzerinden). B–N bağlantısı koparsa ve split horizon <b>yoksa</b> ne olur?</p>
+<h4>Örnek 5 (zor): Sonsuza sayma</h4>
+<p><b>Soru:</b> Doğrusal ağ: A, B ve [N ağı]. N, B'ye doğrudan bağlıdır ve RIP kullanılır. Başlangıçta B'nin N'ye uzaklığı 1, A'nın N'ye uzaklığı 2'dir (B üzerinden). B-N bağlantısı koparsa ve split horizon <b>yoksa</b> ne olur?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>B, N'ye ulaşamaz ama A'dan "N'ye 2" ilanını alır → B: N = 2 + 1 = 3 (A üzerinden!).</li>
-<li>A, B'den "N'ye 3" alır → A: N = 3 + 1 = 4.</li>
-<li>B: 5, A: 6, … her 30 s'lik turda 2 artar.</li>
-<li>Değer 16'ya ulaşınca rota "ulaşılamaz" olarak işaretlenir — bu ~4 dakika sürebilir, o sırada paketler A ile B arasında döngüye girer (TTL bitene kadar).</li>
+<li>B, N'ye ulaşamaz. Ama A'dan "N'ye 2" ilanını alır. B, N'yi 2 + 1 = 3 olarak hesaplar (A üzerinden).</li>
+<li>A, B'den "N'ye 3" ilanını alır. A, N'yi 3 + 1 = 4 olarak hesaplar.</li>
+<li>B 5, A 6 olur. Her 30 saniyelik turda değer 2 artar.</li>
+<li>Değer 16'ya ulaşınca rota ulaşılamaz olarak işaretlenir. Bu yaklaşık 4 dakika sürebilir. Bu sürede paketler A ile B arasında döngüye girer (TTL bitene kadar).</li>
 </ol>
-<div class="ex-res"><b>Sonuç:</b> Split horizon ile A, N'yi B'den öğrendiği için B'ye geri ilan etmez; B hemen 16 (ulaşılamaz) der ve sorun önlenir.</div>
-<p><b>💡 İpucu:</b> Split horizon iki düğümlü döngüleri çözer ama üç veya daha fazla router içeren halkalarda sonsuza sayma yine oluşabilir; bu yüzden hold-down ve 16 sınırı da gereklidir.</p>
+<div class="ex-res"><b>Sonuç:</b> Split horizon ile A, N'yi B'den öğrendiği için B'ye geri ilan etmez. B hemen 16 (ulaşılamaz) der ve sorun önlenir.</div>
+<p><b>💡 İpucu:</b> Split horizon iki düğümlü döngüleri çözer. Üç veya daha fazla router içeren halkalarda sonsuza sayma yine oluşabilir. Bu nedenle hold-down ve 16 sınırı da gerekir.</p>
 </div>
 
 <div class="ex-box">
-<h4>Örnek 6 (orta) — BGP yol seçimi</h4>
-<p><b>Soru:</b> AS 65001, 203.0.113.0/24 önekini iki komşudan alıyor: (1) AS_PATH = 65010 65020 65030, LOCAL_PREF = 100; (2) AS_PATH = 65040 65030, LOCAL_PREF = 100. Hangisi seçilir? (1)'in LOCAL_PREF'i 200 yapılırsa?</p>
+<h4>Örnek 6 (orta): BGP yol seçimi</h4>
+<p><b>Soru:</b> AS 65001, 203.0.113.0/24 önekini iki komşudan alıyor. (1) AS_PATH = 65010 65020 65030, LOCAL_PREF = 100. (2) AS_PATH = 65040 65030, LOCAL_PREF = 100. Hangisi seçilir? (1)'in LOCAL_PREF değeri 200 yapılırsa ne olur?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>LOCAL_PREF eşit (100) → AS_PATH uzunluğuna bak: (1) 3 AS, (2) 2 AS → (2) seçilir.</li>
-<li>(1)'in LOCAL_PREF'i 200 olursa ilk kriter belirleyici olur → (1) seçilir, AS_PATH daha uzun olsa da.</li>
+<li>LOCAL_PREF eşit (100). AS_PATH uzunluğuna bakılır: (1) 3 AS, (2) 2 AS. Yol (2) seçilir.</li>
+<li>(1)'in LOCAL_PREF değeri 200 olursa ilk kriter belirleyici olur. Yol (1) seçilir, AS_PATH daha uzun olsa bile.</li>
 </ol>
-<div class="ex-res"><b>Sonuç:</b> Başlangıçta yol (2); LOCAL_PREF değişince yol (1). BGP'de politika, "kısalık"tan önce gelir.</div>
+<div class="ex-res"><b>Sonuç:</b> Başlangıçta yol (2) seçilir. LOCAL_PREF değişince yol (1) seçilir. BGP'de politika, kısalıktan önce gelir.</div>
 </div>
 
 <h2>Python ile doğrulama</h2>
@@ -325,26 +325,26 @@ for h in ['10.1.2.5', '10.1.3.4', '10.200.1.1', '8.8.8.8']:
 
 <h2>Alıştırmalar</h2>
 <ol>
-<li>Statik rota ve OSPF aynı öneki öğrenirse hangisi tabloya girer? <details class="ans"><summary>Cevabı göster</summary>Statik (AD 1 &lt; 110).</details></li>
-<li>RIP'te 16 hop ne anlama gelir? <details class="ans"><summary>Cevabı göster</summary>Sonsuz / ulaşılamaz. RIP en fazla 15 hop'luk ağları destekler.</details></li>
-<li>Şekil 1'de A–B bağlantısı koparsa A'dan E'ye en kısa yol ve maliyeti nedir? <details class="ans"><summary>Cevabı göster</summary>A-C (5), C-D (1), D-E (2) → A-C-D-E, maliyet 8.</details></li>
-<li>OSPF neden döngü (loop) üretmez, RIP neden üretebilir? <details class="ans"><summary>Cevabı göster</summary>OSPF'te her router tüm topolojiyi bilir ve aynı haritada Dijkstra çalıştırır; RIP'te router'lar yalnızca komşularının (eski olabilecek) özet bilgisine güvenir.</details></li>
-<li>BGP, AS_PATH'te kendi ASN'ini görürse ne yapar ve neden? <details class="ans"><summary>Cevabı göster</summary>İlanı reddeder; çünkü bu yol kendisinden geçmiştir, kabul etmek döngü oluşturur.</details></li>
+<li>Statik rota ve OSPF aynı öneği öğrenirse hangisi tabloya girer? <details class="ans"><summary>Cevabı göster</summary>Statik (AD 1 &lt; 110).</details></li>
+<li>RIP'te 16 atlama ne anlama gelir? <details class="ans"><summary>Cevabı göster</summary>Sonsuz, yani ulaşılamaz. RIP en fazla 15 atlamalık ağları destekler.</details></li>
+<li>Şekil 1'de A-B bağlantısı koparsa A'dan E'ye en kısa yol ve maliyeti nedir? <details class="ans"><summary>Cevabı göster</summary>A-C (5), C-D (1), D-E (2). Yol A-C-D-E, maliyet 8.</details></li>
+<li>OSPF neden döngü oluşturmaz, RIP neden oluşturabilir? <details class="ans"><summary>Cevabı göster</summary>OSPF'te her router tüm topolojiyi bilir ve aynı haritada Dijkstra çalıştırır. RIP'te router'lar yalnızca komşularının özet bilgisine güvenir. Bu bilgi eski olabilir.</details></li>
+<li>BGP, AS_PATH içinde kendi ASN'ini görürse ne yapar ve neden? <details class="ans"><summary>Cevabı göster</summary>İlanı reddeder. Bu yol kendi AS'inden geçmiştir. Kabul etmek döngü oluşturur.</details></li>
 </ol>
 
 <div class="tip-box">
 <b>📌 Özet</b>
 <ul>
-<li>Seçim: en uzun önek → en küçük AD → en küçük metrik. 0.0.0.0/0 varsayılan rotadır.</li>
-<li>RIP: uzaklık vektörü, Bellman-Ford, hop ≤ 15, sonsuza sayma (split horizon, poison reverse).</li>
-<li>OSPF: bağlantı durumu, LSA yayma, Dijkstra; maliyet = 100 Mbps / bant genişliği.</li>
-<li>BGP: AS'ler arası yol vektörü, TCP 179, politika tabanlı (LOCAL_PREF, AS_PATH…).</li>
+<li>Seçim sırası: en uzun önek, sonra en küçük AD, sonra en küçük metrik. 0.0.0.0/0 varsayılan rotadır.</li>
+<li>RIP: uzaklık vektörü, Bellman-Ford, en fazla 15 atlama, sonsuza sayma için split horizon ve poison reverse.</li>
+<li>OSPF: bağlantı durumu, LSA yayma, Dijkstra. Maliyet = 100 Mbps / bant genişliği.</li>
+<li>BGP: AS'ler arası yol vektörü, TCP 179, politika tabanlı (LOCAL_PREF, AS_PATH).</li>
 </ul>
 </div>
 
 <div class="nav-lessons"><a href="/blog/network/data5/index.html">&larr; Önceki ders (5)</a><a href="/blog/network/index.html">Ders ana sayfası</a><a href="/blog/network/data7/index.html">Sonraki ders (7) &rarr;</a></div>
             </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

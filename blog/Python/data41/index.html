@@ -84,20 +84,20 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> <b>Celery</b>, Python'un en yaygın <b>dağıtık görev kuyruğu (distributed task queue)</b> kütüphanesidir. E-posta gönderme, rapor üretme, görüntü işleme gibi uzun süren işleri web isteğinden ayırıp arka planda, bir veya birçok makinedeki <b>worker</b>'lara çalıştırır. Bu derste broker, worker, sonuç deposu, <code>delay</code>/<code>apply_async</code>, yeniden deneme, zamanlanmış görevler (Beat), görev zincirleri ve Flower ile izleme konularını işliyoruz.
+<b>Özet:</b> <b>Celery</b>, Python'un en yaygın <b>dağıtık görev kuyruğu</b> (distributed task queue) kütüphanesidir. E-posta gönderme, rapor üretme ve görüntü işleme gibi uzun süren işleri web isteğinden ayırır. Bu işleri arka planda, bir veya birçok makinedeki <b>worker</b>'lar çalıştırır. Bu derste broker, worker, sonuç deposu, <code>delay</code> ve <code>apply_async</code>, yeniden deneme, zamanlanmış görevler (Beat), görev zincirleri ve Flower ile izleme konularını işleriz.
 </div>
 
 <h2>🎯 Hedefler</h2>
 <ul>
-<li>Üretici – broker – worker – sonuç deposu mimarisini açıklamak.</li>
+<li>Üretici, broker, worker ve sonuç deposu mimarisini açıklamak.</li>
 <li>Görev tanımlamak ve <code>delay</code> / <code>apply_async</code> ile kuyruğa göndermek.</li>
 <li><code>AsyncResult</code> ile görev durumunu ve sonucunu okumak.</li>
 <li>Yeniden deneme (retry), zaman aşımı ve idempotent görev tasarlamak.</li>
-<li>Celery Beat ile periyodik görev, <code>chain</code>/<code>group</code>/<code>chord</code> ile iş akışı kurmak.</li>
+<li>Celery Beat ile periyodik görev, <code>chain</code>, <code>group</code> ve <code>chord</code> ile iş akışı kurmak.</li>
 </ul>
 
-<h2>Sezgi: Restoranda sipariş fişi</h2>
-<p>Garson (web sunucusu) siparişi alır, bir fişe yazıp mutfaktaki <b>fiş askısına</b> (broker) asar ve hemen müşteriye "siparişiniz alındı" der. Mutfaktaki aşçılar (worker'lar) askıdan sırayla fiş alıp yemeği hazırlar. Yoğun saatte aşçı sayısını artırırsınız; garsonun işi değişmez. Celery tam bu modeli uygular: web isteği 30 saniyelik PDF raporunu beklemek yerine işi kuyruğa bırakır ve kullanıcıya anında cevap döner.</p>
+<h2>Neden Kuyruk Kullanılır?</h2>
+<p>Web isteği içinde 30 saniyelik bir PDF raporu üretilirse kullanıcı o süre boyunca bekler. Celery bu işi kuyruğa koyar. Kullanıcıya hemen cevap döner, iş ise ayrı bir worker tarafından arka planda yapılır. Yoğunlukta worker sayısını artırmak yeterlidir. Web sunucusunun kodu değişmez. Celery bu modeli uygular: web sunucusu görevi broker'a yazar, worker broker'dan görevi alıp çalıştırır.</p>
 
 <div class="viz-card">
   <div class="viz-title">🧵 Şekil 1 — Celery Mimarisi</div>
@@ -126,8 +126,8 @@
 <li><b>Broker:</b> Görev mesajlarını tutan kuyruk sunucusu (Redis veya RabbitMQ). Celery'nin kendisi kuyruk değildir; bir broker'a ihtiyaç duyar.</li>
 <li><b>Worker:</b> Broker'ı dinleyip görevleri çalıştıran ayrı süreç (<code>celery -A proje worker</code>).</li>
 <li><b>Sonuç deposu (result backend):</b> Görev sonuçlarının ve durumlarının yazıldığı yer (Redis, veritabanı). İsteğe bağlıdır.</li>
-<li><b>Serileştirme:</b> Görev argümanları mesaja <b>JSON</b> olarak yazılır; bu yüzden argümanlar JSON'a çevrilebilir olmalıdır (sayı, string, liste, sözlük).</li>
-<li><b>İdempotent görev:</b> İki kez çalıştırılsa da sonucu değişmeyen görev; yeniden denemeler için önemlidir.</li>
+<li><b>Serileştirme:</b> Görev argümanları mesaja <b>JSON</b> olarak yazılır. Bu yüzden argümanlar JSON'a çevrilebilir olmalıdır (sayı, string, liste, sözlük).</li>
+<li><b>İdempotent görev:</b> İki kez çalıştırılsa da sonucu değişmeyen görev. Yeniden denemeler için önemlidir.</li>
 </ul>
 
 <h2>Kurulum ve İlk Görev</h2>
@@ -160,12 +160,12 @@ celery -A gorevler worker --loglevel=info --concurrency=4
 &gt;&gt;&gt; topla(4, 6)                    # DIKKAT: normal fonksiyon cagrisi, kuyruga gitmez</pre>
 
 <h2><code>delay</code> ve <code>apply_async</code></h2>
-<p><code>delay(*args, **kwargs)</code>, <code>apply_async(args, kwargs)</code>'un kısaltmasıdır. Ek seçenekler için <code>apply_async</code> kullanılır:</p>
+<p><code>delay(*args, **kwargs)</code>, <code>apply_async(args, kwargs)</code> çağrısının kısa yoludur. Ek seçenekler için <code>apply_async</code> kullanılır:</p>
 <table>
 <tr><th>Seçenek</th><th>Örnek</th><th>Anlamı</th></tr>
 <tr><td><code>countdown</code></td><td><code>countdown=60</code></td><td>60 saniye sonra çalıştır</td></tr>
 <tr><td><code>eta</code></td><td><code>eta=datetime(...)</code></td><td>Belirli bir zamanda çalıştır</td></tr>
-<tr><td><code>expires</code></td><td><code>expires=300</code></td><td>5 dk içinde başlamazsa iptal</td></tr>
+<tr><td><code>expires</code></td><td><code>expires=300</code></td><td>5 dakika içinde başlamazsa iptal et</td></tr>
 <tr><td><code>queue</code></td><td><code>queue="agir"</code></td><td>Belirli bir kuyruğa gönder</td></tr>
 <tr><td><code>priority</code></td><td><code>priority=9</code></td><td>Öncelik (broker desteğine bağlı)</td></tr>
 </table>
@@ -175,7 +175,7 @@ rapor.apply_async(kwargs={"kullanici_id": 42}, queue="agir")</pre>
 <h2>Görev Durumları</h2>
 <table>
 <tr><th>Durum</th><th>Anlamı</th></tr>
-<tr><td><code>PENDING</code></td><td>Bekliyor <i>veya</i> bilinmiyor (Celery bilinmeyen id için de PENDING der)</td></tr>
+<tr><td><code>PENDING</code></td><td>Bekliyor veya bilinmiyor (Celery bilinmeyen id için de PENDING döner)</td></tr>
 <tr><td><code>STARTED</code></td><td>Çalışıyor (yalnızca <code>task_track_started=True</code> ise raporlanır)</td></tr>
 <tr><td><code>RETRY</code></td><td>Yeniden denenecek</td></tr>
 <tr><td><code>SUCCESS</code> / <code>FAILURE</code></td><td>Başarılı / hata ile bitti</td></tr>
@@ -204,7 +204,7 @@ def odeme_kontrol(self, odeme_id):
     return durum</pre>
 
 <h2>Celery Beat: Zamanlanmış Görevler</h2>
-<p><b>Beat</b>, belirli aralıklarla görevleri kuyruğa koyan ayrı bir zamanlayıcı süreçtir (cron'un Celery versiyonu). Görevi kendisi çalıştırmaz; worker'lara gönderir.</p>
+<p><b>Beat</b>, belirli aralıklarla görevleri kuyruğa koyan ayrı bir zamanlayıcı süreçtir. Cron'un Celery karşılığıdır. Görevi kendisi çalıştırmaz, worker'lara gönderir.</p>
 <pre>from celery.schedules import crontab
 
 app.conf.beat_schedule = {
@@ -234,7 +234,7 @@ group(topla.s(i, i) for i in range(4))()                # [0, 2, 4, 6]
 def topla_liste(sayilar):
     return sum(sayilar)
 chord(topla.s(i, i) for i in range(4))(topla_liste.s())  # 0+2+4+6 = 12</pre>
-<p><b>İmza (signature)</b>, <code>topla.s(2, 3)</code>: görevi ve argümanlarını paketleyen, henüz çalıştırılmamış çağrı tarifi. <code>.si()</code> (immutable signature) önceki sonucu argüman olarak <b>almaz</b>.</p>
+<p><b>İmza</b> (signature), <code>topla.s(2, 3)</code> gibi, görevi ve argümanlarını paketleyen, henüz çalıştırılmamış çağrı tarifidir. <code>.si()</code> (immutable signature) ise önceki görevin sonucunu argüman olarak <b>almaz</b>.</p>
 
 <h2>Flask ile Kullanım ve Flower</h2>
 <pre>@app_flask.post("/rapor")
@@ -251,50 +251,50 @@ celery -A gorevler flower --port=5555     # http://localhost:5555 : worker, gore
 
 <h2>✍️ Çözümlü Örnekler</h2>
 
-<h3>Örnek 1 (Kolay) — delay mi, doğrudan çağrı mı?</h3>
-<p><b>Soru:</b> <code>topla</code> görevi 5 saniye uyuyor. (a) <code>topla(2, 3)</code>, (b) <code>topla.delay(2, 3)</code>, (c) <code>topla.delay(2, 3).get()</code> çağrıları ne döndürür ve ne kadar sürer?</p>
+<h3>Örnek 1 (Kolay): delay mi, doğrudan çağrı mı?</h3>
+<p><b>Soru:</b> <code>topla</code> görevi 5 saniye uyuyor. (a) <code>topla(2, 3)</code>, (b) <code>topla.delay(2, 3)</code> ve (c) <code>topla.delay(2, 3).get()</code> çağrıları ne döndürür ve ne kadar sürer?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>(a) Normal fonksiyon gibi <b>aynı süreçte</b> çalışır: ~5 s bekler, <b>5</b> döndürür. Worker kullanılmaz.</li>
-<li>(b) Mesajı broker'a koyar ve hemen (milisaniyeler) bir <code>AsyncResult</code> döndürür; sonuç henüz yok.</li>
-<li>(c) Kuyruğa koyar ve sonuç gelene kadar <b>bekler</b>: ~5 s (+kuyruk gecikmesi), <b>5</b> döndürür. Web isteği içinde bunu yapmak Celery kullanmanın amacını ortadan kaldırır.</li>
+<li>(a) Normal fonksiyon gibi <b>aynı süreçte</b> çalışır. Yaklaşık 5 saniye bekler ve <b>5</b> döndürür. Worker kullanılmaz.</li>
+<li>(b) Mesajı broker'a koyar ve hemen (milisaniyeler içinde) bir <code>AsyncResult</code> döndürür. Sonuç henüz yoktur.</li>
+<li>(c) Kuyruğa koyar ve sonuç gelene kadar <b>bekler</b>. Yaklaşık 5 saniye (artı kuyruk gecikmesi) sonra <b>5</b> döndürür. Web isteği içinde bunu yapmak, Celery kullanmanın amacını ortadan kaldırır.</li>
 </ol>
-<div class="tip-box"><b>Sık yapılan hata:</b> Görevin içinden başka bir görevin <code>.get()</code>'ini çağırmak; worker'lar birbirini bekleyip kilitlenebilir (Celery varsayılan olarak <code>RuntimeError</code> ile uyarır). Bunun yerine <code>chain</code>/<code>chord</code> kullanın.</div>
+<div class="tip-box"><b>Sık yapılan hata:</b> Bir görevin içinden başka bir görevin <code>.get()</code> metodunu çağırmak. Worker'lar birbirini bekleyip kilitlenebilir. Celery varsayılan olarak bunu <code>RuntimeError</code> ile uyarır. Bunun yerine <code>chain</code> veya <code>chord</code> kullanın.</div>
 
-<h3>Örnek 2 (Kolay) — JSON'a çevrilemeyen argüman</h3>
+<h3>Örnek 2 (Kolay): JSON'a çevrilemeyen argüman</h3>
 <p><b>Soru:</b> <code>mail_gonder.delay(kullanici)</code> çağrısında <code>kullanici</code> bir SQLAlchemy nesnesi. Ne olur, doğru yaklaşım nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>JSON serileştirici nesneyi çeviremez → <code>kombu.exceptions.EncodeError: Object of type Kullanici is not JSON serializable</code>.</li>
-<li>Çevrilebilse bile kötü fikirdir: görev çalışana kadar veritabanındaki kayıt değişebilir, eski kopya kullanılır.</li>
+<li>JSON serileştirici nesneyi çeviremez. Sonuç: <code>kombu.exceptions.EncodeError: Object of type Kullanici is not JSON serializable</code>.</li>
+<li>Nesne çevrilebilse bile kötü bir yaklaşımdır. Görev çalışana kadar veritabanındaki kayıt değişebilir ve eski kopya kullanılır.</li>
 <li>Doğrusu: <b>kimliği</b> gönderin, görev içinde güncel kaydı okuyun: <code>mail_gonder.delay(kullanici.id)</code>.</li>
 </ol>
 
-<h3>Örnek 3 (Orta) — Üstel geri çekilme süresi</h3>
+<h3>Örnek 3 (Orta): Üstel geri çekilme süresi</h3>
 <p><b>Soru:</b> <code>retry_backoff=True</code>, <code>retry_backoff_max=60</code>, <code>max_retries=5</code> ve <code>retry_jitter=False</code> ile görev her seferinde başarısız olursa denemeler arası beklemeler nedir? Görev toplam kaç kez çalışır?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>Geri çekilme 2<sup>n</sup> saniye (n = 0, 1, 2...): 1, 2, 4, 8, 16 s. Hiçbiri 60'ı geçmediği için sınır devreye girmez.</li>
-<li>5 yeniden deneme → bekleme toplamı 1 + 2 + 4 + 8 + 16 = <b>31 s</b>.</li>
-<li>Çalışma sayısı: 1 ilk deneme + 5 yeniden deneme = <b>6</b>; sonra durum <code>FAILURE</code> olur.</li>
+<li>Geri çekilme 2<sup>n</sup> saniyedir (n = 0, 1, 2...): 1, 2, 4, 8, 16 s. Hiçbiri 60'ı geçmediği için sınır devreye girmez.</li>
+<li>5 yeniden deneme için bekleme toplamı 1 + 2 + 4 + 8 + 16 = <b>31 s</b>.</li>
+<li>Çalışma sayısı: 1 ilk deneme + 5 yeniden deneme = <b>6</b>. Sonunda durum <code>FAILURE</code> olur.</li>
 </ol>
-<div class="tip-box"><b>İpucu:</b> Varsayılan <code>retry_jitter=True</code> beklemeleri rastgele küçültür; böylece aynı anda başarısız olan yüzlerce görev aynı saniyede sunucuya tekrar yüklenmez ("thundering herd").</div>
+<div class="tip-box"><b>İpucu:</b> Varsayılan <code>retry_jitter=True</code> beklemeleri rastgele küçültür. Böylece aynı anda başarısız olan yüzlerce görev aynı saniyede sunucuya tekrar yüklenmez ("thundering herd").</div>
 
-<h3>Örnek 4 (Orta) — chain sonucu ve kapasite hesabı</h3>
-<p><b>Soru:</b> (a) <code>chain(topla.s(1, 2), topla.s(3), topla.s(4))</code> sonucu nedir? (b) Her görev 3 s sürüyor; 4 worker süreci (her biri <code>--concurrency=1</code>) ile 1000 görev yaklaşık kaç dakikada biter?</p>
+<h3>Örnek 4 (Orta): chain sonucu ve kapasite hesabı</h3>
+<p><b>Soru:</b> (a) <code>chain(topla.s(1, 2), topla.s(3), topla.s(4))</code> sonucu nedir? (b) Her görev 3 saniye sürüyor. 4 worker süreci (her biri <code>--concurrency=1</code>) ile 1000 görev yaklaşık kaç dakikada biter?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>(a) İlk görev 1 + 2 = 3; sonraki <code>topla(3, 3)</code> = 6; son <code>topla(6, 4)</code> = <b>10</b>. Önceki sonuç her zaman <b>ilk</b> argüman olarak eklenir.</li>
-<li>(b) Aynı anda 4 görev çalışır. Toplam iş = 1000 × 3 = 3000 s; 4 paralel → 750 s = <b>12.5 dakika</b>.</li>
+<li>(a) İlk görev 1 + 2 = 3 verir. Sonraki <code>topla(3, 3)</code> = 6. Son <code>topla(6, 4)</code> = <b>10</b>. Önceki sonuç her zaman <b>ilk</b> argüman olarak eklenir.</li>
+<li>(b) Aynı anda 4 görev çalışır. Toplam iş = 1000 × 3 = 3000 s. 4 paralel çalışmayla 750 s, yani <b>12,5 dakika</b>.</li>
 <li>Süreyi 5 dakikanın altına indirmek için: 3000 / 300 = en az 10 eşzamanlı yürütme gerekir.</li>
 </ol>
 
-<h3>Örnek 5 (Zor) — İdempotent ödeme görevi</h3>
-<p><b>Soru:</b> <code>acks_late=True</code> ile çalışan bir worker, "kullanıcıdan 100 TL çek" görevini çalıştırırken çöküyor; görev başka bir worker'da yeniden çalıştırılıyor. Kullanıcıdan iki kez para çekilmesini nasıl önlersiniz?</p>
+<h3>Örnek 5 (Zor): İdempotent ödeme görevi</h3>
+<p><b>Soru:</b> <code>acks_late=True</code> ile çalışan bir worker, "kullanıcıdan 100 TL çek" görevini çalıştırırken çöküyor. Görev başka bir worker'da yeniden çalıştırılıyor. Kullanıcıdan iki kez para çekilmesini nasıl önlersiniz?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li><code>acks_late=True</code>: mesaj görev <b>bittikten sonra</b> onaylanır; worker ortada çökerse mesaj kuyruğa geri döner. Bu "en az bir kez" (at-least-once) teslim demektir: görev iki kez çalışabilir.</li>
-<li>Çözüm: görevi <b>idempotent</b> yapın. Her işleme benzersiz bir anahtar (ör. sipariş no) verin; işlemden önce "bu anahtar işlendi mi?" diye veritabanında kontrol edin.</li>
+<li><code>acks_late=True</code> ile mesaj görev <b>bittikten sonra</b> onaylanır. Worker ortada çökerse mesaj kuyruğa geri döner. Bu "en az bir kez" (at-least-once) teslim demektir. Yani görev iki kez çalışabilir.</li>
+<li>Çözüm: görevi <b>idempotent</b> yapın. Her işleme benzersiz bir anahtar (ör. sipariş no) verin. İşlemden önce "bu anahtar işlendi mi?" diye veritabanında kontrol edin.</li>
 <li>Kontrol ve kayıt aynı veritabanı işleminde (transaction) ve benzersiz kısıtla (unique constraint) yapılırsa yarış durumu da önlenir.</li>
 </ol>
 <pre>@app.task(bind=True, acks_late=True, max_retries=3)
@@ -309,25 +309,25 @@ def odeme_cek(self, siparis_no, tutar):
 <h2>📝 Alıştırmalar</h2>
 <ol>
 <li>Celery çalışması için en az hangi süreçler ayakta olmalıdır?
-<details><summary>Cevabı göster</summary>Broker (ör. Redis) ve en az bir worker. Sonuç okunacaksa sonuç deposu; periyodik görev varsa ayrıca <b>tek</b> bir Beat süreci.</details></li>
+<details><summary>Cevabı göster</summary>Broker (ör. Redis) ve en az bir worker. Sonuç okunacaksa sonuç deposu gerekir. Periyodik görev varsa ayrıca <b>tek</b> bir Beat süreci gerekir.</details></li>
 <li>Var olmayan bir görev kimliği için <code>AsyncResult("abc").status</code> ne döner?
-<details><summary>Cevabı göster</summary><code>PENDING</code>. Celery "bilinmiyor" ile "bekliyor"u ayırt etmez.</details></li>
+<details><summary>Cevabı göster</summary><code>PENDING</code>. Celery "bilinmiyor" ile "bekliyor" durumunu ayırt etmez.</details></li>
 <li>Her gün 02:30'da çalışacak <code>crontab</code> ifadesi?
 <details><summary>Cevabı göster</summary><code>crontab(hour=2, minute=30)</code>.</details></li>
 <li><code>group(topla.s(i, 10) for i in range(3))().get()</code> ne döndürür?
 <details><summary>Cevabı göster</summary><code>[10, 11, 12]</code>.</details></li>
 <li>Birden çok Beat süreci başlatırsanız ne olur?
-<details><summary>Cevabı göster</summary>Her zamanlanmış görev Beat sayısı kadar kez kuyruğa girer (ör. rapor iki kez gönderilir). Beat tek örnek çalışmalıdır.</details></li>
+<details><summary>Cevabı göster</summary>Her zamanlanmış görev Beat sayısı kadar kuyruğa girer (ör. rapor iki kez gönderilir). Beat tek örnek çalışmalıdır.</details></li>
 </ol>
 
 <div class="info-box">
 <b>📌 Özet</b>
 <ul style="margin:6px 0 0">
 <li>Celery = üretici → broker → worker → (sonuç deposu).</li>
-<li><code>@app.task</code> ile tanımla, <code>delay</code>/<code>apply_async</code> ile kuyruğa gönder, <code>AsyncResult</code> ile izle.</li>
-<li>Argümanlar JSON uyumlu olmalı; nesne değil <b>kimlik</b> gönderin.</li>
-<li>Ağ hatalarına <code>autoretry_for</code> + <code>retry_backoff</code>; yeniden denenen görevler idempotent olmalı.</li>
-<li>Periyodik işler için Beat (tek örnek), iş akışı için <code>chain</code>/<code>group</code>/<code>chord</code>, izleme için Flower.</li>
+<li><code>@app.task</code> ile tanımlanır, <code>delay</code> / <code>apply_async</code> ile kuyruğa gönderilir, <code>AsyncResult</code> ile izlenir.</li>
+<li>Argümanlar JSON uyumlu olmalı. Nesne yerine <b>kimlik</b> gönderin.</li>
+<li>Ağ hatalarında <code>autoretry_for</code> ve <code>retry_backoff</code> kullanılır. Yeniden denenen görevler idempotent olmalıdır.</li>
+<li>Periyodik işler için Beat (tek örnek), iş akışı için <code>chain</code>, <code>group</code>, <code>chord</code>, izleme için Flower kullanılır.</li>
 </ul>
 </div>
 
@@ -337,7 +337,7 @@ def odeme_cek(self, siparis_no, tutar):
   <a href="/blog/Python/data38/index.html">38. PyTorch →</a>
 </div>
             </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

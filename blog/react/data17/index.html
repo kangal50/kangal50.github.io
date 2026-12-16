@@ -10,12 +10,12 @@
 
 <p style="text-align:center;color:#555;font-style:italic;">Native fetch, Axios interceptor, loading/error state, AbortController</p>
 
-<div class="info-box"><b>💡 Sezgi / Neden önemli?</b> Sunucudan veri istemek bir restoranda sipariş vermeye benzer: sipariş verildiği an yemek gelmez (<b>loading</b>), bazen mutfak "bitti" der (<b>error</b>), bazen de tam yemek gelirken masadan kalkmışsındır (bileşen kaldırıldı → isteği <b>iptal</b> et). İyi bir veri çekme kodu bu üç durumu ve iptali her zaman ele alır. Bu derste önce tarayıcının yerleşik <code>fetch</code>'ini, sonra daha ergonomik <b>Axios</b> kütüphanesini kullanacağız.</div>
+<div class="info-box"><b>💡 Neden önemli?</b> Sunucudan veri istemek üç durum getirir. Veri hemen gelmez. Bu bekleme durumu <b>loading</b>dir. İstek hata verebilir. Bu durum <b>error</b>dır. Bileşen ekrandan kalkmış olabilir. Bu durumda istek <b>iptal</b> edilmelidir. İyi bir veri çekme kodu bu üç durumu her zaman ele alır. Bu derste önce tarayıcının yerleşik <code>fetch</code> fonksiyonunu, sonra daha kullanışlı <b>Axios</b> kütüphanesini kullanacağız.</div>
 
-<div class="tip-box"><b>🎯 Hedefler:</b> fetch ile GET/POST yapmak ve HTTP hatalarını elle yakalamak; loading/error/data üçlüsünü yönetmek; AbortController ile race condition'ı önlemek; Axios instance + interceptor kurmak; tekrar kullanılabilir <code>useFetch</code> hook'u yazmak; Error Boundary'nin sınırlarını bilmek.</div>
+<div class="tip-box"><b>🎯 Hedefler:</b> fetch ile GET ve POST isteği yapmak. HTTP hatalarını elle yakalamak. loading, error ve data durumlarını yönetmek. AbortController ile yarış durumunu (race condition) önlemek. Axios instance ve interceptor kurmak. Tekrar kullanılabilir bir <code>useFetch</code> hook'u yazmak. Error Boundary'nin sınırlarını bilmek.</div>
 
 
-<h2>1. Native fetch — Basit</h2>
+<h2>1. Native fetch — basit kullanım</h2>
 <pre>useEffect(() =&gt; {
   fetch('/api/users')
     .then(r =&gt; {
@@ -26,9 +26,9 @@
     .catch(setError);
 }, []);</pre>
 
-<p>fetch <b>HTTP error (4xx/5xx) için reject etmez</b> — manuel <code>r.ok</code> kontrolü gerek.</p>
+<p>fetch, <b>HTTP hatasında (4xx/5xx) reject etmez</b>. <code>r.ok</code> kontrolünü elle yapmanız gerekir.</p>
 
-<h2>2. async/await + Loading/Error/Data Pattern</h2>
+<h2>2. async/await ile loading, error ve data deseni</h2>
 <pre>function Users() {
   const [data, setData]       = useState(null);
   const [loading, setLoading] = useState(true);
@@ -97,12 +97,12 @@
     <marker id="a17r" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><polygon points="0 0,10 3,0 6" fill="#c62828"/></marker>
   </defs>
 </svg>
-<div class="visual-cap">Üç state üçgeni: loading → success VEYA error. AbortController cleanup'ı race condition'ı önler.</div>
+<div class="visual-cap">Üç state: loading, sonra success veya error. AbortController temizliği (cleanup) yarış durumunu önler.</div>
 </div>
 
-<p><b>Terimler:</b> <b>AbortController</b>, başlatılmış bir isteği iptal etmeye yarayan tarayıcı API'sidir: <code>ac.signal</code> fetch'e verilir, <code>ac.abort()</code> çağrılınca fetch <code>AbortError</code> ile reddedilir. <b>Race condition</b> (yarış durumu), birden çok isteğin cevabının başlatıldıkları sıradan farklı sırada gelip eski cevabın yenisinin üzerine yazmasıdır. <code>useEffect</code>'in cleanup fonksiyonu (<code>return () =&gt; ac.abort()</code>) bileşen kaldırılınca veya bağımlılık değişince eski isteği iptal ederek bunu önler.</p>
-<p><b>Neden <code>if (!ac.signal.aborted)</code>?</b> İptal edilen eski istek de <code>finally</code>'ye düşer. Kontrol olmasaydı eski isteğin <code>finally</code>'si, yenisi hâlâ beklerken <code>loading</code>'i <code>false</code> yapardı (StrictMode'da her mount'ta yaşanır).</p>
-<h2>3. Axios — Daha Ergonomik</h2>
+<p><b>Terimler:</b> <b>AbortController</b>, başlatılmış bir isteği iptal etmeye yarayan tarayıcı API'sidir. <code>ac.signal</code> değeri fetch'e verilir. <code>ac.abort()</code> çağrılınca fetch, <code>AbortError</code> ile reddedilir. <b>Yarış durumu</b> (race condition), birden çok isteğin cevabının beklenmeyen sırayla gelmesidir. Eski cevap, yeni cevabın üzerine yazabilir. <code>useEffect</code> içindeki temizlik fonksiyonu (<code>return () =&gt; ac.abort()</code>) bileşen kaldırılınca veya bağımlılık değişince eski isteği iptal eder. Böylece bu sorun önlenir.</p>
+<p><b>Neden <code>if (!ac.signal.aborted)</code> kullanılır?</b> İptal edilen eski istek de <code>finally</code> bloğuna düşer. Bu kontrol olmasaydı, eski isteğin <code>finally</code> bloğu <code>loading</code> değerini <code>false</code> yapardı. Bu, yeni istek hâlâ beklerken olurdu. StrictMode'da her mount'ta bu durum yaşanır.</p>
+<h2>3. Axios — daha kullanışlı</h2>
 <pre>npm install axios
 
 import axios from 'axios';
@@ -117,17 +117,17 @@ const { data: created } = await axios.post('/api/users', { name: 'Ali' });   // 
 await axios.put('/api/users/42', { name: 'Veli' });
 await axios.delete('/api/users/42');</pre>
 
-<h3>Axios vs Fetch</h3>
+<h3>Axios ve fetch karşılaştırması</h3>
 <table><tr><th></th><th>fetch</th><th>axios</th></tr>
-<tr><td>HTTP error</td><td>Manuel <code>r.ok</code></td><td>Otomatik reject</td></tr>
-<tr><td>JSON parse</td><td>Manuel <code>.json()</code></td><td>Otomatik</td></tr>
-<tr><td>Request body</td><td>Manuel stringify</td><td>Otomatik</td></tr>
-<tr><td>Timeout</td><td>AbortController + setTimeout</td><td>Tek satır <code>timeout: 5000</code></td></tr>
-<tr><td>Interceptor</td><td>Yok</td><td>Built-in</td></tr>
-<tr><td>Browser support</td><td>Native (modern)</td><td>Ek bağımlılık (bundle'a eklenir)</td></tr>
+<tr><td>HTTP hatası</td><td>Elle <code>r.ok</code> kontrolü</td><td>Otomatik reject</td></tr>
+<tr><td>JSON çözümleme</td><td>Elle <code>.json()</code></td><td>Otomatik</td></tr>
+<tr><td>İstek gövdesi (body)</td><td>Elle stringify</td><td>Otomatik</td></tr>
+<tr><td>Zaman aşımı (timeout)</td><td>AbortController + setTimeout</td><td>Tek satır <code>timeout: 5000</code></td></tr>
+<tr><td>Interceptor</td><td>Yok</td><td>Yerleşik</td></tr>
+<tr><td>Tarayıcı desteği</td><td>Yerleşik (modern)</td><td>Ek bağımlılık (bundle'a eklenir)</td></tr>
 </table>
 
-<h2>4. Axios Instance + Interceptor</h2>
+<h2>4. Axios instance ve interceptor</h2>
 <pre>// api/client.js
 import axios from 'axios';
 
@@ -136,14 +136,14 @@ const api = axios.create({
   timeout: 10000
 });
 
-// Request interceptor: token ekle
+// İstek interceptor'ı: token ekle
 api.interceptors.request.use((config) =&gt; {
   const token = localStorage.getItem('token');
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
-// Response interceptor: 401 → logout
+// Cevap interceptor'ı: 401 → çıkış
 api.interceptors.response.use(
   (response) =&gt; response,
   (error) =&gt; {
@@ -198,10 +198,10 @@ export default api;</pre>
 
   <defs><marker id="a17i" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><polygon points="0 0,10 3,0 6" fill="#FB8C00"/></marker></defs>
 </svg>
-<div class="visual-cap">Interceptor pipeline: request gönderilmeden önce ve response geldikten sonra otomatik dönüşümler.</div>
+<div class="visual-cap">Interceptor akışı: istek gönderilmeden önce ve cevap geldikten sonra otomatik dönüşümler yapılır.</div>
 </div>
 
-<h2>5. Custom Hook — useFetch</h2>
+<h2>5. Özel hook — useFetch</h2>
 <pre>function useFetch(url) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -225,7 +225,7 @@ export default api;</pre>
 // Kullanım
 const { data, loading, error } = useFetch(`/api/users/${id}`);   // id değişince url değişir</pre>
 
-<h2>6. Error Boundary ile Component Hatalarını Yakala</h2>
+<h2>6. Error Boundary ile bileşen hatalarını yakalamak</h2>
 <pre>class ErrorBoundary extends React.Component {
   state = { hasError: false, error: null };
   static getDerivedStateFromError(error) { return { hasError: true, error }; }
@@ -238,22 +238,22 @@ const { data, loading, error } = useFetch(`/api/users/${id}`);   // id değişin
 
 &lt;ErrorBoundary&gt;&lt;Users /&gt;&lt;/ErrorBoundary&gt;</pre>
 
-<div class="warn-box"><b>Önemli:</b> Error Boundary yalnızca <b>render sırasında</b> (ve lifecycle metotlarında) fırlatılan hataları yakalar. Olay yöneticilerinde, <code>setTimeout</code>'ta, Promise/async kodda ve <code>useEffect</code> içindeki fetch'te oluşan hataları <b>yakalamaz</b>. Bir fetch hatasını boundary'ye iletmek için hatayı state'e koyup render'da fırlatabilirsin: <code>if (error) throw error;</code>. TanStack Query'nin <code>throwOnError</code> seçeneği de bunu yapar.</div>
-<h2>7. Manuel Fetch Ne Zaman Yetmez?</h2>
+<div class="warn-box"><b>Dikkat:</b> Error Boundary yalnızca <b>render sırasında</b> (ve yaşam döngüsü metotlarında) fırlatılan hataları yakalar. Olay yöneticilerindeki, <code>setTimeout</code> içindeki, Promise/async koddaki ve <code>useEffect</code> içindeki fetch hatalarını <b>yakalamaz</b>. Bir fetch hatasını boundary'ye iletmek için hatayı state'e koyun. Sonra render sırasında fırlatın: <code>if (error) throw error;</code>. TanStack Query'nin <code>throwOnError</code> seçeneği de bunu yapar.</div>
+<h2>7. Elle fetch ne zaman yetmez?</h2>
 <ul>
-<li>Cache yönetimi (aynı URL'i 10 component fetch etmiyor olmalı)</li>
-<li>Refetch on window focus / reconnect</li>
+<li>Cache yönetimi (aynı URL'yi 10 bileşen çekmemeli)</li>
+<li>Pencere odağında veya yeniden bağlanınca yenileme</li>
 <li>Optimistic UI</li>
-<li>Pagination/infinite scroll</li>
-<li>Background sync</li>
+<li>Sayfalama (pagination) ve sonsuz kaydırma</li>
+<li>Arka plan senkronizasyonu</li>
 </ul>
-<p>Bu durumlarda → <b>TanStack Query veya SWR</b> (sonraki dersler).</p>
+<p>Bu durumlarda <b>TanStack Query veya SWR</b> kullanın (sonraki derslerde).</p>
 
 <h2>✍️ Çözümlü Örnekler</h2>
 
 <div class="ex-box">
 <h3>Örnek 1 (kolay) — fetch ile JSON POST</h3>
-<p><span class="lbl">Soru:</span> <code>{ name: 'Ali', age: 21 }</code> nesnesini <code>/api/users</code>'a POST eden, 4xx/5xx'te hata fırlatan bir fonksiyon yaz; Axios karşılığını da göster.</p>
+<p><span class="lbl">Soru:</span> <code>{ name: 'Ali', age: 21 }</code> nesnesini <code>/api/users</code> adresine POST eden bir fonksiyon yazın. Fonksiyon 4xx/5xx durumunda hata fırlatsın. Axios karşılığını da gösterin.</p>
 <pre>async function createUser(user) {
   const r = await fetch('/api/users', {
     method: 'POST',
@@ -266,27 +266,27 @@ const { data, loading, error } = useFetch(`/api/users/${id}`);   // id değişin
 
 // Axios: 1, 2, 3, 4 otomatik
 const { data } = await axios.post('/api/users', { name: 'Ali', age: 21 });</pre>
-<p><span class="lbl">Sonuç:</span> fetch sürümünde 4 adımı elle yapıyoruz; Axios bunların hepsini varsayılan olarak yapar ve 2xx dışı cevaplarda <code>error.response.status</code> ile reddeder.</p>
-<div class="hata"><b>Sık hata:</b> <code>Content-Type</code> başlığını unutmak → body <code>text/plain</code> olarak gider ve sunucu (ör. Express <code>express.json()</code>) <code>req.body</code>'yi boş görür.</div>
+<p><span class="lbl">Sonuç:</span> fetch sürümünde 4 adımı elle yapıyoruz. Axios bunların hepsini varsayılan olarak yapar. 2xx dışındaki cevaplarda <code>error.response.status</code> ile reddeder.</p>
+<div class="hata"><b>Dikkat, sık hata:</b> <code>Content-Type</code> başlığını unutmak. Bu durumda body <code>text/plain</code> olarak gider. Sunucu (ör. Express <code>express.json()</code>) <code>req.body</code> değerini boş görür.</div>
 </div>
 
 <div class="ex-box">
-<h3>Örnek 2 (orta) — Race condition zaman çizelgesi</h3>
-<p><span class="lbl">Soru:</span> Arama kutusu her değişimde <code>/api/search?q=...</code> çağırıyor. Kullanıcı "re" yazıyor (istek 1, 300 ms sürüyor), hemen ardından "rea" (istek 2, 100 ms sürüyor). Abort olmadan ve abort ile ekranda en son ne görünür?</p>
+<h3>Örnek 2 (orta) — Yarış durumu zaman çizelgesi</h3>
+<p><span class="lbl">Soru:</span> Arama kutusu her değişimde <code>/api/search?q=...</code> adresini çağırıyor. Kullanıcı önce "re" yazıyor. İstek 1, 300 ms sürüyor. Hemen ardından "rea" yazıyor. İstek 2, 100 ms sürüyor. Abort olmadan ve abort ile ekranda en son ne görünür?</p>
 <table><tr><th>Zaman</th><th>Abort yok</th><th>Abort var</th></tr>
 <tr><td>0 ms</td><td>İstek 1 ("re") başlar</td><td>İstek 1 başlar</td></tr>
-<tr><td>10 ms</td><td>İstek 2 ("rea") başlar</td><td>Cleanup: istek 1 iptal; istek 2 başlar</td></tr>
+<tr><td>10 ms</td><td>İstek 2 ("rea") başlar</td><td>Temizlik: istek 1 iptal edilir. İstek 2 başlar.</td></tr>
 <tr><td>110 ms</td><td>"rea" sonuçları gösterilir</td><td>"rea" sonuçları gösterilir</td></tr>
-<tr><td>300 ms</td><td>"re" sonuçları <b>üzerine yazar</b> ❌</td><td>İstek 1 zaten iptal, hiçbir şey olmaz ✅</td></tr>
+<tr><td>300 ms</td><td>"re" sonuçları <b>üzerine yazar</b> ❌</td><td>İstek 1 zaten iptal edildi. Bir şey olmaz ✅</td></tr>
 </table>
-<p><span class="lbl">Sonuç:</span> Abort olmadan kutuda "rea" yazarken "re" sonuçları görünür (yanlış). Abort ile doğru sonuç kalır.</p>
-<div class="hata"><b>İpucu:</b> AbortController kullanamıyorsan (ör. iptal edilemeyen bir kütüphane) <code>let ignore = false; ... if (!ignore) setData(d); return () =&gt; { ignore = true; };</code> kalıbı da aynı sonucu verir; ama istek ağda devam eder.</div>
+<p><span class="lbl">Sonuç:</span> Abort yoksa kutuda "rea" yazarken "re" sonuçları görünür. Bu yanlıştır. Abort varsa doğru sonuç kalır.</p>
+<div class="hata"><b>İpucu:</b> AbortController kullanamıyorsanız (ör. iptal edilemeyen bir kütüphane) <code>let ignore = false; ... if (!ignore) setData(d); return () =&gt; { ignore = true; };</code> kalıbını kullanın. Bu kalıp aynı sonucu verir. Ancak istek ağda devam eder.</div>
 </div>
 
 <div class="ex-box">
 <h3>Örnek 3 (orta) — fetch'e zaman aşımı eklemek</h3>
-<p><span class="lbl">Soru:</span> Axios'taki <code>timeout: 5000</code>'in fetch karşılığını yaz. Hem zaman aşımı hem bileşen kaldırılınca iptal gerekiyorsa ne yapılır?</p>
-<pre>// Sadece zaman aşımı (modern tarayıcılar)
+<p><span class="lbl">Soru:</span> Axios'taki <code>timeout: 5000</code> seçeneğinin fetch karşılığını yazın. Hem zaman aşımı hem de bileşen kaldırılınca iptal gerekiyorsa ne yapılır?</p>
+<pre>// Yalnızca zaman aşımı (modern tarayıcılar)
 const r = await fetch(url, { signal: AbortSignal.timeout(5000) });
 // 5 sn dolarsa hata adı 'TimeoutError' olur
 
@@ -294,14 +294,14 @@ const r = await fetch(url, { signal: AbortSignal.timeout(5000) });
 const ac = new AbortController();
 const signal = AbortSignal.any([ac.signal, AbortSignal.timeout(5000)]);
 fetch(url, { signal });
-// cleanup'ta: ac.abort()  → hata adı 'AbortError'</pre>
-<p><span class="lbl">Sonuç:</span> <code>catch</code> içinde <code>err.name === 'TimeoutError'</code> ise "Sunucu yanıt vermedi", <code>'AbortError'</code> ise sessizce geç.</p>
-<div class="hata"><b>Sık hata:</b> Tüm hataları aynı mesajla göstermek; iptal edilen istek için kullanıcıya "Hata!" göstermek yanlıştır.</div>
+// Temizlikte: ac.abort()  → hata adı 'AbortError'</pre>
+<p><span class="lbl">Sonuç:</span> <code>catch</code> bloğunda <code>err.name === 'TimeoutError'</code> ise "Sunucu yanıt vermedi" gösterin. <code>'AbortError'</code> ise hatayı sessizce geçin.</p>
+<div class="hata"><b>Dikkat, sık hata:</b> Tüm hataları aynı mesajla göstermek. İptal edilen istek için kullanıcıya "Hata!" göstermek yanlıştır.</div>
 </div>
 
 <div class="ex-box">
 <h3>Örnek 4 (orta) — Paralel istekler</h3>
-<p><span class="lbl">Soru:</span> Profil sayfası kullanıcıyı (200 ms) ve gönderilerini (350 ms) çekiyor. Art arda <code>await</code> ile ve <code>Promise.all</code> ile toplam bekleme süresi?</p>
+<p><span class="lbl">Soru:</span> Profil sayfası kullanıcıyı (200 ms) ve gönderilerini (350 ms) çekiyor. İki isteği art arda <code>await</code> ile yaparsak ve <code>Promise.all</code> ile yaparsak toplam bekleme süresi ne olur?</p>
 <pre>// Sıralı: 200 + 350 = 550 ms
 const user  = await api.get('/api/me');
 const posts = await api.get('/api/me/posts');
@@ -311,13 +311,13 @@ const [userRes, postsRes] = await Promise.all([
   api.get('/api/me'),
   api.get('/api/me/posts'),
 ]);</pre>
-<p><span class="lbl">Sonuç:</span> 550 ms → 350 ms (%36 daha hızlı: 200/550 ≈ 0,36). İkinci istek birincinin sonucuna bağlı değilse paralel çalıştır.</p>
-<div class="hata"><b>İpucu:</b> <code>Promise.all</code> isteklerden biri başarısız olursa tamamen reddedilir. Biri başarısız olsa da diğerini göstermek istiyorsan <code>Promise.allSettled</code> kullan.</div>
+<p><span class="lbl">Sonuç:</span> 550 ms, 350 ms olur. Bu, %36 daha hızlıdır (200/550 ≈ 0,36). İkinci istek birincinin sonucuna bağlı değilse isteklerı paralel çalıştırın.</p>
+<div class="hata"><b>İpucu:</b> <code>Promise.all</code> isteklerden biri başarısız olursa tamamen reddedilir. Biri başarısız olsa bile diğerini göstermek istiyorsanız <code>Promise.allSettled</code> kullanın.</div>
 </div>
 
 <div class="ex-box">
 <h3>Örnek 5 (zor) — Üstel geri çekilmeli (exponential backoff) yeniden deneme</h3>
-<p><span class="lbl">Soru:</span> 5xx hatalarında en fazla 3 kez yeniden deneyen, beklemeleri 500 ms'den başlayıp her seferinde ikiye katlayan bir fonksiyon yaz. Hepsi başarısız olursa toplam bekleme ve toplam istek sayısı?</p>
+<p><span class="lbl">Soru:</span> 5xx hatalarında en fazla 3 kez yeniden deneyen bir fonksiyon yazın. Bekleme 500 ms ile başlasın ve her seferinde ikiye katlansın. Hepsi başarısız olursa toplam bekleme ve toplam istek sayısı nedir?</p>
 <pre>const sleep = (ms) =&gt; new Promise(res =&gt; setTimeout(res, ms));
 
 async function fetchWithRetry(url, retries = 3, delay = 500) {
@@ -329,14 +329,14 @@ async function fetchWithRetry(url, retries = 3, delay = 500) {
     await sleep(delay * 2 ** deneme);              // 500, 1000, 2000
   }
 }</pre>
-<p><span class="lbl">Adım adım çözüm:</span> deneme 0 başarısız → 500 ms bekle; deneme 1 → 1000 ms; deneme 2 → 2000 ms; deneme 3 (= retries) başarısız → hata fırlat.</p>
-<p><span class="lbl">Sonuç:</span> Toplam bekleme 500 + 1000 + 2000 = <b>3500 ms</b>; toplam istek <b>4</b> (1 ilk + 3 tekrar).</p>
-<div class="hata"><b>İpucu:</b> Çok sayıda istemci aynı anda tekrar denerse sunucuya dalga hâlinde yük biner; gerçek sistemlerde beklemeye küçük bir rastgele "jitter" eklenir. TanStack Query ve SWR bunu hazır yapar.</div>
+<p><span class="lbl">Adım adım çözüm:</span> Deneme 0 başarısız olur. 500 ms bekleriz. Deneme 1 başarısız olur. 1000 ms bekleriz. Deneme 2 başarısız olur. 2000 ms bekleriz. Deneme 3 (= retries) başarısız olur. Hata fırlatılır.</p>
+<p><span class="lbl">Sonuç:</span> Toplam bekleme 500 + 1000 + 2000 = <b>3500 ms</b>. Toplam istek sayısı <b>4</b> (1 ilk istek + 3 tekrar).</p>
+<div class="hata"><b>İpucu:</b> Çok sayıda istemci aynı anda tekrar denerse sunucuya dalgalar hâlinde yük biner. Gerçek sistemlerde beklemeye küçük bir rastgele değer (jitter) eklenir. TanStack Query ve SWR bunu hazır olarak yapar.</div>
 </div>
 
 <div class="ex-box">
 <h3>Örnek 6 (zor) — Interceptor ile token yenileme</h3>
-<p><span class="lbl">Soru:</span> Access token süresi dolunca sunucu 401 döndürüyor. Kullanıcıyı hemen logout etmek yerine bir kez <code>/auth/refresh</code> çağırıp isteği tekrarlayan bir response interceptor yaz.</p>
+<p><span class="lbl">Soru:</span> Access token'ın süresi dolunca sunucu 401 döndürüyor. Kullanıcıyı hemen çıkış yaptırmak yerine bir kez <code>/auth/refresh</code> çağıran ve isteği tekrarlayan bir response interceptor yazın.</p>
 <pre>api.interceptors.response.use(
   (res) =&gt; res,
   async (error) =&gt; {
@@ -351,33 +351,34 @@ async function fetchWithRetry(url, retries = 3, delay = 500) {
     return Promise.reject(error);
   }
 );</pre>
-<p><span class="lbl">Sonuç:</span> İlk 401 → refresh → istek yeni token'la tekrarlanır ve kullanıcı hiçbir şey fark etmez. Refresh de başarısız olursa hata reddedilir; ancak refresh isteği ham <code>axios</code> ile yapıldığı için 4. bölümdeki 401 → logout mantığı kendiliğinden çalışmaz, o durumda logout'u <code>catch</code> içinde elle yapmalısın.</p>
-<div class="hata"><b>Sık hata:</b> <code>_retry</code> bayrağını koymamak: refresh sonrası istek yine 401 dönerse interceptor kendini sonsuza kadar çağırır. Ayrıca aynı anda 5 istek 401 alırsa 5 kez refresh yapılır; üretimde tek bir "refresh promise"i paylaşmak gerekir.</div>
+<p><span class="lbl">Sonuç:</span> İlk 401 cevabından sonra refresh çalışır. İstek yeni token ile tekrarlanır. Kullanıcı bir şey fark etmez. Refresh de başarısız olursa hata reddedilir. Ancak refresh isteği ham <code>axios</code> ile yapıldığı için 4. bölümdeki 401 → çıkış mantığı kendiliğinden çalışmaz. Bu durumda çıkışı <code>catch</code> bloğunda elle yapmalısınız.</p>
+<div class="hata"><b>Dikkat, sık hata:</b> <code>_retry</code> bayrağını koymamak. Refresh sonrası istek yine 401 dönerse interceptor kendini sonsuza kadar çağırır. Ayrıca aynı anda 5 istek 401 alırsa 5 kez refresh yapılır. Üretimde tek bir "refresh promise" paylaşılmalıdır.</div>
 </div>
 
 <h2>📝 Alıştırmalar</h2>
 <ol>
 <li><code>fetch('/api/x')</code> 404 döndürdü. <code>.catch</code> bloğu çalışır mı?
-<details><summary>Cevabı göster</summary>Hayır. fetch yalnızca ağ hatasında (bağlantı yok, CORS, iptal) reject eder. 404 başarılı bir HTTP cevabıdır; <code>r.ok === false</code> kontrolüyle hatayı kendin fırlatmalısın.</details></li>
+<details><summary>Cevabı göster</summary>Hayır. fetch yalnızca ağ hatasında reject eder. Bağlantı yoksa, CORS hatası varsa veya istek iptal edildiyse reject eder. 404 başarılı bir HTTP cevabıdır. <code>r.ok === false</code> kontrolüyle hatayı kendiniz fırlatmalısınız.</details></li>
 <li><code>useEffect(async () =&gt; { ... }, [])</code> yazımı neden yanlıştır?
-<details><summary>Cevabı göster</summary>async fonksiyon her zaman bir Promise döndürür; React ise effect'in dönüş değerini cleanup fonksiyonu olarak bekler. Async fonksiyonu effect'in içinde tanımlayıp çağır (sayfadaki IIFE gibi).</details></li>
-<li><code>new URLSearchParams({ q: 'çay &amp; simit', page: 2 }).toString()</code> ne üretir? Neden elle string birleştirmek tehlikelidir?
-<details><summary>Cevabı göster</summary><code>q=%C3%A7ay+%26+simit&amp;page=2</code>. Elle <code>?q=çay &amp; simit</code> yazılsaydı <code>&amp;</code> yeni bir parametre başlatır ve sunucu <code>q</code>'yu "çay " olarak görürdü. Axios'ta <code>params</code> seçeneği kodlamayı otomatik yapar.</details></li>
+<details><summary>Cevabı göster</summary>async fonksiyon her zaman bir Promise döndürür. React ise effect'in dönüş değerini temizlik fonksiyonu olarak bekler. Async fonksiyonu effect'in içinde tanımlayıp hemen çağırın (sayfadaki IIFE gibi).</details></li>
+<li><code>new URLSearchParams({ q: 'çay &amp; simit', page: 2 }).toString()</code> ne üretir? Neden string'i elle birleştirmek tehlikelidir?
+<details><summary>Cevabı göster</summary><code>q=%C3%A7ay+%26+simit&amp;page=2</code>. Elle <code>?q=çay &amp; simit</code> yazılsaydı, <code>&amp;</code> yeni bir parametre başlatırdı. Sunucu <code>q</code> değerini "çay " olarak görürdü. Axios'ta <code>params</code> seçeneği kodlamayı otomatik yapar.</details></li>
 </ol>
 
 <div class="sum-box"><b>📌 Özet</b>
 <ul>
-<li>fetch: <code>r.ok</code> kontrolü, <code>JSON.stringify</code> + <code>Content-Type</code> ve <code>r.json()</code> elle yapılır; Axios bunları otomatik yapar.</li>
-<li>Her istek için loading / error / data; effect cleanup'ında <code>ac.abort()</code>; iptal edilen istek state'e dokunmamalı.</li>
-<li>Axios instance + interceptor: token ekleme, 401 yönetimi, tek yerden yapılandırma.</li>
-<li>Bağımsız istekleri <code>Promise.all</code> ile paralelleştir; 5xx'te backoff ile tekrar dene.</li>
-<li>Error Boundary async hataları yakalamaz; cache/refetch ihtiyacında TanStack Query veya SWR'a geç.</li>
+<li>fetch: <code>r.ok</code> kontrolünü, <code>JSON.stringify</code> ve <code>Content-Type</code> başlığını ve <code>r.json()</code> çağrısını elle yazın. Axios bunları otomatik yapar.</li>
+<li>Her istek için loading, error ve data durumları olmalıdır. Effect temizliğinde <code>ac.abort()</code> çağırın. İptal edilen istek state'e dokunmamalıdır.</li>
+<li>Axios instance ve interceptor ile token ekleyin, 401 durumunu yönetin ve ayarları tek yerden yapın.</li>
+<li>Bağımsız istekleri <code>Promise.all</code> ile paralel çalıştırın. 5xx hatalarında backoff ile tekrar deneyin.</li>
+<li>Error Boundary asenkron hataları yakalamaz. Cache ve yeniden çekme ihtiyacında TanStack Query veya SWR kullanın.</li>
 </ul></div>
 
 <div class="tip-box"><b>📌 Sonraki:</b> <a href="/blog/react/data18/">TanStack Query (React Query)</a></div>
 <div class="lesson-nav"><a href="/blog/react/data16/">⬅ Önceki: Zustand / Jotai</a><a href="/blog/react/">🏠 Ders ana sayfası</a><a href="/blog/react/data18/">Sonraki: TanStack Query (React Query) ➡</a></div>
 
-</div></article></div></div>
+</div>
+</article></div></div>
 <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>

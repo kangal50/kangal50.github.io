@@ -124,31 +124,31 @@
   <div class="viz-caption">Saldırgan buf'ı aşar, return address üstüne yazar. RET talimatı saldırganın adresine atlar — shellcode çalışır.</div>
 </div>
 
-<p>Bellek güvenliği zafiyetleri <b>C/C++ dünyasının klasik lanetidir</b>. Modern sistemlerde bile ciddi zafiyetlerin yaklaşık %70'inin temelidir (Microsoft ve Chrome raporları). Python/Rust/Go bu sınıfı büyük ölçüde çözer.</p>
+<p>Bellek güvenliği zafiyetleri <b>C/C++ dünyasının klasik sorunudur</b>. Modern sistemlerde bile ciddi zafiyetlerin yaklaşık %70'inin temelinde bu sorunlar vardır (Microsoft ve Chrome raporları). Python, Rust ve Go bu sınıfı büyük ölçüde çözer.</p>
 
 <h3>📖 Terimler — Kısa Sözlük</h3>
 <ul>
-  <li><b>Buffer overflow (arabellek taşması):</b> sabit boyutlu bir diziye, boyutundan fazla veri yazılması; komşu bellek (ör. dönüş adresi) bozulur.</li>
-  <li><b>Return address (dönüş adresi):</b> fonksiyon bittiğinde <code>ret</code> talimatının atlayacağı adres; stack'te yerel değişkenlerin üstünde durur.</li>
-  <li><b>Canary:</b> yerel değişkenlerle kaydedilmiş çerçeve işaretçisi/dönüş adresi arasına konan rastgele değer; bozulursa program durdurulur.</li>
+  <li><b>Buffer overflow (arabellek taşması):</b> sabit boyutlu bir diziye, boyutundan fazla veri yazılması. Komşu bellek (ör. dönüş adresi) bozulur.</li>
+  <li><b>Return address (dönüş adresi):</b> fonksiyon bittiğinde <code>ret</code> talimatının atlayacağı adres. Stack'te yerel değişkenlerin üstünde durur.</li>
+  <li><b>Canary:</b> yerel değişkenlerle dönüş adresi arasına konan rastgele değer. Bozulursa program durdurulur.</li>
   <li><b>ASLR / PIE:</b> bellek bölgelerinin (ve PIE ile programın kendisinin) her çalıştırmada rastgele adrese yüklenmesi.</li>
   <li><b>NX / DEP:</b> veri sayfalarının (stack, heap) çalıştırılamaz işaretlenmesi.</li>
   <li><b>RELRO:</b> dinamik bağlama tablolarının (GOT) yükleme sonrası salt-okunur yapılması.</li>
 </ul>
-<p><b>Neden önemli?</b> Savunmacı için hedef, hatayı <i>yazmamak</i> (güvenli API, güvenli dil), yazıldıysa <i>bulmak</i> (sanitizer, fuzzing) ve bulunamadıysa <i>istismarı zorlaştırmaktır</i> (canary, ASLR, NX, CFI).</p>
+<p><b>Neden önemli?</b> Savunmada üç hedef vardır. Birincisi hatayı <i>yazmamaktır</i>: güvenli API ve güvenli dil kullanılır. İkincisi yazılmış hatayı <i>bulmaktır</i>: sanitizer ve fuzzing kullanılır. Üçüncüsü bulunamayan hatanın <i>istismarını zorlaştırmaktır</i>: canary, ASLR, NX ve CFI bunu sağlar.</p>
 
 
-<p><b>Sezgi — taşma neden dönüş adresine ulaşır?</b> Stack yüksek adreslerden düşüğe doğru büyür, ama bir dizinin elemanları düşük adresten yükseğe doğru yazılır. Bir fonksiyon çağrıldığında önce dönüş adresi stack'e konur, sonra fonksiyonun yerel değişkenleri (ör. <code>buf</code>) onun <i>altına</i> yerleşir. <code>strcpy</code> <code>buf[0]</code>'dan başlayıp yukarı doğru yazdığından, sınır kontrolü olmadığında yazma doğal olarak önce kaydedilmiş çerçeve işaretçisine, ardından dönüş adresine çarpar. Bir benzetme: masadaki bir defterin sayfalarına not yazıyorsun ve defterin hemen üstünde "işin bitince şu adrese git" yazan bir kâğıt duruyor. Defter dolunca yazmayı durdurmazsan o kâğıdın üzerine de yazarsın; sonra o kâğıttaki adrese gidersin.</p>
-<div class="ornek"><div class="ornek-baslik">Örnek — Canary: mühürlü kapı benzetmesi</div>
-<p><b>Durum:</b> Bir kasanın kapısına ince bir mühür konmuş. Kapı zorla açılırsa mühür kırılır ve görevli bunu hemen fark eder. Canary de dönüş adresinin önüne konan bu mühürdür: fonksiyon bitmeden önce değeri kontrol edilir.</p>
+<p><b>Sezgi — taşma neden dönüş adresine ulaşır?</b> Stack yüksek adresten düşük adrese doğru büyür. Ama bir dizinin elemanları düşük adresten yükseğe doğru yazılır. Bir fonksiyon çağrıldığında önce dönüş adresi stack'e konur. Sonra fonksiyonun yerel değişkenleri (ör. <code>buf</code>) onun <i>altına</i> yerleşir. <code>strcpy</code>, <code>buf[0]</code>'dan başlayıp yukarı doğru yazar. Sınır kontrolü yoksa yazma önce kaydedilmiş çerçeve işaretçisine, sonra dönüş adresine çarpar.</p>
+<div class="ornek"><div class="ornek-baslik">Örnek — Canary (dönüş adresinin önündeki değer)</div>
+<p><b>Durum:</b> Canary, dönüş adresinin önüne konan rastgele bir değerdir. Fonksiyon bitmeden önce bu değer kontrol edilir. Değer bozulmuşsa program durdurulur.</p>
 <p>Canary korumalı derlenmiş (<code>-fstack-protector-strong</code>) kendi yazdığın kasıtlı hatalı bir laboratuvar programında sınır dışı yazma olduğunda tipik çıktı şudur (mesajın tam biçimi glibc sürümüne göre değişebilir):</p>
 <pre><code>*** stack smashing detected ***: terminated
 Aborted (core dumped)</code></pre>
-<div class="sonuc"><b>Sonuç:</b> Canary bozulduğu için program dönüş adresini kullanmadan durdurulur. Canary yalnızca dönüş adresine doğru ardışık yazmaları fark eder; bu yüzden tek başına yeterli değildir.</div></div>
+<div class="sonuc"><b>Sonuç:</b> Canary bozulduğu için program dönüş adresini kullanmadan durdurulur. Canary yalnızca dönüş adresine doğru ardışık yazmaları fark eder. Bu yüzden tek başına yeterli değildir.</div></div>
 <div class="ornek"><div class="ornek-baslik">Örnek — NX: yazılabilen bölge çalıştırılamaz</div>
-<p><b>Durum:</b> Bir deftere yazı yazabilirsin, ama yazdığın cümleler kendiliğinden bir program gibi çalışmaz. NX (veri sayfası çalıştırılamaz) ilkesi bellek için aynısını yapar: yığın (stack) ve heap yazılabilir ama çalıştırılabilir değildir (W^X ilkesi: bir bölge ya yazılabilir ya çalıştırılabilir olur).</p>
-<p>Derlenmiş bir programın yığın izni <code>readelf -lW ./uygulama | grep GNU_STACK</code> ile okunduğunda satırdaki bayrak sütunu <code>RW</code> olmalıdır (satır sonunda hizalama değeri de görünür); bayrak <code>RWE</code> ise yığın çalıştırılabilir demektir ve bu bir sertleştirme eksiğidir.</p>
-<div class="sonuc"><b>Sonuç:</b> NX, enjekte edilen veriyi çalıştırmaya çalışan saldırıyı engeller. Ama mevcut kodu zincirleyen teknikler (ROP) bu korumayı tek başına aşabilir; bu yüzden NX diğer katmanlarla birlikte düşünülür.</div></div>
+<p><b>Durum:</b> Bir programda yığın (stack) ve heap'e veri yazılabilir. NX (veri sayfası çalıştırılamaz) ilkesi bu veriyi çalıştırmayı engeller. Bellek için aynısını yapar: yığın ve heap yazılabilir ama çalıştırılabilir değildir. Buna W^X ilkesi de denir: bir bölge ya yazılabilir ya çalıştırılabilir olur.</p>
+<p>Derlenmiş bir programın yığın iznini <code>readelf -lW ./uygulama | grep GNU_STACK</code> ile oku. Satırdaki bayrak sütunu <code>RW</code> olmalıdır (satır sonunda hizalama değeri de görünür). Bayrak <code>RWE</code> ise yığın çalıştırılabilir demektir. Bu bir sertleştirme eksiğidir.</p>
+<div class="sonuc"><b>Sonuç:</b> NX, enjekte edilen veriyi çalıştırmaya çalışan saldırıyı engeller. Ama mevcut kodu zincirleyen teknikler (ROP) bu korumayı tek başına aşabilir. Bu yüzden NX diğer katmanlarla birlikte düşünülür.</div></div>
 
 <h3>💥 Zafiyet Aileleri</h3>
 <table>
@@ -161,13 +161,13 @@ Aborted (core dumped)</code></pre>
   <tr><td>Integer Overflow</td><td>int wrap-around → küçük malloc</td><td>heap overflow zinciri</td></tr>
 </table>
 
-<p><b>Use-After-Free adım adım:</b> Heap zafiyetleri stack taşmasından daha az sezgiseldir, çünkü bozulan şey bir dönüş adresi değil, bellek yöneticisinin (allocator) yeniden kullandığı alanlardır:</p>
+<p><b>Use-After-Free adım adım:</b> Heap zafiyetleri stack taşmasından daha az sezgiseldir. Çünkü bozulan şey bir dönüş adresi değil, bellek yöneticisinin (allocator) yeniden kullandığı alanlardır:</p>
 <pre><code>struct oturum *s = malloc(sizeof *s);   // 1) nesne ayrıldı
 free(s);                                // 2) alan allocator'a iade edildi
 char *ad = malloc(sizeof *s);           // 3) aynı boyutta yeni istek → büyük olasılıkla AYNI alan
 strcpy(ad, saldirgan_verisi);           // 4) saldırgan o alana istediğini yazar
 s-&gt;geri_cagir();                        // 5) eski işaretçi kullanılır → saldırganın yazdığı adrese atlanır</code></pre>
-<p>Kilit nokta 3. adımdır: allocator'lar performans için yeni boşalan alanları hızla yeniden verir. Böylece "artık geçersiz" olan <code>s</code>, saldırganın içeriğini belirlediği bir nesneyi gösterir. Basit bir alışkanlık riski azaltır: <code>free(s); s = NULL;</code>. NULL'a erişim de bir hatadır, ama saldırganın kontrol edemediği, öngörülebilir bir çökmeye dönüşür.</p>
+<p>Kilit nokta 3. adımdır. Allocator'lar performans için yeni boşalan alanları hızla yeniden verir. Böylece artık geçersiz olan <code>s</code>, saldırganın içeriğini belirlediği bir nesneyi gösterir. Basit bir alışkanlık riski azaltır: <code>free(s); s = NULL;</code>. NULL'a erişim de bir hatadır. Ama bu hata, saldırganın kontrol edemediği, öngörülebilir bir çökmeye dönüşür.</p>
 <div class="viz-card">
   <div class="viz-title">⏱️ Use-After-Free Zaman Çizelgesi</div>
   <svg class="viz-svg" viewBox="0 0 690 320" xmlns="http://www.w3.org/2000/svg">
@@ -230,8 +230,8 @@ printf(kullanici_girdisi);
 // İYİ: biçim sabit, girdi yalnızca bir argüman
 printf("%s", kullanici_girdisi);</code></pre>
 <p>Kodu <code>gcc -Wall -Wformat-security -c uygulama.c</code> ile derlediğinde ilk satır için beklenen uyarı şudur: <code>warning: format not a string literal and no format arguments [-Wformat-security]</code>.</p>
-<div class="sonuc"><b>Sonuç:</b> Girdi içindeki biçim belirteçleri yığından değer okutabilir veya bellek yazma anlamına gelebilir. Sabit biçim dizesi kullanmak ve derleyici uyarılarını hata gibi görmek bu sınıfı kapatır.</div>
-<div class="ipucu"><b>Sık hata:</b> "Girdi zaten metin, zararsızdır" düşüncesi. Hata, metnin biçim dizesi olarak yorumlanmasından kaynaklanır; önemli olan içeriğin ne olduğu değil, nasıl kullanıldığıdır.</div></div>
+<div class="sonuc"><b>Sonuç:</b> Girdi içindeki biçim belirteçleri yığından değer okutabilir. Bellek yazma anlamına da gelebilir. Sabit biçim dizesi kullanmak ve derleyici uyarılarını hata gibi görmek bu sınıfı kapatır.</div>
+<div class="ipucu"><b>Sık hata:</b> "Girdi zaten metin, zararsızdır" düşüncesi. Hata, metnin biçim dizesi olarak yorumlanmasından kaynaklanır. Önemli olan içeriğin ne olduğu değil, nasıl kullanıldığıdır.</div></div>
 
 <h3>🛡️ Savunmalar — Katmanlı Mitigasyon</h3>
 <pre><code>// 1. Stack Canary (ssp) — GCC -fstack-protector
@@ -257,13 +257,13 @@ printf("%s", kullanici_girdisi);</code></pre>
 <p><b>Durum:</b> Bir sunucuda ASLR'ın tam açık olduğunu doğrulamak istiyorsun.</p>
 <pre><code>cat /proc/sys/kernel/randomize_va_space
 2</code></pre>
-<p>Değer <code>0</code> ise ASLR kapalıdır, <code>1</code> ise yığın, mmap bölgeleri ve paylaşımlı bellek rastgeleleştirilir, <code>2</code> ise tam rastgeleleştirme yapılır (yığın, heap, kütüphaneler ve PIE ile programın kendisi). Kalıcı ayar için <code>/etc/sysctl.d/</code> altına bir dosya konur ve <code>sudo sysctl --system</code> ile yüklenir.</p>
-<div class="sonuc"><b>Sonuç:</b> <code>2</code> çıktısı tam ASLR'ı gösterir. Bu kontrol tek başına yeterli değildir; PIE ve NX'in de derlemede açık olduğu ayrıca denetlenmelidir.</div></div>
+<p>Değer <code>0</code> ise ASLR kapalıdır. <code>1</code> ise yığın, mmap bölgeleri ve paylaşımlı bellek rastgeleleştirilir. <code>2</code> ise tam rastgeleleştirme yapılır: yığın, heap, kütüphaneler ve PIE ile programın kendisi. Kalıcı ayar için <code>/etc/sysctl.d/</code> altına bir dosya konur. Ardından <code>sudo sysctl --system</code> ile yüklenir.</p>
+<div class="sonuc"><b>Sonuç:</b> <code>2</code> çıktısı tam ASLR'ı gösterir. Bu kontrol tek başına yeterli değildir. PIE ve NX'in de derlemede açık olduğu ayrıca denetlenmelidir.</div></div>
 <div class="ornek"><div class="ornek-baslik">Örnek — Hata ayıklamada ASLR'ı geçici kapatmak (yalnızca lab)</div>
 <p><b>Durum:</b> Bir çökme raporunda adresler her çalıştırmada değiştiği için karşılaştırma yapamıyorsun. Kendi lab makinende, hata ayıklama amacıyla, programı geçici olarak sabit adreslerle çalıştırabilirsin:</p>
 <pre><code>setarch "$(uname -m)" -R ./uygulama      # bu çalıştırma için ASLR'ı kapatır</code></pre>
-<div class="sonuc"><b>Sonuç:</b> Adresler bu çalıştırmada sabit kalır, böylece raporlar karşılaştırılabilir. Bu ayar üretim sunucusunda kullanılmamalıdır; ASLR'ı kapatmak saldırgana adres tahmini kolaylığı sağlar.</div>
-<div class="ipucu"><b>Sık hata:</b> Hata ayıklama için kapatılan ayarın, unutularak üretimde açık bırakılması. Lab değişikliklerini bir kontrol listesiyle geri almak gerekir.</div></div>
+<div class="sonuc"><b>Sonuç:</b> Adresler bu çalıştırmada sabit kalır. Böylece raporlar karşılaştırılabilir. Bu ayar üretim sunucusunda kullanılmamalıdır. ASLR'ı kapatmak saldırgana adres tahminini kolaylaştırır.</div>
+<div class="ipucu"><b>Sık hata:</b> Hata ayıklama için kapatılan ayarın unutularak üretimde açık bırakılması. Lab değişikliklerini bir kontrol listesiyle geri almak gerekir.</div></div>
 
 <h3>🧪 Basit Taşma Örneği (sadece eğitim)</h3>
 <pre><code>// vuln.c — KÖTÜ kod
@@ -284,7 +284,7 @@ void f_safe(char *s) {
     buf[15] = '\0';       // her zaman null-terminate
 }</code></pre>
 <div class="ornek"><div class="ornek-baslik">Örnek — Argüman kontrolü eksik programı düzeltmek</div>
-<p><b>Durum:</b> Yukarıdaki <code>main</code> fonksiyonu <code>argv[1]</code>'e argüman verilmeden de çalışabilir. Programı argümansız çalıştırmak, <code>argv[1]</code> değerinin <code>NULL</code> olmasına ve <code>strcpy</code>'nin geçersiz bir adres üzerinde çalışmasına yol açar. Tipik sonuç <code>Segmentation fault</code> olur.</p>
+<p><b>Durum:</b> Yukarıdaki <code>main</code> fonksiyonu <code>argv[1]</code> verilmeden de çalışabilir. Programı argümansız çalıştırmak, <code>argv[1]</code> değerinin <code>NULL</code> olmasına yol açar. Bu durumda <code>strcpy</code> geçersiz bir adres üzerinde çalışır. Tipik sonuç <code>Segmentation fault</code> olur.</p>
 <pre><code>#include &lt;stdio.h&gt;      // fprintf için
 int main(int argc, char **argv) {
     if (argc &lt; 2) {
@@ -294,14 +294,14 @@ int main(int argc, char **argv) {
     f_safe(argv[1]);
     return 0;
 }</code></pre>
-<div class="sonuc"><b>Sonuç:</b> Düzeltmeden sonra argümansız çalıştırma bir kullanım mesajı verir ve 1 koduyla çıkar. Girdi sayısını ve boyutunu doğrulamak, bellek hatalarının ilk savunma çizgisidir.</div></div>
+<div class="sonuc"><b>Sonuç:</b> Düzeltmeden sonra argümansız çalıştırma bir kullanım mesajı verir. Program 1 koduyla çıkar. Girdi sayısını ve boyutunu doğrulamak, bellek hatalarına karşı ilk savunma adımıdır.</div></div>
 <div class="ornek"><div class="ornek-baslik">Örnek — Güvenli sürümün beklenen davranışı</div>
 <p><b>Durum:</b> <code>f_safe</code> fonksiyonu 16 baytlık tamponla çağrılıyor. Girdi <code>merhaba</code> (7 karakter) olsun.</p>
 <ol>
-  <li><code>strncpy(buf, s, 15)</code> en fazla 15 karakter kopyalar; burada 7 karakter kopyalanır.</li>
+  <li><code>strncpy(buf, s, 15)</code> en fazla 15 karakter kopyalar. Burada 7 karakter kopyalanır.</li>
   <li><code>buf[15] = '\0'</code> satırı, uzun girdilerde bile dizinin sonlandırıldığını garanti eder.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> <code>buf</code> içeriği <code>merhaba</code> olur ve taşma olmaz. 100 karakterlik bir girdide de yalnızca ilk 15 karakter kopyalanır ve dizi geçerli biçimde sonlanır; böylece sınır dışı yazma oluşmaz.</div>
+<div class="sonuc"><b>Sonuç:</b> <code>buf</code> içeriği <code>merhaba</code> olur ve taşma olmaz. 100 karakterlik bir girdide de yalnızca ilk 15 karakter kopyalanır. Dizi geçerli biçimde sonlanır. Böylece sınır dışı yazma oluşmaz.</div>
 <div class="ipucu"><b>Sık hata:</b> <code>strncpy</code>'nin kaynak uzunsa sonlandırıcı koymadığını unutmak. <code>buf[15] = '\0'</code> satırı bu yüzden ayrıca gereklidir.</div></div>
 
 <h3>🔧 AddressSanitizer — Bellek Bug Avcısı</h3>
@@ -334,28 +334,28 @@ int main(void) {
 $ gcc -fsanitize=undefined -g ub.c -o ub && ./ub
 ub.c:6:11: runtime error: signed integer overflow: 2147483647 + 1 cannot be represented in type 'int'
 (tipik çıktı; ardından program -2147483648 yazdırır)</code></pre>
-<div class="sonuc"><b>Sonuç:</b> UBSan, işaretli tamsayı taşmasını satır bilgisiyle raporlar. Satır ve sütun numarası derleyiciye göre küçük farklar gösterebilir; hata mesajının türü ise aynıdır. Düzeltme, toplamadan önce sınırı kontrol etmektir.</div>
-<div class="ipucu"><b>Sık hata:</b> UBSan'ın yalnızca çalıştırılan yolları gördüğünü unutmak. Raporun yokluğu, kodun hatasız olduğu anlamına gelmez; test kapsamı da önemlidir.</div></div>
+<div class="sonuc"><b>Sonuç:</b> UBSan, işaretli tamsayı taşmasını satır bilgisiyle raporlar. Satır ve sütun numarası derleyiciye göre küçük farklar gösterebilir. Hata mesajının türü ise aynıdır. Düzeltme, toplamadan önce sınırı kontrol etmektir.</div>
+<div class="ipucu"><b>Sık hata:</b> UBSan'ın yalnızca çalıştırılan yolları gördüğünü unutmak. Raporun yokluğu, kodun hatasız olduğu anlamına gelmez. Test kapsamı da önemlidir.</div></div>
 
 <div class="uh-box">
   <div class="uh-title">🎓 Altında Ne Var? — ROP (Return-Oriented Programming)</div>
-  <p>NX bit shellcode'u stack'te çalışmaktan alıkoyunca saldırganlar daha da kurnazlaştı: <b>ROP</b>. Mevcut binary içindeki <b>"gadget"</b>ler (ret ile biten küçük kod parçaları) zincirlenir: stack'e birden fazla return adresi yazılır, her biri küçük iş yapıp sonraki gadget'a atlar. libc'deki <code>pop rdi; ret</code> + <code>system</code> ile shell açılır. Savunma: <b>ASLR</b> (adresler bilinemez), <b>PIE</b> (binary adresi de random), <b>CFI</b> (indirect call kısıtlaması), <b>SafeStack</b>. Pwntools kütüphanesi CTF'lerde ROP chain kurmayı otomatikleştirir.</p>
+  <p>NX bit, shellcode'un stack'te çalışmasını engeller. Bunun üzerine saldırganlar <b>ROP</b> tekniğine yöneldi. Mevcut ikili dosya içindeki <b>"gadget"</b>ler (ret ile biten küçük kod parçaları) zincirlenir. Stack'e birden fazla dönüş adresi yazılır. Her adres küçük bir iş yapıp sonraki gadget'a atlar. libc'deki <code>pop rdi; ret</code> ve <code>system</code> ile shell açılır. Savunma: <b>ASLR</b> (adresler bilinemez), <b>PIE</b> (ikili dosyanın adresi de rastgele), <b>CFI</b> (dolaylı çağrı kısıtlaması), <b>SafeStack</b>. Pwntools kütüphanesi CTF'lerde ROP zincirini kurmayı otomatikleştirir.</p>
 </div>
 
 <div class="antipattern">
-  <b>❌ Anti-Pattern: strcpy/gets/sprintf Kullanımı.</b> Bu fonksiyonlar SINIR KONTROL ETMEZ. 1988 Morris Worm gets() ile yayıldı. 2014 Heartbleed: memcpy'ye verilen uzunluk kontrol edilmediği için sınır dışı <i>okuma</i> (over-read) — bellek sızıntısı. Modern C: <b>snprintf, fgets</b> (strncpy dikkatli kullanılmalı: kaynak uzunsa '\0' eklemez). Daha iyisi: <b>Rust veya Go</b>. En iyisi: user input'u asla fixed buffer'a kopyalama.
+  <b>❌ Anti-Pattern: strcpy/gets/sprintf kullanımı.</b> Bu fonksiyonlar sınır kontrolü yapmaz. 1988 Morris Worm, gets() ile yayıldı. 2014 Heartbleed'de memcpy'ye verilen uzunluk kontrol edilmediği için sınır dışı <i>okuma</i> (over-read) oluştu ve bellek sızdı. Modern C'de <b>snprintf</b> ve <b>fgets</b> kullanılır. strncpy dikkatli kullanılmalıdır, çünkü kaynak uzunsa <code>'\0'</code> eklemez. Daha iyisi <b>Rust veya Go</b> kullanmaktır. En iyisi ise kullanıcı girdisini asla sabit boyutlu bir tampona kopyalamamaktır.
 </div>
-<div class="ozet-kutu"><b>💡 Özet:</b> Bellek hataları, sınır kontrolü olmayan kopyalamadan (stack/heap overflow), ömrü bitmiş işaretçiden (UAF, double free), kullanıcı girdisinin biçim dizesi olarak kullanılmasından (format string) ve tamsayı sarmasından doğar. Savunma katmanlıdır: canary taşmayı <i>fark eder</i>, NX enjekte edilen kodun <i>çalışmasını</i> engeller, ASLR/PIE hedef adresleri <i>gizler</i>, CFI dolaylı atlamaları <i>kısıtlar</i>; güvenli diller ise hatanın büyük kısmının hiç <i>yazılmamasını</i> sağlar.</div>
+<div class="ozet-kutu"><b>💡 Özet:</b> Bellek hataları şu durumlardan doğar: sınır kontrolü olmayan kopyalama (stack/heap overflow), ömrü bitmiş işaretçi (UAF, double free), kullanıcı girdisinin biçim dizesi olarak kullanılması (format string) ve tamsayı sarmaları. Savunma katmanlıdır. Canary taşmayı <i>fark eder</i>. NX, enjekte edilen kodun <i>çalışmasını</i> engeller. ASLR/PIE hedef adresleri <i>gizler</i>. CFI dolaylı atlamaları <i>kısıtlar</i>. Güvenli diller ise hataların büyük kısmının hiç <i>yazılmamasını</i> sağlar.</div>
 
-<p><b>Sahada:</b> Sektör, mitigasyonların tek başına yetmediğini kabul ederek bellek güvenli dillere yöneliyor. Android'de yeni sistem bileşenlerinin önemli bir kısmı Rust ile yazılıyor; Linux çekirdeği 6.1 sürümünden itibaren Rust ile çekirdek kodu yazımı için ilk altyapı desteğini içeriyor. Mevcut milyonlarca satır C/C++ kod ise bir gecede yeniden yazılamayacağı için fuzzing, sanitizer'lar ve derleyici sertleştirme bayrakları savunmanın günlük araçları olmaya devam ediyor.</p>
+<p><b>Sahada:</b> Sektör, mitigasyonların tek başına yetmediğini kabul ediyor. Bu yüzden bellek güvenli dillere yöneliyor. Android'de yeni sistem bileşenlerinin önemli bir kısmı Rust ile yazılıyor. Linux çekirdeği 6.1 sürümünden itibaren Rust ile çekirdek kodu yazmak için ilk altyapı desteğini içeriyor. Milyonlarca satır C/C++ kod ise bir gecede yeniden yazılamaz. Bu yüzden fuzzing, sanitizer'lar ve derleyici sertleştirme bayrakları günlük araçlar olmaya devam ediyor.</p>
 
 <h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
 <ul>
-  <li><b>"NX açıksa buffer overflow zararsızdır":</b> NX yalnızca enjekte edilen kodun çalışmasını engeller; ROP ve ret2libc mevcut kodu yeniden kullanır.</li>
-  <li><b>"strncpy güvenli strcpy'dir":</b> Kaynak, verilen uzunluktan uzunsa <code>strncpy</code> sona <code>'\0'</code> koymaz. Yukarıdaki <code>f_safe</code>'deki gibi elle sonlandırmak ya da <code>snprintf</code> kullanmak gerekir.</li>
-  <li><b>"Canary her taşmayı yakalar":</b> Canary yalnızca dönüş adresine doğru <i>ardışık</i> yazmayı fark eder; aynı çerçevedeki başka bir yerel değişkenin (ör. bir işaretçinin) üzerine yazılmasını ya da heap taşmalarını fark etmez.</li>
-  <li><b>"Rust'ta her şey derleme zamanında denetlenir":</b> Sahiplik (ownership) ve ödünç alma (borrowing) kuralları derleme zamanında denetlenir; dizi sınırları ise çalışma zamanında kontrol edilir ve ihlal programı güvenli biçimde durdurur (panic). <code>unsafe</code> bloklarda bu garantiler programcıya bırakılır.</li>
-  <li><b>"ASan üretimde açık kalsın":</b> ASan bir test aracıdır; yavaşlık ve bellek yükü getirir, ayrıca sertleştirme amacıyla tasarlanmamıştır.</li>
+  <li><b>"NX açıksa buffer overflow zararsızdır":</b> NX yalnızca enjekte edilen kodun çalışmasını engeller. ROP ve ret2libc mevcut kodu yeniden kullanır.</li>
+  <li><b>"strncpy güvenli strcpy'dir":</b> Kaynak verilen uzunluktan uzunsa <code>strncpy</code> sona <code>'\0'</code> koymaz. Yukarıdaki <code>f_safe</code>'deki gibi elle sonlandırmak ya da <code>snprintf</code> kullanmak gerekir.</li>
+  <li><b>"Canary her taşmayı yakalar":</b> Canary yalnızca dönüş adresine doğru <i>ardışık</i> yazmayı fark eder. Aynı çerçevedeki başka bir yerel değişkenin (ör. bir işaretçinin) üzerine yazılmasını ya da heap taşmalarını fark etmez.</li>
+  <li><b>"Rust'ta her şey derleme zamanında denetlenir":</b> Sahiplik (ownership) ve ödünç alma (borrowing) kuralları derleme zamanında denetlenir. Dizi sınırları ise çalışma zamanında kontrol edilir. İhlal olursa program güvenli biçimde durur (panic). <code>unsafe</code> bloklarda bu garantiler programcıya bırakılır.</li>
+  <li><b>"ASan üretimde açık kalsın":</b> ASan bir test aracıdır. Yavaşlık ve bellek yükü getirir. Sertleştirme amacıyla tasarlanmamıştır.</li>
 </ul>
 
 <h3>✍️ Çözümlü Örnekler</h3>
@@ -367,10 +367,10 @@ ub.c:6:11: runtime error: signed integer overflow: 2147483647 + 1 cannot be repr
   <li>Yerleşim (düşük adres → yüksek): <code>buf[0..15]</code> (16 B) → kaydedilmiş rbp (8 B) → dönüş adresi (8 B).</li>
   <li>Yazılan bayt: 30 + 1 = 31.</li>
   <li>0–15: buf (meşru). 16–23: kaydedilmiş rbp <b>bozulur</b>. 24–30: dönüş adresinin 8 baytından 7'si <b>bozulur</b>.</li>
-  <li>Fonksiyon dönerken <code>ret</code> bozuk adrese atlar → tipik olarak çökme (SIGSEGV); kontrollü veriyle ise akış ele geçirilebilir.</li>
+  <li>Fonksiyon dönerken <code>ret</code> bozuk adrese atlar. Tipik sonuç çökme (SIGSEGV) olur. Kontrollü veriyle ise akış ele geçirilebilir.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> 17. bayttan itibaren kontrol verisi bozulur; 31 baytlık yazma hem saved rbp'yi hem dönüş adresini ezer.</div>
-<div class="ipucu"><b>⚠️ Sık hata:</b> "16 baytlık buffer, 16 karakter alır" sanmak. C stringleri sonda <code>'\0'</code> ister: güvenli kapasite 15 karakterdir. Gerçek yerleşimi derleyici belirler (hizalama, başka yerel değişkenler); kesin bilgi için <code>objdump -d</code>.</div></div>
+<div class="sonuc"><b>Sonuç:</b> 17. bayttan itibaren kontrol verisi bozulur. 31 baytlık yazma hem kaydedilmiş rbp'yi hem dönüş adresini ezer.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> "16 baytlık buffer, 16 karakter alır" sanmak. C stringleri sonda <code>'\0'</code> ister. Bu yüzden güvenli kapasite 15 karakterdir. Gerçek yerleşimi derleyici belirler (hizalama, başka yerel değişkenler). Kesin bilgi için <code>objdump -d</code> kullan.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 2 (Kolay) — AddressSanitizer çıktısını oku (gerçek çalıştırma)</div>
 <p><b>Soru:</b> Yukarıdaki <code>vuln.c</code>, <code>-fsanitize=address -g</code> ile derlenip 19 karakterlik girdiyle çalıştırıldı. Çıktıyı yorumla.</p>
@@ -384,33 +384,33 @@ $ ./vuln AAAA ; echo $?
 0</code></pre>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li><b>Tür:</b> <code>stack-buffer-overflow</code> — stack'teki bir dizinin sınırı aşıldı.</li>
-  <li><b>Boyut:</b> <code>WRITE of size 20</code> = 19 karakter + <code>'\0'</code>; buf 16 bayt → 4 bayt taşma.</li>
-  <li><b>Yer:</b> yığın izinde (stack trace) <code>f vuln.c:4</code> → <code>strcpy(buf, s)</code> satırı.</li>
-  <li>Kısa girdide (4 karakter) hata yok, program 0 ile çıkar: ASan yalnızca <i>gerçekten olan</i> hatayı yakalar → test girdileri önemlidir (fuzzing).</li>
+  <li><b>Tür:</b> <code>stack-buffer-overflow</code>. Stack'teki bir dizinin sınırı aşıldı.</li>
+  <li><b>Boyut:</b> <code>WRITE of size 20</code> = 19 karakter + <code>'\0'</code>. Buf 16 bayt olduğu için 4 bayt taşma vardır.</li>
+  <li><b>Yer:</b> Yığın izinde (stack trace) <code>f vuln.c:4</code> görünür. Bu, <code>strcpy(buf, s)</code> satırıdır.</li>
+  <li>Kısa girdide (4 karakter) hata yoktur ve program 0 ile çıkar. ASan yalnızca gerçekten olan hatayı yakalar. Bu yüzden test girdileri önemlidir (fuzzing).</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> Hata satırı, türü ve boyutu kesin olarak bulundu; düzeltme <code>snprintf(buf, sizeof buf, "%s", s)</code> veya uzunluk kontrolüdür.</div>
-<div class="ipucu"><b>💡 İpucu:</b> ASan'ı CI testlerinde ve fuzzing'de (libFuzzer, AFL++) aç; üretimde değil (≈2× yavaşlık, bellek artışı).</div></div>
+<div class="sonuc"><b>Sonuç:</b> Hata satırı, türü ve boyutu kesin olarak bulundu. Düzeltme <code>snprintf(buf, sizeof buf, "%s", s)</code> veya uzunluk kontrolüdür.</div>
+<div class="ipucu"><b>💡 İpucu:</b> ASan'ı CI testlerinde ve fuzzing'de (libFuzzer, AFL++) aç. Üretimde açma. Yaklaşık 2 kat yavaşlatır ve bellek kullanımını artırır.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 3 (Orta) — ASLR entropisi neden önemli?</div>
 <p><b>Soru:</b> Bir kütüphanenin yükleme adresinde (a) 8 bit (eski 32-bit sistemler), (b) 28 bit (x86-64 Linux mmap varsayılanı) rastgelelik var. Adresi tahmin etmek için gereken deneme sayısının beklenen değeri nedir? Saniyede 1000 deneme yapılırsa (b) ne kadar sürer?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>n bit entropi → 2ⁿ olası adres; rastgele denemede beklenen deneme ≈ 2ⁿ⁻¹.</li>
+  <li>n bit entropi → 2ⁿ olası adres. Rastgele denemede beklenen deneme sayısı ≈ 2ⁿ⁻¹.</li>
   <li>(a) 2⁸ = 256 olasılık → ortalama <b>128</b> deneme (saniyeler içinde biter).</li>
   <li>(b) 2²⁸ = 268.435.456 olasılık → ortalama 2²⁷ ≈ <b>1,34 × 10⁸</b> deneme.</li>
-  <li>2²⁷ / 1000 ≈ 134.218 s ≈ <b>37 saat</b> (tüm uzay: ≈ 74,6 saat); ve her yanlış deneme süreci çökertir.</li>
+  <li>2²⁷ / 1000 ≈ 134.218 s ≈ <b>37 saat</b> (tüm uzay: ≈ 74,6 saat). Her yanlış deneme süreci çökertir.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> 8 bit pratikte koruma sağlamaz; 28 bit kaba kuvveti çok gürültülü hale getirir — çökme döngüsü loglarda/EDR'da kolayca görülür.</div>
-<div class="ipucu"><b>⚠️ Sık hata:</b> ASLR'ı tek başına yeterli sanmak. Bir <b>bilgi sızıntısı</b> (ör. format string ile bir adresin okunması) ASLR'ı tamamen etkisiz kılar; bu yüzden ASLR + PIE + canary + NX + CFI birlikte kullanılır. <code>fork</code> eden sunucularda çocuk süreçler aynı yerleşimi miras aldığından servisi çökme sonrası yeniden başlatma politikası da önemlidir.</div></div>
+<div class="sonuc"><b>Sonuç:</b> 8 bit pratikte koruma sağlamaz. 28 bit ise kaba kuvveti çok gürültülü hâle getirir. Çökme döngüsü loglarda ve EDR'da kolayca görülür.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> ASLR'ı tek başına yeterli sanmak. Bir <b>bilgi sızıntısı</b> (ör. format string ile bir adresin okunması) ASLR'ı tamamen etkisiz kılar. Bu yüzden ASLR, PIE, canary, NX ve CFI birlikte kullanılır. <code>fork</code> eden sunucularda çocuk süreçler aynı yerleşimi miras alır. Bu nedenle servisin çökme sonrası yeniden başlatma politikası da önemlidir.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 4 (Orta) — Tamsayı taşmasını yakala (gerçek çalıştırma)</div>
-<p><b>Soru:</b> <code>uint32_t n = 0x40000001;</code> için <code>malloc(n * 4)</code> 32-bit aritmetikle kaç bayt ayırır? Sonra döngü <code>n</code> eleman yazarsa ne olur? Güvenli hale getir.</p>
+<p><b>Soru:</b> <code>uint32_t n = 0x40000001;</code> için <code>malloc(n * 4)</code> 32-bit aritmetikle kaç bayt ayırır? Sonra döngü <code>n</code> eleman yazarsa ne olur? Güvenli hâle getir.</p>
 <p><b>Çözüm:</b></p>
 <ol>
   <li>n = 1.073.741.825; n × 4 = 4.294.967.300 = 2³² + 4. 32-bit'te mod 2³² → <b>4 bayt</b>.</li>
-  <li>4 baytlık alana ≈ 1 milyar <code>int</code> yazılır → <b>heap overflow</b>.</li>
-  <li>Güvenli yol: çarpmadan önce taşma kontrolü.</li>
+  <li>4 baytlık alana yaklaşık 1 milyar <code>int</code> yazılır → <b>heap overflow</b>.</li>
+  <li>Güvenli yol: çarpmadan önce taşma kontrolü yapmak.</li>
 </ol>
 <pre><code>#include &lt;stdio.h&gt;
 #include &lt;stdint.h&gt;
@@ -424,25 +424,25 @@ int main(void){
 /* Çıktı:
 n*4 (32-bit) = 4
 TASMA yakalandi, malloc reddedildi */</code></pre>
-<div class="sonuc"><b>Sonuç:</b> 32-bit çarpım 4'e sarar; <code>__builtin_mul_overflow</code> (veya <code>calloc(n, sizeof(int))</code>, ki kendi içinde taşma kontrolü yapar) bunu engeller.</div>
+<div class="sonuc"><b>Sonuç:</b> 32-bit çarpım 4'e sarar. <code>__builtin_mul_overflow</code> (veya kendi içinde taşma kontrolü yapan <code>calloc(n, sizeof(int))</code>) bunu engeller.</div>
 <div class="ipucu"><b>⚠️ Sık hata:</b> Taşmayı çarpımdan <i>sonra</i> kontrol etmek (<code>if (n*4 &lt; n)</code> çarpma için güvenilir değildir). Kontrol işlemden önce ya da derleyici yerleşikleriyle yapılmalıdır. <code>-fsanitize=undefined</code> işaretli tamsayı taşmalarını da raporlar.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 5 (Zor) — Bir binary'nin korumalarını denetle</div>
 <p><b>Soru:</b> Sunucudaki <code>/usr/local/bin/app</code> programının PIE, NX, canary ve RELRO ile derlenip derlenmediğini yalnızca <code>readelf</code> ile nasıl anlarsın? Eksikse nasıl yeniden derlersin?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li><b>PIE:</b> <code>readelf -h app | grep Type</code> → <code>DYN</code> ise PIE, <code>EXEC</code> ise değil.</li>
-  <li><b>NX:</b> <code>readelf -lW app | grep GNU_STACK</code> → bayraklar <code>RW</code> ise NX var; <code>RWE</code> ise stack çalıştırılabilir (tehlikeli).</li>
-  <li><b>Canary:</b> <code>readelf -sW app | grep __stack_chk_fail</code> → sembol varsa stack protector kullanılmış.</li>
-  <li><b>RELRO:</b> <code>readelf -lW app | grep GNU_RELRO</code> (kısmi) + <code>readelf -dW app | grep BIND_NOW</code> (tam RELRO).</li>
+  <li><b>PIE:</b> <code>readelf -h app | grep Type</code>. Sonuç <code>DYN</code> ise PIE vardır, <code>EXEC</code> ise yoktur.</li>
+  <li><b>NX:</b> <code>readelf -lW app | grep GNU_STACK</code>. Bayraklar <code>RW</code> ise NX vardır. <code>RWE</code> ise stack çalıştırılabilirdir (tehlikeli).</li>
+  <li><b>Canary:</b> <code>readelf -sW app | grep __stack_chk_fail</code>. Sembol varsa stack protector kullanılmıştır.</li>
+  <li><b>RELRO:</b> <code>readelf -lW app | grep GNU_RELRO</code> (kısmi). Tam RELRO için <code>readelf -dW app | grep BIND_NOW</code>.</li>
   <li><b>Yeniden derleme (sertleştirilmiş bayraklar):</b><br><code>gcc -O2 -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fPIE -pie -Wl,-z,relro,-z,now -Wl,-z,noexecstack app.c -o app</code></li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> Type=DYN, GNU_STACK=RW, <code>__stack_chk_fail</code> mevcut, GNU_RELRO + BIND_NOW → tüm temel korumalar açık. Dağıtım paketleri bu bayraklarla derlenir; elle derlenen yazılımlar sıklıkla eksik kalır.</div>
+<div class="sonuc"><b>Sonuç:</b> Type=DYN, GNU_STACK=RW, <code>__stack_chk_fail</code> mevcut, GNU_RELRO ve BIND_NOW var. Bu durumda tüm temel korumalar açıktır. Dağıtım paketleri bu bayraklarla derlenir. Elle derlenen yazılımlar sıklıkla eksik kalır.</div>
 <div class="ipucu"><b>💡 İpucu:</b> Bu kontrol 12. dersteki denetim projesine "elle kurulmuş binary'lerin derleme korumaları" maddesi olarak eklenebilir. <code>checksec</code> aracı aynı bilgiyi tek komutla özetler.</div></div>
 <script type="application/json" class="quiz-data">{"title":"Kendini Sına: Bellek Güvenliği","intro":"Buffer overflow, canary, NX ve ASLR üzerine kısa sorular. Bir şık seçtiğinde doğru cevap ve açıklama hemen görünür.","questions":[{"q":"Bir buffer overflow saldırısında saldırgan hangi değerin üzerine yazarak akışı ele geçirmeye çalışır?","opts":["Heap üzerindeki serbest blokların boyutu","Programın açık dosya tanımlayıcıları","Fonksiyonun dönüş adresi (return address)","Ortam değişkenleri tablosu"],"a":2,"explain":"Stack'te dönüş adresi yerel dizinin üstünde durur. Taşan yazma bu adrese ulaşırsa ret talimatı saldırganın adresine atlar."},{"q":"Stack canary hangi işi yapar?","opts":["Dönüş adresinden önce rastgele bir değer koyar; bozulursa programı durdurur","Her bellek erişimini izler ve kayıt tutar","Çalıştırılabilir sayfaları salt-okunur yapar","Kütüphane adreslerini sabitler"],"a":0,"explain":"Taşma önce canary'yi bozar. Fonksiyon sonunda kontrol edilir ve değer bozulmuşsa program durdurulur. Canary yalnızca ardışık taşmayı yakalar."},{"q":"NX / DEP mekanizması neyi engeller?","opts":["Kullanıcı parolalarının saklanmasını","Ağ trafiğinin şifrelenmesini","Dosyalara yazılmasını","Stack ve heap üzerinde kodun çalıştırılmasını"],"a":3,"explain":"NX yazılabilir veri sayfalarını çalıştırılamaz işaretler. Enjekte edilen shellcode bu yüzden çalışmaz ve saldırganlar ROP'a yönelir."},{"q":"ASLR hangi amaçla kullanılır?","opts":["Derleyici uyarılarını artırmak için","Stack, heap ve kütüphane adreslerini her çalıştırmada rastgele yapmak için","Bellek sızıntılarını otomatik kapatmak için","Tüm fonksiyonları satır içi yapmak için"],"a":1,"explain":"ASLR hedef adresleri tahmin edilemez kılar. Ancak bir bilgi sızıntısı ASLR'ı tek başına etkisiz bırakabilir."},{"q":"Aşağıdaki fonksiyonlardan hangisi hedef arabelleğin boyutunu denetlemediği için tipik bir overflow kaynağıdır?","opts":["snprintf","fgets","strcpy","__builtin_mul_overflow"],"a":2,"explain":"strcpy hedef boyutunu denetlemez. snprintf ve fgets ise boyut parametresi alır; bu yüzden güvenli alternatiflerdir."}]}</script>
-<div class="exercise-box"><h3 class="ex-title">📝 Ders Sonu Alıştırmaları</h3><ol><li>Buffer overflow, dönüş adresini (return address) neden ele geçirebilir?<details><summary>Cevabı göster</summary>Stack'te dönüş adresi buf'ın üstünde (daha yüksek adreste) durur. Taşan yazma bu adresin üzerine yazar → fonksiyon sonundaki <code>ret</code> talimatı saldırganın adresine atlar. (RET bir register değil, stack'teki adresi PC'ye yükleyen talimattır.)</details></li><li>ASLR bir ROP saldırısını nasıl zorlaştırır?<details><summary>Cevabı göster</summary>libc/binary adresleri rastgele, saldırgan gadget adresini bilemez. PIE ile binary base'i de random.</details></li><li>NX bit'i yok sayan bir saldırı türü söyle.<details><summary>Cevabı göster</summary>ROP — mevcut çalıştırılabilir koddan gadget'lar zincirlenir, yeni shellcode yazmaz.</details></li><li>Stack canary nasıl çalışır?<details><summary>Cevabı göster</summary>Return addr'den önce random değer. Prologue koyar, epilogue kontrol eder. Taşma canary'yi bozar → abort.</details></li><li>AddressSanitizer ne yapar?<details><summary>Cevabı göster</summary>Compile-time instrumentation + runtime shadow memory. Overflow, UAF, double-free yakalar.</details></li><li>Use-After-Free neden tehlikeli?<details><summary>Cevabı göster</summary>free'den sonra pointer hala o alanı gösterir. Yeni malloc oraya başka obje koyarsa type confusion → RCE.</details></li><li>Format string zafiyeti nasıl istismar edilir?<details><summary>Cevabı göster</summary>printf(user_input) → user %n yazarsa arbitrary write, %s ile arbitrary read.</details></li><li>Rust memory safety'yi nasıl garanti eder?<details><summary>Cevabı göster</summary>Borrow checker compile-time: her değerin aynı anda tek mutable borrow'u, lifetime analizi → güvenli Rust'ta dangling pointer derlenmez. Dizi sınırları ise çalışma zamanında denetlenir (ihlalde panic).</details></li></ol></div><div class="ders-nav"><a href="/blog/sistem/data4/">← 4. Dosya Sistemi Güvenliği</a><a href="/blog/sistem/">📚 Ders ana sayfası</a><a href="/blog/sistem/data6/">6. Zararlı Yazılımlar →</a></div>
+<div class="exercise-box"><h3 class="ex-title">📝 Ders Sonu Alıştırmaları</h3><ol><li>Buffer overflow, dönüş adresini (return address) neden ele geçirebilir?<details><summary>Cevabı göster</summary>Stack'te dönüş adresi buf'ın üstünde, yani daha yüksek adreste durur. Taşan yazma bu adresin üzerine yazar. Fonksiyon sonundaki <code>ret</code> talimatı saldırganın adresine atlar. (RET bir register değil, stack'teki adresi PC'ye yükleyen talimattır.)</details></li><li>ASLR bir ROP saldırısını nasıl zorlaştırır?<details><summary>Cevabı göster</summary>libc ve ikili dosya adresleri rastgele olur. Saldırgan gadget adresini bilemez. PIE ile ikili dosyanın taban adresi de rastgele olur.</details></li><li>NX bit'i yok sayan bir saldırı türü söyle.<details><summary>Cevabı göster</summary>ROP. Mevcut çalıştırılabilir koddan gadget'lar zincirlenir. Yeni shellcode yazılmaz.</details></li><li>Stack canary nasıl çalışır?<details><summary>Cevabı göster</summary>Dönüş adresinden önce rastgele bir değer konur. Fonksiyon başında (prologue) konur, sonunda (epilogue) kontrol edilir. Taşma canary'yi bozar ve program abort ile durur.</details></li><li>AddressSanitizer ne yapar?<details><summary>Cevabı göster</summary>Derleme zamanında instrumentation ekler, çalışma zamanında shadow memory kullanır. Overflow, UAF ve double-free hatalarını yakalar.</details></li><li>Use-After-Free neden tehlikelidir?<details><summary>Cevabı göster</summary>free'den sonra işaretçi hâlâ o alanı gösterir. Yeni malloc oraya başka bir nesne koyarsa tür karışıklığı (type confusion) oluşur. Bu da RCE'ye yol açabilir.</details></li><li>Format string zafiyeti nasıl istismar edilir?<details><summary>Cevabı göster</summary>printf(user_input) kullanılır. Kullanıcı %n yazarsa keyfi yazma, %s ile keyfi okuma yapılabilir.</details></li><li>Rust bellek güvenliğini nasıl garanti eder?<details><summary>Cevabı göster</summary>Borrow checker derleme zamanında çalışır. Her değerin aynı anda tek değiştirilebilir ödüncü olur. Yaşam süresi (lifetime) analizi yapılır. Güvenli Rust'ta sarkan işaretçi (dangling pointer) derlenmez. Dizi sınırları ise çalışma zamanında denetlenir (ihlalde panic).</details></li></ol></div><div class="ders-nav"><a href="/blog/sistem/data4/">← 4. Dosya Sistemi Güvenliği</a><a href="/blog/sistem/">📚 Ders ana sayfası</a><a href="/blog/sistem/data6/">6. Zararlı Yazılımlar →</a></div>
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>

@@ -109,7 +109,7 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> Batch size $B$, her ağırlık güncellemesi için kullanılan örnek sayısıdır. Üç temel etkisi vardır: (i) <b>gradient kalitesi</b> (gürültü ↔ doğruluk), (ii) <b>donanım kullanımı</b> (GPU paralellik + bellek), (iii) <b>genelleme</b> (sharp vs flat minimum). Bu modülde gradient gürültüsünün $1/B$ ile düşmesini, lineer scaling kuralını, large-batch genelleme açığını ve gradient accumulation tekniklerini sayısal örneklerle inceleyeceğiz.
+<b>Özet:</b> Batch size (batch boyutu) $B$, her ağırlık güncellemesi için kullanılan örnek sayısıdır. Üç temel etkisi vardır. (i) Gradyan kalitesi (gürültü ↔ doğruluk). (ii) Donanım kullanımı (GPU paralelliği ve bellek). (iii) Genelleme (sharp ve flat minimum). Bu modülde şu konuları sayısal örneklerle inceleyeceğiz: gradyan gürültüsünün $1/B$ ile düşmesi, lineer scaling kuralı, large-batch genelleme açığı ve gradyan biriktirme (gradient accumulation) teknikleri.
 </div>
 
 <!-- ===================================================== -->
@@ -117,13 +117,13 @@
 <!-- ===================================================== -->
 <h2>8.1) Üç Batch Rejimi</h2>
 
-<div class="tip-box"><b>Sezgi / Neden önemli?</b> Gradient'i tüm veri yerine küçük bir örneklemden tahmin etmek, bir seçim anketini tüm nüfus yerine örneklemle yapmaya benzer: örneklem büyüdükçe tahmin daha kesin olur ama maliyet artar. Batch size bu "kesinlik ↔ hız/bellek" dengesini ayarlayan düğmedir. <b>Adım</b> (iteration) = bir ağırlık güncellemesi; <b>epoch</b> = tüm eğitim verisinin bir kez görülmesi.</div>
+<div class="tip-box"><b>Neden önemli?</b> Gradyanı tüm veri yerine küçük bir örneklemden tahmin ederiz. Örneklem büyüdükçe tahmin daha kesin olur. Ancak maliyet artar. Batch size bu "kesinlik ↔ hız/bellek" dengesini belirler. <b>Adım</b> (iteration): bir ağırlık güncellemesi. <b>Epoch</b>: tüm eğitim verisinin bir kez görülmesi.</div>
 
-<p>Tek bir epoch (verinin bir kez tüketilmesi) için adım sayısı $\lceil N/B \rceil$:</p>
+<p>Bir epoch için adım sayısı $\lceil N/B \rceil$ kadardır:</p>
 
 <table>
 <tr><th>Rejim</th><th>$B$</th><th>Adım/epoch (N=60K MNIST)</th><th>Bellek</th><th>Per-step gürültü</th></tr>
-<tr><td>Full batch</td><td>$N$</td><td>1</td><td>devasa</td><td>0 (gerçek grad)</td></tr>
+<tr><td>Full batch</td><td>$N$</td><td>1</td><td>çok büyük</td><td>0 (gerçek gradyan)</td></tr>
 <tr><td>Mini-batch (büyük)</td><td>1024</td><td>59</td><td>yüksek</td><td>düşük</td></tr>
 <tr><td>Mini-batch (orta)</td><td>64</td><td>938</td><td>orta</td><td>orta</td></tr>
 <tr><td>Mini-batch (küçük)</td><td>8</td><td>7500</td><td>küçük</td><td>yüksek</td></tr>
@@ -263,9 +263,9 @@ $$\boxed{\;\mathrm{Var}(g_{\text{batch}}) = \dfrac{\sigma^2}{B}, \qquad \mathrm{
 
 <h3>8.2 — Sayısal Örnek</h3>
 
-<p>3 örneklik mini veri seti, gradient'leri $g_1=2, g_2=-1, g_3=4$ (skaler basitlik için).</p>
+<p>3 örnekli küçük bir veri seti var. Gradyanlar $g_1=2, g_2=-1, g_3=4$'tür. Hesabı basitleştirmek için gradyanlar skaler alınmıştır.</p>
 
-<p><b>Full gradient:</b> $g_{\text{full}} = (2-1+4)/3 = 1.667$</p>
+<p><b>Tam (full) gradyan:</b> $g_{\text{full}} = (2-1+4)/3 = 1.667$</p>
 
 <p><b>B=1 (SGD), 3 farklı seçim:</b></p>
 <ul>
@@ -273,13 +273,13 @@ $$\boxed{\;\mathrm{Var}(g_{\text{batch}}) = \dfrac{\sigma^2}{B}, \qquad \mathrm{
 <li>$g_{\{2\}} = -1$ → hata $-2.67$</li>
 <li>$g_{\{3\}} = 4$ → hata $+2.33$</li>
 </ul>
-<p>Std: $\sigma = \sqrt{((2-1.67)^2+(-1-1.67)^2+(4-1.67)^2)/3} = \sqrt{(0.11+7.13+5.43)/3} = 2.06$</p>
+<p>Standart sapma (std): $\sigma = \sqrt{((2-1.67)^2+(-1-1.67)^2+(4-1.67)^2)/3} = \sqrt{(0.11+7.13+5.43)/3} = 2.06$</p>
 
 <p><b>B=2, 3 olası alt-küme:</b></p>
 <ul>
 <li>$g_{\{1,2\}} = 0.5$, $g_{\{1,3\}} = 3.0$, $g_{\{2,3\}} = 1.5$</li>
 </ul>
-<p>Basit formül: $\sigma/\sqrt{2} = 2.06/1.414 = 1.46$. Ancak burada alt-kümeler <b>iadesiz</b> seçiliyor ve veri çok küçük; bu durumda sonlu-popülasyon düzeltmesi gerekir: $\mathrm{Var} = \dfrac{\sigma^2}{B}\cdot\dfrac{N-B}{N-1} = \dfrac{4.22}{2}\cdot\dfrac{1}{2} = 1.056$, std $=1.03$. Üç alt-küme ortalamasından $(0.5,\,3.0,\,1.5)$ doğrudan hesaplanan std de tam olarak $1.03$'tür ✓. $N \gg B$ olduğunda düzeltme çarpanı ≈ 1 olur ve $\sigma/\sqrt{B}$ geçerlidir.</p>
+<p>Basit formül: $\sigma/\sqrt{2} = 2.06/1.414 = 1.46$. Ancak burada alt kümeler iadesiz (without replacement) seçilir. Veri de çok küçüktür. Bu durumda sonlu popülasyon düzeltmesi (finite population correction) gerekir: $\mathrm{Var} = \dfrac{\sigma^2}{B}\cdot\dfrac{N-B}{N-1} = \dfrac{4.22}{2}\cdot\dfrac{1}{2} = 1.056$. Standart sapma $1.03$'tür. Üç alt küme ortalamasından $(0.5,\,3.0,\,1.5)$ doğrudan hesaplanan standart sapma da tam olarak $1.03$'tür ✓. $N \gg B$ olduğunda düzeltme çarpanı yaklaşık 1 olur. Bu durumda $\sigma/\sqrt{B}$ formülü geçerlidir.</p>
 
 <!-- ===================================================== -->
 <!-- 8.3 BELLEK + ZAMAN                                     -->
@@ -288,14 +288,14 @@ $$\boxed{\;\mathrm{Var}(g_{\text{batch}}) = \dfrac{\sigma^2}{B}, \qquad \mathrm{
 
 <h3>Bellek Maliyeti</h3>
 
-<p>Forward pass'ta her katmanın aktivasyonları saklanır (geri yayılım için, Modül 4). $L$ katmanlı, ortalama aktivasyon boyutu $A$:</p>
+<p>İleri geçişte (forward pass) her katmanın aktivasyonları saklanır. Bu, geri yayılım için gereklidir (Modül 4). $L$ katmanlı ağda ortalama aktivasyon boyutu $A$ ise:</p>
 
 $$\boxed{\;\text{Aktivasyon belleği} \approx B \times L \times A\;}$$
 
-<p>Parametreler ve gradient'ler $B$'den bağımsızdır ($\sim 2P$, P parametre sayısı; Adam kullanılırsa iki moment vektörüyle birlikte $\sim 4P$).</p>
+<p>Parametreler ve gradyanlar $B$'den bağımsızdır. Bellekleri yaklaşık $2P$'dir ($P$, parametre sayısı). Adam kullanılırsa iki moment vektörü de eklenir. Toplam yaklaşık $4P$ olur.</p>
 
 <table>
-<tr><th>Model</th><th>Param ($P$)</th><th>Aktivasyon/sample</th><th>B=64 toplam</th><th>B=1024 toplam</th></tr>
+<tr><th>Model</th><th>Param ($P$)</th><th>Aktivasyon/örnek</th><th>B=64 toplam</th><th>B=1024 toplam</th></tr>
 <tr><td>MLP-1024</td><td>~1M (4MB)</td><td>~16KB</td><td>~5MB</td><td>~20MB</td></tr>
 <tr><td>ResNet-50 (224²)</td><td>25M (100MB)</td><td>~50MB</td><td>~3.3GB</td><td>~52GB ❌</td></tr>
 <tr><td>BERT-base (512 token)</td><td>110M (440MB)</td><td>~80MB</td><td>~5.5GB</td><td>~82GB ❌</td></tr>
@@ -304,7 +304,7 @@ $$\boxed{\;\text{Aktivasyon belleği} \approx B \times L \times A\;}$$
 
 <h3>Zaman Karşılığı (Wall-Clock)</h3>
 
-<p>GPU "amortizasyon" yapar: küçük $B$'lerde her sample maliyeti yüksek (overhead), büyük $B$'de doğrusal. Tipik V100 ResNet-50:</p>
+<p>GPU maliyeti dağıtır (amortizasyon). Küçük $B$ değerlerinde her örneğin maliyeti yüksektir (ek yük, overhead). Büyük $B$'de ise maliyet doğrusal artar. Tipik V100 ResNet-50 için:</p>
 
 <div class="viz-card">
   <div class="viz-title">⏱️ Şekil 3 — Per-Sample Zaman vs Batch Size</div>
@@ -351,13 +351,13 @@ $$\boxed{\;\text{Aktivasyon belleği} \approx B \times L \times A\;}$$
 <!-- ===================================================== -->
 <h2>8.4) Lineer Scaling Rule</h2>
 
-<p>Goyal et al. (Facebook, 2017): "Accurate, Large Minibatch SGD" — ImageNet'i 1 saatte eğitmek için empirik kural:</p>
+<p>Goyal ve ark. (Facebook, 2017): "Accurate, Large Minibatch SGD". Bu çalışma, ImageNet'i 1 saatte eğitmek için deneysel bir kural önermiştir:</p>
 
-$$\boxed{\;\text{Batch'i } k \text{ kat büyüt} \Rightarrow \text{lr'yi de } k \text{ kat büyüt: } \eta_{\text{yeni}} = k \cdot \eta_{\text{eski}}\;}$$
+$$\boxed{\;\text{Batch'i } k \text{ kat büyüt} \Rightarrow \text{öğrenme oranını da } k \text{ kat büyüt: } \eta_{\text{yeni}} = k \cdot \eta_{\text{eski}}\;}$$
 
-<p><b>Sezgi:</b> $k$ batch'lik tek bir adım, $k$ tane B-batch adımının ortalamasına benzer. Toplam ilerleme aynı olsun istersek lr'yi orantılı ölçeklemeliyiz.</p>
-<p>Bunu biraz daha açık yazalım. Küçük batch'le $k$ ardışık SGD adımı atarsak $\theta_{t+k} = \theta_t - \eta\sum_{j=0}^{k-1} g(\theta_{t+j})$ olur. Bu $k$ adım boyunca parametreler çok az değişiyorsa $g(\theta_{t+j}) \approx g(\theta_t)$ kabul edebiliriz ve toplam güncelleme $\approx k\eta\, \bar g$ olur ($\bar g$: $kB$ örneğin ortalama gradienti). Büyük batch'le tek adım ise $\theta_t - \eta_{\text{yeni}}\,\bar g$ verir. İkisini eşitlemek $\eta_{\text{yeni}} = k\eta$ demektir. Kuralın bütün varsayımı bu "$k$ adım boyunca gradient pek değişmez" yaklaşıklığıdır; eğitimin başında (gradient hızla değişirken) ve çok büyük $k$'de bu varsayım bozulur — warmup ve kuralın 8K civarında kırılması bundan kaynaklanır.</p>
-<div class="warn-box"><b>⚠️ Dikkat:</b> Lineer kural SGD (momentumlu) için türetilmiş bir kuraldır. Adam gibi adaptif optimizer'larda güncelleme büyüklüğü gradientin ölçeğine aynı biçimde bağlı olmadığından kural doğrudan aktarılamaz; bu optimizer'lar için karekök ölçekleme ($\eta \propto \sqrt{B}$) gibi alternatifler önerilmiştir ve deneysel ayar gerekir.</div>
+<p><b>Sezgi:</b> $k$ kat büyük batch ile atılan tek adım, $B$'lik $k$ adımın ortalamasına yakındır. Toplam ilerlemenin aynı kalması için öğrenme oranı orantılı ölçeklenmelidir.</p>
+<p>Bunu açık yazalım. Küçük batch ile $k$ ardışık SGD adımı atılırsa $\theta_{t+k} = \theta_t - \eta\sum_{j=0}^{k-1} g(\theta_{t+j})$ olur. Bu $k$ adım boyunca parametreler çok az değişiyorsa $g(\theta_{t+j}) \approx g(\theta_t)$ alınabilir. Bu durumda toplam güncelleme $\approx k\eta\, \bar g$ olur. Burada $\bar g$, $kB$ örneğin ortalama gradyanıdır. Büyük batch ile tek adım ise $\theta_t - \eta_{\text{yeni}}\,\bar g$ verir. İki güncellemeyi eşitlersek $\eta_{\text{yeni}} = k\eta$ bulunur. Kuralın tüm varsayımı şudur: $k$ adım boyunca gradyan pek değişmez. Bu varsayım eğitimin başında bozulur, çünkü gradyan hızla değişir. Çok büyük $k$ değerlerinde de bozulur. Warmup'a ihtiyaç duyulmasının ve kuralın 8K civarında kırılmasının nedeni budur.</p>
+<div class="warn-box"><b>⚠️ Dikkat:</b> Lineer kural, momentumlu SGD için türetilmiştir. Adam gibi adaptif optimizer'larda güncelleme büyüklüğü gradyan ölçeğine aynı biçimde bağlı değildir. Bu nedenle kural doğrudan aktarılamaz. Bu optimizer'lar için karekök ölçekleme ($\eta \propto \sqrt{B}$) gibi alternatifler önerilmiştir. Deneysel ayar gerekir.</div>
 
 
 <div class="viz-card">
@@ -407,15 +407,15 @@ $$\boxed{\;\text{Batch'i } k \text{ kat büyüt} \Rightarrow \text{lr'yi de } k 
 </div>
 
 <h3>8.4 — Sayısal Örnek</h3>
-<p>Bu sayfadaki örneklerde referans olarak $B=64$ için $\eta=0.1$ alınmıştır. Goyal ve ark.'nın özgün tarifinde referans $B=256$ için $\eta=0.1$'dir ($\eta = 0.1\cdot B/256$); oran mantığı aynıdır. Kural $B\approx 8$K'ya kadar (warmup ile) epoch sayısını ve doğruluğu korur; daha büyük $B$'de bozulur.</p>
+<p>Bu sayfadaki örneklerde referans olarak $B=64$ ve $\eta=0.1$ alınmıştır. Goyal ve ark.'nın özgün tarifinde referans $B=256$ ve $\eta=0.1$'dir ($\eta = 0.1\cdot B/256$). Oran mantığı aynıdır. Kural, warmup ile birlikte $B\approx 8$K'ya kadar epoch sayısını ve doğruluğu korur. Daha büyük $B$ değerlerinde kural bozulur.</p>
 
 <table>
 <tr><th>$B$</th><th>$\eta$</th><th>1 epoch süresi (V100, temsilî)</th><th>Hedef doğruluğa epoch (temsilî)</th></tr>
-<tr><td>64</td><td>0.1 (baseline)</td><td>~5 dk</td><td>90</td></tr>
+<tr><td>64</td><td>0.1 (referans)</td><td>~5 dk</td><td>90</td></tr>
 <tr><td>256</td><td>0.4</td><td>~2 dk</td><td>~90</td></tr>
 <tr><td>1024</td><td>1.6</td><td>~1.2 dk</td><td>~90</td></tr>
 <tr><td>8192</td><td>12.8 (warmup ile)</td><td>~0.6 dk</td><td>~90 (doğruluk korunur)</td></tr>
-<tr><td>32768</td><td>kural kırılır</td><td>~0.4 dk</td><td>iyileşme yok</td></tr>
+<tr><td>32768</td><td>kural bozulur</td><td>~0.4 dk</td><td>iyileşme yok</td></tr>
 </table>
 
 <!-- ===================================================== -->
@@ -423,11 +423,11 @@ $$\boxed{\;\text{Batch'i } k \text{ kat büyüt} \Rightarrow \text{lr'yi de } k 
 <!-- ===================================================== -->
 <h2>8.5) Large-Batch Genelleme Açığı: Sharp vs Flat Minima</h2>
 
-<p>Keskar et al. (2017) gözlemi: <b>büyük batch eğitilen modeller test setinde küçük batch'lere göre kötü genelliyor</b> — eğitim hatası aynı olsa bile.</p>
+<p>Keskar ve ark. (2017) gözlemi: <b>Büyük batch ile eğitilen modellerin genelleme başarısı, test setinde küçük batch ile eğitilenlere göre daha düşüktür.</b> Bu durum, eğitim hatası aynı olsa bile görülür.</p>
 
-<p>Hipotez: Büyük batch (düşük gürültü) ağı <b>sharp</b> (dar, derin) minimumlara hapseder; küçük batch'in gürültüsü ağı sharp'lardan kaçırıp <b>flat</b> (geniş) minimumlara taşır. Flat minimum eğitim/test arası kayma altında daha sağlam.</p>
-<p>"Keskinlik" (sharpness) kavramını sayısal bir örnekle somutlaştıralım. Minimum çevresinde kayıp yaklaşık $L(\theta) \approx a\,\theta^2$ biçimindedir; $a$ eğriliği (ikinci türevin yarısı) gösterir. Test verisi, yüzeyi $0.1$ birim kaydırmış olsun. Keskin bir minimumda ($a=100$) kayıp $100\cdot0.1^2 = 1.0$'a fırlar; düz bir minimumda ($a=1$) ise yalnızca $1\cdot0.1^2 = 0.01$ olur. Çok boyutlu durumda eğriliği Hessian matrisinin (ikinci türevler matrisi) en büyük özdeğeri ölçer.</p>
-<p>Küçük batch'in gürültüsü neden düz bölgeleri tercih ettirir? Gürültü, parametreleri her adımda biraz sarsar. Dar bir çukurda bu sarsıntılar kaybı büyük ölçüde artırır ve optimizer çukurdan dışarı itilir; geniş bir vadide ise aynı sarsıntılar kaybı pek değiştirmez ve optimizer orada kalabilir. Yani gürültü, keskin minimumları "kararsız" kılan doğal bir filtre gibi çalışır.</p>
+<p>Hipoteze göre büyük batch (düşük gürültü) ağı <b>sharp</b> (dar ve derin) minimumlarda tutar. Küçük batch'in gürültüsü ise ağı sharp minimumlardan uzaklaştırır. Ağ <b>flat</b> (geniş) minimumlara yönelir. Flat minimum, eğitim ve test verisi arasındaki kaymaya karşı daha dayanıklıdır.</p>
+<p>Keskinlik (sharpness) kavramını sayısal bir örnekle açıklayalım. Minimum çevresinde kayıp yaklaşık $L(\theta) \approx a\,\theta^2$ biçimindedir. $a$ eğriliği gösterir. $a$, ikinci türevin yarısıdır. Test verisi yüzeyi 0.1 birim kaydırsın. Keskin bir minimumda ($a=100$) kayıp $100\cdot0.1^2 = 1.0$ değerine çıkar. Düz bir minimumda ($a=1$) ise kayıp yalnızca $1\cdot0.1^2 = 0.01$ olur. Çok boyutlu durumda eğrilik, Hessian matrisinin (ikinci türevler matrisi) en büyük özdeğeriyle ölçülür.</p>
+<p>Küçük batch'in gürültüsü neden düz bölgeleri tercih eder? Gürültü, parametreleri her adımda biraz sarsar. Dar bir minimumda bu sarsıntılar kaybı büyük ölçüde artırır. Optimizer minimumdan dışarı itilir. Geniş bir minimumda ise aynı sarsıntılar kaybı pek değiştirmez. Optimizer orada kalabilir. Yani gürültü, keskin minimumları kararsız hale getirir.</p>
 
 
 <div class="viz-card">
@@ -469,33 +469,33 @@ $$\boxed{\;\text{Batch'i } k \text{ kat büyüt} \Rightarrow \text{lr'yi de } k 
 </div>
 
 <table>
-<tr><th>Batch Size (temsilî değerler)</th><th>Eğitim doğruluğu</th><th>Test doğruluğu</th><th>Açık (gap)</th></tr>
-<tr><td>256 (small)</td><td>%99.8</td><td>%93.5</td><td>%6.3</td></tr>
-<tr><td>4096 (large)</td><td>%99.9</td><td>%89.2</td><td>%10.7 🔴</td></tr>
-<tr><td>4096 + warmup + LR scaling</td><td>%99.8</td><td>%92.8</td><td>%7.0 ✓</td></tr>
+<tr><th>Batch size (temsilî değerler)</th><th>Eğitim doğruluğu</th><th>Test doğruluğu</th><th>Açık (gap)</th></tr>
+<tr><td>256 (küçük)</td><td>%99.8</td><td>%93.5</td><td>%6.3</td></tr>
+<tr><td>4096 (büyük)</td><td>%99.9</td><td>%89.2</td><td>%10.7 🔴</td></tr>
+<tr><td>4096 + warmup + öğrenme oranı ölçekleme</td><td>%99.8</td><td>%92.8</td><td>%7.0 ✓</td></tr>
 </table>
 
 <!-- ===================================================== -->
 <!-- 8.6 WARMUP                                             -->
 <!-- ===================================================== -->
-<h2>8.6) LR Warmup: Büyük Batch'in Vazgeçilmezi</h2>
+<h2>8.6) Öğrenme Oranı Warmup'ı: Büyük Batch İçin Gerekli</h2>
 
-<p>Büyük lr ile direkt başlamak rastgele başlatılmış ağı patlatabilir. <b>Warmup</b>: lr'yi 0'dan hedef değere $T_w$ adımda lineer artır.</p>
+<p>Büyük öğrenme oranı ile doğrudan başlamak, rastgele başlatılmış ağı bozabilir. <b>Warmup</b>: Öğrenme oranını 0'dan hedef değere $T_w$ adımda lineer olarak artırın.</p>
 
 $$\eta_t = \begin{cases} \dfrac{t}{T_w}\,\eta_{\text{hedef}}, & t \le T_w \\ \eta_{\text{hedef}}, & t > T_w \end{cases}$$
 
-<p>Tipik $T_w = 5$-$10$ epoch. Sonrasında genellikle cosine veya step decay (Modül 9).</p>
-<p><b>Warmup neden gerekli?</b> Eğitimin başında ağırlıklar rastgeledir ve gradientler hem büyük hem de hızla yön değiştirir; lineer scaling'in "gradient $k$ adım boyunca pek değişmez" varsayımı tam da bu dönemde en kötü hâlindedir. Büyük bir lr ile atılan ilk adımlar ağı kaybın yüksek, düzensiz bölgelerine fırlatabilir. Warmup, ağ "yerleşene" kadar adımları küçük tutar. Mini örnek: $\eta_{\text{hedef}}=0.4$, $T_w=500$ adım ise 100. adımda $\eta = \frac{100}{500}\cdot0.4 = 0.08$, 250. adımda $0.2$, 500. adımdan sonra $0.4$ kullanılır.</p>
+<p>Tipik $T_w$ değeri 5 ila 10 epoch'tur. Sonrasında cosine veya step decay kullanılır (Modül 9).</p>
+<p><b>Warmup neden gerekli?</b> Eğitimin başında ağırlıklar rastgeledir. Gradyanlar hızla yön değiştirir. Lineer scaling'in "gradyan $k$ adım boyunca pek değişmez" varsayımı bu dönemde en çok bozulur. Büyük bir öğrenme oranıyla atılan ilk adımlar, ağı kaybın yüksek ve düzensiz olduğu bölgelere taşıyabilir. Warmup, ağ dengelenene kadar adımları küçük tutar. Mini örnek: $\eta_{\text{hedef}}=0.4$ ve $T_w=500$ adım olsun. 100. adımda $\eta = \frac{100}{500}\cdot0.4 = 0.08$ olur. 250. adımda $0.2$ olur. 500. adımdan sonra $0.4$ kullanılır.</p>
 
 
 <!-- ===================================================== -->
 <!-- 8.7 GRADIENT ACCUMULATION                              -->
 <!-- ===================================================== -->
-<h2>8.7) Gradient Accumulation: Belleksiz Büyük Batch</h2>
+<h2>8.7) Gradyan Biriktirme (Gradient Accumulation): Bellek Sınırı Aşmadan Büyük Batch</h2>
 
-<p>GPU'na sığmayan B istediğinde: <b>küçük mini-batch'lerin gradient'lerini biriktir</b>, k batch sonra tek update at. Etkili batch = $k \times B_{\text{küçük}}$.</p>
-<p>Neden işe yarar? Kayıp ortalama olduğu için gradient de doğrusal bir ortalamadır: $kB$ örneğin gradienti, $k$ tane $B$'lik parçanın gradientlerinin ortalamasına <b>tam olarak</b> eşittir. Gradientleri bellekte toplayıp $k$ parça bitince tek bir <code>optimizer.step()</code> atmak, matematiksel olarak büyük batch'le aynı güncellemeyi verir; tek fark, aktivasyon belleğinin yalnızca bir parça kadar ($B$) olmasıdır. PyTorch <code>.backward()</code> çağrıları gradientleri zaten <b>üzerine ekleyerek</b> biriktirdiği için teknik basittir; dikkat edilecek tek nokta her parçanın kaybını $k$'ya bölmektir (yoksa gradient ortalama değil toplam olur).</p>
-<div class="warn-box"><b>⚠️ Dikkat:</b> BatchNorm kullanan ağlarda accumulation büyük batch'e birebir eşdeğer değildir: BN istatistikleri her micro-batch'te ayrı ayrı ve küçük $B$ ile hesaplanır.</div>
+<p>GPU'ya sığmayan bir $B$ gerektiğinde: küçük mini-batch'lerin gradyanlarını biriktirin. $k$ batch sonra tek bir güncelleme yapın. <b>Etkili batch</b> (effective batch size) $= k \times B_{\text{küçük}}$ olur.</p>
+<p>Neden işe yarar? Kayıp bir ortalama olduğu için gradyan da doğrusal bir ortalamadır. $kB$ örneğin gradyanı, $k$ tane $B$'lik parçanın gradyanlarının ortalamasına tam olarak eşittir. Gradyanları bellekte toplayın. $k$ parça bittikten sonra tek bir <code>optimizer.step()</code> çağrısı yapın. Bu, matematiksel olarak büyük batch ile aynı güncellemeyi verir. Tek fark, aktivasyon belleğinin yalnızca bir parça kadar ($B$) olmasıdır. PyTorch <code>.backward()</code> çağrıları gradyanları zaten üzerine ekleyerek biriktirir. Bu nedenle teknik basittir. Tek dikkat edilecek nokta, her parçanın kaybını $k$'ya bölmektir. Bölmezseniz gradyan ortalama değil toplam olur.</p>
+<div class="warn-box"><b>⚠️ Dikkat:</b> BatchNorm kullanan ağlarda gradyan biriktirme, büyük batch ile birebir eşdeğer değildir. BN istatistikleri her micro-batch için ayrı ayrı ve küçük $B$ ile hesaplanır.</div>
 
 
 <div class="viz-card">
@@ -550,18 +550,18 @@ $$\eta_t = \begin{cases} \dfrac{t}{T_w}\,\eta_{\text{hedef}}, & t \le T_w \\ \et
 
 <table>
 <tr><th>Senaryo</th><th>Önerilen $B$</th><th>Not</th></tr>
-<tr><td>Yeni problem, baseline</td><td>32 veya 64</td><td>"klasik" güvenli</td></tr>
-<tr><td>Görüntü sınıflama (CNN)</td><td>128 - 512</td><td>BN için B≥32 lazım</td></tr>
-<tr><td>NLP fine-tuning (BERT)</td><td>16 - 32</td><td>küçük dataset, küçük B iyi</td></tr>
-<tr><td>NLP pretraining</td><td>1024 - 4M token</td><td>gradient accumulation</td></tr>
-<tr><td>Hız önemli, doğruluk az kayıp ok</td><td>en büyük sığan</td><td>+ warmup + LR scaling</td></tr>
-<tr><td>RL / online learning</td><td>1 - 8</td><td>doğal olarak küçük</td></tr>
+<tr><td>Yeni problem, referans</td><td>32 veya 64</td><td>"klasik" güvenli</td></tr>
+<tr><td>Görüntü sınıflama (CNN)</td><td>128 - 512</td><td>BN için B≥32 gerekir</td></tr>
+<tr><td>NLP fine-tuning (BERT)</td><td>16 - 32</td><td>küçük veri seti, küçük B iyidir</td></tr>
+<tr><td>NLP pretraining</td><td>1024 - 4M token</td><td>gradyan biriktirme</td></tr>
+<tr><td>Hız önemli, doğrulukta az kayıp kabul edilebilir</td><td>en büyük sığan</td><td>+ warmup + öğrenme oranı ölçekleme</td></tr>
+<tr><td>RL / online learning</td><td>1 - 8</td><td>doğal olarak küçüktür</td></tr>
 <tr><td>BatchNorm var</td><td>en az 16</td><td>küçük B → BN istatistiği bozulur</td></tr>
-<tr><td>Çok küçük dataset</td><td>16 - 32</td><td>çok büyük B → epoch 1 step</td></tr>
+<tr><td>Çok küçük veri seti</td><td>16 - 32</td><td>çok büyük B → epoch başına 1 adım</td></tr>
 </table>
 
 <div class="tip-box">
-<b>Pratik kural:</b> "GPU'na sığan en büyük 2'nin kuvveti B" — sonra lr'yi de ona göre ayarla. Yetersizse gradient accumulation. Genelleme açığı görüyorsan B'yi küçült veya warmup uzat.
+<b>Pratik kural:</b> GPU'ya sığan en büyük 2'nin kuvvetini $B$ olarak seçin. Sonra öğrenme oranını buna göre ayarlayın. Bellek yetmezse gradyan biriktirme kullanın. Genelleme açığı görüyorsanız $B$'yi küçültün veya warmup süresini uzatın.
 </div>
 
 <!-- ===================================================== -->
@@ -581,12 +581,12 @@ for x, y in loader:
     loss.backward()
     opt.step()
 
-# --- Gradient Accumulation (etkili batch = micro × accum_steps) ---
+# --- Gradyan biriktirme (etkili batch = micro × accum_steps) ---
 ACCUM_STEPS = 4                    # etkili B = 64*4 = 256
 opt.zero_grad()
 for i, (x, y) in enumerate(loader):
     loss = criterion(model(x), y) / ACCUM_STEPS    # ortalama için böl
-    loss.backward()                                 # grad biriktir
+    loss.backward()                                 # gradyan biriktir
     if (i + 1) % ACCUM_STEPS == 0:
         opt.step()                                  # GERÇEK adım
         opt.zero_grad()
@@ -604,7 +604,7 @@ def lr_at(step):
 
 # --- Bellek kontrol et ---
 torch.cuda.max_memory_allocated() / 1e9        # GB cinsinden zirve
-# Sığmıyorsa: batch size'ı yarıla, gradient accumulation 2× yap.
+# Sığmıyorsa: batch size'ı yarıya indirin, gradyan biriktirmeyi 2 kat artırın.
 
 # --- DataLoader optimizasyonu ---
 loader = DataLoader(
@@ -618,7 +618,7 @@ loader = DataLoader(
 )</pre>
 
 <div class="warn-box">
-<b>BatchNorm + küçük B uyarısı:</b> BN istatistikleri batch içinden hesaplanır. B&lt;16 ise tahminler gürültülü, eğitim çöker. Çözüm: GroupNorm veya LayerNorm kullan (bunlar B'den bağımsız).
+<b>Dikkat: BatchNorm ve küçük B.</b> BN istatistikleri batch içinden hesaplanır. B &lt; 16 ise tahminler gürültülü olur. Eğitim bozulabilir. Çözüm: GroupNorm veya LayerNorm kullanın. Bunlar B'den bağımsızdır.
 </div>
 
 <!-- ===================================================== -->
@@ -630,22 +630,22 @@ loader = DataLoader(
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>$N/B = 50\,000/128 = 390.6$ → $\lceil 390.6\rceil = 391$ adım.</li>
-<li>İlk 390 batch tam: $390\cdot128 = 49\,920$ örnek; son batch: $50\,000 - 49\,920 = 80$ örnek.</li>
+<li>İlk 390 batch tam: $390\cdot128 = 49\,920$ örnek. Son batch: $50\,000 - 49\,920 = 80$ örnek.</li>
 <li>10 epoch: $391\cdot 10 = 3910$ güncelleme.</li>
 </ol>
 <div class="success-box"><b>Sonuç:</b> 391 adım/epoch, son batch 80 örnek, toplam 3910 güncelleme.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Son, eksik batch'i unutmak. BatchNorm kullanıyorsanız çok küçük son batch sorun çıkarabilir; PyTorch'ta <code>drop_last=True</code> ile atılabilir (o zaman 390 adım).</div>
+<div class="warn-box"><b>Dikkat:</b> Son, eksik batch'i unutmak sık yapılan bir hatadır. BatchNorm kullanıyorsanız çok küçük son batch sorun çıkarabilir. PyTorch'ta <code>drop_last=True</code> ile bu batch atılabilir. Bu durumda 390 adım olur.</div>
 
-<div class="info-box"><b>Örnek 2 (Kolay) — $1/\sqrt{B}$ yasası</b><br><b>Soru:</b> Tek-örnek gradient std'si $\sigma=0.8$. $B=64$'te gradient std'si nedir? Std'yi $0.05$'e indirmek için $B$ kaç olmalı?</div>
+<div class="info-box"><b>Örnek 2 (Kolay) — $1/\sqrt{B}$ yasası</b><br><b>Soru:</b> Tek-örnek gradyan std'si $\sigma=0.8$. $B=64$'te gradyan std'si nedir? Std'yi $0.05$'e indirmek için $B$ kaç olmalı?</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>$\sigma_B = \sigma/\sqrt{B} = 0.8/\sqrt{64} = 0.8/8 = 0.1$.</li>
 <li>$0.8/\sqrt{B} = 0.05 \Rightarrow \sqrt{B} = 16 \Rightarrow B = 256$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> $B=64$ → std $0.1$; std'yi yarıya ($0.05$) indirmek için $B$ <b>4 katına</b> ($256$) çıkmalı.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> "Batch'i 2 katına çıkarırsam gürültü yarıya iner" sanmak. Yarıya indirmek için 4 kat gerekir; getiri azalır.</div>
+<div class="success-box"><b>Sonuç:</b> $B=64$ için std $0.1$'dir. Std'yi yarıya ($0.05$) indirmek için $B$ 4 katına (256) çıkmalıdır.</div>
+<div class="warn-box"><b>Dikkat:</b> "Batch'i 2 katına çıkarırsam gürültü yarıya iner" sanmak sık yapılan bir hatadır. Yarıya indirmek için 4 kat gerekir. Getiri azalır.</div>
 
-<div class="info-box"><b>Örnek 3 (Orta) — Lineer scaling + warmup</b><br><b>Soru:</b> ImageNet ($N = 1.28$M) için referans: $B=256$, $\eta=0.1$ (Goyal ve ark.). $B=2048$'e çıkıyoruz, warmup 5 epoch. (a) Hedef lr? (b) Warmup kaç adım? (c) 1000. adımdaki lr?</div>
+<div class="info-box"><b>Örnek 3 (Orta) — Lineer scaling + warmup</b><br><b>Soru:</b> ImageNet ($N = 1.28$M) için referans: $B=256$, $\eta=0.1$ (Goyal ve ark.). $B=2048$'e çıkıyoruz, warmup 5 epoch. (a) Hedef öğrenme oranı nedir? (b) Warmup kaç adım? (c) 1000. adımdaki öğrenme oranı nedir?</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>(a) $k = 2048/256 = 8$ → $\eta_{\text{hedef}} = 8\cdot 0.1 = 0.8$.</li>
@@ -653,66 +653,66 @@ loader = DataLoader(
 <li>(c) $t=1000 \le T_w$: $\eta_{1000} = \dfrac{1000}{3125}\cdot 0.8 = 0.256$.</li>
 </ol>
 <div class="success-box"><b>Sonuç:</b> (a) $0.8$, (b) $3125$ adım, (c) $0.256$.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Warmup süresini epoch yerine adım cinsinden verip batch değişince güncellememek. $B$ büyüdükçe epoch başına adım azalır; aynı 5 epoch için adım sayısı küçülür.</div>
+<div class="warn-box"><b>Dikkat:</b> Warmup süresini adım cinsinden verip batch değiştiğinde güncellememek sık yapılan bir hatadır. $B$ büyüdükçe epoch başına adım sayısı azalır. Aynı 5 epoch için toplam adım sayısı da küçülür.</div>
 
-<div class="info-box"><b>Örnek 4 (Orta) — Gradient accumulation'da bölme</b><br><b>Soru:</b> GPU'ya en fazla 32 örnek sığıyor, etkili batch 256 isteniyor. (a) Kaç birikim adımı? (b) 4 micro-batch'in ortalama gradientleri $1.0,\ 0.6,\ 1.4,\ 1.0$ olsun; loss'u bölerek ve bölmeden biriken gradient nedir?</div>
+<div class="info-box"><b>Örnek 4 (Orta) — Gradyan biriktirmede bölme</b><br><b>Soru:</b> GPU'ya en fazla 32 örnek sığıyor, etkili batch 256 isteniyor. (a) Kaç birikim adımı gerekir? (b) 4 micro-batch'in ortalama gradyanları $1.0,\ 0.6,\ 1.4,\ 1.0$ olsun. Kaybı bölerek ve bölmeden biriken gradyan nedir?</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>(a) $k = 256/32 = 8$ birikim adımı.</li>
-<li>(b) <code>loss / k</code> ile ($k=4$ alarak): $(1.0+0.6+1.4+1.0)/4 = 4.0/4 = 1.0$ — büyük batch'in ortalama gradientine eşit (micro-batch'ler eşit boyluysa).</li>
-<li>Bölmeden: $1.0+0.6+1.4+1.0 = 4.0$ — gradient 4 kat büyük; bu, lr'yi gizlice 4 katına çıkarmakla aynı.</li>
+<li>(b) <code>loss / k</code> ile ($k=4$ alarak): $(1.0+0.6+1.4+1.0)/4 = 4.0/4 = 1.0$. Bu, büyük batch'in ortalama gradyanına eşittir (micro-batch'ler eşit boyluysa).</li>
+<li>Bölmeden: $1.0+0.6+1.4+1.0 = 4.0$. Gradyan 4 kat büyüktür. Bu, öğrenme oranını gizlice 4 katına çıkarmakla aynıdır.</li>
 </ol>
 <div class="success-box"><b>Sonuç:</b> (a) 8 adım; (b) bölünerek 1.0 (doğru), bölünmeden 4.0 (yanlış ölçek).</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Accumulation BatchNorm için tam eşdeğer <b>değildir</b>: BN istatistikleri yine 32'lik micro-batch üzerinden hesaplanır.</div>
+<div class="warn-box"><b>Dikkat:</b> Gradyan biriktirme, BatchNorm için tam eşdeğer değildir. BN istatistikleri yine 32'lik micro-batch üzerinden hesaplanır.</div>
 
-<div class="info-box"><b>Örnek 5 (Zor) — Belleğe sığan en büyük batch</b><br><b>Soru:</b> 16 GB GPU, ResNet-50 (25M parametre, float32 = 4 bayt), Adam optimizer. Örnek başına aktivasyon ~50 MB. (a) Parametre + gradient + Adam durumları ne kadar yer tutar? (b) En büyük $B$ ve en büyük 2'nin kuvveti? (c) Karışık hassasiyetle (aktivasyonlar 16 bit) ne olur?</div>
+<div class="info-box"><b>Örnek 5 (Zor) — Belleğe sığan en büyük batch</b><br><b>Soru:</b> 16 GB GPU, ResNet-50 (25M parametre, float32 = 4 bayt), Adam optimizer. Örnek başına aktivasyon yaklaşık 50 MB. (a) Parametre, gradyan ve Adam durumları ne kadar yer tutar? (b) En büyük $B$ ve en büyük 2'nin kuvveti nedir? (c) Karışık hassasiyetle (aktivasyonlar 16 bit) ne olur?</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>(a) Parametre, gradient, Adam'ın $m$ ve $v$ momentleri: $4$ kopya $\times 25\text{M} \times 4\text{ B} = 400$ MB $= 0.4$ GB.</li>
+<li>(a) Parametre, gradyan ve Adam'ın $m$ ve $v$ momentleri: $4$ kopya $\times 25\text{M} \times 4$ bayt $= 400$ MB $= 0.4$ GB.</li>
 <li>(b) Aktivasyonlara kalan: $16 - 0.4 = 15.6$ GB → $B_{\max} = 15.6/0.05 = 312$ → 2'nin kuvveti: $256$.</li>
-<li>(c) Aktivasyon/örnek ~25 MB → $15.6/0.025 = 624$ → $512$.</li>
+<li>(c) Aktivasyon/örnek yaklaşık 25 MB → $15.6/0.025 = 624$ → $512$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> (a) 0.4 GB, (b) $B=256$, (c) $B=512$. Aktivasyon belleği $B$ ile doğrusal büyüdüğü için baskın terimdir.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Belleği yalnızca parametrelere göre hesaplamak. Gerçek sınırı neredeyse her zaman aktivasyonlar belirler; ayrıca CUDA bağlamı ve parçalanma için ~%10 pay bırakın.</div>
+<div class="success-box"><b>Sonuç:</b> (a) 0.4 GB, (b) $B=256$, (c) $B=512$. Aktivasyon belleği $B$ ile doğrusal büyür. Bu nedenle baskın terimdir.</div>
+<div class="warn-box"><b>Dikkat:</b> Belleği yalnızca parametrelere göre hesaplamak sık yapılan bir hatadır. Gerçek sınırı neredeyse her zaman aktivasyonlar belirler. Ayrıca CUDA bağlamı ve bellek parçalanması için yaklaşık %10 pay bırakın.</div>
 
 <!-- ===================================================== -->
 <!-- BÖLÜM SONU                                             -->
 <!-- ===================================================== -->
 <h3>Sık Yapılan Hatalar / Kavram Yanılgıları</h3>
 <ul>
-<li><b>"Batch'i büyütürsem eğitim her zaman hızlanır."</b> Epoch başına süre kısalabilir, ama hedef doğruluğa ulaşmak için gereken toplam süre her zaman kısalmaz: GPU zaten doluysa (Şekil 3'teki plato) büyük $B$ yalnızca adım sayısını azaltır, her adım orantılı olarak uzar.</li>
-<li><b>Batch'i değiştirip öğrenme oranını sabit bırakmak.</b> $B$ 4 katına çıkıp $\eta$ aynı kalırsa epoch başına güncelleme sayısı 4 kat azalır ve eğitim fiilen yavaşlar; 8.4'teki ölçekleme kuralı bu yüzden vardır.</li>
-<li><b>"$B$ mutlaka 2'nin kuvveti olmalı."</b> Bu bir alışkanlıktır, matematiksel bir zorunluluk değildir. GPU çekirdekleri belirli katlarda (ör. 8'in katları) boyutlarla daha verimli çalışabildiği için 96 veya 192 gibi değerler de genellikle sorunsuzdur; 100 yerine 128 seçmenin kazancı çoğu zaman küçüktür. Asıl önemli olan belleğe sığmak ve öğrenme oranını buna göre ayarlamaktır.</li>
-<li><b>Veriyi karıştırmamak (<code>shuffle=False</code>).</b> Veri sınıflara göre sıralıysa her mini-batch tek bir sınıftan oluşur; gradient artık tarafsız bir tahmin olmaz ve model her batch'te "son gördüğü sınıfa" doğru savrulur.</li>
-<li><b>Doğrulama/test sırasında batch boyutunun sonucu değiştirdiğini sanmak.</b> <code>model.eval()</code> modunda (BatchNorm sabit istatistik kullanırken) çıkarım sonuçları batch boyutundan bağımsızdır; burada batch yalnızca hız ve bellek meselesidir.</li>
+<li><b>"Batch'i büyütürsem eğitim her zaman hızlanır."</b> Epoch başına süre kısalabilir. Ancak hedef doğruluğa ulaşmak için gereken toplam süre her zaman kısalmaz. GPU zaten doluysa (Şekil 3'teki plato), büyük $B$ yalnızca adım sayısını azaltır. Her adım orantılı olarak uzar.</li>
+<li><b>Batch'i değiştirip öğrenme oranını sabit bırakmak.</b> $B$ 4 katına çıkar ve $\eta$ aynı kalırsa, epoch başına güncelleme sayısı 4 kat azalır. Eğitim fiilen yavaşlar. 8.4'teki ölçekleme kuralı bu nedenle vardır.</li>
+<li><b>"$B$ mutlaka 2'nin kuvveti olmalı."</b> Bu bir alışkanlıktır. Matematiksel bir zorunluluk değildir. GPU çekirdekleri 8'in katları gibi belirli boyutlarla daha verimli çalışır. Bu nedenle 96 veya 192 gibi değerler de sorun çıkarmaz. 100 yerine 128 seçmenin kazancı çoğu zaman küçüktür. Asıl önemli olan, belleğe sığmak ve öğrenme oranını buna göre ayarlamaktır.</li>
+<li><b>Veriyi karıştırmamak (<code>shuffle=False</code>).</b> Veri sınıflara göre sıralıysa her mini-batch tek bir sınıftan oluşur. Gradyan artık tarafsız bir tahmin olmaz. Model her batch'te "son gördüğü sınıfa" doğru kayar.</li>
+<li><b>Doğrulama/test sırasında batch boyutunun sonucu değiştirdiğini sanmak.</b> <code>model.eval()</code> modunda BatchNorm sabit istatistikler kullanır. Bu modda çıkarım sonuçları batch boyutundan bağımsızdır. Burada batch yalnızca hız ve bellek konusudur.</li>
 </ul>
 
 <div class="info-box">
-<b>Sahada:</b> Batch size kararı çoğu zaman donanım bütçesiyle verilir. Büyük dil modelleri, binlerce GPU'ya dağıtılarak çok büyük etkili batch'lerle (milyonlarca token) eğitilir; her GPU kendi küçük parçasının gradientini hesaplar ve bunlar ortalanır — bu, 8.7'deki gradient accumulation fikrinin cihazlar arasına yayılmış hâlidir (veri paralelliği, <i>data parallelism</i>). Öte yandan tek GPU'lu bir laboratuvarda büyük bir modeli ince ayarlamak (fine-tuning) isteyen bir araştırmacı, küçük micro-batch + gradient accumulation + karışık hassasiyet üçlüsüyle aynı etkili batch'e ulaşabilir.
+<b>Pratikte:</b> Batch size kararı çoğu zaman donanım bütçesiyle belirlenir. Büyük dil modelleri, binlerce GPU'ya dağıtılarak eğitilir. Bu sayede etkili batch milyonlarca token olabilir. Her GPU kendi küçük parçasının gradyanını hesaplar. Bu gradyanlar ortalanır. Bu yöntem, 8.7'deki gradyan biriktirme fikrinin cihazlar arasına yayılmış hâlidir (veri paralelliği, <i>data parallelism</i>). Tek GPU'lu bir laboratuvarda büyük bir modeli ince ayarlamak (fine-tuning) isteyen bir araştırmacı, aynı etkili batch'e ulaşabilir. Bunun için üç yöntem birlikte kullanılır: küçük micro-batch, gradyan biriktirme ve karışık hassasiyet.
 </div>
 
 <h3>Alıştırmalar</h3>
 <ol>
 <li>$N = 10\,000$, $B = 64$ ise bir epoch kaç adımdır? <code>drop_last=True</code> ile kaç olur? <i>(Cevap: $10\,000/64 = 156.25$ → 157 adım; son batch $10\,000 - 156\cdot64 = 16$ örnek. <code>drop_last=True</code> ile 156 adım.)</i></li>
 <li>Referans $B=128$, $\eta=0.05$. Lineer kurala göre $B=512$ için $\eta$ kaç olmalıdır? <i>(Cevap: $k=4$ → $\eta = 0.2$.)</i></li>
-<li>Tek-örnek gradient std'si $\sigma = 1.2$. Gradient std'sinin $0.1$'in altına inmesi için en küçük $B$ nedir? <i>(Cevap: $1.2/\sqrt{B} &lt; 0.1 \Rightarrow \sqrt{B} &gt; 12 \Rightarrow B &gt; 144$; $B = 145$. Pratikte 2'nin kuvveti olarak 256 seçilir.)</i></li>
+<li>Tek-örnek gradyan std'si $\sigma = 1.2$. Gradyan std'sinin $0.1$'in altına inmesi için en küçük $B$ nedir? <i>(Cevap: $1.2/\sqrt{B} &lt; 0.1 \Rightarrow \sqrt{B} &gt; 12 \Rightarrow B &gt; 144$; $B = 145$. Pratikte 2'nin kuvveti olarak 256 seçilir.)</i></li>
 </ol>
 
 <h2>📋 Bölüm Özeti</h2>
 
 <table>
 <tr><th>Konu</th><th>Anahtar Kural</th><th>Pratik etki</th></tr>
-<tr><td>Gradient gürültüsü</td><td>$\sigma_B = \sigma/\sqrt{B}$</td><td>4× B → 2× az gürültü</td></tr>
-<tr><td>Bellek</td><td>$\propto B \times \text{aktivasyon}$</td><td>Lineer artış</td></tr>
-<tr><td>Per-sample zaman</td><td>küçük B'de yüksek, plato</td><td>B=64 sweet spot</td></tr>
-<tr><td>Lineer scaling</td><td>$\eta \propto B$ (B≤8K)</td><td>~aynı epoch sayısı</td></tr>
-<tr><td>Warmup</td><td>0 → η linear, $T_w$ adım</td><td>Büyük B'de zorunlu</td></tr>
-<tr><td>Sharp vs flat</td><td>Büyük B → sharp → kötü genelleme</td><td>SGD gürültüsü düzenleyici</td></tr>
-<tr><td>Grad accumulation</td><td>$k$ micro-batch → 1 adım</td><td>Bellek-bağımsız büyük etkili B</td></tr>
+<tr><td>Gradyan gürültüsü</td><td>$\sigma_B = \sigma/\sqrt{B}$</td><td>4 kat B → 2 kat az gürültü</td></tr>
+<tr><td>Bellek</td><td>$\propto B \times \text{aktivasyon}$</td><td>Doğrusal artış</td></tr>
+<tr><td>Örnek başına süre</td><td>küçük B'de yüksek, plato</td><td>B=64 uygun nokta</td></tr>
+<tr><td>Lineer scaling</td><td>$\eta \propto B$ (B≤8K)</td><td>Yaklaşık aynı epoch sayısı</td></tr>
+<tr><td>Warmup</td><td>0'dan η'ya lineer, $T_w$ adım</td><td>Büyük B'de gereklidir</td></tr>
+<tr><td>Sharp vs flat</td><td>Büyük B → sharp → kötü genelleme</td><td>SGD gürültüsü düzenleyicidir</td></tr>
+<tr><td>Gradyan biriktirme</td><td>$k$ micro-batch → 1 adım</td><td>Bellekten bağımsız büyük etkili B</td></tr>
 </table>
 
 <div class="info-box">
-<b>Sonraki Bölüm:</b> Modül 9'da <b>Learning Rate Scheduling</b>'i göreceğiz: step decay, exponential, cosine annealing, OneCycle, warm restart — eğitim sırasında lr'yi nasıl değiştireceğiz?
+<b>Sonraki Bölüm:</b> Modül 9'da öğrenme oranı zamanlamasını (learning rate scheduling) ele alacağız: step decay, exponential, cosine annealing, OneCycle ve warm restart. Eğitim sırasında öğrenme oranı nasıl değiştirilir?
 </div>
 
 <p style="margin-top:32px;">
@@ -724,7 +724,7 @@ loader = DataLoader(
 </p>
 
             </div>
-        </article>
+</article>
       </div>
     </div>
 

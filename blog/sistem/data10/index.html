@@ -99,16 +99,16 @@
           <div class="container">
 <div class="hedef-kutu"><b>🎯 Bu derste:</b>
 <ul>
-  <li>Sandbox (kum havuzu) fikrini ve Linux'ta onu oluşturan üç yapı taşını (namespace, cgroup, seccomp) açıklayabilmek,</li>
-  <li>Linux namespace türlerini ve neyi yalıttıklarını sayabilmek, cgroup v2 limitlerini hesaplayabilmek,</li>
-  <li>Bir Docker konteynerini güvenli bayraklarla (cap-drop, read-only, no-new-privileges, rootless) çalıştırabilmek,</li>
-  <li>Konteyner ile VM arasındaki izolasyon farkını ve gVisor, Kata, Firecracker'ın bu boşluğu nasıl kapattığını bilmek.</li>
+  <li>Sandbox (kum havuzu) kavramını ve Linux'ta onu oluşturan üç yapı taşını (namespace, cgroup, seccomp) açıklayabilmek.</li>
+  <li>Linux namespace türlerini ve her birinin neyi yalıttığını sayabilmek. cgroup v2 limitlerini hesaplayabilmek.</li>
+  <li>Bir Docker konteynerini güvenli bayraklarla (cap-drop, read-only, no-new-privileges, rootless) çalıştırabilmek.</li>
+  <li>Konteyner ile VM arasındaki izolasyon farkını bilmek. gVisor, Kata ve Firecracker'ın bu farkı nasıl kapattığını bilmek.</li>
 </ul></div>
 
-<h3>💡 Sezgi — Konteyner bir "kutu" değil, bir "perde"dir</h3>
-<p><b>Sandbox</b> (kum havuzu), güvenilmeyen veya ele geçirilebilecek kodu, sistemin geri kalanına sınırlı erişimle çalıştıran yalıtım ortamıdır. Sanal makine (VM), donanımı taklit eden ayrı bir kernel çalıştırır; <b>konteyner</b> ise ayrı bir kernel <i>değildir</i>: aynı host kernel'i üzerinde çalışan sıradan süreçlerdir, yalnızca kernel onlara dünyanın daraltılmış bir görünümünü sunar. Bu yüzden konteyner güvenliğinin özü şudur: <b>tüm konteynerler tek bir kernel'i paylaşır</b>; kernel'deki bir açık, tüm sınırları aşmak (container escape) için yeterli olabilir. Savunma, bu paylaşılan yüzeyi katman katman daraltmaktır.</p>
-<div class="ornek"><div class="ornek-baslik">Benzetme — Ortak bina, ayrı daireler</div>
-<p>Bir apartmanda her dairenin kendi kapısı ve sayacı vardır (namespace ve cgroup); ama hepsi aynı binanın elektrik hattını ve çatısını paylaşır (paylaşılan kernel). Bir dairedeki kısa devre tüm binayı etkileyebileceği için yalnızca daire kapılarını sağlamlaştırmak yetmez; binanın kendisi de denetlenmelidir.</p></div>
+<h3>💡 Temel fikir — Konteyner ayrı bir kernel değildir</h3>
+<p><b>Sandbox</b> (kum havuzu), güvenilmeyen veya ele geçirilebilecek kodu sistemin geri kalanına sınırlı erişimle çalıştıran yalıtım ortamıdır. Sanal makine (VM) kendi kernel'ini çalıştırır. <b>Konteyner</b> ise ayrı bir kernel içermez. Konteyner, host kernel'i üzerinde çalışan sıradan süreçlerdir. Kernel yalnızca onlara daraltılmış bir görünüm sunar. Bu nedenle konteyner güvenliğinin özü şudur: <b>tüm konteynerler tek bir kernel'i paylaşır</b>. Kernel'deki bir açık, tüm sınırları aşmak (container escape) için yeterli olabilir. Savunma, bu paylaşılan yüzeyi katman katman daraltmaktır.</p>
+<div class="ornek"><div class="ornek-baslik">Örnek — Paylaşılan kernel</div>
+<p>Her konteynerin kendi namespace'i ve cgroup limiti vardır. Ancak hepsi aynı host kernel'ini kullanır. Bir kernel hatası tüm konteynerleri etkileyebilir. Bu yüzden yalnızca konteyner ayarlarını sertleştirmek yetmez. Host kernel'i de güncel tutulmalıdır.</p></div>
 <div class="viz-card">
   <div class="viz-title">🧱 Konteyner Sandbox'ının Katmanları</div>
   <svg class="viz-svg" viewBox="0 0 640 270" xmlns="http://www.w3.org/2000/svg">
@@ -125,15 +125,15 @@
 </div>
 
 <h3>🪟 Linux Namespace'leri</h3>
-<p><b>Namespace</b> (ad alanı), bir global sistem kaynağını sarmalayıp içindeki süreçlere o kaynağın <i>kendine ait ayrı bir kopyası</i> varmış gibi gösteren kernel özelliğidir. Linux'ta 8 tür vardır:</p>
+<p><b>Namespace</b> (ad alanı), bir global sistem kaynağını sarar. İçindeki süreçlere o kaynağın kendine ait bir kopyası varmış gibi görünür. Linux'ta 8 tür vardır:</p>
 <table>
   <tr><th>Namespace</th><th>Yalıttığı kaynak</th><th>Güvenlik etkisi</th></tr>
-  <tr><td><b>mnt</b></td><td>Bağlama noktaları (mount) / dosya sistemi ağacı</td><td>Konteyner host dosyalarını görmez (kendi kök dizini)</td></tr>
-  <tr><td><b>pid</b></td><td>Süreç numaraları</td><td>Konteyner içinde ilk süreç PID 1; host süreçleri görünmez, sinyal gönderilemez</td></tr>
-  <tr><td><b>net</b></td><td>Ağ arayüzleri, IP, port, routing, firewall</td><td>Kendi ağ yığını; host'un portlarına doğrudan erişemez</td></tr>
-  <tr><td><b>ipc</b></td><td>System V IPC, POSIX mesaj kuyrukları</td><td>Paylaşımlı bellekle başka süreçlere sızma engellenir</td></tr>
-  <tr><td><b>uts</b></td><td>Hostname ve domain adı</td><td>Konteyner kendi hostname'ini değiştirebilir, host'unkini değil</td></tr>
-  <tr><td><b>user</b></td><td>UID/GID eşlemesi</td><td>İçeride root (UID 0), dışarıda yetkisiz kullanıcı (ör. UID 100000) — en önemli savunmalardan</td></tr>
+  <tr><td><b>mnt</b></td><td>Bağlama noktaları (mount) / dosya sistemi ağacı</td><td>Konteyner host dosyalarını görmez (kendi kök dizini vardır)</td></tr>
+  <tr><td><b>pid</b></td><td>Süreç numaraları</td><td>Konteyner içindeki ilk süreç PID 1'dir. Host süreçleri görünmez, onlara sinyal gönderilemez</td></tr>
+  <tr><td><b>net</b></td><td>Ağ arayüzleri, IP, port, yönlendirme, güvenlik duvarı</td><td>Kendi ağ yığınını kullanır. Host'un portlarına doğrudan erişemez</td></tr>
+  <tr><td><b>ipc</b></td><td>System V IPC, POSIX mesaj kuyrukları</td><td>Paylaşımlı bellek yoluyla başka süreçlere sızma engellenir</td></tr>
+  <tr><td><b>uts</b></td><td>Hostname ve domain adı</td><td>Konteyner kendi hostname'ini değiştirir, host'unkini değiştirmez</td></tr>
+  <tr><td><b>user</b></td><td>UID/GID eşlemesi</td><td>İçerideki root (UID 0), dışarıda yetkisiz kullanıcıdır (ör. UID 100000). En önemli savunmalardan biridir</td></tr>
   <tr><td><b>cgroup</b></td><td>cgroup hiyerarşisinin görünümü</td><td>Host'un cgroup yapısı gizlenir</td></tr>
   <tr><td><b>time</b></td><td>CLOCK_MONOTONIC / BOOTTIME saatleri</td><td>Konteyner kendi açılış süresini görür (kernel 5.6+)</td></tr>
 </table>
@@ -153,15 +153,15 @@ ps -eo pid,cmd | grep [n]ginx
 # Konteyner içinden bakış: aynı süreç genellikle PID 1 olarak görünür (pid namespace)
 # docker top, konteynerin süreçlerini host PID'leriyle listeler:
 docker top web</code></pre>
-<p>Süreç tek ve aynıdır; yalnızca görünürlüğü farklıdır. Olay incelemesinde host PID'i (örnekte 4321) ile konteyner içi PID'i (1) karıştırmamak gerekir; <code>docker top</code> konteyner süreçlerinin host'taki numaralarını verir.</p>
-<div class="sonuc"><b>Sonuç:</b> Namespace süreci gizlemez, yalnızca farklı bir görünüm sunar. Yalıtılmış süreç aynı kernel üzerinde çalışmaya devam eder.</div></div>
+<p>Süreç tek ve aynıdır. Yalnızca görünürlüğü farklıdır. Olay incelemesinde host PID'i (örnekte 4321) ile konteyner içi PID'i (1) karıştırmayın. <code>docker top</code>, konteyner süreçlerinin host'taki numaralarını verir.</p>
+<div class="sonuc"><b>Sonuç:</b> Namespace süreci gizlemez. Yalnızca farklı bir görünüm sunar. Yalıtılmış süreç aynı kernel üzerinde çalışmaya devam eder.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek — UTS namespace ile hostname izolasyonu</div>
-<p>Aşağıdaki komut yalnızca yeni bir UTS namespace içinde hostname değiştirir; host'un adı değişmez (çıktılar örnek amaçlıdır):</p>
+<p>Aşağıdaki komut yalnızca yeni bir UTS namespace içinde hostname değiştirir. Host'un adı değişmez. Çıktılar örnek amaçlıdır:</p>
 <pre><code>hostname                                               # sunucu-adi  (host)
 sudo unshare --uts bash -c 'hostname kutu; hostname'   # kutu
 hostname                                               # sunucu-adi  (değişmedi)</code></pre>
-<div class="sonuc"><b>Sonuç:</b> UTS namespace yalnızca kendi görünümünü ayırır. Konteynerlerin kendi hostname'ini taşıyabilmesinin nedeni budur.</div></div>
+<div class="sonuc"><b>Sonuç:</b> UTS namespace yalnızca kendi görünümünü ayırır. Konteynerler kendi hostname'ini bu sayede taşıyabilir.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek — Sistemdeki net namespace'leri listelemek</div>
 <pre><code>sudo lsns -t net
@@ -169,16 +169,16 @@ hostname                                               # sunucu-adi  (değişmed
 #         NS TYPE NPROCS   PID USER   COMMAND
 # 4026531840 net      98     1 root   /sbin/init
 # 4026532315 net       3  2210 100000 nginx: master process</code></pre>
-<p>Her satır bir net namespace'tir; NPROCS o namespace'teki süreç sayısını verir. Konteyner içindeki nginx, host'un ana ağ namespace'inden farklı bir namespace'te (ayrı ağ yığını) çalıştığı için ayrı bir satır olarak görünür.</p>
+<p>Her satır bir net namespace'tir. NPROCS, o namespace'teki süreç sayısını verir. Konteyner içindeki nginx, host'un ana ağ namespace'inden farklı bir namespace'te çalıştığı için ayrı bir satır olarak görünür.</p>
 <div class="sonuc"><b>Sonuç:</b> <code>lsns</code>, konteynerlerin hangi namespace'lerde yalıtıldığını doğrulamak için hızlı bir kontroldür.</div></div>
 
 <h3>📊 cgroups v2 — Kaynak Limitleri</h3>
-<p><b>cgroup</b> (control group), süreç gruplarının kaynak kullanımını sınırlayan ve ölçen kernel mekanizmasıdır. Güvenlik açısından amacı <b>erişilebilirliği</b> korumaktır: ele geçirilen bir konteyner fork bomb veya bellek tüketimiyle host'u ve komşu konteynerleri çökertememelidir. cgroup v2'de tüm denetleyiciler <code>/sys/fs/cgroup</code> altında tek bir hiyerarşidedir.</p>
+<p><b>cgroup</b> (control group), süreç gruplarının kaynak kullanımını sınırlar ve ölçer. Güvenlik açısından amacı <b>erişilebilirliği</b> korumaktır. Ele geçirilen bir konteyner fork bomb veya bellek tüketimiyle host'u ve komşu konteynerleri çökertememelidir. cgroup v2'de tüm denetleyiciler <code>/sys/fs/cgroup</code> altında tek bir hiyerarşidedir.</p>
 <table>
   <tr><th>Dosya</th><th>Biçim</th><th>Anlamı</th></tr>
   <tr><td><code>cpu.max</code></td><td><code>KOTA PERİYOT</code> (µs)</td><td>Her PERİYOT'ta en fazla KOTA kadar CPU zamanı. <code>50000 100000</code> = 0,5 CPU</td></tr>
-  <tr><td><code>memory.max</code></td><td>bayt</td><td>Sert bellek limiti; aşılırsa grup içinde OOM killer çalışır</td></tr>
-  <tr><td><code>pids.max</code></td><td>sayı</td><td>Gruptaki en fazla süreç/thread sayısı — fork bomb'a karşı</td></tr>
+  <tr><td><code>memory.max</code></td><td>bayt</td><td>Sert bellek limiti. Aşılırsa grup içinde OOM killer çalışır</td></tr>
+  <tr><td><code>pids.max</code></td><td>sayı</td><td>Gruptaki en fazla süreç/thread sayısı. Fork bomb'a karşı kullanılır</td></tr>
   <tr><td><code>io.max</code></td><td><code>MAJ:MIN rbps=… wbps=…</code></td><td>Disk okuma/yazma hız limiti</td></tr>
 </table>
 <pre><code># Docker'da aynı limitler bayraklarla verilir
@@ -187,19 +187,19 @@ docker run --cpus=1.5 --memory=512m --pids-limit=200 nginx
 cat /sys/fs/cgroup/system.slice/docker-&lt;ID&gt;.scope/cpu.max     # 150000 100000
 cat /sys/fs/cgroup/system.slice/docker-&lt;ID&gt;.scope/pids.max    # 200</code></pre>
 
-<p><b>Konteyner mi, sanal makine mi? — bir benzetme:</b> Konteynerler aynı apartmandaki daireler gibidir: her dairenin kendi kapısı ve kilidi (namespace), kendi sayaç limiti (cgroup) vardır, ama hepsi aynı temel ve taşıyıcı duvarlar üzerinde durur. Bu ortak yapı, paylaşılan <b>kernel</b>'dir. Temelde bir çatlak (kernel açığı) varsa bütün daireler etkilenir. Sanal makineler (VM) ise ayrı müstakil evler gibidir: her birinin kendi temeli (kendi kernel'i) vardır ve aralarında yalnızca hypervisor'ın çizdiği arsa sınırı bulunur. Konteyner saniyenin altında başlar ve neredeyse hiç ek yük getirmez; VM daha ağırdır ama saldırı yüzeyi (hypervisor arayüzü) çok daha dardır. Aşağıda göreceğin gVisor ve Firecracker, bu iki dünyanın arasında bir denge arar.</p>
+<p><b>Konteyner mi, sanal makine mi?</b> Konteyner, host kernel'ini paylaşır. Her konteynerin kendi namespace'i ve cgroup limiti vardır. Kernel'de bir açık varsa tüm konteynerler etkilenebilir. Sanal makine ise kendi kernel'ini çalıştırır. Sınırı hypervisor sağlar. Konteyner saniyenin altında başlar ve neredeyse hiç ek yük getirmez. VM daha ağırdır, ancak saldırı yüzeyi (hypervisor arayüzü) daha dardır. Aşağıda göreceksiniz gVisor ve Firecracker, bu iki yaklaşım arasında denge arar.</p>
 <div class="ornek"><div class="ornek-baslik">Örnek — Bellek ve süreç sınırı</div>
-<p><code>docker run --memory=256m --pids-limit=100 alpine sleep 3600</code> komutunun oluşturduğu cgroup değerleri (cgroup v2, systemd sürücüsü; yol konteyner kimliğine göre değişir) şöyledir:</p>
+<p><code>docker run --memory=256m --pids-limit=100 alpine sleep 3600</code> komutunun oluşturduğu cgroup değerleri şöyledir (cgroup v2, systemd sürücüsü; yol konteyner kimliğine göre değişir):</p>
 <pre><code>cat /sys/fs/cgroup/system.slice/docker-&lt;ID&gt;.scope/memory.max   # 268435456
 cat /sys/fs/cgroup/system.slice/docker-&lt;ID&gt;.scope/pids.max     # 100</code></pre>
-<p>256 MiB = 256 × 1024 × 1024 = 268435456 bayt. Gruptaki süreç sayısı 100'e ulaştığında yeni <code>fork()</code> çağrıları hata alır; bellek sınırı aşılırsa grup içindeki süreç OOM killer ile sonlandırılır.</p>
-<div class="sonuc"><b>Sonuç:</b> Cgroup değerleri bayt ve sayı olarak yazılır; limitler konteynerin host'a zarar vermesini sınırlar.</div></div>
+<p>256 MiB = 256 × 1024 × 1024 = 268435456 bayt. Süreç sayısı 100'e ulaştığında yeni <code>fork()</code> çağrıları hata alır. Bellek sınırı aşılırsa grup içindeki süreç OOM killer ile sonlandırılır.</p>
+<div class="sonuc"><b>Sonuç:</b> Cgroup değerleri bayt ve sayı olarak yazılır. Limitler, konteynerin host'a vereceği zararı sınırlar.</div></div>
 
-<div class="ornek"><div class="ornek-baslik">Benzetme — Kantin tepsisi kotası</div>
-<p>Okul kantininde bir sınıfa toplam en fazla otuz tepsi veriliyorsa (pids.max), o sınıf tüm tepsileri kapıp kantini boşaltamaz. Kota, diğer sınıfların hizmet almaya devam etmesini sağlar; bu yüzden fork bomb'a ve bellek tüketimine karşı cgroup limitleri ilk savunma hatlarından biridir.</p></div>
+<div class="ornek"><div class="ornek-baslik">Örnek — Süreç sayısı kotası</div>
+<p><code>pids.max</code> değeri 30 olan bir grup en fazla 30 süreç açabilir. 31. <code>fork()</code> çağrısı hata alır. Diğer gruplar bu sınırdan etkilenmez. Fork bomb'a karşı cgroup limitleri ilk savunma hatlarıdır.</p></div>
 
 <h3>⚙️ seccomp ve Capabilities (konteyner bağlamında)</h3>
-<p><b>seccomp-BPF</b> (7. ders), bir sürecin hangi sistem çağrılarını yapabileceğini filtreler. Docker, varsayılan olarak yaklaşık 300+ syscall'dan riskli olan birkaç düzinesini (ör. <code>kexec_load</code>, <code>open_by_handle_at</code>, <code>add_key</code>, çoğu durumda <code>mount</code>) engelleyen bir izin listesi profiliyle çalışır. <b>Capabilities</b> ise root yetkisini parçalara böler; Docker varsayılanda 14 kadar capability bırakır, <code>CAP_SYS_ADMIN</code> gibi tehlikelileri vermez.</p>
+<p><b>seccomp-BPF</b> (7. ders), bir sürecin hangi sistem çağrılarını yapabileceğini filtreler. Docker, varsayılan olarak 300'den fazla syscall'dan riskli olan birkaç düzinesini engelleyen bir izin listesi profiliyle çalışır. Engellenen örnekler: <code>kexec_load</code>, <code>open_by_handle_at</code>, <code>add_key</code> ve çoğu durumda <code>mount</code>. <b>Capabilities</b> ise root yetkisini parçalara böler. Docker, varsayılanda yaklaşık 14 capability bırakır. <code>CAP_SYS_ADMIN</code> gibi tehlikeli olanları vermez.</p>
 <pre><code># Özel seccomp profili (izin listesi mantığı, kısaltılmış)
 {
   "defaultAction": "SCMP_ACT_ERRNO",
@@ -219,11 +219,11 @@ docker run --rm alpine sh -c 'grep Cap /proc/self/status'</code></pre>
 # CapEff:  0000000000000000                (tipik çıktı)
 docker run --rm alpine mount -t tmpfs none /mnt
 # İzin hatası beklenir (ör. "permission denied"): mount için gereken CAP_SYS_ADMIN yok</code></pre>
-<p>İlk komutta etkin capability kümesi tamamen boştur. İkinci komut, varsayılan profilde bulunmayan bir yetkiyi (mount) gerektirdiği için reddedilir. Uygulama gerçekten bir yetkiye ihtiyaç duyuyorsa, onu <code>--cap-add</code> ile tek tek eklemek gerekir.</p>
-<div class="sonuc"><b>Sonuç:</b> <code>--cap-drop ALL</code> ile başlayıp yalnızca gerekli yetkiyi eklemek en az yetki ilkesinin uygulamasıdır.</div></div>
+<p>İlk komutta etkin capability kümesi tamamen boştur. İkinci komut, varsayılan profilde bulunmayan bir yetkiyi (mount için CAP_SYS_ADMIN) gerektirdiği için reddedilir. Uygulama gerçekten bir yetkiye ihtiyaç duyuyorsa, onu <code>--cap-add</code> ile tek tek ekleyin.</p>
+<div class="sonuc"><b>Sonuç:</b> <code>--cap-drop ALL</code> ile başlayıp yalnızca gerekli yetkiyi eklemek, en az yetki ilkesinin uygulamasıdır.</div></div>
 
-<div class="ornek"><div class="ornek-baslik">Benzetme — Kapıdaki izin listesi</div>
-<p>Bir binanın güvenlik görevlisi, listesinde olmayan kişileri içeri almaz. seccomp profili de aynı işi yapar: listede olmayan bir sistem çağrısı (ör. <code>kexec_load</code>) kernel'e ulaşmadan reddedilir. Görevli kimin içeri girdiğine bakar, seccomp de hangi çağrının yapılabileceğine bakar.</p></div>
+<div class="ornek"><div class="ornek-baslik">Örnek — Seccomp izin listesi</div>
+<p>seccomp profili, listesinde olmayan bir sistem çağrısını (ör. <code>kexec_load</code>) kernel'e ulaşmadan reddeder. Yalnızca listedeki çağrılara izin verilir. Capabilities ise sürecin hangi yetkilere sahip olduğunu belirler.</p></div>
 
 <h3>🐳 Docker Sertleştirme</h3>
 <pre><code>docker run -d --name web \
@@ -237,24 +237,24 @@ docker run --rm alpine mount -t tmpfs none /mnt
   -p 443:8443 \
   ornek/web:1.4.2@sha256:&lt;digest&gt;</code></pre>
 <ul>
-  <li><code>--user 10001:10001</code>: konteyner içinde root olarak çalışma.</li>
-  <li><code>--read-only</code> + <code>--tmpfs /tmp</code>: kök dosya sistemi salt-okunur; yalnızca geçici, çalıştırılamaz (noexec) bir /tmp yazılabilir.</li>
-  <li><code>--cap-drop ALL</code>: tüm capability'leri at. Uygulama konteyner içinde 1024 üstü bir portu (8443) dinler, host'un 443'üne <code>-p 443:8443</code> ile yönlendirilir; böylece <code>NET_BIND_SERVICE</code> bile gerekmez. (Root olmayan kullanıcıyla <code>--cap-add</code> edilen yetkiler çoğu durumda etkin kümeye geçmez; düşük port gerekiyorsa bu yüzden port yönlendirme daha temiz çözümdür.)</li>
+  <li><code>--user 10001:10001</code>: Konteyner root olmayan bir kullanıcıyla çalışır.</li>
+  <li><code>--read-only</code> + <code>--tmpfs /tmp</code>: Kök dosya sistemi salt okunurdur. Yalnızca geçici ve çalıştırılamaz (noexec) bir /tmp yazılabilir.</li>
+  <li><code>--cap-drop ALL</code>: Tüm capability'leri kaldırır. Uygulama 1024 üstü bir portu (8443) dinler. Host'un 443 portu <code>-p 443:8443</code> ile yönlendirilir. Bu nedenle <code>NET_BIND_SERVICE</code> gerekmez. (Root olmayan kullanıcıya <code>--cap-add</code> ile verilen yetkiler çoğu durumda etkin kümeye geçmez. Düşük port gerekiyorsa port yönlendirme daha temiz çözümdür.)</li>
   <li><code>no-new-privileges</code>: SUID binary veya dosya capability'si ile yetki yükseltme engellenir.</li>
   <li><code>--pids-limit / --memory / --cpus</code>: cgroup limitleri.</li>
-  <li><code>@sha256:…</code>: değişebilen etiket yerine değişmez imaj özeti (digest).</li>
+  <li><code>@sha256:…</code>: Değişebilen etiket yerine değişmez imaj özeti (digest) kullanılır.</li>
 </ul>
 <table>
   <tr><th>Tehlikeli ayar</th><th>Neden tehlikeli</th></tr>
-  <tr><td><code>--privileged</code></td><td>Tüm capability'ler, tüm cihazlar, seccomp/AppArmor kapalı — fiilen host root'u</td></tr>
-  <tr><td><code>-v /var/run/docker.sock:/var/run/docker.sock</code></td><td>Docker API'sine erişen, istediği ayarla yeni konteyner başlatıp host'u ele geçirebilir</td></tr>
-  <tr><td><code>-v /:/host</code></td><td>Host dosya sistemi tamamen açık</td></tr>
+  <tr><td><code>--privileged</code></td><td>Tüm capability'ler ve tüm cihazlar açılır. Seccomp ve AppArmor kapanır. Fiilen host root'u demektir</td></tr>
+  <tr><td><code>-v /var/run/docker.sock:/var/run/docker.sock</code></td><td>Docker API'sine erişim sağlar. Konteyner, istediği ayarla yeni konteyner başlatıp host'u ele geçirebilir</td></tr>
+  <tr><td><code>-v /:/host</code></td><td>Host dosya sistemi tamamen açılır</td></tr>
   <tr><td><code>--pid=host</code>, <code>--net=host</code></td><td>İlgili namespace yalıtımı tamamen kalkar</td></tr>
-  <tr><td><code>--cap-add SYS_ADMIN</code></td><td>"Yeni root": mount, namespace, bpf gibi onlarca işlem</td></tr>
+  <tr><td><code>--cap-add SYS_ADMIN</code></td><td>Yeni root gibi davranır: mount, namespace, bpf gibi onlarca işlem yapılabilir</td></tr>
 </table>
-<p><b>Rootless Docker/Podman:</b> Docker daemon'u ve konteynerler sıradan bir kullanıcı olarak, user namespace içinde çalışır. Bir kaçış olsa bile saldırgan host'ta yalnızca o yetkisiz kullanıcı olur. <b>userns-remap</b> ise daemon root'ken konteynerdeki UID 0'ı host'ta yüksek bir yetkisiz UID'e eşler.</p>
+<p><b>Rootless Docker/Podman:</b> Docker daemon'u ve konteynerler sıradan bir kullanıcı olarak, user namespace içinde çalışır. Kaçış olsa bile saldırgan host'ta yalnızca bu yetkisiz kullanıcı olur. <b>userns-remap</b> ise daemon root iken konteynerdeki UID 0'ı host'ta yüksek bir yetkisiz UID'e eşler.</p>
 
-<p><b>Neden <code>docker</code> grubuna üye olmak root olmaktır?</b> Docker daemon'u (rootless kurulum hariç) root olarak çalışır ve <code>/var/run/docker.sock</code> soketine erişebilen herkesin emirlerini yerine getirir. Bu gruptaki bir kullanıcı <code>docker run -v /:/host --privileged …</code> ile host'un tüm dosya sistemini bir konteynere bağlayıp istediği değişikliği yapabilir. Bu yüzden <code>docker</code> grup üyeliği, denetimlerde <code>sudo</code> yetkisiyle aynı ağırlıkta değerlendirilmelidir. Örnek 4'te docker.sock'un konteynere bağlanmasının kritik bulgu sayılmasının nedeni de budur.</p>
+<p><b>Neden <code>docker</code> grubuna üye olmak root olmaktır?</b> Docker daemon'u (rootless kurulum hariç) root olarak çalışır. <code>/var/run/docker.sock</code> soketine erişebilen herkesin komutlarını yerine getirir. Bu gruptaki bir kullanıcı <code>docker run -v /:/host --privileged …</code> komutuyla host'un tüm dosya sistemini bir konteynere bağlayabilir ve istediği değişikliği yapabilir. Bu nedenle denetimlerde docker grup üyeliği, <code>sudo</code> yetkisiyle aynı ağırlıkta değerlendirilmelidir. Örnek 4'te docker.sock bağlamasının kritik bulgu sayılmasının nedeni budur.</p>
 <pre><code># Denetim: çalışan konteynerlerde tehlikeli ayar var mı?
 docker inspect --format '{{.Name}} priv={{.HostConfig.Privileged}} caps={{.HostConfig.CapAdd}} ro={{.HostConfig.ReadonlyRootfs}} user={{.Config.User}}' $(docker ps -q)
 # Otomatik denetim: CIS Docker Benchmark betiği
@@ -265,49 +265,49 @@ docker run --rm --net host --pid host --userns host --cap-add audit_control \
 <h3>🛡️ Daha Güçlü İzolasyon: gVisor, Kata, Firecracker</h3>
 <table>
   <tr><th>Teknoloji</th><th>Nasıl çalışır?</th><th>Güçlü yanı</th><th>Bedeli</th></tr>
-  <tr><td><b>runc</b> (varsayılan)</td><td>Namespace + cgroup + seccomp; host kernel doğrudan</td><td>En hızlı, en uyumlu</td><td>Kernel açığı = kaçış riski</td></tr>
-  <tr><td><b>gVisor</b> (runsc)</td><td>Kullanıcı alanında Go ile yazılmış bir "kernel" (Sentry) syscall'ları yakalar ve kendisi işler; host'a çok daha az syscall gider</td><td>Host kernel saldırı yüzeyi büyük ölçüde küçülür</td><td>Syscall yoğun işlerde yavaşlık, bazı uyumsuzluklar</td></tr>
-  <tr><td><b>Kata Containers</b></td><td>Her konteyner (pod) hafif bir VM içinde, kendi kernel'iyle</td><td>Donanım sanallaştırma sınırı (VM düzeyi izolasyon)</td><td>Bellek/başlatma maliyeti</td></tr>
-  <tr><td><b>Firecracker</b></td><td>Minimal cihaz modeli olan microVM monitörü (AWS Lambda/Fargate)</td><td>~125 ms açılış, küçük saldırı yüzeyi</td><td>Sınırlı cihaz desteği</td></tr>
+  <tr><td><b>runc</b> (varsayılan)</td><td>Namespace, cgroup ve seccomp. Host kernel doğrudan kullanılır</td><td>En hızlı, en uyumlu</td><td>Kernel açığı, kaçış riski</td></tr>
+  <tr><td><b>gVisor</b> (runsc)</td><td>Kullanıcı alanında Go ile yazılmış bir "kernel" (Sentry) syscall'ları yakalar ve kendisi işler. Host'a çok daha az syscall gider</td><td>Host kernel saldırı yüzeyi büyük ölçüde küçülür</td><td>Syscall yoğun işlerde yavaşlık, bazı uyumsuzluklar</td></tr>
+  <tr><td><b>Kata Containers</b></td><td>Her konteyner (pod) hafif bir VM içinde, kendi kernel'iyle çalışır</td><td>Donanım sanallaştırma sınırı (VM düzeyi izolasyon)</td><td>Bellek ve başlatma maliyeti</td></tr>
+  <tr><td><b>Firecracker</b></td><td>Minimal cihaz modeli olan microVM monitörü (AWS Lambda/Fargate)</td><td>Yaklaşık 125 ms açılış, küçük saldırı yüzeyi</td><td>Sınırlı cihaz desteği</td></tr>
 </table>
-<p><b>Chrome sandbox</b> da aynı fikirleri kullanır: her sekmenin render süreci user/pid/net namespace'leri ve sıkı bir seccomp filtresiyle yalıtılır; dosya veya ağ erişimi gerektiğinde ayrıcalıklı "broker" sürecine IPC ile istek gönderir. Bu, <i>ayrıcalık ayrımı</i> (privilege separation) ilkesinin klasik örneğidir.</p>
+<p><b>Chrome sandbox</b> de aynı ilkeleri kullanır. Her sekmenin render süreci user, pid ve net namespace'leriyle ve sıkı bir seccomp filtresiyle yalıtılır. Dosya veya ağ erişimi gerektiğinde süreç, ayrıcalıklı "broker" sürecine IPC ile istek gönderir. Bu, <i>ayrıcalık ayrımı</i> (privilege separation) ilkesinin klasik örneğidir.</p>
 <div class="ornek"><div class="ornek-baslik">Örnek — Aynı komut, iki çekirdek</div>
 <pre><code>docker run --rm alpine uname -r                    # host çekirdeği (ör. 6.8.0-45-generic)
 docker run --rm --runtime=runsc alpine uname -r    # gVisor: sabit, sahte bir sürüm (ör. 4.4.0)</code></pre>
-<p>gVisor ile çalışan konteyner, host çekirdeğinin sürümünü değil, kendi kullanıcı alanı çekirdeğinin (Sentry) bildirdiği sürümü görür. Bu, uygulamanın syscall'larının büyük bölümünün host kernel'e ulaşmadan gVisor tarafından karşılandığının basit bir işaretidir. (Komutun çalışması için <code>runsc</code> kurulu ve Docker'a runtime olarak tanımlı olmalıdır; çıktı sürüme göre değişebilir.)</p>
-<div class="sonuc"><b>Sonuç:</b> İki sürüm farklıysa, syscall'lar farklı bir kernel katmanında işleniyor demektir; saldırı yüzeyi host kernel'e karşı daralır.</div></div>
+<p>gVisor ile çalışan konteyner, host kernel'inin sürümünü değil, kendi kullanıcı alanı kernel'inin (Sentry) bildirdiği sürümü görür. Bu, syscall'ların büyük bölümünün host kernel'e ulaşmadan gVisor tarafından karşılandığının basit bir işaretidir. Komutun çalışması için <code>runsc</code> kurulu olmalı ve Docker'a runtime olarak tanımlanmış olmalıdır. Çıktı sürüme göre değişir.</p>
+<div class="sonuc"><b>Sonuç:</b> İki sürüm farklıysa syscall'lar farklı bir kernel katmanında işleniyor demektir. Saldırı yüzeyi host kernel'e karşı daralır.</div></div>
 
-<div class="ornek"><div class="ornek-baslik">Benzetme — Otel resepsiyonu</div>
-<p>Otelde misafir (uygulama) bina sahibiyle (host kernel) doğrudan konuşmaz; resepsiyondaki görevli (gVisor'un Sentry'si) istekleri alır, gerekli olanı kendisi yapar ve yalnızca izin verilen işleri bina yönetimine iletir. Kata ve Firecracker ise her misafire kendi ayrı dairesini (kendi kernel'ini) verir.</p></div>
+<div class="ornek"><div class="ornek-baslik">Örnek — Uygulama ile host kernel arasındaki katman</div>
+<p>Uygulama syscall'ı doğrudan host kernel'e göndermez. gVisor'un Sentry bileşeni isteği alır, gerekli işi kendisi yapar ve yalnızca izin verilen işleri host kernel'e iletir. Kata ve Firecracker ise her konteynere kendi kernel'ini verir.</p></div>
 
-<div class="antipattern"><b>❌ Anti-Pattern: "Çalışmadı, --privileged ekledim."</b> Bir konteynerin bir cihaza veya tek bir yeteneğe ihtiyacı varsa, yalnızca onu ver: <code>--device /dev/ttyUSB0</code>, <code>--cap-add NET_ADMIN</code>. <code>--privileged</code> konteyneri bir sandbox olmaktan çıkarır.</div>
+<div class="antipattern"><b>❌ Yanlış yaklaşım: "Çalışmadı, --privileged ekledim."</b> Bir konteynerin bir cihaza veya tek bir yeteneğe ihtiyacı varsa yalnızca onu verin: <code>--device /dev/ttyUSB0</code>, <code>--cap-add NET_ADMIN</code>. <code>--privileged</code>, konteyneri bir sandbox olmaktan çıkarır.</div>
 
 <div class="uh-box"><div class="uh-title">🎓 Altında Ne Var? — Neden user namespace bu kadar önemli?</div>
-<p>Konteyner kaçışlarının çoğu, konteyner içindeki root'un (UID 0) host üzerinde de UID 0 olmasından yararlanır: kaçan süreç host dosyalarına root olarak yazar. User namespace ile içerideki 0, host'ta örneğin 100000'e eşlenir; kaçan süreç host'ta hiçbir dosyanın sahibi olmayan sıradan bir kullanıcıdır. Öte yandan user namespace yetkisiz kullanıcılara kernel'in daha fazla kod yolunu (ör. ağ yapılandırması) açtığı için bazı dağıtımlar <code>kernel.unprivileged_userns_clone</code> / AppArmor kısıtlamalarıyla bunu sınırlar — her güvenlik özelliğinin kendi saldırı yüzeyi vardır.</p></div>
+<p>Konteyner kaçışlarının çoğu, konteyner içindeki root'un (UID 0) host üzerinde de UID 0 olmasından yararlanır. Kaçan süreç host dosyalarına root olarak yazar. User namespace ile içerideki 0, host'ta örneğin 100000'e eşlenir. Kaçan süreç, host'ta hiçbir dosyanın sahibi olmayan sıradan bir kullanıcı olur. Ancak user namespace, yetkisiz kullanıcılara kernel'in daha fazla kod yolunu (ör. ağ yapılandırması) açar. Bu nedenle bazı dağıtımlar <code>kernel.unprivileged_userns_clone</code> ve AppArmor kısıtlamalarıyla bunu sınırlar. Her güvenlik özelliğinin kendi saldırı yüzeyi vardır.</p></div>
 
-<p><b>Sahada — gerçek kaçışlar:</b> Konteyner izolasyonunun sınırlarını gösteren iki iyi bilinen örnek var. 2019'da açıklanan <b>CVE-2019-5736</b>, kötü niyetli bir konteynerin host'taki <code>runc</code> ikili dosyasının üzerine yazmasına ve böylece host'ta root olarak kod çalıştırmasına izin veriyordu; konteyneri root olarak çalıştırmak saldırının ön koşullarından biriydi. 2022'deki <b>Dirty Pipe</b> (CVE-2022-0847) ise bir Linux kernel açığıydı: kernel paylaşıldığı için konteyner içinden de istismar edilebiliyordu. Her iki durumda da bu dersteki katmanlar (yetkisiz kullanıcı, user namespace, salt-okunur dosya sistemi, güncel kernel) saldırıyı ya engelliyor ya da zorlaştırıyordu. Ayrıca görüntü (image) tarafında, Trivy gibi tarayıcılarla imajları bilinen açıklara karşı taramak ve sürümleri <code>@sha256</code> özetiyle sabitlemek, tedarik zinciri riskini azaltır.</p>
+<p><b>Sahada — gerçek kaçışlar:</b> İzolasyonun sınırlarını gösteren iki bilinen örnek vardır. 2019'da açıklanan <b>CVE-2019-5736</b>, kötü niyetli bir konteynerin host'taki <code>runc</code> ikili dosyasının üzerine yazmasına izin veriyordu. Böylece host'ta root olarak kod çalıştırılabiliyordu. Konteynerin root olarak çalışması saldırının ön koşullarından biriydi. 2022'deki <b>Dirty Pipe</b> (CVE-2022-0847) bir Linux kernel açığıydı. Kernel paylaşıldığı için konteyner içinden de istismar edilebiliyordu. İki durumda da bu dersteki katmanlar (yetkisiz kullanıcı, user namespace, salt okunur dosya sistemi, güncel kernel) saldırıyı engelliyor ya da zorlaştırıyordu. Ayrıca imaj tarafında Trivy gibi tarayıcılarla imajları bilinen açıklara karşı tarayın. Sürümleri <code>@sha256</code> özetiyle sabitleyin. Bu, tedarik zinciri riskini azaltır.</p>
 
 <h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
 <ul>
-  <li><b>"Konteyner bir güvenlik sınırıdır, VM kadar güçlüdür":</b> Konteynerler kernel'i paylaşır; güvenilmeyen kod için ek katman (gVisor, microVM) gerekir.</li>
-  <li><b>"Konteyner içindeki root zararsızdır":</b> User namespace kullanılmıyorsa içerideki UID 0 host'ta da UID 0'dır; bir kaçışta doğrudan host root'u elde edilir.</li>
-  <li><b><code>:latest</code> etiketine güvenmek:</b> Etiket her an başka bir imajı gösterebilir; tekrarlanabilirlik ve güvenlik için sürüm ve digest sabitlenmelidir.</li>
-  <li><b>"Küçük imaj = güvenli imaj":</b> Küçük taban imajı saldırı yüzeyini azaltır, ama uygulamanın kendi bağımlılıklarındaki açıkları gidermez; tarama yine gereklidir.</li>
+  <li><b>"Konteyner bir güvenlik sınırıdır, VM kadar güçlüdür":</b> Konteynerler kernel'i paylaşır. Güvenilmeyen kod için ek katman (gVisor veya microVM) gerekir.</li>
+  <li><b>"Konteyner içindeki root zararsızdır":</b> User namespace kullanılmıyorsa içerideki UID 0, host'ta da UID 0'dır. Kaçışta doğrudan host root'u elde edilir.</li>
+  <li><b><code>:latest</code> etiketine güvenmek:</b> Etiket her an başka bir imajı gösterebilir. Tekrarlanabilirlik ve güvenlik için sürüm ve digest sabitlenmelidir.</li>
+  <li><b>"Küçük imaj = güvenli imaj":</b> Küçük taban imajı saldırı yüzeyini azaltır. Ancak uygulamanın bağımlılıklarındaki açıkları gidermez. Tarama yine gereklidir.</li>
   <li><b>Limitsiz konteyner çalıştırmak:</b> <code>--memory</code> ve <code>--pids-limit</code> olmadan tek bir konteyner tüm host'un belleğini veya süreç tablosunu tüketebilir (Örnek 3).</li>
 </ul>
 
 <h3>✍️ Çözümlü Örnekler</h3>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 1 (Kolay) — Hangi namespace?</div>
-<p><b>Soru:</b> Hangi namespace aşağıdaki gözlemi açıklar? (a) Konteynerde <code>ps aux</code> yalnızca 3 süreç gösteriyor. (b) Konteyner 80. portu dinliyor ama host'ta 80. port boş. (c) Konteynerde <code>id</code> "uid=0(root)" diyor, host'ta aynı süreç UID 100000 görünüyor.</p>
+<p><b>Soru:</b> Hangi namespace aşağıdaki gözlemi açıklar? (a) Konteynerde <code>ps aux</code> yalnızca 3 süreç gösteriyor. (b) Konteyner 80. portu dinliyor, ama host'ta 80. port boş. (c) Konteynerde <code>id</code> "uid=0(root)" diyor. Host'ta aynı süreç UID 100000 olarak görünüyor.</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>(a) Süreç listesi daraltılmış → <b>pid</b> namespace.</li>
-  <li>(b) Ayrı ağ yığını, ayrı port uzayı → <b>net</b> namespace (host'a ulaşmak için <code>-p</code> ile port yönlendirme gerekir).</li>
-  <li>(c) UID eşlemesi → <b>user</b> namespace (rootless veya userns-remap).</li>
+  <li>(a) Süreç listesi daraltılmış. → <b>pid</b> namespace.</li>
+  <li>(b) Ayrı ağ yığını ve ayrı port uzayı. → <b>net</b> namespace. Host'a ulaşmak için <code>-p</code> ile port yönlendirme gerekir.</li>
+  <li>(c) UID eşlemesi. → <b>user</b> namespace (rootless veya userns-remap).</li>
 </ol>
 <div class="sonuc"><b>Sonuç:</b> (a) pid, (b) net, (c) user.</div>
-<div class="ipucu"><b>⚠️ Sık hata:</b> Namespace'lerin <i>erişimi</i> kısıtladığını sanmak. Namespace görünürlüğü değiştirir; ne kadar kaynak (cgroup) ve hangi işlem (seccomp, capabilities, LSM) sorularını başka mekanizmalar cevaplar.</div></div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Namespace'lerin erişimi kısıtladığını sanmak. Namespace yalnızca görünürlüğü değiştirir. Ne kadar kaynak (cgroup) kullanılabileceğini ve hangi işlemlerin yapılabileceğini (seccomp, capabilities, LSM) başka mekanizmalar belirler.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 2 (Kolay) — cpu.max hesabı</div>
 <p><b>Soru:</b> (a) <code>cpu.max = 50000 100000</code> kaç CPU'ya karşılık gelir? (b) <code>docker run --cpus=1.5</code> hangi cpu.max değerini üretir (periyot 100000 µs)? (c) 4 çekirdekli bir host'ta <code>200000 100000</code> host CPU kapasitesinin yüzde kaçıdır?</p>
@@ -315,23 +315,23 @@ docker run --rm --runtime=runsc alpine uname -r    # gVisor: sabit, sahte bir s�
 <ol>
   <li>(a) 50000 / 100000 = <b>0,5 CPU</b> (her 100 ms'de 50 ms).</li>
   <li>(b) 1,5 × 100000 = 150000 → <code>150000 100000</code>.</li>
-  <li>(c) 200000 / 100000 = 2 CPU; 2 / 4 = <b>%50</b>.</li>
+  <li>(c) 200000 / 100000 = 2 CPU. 2 / 4 = <b>%50</b>.</li>
 </ol>
 <div class="sonuc"><b>Sonuç:</b> 0,5 CPU; <code>150000 100000</code>; %50.</div>
-<div class="ipucu"><b>⚠️ Sık hata:</b> KOTA'nın periyottan büyük olamayacağını sanmak. Çok çekirdekli sistemde kota birden fazla çekirdeğe yayılabilir; <code>200000 100000</code> = 2 tam çekirdek. <code>max 100000</code> ise limitsiz demektir.</div></div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> KOTA'nın periyottan büyük olamayacağını sanmak. Çok çekirdekli sistemde kota birden fazla çekirdeğe yayılabilir. <code>200000 100000</code> = 2 tam çekirdek demektir. <code>max 100000</code> ise limitsiz anlamına gelir.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 3 (Orta) — Fork bomb'a karşı pids.max</div>
-<p><b>Soru:</b> Ele geçirilen bir konteyner, her süreç saniyede bir kendini ikiye kopyalayan bir fork bomb başlatıyor (1 → 2 → 4 → …). <code>--pids-limit=200</code> varsa limit kaçıncı saniyede dolar? Limit olmasaydı host'un <code>pid_max = 4194304</code> (2²²) değeri kaç saniyede tükenirdi?</p>
+<p><b>Soru:</b> Ele geçirilen bir konteynerde her süreç, saniyede bir kendini ikiye kopyalayan bir fork bomb başlatıyor (1 → 2 → 4 → …). <code>--pids-limit=200</code> varsa limit kaçıncı saniyede dolar? Limit olmasaydı host'un <code>pid_max = 4194304</code> (2²²) değeri kaç saniyede tükenirdi?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>t saniye sonra süreç sayısı 2ᵗ. 2⁷ = 128 &lt; 200 ≤ 2⁸ = 256 → limit <b>8. saniyede</b> dolar; ardından yeni <code>fork()</code> çağrıları konteyner içinde <code>EAGAIN</code> hatası alır, host etkilenmez.</li>
-  <li>Limitsiz: 2ᵗ ≥ 2²² → t = <b>22 saniye</b>de tüm PID'ler tükenir; host'ta hiçbir yeni süreç (SSH girişi dahil) başlatılamaz.</li>
+  <li>t saniye sonra süreç sayısı 2ᵗ olur. 2⁷ = 128 &lt; 200 ≤ 2⁸ = 256. Limit <b>8. saniyede</b> dolar. Sonra yeni <code>fork()</code> çağrıları konteyner içinde <code>EAGAIN</code> hatası alır. Host etkilenmez.</li>
+  <li>Limitsiz: 2ᵗ ≥ 2²² → t = <b>22 saniye</b>. Tüm PID'ler tükenir. Host'ta hiçbir yeni süreç (SSH girişi dahil) başlatılamaz.</li>
 </ol>
 <div class="sonuc"><b>Sonuç:</b> 8 saniye (yalnızca konteyner etkilenir) ↔ 22 saniye (tüm host erişilemez).</div>
-<div class="ipucu"><b>💡 İpucu:</b> Bu bir <b>erişilebilirlik</b> (CIA'nın A'sı) korumasıdır. Aynı mantıkla <code>memory.max</code> olmadan tek konteyner host'u OOM'a sokabilir.</div></div>
+<div class="ipucu"><b>💡 İpucu:</b> Bu bir <b>erişilebilirlik</b> (CIA'nın A'sı) korumasıdır. Aynı mantıkla, <code>memory.max</code> olmadan tek bir konteyner host'u OOM durumuna sokabilir.</div></div>
 
-<div class="ornek"><div class="ornek-baslik">Örnek 4 (Orta) — Güvensiz docker-compose'u düzelt</div>
-<p><b>Soru:</b> Aşağıdaki servisi en az yetki ilkesine göre düzelt. Uygulama 8080 portunu dinliyor, yalnızca <code>/app/uploads</code> dizinine yazıyor.</p>
+<div class="ornek"><div class="ornek-baslik">Örnek 4 (Orta) — Güvensiz docker-compose'u düzeltin</div>
+<p><b>Soru:</b> Aşağıdaki servisi en az yetki ilkesine göre düzeltin. Uygulama 8080 portunu dinliyor. Yalnızca <code>/app/uploads</code> dizinine yazıyor.</p>
 <pre><code>services:
   web:
     image: ornek/web:latest
@@ -341,11 +341,11 @@ docker run --rm --runtime=runsc alpine uname -r    # gVisor: sabit, sahte bir s�
       - ./uploads:/app/uploads</code></pre>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li><code>privileged: true</code> → kaldır; <code>cap_drop: [ALL]</code>. 8080 &gt; 1024 olduğu için <code>NET_BIND_SERVICE</code> bile gerekmez.</li>
-  <li><code>docker.sock</code> bağlaması → kaldır (uygulamanın Docker'ı yönetmesi gerekmiyor; gerekseydi kısıtlı bir proxy kullanılırdı).</li>
-  <li><code>:latest</code> → sabit sürüm veya digest (tedarik zinciri güvenliği ve tekrarlanabilirlik).</li>
-  <li>Kök dosya sistemi salt-okunur, yazılabilir alan yalnızca uploads volume'ü ve tmpfs.</li>
-  <li>Root olmayan kullanıcı, <code>no-new-privileges</code>, kaynak limitleri.</li>
+  <li><code>privileged: true</code> satırını kaldırın. <code>cap_drop: [ALL]</code> ekleyin. 8080 &gt; 1024 olduğu için <code>NET_BIND_SERVICE</code> gerekmez.</li>
+  <li><code>docker.sock</code> bağlamasını kaldırın. Uygulamanın Docker'ı yönetmesi gerekmez. Gerekseydi kısıtlı bir proxy kullanılırdı.</li>
+  <li><code>:latest</code> yerine sabit sürüm veya digest kullanın. Bu, tedarik zinciri güvenliği ve tekrarlanabilirlik sağlar.</li>
+  <li>Kök dosya sistemini salt okunur yapın. Yazılabilir alan yalnızca uploads volume'ü ve tmpfs olsun.</li>
+  <li>Root olmayan kullanıcı, <code>no-new-privileges</code> ve kaynak limitleri ekleyin.</li>
 </ol>
 <pre><code>services:
   web:
@@ -361,39 +361,39 @@ docker run --rm --runtime=runsc alpine uname -r    # gVisor: sabit, sahte bir s�
     ports: ["443:8080"]
     volumes:
       - ./uploads:/app/uploads:rw</code></pre>
-<div class="sonuc"><b>Sonuç:</b> İki kritik kaçış yolu (privileged, docker.sock) kapandı; konteyner yetkisiz kullanıcı, sıfır capability, salt-okunur kök ve kaynak limitleriyle çalışıyor.</div>
-<div class="ipucu"><b>⚠️ Sık hata:</b> <code>./uploads</code> dizininin host'taki sahibini unutmak: UID 10001 yazamazsa uygulama hata verir ve geliştirici tekrar <code>privileged</code>'a döner. Çözüm: <code>chown 10001:10001 ./uploads</code>.</div></div>
+<div class="sonuc"><b>Sonuç:</b> İki kritik kaçış yolu (privileged ve docker.sock) kapandı. Konteyner yetkisiz kullanıcıyla, sıfır capability ile, salt okunur kök dosya sistemi ve kaynak limitleriyle çalışıyor.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> <code>./uploads</code> dizininin host'taki sahibini unutmak. UID 10001 yazamazsa uygulama hata verir ve geliştirici tekrar <code>privileged</code> ayarına döner. Çözüm: <code>chown 10001:10001 ./uploads</code>.</div></div>
 
-<div class="ornek"><div class="ornek-baslik">Örnek 5 (Zor) — Doğru izolasyon teknolojisini seç</div>
-<p><b>Soru:</b> Bir üniversite, öğrencilerin yüklediği <i>güvenilmeyen</i> kodu otomatik değerlendiren bir sistem kuruyor (saniyede onlarca kısa iş, her biri &lt; 5 sn). Seçenekler: runc + sıkı seccomp, gVisor, Kata, Firecracker. Gerekçeli seçim yap.</p>
+<div class="ornek"><div class="ornek-baslik">Örnek 5 (Zor) — Doğru izolasyon teknolojisini seçin</div>
+<p><b>Soru:</b> Bir üniversite, öğrencilerin yüklediği <i>güvenilmeyen</i> kodu otomatik değerlendiren bir sistem kuruyor. Saniyede onlarca kısa iş çalışır ve her biri 5 saniyeden kısadır. Seçenekler: runc ve sıkı seccomp, gVisor, Kata, Firecracker. Gerekçeli bir seçim yapın.</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li><b>Tehdit:</b> Kod kasıtlı olarak zararlı olabilir → kernel açığıyla kaçış girişimi gerçekçi. Paylaşılan kernel (salt runc) riskli.</li>
-  <li><b>Performans:</b> Çok sayıda kısa iş → başlatma süresi kritik. Tam VM (saniyeler) uygun değil.</li>
-  <li><b>gVisor:</b> Host kernel yüzeyini daraltır, konteyner gibi hızlı başlar; derleme/çalıştırma işleri genelde uyumludur.</li>
-  <li><b>Firecracker:</b> VM düzeyi sınır + ~125 ms açılış; en güçlü izolasyonu kabul edilebilir maliyetle verir (AWS Lambda'nın tercihi).</li>
-  <li>Her durumda ek katmanlar: ağ kapalı (<code>--network none</code>), CPU/bellek/pids limitleri, zaman aşımı, salt-okunur imaj, yetkisiz kullanıcı.</li>
+  <li><b>Tehdit:</b> Kod kasıtlı olarak zararlı olabilir. Kernel açığıyla kaçış girişimi gerçekçidir. Paylaşılan kernel (yalnızca runc) risklidir.</li>
+  <li><b>Performans:</b> Çok sayıda kısa iş vardır. Başlatma süresi kritiktir. Tam VM (saniyeler) uygun değildir.</li>
+  <li><b>gVisor:</b> Host kernel yüzeyini daraltır. Konteyner gibi hızlı başlar. Derleme ve çalıştırma işleri genelde uyumludur.</li>
+  <li><b>Firecracker:</b> VM düzeyinde sınır ve yaklaşık 125 ms açılış süresi sunar. Kabul edilebilir maliyetle en güçlü izolasyonu verir. AWS Lambda bu yaklaşımı tercih eder.</li>
+  <li>Her durumda ek katmanları kullanın: ağ kapalı (<code>--network none</code>), CPU/bellek/pids limitleri, zaman aşımı, salt okunur imaj ve yetkisiz kullanıcı.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> Firecracker microVM (en güçlü) veya gVisor (daha basit işletim); salt runc yetersiz. Hangisi seçilirse seçilsin ağ kapalı + kaynak limitleri zorunlu.</div>
-<div class="ipucu"><b>💡 İpucu:</b> İzolasyon seçimi her zaman <b>tehdit modeli × performans × işletim maliyeti</b> üçgenidir. Kendi yazdığın, güvendiğin bir mikroservis için runc + sertleştirme genelde yeterlidir.</div></div>
+<div class="sonuc"><b>Sonuç:</b> Firecracker microVM (en güçlü) veya gVisor (daha basit işletim) seçilmelidir. Salt runc yetersizdir. Hangisi seçilirse seçilsin ağ kapalı olmalı ve kaynak limitleri zorunludur.</div>
+<div class="ipucu"><b>💡 İpucu:</b> İzolasyon seçimi her zaman <b>tehdit modeli × performans × işletim maliyeti</b> üçlüsüne göre yapılır. Kendi yazdığınız, güvendiğiniz bir mikroservis için runc ve sertleştirme genellikle yeterlidir.</div></div>
 
 <div class="exercise-box"><h3 class="ex-title">📝 Ders Sonu Alıştırmaları</h3><ol>
-<li>Konteyner ile VM arasındaki temel güvenlik farkı nedir?<details><summary>Cevabı göster</summary>Konteynerler host kernel'ini paylaşır; kernel açığı tüm konteynerleri etkileyebilir. VM'ler kendi kernel'ini çalıştırır, sınır donanım sanallaştırmasıdır (hypervisor) ve saldırı yüzeyi daha küçüktür.</details></li>
-<li>8 Linux namespace türünü say.<details><summary>Cevabı göster</summary>mnt, pid, net, ipc, uts, user, cgroup, time.</details></li>
+<li>Konteyner ile VM arasındaki temel güvenlik farkı nedir?<details><summary>Cevabı göster</summary>Konteynerler host kernel'ini paylaşır. Kernel açığı tüm konteynerleri etkileyebilir. VM'ler kendi kernel'ini çalıştırır. Sınır donanım sanallaştırmasıdır (hypervisor) ve saldırı yüzeyi daha küçüktür.</details></li>
+<li>8 Linux namespace türünü sayın.<details><summary>Cevabı göster</summary>mnt, pid, net, ipc, uts, user, cgroup, time.</details></li>
 <li><code>cpu.max = 25000 100000</code> kaç CPU'dur? <code>--cpus=3</code> hangi değeri üretir?<details><summary>Cevabı göster</summary>0,25 CPU. <code>300000 100000</code>.</details></li>
-<li><code>--security-opt no-new-privileges</code> neyi engeller?<details><summary>Cevabı göster</summary>Süreç ve çocuklarının execve ile SUID/SGID binary'ler veya dosya capability'leri üzerinden yeni ayrıcalık kazanmasını (kernel'de PR_SET_NO_NEW_PRIVS bayrağı).</details></li>
-<li>Docker soketini konteynere bağlamak neden "host root'u vermek" ile eşdeğerdir?<details><summary>Cevabı göster</summary>Soket üzerinden Docker API'sine erişen, <code>--privileged -v /:/host</code> ile yeni bir konteyner başlatabilir ve host dosya sistemine root olarak yazabilir.</details></li>
-<li>gVisor ile Kata Containers'ın izolasyon yaklaşımını karşılaştır.<details><summary>Cevabı göster</summary>gVisor syscall'ları kullanıcı alanındaki kendi kernel uygulamasında (Sentry) işler, host kernel'e az ve filtrelenmiş çağrı gider. Kata her pod'u kendi kernel'i olan hafif VM'de çalıştırır; sınır donanım sanallaştırmasıdır.</details></li>
-<li>Fork bomb her saniye ikiye katlanıyor; <code>pids.max=1000</code> kaçıncı saniyede dolar?<details><summary>Cevabı göster</summary>2⁹ = 512 &lt; 1000 ≤ 2¹⁰ = 1024 → 10. saniye.</details></li>
-<li>Rootless konteynerin, root daemon + userns-remap'e göre ek avantajı nedir?<details><summary>Cevabı göster</summary>Daemon'un kendisi de yetkisiz kullanıcı olarak çalışır; daemon'daki bir açık veya soket erişimi bile host root'u vermez.</details></li>
+<li><code>--security-opt no-new-privileges</code> neyi engeller?<details><summary>Cevabı göster</summary>Süreç ve çocuklarının execve ile SUID/SGID binary'leri veya dosya capability'leri üzerinden yeni ayrıcalık kazanmasını engeller (kernel'de PR_SET_NO_NEW_PRIVS bayrağı).</details></li>
+<li>Docker soketini konteynere bağlamak neden host root'u vermeye eşdeğerdir?<details><summary>Cevabı göster</summary>Soket üzerinden Docker API'sine erişen kişi, <code>--privileged -v /:/host</code> ile yeni bir konteyner başlatabilir. Bu konteyner host dosya sistemine root olarak yazabilir.</details></li>
+<li>gVisor ile Kata Containers'ın izolasyon yaklaşımını karşılaştırın.<details><summary>Cevabı göster</summary>gVisor syscall'ları kullanıcı alanındaki kendi kernel uygulamasında (Sentry) işler. Host kernel'e az ve filtrelenmiş çağrı gider. Kata her pod'u kendi kernel'i olan hafif bir VM'de çalıştırır. Sınır donanım sanallaştırmasıdır.</details></li>
+<li>Fork bomb her saniye ikiye katlanıyor. <code>pids.max=1000</code> kaçıncı saniyede dolar?<details><summary>Cevabı göster</summary>2⁹ = 512 &lt; 1000 ≤ 2¹⁰ = 1024. Yani 10. saniye.</details></li>
+<li>Rootless konteynerin, root daemon ve userns-remap yaklaşımına göre ek avantajı nedir?<details><summary>Cevabı göster</summary>Daemon'un kendisi de yetkisiz kullanıcı olarak çalışır. Daemon'daki bir açık veya soket erişimi bile host root'u vermez.</details></li>
 </ol></div>
 <script type="application/json" class="quiz-data">{"title":"Kendini Sına: Sandboxing ve Konteynerler","intro":"Konteyner izolasyonuyla ilgili kısa sorular. Bir şık seçtiğinde doğru cevap ve açıklama hemen görünür.","questions":[{"q":"Konteyner ile sanal makine arasındaki temel güvenlik farkı nedir?","opts":["Konteyner ayrı bir kernel çalıştırır, VM çalıştırmaz","İkisi de kernel paylaşmaz","Konteyner host kernel'ini paylaşır, VM kendi kernel'ini çalıştırır","Konteynerler yalnızca ağ katmanında yalıtılır"],"a":2,"explain":"Konteynerler aynı host kernel'i üzerinde çalışan süreçlerdir; bu yüzden bir kernel açığı tüm konteynerleri etkileyebilir. VM'ler kendi kernel'lerini çalıştırır."},{"q":"Süreç numaralarını (PID) yalıtan namespace hangisidir?","opts":["mnt","net","uts","pid"],"a":3,"explain":"pid namespace, konteyner içindeki sürecin host'taki PID'lerden ayrı bir numaralandırma görmesini sağlar."},{"q":"cpu.max = 50000 100000 değeri kaç CPU'ya karşılık gelir?","opts":["0,05","0,5","5","50"],"a":1,"explain":"Her 100000 µs periyotta en fazla 50000 µs CPU zamanı kullanılabilir; 50000 / 100000 = 0,5 CPU."},{"q":"--privileged bayrağının asıl sakıncası nedir?","opts":["Ağ hızını düşürür","Konteyner adını değiştirir","Yalnızca loglama yapar","Tüm capability'leri ve cihazları verir, seccomp/AppArmor'ı kapatır"],"a":3,"explain":"Bu bayrak konteyneri fiilen host üzerinde root yetkisiyle çalışan bir sürece dönüştürür; yalnızca gereken cihaz veya yetki verilmelidir."},{"q":"no-new-privileges seçeneği neyi engeller?","opts":["SUID binary veya dosya capability'siyle yetki yükseltmeyi","Dosya okumayı","Ağ bağlantısı kurmayı","Bellek kullanımını sınırlamayı"],"a":0,"explain":"Süreç ve çocukları execve sırasında yeni ayrıcalık kazanamaz (PR_SET_NO_NEW_PRIVS). Bellek sınırı için memory limiti kullanılır."}]}</script>
 
-<div class="ozet-kutu"><b>📌 Özet:</b> Konteyner, paylaşılan kernel üzerinde yalıtılmış süreçtir. Namespace'ler (mnt, pid, net, ipc, uts, user, cgroup, time) <i>görünürlüğü</i>, cgroups v2 (cpu.max, memory.max, pids.max) <i>miktarı</i>, seccomp + capabilities <i>yetenekleri</i>, AppArmor/SELinux <i>erişimi</i> kısıtlar. Docker'ı yetkisiz kullanıcı, <code>--cap-drop ALL</code>, <code>--read-only</code>, <code>no-new-privileges</code>, limitler ve sabit digest ile çalıştır; <code>--privileged</code> ve docker.sock bağlamaktan kaçın. Güvenilmeyen kod için gVisor (kullanıcı alanı kernel) veya Kata/Firecracker (microVM) daha güçlü sınır sağlar.</div>
+<div class="ozet-kutu"><b>📌 Özet:</b> Konteyner, paylaşılan kernel üzerinde yalıtılmış bir süreçtir. Namespace'ler (mnt, pid, net, ipc, uts, user, cgroup, time) <i>görünürlüğü</i> kısıtlar. cgroups v2 (cpu.max, memory.max, pids.max) <i>miktarı</i> sınırlar. Seccomp ve capabilities <i>yetenekleri</i> sınırlar. AppArmor/SELinux <i>erişimi</i> kısıtlar. Docker'ı yetkisiz kullanıcıyla, <code>--cap-drop ALL</code>, <code>--read-only</code>, <code>no-new-privileges</code>, limitler ve sabit digest ile çalıştırın. <code>--privileged</code> ayarını ve docker.sock bağlamasını kullanmayın. Güvenilmeyen kod için gVisor (kullanıcı alanı kernel) veya Kata/Firecracker (microVM) daha güçlü bir sınır sağlar.</div>
 
 <div class="ders-nav"><a href="/blog/sistem/data9/">← 9. Log ve Denetim</a><a href="/blog/sistem/">📚 Ders ana sayfası</a><a href="/blog/sistem/data11/">11. Sistem Sertleştirme →</a></div>
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>

@@ -25,37 +25,37 @@ svg text{font-family:Arial,sans-serif}
 <div class="goal-box"><b>🎯 Bu derste öğreneceklerin</b>
 <ul>
 <li>Node.js'in <b>V8</b>, <b>libuv</b> ve bağlayıcı (binding) katmanlarından nasıl oluştuğunu,</li>
-<li>"Tek thread'li ama aynı anda binlerce isteğe cevap veren" modelin nasıl mümkün olduğunu,</li>
+<li>Tek thread'li olmasına rağmen aynı anda binlerce isteğe nasıl cevap verdiğini,</li>
 <li>Event loop'un <b>fazlarını</b> ve <b>microtask / macrotask</b> farkını,</li>
 <li><code>process.nextTick</code>, <code>Promise.then</code>, <code>setTimeout</code>, <code>setImmediate</code> çıktı sırasını tahmin etmeyi,</li>
 <li>libuv <b>thread pool</b>'unun ne zaman devreye girdiğini ve event loop'u <b>bloklamanın</b> neden tehlikeli olduğunu.</li>
 </ul></div>
 
-<h2>1. Sezgi: Tek Garsonlu Restoran</h2>
+<h2>1. Sezgi: Tek thread ile çok istek</h2>
 <div class="intuition">
-<p><b>Klasik (thread-per-request) sunucu</b>, her müşteriye ayrı bir garson atayan restorana benzer: garson siparişi mutfağa iletir ve yemek gelene kadar masanın başında <i>bekler</i>. 1000 müşteri = 1000 garson (thread) → bellek ve bağlam değiştirme (context switch) maliyeti büyür.</p>
-<p><b>Node.js</b> ise tek bir hızlı garsonla çalışır: siparişi mutfağa (işletim sistemi / thread pool) bırakır, beklemeden bir sonraki masaya geçer. Yemek hazır olunca mutfak bir zil çalar (<b>callback</b> kuyruğa girer) ve garson boşaldığında yemeği masaya götürür. Bu döngüye <b>event loop</b> denir.</p>
-<p><b>Neden önemli?</b> Web sunucularının işi çoğunlukla <b>I/O beklemektir</b> (veritabanı, dosya, ağ). Bekleme süresinde CPU'yu boşa harcamayan bu model, az kaynakla çok sayıda eşzamanlı bağlantıyı taşıyabilir. Ama garson bir masada 5 saniye <i>kendisi</i> yemek pişirmeye kalkarsa (CPU-yoğun iş), bütün restoran durur.</p>
+<p><b>Klasik (thread-per-request) sunucu</b>, her isteğe ayrı bir thread atar. Thread, işi bitene kadar bekler. 1000 istek = 1000 thread demektir. Bellek ve bağlam değiştirme (context switch) maliyeti büyür.</p>
+<p><b>Node.js</b> ise tek bir ana thread kullanır. Bekleyen işi işletim sistemine veya thread pool'a bırakır ve hemen sonraki isteğe geçer. İş bitince bir <b>callback</b> (geri çağırma) kuyruğa girer. Ana thread boşaldığında bu callback çalışır. Bu döngüye <b>event loop</b> denir.</p>
+<p><b>Neden önemli?</b> Web sunucularının işi çoğunlukla <b>I/O beklemektir</b> (veritabanı, dosya, ağ). Bekleme sırasında CPU'yu boşa harcamayan bu model, az kaynakla çok sayıda eşzamanlı bağlantıyı taşıyabilir. Ama bir istek CPU-yoğun bir iş yaparsa (ör. 5 saniyelik hesaplama), ana thread o süre boyunca meşgul kalır ve diğer istekler beklemek zorunda kalır.</p>
 </div>
 
 <h2>2. Node.js'in Katmanları</h2>
 <table>
 <tr><th>Katman</th><th>Ne yapar?</th></tr>
-<tr><td><b>V8</b></td><td>Google'ın C++ ile yazılmış JavaScript motoru. JS kodunu makine koduna derler (JIT — <i>Just-In-Time</i> derleme), bellek yönetimini (garbage collector) yapar. Chrome'da da aynı motor çalışır.</td></tr>
-<tr><td><b>libuv</b></td><td>C ile yazılmış, platformdan bağımsız asenkron I/O kütüphanesi. Event loop'u, zamanlayıcıları ve <b>thread pool</b>'u sağlar; Linux'ta <code>epoll</code>, macOS'ta <code>kqueue</code>, Windows'ta <code>IOCP</code> kullanır.</td></tr>
-<tr><td><b>Node bindings</b></td><td>JS dünyası ile C/C++ dünyası arasındaki köprü. <code>fs.readFile</code> çağırdığında JS fonksiyonu bu köprü üzerinden libuv'a iş bırakır.</td></tr>
-<tr><td><b>Node API (lib/)</b></td><td>Bizim kullandığımız JS modülleri: <code>fs</code>, <code>http</code>, <code>crypto</code>, <code>events</code>, <code>stream</code>…</td></tr>
+<tr><td><b>V8</b></td><td>Google'ın C++ ile yazdığı JavaScript motoru. JS kodunu makine koduna derler (JIT — <i>Just-In-Time</i> derleme). Bellek yönetimini (garbage collector) yapar. Chrome da aynı motoru kullanır.</td></tr>
+<tr><td><b>libuv</b></td><td>C ile yazılmış, platformdan bağımsız asenkron I/O kütüphanesi. Event loop'u, zamanlayıcıları ve <b>thread pool</b>'u sağlar. Linux'ta <code>epoll</code>, macOS'ta <code>kqueue</code>, Windows'ta <code>IOCP</code> kullanır.</td></tr>
+<tr><td><b>Node bindings</b></td><td>JS dünyası ile C/C++ dünyası arasındaki köprü. <code>fs.readFile</code> çağrıldığında JS fonksiyonu bu köprü üzerinden libuv'a iş bırakır.</td></tr>
+<tr><td><b>Node API (lib/)</b></td><td>Kullandığımız JS modülleri: <code>fs</code>, <code>http</code>, <code>crypto</code>, <code>events</code>, <code>stream</code> vb.</td></tr>
 </table>
 
-<p><b>Non-blocking I/O</b> (bloklamayan G/Ç): Bir I/O işlemi başlatıldığında fonksiyonun sonucu beklemeden hemen dönmesi; sonuç hazır olunca bir callback'in çağrılması demektir. <b>Single-threaded</b> ifadesi ise <i>senin JavaScript kodunun</i> tek bir ana thread'de çalıştığını anlatır; Node sürecinin içinde libuv'un yardımcı thread'leri yine vardır.</p>
+<p><b>Non-blocking I/O</b> (bloklamayan G/Ç): Bir I/O işlemi başlatıldığında fonksiyon sonucu beklemeden hemen döner. Sonuç hazır olunca bir callback çağrılır. <b>Single-threaded</b> ifadesi ise <i>sizin JavaScript kodunuzun</i> tek bir ana thread'de çalıştığını anlatır. Node sürecinin içinde libuv'un yardımcı thread'leri yine vardır.</p>
 
 <h2>3. Call Stack, Kuyruklar ve Event Loop</h2>
 <ul>
-<li><b>Call stack (çağrı yığını):</b> O anda çalışan fonksiyonların yığını. Senkron kod buradan akar.</li>
-<li><b>Macrotask (görev) kuyrukları:</b> Zamanlayıcı, I/O, <code>setImmediate</code>, close olayları gibi "bir sonraki tur" işleri. Her faz kendi kuyruğuna sahiptir.</li>
-<li><b>Microtask kuyrukları:</b> Daha öncelikli, "şu anki iş biter bitmez" çalışan işler. Node'da iki tane vardır: önce <b><code>process.nextTick</code> kuyruğu</b>, sonra <b>Promise kuyruğu</b> (<code>.then</code>, <code>await</code> devamları, <code>queueMicrotask</code>).</li>
+<li><b>Call stack (çağrı yığını):</b> O anda çalışan fonksiyonların yığınıdır. Senkron kod buradan akar.</li>
+<li><b>Macrotask (görev) kuyrukları:</b> Zamanlayıcı, I/O, <code>setImmediate</code> ve close olayları gibi "bir sonraki tur" işleridir. Her fazın kendi kuyruğu vardır.</li>
+<li><b>Microtask kuyrukları:</b> Daha öncelikli işlerdir. Mevcut iş bitince hemen çalışırlar. Node'da iki tane vardır: önce <b><code>process.nextTick</code> kuyruğu</b>, sonra <b>Promise kuyruğu</b> (<code>.then</code>, <code>await</code> devamları, <code>queueMicrotask</code>).</li>
 </ul>
-<p><b>Altın kural:</b> Call stack her boşaldığında (yani her callback bittiğinde), Node önce <i>tüm</i> nextTick kuyruğunu, sonra <i>tüm</i> Promise kuyruğunu boşaltır; bu ikisi tamamen boşalmadan bir sonraki macrotask'a geçilmez. (Node 11'den beri tarayıcı davranışıyla uyumludur.)</p>
+<p><b>Altın kural:</b> Call stack her boşaldığında (yani her callback bittiğinde) Node önce <i>tüm</i> nextTick kuyruğunu, sonra <i>tüm</i> Promise kuyruğunu boşaltır. Bu ikisi tamamen boşalmadan bir sonraki macrotask'a geçilmez. (Node 11'den beri tarayıcı davranışıyla uyumludur.)</p>
 
 <h3>Event loop fazları</h3>
 <svg viewBox="0 0 640 300" width="100%" style="max-width:640px" role="img" aria-label="Event loop fazları döngüsü">
@@ -78,30 +78,30 @@ svg text{font-family:Arial,sans-serif}
 
 <table>
 <tr><th>Faz</th><th>Hangi callback'ler çalışır?</th></tr>
-<tr><td>timers</td><td>Süresi dolmuş <code>setTimeout</code> / <code>setInterval</code> callback'leri.</td></tr>
+<tr><td>timers</td><td>Süresi dolmuş <code>setTimeout</code> ve <code>setInterval</code> callback'leri.</td></tr>
 <tr><td>pending callbacks</td><td>Bir önceki tura ertelenmiş bazı sistem hataları (ör. TCP <code>ECONNREFUSED</code>).</td></tr>
 <tr><td>idle, prepare</td><td>Yalnızca Node'un iç kullanımı.</td></tr>
-<tr><td>poll</td><td>Yeni I/O olaylarını al ve I/O callback'lerini çalıştır (dosya okundu, soket veri geldi…). Kuyruk boşsa burada <i>bekleyebilir</i>.</td></tr>
-<tr><td>check</td><td><code>setImmediate</code> callback'leri — poll fazından hemen sonra.</td></tr>
+<tr><td>poll</td><td>Yeni I/O olaylarını alır ve I/O callback'lerini çalıştırır (dosya okundu, soket veri geldi vb.). Kuyruk boşsa burada <i>bekleyebilir</i>.</td></tr>
+<tr><td>check</td><td><code>setImmediate</code> callback'leri. Poll fazından hemen sonra çalışır.</td></tr>
 <tr><td>close callbacks</td><td><code>socket.on('close', …)</code> gibi kapanış olayları.</td></tr>
 </table>
 
 <h3><code>process.nextTick</code> vs <code>setImmediate</code></h3>
-<p>İsimler kafa karıştırır: <code>nextTick</code> aslında "<b>hemen şimdi</b>, mevcut işlem biter bitmez" demektir (microtask); <code>setImmediate</code> ise "<b>bu turun check fazında</b>" demektir (macrotask). Yani <code>nextTick</code> her zaman <code>setImmediate</code>'ten önce çalışır. Aşırı <code>nextTick</code> kullanımı event loop'u aç bırakabilir (<i>starvation</i>), çünkü kuyruk boşalmadan I/O'ya geçilmez.</p>
+<p>İsimler yanıltıcıdır. <code>nextTick</code>, "<b>hemen şimdi</b>, mevcut işlem bitince" anlamına gelir (microtask). <code>setImmediate</code> ise "<b>bu turun check fazında</b>" anlamına gelir (macrotask). Yani <code>nextTick</code> her zaman <code>setImmediate</code>'ten önce çalışır. Aşırı <code>nextTick</code> kullanımı event loop'u aç bırakabilir (<i>starvation</i>). Çünkü kuyruk boşalmadan I/O'ya geçilmez.</p>
 
 <h2>4. libuv Thread Pool</h2>
-<p>Ağ soketleri işletim sisteminin asenkron mekanizmalarıyla (epoll/kqueue) takip edilir, thread gerektirmez. Ancak bazı işlemlerin işletim sisteminde asenkron karşılığı yoktur ya da CPU-yoğundur; bunlar libuv'un <b>thread pool</b>'una (iş parçacığı havuzu) gönderilir:</p>
+<p>Ağ soketleri işletim sisteminin asenkron mekanizmalarıyla (epoll/kqueue) takip edilir. Bu işlem thread gerektirmez. Ancak bazı işlemlerin işletim sisteminde asenkron karşılığı yoktur ya da CPU-yoğundur. Bunlar libuv'un <b>thread pool</b>'una (iş parçacığı havuzu) gönderilir:</p>
 <ul>
-<li><code>fs</code> modülünün çoğu işlemi (dosya okuma/yazma),</li>
+<li><code>fs</code> modülünün çoğu işlemi (dosya okuma ve yazma),</li>
 <li><code>dns.lookup</code>,</li>
 <li><code>crypto.pbkdf2</code>, <code>crypto.scrypt</code>, <code>crypto.randomBytes</code> (async sürüm),</li>
 <li><code>zlib</code> sıkıştırma.</li>
 </ul>
-<p>Havuzun varsayılan boyutu <b>4</b>'tür; <code>UV_THREADPOOL_SIZE</code> ortam değişkeniyle (süreç başlamadan önce) değiştirilebilir (en fazla 1024).</p>
+<p>Havuzun varsayılan boyutu <b>4</b>'tür. <code>UV_THREADPOOL_SIZE</code> ortam değişkeniyle değiştirilebilir. Bu değişken süreç başlamadan önce ayarlanmalıdır. En fazla 1024 olabilir.</p>
 <pre>UV_THREADPOOL_SIZE=8 node server.js</pre>
 
 <h2>5. Event Loop'u Bloklamak</h2>
-<p>Senin JS kodun ana thread'de çalıştığı için, uzun süren senkron bir hesaplama (büyük JSON parse, karmaşık regex, <code>fs.readFileSync</code>, sıkı döngü) bitene kadar <b>hiçbir istek cevaplanamaz</b>, hiçbir timer çalışamaz.</p>
+<p>Sizin JS kodunuz ana thread'de çalıştığı için, uzun süren senkron bir hesaplama (büyük JSON parse, karmaşık regex, <code>fs.readFileSync</code>, sıkı döngü) bitene kadar <b>hiçbir istek cevaplanamaz</b> ve hiçbir timer çalışamaz.</p>
 <pre>// ❌ Kötü: her istekte 50 MB dosyayı senkron oku
 app.get('/rapor', (req, res) =&gt; {
   const data = fs.readFileSync('buyuk.csv');   // ana thread bekler
@@ -129,11 +129,11 @@ console.log('E');</pre>
 <p><span class="lbl">Çözüm:</span></p>
 <ol>
 <li>Senkron kod önce çalışır: <code>A</code>, sonra <code>E</code>. Bu sırada <code>B</code> timers kuyruğuna, <code>C</code> Promise kuyruğuna, <code>D</code> nextTick kuyruğuna girer.</li>
-<li>Ana script bitti → call stack boş → microtask'lar: önce nextTick (<code>D</code>), sonra Promise (<code>C</code>).</li>
-<li>Event loop başlar, timers fazında <code>B</code>.</li>
+<li>Ana script biter. Call stack boşalır. Microtask'lar çalışır: önce nextTick (<code>D</code>), sonra Promise (<code>C</code>).</li>
+<li>Event loop başlar. Timers fazında <code>B</code> çalışır.</li>
 </ol>
 <div class="result"><b>Sonuç:</b> <code>A E D C B</code></div>
-<div class="pitfall"><b>Sık hata:</b> "<code>setTimeout(…, 0)</code> hemen çalışır" sanmak. 0 ms "en erken bir sonraki timers fazında" demektir; microtask'lar her zaman önce gelir.</div>
+<div class="pitfall"><b>Sık hata:</b> "<code>setTimeout(…, 0)</code> hemen çalışır" sanmak. 0 ms, "en erken bir sonraki timers fazında" demektir. Microtask'lar her zaman önce gelir.</div>
 </div>
 
 <div class="example">
@@ -147,14 +147,14 @@ console.log('E');</pre>
 console.log('1: başlangıç');
 f();
 console.log('3: f çağrısından sonra');</pre>
-<p><span class="lbl">Çözüm:</span> Bir <code>async</code> fonksiyon, ilk <code>await</code>'e kadar <b>senkron</b> çalışır. <code>await</code> noktasında fonksiyon askıya alınır ve devamı Promise (microtask) kuyruğuna konur; kontrol çağırana döner. Ana script bitince microtask çalışır.</p>
+<p><span class="lbl">Çözüm:</span> Bir <code>async</code> fonksiyon, ilk <code>await</code>'e kadar <b>senkron</b> çalışır. <code>await</code> noktasında fonksiyon askıya alınır. Devamı Promise (microtask) kuyruğuna konur ve kontrol çağırana döner. Ana script bitince microtask çalışır.</p>
 <div class="result"><b>Sonuç:</b> <code>1 → 2 → 3 → 4</code></div>
-<div class="pitfall"><b>İpucu:</b> <code>await</code>, thread'i bloklamaz; yalnızca <i>o fonksiyonun</i> devamını erteler.</div>
+<div class="pitfall"><b>İpucu:</b> <code>await</code> thread'i bloklamaz. Yalnızca <i>o fonksiyonun</i> devamını erteler.</div>
 </div>
 
 <div class="example">
 <h3>Örnek 3 (orta) — I/O callback içinde <code>setTimeout</code> vs <code>setImmediate</code></h3>
-<p><span class="lbl">Soru:</span> Ana modülde <code>setTimeout(fn,0)</code> ile <code>setImmediate(fn)</code> sırası <b>garanti değildir</b> (sürecin başlama hızına bağlıdır). Peki aşağıdaki kodda?</p>
+<p><span class="lbl">Soru:</span> Ana modülde <code>setTimeout(fn,0)</code> ile <code>setImmediate(fn)</code> sırası <b>garanti değildir</b>. Sürecin başlama hızına bağlıdır. Peki aşağıdaki kodda?</p>
 <pre>const fs = require('fs');
 fs.readFile(__filename, () =&gt; {
   setTimeout(() =&gt; console.log('timeout'), 0);
@@ -164,10 +164,10 @@ fs.readFile(__filename, () =&gt; {
 <ol>
 <li><code>readFile</code> callback'i <b>poll</b> fazında çalışır.</li>
 <li>Callback içinde bir timer ve bir immediate kurulur.</li>
-<li>Fazların sırası: poll → <b>check</b> → close → timers. Poll'den sonra ilk gelen check fazı olduğundan <code>setImmediate</code> önce çalışır; timer ancak bir sonraki turun timers fazında çalışır.</li>
+<li>Fazların sırası: poll → <b>check</b> → close → timers. Poll'den sonra ilk gelen check fazıdır. Bu yüzden <code>setImmediate</code> önce çalışır. Timer ancak bir sonraki turun timers fazında çalışır.</li>
 </ol>
 <div class="result"><b>Sonuç:</b> Her zaman <code>immediate</code>, sonra <code>timeout</code>.</div>
-<div class="pitfall"><b>Sık hata:</b> Ana modülde aynı deneyi yapıp her seferinde aynı sonucu bekleme. Orada sıra, loop başladığında 1 ms'lik eşiğin geçip geçmediğine bağlıdır.</div>
+<div class="pitfall"><b>Sık hata:</b> Ana modülde aynı deneyi yapıp her seferinde aynı sonucu beklemek. Orada sıra, loop başladığında 1 ms'lik eşiğin geçip geçmediğine bağlıdır.</div>
 </div>
 
 <div class="example">
@@ -194,9 +194,9 @@ process.nextTick(() =&gt; console.log('tick 2'));</pre>
 <tr><td>5</td><td>promise in tick</td><td>tick-in-promise</td><td>—</td></tr>
 <tr><td>6</td><td>tick in promise</td><td>—</td><td>—</td></tr>
 </table>
-<p>Dikkat: Promise kuyruğu boşaltılmaya başlandıktan sonra, araya giren nextTick ancak <i>Promise kuyruğu tamamen bittiğinde</i> çalışır.</p>
+<p>Dikkat: Promise kuyruğu boşaltılmaya başlandıktan sonra araya giren nextTick, ancak <i>Promise kuyruğu tamamen bittiğinde</i> çalışır.</p>
 <div class="result"><b>Sonuç:</b> <code>tick 1, tick 2, promise 1, promise 2, promise in tick, tick in promise</code></div>
-<div class="pitfall"><b>İpucu:</b> Kuyrukları tablo olarak yazmak, sınavlarda bu tür soruları hatasız çözmenin en güvenli yoludur.</div>
+<div class="pitfall"><b>İpucu:</b> Kuyrukları tablo olarak yazmak, bu tür soruları hatasız çözmenin en güvenli yoludur.</div>
 </div>
 
 <div class="example">
@@ -207,9 +207,9 @@ setTimeout(() =&gt; console.log('timer fired after', Date.now() - start, 'ms'), 
 const end = Date.now() + 2000;
 while (Date.now() &lt; end) {}          // 2 saniye CPU'yu meşgul et
 console.log('loop done at', Date.now() - start, 'ms');</pre>
-<p><span class="lbl">Çözüm:</span> Timer 100. ms'de <i>hazır</i> olur ama event loop'un timers fazına gelebilmesi için call stack'in boşalması gerekir. Döngü 2000 ms sürdüğü için timer en erken ~2000 ms'de çalışabilir. Gecikme = 2000 − 100 ≈ <b>1900 ms</b>.</p>
+<p><span class="lbl">Çözüm:</span> Timer 100. ms'de <i>hazır</i> olur. Ama event loop'un timers fazına gelebilmesi için call stack'in boşalması gerekir. Döngü 2000 ms sürdüğü için timer en erken ~2000 ms'de çalışabilir. Gecikme = 2000 − 100 ≈ <b>1900 ms</b>.</p>
 <div class="result"><b>Sonuç (ölçülen):</b> <code>loop done at 2000 ms</code>, <code>timer fired after 2003 ms</code></div>
-<div class="pitfall"><b>Ders:</b> <code>setTimeout(fn, t)</code> "<i>tam t ms sonra</i>" değil, "<i>en az t ms sonra</i>" demektir. Bir sunucuda bu döngü, 2 saniye boyunca tüm kullanıcıların beklemesi anlamına gelir.</div>
+<div class="pitfall"><b>Ders:</b> <code>setTimeout(fn, t)</code> "<i>tam t ms sonra</i>" anlamına gelmez. "<i>en az t ms sonra</i>" anlamına gelir. Bir sunucuda bu döngü, 2 saniye boyunca tüm kullanıcıların beklemesi demektir.</div>
 </div>
 
 <div class="example">
@@ -224,13 +224,13 @@ for (let i = 1; i &lt;= 6; i++) {
 }</pre>
 <p><span class="lbl">Çözüm:</span></p>
 <ol>
-<li>Havuz = 4: İlk 4 iş paralel başlar, ~T'de biter. Kalan 2 iş boşalan thread'lere geçer, ~2T'de biter. Dalga sayısı = ⌈6/4⌉ = 2.</li>
-<li>Havuz = 2: Dalga sayısı = ⌈6/2⌉ = 3 → bitişler ~T, ~2T, ~3T.</li>
+<li>Havuz = 4: İlk 4 iş paralel başlar ve yaklaşık T'de biter. Kalan 2 iş boşalan thread'lere geçer ve yaklaşık 2T'de biter. Dalga sayısı = ⌈6/4⌉ = 2.</li>
+<li>Havuz = 2: Dalga sayısı = ⌈6/2⌉ = 3. Bitişler yaklaşık T, 2T, 3T.</li>
 </ol>
 <div class="result"><b>Sonuç (ölçülen, 10 çekirdekli makine):</b><br>
 Havuz 4: hash 1–4 ≈ <b>55 ms</b>, hash 5–6 ≈ <b>105 ms</b>.<br>
 <code>UV_THREADPOOL_SIZE=2</code>: 1–2 ≈ 53 ms, 3–4 ≈ 104 ms, 5–6 ≈ 156 ms.</div>
-<div class="pitfall"><b>Sık hata:</b> "Node tek thread'li, o halde 6 hash sırayla 6T sürer" demek. Async crypto işlemleri thread pool'da paralel çalışır. Diğer yandan bu 4 slotu <code>fs</code> ve <code>dns.lookup</code> ile paylaştığın için, yoğun hash işlemi dosya okumalarını da yavaşlatabilir. Not: İlk 4'ün kendi aralarındaki bitiş sırası (ör. 4,2,3,1) rastgeledir.</div>
+<div class="pitfall"><b>Sık hata:</b> "Node tek thread'li, o halde 6 hash sırayla 6T sürer" demek. Async crypto işlemleri thread pool'da paralel çalışır. Ancak bu 4 slot <code>fs</code> ve <code>dns.lookup</code> ile de paylaşılır. Bu yüzden yoğun hash işlemi dosya okumalarını da yavaşlatabilir. Not: İlk 4'ün kendi aralarındaki bitiş sırası (ör. 4,2,3,1) rastgeledir.</div>
 </div>
 
 <h2>📝 Alıştırmalar</h2>
@@ -240,28 +240,29 @@ Havuz 4: hash 1–4 ≈ <b>55 ms</b>, hash 5–6 ≈ <b>105 ms</b>.<br>
 process.nextTick(() =&gt; console.log('2'));
 queueMicrotask(() =&gt; console.log('3'));
 console.log('4');</pre>
-<details><summary>Cevabı göster</summary><p><code>4, 2, 3, 1</code>. Senkron 4; sonra nextTick (2); sonra Promise/microtask kuyruğu (3, <code>queueMicrotask</code> Promise kuyruğunu kullanır); en son check fazında <code>setImmediate</code> (1).</p></details></li>
-<li><p>Bir Express sunucusunda her istek <code>bcrypt.hashSync</code> ile 300 ms süren hash hesaplıyor. Aynı anda 10 istek gelirse son kullanıcı yaklaşık ne kadar bekler? Async sürüm kullanılsaydı (havuz 4)?</p>
-<details><summary>Cevabı göster</summary><p>Senkron: işler ana thread'de sırayla → 10 × 300 = <b>~3000 ms</b>. Async (thread pool, 4 thread, yeterli çekirdek): ⌈10/4⌉ = 3 dalga → <b>~900 ms</b>. Üstelik bu sırada event loop diğer (hash gerektirmeyen) isteklere cevap vermeye devam eder.</p></details></li>
+<details><summary>Cevabı göster</summary><p><code>4, 2, 3, 1</code>. Önce senkron 4. Sonra nextTick (2). Sonra Promise/microtask kuyruğu (3; <code>queueMicrotask</code> Promise kuyruğunu kullanır). En son check fazında <code>setImmediate</code> (1).</p></details></li>
+<li><p>Bir Express sunucusunda her istek, 300 ms süren <code>bcrypt.hashSync</code> hesabı yapıyor. Aynı anda 10 istek gelirse son kullanıcı yaklaşık ne kadar bekler? Async sürüm kullanılsaydı (havuz 4)?</p>
+<details><summary>Cevabı göster</summary><p>Senkron: İşler ana thread'de sırayla çalışır. 10 × 300 = <b>~3000 ms</b>. Async (thread pool, 4 thread, yeterli çekirdek): ⌈10/4⌉ = 3 dalga, yani <b>~900 ms</b>. Bu sırada event loop, hash gerektirmeyen diğer isteklere cevap vermeye devam eder.</p></details></li>
 <li><p>"Node.js single-threaded'dır" cümlesi neden yarı doğrudur? İki cümleyle açıklayın.</p>
-<details><summary>Cevabı göster</summary><p>Kullanıcının JavaScript kodu tek bir ana thread'de (event loop) çalışır. Ancak Node süreci libuv thread pool'u, V8'in GC thread'leri gibi ek thread'lere sahiptir ve <code>worker_threads</code> ile ek JS thread'leri açılabilir.</p></details></li>
+<details><summary>Cevabı göster</summary><p>Kullanıcının JavaScript kodu tek bir ana thread'de (event loop) çalışır. Ancak Node sürecinin libuv thread pool ve V8'in GC thread'leri gibi ek thread'leri vardır. Ayrıca <code>worker_threads</code> ile ek JS thread'leri açılabilir.</p></details></li>
 <li><p>Ağ isteği yapan <code>http.get</code> thread pool kullanır mı? Peki <code>dns.lookup</code>?</p>
-<details><summary>Cevabı göster</summary><p>Soket I/O'su thread pool kullanmaz; işletim sisteminin epoll/kqueue/IOCP mekanizmasıyla poll fazında takip edilir. Ancak host adını IP'ye çeviren <code>dns.lookup</code> (sistemin <code>getaddrinfo</code> fonksiyonunu çağırdığı için) thread pool'da çalışır. <code>dns.resolve*</code> ailesi ise ağ üzerinden sorgu yaptığından havuzu kullanmaz.</p></details></li>
+<details><summary>Cevabı göster</summary><p>Soket I/O'su thread pool kullanmaz. İşletim sisteminin epoll/kqueue/IOCP mekanizmasıyla poll fazında takip edilir. Ancak host adını IP'ye çeviren <code>dns.lookup</code>, sistemin <code>getaddrinfo</code> fonksiyonunu çağırdığı için thread pool'da çalışır. <code>dns.resolve*</code> ailesi ağ üzerinden sorgu yaptığı için havuzu kullanmaz.</p></details></li>
 </ol>
 
 <div class="summary-box"><b>📌 Özet</b>
 <ul>
 <li>Node.js = V8 (JS motoru) + libuv (event loop, async I/O, thread pool) + bindings.</li>
-<li>Senin JS kodun tek thread'de çalışır; I/O beklemesi işletim sistemine veya thread pool'a devredilir.</li>
+<li>JS kodunuz tek thread'de çalışır. I/O beklemesi işletim sistemine veya thread pool'a devredilir.</li>
 <li>Faz sırası: timers → pending → idle/prepare → poll → check → close.</li>
 <li>Her callback'ten sonra önce tüm <code>nextTick</code>, sonra tüm Promise microtask'ları çalışır.</li>
-<li>Thread pool varsayılan 4 thread; fs, dns.lookup, crypto (pbkdf2/scrypt), zlib kullanır.</li>
-<li>CPU-yoğun senkron kod event loop'u bloklar → tüm sunucu donar. Async API veya <code>worker_threads</code> kullan.</li>
+<li>Thread pool varsayılan 4 thread'dir. fs, dns.lookup, crypto (pbkdf2/scrypt) ve zlib kullanır.</li>
+<li>CPU-yoğun senkron kod event loop'u bloklar ve tüm sunucu donar. Async API veya <code>worker_threads</code> kullanın.</li>
 </ul></div>
 
 <div class="lesson-nav"><span></span><a href="/blog/nodejs/index.html">📚 Ders ana sayfası</a><a href="/blog/nodejs/data2/index.html">2. NPM ve package.json →</a></div>
 
-</div></article></div></div>
+</div>
+</article></div></div>
 <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>

@@ -95,16 +95,16 @@
           <div class="container">
 
 <div class="ozet-kutu">
-  <b>🎯 Bu haftanın hedefleri:</b> Optimizasyondan önce ölçmek (profiler, mikrobenchmark); Amdahl yasasıyla beklenen kazancı tahmin etmek; önbellek (cache) dostu veri düzeni (AoS/SoA), SIMD, dal tahmini (branch prediction) ve özel bellek ayırıcı (allocator) kavramlarını açıklamak; sanitizer'larla doğruluğu güvenceye almak ve bitirme projesini planlamak.
+  <b>🎯 Bu haftanın hedefleri:</b> Optimizasyondan önce ölçmek (profiler, mikrobenchmark). Amdahl yasasıyla beklenen kazancı tahmin etmek. Önbellek (cache) dostu veri düzenini (AoS/SoA), SIMD, dal tahminini (branch prediction) ve özel bellek ayırıcıyı (allocator) açıklamak. Sanitizer'larla doğruluğu sağlamak ve bitirme projesini planlamak.
 </div>
 
-<p><b>Temel terimler:</b> <b>Profiler</b>, program çalışırken zamanın hangi fonksiyonlarda geçtiğini ölçen araçtır. <b>Hot spot</b> (sıcak nokta), çalışma süresinin büyük kısmını tüketen küçük kod bölgesidir. <b>Cache line</b> (önbellek satırı), CPU'nun bellekten tek seferde getirdiği bloktur (x86'da 64 bayt) — tek bir <code>float</code> okusan bile 64 bayt gelir. <b>SIMD</b> (Single Instruction, Multiple Data), tek komutla birden çok veri üzerinde (ör. 8 float) işlem yapmaktır.</p>
+<p><b>Temel terimler:</b> <b>Profiler</b>, programın çalışırken zamanın hangi fonksiyonlarda geçtiğini ölçen araçtır. <b>Hot spot</b> (sıcak nokta), çalışma süresinin büyük kısmını tüketen küçük kod bölgesidir. <b>Cache line</b> (önbellek satırı), CPU'nun bellekten tek seferde getirdiği bloktur. x86'da bu blok 64 bayttır. Tek bir <code>float</code> okusanız bile 64 bayt gelir. <b>SIMD</b> (Single Instruction, Multiple Data), tek komutla birden çok veri üzerinde işlem yapmaktır. Örneğin 8 float üzerinde aynı anda işlem yapılır.</p>
 
-<p><b>Sezgi:</b> Modern bir CPU, bellekten veri beklerken yüzlerce komut çalıştırabilecek kadar hızlıdır. Bu yüzden çoğu programda darboğaz hesap değil <b>veri hareketidir</b>. İyi performans, (1) doğru yeri ölçüp bulmak ve (2) veriyi CPU'nun sevdiği biçimde — ardışık, tahmin edilebilir — düzenlemekle gelir.</p>
+<p><b>Temel fikir:</b> Modern bir CPU, bellekten veri beklerken yüzlerce komut çalıştırabilecek kadar hızlıdır. Bu nedenle çoğu programda darboğaz hesap değil <b>veri hareketidir</b>. İyi performans için iki adım gerekir. Önce doğru yeri ölçüp bulun. Sonra veriyi CPU'nun işleyebileceği biçimde düzenleyin: ardışık ve tahmin edilebilir.</p>
 
 <h3>1. Performans Optimizasyonu — Önce Ölç</h3>
 
-<p>Knuth: <i>"Premature optimization is the root of all evil."</i> Modern karşılığı: <b>profile etmeden optimize etme</b>. Programın %5'inde geçen %95 zaman tipiktir. <b>Önce ölç</b>, hot spot'u bul, sonra orayı iyileştir.</p>
+<p>Knuth: <i>"Premature optimization is the root of all evil."</i> Modern karşılığı: profile etmeden optimize etmeyin. Programın %5'inde geçen %95 zaman tipiktir. <b>Önce ölçün</b>, hot spot'u bulun, sonra orayı iyileştirin.</p>
 <div class="viz-card">
   <div class="viz-title">Şekil 2 — Profil Döngüsü: Ölç, Bul, Tahmin Et, Optimize Et</div>
   <svg class="viz-svg" viewBox="0 0 640 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Beş adımlı döngü: ölç, hot spot bul, Amdahl ile tahmin et, optimize et, yeniden ölç; kazanım yetersizse yeniden ölçten başa dönülür. Her adımın altında örnek araç yazılıdır">
@@ -135,7 +135,7 @@
   <tr><td><b>perf</b></td><td>Linux</td><td>Sampling profiler, kernel destekli, en güçlü</td></tr>
   <tr><td><b>VTune</b></td><td>Linux/Win</td><td>Intel; HW counter, cache miss, branch miss</td></tr>
   <tr><td><b>Callgrind</b> (valgrind)</td><td>Linux</td><td>Çağrı grafı; yavaş ama detaylı</td></tr>
-  <tr><td><b>gperftools</b></td><td>Linux</td><td>Google; CPU + heap profil</td></tr>
+  <tr><td><b>gperftools</b></td><td>Linux</td><td>Google; CPU ve heap profili</td></tr>
   <tr><td><b>Tracy</b></td><td>Cross</td><td>Frame profiler, oyun motoru için ideal</td></tr>
   <tr><td><b>quick-bench.com</b></td><td>Web</td><td>Mikrobenchmark online</td></tr>
   <tr><td><b>Google Benchmark</b></td><td>Lib</td><td>Yerel mikrobenchmark</td></tr>
@@ -185,7 +185,7 @@ BENCHMARK_MAIN();
 <h3>3. Cache-Aware Tasarım — AoS vs SoA</h3>
 
 <pre>
-// Array of Structs — okunabilir ama cache-unfriendly
+// Array of Structs — okunması kolay, ama önbellek dostu değil
 struct Particle {
     float x, y, z;            // konum
     float vx, vy, vz;          // hız
@@ -197,13 +197,13 @@ std::vector&lt;Particle&gt; particles(1'000'000);
 
 // Sadece konumu güncelle:
 for (auto&amp; p : particles) {
-    p.x += p.vx * dt;          // parçacık başına 32 byte yüklenir, 24'ü (konum+hız)
-    p.y += p.vy * dt;          //   kullanılır → %25 israf; yalnızca x güncellense
-                               //   8/32 → %75 israf (bkz. Çözümlü Örnek 2)
+    p.x += p.vx * dt;          // parçacık başına 32 bayt yüklenir, 24 bayt (konum+hız)
+    p.y += p.vy * dt;          //   kullanılır: %25 israf. Yalnızca x güncellenirse
+                               //   8/32 kullanılır: %75 israf (bkz. Çözümlü Örnek 2)
     p.z += p.vz * dt;
 }
 
-// Struct of Arrays — cache-friendly
+// Struct of Arrays — önbellek dostu
 struct Particles {
     std::vector&lt;float&gt; x, y, z;
     std::vector&lt;float&gt; vx, vy, vz;
@@ -213,8 +213,8 @@ Particles ps;
 ps.x.resize(N); /* ... */;
 
 for (size_t i = 0; i &lt; N; ++i) {
-    ps.x[i] += ps.vx[i] * dt;  // sadece kullanılan diziler okunur; ardışık erişim
-                               //   SIMD'e de uygun → bellek trafiği azalır
+    ps.x[i] += ps.vx[i] * dt;  // Yalnızca kullanılan diziler okunur. Erişim ardışıktır.
+                               //   SIMD için de uygundur. Bellek trafiği azalır.
     ps.y[i] += ps.vy[i] * dt;
     ps.z[i] += ps.vz[i] * dt;
 }
@@ -237,25 +237,25 @@ void vec_add_avx(const float* a, const float* b, float* c, size_t n) {
     for (; i &lt; n; ++i) c[i] = a[i] + b[i];   // tail
 }
 
-// Modern compiler -O3 -march=native ile auto-vektörize EDER
-// Ama bazen yardım gerek: __builtin_assume_aligned, __restrict
+// Modern derleyici -O3 -march=native ile otomatik vektörleştirme yapar
+// Ama bazen yardım gerekir: __builtin_assume_aligned, __restrict
 </pre>
 
 <h3>5. Branch Prediction</h3>
 
 <pre>
-// Sıralı veride branch predict %99+ doğru → branchless gerekmez
-// Rastgele veride miss = ~15 cycle ceza
+// Sıralı veride dal tahmini %99+ doğrudur. Dalsız kod gerekmez.
+// Rastgele veride yanlış tahmin yaklaşık 15 cycle ceza getirir.
 
 bool sorted = std::is_sorted(v.begin(), v.end());
 int sum = 0;
 for (auto x : v) {
-    if (x &gt; threshold) sum += x;     // sıralıysa ucuz, değilse pahalı
+    if (x &gt; threshold) sum += x;     // Sıralıysa ucuzdur, değilse pahalıdır.
 }
 
-// Branchless alternatif:
+// Dalsız alternatif:
 for (auto x : v) {
-    sum += (x &gt; threshold) * x;       // her zaman aynı yol → predictor'a iş yok
+    sum += (x &gt; threshold) * x;       // Her zaman aynı yol izlenir. Tahminciye iş kalmaz.
 }
 
 // C++20: [[likely]] / [[unlikely]] ipucu
@@ -280,11 +280,11 @@ public:
         pos += n;
         return p;
     }
-    void deallocate(T*, std::size_t) noexcept { /* arena: bireysel free yok */ }
+    void deallocate(T*, std::size_t) noexcept { /* arena: tek tek serbest bırakma yoktur */ }
     void reset() noexcept { pos = 0; }
 };
 
-// ⚠ Bu bir kavram taslağıdır; std::vector'e doğrudan takılamaz:
+// Dikkat: Bu bir kavram taslağıdır. std::vector'e doğrudan takılamaz:
 //   - value_type, rebind ve operator== eksik (N gibi tip olmayan şablon parametresi
 //     varken allocator_traits otomatik rebind yapamaz),
 //   - tampon allocator nesnesinin İÇİNDE; allocator kopyalanınca bellek de kopyalanır,
@@ -310,30 +310,30 @@ g++ -O0 -g -fsanitize=address,undefined   # combo
 
 <div class="proje-kutu">
   <h4>📋 Bitirme Projesi (%30 — ders değerlendirmesindeki final projesi)</h4>
-  <p>Aşağıdaki seçeneklerden <b>birini</b> seç ve <b>çalışan kod + 15 sayfa rapor</b> teslim et. Rapor şablonu: özet (1 s), problem ve motivasyon (1 s), tasarım kararları (3 s), kod organizasyonu (2 s), benchmark + grafik (3 s), bulduğun zorluklar (1 s), referanslar + kütüphane karşılaştırması (4 s).</p>
+  <p>Aşağıdaki seçeneklerden <b>birini</b> seçin ve <b>çalışan kod + 15 sayfa rapor</b> teslim edin. Rapor şablonu: özet (1 s), problem ve motivasyon (1 s), tasarım kararları (3 s), kod organizasyonu (2 s), benchmark ve grafik (3 s), karşılaşılan zorluklar (1 s), referanslar ve kütüphane karşılaştırması (4 s).</p>
   <ul>
-    <li><b>Proje 1 — Lock-free queue:</b> SPSC, MPMC versiyonları; ABA-safe; <code>boost::lockfree</code> ile karşılaştır.</li>
+    <li><b>Proje 1 — Lock-free queue:</b> SPSC, MPMC versiyonları; ABA-safe; <code>boost::lockfree</code> ile karşılaştırın.</li>
     <li><b>Proje 2 — Mini ECS (Entity Component System):</b> Oyun motoru çekirdeği; SoA layout; sparse-set; 1M entity benchmark.</li>
     <li><b>Proje 3 — Tiny linear algebra:</b> Eigen tarzı expression template; <code>a + b * c</code> tek pass; AVX intrinsics.</li>
-    <li><b>Proje 4 — JSON parser:</b> <code>std::variant</code> + recursive descent; SIMD-accelerated whitespace skip; rapidjson kıyas.</li>
-    <li><b>Proje 5 — Async coroutine TCP echo server:</b> ASIO ya da kendi io_context; coroutine'lerle 10k eşzamanlı bağlantı.</li>
-    <li><b>Proje 6 — Concurrent hashmap:</b> Bucket-locking ya da Cuckoo; folly tarzı; benchmark vs <code>std::unordered_map</code> + mutex.</li>
-    <li><b>Proje 7 — Memory pool allocator:</b> Slab + bump + free-list hibrid; <code>std::vector</code> içine yerleştir; allocation-heavy iş yükü kıyas.</li>
-    <li><b>Proje 8 — Mini Lisp interpreter:</b> Tagged variant AST; tail-call opt; coroutine'lerle eval.</li>
+    <li><b>Proje 4 — JSON parser:</b> <code>std::variant</code> ve recursive descent; SIMD ile hızlandırılmış whitespace atlama; rapidjson ile kıyaslayın.</li>
+    <li><b>Proje 5 — Async coroutine TCP echo server:</b> ASIO veya kendi io_context; coroutine'lerle 10k eşzamanlı bağlantı.</li>
+    <li><b>Proje 6 — Concurrent hashmap:</b> Bucket-locking veya Cuckoo; folly tarzı; <code>std::unordered_map</code> + mutex ile benchmark yapın.</li>
+    <li><b>Proje 7 — Memory pool allocator:</b> Slab + bump + free-list hibrit; <code>std::vector</code> içine yerleştirin; allocation-heavy iş yükü ile kıyaslayın.</li>
+    <li><b>Proje 8 — Mini Lisp interpreter:</b> Tagged variant AST; tail-call optimizasyonu; coroutine'lerle eval.</li>
   </ul>
 </div>
 
 <h3>8. Profesyonel Gelişim Yolu</h3>
 
 <ul>
-  <li><b>Cppfront / Cpp2</b> — Herb Sutter'ın deneysel C++ alternatifi; geleceğe bir bakış</li>
-  <li><b>WG21 takip</b>: <a href="https://isocpp.org/std/the-committee">isocpp.org</a> — yeni paper'lar her toplantıda</li>
-  <li><b>CppCon, Meeting C++</b> her yıl; YouTube'da binlerce konuşma</li>
-  <li><b>godbolt.org</b> — günlük araç</li>
-  <li><b>Yan yana Rust öğren</b> — özellikle ownership / borrow checker; C++ <i>UB</i>'siz hayatın nasıl olduğunu görmek değerli</li>
-  <li><b>Açık kaynak katkı:</b> LLVM, GCC, Clang, Boost — gerçek üretim C++ kodu</li>
+  <li><b>Cppfront / Cpp2</b> — Herb Sutter'ın deneysel C++ alternatifi. Geleceğe dair bir bakış sunar.</li>
+  <li><b>WG21 takibi</b>: <a href="https://isocpp.org/std/the-committee">isocpp.org</a>. Yeni paper'lar her toplantıda yayımlanır.</li>
+  <li><b>CppCon ve Meeting C++</b> her yıl düzenlenir. YouTube'da binlerce konuşma vardır.</li>
+  <li><b>godbolt.org</b>: günlük kullanılan bir araçtır.</li>
+  <li><b>Rust'ı yan yana öğrenin.</b> Özellikle ownership ve borrow checker. UB (tanımsız davranış) olmadan bir dilin nasıl çalıştığını görmek değerlidir.</li>
+  <li><b>Açık kaynak katkı yapın:</b> LLVM, GCC, Clang, Boost. Bunlar gerçek üretim C++ kodudur.</li>
 </ul>
-<p><b>Örnek (standart sürümünü derleyiciden doğrulamak):</b> Gelişim yolunda yeni standartları takip ederken kodun hangi C++ sürümüyle derlendiğini bilmek gerekir. Aşağıdaki program <code>__cplusplus</code> makrosunu okuyarak sürümü yazdırır; Bölüm 8'deki kaynakları takip ederken bu kontrolü kendi projelerinde de kullanabilirsin.</p>
+<p><b>Örnek (standart sürümünü derleyiciden doğrulamak):</b> Yeni standartları takip ederken kodun hangi C++ sürümüyle derlendiğini bilmek gerekir. Aşağıdaki program <code>__cplusplus</code> makrosunu okuyarak sürümü yazdırır. Bölüm 8'deki kaynakları takip ederken bu kontrolü kendi projelerinizde de kullanabilirsiniz.</p>
 <pre>
 #include &lt;iostream&gt;
 
@@ -353,17 +353,17 @@ int main() {
 C++20
 __cplusplus = 202002
 </pre>
-<p>Aynı kodu <code>-std=c++23</code> ile derlersen ikinci satır <code>202302</code> olur ve ilk satır "C++23 veya üstü" yazar. Dikkat: <code>__cplusplus</code> derleyiciye göre farklı davranabilir. MSVC varsayılan olarak <code>199711L</code> bildirir (gerçek değer için <code>/Zc:__cplusplus</code> gerekir); eski GCC sürümleri C++23 modunda henüz <code>202302L</code> yerine daha küçük bir değer (ör. <code>202100L</code>) verebilir. Bu yüzden çıktı derleyici ve sürüme bağlıdır.</p>
+<p>Aynı kodu <code>-std=c++23</code> ile derlerseniz ikinci satır <code>202302</code> olur. İlk satır "C++23 veya üstü" yazar. Dikkat: <code>__cplusplus</code> değeri derleyiciye göre farklı olabilir. MSVC varsayılan olarak <code>199711L</code> bildirir. Gerçek değer için <code>/Zc:__cplusplus</code> gerekir. Eski GCC sürümleri C++23 modunda <code>202302L</code> yerine daha küçük bir değer (ör. <code>202100L</code>) verebilir. Bu nedenle çıktı derleyiciye ve sürüme bağlıdır.</p>
 
 <div class="anti-pattern">
   <h4>YAYGIN HATA: "Bu kod hızlı çünkü C-tarzı yazıldı"</h4>
-  <div class="bad">// "Vector yavaş, raw array hızlı":
+  <div class="bad">// "Vector yavaş, raw array hızlı" inancı:
 int* arr = (int*)malloc(N * sizeof(int));
 for (int i = 0; i &lt; N; ++i) arr[i] = i;
 /* ... */
 free(arr);
 // ❌ Modern std::vector ile aynı hız, hatasız.</div>
-  <div class="good">// Modern C++ — hız + güvenlik:
+  <div class="good">// Modern C++ — hız ve güvenlik:
 std::vector&lt;int&gt; v(N);
 std::iota(v.begin(), v.end(), 0);
 // ✅ malloc/free yok, exception safe, RAII.
@@ -373,34 +373,35 @@ std::iota(v.begin(), v.end(), 0);
 <div class="under-hood">
   <div class="uh-tag">UNDER THE HOOD</div>
   <h4>Modern derleyicinin sıfır-maliyet vaadi</h4>
-  <p>"Use what you need, pay for what you use" — Stroustrup. Modern derleyici (gcc 13+, clang 17+) <code>std::vector</code>, <code>std::ranges</code>, <code>std::string_view</code>, lambda, <code>std::optional</code>, RAII, smart pointer'lar — hepsini elle yazılmış C eşdeğerine kadar optimize eder. Önemli olan <i>derleme zamanında bilinebilir</i> olan kısımlar; derleyici bunları satır içine alır (inline), tipi bilinen sanal çağrıları doğrudan çağrıya çevirir (devirtualization) ve döngüleri vektörleştirir. <b>Performans kötüleştiren</b> tipik şeyler: virtual call (vtable indirection), <code>std::function</code> (type erasure indirection), <code>shared_ptr</code> kopya (atomic ops), exception throw (unwind tablosu). Bunların hepsi gerektiği yerde değerlidir; ama <i>hot loop</i>'ta dikkatle. Üretim kodunda %80'lik kısım yalnızca okunabilirlik ve doğruluk; %20 hot path için <i>ölç</i>, sonra optimize et. Ölçmeden yapılan optimizasyon her zaman yanlış yeri hedefler.</p>
+  <p>"Use what you need, pay for what you use" — Stroustrup. Modern derleyici (gcc 13+, clang 17+) <code>std::vector</code>, <code>std::ranges</code>, <code>std::string_view</code>, lambda, <code>std::optional</code>, RAII ve smart pointer'ları elle yazılmış C eşdeğerine kadar optimize eder. Önemli olan, derleme zamanında bilinebilen kısımlardır. Derleyici bunları satır içine alır (inline). Tipi bilinen sanal çağrıları doğrudan çağrıya çevirir (devirtualization). Döngüleri vektörleştirir.</p>
+  <p>Performansı kötüleştiren tipik öğeler şunlardır: sanal çağrı (vtable indirection), <code>std::function</code> (type erasure indirection), <code>shared_ptr</code> kopyası (atomik işlemler) ve exception fırlatma (unwind tablosu). Bunların hepsi gerektiği yerde değerlidir. Ama hot loop içinde dikkatli kullanın. Üretim kodunun %80'lik kısmı yalnızca okunabilirlik ve doğruluk içindir. %20'lik hot path için ölçün, sonra optimize edin. Ölçmeden yapılan optimizasyon her zaman yanlış yeri hedefler.</p>
 </div>
 
 <h3>✍️ Çözümlü Örnekler</h3>
 <p>Kod parçaları <code>clang++ -std=c++20 -Wall -Wextra</code> ile derlenip çalıştırılarak doğrulanmıştır. Süre ölçümleri makineye göre değiştiği için örnekler ölçülebilir büyüklüklere (bayt, iterasyon, oran) dayanır.</p>
 
 <h4>Örnek 1 — Amdahl yasası: optimizasyondan ne kazanırım? (kolay)</h4>
-<p><b>Soru:</b> Profiler, çalışma süresinin %80'inin tek bir fonksiyonda geçtiğini gösteriyor. O fonksiyonu 4× hızlandırırsan toplam hızlanma ne olur? Sonsuz hızlandırırsan?</p>
-<p><b>Adım adım çözüm:</b> Amdahl yasası: hızlanma = 1 / ((1 − p) + p / s); p = hızlandırılan oran, s = o kısmın hızlanması.</p>
+<p><b>Soru:</b> Profiler, çalışma süresinin %80'inin tek bir fonksiyonda geçtiğini gösteriyor. O fonksiyonu 4× hızlandırırsanız toplam hızlanma ne olur? Sonsuz hızlandırırsanız?</p>
+<p><b>Adım adım çözüm:</b> Amdahl yasası: hızlanma = 1 / ((1 − p) + p / s). p: hızlandırılan oran. s: o kısmın hızlanması.</p>
 <ol>
   <li>p = 0.8, s = 4: 1 / (0.2 + 0.8/4) = 1 / (0.2 + 0.2) = 1 / 0.4 = <b>2.5×</b>.</li>
-  <li>s → ∞: 1 / 0.2 = <b>5×</b> (üst sınır; kalan %20 hiç değişmez).</li>
-  <li>Karşılaştırma: zamanın %5'ini alan bir fonksiyonu sonsuz hızlandırmak en fazla 1/0.95 ≈ 1.05× kazandırır.</li>
+  <li>s → ∞: 1 / 0.2 = <b>5×</b> (üst sınır). Kalan %20 hiç değişmez.</li>
+  <li>Karşılaştırma: Zamanın %5'ini alan bir fonksiyonu sonsuz hızlandırmak en fazla 1/0.95 ≈ 1.05× kazandırır.</li>
 </ol>
 <p><b>Sonuç:</b> 2.5× (en fazla 5×).</p>
-<p><b>Sık yapılan hata:</b> "Bu döngü yavaş görünüyor" diye ölçmeden optimize etmek. Çaba, profiler'ın gösterdiği büyük p'ye harcanmalı.</p>
+<p><b>Sık yapılan hata:</b> "Bu döngü yavaş görünüyor" diye ölçmeden optimize etmek. Çaba, profiler'ın gösterdiği büyük p'ye harcanmalıdır.</p>
 
 <h4>Örnek 2 — AoS ve SoA bellek trafiği (orta)</h4>
-<p><b>Soru:</b> 1 000 000 parçacık, her biri 8 <code>float</code> (32 bayt). Yalnızca <code>x += vx * dt</code> güncellenirse AoS ve SoA'da kaç bayt bellekten okunur?</p>
+<p><b>Soru:</b> 1 000 000 parçacık var. Her biri 8 <code>float</code> (32 bayt). Yalnızca <code>x += vx * dt</code> güncellenirse AoS ve SoA'da bellekten kaç bayt okunur?</p>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
-  <li>AoS: bellek cache line'larla (64 B) okunur ve bir line'da 2 parçacık vardır. x ve vx her parçacıkta bulunduğundan <b>tüm</b> line'lar gelir: 10<sup>6</sup> × 32 B = <b>32 MB</b>.</li>
-  <li>SoA: yalnızca <code>x</code> ve <code>vx</code> dizileri okunur: 2 × 10<sup>6</sup> × 4 B = <b>8 MB</b>.</li>
-  <li>Oran 32 / 8 = 4. Döngü bellek bant genişliğiyle sınırlıysa SoA yaklaşık 4× daha hızlı olabilir; ayrıca ardışık float'lar SIMD ile 8'er 8'er işlenebilir.</li>
-  <li>x, y, z'nin hepsi güncellenirse: AoS 32 MB, SoA 6 × 4 MB = 24 MB → fark yalnızca 1.33×.</li>
+  <li>AoS: Bellek cache line'larla (64 B) okunur. Bir line'da 2 parçacık vardır. x ve vx her parçacıkta bulunduğundan <b>tüm</b> line'lar gelir: 10<sup>6</sup> × 32 B = <b>32 MB</b>.</li>
+  <li>SoA: Yalnızca <code>x</code> ve <code>vx</code> dizileri okunur: 2 × 10<sup>6</sup> × 4 B = <b>8 MB</b>.</li>
+  <li>Oran: 32 / 8 = 4. Döngü bellek bant genişliğiyle sınırlıysa SoA yaklaşık 4× daha hızlı olabilir. Ayrıca ardışık float'lar SIMD ile 8'er 8'er işlenebilir.</li>
+  <li>x, y ve z hepsi güncellenirse: AoS 32 MB, SoA 6 × 4 MB = 24 MB. Fark yalnızca 1.33×.</li>
 </ol>
-<p><b>Sonuç:</b> Yalnızca x: 32 MB vs 8 MB (4×); x/y/z: 32 MB vs 24 MB.</p>
-<p><b>İpucu:</b> SoA'nın kazancı "her geçişte alanların ne kadarını kullanıyorum?" sorusuna bağlıdır. Tüm alanlar birlikte kullanılıyorsa AoS gayet iyidir ve daha okunaklıdır.</p>
+<p><b>Sonuç:</b> Yalnızca x için: AoS 32 MB, SoA 8 MB (4×). x, y ve z için: AoS 32 MB, SoA 24 MB.</p>
+<p><b>İpucu:</b> SoA'nın kazancı şu soruya bağlıdır: Her geçişte alanların ne kadarını kullanıyorum? Tüm alanlar birlikte kullanılıyorsa AoS yeterlidir ve daha okunaklıdır.</p>
 
 <h4>Örnek 3 — Dallı ve dalsız (branchless) toplam (orta)</h4>
 <p><b>Soru:</b> <code>v = {5, 12, 7, 20}</code>, <code>threshold = 10</code>. İki döngü de aynı sonucu verir mi?</p>
@@ -410,62 +411,62 @@ for (int x : v) { s2 += (x &gt; 10) * x; }        // dalsız
 </pre>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
-  <li><code>(x &gt; 10)</code> bir <code>bool</code>'dur; aritmetikte 0 veya 1'e dönüşür.</li>
+  <li><code>(x &gt; 10)</code> bir <code>bool</code> değeridir. Aritmetikte 0 veya 1 olur.</li>
   <li>5 → 0·5 = 0; 12 → 1·12 = 12; 7 → 0; 20 → 20. Toplam 32.</li>
   <li>Dallı sürüm de 12 + 20 = 32 verir.</li>
 </ol>
-<p><b>Sonuç:</b> <code>32 32</code> — aynı. Fark performanstadır: rastgele veride dallı sürüm sık sık yanlış tahmin cezası (~15–20 cycle) öder; dalsız sürüm her zaman aynı komutları çalıştırır.</p>
-<p><b>Sık yapılan hata:</b> Dalsız kodun her zaman daha hızlı olduğunu sanmak. Sıralı veride tahminci neredeyse hiç yanılmaz, ve derleyici <code>-O2</code>'de dallı sürümü zaten <code>cmov</code>/SIMD ile dalsıza çevirebilir. Karar için ölç.</p>
+<p><b>Sonuç:</b> <code>32 32</code>. Sonuçlar aynıdır. Fark performanstadır: rastgele veride dallı sürüm sık sık yanlış tahmin cezası (~15–20 cycle) öder. Dalsız sürüm her zaman aynı komutları çalıştırır.</p>
+<p><b>Sık yapılan hata:</b> Dalsız kodun her zaman daha hızlı olduğunu sanmak. Sıralı veride tahminci neredeyse hiç yanılmaz. Derleyici <code>-O2</code> ile dallı sürümü zaten <code>cmov</code> veya SIMD ile dalsıza çevirebilir. Karar için ölçün.</p>
 
 <h4>Örnek 4 — SIMD döngüsünün iterasyon sayısı (orta)</h4>
-<p><b>Soru:</b> <code>vec_add_avx</code> n = 1003 için ana döngüyü ve kuyruk (tail) döngüsünü kaç kez çalıştırır?</p>
+<p><b>Soru:</b> <code>vec_add_avx</code>, n = 1003 için ana döngüyü ve kuyruk (tail) döngüsünü kaç kez çalıştırır?</p>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
   <li>Bir <code>__m256</code> = 256 bit = 8 × 32-bit float.</li>
-  <li>Ana döngü <code>i + 8 &lt;= n</code> sürdükçe: ⌊1003 / 8⌋ = <b>125</b> tur → 1000 eleman.</li>
+  <li>Ana döngü <code>i + 8 &lt;= n</code> koşulu sağlandıkça çalışır: ⌊1003 / 8⌋ = <b>125</b> tur. Bu 1000 eleman demektir.</li>
   <li>Kuyruk: 1003 − 1000 = <b>3</b> eleman tek tek işlenir.</li>
 </ol>
-<p><b>Sonuç:</b> 125 SIMD turu + 3 skaler tur (toplam 128 tur; skaler sürümde 1003 olurdu).</p>
-<p><b>Sık yapılan hata:</b> Kuyruk döngüsünü unutmak (son 1–7 eleman hiç işlenmez) ya da <code>-mavx</code>/<code>-march=native</code> olmadan derlemek (AVX komutları "target specific option mismatch" hatası verir). Ayrıca AVX desteklemeyen bir CPU'da program "illegal instruction" ile çöker.</p>
+<p><b>Sonuç:</b> 125 SIMD turu ve 3 skaler tur. Toplam 128 tur. Skaler sürümde 1003 tur olurdu.</p>
+<p><b>Sık yapılan hata:</b> Kuyruk döngüsünü unutmak. Bu durumda son 1-7 eleman hiç işlenmez. Ayrıca <code>-mavx</code> veya <code>-march=native</code> olmadan derlemek "target specific option mismatch" hatası verir. AVX desteklemeyen bir CPU'da program "illegal instruction" hatasıyla çöker.</p>
 
 <h4>Örnek 5 — Arena ayırıcı ile heap çağrılarını saymak (zor)</h4>
-<p><b>Soru:</b> 64 KB'lık yığın tamponu üzerinde <code>std::pmr::monotonic_buffer_resource</code> kullanan bir <code>pmr::vector&lt;int&gt;</code>'e 1000 eleman eklenince sistem heap'inden kaç ayırma yapılır?</p>
+<p><b>Soru:</b> 64 KB'lık yığın tamponu üzerinde <code>std::pmr::monotonic_buffer_resource</code> kullanan bir <code>pmr::vector&lt;int&gt;</code>'e 1000 eleman eklenirse sistem heap'inden kaç ayırma yapılır?</p>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
-  <li>Vektör kapasiteyi 1, 2, 4, …, 1024 diye büyütür; toplam istenen alan 4 B × (1 + 2 + … + 1024) = 4 × 2047 = 8 188 bayt.</li>
-  <li>Monoton arena serbest bırakmayı yok sayar, yalnızca ileri gider; 8 188 B &lt; 65 536 B olduğundan hepsi tampondan karşılanır.</li>
-  <li>Tampon taşsaydı arena "upstream" kaynağa (varsayılan: <code>new/delete</code>) giderdi. Upstream'e sayaç koyarak doğruladık: <code>upstream allocations=0</code>.</li>
+  <li>Vektör kapasiteyi 1, 2, 4, …, 1024 diye büyütür. Toplam istenen alan: 4 B × (1 + 2 + … + 1024) = 4 × 2047 = 8 188 bayt.</li>
+  <li>Monotonic arena serbest bırakmayı yok sayar ve yalnızca ileri gider. 8 188 B &lt; 65 536 B olduğundan hepsi tampondan karşılanır.</li>
+  <li>Tampon taşsaydı arena "upstream" kaynağa giderdi. Varsayılan upstream <code>new/delete</code>tir. Upstream'e sayaç koyarak doğruladık: <code>upstream allocations=0</code>.</li>
 </ol>
-<p><b>Sonuç:</b> Heap'e <b>0</b> çağrı; tüm bellek arena yıkılınca tek seferde geri verilir.</p>
-<p><b>Sık yapılan hata:</b> Monoton arenayı uzun ömürlü ve sürekli büyüyüp küçülen yapılarda kullanmak — serbest bırakılan alan geri kazanılmaz, bellek şişer. Arena; istek başına, kare (frame) başına gibi "hepsini birlikte at" senaryoları içindir. Arena, kendisini kullanan kapsayıcılardan daha uzun yaşamalıdır.</p>
+<p><b>Sonuç:</b> Heap'e <b>0</b> çağrı yapılır. Tüm bellek arena yıkılınca tek seferde geri verilir.</p>
+<p><b>Sık yapılan hata:</b> Monotonic arenayı uzun ömürlü ve sürekli büyüyüp küçülen yapılarda kullanmak. Serbest bırakılan alan geri kazanılmaz ve bellek şişer. Arena; istek başına veya kare (frame) başına gibi "hepsini birlikte boşalt" senaryoları içindir. Arena, kendisini kullanan kapsayıcılardan daha uzun yaşamalıdır.</p>
 
 <h3>🎓 Hafta 14 Alıştırmaları</h3>
 <ol>
-  <li>Google Benchmark'la <code>std::sort</code> vs <code>std::ranges::sort</code> kıyas.</li>
-  <li>perf record + perf report: bir vektör toplamında hot function kim?</li>
-  <li>AoS vs SoA fizik simülasyonu (1M parçacık) — cache miss farkını gör.</li>
-  <li><code>__builtin_expect</code> ya da <code>[[likely]]</code> ile kondisyonel kodu ipuçla.</li>
-  <li>Custom pool allocator yaz; <code>std::vector</code> ile kıyas.</li>
-  <li>SIMD intrinsics: 1M elemanlık dot product hesabı (AVX2).</li>
-  <li>ASan + UBSan ile kendi projeni temizle.</li>
-  <li>Bitirme projeni teslim et 🎓</li>
+  <li>Google Benchmark ile <code>std::sort</code> ve <code>std::ranges::sort</code> karşılaştırın.</li>
+  <li>perf record ve perf report kullanın. Bir vektör toplamında hot function hangisi?</li>
+  <li>AoS ve SoA ile fizik simülasyonu yazın (1M parçacık). Cache miss farkını gözlemleyin.</li>
+  <li><code>__builtin_expect</code> veya <code>[[likely]]</code> ile koşullu kodu ipuçlayın.</li>
+  <li>Özel pool allocator yazın. <code>std::vector</code> ile karşılaştırın.</li>
+  <li>SIMD intrinsics ile 1M elemanlık dot product hesabı yapın (AVX2).</li>
+  <li>Kendi projenizi ASan ve UBSan ile temizleyin.</li>
+  <li>Bitirme projenizi teslim edin 🎓</li>
 </ol>
 
 <details><summary>Cevabı göster</summary>
 <ol>
-  <li>Her iki benchmark'ta vektörü her turda yeniden karıştır (<code>state.PauseTiming()</code> ile ya da kopyalayarak); aksi halde ikinci turdan itibaren zaten sıralı diziyi sıralarsın. Beklenen sonuç: ikisi aynı algoritmayı kullandığından fark ölçüm gürültüsü kadardır.</li>
-  <li><code>perf record -g ./app; perf report</code> → <code>-O2</code>'de toplam döngüsü çoğunlukla <code>main</code> içine inline olur; ayrı fonksiyon görmek için <code>-fno-inline</code> veya <code>__attribute__((noinline))</code>.</li>
-  <li><code>perf stat -e cache-misses,cache-references</code> ile iki sürümü karşılaştır; yalnızca konum güncellenen senaryoda SoA'nın okuduğu bayt miktarı Örnek 2'deki gibi azalır.</li>
-  <li><code>if (x &gt; 0) [[likely]] {...}</code> veya <code>if (__builtin_expect(x &gt; 0, 1))</code>; etkisi genelde küçüktür ve kod yerleşimini etkiler — ölç.</li>
-  <li><code>std::pmr::monotonic_buffer_resource</code> veya <code>unsynchronized_pool_resource</code> ile <code>pmr::vector</code>/<code>pmr::list</code>; çok sayıda küçük düğüm ayıran <code>list</code>/<code>map</code> iş yüklerinde fark en belirgindir.</li>
-  <li><code>_mm256_fmadd_ps</code> ile (FMA gerekir: <code>-mfma</code>) 8'li çarp-topla biriktir, sonda yatay toplama (<code>_mm256_hadd_ps</code> veya diziye yazıp toplama); kuyruğu unutma (Örnek 4). <code>-O3 -march=native -ffast-math</code> ile otomatik vektörleştirmeyle karşılaştır.</li>
-  <li><code>-fsanitize=address,undefined -g -O1</code> ile tüm testleri çalıştır; her raporu sıfıra indir.</li>
-  <li>Kontrol listesi: çalışan kod + CMake, birim testleri, sanitizer temiz çıktı, benchmark grafikleri, rapor.</li>
+  <li>Her iki benchmark'ta vektörü her turda yeniden karıştırın (<code>state.PauseTiming()</code> ile veya kopyalayarak). Aksi halde ikinci turdan itibaren zaten sıralı diziyi sıralarsınız. Beklenen sonuç: İki benchmark aynı algoritmayı kullandığı için fark ölçüm gürültüsü kadardır.</li>
+  <li><code>perf record -g ./app; perf report</code> çalıştırın. <code>-O2</code> ile toplam döngü çoğunlukla <code>main</code> içine inline olur. Ayrı fonksiyon görmek için <code>-fno-inline</code> veya <code>__attribute__((noinline))</code> kullanın.</li>
+  <li><code>perf stat -e cache-misses,cache-references</code> ile iki sürümü karşılaştırın. Yalnızca konumun güncellendiği senaryoda SoA'nın okuduğu bayt miktarı Örnek 2'deki gibi azalır.</li>
+  <li><code>if (x &gt; 0) [[likely]] {...}</code> veya <code>if (__builtin_expect(x &gt; 0, 1))</code> kullanın. Etkisi genelde küçüktür ve kod yerleşimini etkiler. Ölçün.</li>
+  <li><code>std::pmr::monotonic_buffer_resource</code> veya <code>unsynchronized_pool_resource</code> ile <code>pmr::vector</code> ve <code>pmr::list</code> kullanın. Çok sayıda küçük düğüm ayıran <code>list</code> ve <code>map</code> iş yüklerinde fark en belirgindir.</li>
+  <li><code>_mm256_fmadd_ps</code> ile (FMA için <code>-mfma</code> gerekir) 8'li çarpıp toplayın. Sonda yatay toplama yapın (<code>_mm256_hadd_ps</code> veya diziye yazıp toplama). Kuyruğu unutmayın (Örnek 4). <code>-O3 -march=native -ffast-math</code> ile otomatik vektörleştirmeyle karşılaştırın.</li>
+  <li><code>-fsanitize=address,undefined -g -O1</code> ile tüm testleri çalıştırın. Her raporu sıfıra indirin.</li>
+  <li>Kontrol listesi: çalışan kod ve CMake, birim testleri, temiz sanitizer çıktısı, benchmark grafikleri, rapor.</li>
 </ol>
 </details>
 
 <div class="ozet-kutu">
-  <b>📌 Özet:</b> Önce ölç (perf, Google Benchmark), sonra optimize et; Amdahl yasası kazancın üst sınırını verir. Darboğaz çoğunlukla bellektir: veriyi kullanım biçimine göre düzenle (AoS/SoA), ardışık eriş, SIMD'e izin ver. Dal tahmini ve dalsız kod ölçümle seçilir. Özel ayırıcı için önce <code>std::pmr</code>'ı dene. Hız kazanımı doğruluğu bozmamalı: her değişiklikten sonra sanitizer'larla test et.
+  <b>📌 Özet:</b> Önce ölçün (perf, Google Benchmark), sonra optimize edin. Amdahl yasası kazancın üst sınırını verir. Darboğaz çoğunlukla bellektir. Veriyi kullanım biçimine göre düzenleyin (AoS/SoA). Ardışık erişin ve SIMD'e izin verin. Dal tahmini ve dalsız kod ölçümle seçilir. Özel ayırıcı için önce <code>std::pmr</code>'ı deneyin. Hız kazanımı doğruluğu bozmamalıdır. Her değişiklikten sonra sanitizer'larla test edin.
 </div>
 
 
@@ -474,12 +475,12 @@ for (int x : v) { s2 += (x &gt; 10) * x; }        // dalsız
   <a href="/blog/cpp/">Müfredata Dön ✓</a>
 </div>
 
-<p style="text-align:center;margin-top:30px;font-size:1.1rem;color:#00427a;font-weight:600;">🎓 Tebrikler — İleri Seviye C++ Müfredatını Tamamladın!</p>
-<div class="quiz-box"><h3 class="quiz-title">🧠 Kendini Sına</h3><div class="quiz-intro">Bu bölümü anladın mı? Aşağıdaki 5 soruyu yanıtla.</div><div class="quiz-body"></div><div class="quiz-result"></div>
+<p style="text-align:center;margin-top:30px;font-size:1.1rem;color:#00427a;font-weight:600;">🎓 Tebrikler — İleri Seviye C++ Müfredatını Tamamladınız!</p>
+<div class="quiz-box"><h3 class="quiz-title">🧠 Kendini Sına</h3><div class="quiz-intro">Bu bölümü anladınız mı? Aşağıdaki 5 soruyu yanıtlayın.</div><div class="quiz-body"></div><div class="quiz-result"></div>
 <script type="application/json" class="quiz-data">{"questions":[{"q":"Bir programın zamanının %80'i bir fonksiyonda geçiyor. Bu fonksiyon 4 kat hızlandırılırsa toplam hızlanma yaklaşık kaç olur (Amdahl yasası)?","opts":["4×","5×","2.5×","1.25×"],"correct":2,"explain":"Hızlanma = 1 / ((1 − 0.8) + 0.8 / 4) = 1 / 0.4 = 2.5. Kalan %20 değişmediği için sonsuz hızlandırma bile en fazla 5× verir."},{"q":"Optimizasyon öncesinde profil çıkarmanın asıl amacı nedir?","opts":["Her zaman en hızlı kodu üretmek","Kodu daha kısa yazmak","Derleyici optimizasyonunu kapatmak","Gerçek darboğazı bulup emeği doğru yere harcamak"],"correct":3,"explain":"Ölçmeden yapılan optimizasyon çoğu zaman zamanın küçük kısmını hedefler. Profil, hot spot'u gösterir ve kazancın üst sınırını Amdahl yasasıyla tahmin etmeye yardım eder."},{"q":"Cache line ile ilgili hangisi doğrudur?","opts":["x86'da tek bir <code>float</code> okunsa bile genellikle 64 bayt bellekten gelir","Her zaman 4 bayttır","Yalnızca disk okumalarında kullanılır","SIMD register'ının boyutudur"],"correct":0,"explain":"Cache line, CPU'nun bellekten tek seferde getirdiği bloktur ve x86'da 64 bayttır. Bu yüzden ardışık erişim ve AoS/SoA tasarımı performansı belirler."},{"q":"Bölüm 4'teki <code>vec_add_avx</code> fonksiyonu <code>n = 1003</code> ile çağrılıyor. 8'lik ana (AVX) döngü kaç tur çalışır?","opts":["125","1003","128","1000"],"correct":0,"explain":"⌊1003 / 8⌋ = 125 tur, toplamda 1000 eleman işlenir. Kalan 3 eleman kuyruk (tail) döngüsünde tek tek işlenir."},{"q":"64 KB'lık yığın tamponlu bir <code>std::pmr::monotonic_buffer_resource</code> üzerinde 1000 elemanlı bir <code>pmr::vector&lt;int&gt;</code> kullanılıyor. Sistem heap'ine kaç ayırma yapılır?","opts":["1000","0","2047","11"],"correct":1,"explain":"Yaygın 2 katına çıkma stratejisinde toplam istenen alan 4 × 2047 = 8 188 bayttır. Bu, 64 KB tampona sığdığı için heap'e hiç çağrı yapılmaz."}]}</script></div>
 
           </div>
-        </article>
+</article>
       </div>
     </div>
 

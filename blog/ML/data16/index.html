@@ -87,52 +87,51 @@
 <div class="info-box">
 <b>Bu derste öğreneceklerin:</b>
 <ul>
-  <li>XGBoost'un (eXtreme Gradient Boosting) klasik gradient boosting'den farkını: <b>ikinci mertebe</b> (gradyan + Hessian) amaç fonksiyonu ve <b>regularizasyon</b>,</li>
-  <li>Yaprak ağırlığı \(w^* = -G/(H+\lambda)\) ve bölme kazancı (Gain) formüllerini türetmeyi ve elle hesaplamayı,</li>
-  <li>\(\gamma\) ile budama (pruning), L1 (\(\alpha\)) / L2 (\(\lambda\)) cezaları, eksik değer (missing) yönü öğrenme,</li>
-  <li><code>xgboost</code> kütüphanesinde early stopping, GPU ve önemli hiperparametreleri.</li>
+  <li>XGBoost'un (eXtreme Gradient Boosting) klasik gradient boosting'den farkı: <b>ikinci mertebe</b> (gradyan + Hessian) amaç fonksiyonu ve <b>regularizasyon</b>,</li>
+  <li>Yaprak ağırlığı \(w^* = -G/(H+\lambda)\) ve bölme kazancı (Gain) formüllerini türetmek ve elle hesaplamak,</li>
+  <li>\(\gamma\) ile budama (pruning), L1 (\(\alpha\)) ve L2 (\(\lambda\)) cezaları, eksik değer (missing) yönünün öğrenilmesi,</li>
+  <li><code>xgboost</code> kütüphanesinde early stopping, GPU ve önemli hiperparametreler.</li>
 </ul>
 </div>
 
 <div class="tip-box">
-<b>Sezgi — Neden önemli?</b> Gradient boosting, ağaçları <b>sırayla</b> ekler; her yeni ağaç öncekilerin hatalarını düzeltmeye çalışır (bkz. Ders 13).
-XGBoost bu fikre iki şey ekler: (1) hatanın yalnızca yönünü (gradyan) değil <b>eğriliğini</b> de (Hessian, ikinci türev) kullanarak daha isabetli adımlar atar;
-(2) ağaç karmaşıklığını doğrudan amaç fonksiyonunda cezalandırarak overfitting'i baştan sınırlar. Hızlı (paralel bölme araması, histogram), eksik değerleri kendisi
-yönetir ve tablo verisinde yıllarca Kaggle yarışmalarının en sık kazanan algoritması olmuştur.
+<b>Sezgi — Neden önemli?</b> Gradient boosting ağaçları <b>sırayla</b> ekler. Her yeni ağaç, öncekilerin hatalarını düzeltmeye çalışır (bkz. Ders 13).
+XGBoost iki şey ekler. (1) Hatanın yalnızca yönünü (gradyan) değil, <b>eğriliğini</b> de (Hessian, ikinci türev) kullanır. Bu sayede daha isabetli adımlar atar.
+(2) Ağaç karmaşıklığını doğrudan amaç fonksiyonunda cezalandırır. Böylece overfitting'i baştan sınırlar. Model hızlıdır (paralel bölme araması, histogram). Eksik değerleri kendisi yönetir. Tablo verisinde yıllarca Kaggle yarışmalarında en sık kazanan algoritma olmuştur.
 </div>
 
 <h2>1. Model ve Regularize Edilmiş Amaç</h2>
-<p>\(M\) ağaçtan oluşan toplamsal model: \(\hat y_i = F_M(x_i) = F_0 + \sum_{m=1}^{M} \eta\, f_m(x_i)\). Burada \(\eta\) öğrenme oranı (<code>learning_rate</code>, shrinkage), \(f_m\) bir regresyon ağacıdır.
+<p>\(M\) ağaçtan oluşan toplamsal model: \(\hat y_i = F_M(x_i) = F_0 + \sum_{m=1}^{M} \eta\, f_m(x_i)\). Burada \(\eta\) öğrenme oranıdır (<code>learning_rate</code>, shrinkage). \(f_m\) bir regresyon ağacıdır.
 \(m\). adımda minimize edilen amaç:</p>
 $$\mathcal{L}^{(m)} = \sum_{i=1}^{n} \ell\big(y_i,\ \hat y_i^{(m-1)} + f_m(x_i)\big) + \Omega(f_m), \qquad
 \Omega(f) = \gamma T + \tfrac12 \lambda \sum_{j=1}^{T} w_j^2 + \alpha \sum_{j=1}^{T} |w_j|$$
-<p>\(T\): yaprak sayısı, \(w_j\): \(j\). yaprağın çıktı değeri (ağırlık). \(\gamma\) her yeni yaprağa "giriş ücreti", \(\lambda\) L2, \(\alpha\) L1 cezasıdır.</p>
+<p>\(T\): yaprak sayısı. \(w_j\): \(j\). yaprağın çıktı değeri (ağırlık). \(\gamma\): her yeni yaprak için ceza. \(\lambda\): L2 cezası. \(\alpha\): L1 cezası.</p>
 
 <h3>1.1 İkinci mertebe Taylor açılımı</h3>
-<p>Kaybı mevcut tahmin etrafında açarsak (\(g_i = \partial \ell/\partial \hat y\), \(h_i = \partial^2 \ell/\partial \hat y^2\)):</p>
+<p>Kaybı mevcut tahmin etrafında açalım (\(g_i = \partial \ell/\partial \hat y\), \(h_i = \partial^2 \ell/\partial \hat y^2\)):</p>
 $$\ell(y_i, \hat y_i + f) \approx \ell(y_i, \hat y_i) + g_i f + \tfrac12 h_i f^2$$
-<p><b>Neden ikinci mertebe?</b> Taylor açılımı, karmaşık bir fonksiyonu bulunduğumuz noktanın yakınında basit bir polinomla taklit etmektir. Yalnızca birinci terimi (\(g_i f\)) kullanmak, kaybı bir <b>doğru</b> ile yaklaşık göstermek demektir: doğru bize hangi yöne gideceğimizi söyler ama ne kadar gideceğimizi söylemez.
-İkinci terimi (\(\tfrac12h_if^2\)) eklemek kaybı bir <b>parabol</b> ile yaklaşık gösterir ve parabolün minimumu kapalı formda bulunabilir. Bu, optimizasyondaki <b>Newton yöntemi</b>nin fikridir: eğrilik büyükse (vadi dar ise) küçük, eğrilik küçükse büyük adım atılır.</p>
-<p><b>Sonraki adımdaki gruplama nasıl yapılıyor?</b> Bir ağaç, her örneği bir yaprağa gönderir ve o yapraktaki tüm örneklere aynı değeri verir: \(i\) örneği \(j\) yaprağındaysa \(f_m(x_i)=w_j\)'dir. Bu yüzden toplamı örnekler yerine yapraklar üzerinden yazabiliriz:
-\(\sum_{i\in I_j}\big(g_iw_j+\tfrac12h_iw_j^2\big)=\big(\sum_{i\in I_j}g_i\big)w_j+\tfrac12\big(\sum_{i\in I_j}h_i\big)w_j^2=G_jw_j+\tfrac12H_jw_j^2\). Ceza teriminden gelen \(\tfrac12\lambda w_j^2\) de aynı yaprağın parantezine eklenince aşağıdaki ifade elde edilir.</p>
+<p><b>Neden ikinci mertebe?</b> Taylor açılımı, karmaşık bir fonksiyonu bir noktanın yakınında basit bir polinomla yaklaşık gösterir. Yalnızca birinci terimi (\(g_i f\)) kullanırsak kayıp bir doğru ile yaklaşık gösterilir. Doğru, hangi yöne gidileceğini söyler. Ne kadar gidileceğini söylemez.
+İkinci terimi (\(\tfrac12h_if^2\)) eklersek kayıp bir parabol ile yaklaşık gösterilir. Parabolün minimumu kapalı formda bulunabilir. Bu, optimizasyondaki <b>Newton yöntemi</b>nin fikridir: eğrilik büyükse adım küçük, eğrilik küçükse adım büyük olur.</p>
+<p><b>Sonraki adımdaki gruplama nasıl yapılır?</b> Bir ağaç her örneği bir yaprağa gönderir. Aynı yapraktaki tüm örneklere aynı değeri verir: \(i\) örneği \(j\) yaprağındaysa \(f_m(x_i)=w_j\) olur. Bu yüzden toplamı örnekler yerine yapraklar üzerinden yazabiliriz:
+\(\sum_{i\in I_j}\big(g_iw_j+\tfrac12h_iw_j^2\big)=\big(\sum_{i\in I_j}g_i\big)w_j+\tfrac12\big(\sum_{i\in I_j}h_i\big)w_j^2=G_jw_j+\tfrac12H_jw_j^2\). Ceza terimindeki \(\tfrac12\lambda w_j^2\) de aynı yaprağın parantezine eklenir. Bu, aşağıdaki ifadeyi verir.</p>
 
 <p>Sabit terimi atıp aynı yaprağa düşen örnekleri toplarsak (\(G_j = \sum_{i \in I_j} g_i\), \(H_j = \sum_{i \in I_j} h_i\), \(\alpha = 0\) için):</p>
 $$\mathcal{L}^{(m)} \approx \sum_{j=1}^{T}\Big[G_j w_j + \tfrac12 (H_j + \lambda) w_j^2\Big] + \gamma T$$
 
 <h3>1.2 Optimal yaprak ağırlığı ve skor</h3>
-<p>Her yaprak için \(w_j\)'ye göre türev sıfır: \(G_j + (H_j + \lambda) w_j = 0\) →</p>
+<p>Her yaprak için \(w_j\)'ye göre türev sıfırdır: \(G_j + (H_j + \lambda) w_j = 0\). Buradan:</p>
 $$\boxed{w_j^* = -\frac{G_j}{H_j + \lambda}}, \qquad \mathcal{L}^* = -\frac12 \sum_{j} \frac{G_j^2}{H_j + \lambda} + \gamma T$$
-<p><b>Atlanan ara adım:</b> \(\mathcal L^*\) ifadesi, \(w_j^*\)'ı yaprak terimine geri koyarak bulunur:
+<p><b>Atlanan ara adım:</b> \(\mathcal L^*\) ifadesi, \(w_j^*\) değeri yaprak terimine geri konarak bulunur:
 \(G_j\left(-\frac{G_j}{H_j+\lambda}\right)+\tfrac12(H_j+\lambda)\frac{G_j^2}{(H_j+\lambda)^2}=-\frac{G_j^2}{H_j+\lambda}+\frac12\frac{G_j^2}{H_j+\lambda}=-\frac12\frac{G_j^2}{H_j+\lambda}\).
-Yani her yaprak, amaca \(-\tfrac12 G_j^2/(H_j+\lambda)\) kadar katkı yapar; bu sayı ne kadar negatifse yaprak o kadar "iyi"dir. Bölme kazancı formülü de doğrudan bu yaprak skorlarının farkıdır.</p>
-<p><b>\(\lambda\) yaprak ağırlığını nasıl küçültür?</b> \(G=-5,\ H=2\) olan bir yaprak düşünelim (MSE'de 2 örnek). \(\lambda=0\) ise \(w^*=2.5\), \(\lambda=1\) ise \(w^*\approx1.67\), \(\lambda=10\) ise \(w^*\approx0.42\)'dir.
-Aynı ortalama rezidüele sahip ama 20 örnekli bir yaprakta (\(G=-50,\ H=20\)) ise \(\lambda=10\) için \(w^*\approx1.67\) olur. Görüldüğü gibi \(\lambda\), <b>az örnekli</b> yaprakları çok daha güçlü biçimde sıfıra çeker; az veriyle verilen kararlara daha az güvenilmesi tam da istenen davranıştır.</p>
+Yani her yaprak amaca \(-\tfrac12 G_j^2/(H_j+\lambda)\) kadar katkı yapar. Bu sayı ne kadar negatifse yaprak o kadar iyidir. Bölme kazancı formülü de bu yaprak skorlarının farkıdır.</p>
+<p><b>\(\lambda\) yaprak ağırlığını nasıl küçültür?</b> \(G=-5,\ H=2\) olan bir yaprak düşünelim (MSE'de 2 örnek). \(\lambda=0\) ise \(w^*=2.5\). \(\lambda=1\) ise \(w^*\approx1.67\). \(\lambda=10\) ise \(w^*\approx0.42\).
+Aynı ortalama rezidüele sahip ama 20 örnekli bir yaprakta (\(G=-50,\ H=20\)) ise \(\lambda=10\) için \(w^*\approx1.67\) olur. Görüldüğü gibi \(\lambda\), <b>az örnekli</b> yaprakları çok daha güçlü biçimde sıfıra çeker. Az veriyle verilen kararlara daha az güvenilmesi istenen davranıştır.</p>
 
 
 <h3>1.3 Bölme kazancı (Gain)</h3>
 <p>Bir yaprağı sol (L) ve sağ (R) olarak bölmenin kazancı, bölme öncesi ve sonrası skor farkıdır:</p>
 $$\boxed{\text{Gain} = \frac12\left[\frac{G_L^2}{H_L + \lambda} + \frac{G_R^2}{H_R + \lambda} - \frac{(G_L + G_R)^2}{H_L + H_R + \lambda}\right] - \gamma}$$
-<p>Gain \(\le 0\) ise bölme yapılmaz — <b>\(\gamma\) doğrudan bir budama eşiğidir</b>. XGBoost ağacı önce <code>max_depth</code>'e kadar büyütür, sonra negatif kazançlı dalları geri budar.</p>
+<p>Gain \(\le 0\) ise bölme yapılmaz. <b>\(\gamma\) doğrudan bir budama eşiğidir.</b> XGBoost ağacı önce <code>max_depth</code> değerine kadar büyütür. Sonra negatif kazançlı dalları budar.</p>
 
 <h3>1.4 Kayıplara göre g ve h</h3>
 <table>
@@ -140,26 +139,26 @@ $$\boxed{\text{Gain} = \frac12\left[\frac{G_L^2}{H_L + \lambda} + \frac{G_R^2}{H
   <tr><td>Regresyon (<code>reg:squarederror</code>)</td><td>\(\tfrac12(y - \hat y)^2\)</td><td>\(\hat y_i - y_i\)</td><td>1</td></tr>
   <tr><td>İkili sınıflandırma (<code>binary:logistic</code>)</td><td>log loss</td><td>\(p_i - y_i\)</td><td>\(p_i(1 - p_i)\)</td></tr>
 </table>
-<p>MSE'de \(h = 1\) olduğundan \(H_j\) = yapraktaki örnek sayısıdır; \(\lambda = 0\) iken \(w^*\) yapraktaki rezidüellerin ortalamasına eşittir (klasik GBM ile aynı).</p>
-<p><b>Tablodaki türevler nasıl bulundu?</b> MSE için \(\ell=\tfrac12(y-\hat y)^2\)'nin \(\hat y\)'ye göre türevi \(-(y-\hat y)=\hat y-y\), ikinci türevi 1'dir (baştaki \(\tfrac12\) tam bu sadeliği sağlamak için konur).
-İkili sınıflandırmada \(\hat y\) olasılık değil <b>log-odds</b> skorudur ve \(p=\sigma(\hat y)\)'dir. Log-loss'un \(\hat y\)'ye göre türevi lojistik regresyondaki türetmeyle aynı biçimde \(p-y\) çıkar; bunun bir kez daha türevi alınınca \(\frac{d}{d\hat y}(p-y)=\sigma'(\hat y)=p(1-p)\) bulunur.</p>
-<div class="warn-box">⚠️ <b>Dikkat:</b> Sınıflandırmada \(h_i=p_i(1-p_i)\) değeri, modelin zaten emin olduğu örneklerde (\(p\approx0\) veya \(p\approx1\)) sıfıra yaklaşır. Bu yüzden <code>min_child_weight</code> sınıflandırmada "örnek sayısı" değil, "yaprakta yeterince <b>belirsiz</b> örnek var mı?" sorusunu sorar; MSE'deki sezgiyle karıştırılmamalıdır.</div>
+<p>MSE'de \(h = 1\) olduğundan \(H_j\), yapraktaki örnek sayısına eşittir. \(\lambda = 0\) iken \(w^*\), yapraktaki rezidüellerin ortalamasına eşittir (klasik GBM ile aynı).</p>
+<p><b>Tablodaki türevler nasıl bulundu?</b> MSE için \(\ell=\tfrac12(y-\hat y)^2\) kaybının \(\hat y\)'ye göre türevi \(-(y-\hat y)=\hat y-y\) olur. İkinci türevi 1'dir. Baştaki \(\tfrac12\), tam bu sadeliği sağlamak için konur.
+İkili sınıflandırmada \(\hat y\) olasılık değil, <b>log-odds</b> skorudur. \(p=\sigma(\hat y)\) dir. Log-loss'un \(\hat y\)'ye göre türevi \(p-y\) çıkar. Lojistik regresyondaki türetmeyle aynıdır. Bunun bir kez daha türevi alınırsa \(\frac{d}{d\hat y}(p-y)=\sigma'(\hat y)=p(1-p)\) bulunur.</p>
+<div class="warn-box">⚠️ <b>Dikkat:</b> Sınıflandırmada \(h_i=p_i(1-p_i)\) değeri, model emin olduğu örneklerde (\(p\approx0\) veya \(p\approx1\)) sıfıra yaklaşır. Bu yüzden <code>min_child_weight</code> sınıflandırmada "örnek sayısı" anlamına gelmez. "Yaprakta yeterince <b>belirsiz</b> örnek var mı?" sorusunu sorar. MSE'deki sezgiyle karıştırılmamalıdır.</div>
 
 
 <h3>1.5 L1 cezası (\(\alpha\)) ile yaprak ağırlığı</h3>
 $$w_j^* = -\frac{\text{sign}(G_j)\,\max(|G_j| - \alpha,\ 0)}{H_j + \lambda}$$
-<p>Lasso'daki soft-thresholding'in aynısı: küçük gradyanlı yaprakların ağırlığı tam sıfır olur.</p>
+<p>Bu, Lasso'daki soft-thresholding ile aynıdır. Küçük gradyanlı yaprakların ağırlığı tam sıfır olur.</p>
 
 <h2>2. Diğer Önemli Mekanizmalar</h2>
 <ul>
-  <li><b>Eksik değer (sparsity-aware split):</b> Her bölmede eksik değerli örnekler önce sola, sonra sağa gönderilir; Gain'i büyük olan yön o düğümün <b>varsayılan yönü</b> olarak öğrenilir. Tahminde eksik değer bu yöne gider — doldurma (imputation) gerekmez.</li>
-  <li><b><code>min_child_weight</code>:</b> Bir çocukta \(H\) toplamı bu değerin altındaysa bölme yapılmaz. MSE'de "en az şu kadar örnek", sınıflandırmada "yeterince belirsiz örnek" anlamına gelir.</li>
-  <li><b>Satır/sütun örnekleme:</b> <code>subsample</code> (her ağaç için satır oranı), <code>colsample_bytree</code> (sütun oranı) — Random Forest'taki gibi çeşitlilik ve hız sağlar.</li>
-  <li><b>Hız:</b> <code>tree_method="hist"</code> özellikleri histogram kutularına ayırır; <code>device="cuda"</code> (XGBoost ≥ 2.0) GPU'da eğitir. (Eski sürümlerde <code>tree_method="gpu_hist"</code>.)</li>
-  <li><b>Early stopping:</b> Doğrulama metriği <code>early_stopping_rounds</code> tur boyunca iyileşmezse eğitim durur; en iyi tur <code>best_iteration</code>'da saklanır.</li>
+  <li><b>Eksik değer (sparsity-aware split):</b> Her bölmede eksik değerli örnekler önce sola, sonra sağa gönderilir. Gain'i büyük olan yön, o düğümün <b>varsayılan yönü</b> olarak öğrenilir. Tahminde eksik değer bu yöne gider. Doldurma (imputation) gerekmez.</li>
+  <li><b><code>min_child_weight</code>:</b> Bir çocuktaki \(H\) toplamı bu değerin altındaysa bölme yapılmaz. MSE'de "en az şu kadar örnek" anlamına gelir. Sınıflandırmada "yeterince belirsiz örnek" anlamına gelir.</li>
+  <li><b>Satır/sütun örnekleme:</b> <code>subsample</code> her ağaç için satır oranıdır. <code>colsample_bytree</code> sütun oranıdır. Random Forest'taki gibi çeşitlilik ve hız sağlar.</li>
+  <li><b>Hız:</b> <code>tree_method="hist"</code> özellikleri histogram kutularına ayırır. <code>device="cuda"</code> (XGBoost ≥ 2.0) GPU'da eğitir. Eski sürümlerde <code>tree_method="gpu_hist"</code> kullanılır.</li>
+  <li><b>Early stopping:</b> Doğrulama metriği <code>early_stopping_rounds</code> tur boyunca iyileşmezse eğitim durur. En iyi tur <code>best_iteration</code> içinde saklanır.</li>
 </ul>
-<p><b>Eksik değer yönüne küçük örnek:</b> "Gelir" özelliğinde bazı müşterilerin değeri boş olsun ve düğüm "gelir &lt; 5000?" diye bölünsün. Boş satırlar sola gönderildiğinde Gain 3.1, sağa gönderildiğinde 4.6 çıkıyorsa, bu düğümün varsayılan yönü <b>sağ</b> olarak kaydedilir.
-Böylece model, "gelirini belirtmeyen müşteriler yüksek gelirlilere benziyor" gibi bir örüntüyü kendisi öğrenebilir. Eksikliğin kendisi bilgi taşıyorsa bu, ortalamayla doldurmaktan genellikle daha iyidir.</p>
+<p><b>Eksik değer yönü için küçük bir örnek:</b> "Gelir" özelliğinde bazı müşterilerin değeri boş olsun. Düğüm "gelir &lt; 5000?" diye bölünsün. Boş satırlar sola gönderildiğinde Gain 3.1 çıkıyor. Sağa gönderildiğinde Gain 4.6 çıkıyor. Bu durumda düğümün varsayılan yönü <b>sağ</b> olarak kaydedilir.
+Böylece model, "gelirini belirtmeyen müşteriler yüksek gelirlilere benziyor" gibi bir örüntüyü kendisi öğrenebilir. Eksikliğin kendisi bilgi taşıyorsa, bu yöntem ortalamayla doldurmaktan genellikle daha iyidir.</p>
 
 <p>Bu mekanizmaları bir arada görmek için klasik gradient boosting ile karşılaştıralım:</p>
 <table>
@@ -167,7 +166,7 @@ Böylece model, "gelirini belirtmeyen müşteriler yüksek gelirlilere benziyor"
   <tr><td>Kullanılan bilgi</td><td>Yalnızca gradyan (rezidüel)</td><td>Gradyan + Hessian (Newton adımı)</td></tr>
   <tr><td>Yaprak değeri</td><td>Rezidüellerin ortalaması (MSE'de)</td><td>\(-G/(H+\lambda)\), cezayla küçültülmüş</td></tr>
   <tr><td>Bölme ölçütü</td><td>Kare hata azalması</td><td>Gain (cezayı ve \(\gamma\)'yı içerir)</td></tr>
-  <tr><td>Karmaşıklık kontrolü</td><td>Dolaylı (<code>max_depth</code>, <code>min_samples_leaf</code>)</td><td>Amaç fonksiyonunda (\(\gamma,\lambda,\alpha\)) + dolaylı</td></tr>
+  <tr><td>Karmaşıklık kontrolü</td><td>Dolaylı (<code>max_depth</code>, <code>min_samples_leaf</code>)</td><td>Amaç fonksiyonunda (\(\gamma,\lambda,\alpha\)) ve dolaylı</td></tr>
   <tr><td>Eksik değer</td><td>Genellikle önceden doldurulmalı</td><td>Varsayılan yön öğrenilir</td></tr>
 </table>
 
@@ -185,11 +184,11 @@ Böylece model, "gelirini belirtmeyen müşteriler yüksek gelirlilere benziyor"
     </table></li>
   <li><b>Yaprak ağırlıkları:</b> \(w_L = -5/(2+1) = -1.667\), \(w_R = +1.667\).</li>
   <li><b>Güncelleme:</b> \(F_1 = 8.5 + 0.5 \cdot (\mp 1.667)\) → \((7.667,\ 7.667,\ 9.333,\ 9.333)\). MSE: 7.25 → 3.778.</li>
-  <li><b>2. ağaç:</b> yeni \(g = (2.667, 0.667, -0.667, -2.667)\); yine eşik 2.5 (Gain 3.704), \(w = \mp 1.111\) → \(F_2 = (7.111, 7.111, 9.889, 9.889)\), MSE ≈ 2.234.</li>
+  <li><b>2. ağaç:</b> Yeni \(g = (2.667, 0.667, -0.667, -2.667)\). Yine eşik 2.5 seçilir (Gain 3.704). \(w = \mp 1.111\) → \(F_2 = (7.111, 7.111, 9.889, 9.889)\), MSE ≈ 2.234.</li>
 </ol>
 <div class="warn-box">
-<b>\(\gamma\) etkisi:</b> \(\gamma = 10\) seçilseydi ilk bölmenin kazancı \(8.333 - 10 < 0\) olurdu ve ağaç tek yaprakta kalırdı (\(w = -0/(4+1) = 0\)): model hiç öğrenmezdi.
-\(\gamma = 5\) ise 1. ağaçta bölme yapılır (\(8.333 - 5 > 0\)) ama 2. ağaçta yapılmaz (\(3.704 - 5 < 0\)).
+<b>\(\gamma\) etkisi:</b> \(\gamma = 10\) seçilseydi ilk bölmenin kazancı \(8.333 - 10 < 0\) olurdu. Ağaç tek yaprakta kalırdı (\(w = -0/(4+1) = 0\)). Model hiç öğrenmezdi.
+\(\gamma = 5\) ise 1. ağaçta bölme yapılır (\(8.333 - 5 > 0\)). 2. ağaçta ise yapılmaz (\(3.704 - 5 < 0\)).
 </div>
 
 <h2>4. xgboost ile Uygulama</h2>
@@ -220,32 +219,32 @@ model.fit(X_tr, y_tr, eval_set=[(X_val, y_val)], verbose=False)
 
 print("En iyi tur:", model.best_iteration)
 print("Val AUC:", roc_auc_score(y_val, model.predict_proba(X_val)[:, 1]))</code></pre>
-<p>Not: <code>early_stopping_rounds</code>'u <code>fit()</code>'e vermek eski bir kullanımdır (XGBoost 2.0'da kaldırıldı); yeni sürümlerde yapıcıya (constructor) verilir. NaN değerler doğrudan verilebilir.
-Gerçek sonuç veri bölünmesine ve sürüme göre değişir; bu veri setinde doğrulama AUC'u tipik olarak 0.99 civarındadır.</p>
+<p>Not: <code>early_stopping_rounds</code> değerini <code>fit()</code> içine vermek eski bir kullanımdır. XGBoost 2.0'da kaldırıldı. Yeni sürümlerde yapıcıya (constructor) verilir. NaN değerler doğrudan verilebilir.
+Gerçek sonuç veri bölünmesine ve sürüme göre değişir. Bu veri setinde doğrulama AUC'si tipik olarak 0.99 civarındadır.</p>
 
 <h3>Önemli Hiperparametreler</h3>
 <table>
   <tr><th>Parametre</th><th>Varsayılan</th><th>Etkisi</th></tr>
-  <tr><td><code>learning_rate</code> (eta)</td><td>0.3</td><td>Küçük → daha çok ağaç gerekir ama genelde daha iyi genelleme.</td></tr>
-  <tr><td><code>max_depth</code></td><td>6</td><td>Ağaç derinliği; büyük → karmaşık etkileşimler, overfit riski.</td></tr>
-  <tr><td><code>min_child_weight</code></td><td>1</td><td>Çocukta minimum \(H\); büyütmek muhafazakâr yapar.</td></tr>
+  <tr><td><code>learning_rate</code> (eta)</td><td>0.3</td><td>Küçükse daha çok ağaç gerekir. Genelde daha iyi genelleme sağlar.</td></tr>
+  <tr><td><code>max_depth</code></td><td>6</td><td>Ağaç derinliği. Büyükse karmaşık etkileşimler öğrenir ve overfit riski artar.</td></tr>
+  <tr><td><code>min_child_weight</code></td><td>1</td><td>Çocukta minimum \(H\). Büyütmek modeli daha temkinli yapar.</td></tr>
   <tr><td><code>gamma</code></td><td>0</td><td>Bölme için minimum Gain (budama).</td></tr>
   <tr><td><code>reg_lambda</code> / <code>reg_alpha</code></td><td>1 / 0</td><td>L2 / L1 yaprak ağırlığı cezası.</td></tr>
-  <tr><td><code>subsample</code>, <code>colsample_bytree</code></td><td>1, 1</td><td>Satır/sütun örnekleme oranı (0.6–0.9 yaygın).</td></tr>
+  <tr><td><code>subsample</code>, <code>colsample_bytree</code></td><td>1, 1</td><td>Satır/sütun örnekleme oranı (0.6–0.9 yaygındır).</td></tr>
   <tr><td><code>scale_pos_weight</code></td><td>1</td><td>Dengesiz veride pozitif sınıf ağırlığı (≈ negatif/pozitif oranı).</td></tr>
 </table>
 
 <h2 id="cozumlu-ornekler">✍️ Çözümlü Örnekler</h2>
 
 <div class="ex-card"><h4>Örnek 1 (Kolay) — λ'nın yaprak ağırlığına etkisi</h4>
-<p><b>Soru:</b> Bir yaprakta \(G = 5\), \(H = 2\) (MSE, 2 örnek). \(\lambda = 0, 1, 5\) için \(w^*\)?</p>
+<p><b>Soru:</b> Bir yaprakta \(G = 5\), \(H = 2\) (MSE, 2 örnek). \(\lambda = 0, 1, 5\) için \(w^*\) nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
   <li>\(w^* = -G/(H + \lambda)\).</li>
-  <li>\(\lambda=0\): \(-5/2 = -2.5\); \(\lambda=1\): \(-5/3 = -1.667\); \(\lambda=5\): \(-5/7 = -0.714\).</li>
+  <li>\(\lambda=0\): \(-5/2 = -2.5\). \(\lambda=1\): \(-5/3 = -1.667\). \(\lambda=5\): \(-5/7 = -0.714\).</li>
 </ol>
-<p class="ex-res"><b>Sonuç:</b> −2.5, −1.667, −0.714. \(\lambda\) büyüdükçe yaprak çıktısı sıfıra çekilir (Ridge benzeri küçültme).</p>
-<p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> İşareti unutmayın: \(g = \hat y - y\) olduğundan pozitif \(G\) "tahmin fazla" demektir ve yaprak <b>negatif</b> düzeltme üretir.</p></div>
+<p class="ex-res"><b>Sonuç:</b> −2.5, −1.667, −0.714. \(\lambda\) büyüdükçe yaprak çıktısı sıfıra yaklaşır (Ridge benzeri küçültme).</p>
+<p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> İşareti unutmayın. \(g = \hat y - y\) olduğundan pozitif \(G\) "tahmin fazla" demektir. Yaprak <b>negatif</b> düzeltme üretir.</p></div>
 
 <div class="ex-card"><h4>Örnek 2 (Kolay) — γ ile budama kararı</h4>
 <p><b>Soru:</b> Bir bölmenin \(\gamma\) çıkarılmadan önceki kazancı 3.704. \(\gamma = 2\) ve \(\gamma = 5\) için bölme yapılır mı?</p>
@@ -254,72 +253,72 @@ Gerçek sonuç veri bölünmesine ve sürüme göre değişir; bu veri setinde d
   <li>\(\gamma = 2\): \(3.704 - 2 = 1.704 > 0\) → bölünür.</li>
   <li>\(\gamma = 5\): \(3.704 - 5 = -1.296 < 0\) → budanır.</li>
 </ol>
-<p class="ex-res"><b>Sonuç:</b> \(\gamma = 2\)'de evet, \(\gamma = 5\)'te hayır.</p>
-<p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> \(\gamma\)'nın ölçeği kaybın ölçeğine bağlıdır; hedefi 1000 ile çarparsanız Gain'ler \(10^6\) kat büyür ve aynı \(\gamma\) etkisiz kalır.</p></div>
+<p class="ex-res"><b>Sonuç:</b> \(\gamma = 2\) için evet. \(\gamma = 5\) için hayır.</p>
+<p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> \(\gamma\) değerinin ölçeği kaybın ölçeğine bağlıdır. Hedefi 1000 ile çarparsanız Gain değerleri \(10^6\) kat büyür. Aynı \(\gamma\) etkisiz kalır.</p></div>
 
 <div class="ex-card"><h4>Örnek 3 (Orta) — Eksik değer için varsayılan yön</h4>
 <p><b>Soru:</b> \(x = (1, 2, \text{NaN}, 4)\), \(y = (5, 7, 10, 12)\), \(F_0 = 8.5\), \(\lambda = 1\). Eşik 2.5'te NaN'lı örnek sola mı sağa mı gönderilmeli?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>\(g = (3.5, 1.5, -1.5, -3.5)\). Eksik olmayanlar: sol {1,2}: \(G = 5, H = 2\); sağ {4}: \(G = -3.5, H = 1\). NaN: \(g = -1.5\), \(h = 1\).</li>
-  <li>NaN → sol: \(G_L = 3.5, H_L = 3\); \(G_R = -3.5, H_R = 1\): Gain \(= \tfrac12[12.25/4 + 12.25/2] = 4.594\).</li>
-  <li>NaN → sağ: \(G_L = 5, H_L = 2\); \(G_R = -5, H_R = 2\): Gain \(= 8.333\).</li>
+  <li>\(g = (3.5, 1.5, -1.5, -3.5)\). Eksik olmayanlar: sol {1,2}: \(G = 5, H = 2\). Sağ {4}: \(G = -3.5, H = 1\). NaN: \(g = -1.5\), \(h = 1\).</li>
+  <li>NaN sola gönderilirse: \(G_L = 3.5, H_L = 3\); \(G_R = -3.5, H_R = 1\). Gain \(= \tfrac12[12.25/4 + 12.25/2] = 4.594\).</li>
+  <li>NaN sağa gönderilirse: \(G_L = 5, H_L = 2\); \(G_R = -5, H_R = 2\). Gain \(= 8.333\).</li>
 </ol>
-<p class="ex-res"><b>Sonuç:</b> Varsayılan yön <b>sağ</b> (Gain 8.333). Tahminde bu düğümde eksik değerli her örnek sağa gider.</p>
-<p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> Eksik değerleri önceden −999 gibi bir sayıyla doldurmak bu mekanizmayı devre dışı bırakır ve yapay bir eşik yaratır; NaN olarak bırakın.</p></div>
+<p class="ex-res"><b>Sonuç:</b> Varsayılan yön <b>sağdır</b> (Gain 8.333). Tahminde bu düğümde eksik değerli her örnek sağa gider.</p>
+<p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> Eksik değerleri −999 gibi bir sayıyla doldurmak bu mekanizmayı devre dışı bırakır. Yapay bir eşik yaratır. NaN olarak bırakın.</p></div>
 
 <div class="ex-card"><h4>Örnek 4 (Orta) — L1 cezası (α)</h4>
-<p><b>Soru:</b> \(G_L = 5, H_L = 2\) ve \(G_R = -2.5, H_R = 2\) yaprakları; \(\lambda = 1\), \(\alpha = 1\). Yaprak ağırlıkları? \(\alpha = 3\) olsaydı sağ yaprak?</p>
+<p><b>Soru:</b> \(G_L = 5, H_L = 2\) ve \(G_R = -2.5, H_R = 2\) yaprakları var. \(\lambda = 1\), \(\alpha = 1\). Yaprak ağırlıkları nedir? \(\alpha = 3\) olsaydı sağ yaprak ne olurdu?</p>
 <p><b>Çözüm:</b></p>
 <ol>
   <li>Sol: \(-\text{sign}(5)\max(5 - 1, 0)/3 = -4/3 = -1.333\).</li>
   <li>Sağ: \(-\text{sign}(-2.5)\max(2.5 - 1, 0)/3 = +1.5/3 = 0.5\).</li>
-  <li>\(\alpha = 3\): \(|G_R| = 2.5 < 3\) → \(w_R = 0\).</li>
+  <li>\(\alpha = 3\): \(|G_R| = 2.5 < 3\) olduğundan \(w_R = 0\).</li>
 </ol>
-<p class="ex-res"><b>Sonuç:</b> \(w_L = -1.333\), \(w_R = 0.5\); \(\alpha = 3\)'te sağ yaprak tam sıfır.</p>
-<p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> L1 yalnızca küçültmez, <b>sıfırlar</b>: çok sayıda gürültülü özellik varsa <code>reg_alpha</code> faydalı olabilir.</p></div>
+<p class="ex-res"><b>Sonuç:</b> \(w_L = -1.333\), \(w_R = 0.5\). \(\alpha = 3\) değerinde sağ yaprak tam sıfır olur.</p>
+<p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> L1 yalnızca küçültmez, <b>sıfırlar</b>. Çok sayıda gürültülü özellik varsa <code>reg_alpha</code> faydalı olabilir.</p></div>
 
 <div class="ex-card"><h4>Örnek 5 (Zor) — Sınıflandırmada yaprak ve min_child_weight</h4>
-<p><b>Soru:</b> (a) \(F_0 = 0\) (\(p = 0.5\)), yaprakta 3 örnek \(y = (1, 1, 0)\), \(\lambda = 1\): \(w^*\) ve \(\eta = 0.3\) sonrası pozitif örneklerin yeni olasılığı? (b) 4 örneğin hepsinde \(p = 0.9\) iken bu düğüm <code>min_child_weight=1</code> ile bölünebilir mi?</p>
+<p><b>Soru:</b> (a) \(F_0 = 0\) (\(p = 0.5\)). Yaprakta 3 örnek var, \(y = (1, 1, 0)\), \(\lambda = 1\). \(w^*\) nedir? \(\eta = 0.3\) sonrası pozitif örneklerin yeni olasılığı nedir? (b) 4 örneğin hepsinde \(p = 0.9\) iken bu düğüm <code>min_child_weight=1</code> ile bölünebilir mi?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>(a) \(g = p - y = (-0.5, -0.5, 0.5)\) → \(G = -0.5\); \(h = 0.25\) her biri → \(H = 0.75\).</li>
-  <li>\(w^* = 0.5/(0.75 + 1) = 0.2857\). Yeni log-odds: \(0 + 0.3 \cdot 0.2857 = 0.0857\) → \(p = \sigma(0.0857) \approx 0.521\).</li>
-  <li>(b) \(H = 4 \cdot 0.9 \cdot 0.1 = 0.36 < 1\): düğümün kendisi bile eşiğin altında; hiçbir çocuk \(H \ge 1\) olamaz → <b>bölünmez</b>.</li>
+  <li>(a) \(g = p - y = (-0.5, -0.5, 0.5)\), yani \(G = -0.5\). Her biri için \(h = 0.25\), yani \(H = 0.75\).</li>
+  <li>\(w^* = 0.5/(0.75 + 1) = 0.2857\). Yeni log-odds: \(0 + 0.3 \cdot 0.2857 = 0.0857\). Buradan \(p = \sigma(0.0857) \approx 0.521\).</li>
+  <li>(b) \(H = 4 \cdot 0.9 \cdot 0.1 = 0.36 < 1\). Düğümün kendisi bile eşiğin altındadır. Hiçbir çocuk \(H \ge 1\) olamaz. Bu yüzden <b>bölünmez</b>.</li>
 </ol>
-<p class="ex-res"><b>Sonuç:</b> (a) \(w^* \approx 0.286\), \(p\): 0.5 → 0.521. (b) Hayır.</p>
-<p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> Sınıflandırmada <code>min_child_weight</code> örnek sayısı değildir: model emin oldukça (\(p \to 0\) veya 1) \(h\) küçülür, aynı örnek sayısıyla bölme engellenebilir.</p></div>
+<p class="ex-res"><b>Sonuç:</b> (a) \(w^* \approx 0.286\). \(p\) değeri 0.5'ten 0.521'e çıkar. (b) Hayır.</p>
+<p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> Sınıflandırmada <code>min_child_weight</code> örnek sayısı değildir. Model emin oldukça (\(p \to 0\) veya 1) \(h\) küçülür. Aynı örnek sayısıyla bölme engellenebilir.</p></div>
 
 <div class="ex-card"><h4>Örnek 6 (Orta) — <code>scale_pos_weight</code> gradyanları nasıl değiştirir?</h4>
-<p><b>Soru:</b> Bir yaprakta 1 pozitif ve 9 negatif örnek var; model hepsine \(p = 0.1\) veriyor (yani genel sınıf oranını öğrenmiş). \(\lambda = 1\). (a) Ağırlıksız, (b) <code>scale_pos_weight=9</code> ile yaprak ağırlığı \(w^*\) nedir?</p>
+<p><b>Soru:</b> Bir yaprakta 1 pozitif ve 9 negatif örnek var. Model hepsine \(p = 0.1\) veriyor. Yani genel sınıf oranını öğrenmiş. \(\lambda = 1\). (a) Ağırlıksız durumda, (b) <code>scale_pos_weight=9</code> ile yaprak ağırlığı \(w^*\) nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>Pozitif örnek: \(g = 0.1 - 1 = -0.9\), \(h = 0.1 \cdot 0.9 = 0.09\). Her negatif: \(g = 0.1\), \(h = 0.09\).</li>
-  <li>(a) \(G = -0.9 + 9 \cdot 0.1 = 0\), \(H = 10 \cdot 0.09 = 0.9\) → \(w^* = 0\): yaprak hiçbir düzeltme yapmaz.</li>
-  <li>(b) Ağırlık, pozitif örneğin \(g\) ve \(h\)'sini 9 ile çarpar: \(g = -8.1\), \(h = 0.81\). \(G = -8.1 + 0.9 = -7.2\), \(H = 0.81 + 0.81 = 1.62\) → \(w^* = 7.2/2.62 \approx 2.75\).</li>
+  <li>Pozitif örnek: \(g = 0.1 - 1 = -0.9\), \(h = 0.1 \cdot 0.9 = 0.09\). Her negatif örnek: \(g = 0.1\), \(h = 0.09\).</li>
+  <li>(a) \(G = -0.9 + 9 \cdot 0.1 = 0\), \(H = 10 \cdot 0.09 = 0.9\). Buradan \(w^* = 0\). Yaprak hiçbir düzeltme yapmaz.</li>
+  <li>(b) Ağırlık, pozitif örneğin \(g\) ve \(h\) değerlerini 9 ile çarpar: \(g = -8.1\), \(h = 0.81\). \(G = -8.1 + 0.9 = -7.2\), \(H = 0.81 + 0.81 = 1.62\). Buradan \(w^* = 7.2/2.62 \approx 2.75\).</li>
 </ol>
-<p class="ex-res"><b>Sonuç:</b> (a) 0, (b) ≈ +2.75. Ağırlık, azınlık sınıfının "sesini" negatiflerin toplamına eşitleyerek modeli pozitif yöne iter.</p>
-<p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> <code>scale_pos_weight</code> olasılıkları da yukarı kaydırır; çıkan \(p\) değerleri artık gerçek pozitif oranını yansıtmaz. Sıralama/AUC için sorun değildir, ama olasılığın kendisi kullanılacaksa kalibrasyon veya eşik ayarı gerekir.</p></div>
+<p class="ex-res"><b>Sonuç:</b> (a) 0. (b) ≈ +2.75. Ağırlık, pozitif sınıfın gradyanlarını negatiflerin toplamına eşitler. Böylece model pozitif yöne çekilir.</p>
+<p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> <code>scale_pos_weight</code> olasılıkları da yukarı kaydırır. Çıkan \(p\) değerleri artık gerçek pozitif oranını yansıtmaz. Sıralama ve AUC için sorun değildir. Ama olasılığın kendisi kullanılacaksa kalibrasyon veya eşik ayarı gerekir.</p></div>
 
 <h2>Sık Yapılan Hatalar ve Kavram Yanılgıları</h2>
 <ul>
-  <li><b>Varsayılan <code>learning_rate=0.3</code> ile sabit, az sayıda ağaç kullanmak.</b> Bu hızlı ama kaba bir ayardır; daha iyi genelleme için küçük öğrenme oranı (0.01–0.1) ve early stopping ile seçilen ağaç sayısı tercih edilir.</li>
-  <li><b>Early stopping'i test setiyle yapmak.</b> Durdurma turu test verisine göre seçilirse test skoru iyimser olur; eğitim verisinden ayrı bir doğrulama kümesi ayırın.</li>
-  <li><b>Özellik önemini tek bir türden okumak.</b> XGBoost'ta <code>weight</code> (bölmede kaç kez kullanıldı), <code>gain</code> (ortalama kazanç) ve <code>cover</code> (etkilenen Hessian toplamı) farklı sıralamalar verebilir. Yorum için <code>gain</code> veya permütasyon önemi daha anlamlıdır.</li>
-  <li><b>Ölçeklendirme yapmak zorunda olduğunu sanmak.</b> Ağaç bölmeleri sıralamaya dayandığı için özellik ölçeklendirmesi sonucu değiştirmez; asıl dikkat edilmesi gereken hedefin ölçeğidir (Örnek 2: \(\gamma\)).</li>
+  <li><b>Varsayılan <code>learning_rate=0.3</code> ile sabit, az sayıda ağaç kullanmak.</b> Bu hızlı ama kaba bir ayardır. Daha iyi genelleme için küçük öğrenme oranı (0.01–0.1) ve early stopping ile seçilen ağaç sayısı tercih edilir.</li>
+  <li><b>Early stopping'i test seti ile yapmak.</b> Durdurma turu test verisine göre seçilirse test skoru iyimser olur. Eğitim verisinden ayrı bir doğrulama kümesi ayırın.</li>
+  <li><b>Özellik önemini tek bir ölçüye bakarak okumak.</b> XGBoost'ta <code>weight</code> (bölmede kaç kez kullanıldı), <code>gain</code> (ortalama kazanç) ve <code>cover</code> (etkilenen Hessian toplamı) farklı sıralamalar verebilir. Yorum için <code>gain</code> veya permütasyon önemi daha anlamlıdır.</li>
+  <li><b>Ölçeklendirme yapmanın zorunlu olduğunu sanmak.</b> Ağaç bölmeleri sıralamaya dayanır. Bu yüzden özellik ölçeklendirmesi sonucu değiştirmez. Asıl dikkat edilmesi gereken hedefin ölçeğidir (Örnek 2: \(\gamma\)).</li>
 </ul>
 
-<p><b>Sahada nerede?</b> XGBoost; bankacılıkta kredi temerrüdü ve dolandırıcılık tespiti, sigortada hasar tahmini, e-ticarette müşteri kaybı ve satın alma olasılığı, arama ve öneri sistemlerinde sonuç sıralama (<code>rank:pairwise</code> gibi hedeflerle) ve fizikte parçacık sinyallerini arka plandan ayırma gibi çok farklı alanlarda kullanılır. Eksik değerleri kendisi yönetmesi, dengesiz veri için ağırlık seçenekleri ve olgun ekosistemi, onu tablo verisinde hâlâ en yaygın başvurulan modellerden biri yapar.</p>
+<p><b>Sahada nerede kullanılır?</b> XGBoost; bankacılıkta kredi temerrüdü ve dolandırıcılık tespitinde, sigortada hasar tahmininde, e-ticarette müşteri kaybı ve satın alma olasılığında kullanılır. Arama ve öneri sistemlerinde sonuç sıralamasında (<code>rank:pairwise</code> gibi hedeflerle) kullanılır. Fizikte parçacık sinyallerini arka plandan ayırmada da kullanılır. Eksik değerleri kendisi yönetmesi, dengesiz veri için ağırlık seçenekleri ve olgun ekosistemi sayesinde tablo verisinde en yaygın başvurulan modellerden biridir.</p>
 
 <h2>Alıştırmalar</h2>
 <ol>
   <li>MSE kaybında \(\lambda = 0\) iken \(w^*\) neye eşittir?
     <details><summary>Cevabı göster</summary>\(-G/H = -\frac{1}{n_j}\sum (\hat y - y) = \) yapraktaki rezidüellerin (\(y - \hat y\)) ortalaması.</details></li>
-  <li>\(G_L = 4, H_L = 3, G_R = -2, H_R = 1, \lambda = 1, \gamma = 0\) için Gain?
+  <li>\(G_L = 4, H_L = 3, G_R = -2, H_R = 1, \lambda = 1, \gamma = 0\) için Gain nedir?
     <details><summary>Cevabı göster</summary>\(\tfrac12[16/4 + 4/2 - 4/5] = \tfrac12[4 + 2 - 0.8] = 2.6\).</details></li>
-  <li>XGBoost ağaç tabanlı olduğu hâlde neden <code>learning_rate</code> küçültülüp <code>n_estimators</code> artırılır?
-    <details><summary>Cevabı göster</summary>Küçük adımlar her ağacın etkisini azaltır (shrinkage), modelin gürültüye uymasını yavaşlatır; daha çok ağaçla daha düzgün bir yaklaşım elde edilir. Early stopping uygun tur sayısını seçer.</details></li>
-  <li>Dengesiz veride (1 pozitif : 9 negatif) <code>scale_pos_weight</code> için başlangıç değeri?
+  <li>XGBoost ağaç tabanlı olduğu halde neden <code>learning_rate</code> küçültülür ve <code>n_estimators</code> artırılır?
+    <details><summary>Cevabı göster</summary>Küçük adımlar her ağacın etkisini azaltır (shrinkage). Modelin gürültüye uymasını yavaşlatır. Daha çok ağaçla daha düzgün bir yaklaşım elde edilir. Early stopping uygun tur sayısını seçer.</details></li>
+  <li>Dengesiz veride (1 pozitif : 9 negatif) <code>scale_pos_weight</code> için başlangıç değeri nedir?
     <details><summary>Cevabı göster</summary>Negatif/pozitif oranı ≈ 9.</details></li>
 </ol>
 
@@ -327,9 +326,9 @@ Gerçek sonuç veri bölünmesine ve sürüme göre değişir; bu veri setinde d
 <b>📌 Özet</b>
 <ul>
   <li>XGBoost = gradient boosting + ikinci mertebe Taylor açılımı + amaçta regularizasyon (\(\gamma T + \tfrac12\lambda\|w\|^2 + \alpha\|w\|_1\)).</li>
-  <li>\(w^* = -G/(H+\lambda)\); Gain = \(\tfrac12[G_L^2/(H_L+\lambda) + G_R^2/(H_R+\lambda) - G^2/(H+\lambda)] - \gamma\).</li>
-  <li>Eksik değerler için her düğümde varsayılan yön öğrenilir; <code>min_child_weight</code> Hessian toplamıyla çalışır.</li>
-  <li>Pratik: küçük <code>learning_rate</code> + çok ağaç + <code>early_stopping_rounds</code>; <code>tree_method="hist"</code>, GPU için <code>device="cuda"</code>.</li>
+  <li>\(w^* = -G/(H+\lambda)\). Gain = \(\tfrac12[G_L^2/(H_L+\lambda) + G_R^2/(H_R+\lambda) - G^2/(H+\lambda)] - \gamma\).</li>
+  <li>Eksik değerler için her düğümde varsayılan yön öğrenilir. <code>min_child_weight</code> Hessian toplamıyla çalışır.</li>
+  <li>Pratik: küçük <code>learning_rate</code>, çok ağaç ve <code>early_stopping_rounds</code>. <code>tree_method="hist"</code> kullanın. GPU için <code>device="cuda"</code> kullanın.</li>
 </ul>
 </div>
 
@@ -340,7 +339,7 @@ Gerçek sonuç veri bölünmesine ve sürüme göre değişir; bu veri setinde d
 </p>
 
             </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

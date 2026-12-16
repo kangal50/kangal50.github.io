@@ -94,11 +94,11 @@
 </ul>
 </div>
 
-<h2>Sezgi: Sunucu parolanızı neden bilmemeli?</h2>
-<p>Bir veritabanı er geç sızabilir (yedek yanlış yere konur, SQL injection olur, bir çalışan kopyalar). Parolalar düz metin saklanıyorsa sızıntı anında tüm hesaplar — ve insanlar parolalarını tekrar kullandığı için başka sitelerdeki hesapları da — ele geçer. Bu yüzden sunucu parolayı değil, parolanın <b>tek yönlü ve kasıtlı olarak yavaş</b> bir özetini saklar. Giriş sırasında kullanıcının yazdığı parola aynı işlemden geçirilir ve sonuçlar karşılaştırılır.</p>
+<h2>Giriş: Sunucu parolayı neden düz metin saklamaz?</h2>
+<p>Bir veritabanı bir gün sızabilir. Yedek yanlış yere konabilir. SQL injection saldırısı olabilir. Bir çalışan veriyi kopyalayabilir. Parolalar düz metin saklanıyorsa sızıntıda tüm hesaplar ele geçer. İnsanlar parolalarını tekrar kullanır. Bu yüzden başka sitelerdeki hesaplar da risk altındadır. Sunucu parolanın kendisini saklamaz. Bunun yerine <b>tek yönlü ve bilerek yavaş</b> hesaplanan bir özetini saklar. Giriş sırasında kullanıcının yazdığı parola aynı işlemden geçirilir. Sonuçlar karşılaştırılır.</p>
 
 <div class="tip-box">
-<b>Ana fikir:</b> Savunmanın amacı sızıntıyı imkânsız kılmak değil, sızıntı olduğunda her parola tahmininin saldırgana <b>çok pahalıya</b> mal olmasını sağlamaktır.
+<b>Ana fikir:</b> Savunmanın amacı sızıntıyı imkânsız kılmak değildir. Amaç, sızıntı olduğunda her parola tahmininin saldırgana <b>çok pahalıya</b> mal olmasını sağlamaktır.
 </div>
 
 <h2>1. Parola Saklamanın Evrimi</h2>
@@ -111,17 +111,17 @@
   <tr><td><b>Yavaş KDF + salt</b> (bcrypt, scrypt, Argon2id, PBKDF2)</td><td>Her deneme ayarlanabilir şekilde pahalı</td><td>✅ Doğru yöntem</td></tr>
 </table>
 
-<p><b>Hash fonksiyonu</b>: Herhangi uzunluktaki veriyi sabit uzunlukta bir özete çeviren, geri döndürülemeyen fonksiyon. <b>KDF</b> (Key Derivation Function, anahtar türetme fonksiyonu): Paroladan anahtar/özet türetirken bilerek yavaş (ve bazıları bellek-yoğun) çalışan fonksiyon.</p>
-<p>"Hızlı hash neden kötü?" sorusunun cevabı tamamen ölçekle ilgilidir. SHA-256 dosya bütünlüğü için tasarlanmıştır; hızlı olması orada bir erdemdir. Ama parola saklamada saldırganın işini de hızlandırır. Küçük bir hesap: yalnızca küçük harflerden oluşan 8 karakterli bir parola için 26<sup>8</sup> ≈ 2,1 × 10<sup>11</sup> olasılık vardır. Saniyede 10<sup>10</sup> hızlı hash deneyebilen bir saldırgan ortalama olarak yarısını tarayınca, yani yaklaşık <b>10 saniyede</b> bulur. Aynı saldırgan, her denemesi pahalı bir KDF yüzünden saniyede yalnızca 10<sup>4</sup> deneme yapabiliyorsa süre yaklaşık <b>121 güne</b> çıkar. Kullanıcı için ise girişte 0,2 saniyelik bir gecikme fark edilmez: yavaşlık, <i>bir kez</i> giriş yapan kullanıcıya ucuz, <i>milyarlarca kez</i> deneyen saldırgana pahalıdır.</p>
+<p><b>Hash fonksiyonu</b>: Herhangi uzunluktaki veriyi sabit uzunlukta bir özete çeviren, geri döndürülemeyen fonksiyon. <b>KDF</b> (Key Derivation Function, anahtar türetme fonksiyonu): Paroladan anahtar veya özet türeten, bilerek yavaş çalışan fonksiyon. Bazı KDF'ler ayrıca bellek yoğun çalışır.</p>
+<p>Hızlı hash neden sorun oluşturur? SHA-256 dosya bütünlüğü için tasarlanmıştır. Orada hızlı olması bir avantajdır. Parola saklamada ise saldırganın işini hızlandırır. Bir örnek hesap yapalım. Yalnızca küçük harflerden oluşan 8 karakterli bir parolada 26<sup>8</sup> ≈ 2,1 × 10<sup>11</sup> olasılık vardır. Saniyede 10<sup>10</sup> hızlı hash deneyen saldırgan, olasılıkların yarısını ortalama olarak tarar. Bu yaklaşık <b>10 saniye</b> sürer. Her denemesi pahalı bir KDF ile yapılırsa saldırgan saniyede yalnızca 10<sup>4</sup> deneme yapar. Süre yaklaşık <b>121 güne</b> çıkar. Kullanıcı için girişte 0,2 saniyelik gecikme fark edilmez. Aynı gecikme, milyarlarca deneme yapan saldırgan için büyük bir maliyettir.</p>
 
 <h2>2. Salt, Pepper ve İterasyon</h2>
 <ul>
-  <li><b>Salt</b>: Her kullanıcı için rastgele üretilen (en az 16 bayt), hash ile <i>birlikte açıkça</i> saklanan değer. Gizli değildir. Amacı: aynı parolaya sahip iki kullanıcının farklı hash'e sahip olması ve önceden hesaplanmış tabloların işe yaramaması.</li>
-  <li><b>Pepper</b>: Tüm kullanıcılar için ortak, veritabanında değil ayrı bir yerde (ortam değişkeni, HSM, gizli yönetici) tutulan gizli değer. Yalnızca veritabanı sızarsa ek koruma sağlar.</li>
-  <li><b>İterasyon / iş faktörü</b> (cost): Hash işleminin kaç kez tekrarlanacağı ya da ne kadar bellek kullanacağı. Donanım hızlandıkça artırılır.</li>
+  <li><b>Salt</b>: Her kullanıcı için rastgele üretilen, en az 16 bayt uzunluğunda bir değer. Hash ile <i>birlikte açıkça</i> saklanır. Gizli değildir. Amacı iki şeydir: aynı parolaya sahip iki kullanıcının farklı hash'e sahip olması ve önceden hesaplanmış tabloların işe yaramaması.</li>
+  <li><b>Pepper</b>: Tüm kullanıcılar için ortak olan gizli bir değer. Veritabanında değil, ayrı bir yerde tutulur (ortam değişkeni, HSM veya gizli yönetici). Yalnızca veritabanı sızarsa ek koruma sağlar.</li>
+  <li><b>İterasyon / iş faktörü</b> (cost): Hash işleminin kaç kez tekrarlanacağını veya ne kadar bellek kullanacağını belirler. Donanım hızlandıkça bu değer artırılır.</li>
 </ul>
-<p>Salt'ın neden gizli olmak zorunda olmadığını bir benzetmeyle düşünelim: rainbow table, "her parolanın hash'ini önceden hesaplayıp kitap gibi basmak"tır. Salt her kullanıcıya ayrı bir "dil" verir; saldırgan salt'ı bilse bile, bu kullanıcı için kitabı baştan basması gerekir — ki bu, doğrudan kaba kuvvet yapmaktan farksızdır. Yani salt saldırıyı imkânsız kılmaz, <b>toplu</b> ve <b>önceden</b> yapılmasını engeller; tek tek parolaların kırılmasını yavaşlatan şey iş faktörüdür.</p>
-<p>Pepper ise genellikle parolayı hash'lemeden önce ya da hash'ten sonra gizli anahtarla bir HMAC'ten geçirerek uygulanır. Böylece yalnızca veritabanını ele geçiren biri, pepper'ı bilmediği için tahminlerini doğrulayamaz bile. Bedeli işletimseldir: pepper kaybolursa hiçbir kullanıcı giriş yapamaz, değiştirilmesi gerekirse de eski kayıtlar ancak kullanıcılar giriş yaptıkça yeniden hesaplanabilir.</p>
+<p>Rainbow table, her parolanın hash'ini önceden hesaplayan bir tablodur. Salt her kullanıcı için farklı bir değer ekler. Saldırgan salt'ı bilse bile her kullanıcı için tabloyu baştan hesaplamak zorundadır. Bu, doğrudan kaba kuvvet yapmakla aynı iştir. Yani salt saldırıyı imkânsız kılmaz. Toplu ve önceden yapılan saldırıyı engeller. Tek tek parolaların kırılmasını yavaşlatan şey iş faktörüdür.</p>
+<p>Pepper genellikle parola hash'lenmeden önce ya da hash'ten sonra gizli anahtarla bir HMAC'ten geçirilerek uygulanır. Böylece yalnızca veritabanını ele geçiren biri pepper'ı bilmez. Bu nedenle tahminlerini doğrulayamaz. Bedeli işletimseldir. Pepper kaybolursa hiçbir kullanıcı giriş yapamaz. Pepper değiştirilmesi gerekirse, eski kayıtlar ancak kullanıcılar giriş yaptıkça yeniden hesaplanabilir.</p>
 
 <div class="viz-card">
   <div class="viz-title">📌 Şekil 1 — Kayıt ve giriş akışı</div>
@@ -148,14 +148,14 @@
   <tr><td><b>PBKDF2</b></td><td>Standart (NIST), FIPS uyumlu; bellek-yoğun değil</td><td>iterasyon sayısı</td><td>SHA-256 ile ≥ 600 000 iterasyon önerilir</td></tr>
 </table>
 <div class="info-box">
-<b>bcrypt cost etkisi:</b> cost'u 1 artırmak süreyi <b>2 katına</b> çıkarır. cost=10 → 2<sup>10</sup> = 1024, cost=12 → 4096 tur (4 kat yavaş). Hedef: sunucunuzda tek doğrulamanın ~100–500 ms sürmesi.
+<b>bcrypt cost etkisi:</b> cost değerini 1 artırmak süreyi <b>2 katına</b> çıkarır. cost=10 → 2<sup>10</sup> = 1024, cost=12 → 4096 tur (4 kat yavaş). Hedef: sunucunuzda tek doğrulamanın ~100–500 ms sürmesi.
 </div>
 
-<p><b>Bellek-yoğunluk</b> (memory-hardness) neden önemlidir? Bir GPU binlerce küçük çekirdeğe sahiptir; her biri az bellekle çok hızlı hesap yapar. PBKDF2 gibi yalnızca CPU süresi harcayan bir fonksiyon bu çekirdeklere kolayca dağıtılır. Argon2 ve scrypt ise her hesaplama için örneğin onlarca megabaytlık bir tabloyu doldurup rastgele sırayla okumayı zorunlu kılar. Binlerce çekirdeğin her birine bu kadar hızlı bellek ayırmak pahalıdır; böylece saldırganın paralel donanım avantajı büyük ölçüde törpülenir.</p>
-<div class="tip-box"><b>Eski sistemden geçiş:</b> Veritabanında MD5 veya tuzsuz SHA-1 hash'leri varsa kullanıcıların parolasını bilmeden de iyileştirme yapılabilir: mevcut hash'in kendisi yeni bir yavaş KDF ile sarılır (ör. Argon2id(MD5(parola))). Kullanıcı bir sonraki girişinde doğru parolayı yazdığında kayıt, doğrudan Argon2id(parola) ile yeniden oluşturulur. Kayıt biçimine algoritma ve parametrelerin yazılması (aşağıdaki Python örneğindeki <code>pbkdf2_sha256$600000$...</code> gibi) bu yükseltmeyi mümkün kılar.</div>
+<p><b>Bellek-yoğunluk</b> (memory-hardness) neden önemlidir? Bir GPU binlerce küçük çekirdeğe sahiptir. Her çekirdek az bellekle çok hızlı hesap yapar. PBKDF2 yalnızca CPU süresi harcar. Bu tür bir fonksiyon GPU çekirdeklerine kolayca dağıtılır. Argon2 ve scrypt ise her hesaplamada örneğin onlarca megabaytlık bir tabloyu doldurur. Tablonun değerlerini rastgele sırayla okur. Her çekirdeğe bu kadar hızlı bellek ayırmak pahalıdır. Bu nedenle saldırganın paralel donanım avantajı büyük ölçüde azalır.</p>
+<div class="tip-box"><b>Eski sistemden geçiş:</b> Veritabanında MD5 veya tuzsuz SHA-1 hash'leri varsa, parolayı bilmeden iyileştirme yapılabilir. Mevcut hash, yeni bir yavaş KDF ile sarılır. Örnek: Argon2id(MD5(parola)). Kullanıcı bir sonraki girişte doğru parolayı yazar. Kayıt o zaman doğrudan Argon2id(parola) ile yeniden oluşturulur. Kayıt biçimine algoritma ve parametreler yazılır. Örneğin <code>pbkdf2_sha256$600000$...</code> gibi. Bu yazım, yükseltmeyi mümkün kılar.</div>
 
 <h3>Python örneği (yalnızca standart kütüphane)</h3>
-<p>Aşağıdaki kod PBKDF2-HMAC-SHA256 ile güvenli saklama ve doğrulamayı gösterir. Gerçek projede <code>argon2-cffi</code> veya <code>bcrypt</code> kütüphanesi tercih edilmelidir; mantık aynıdır.</p>
+<p>Aşağıdaki kod PBKDF2-HMAC-SHA256 ile güvenli saklama ve doğrulamayı gösterir. Gerçek projede <code>argon2-cffi</code> veya <code>bcrypt</code> kütüphanesi tercih edilmelidir. Mantık aynıdır.</p>
 <pre>import hashlib, hmac, os, base64
 
 ITER = 600_000   # OWASP 2023 önerisi: PBKDF2-HMAC-SHA256 için ≥ 600.000
@@ -183,13 +183,13 @@ False</pre>
 <p>Aynı parola iki kez hashlendiğinde salt farklı olduğu için kayıtlar farklıdır (<code>False</code>). <code>hmac.compare_digest</code>, karşılaştırma süresinden bilgi sızmasını (timing attack) engeller.</p>
 
 <h2>4. Saldırı Türleri (Kavramsal) ve Savunmaları</h2>
-<p>Savunmayı tasarlamak için saldırganın ne yaptığını kavramsal olarak bilmek gerekir. İki temel durum vardır:</p>
+<p>Savunmayı tasarlamak için saldırganın ne yaptığını bilmek gerekir. İki temel durum vardır:</p>
 <ul>
-  <li><b>Çevrim içi (online) saldırı</b>: Giriş formuna tahminler gönderilir. Sunucu her denemeyi görür → hız sınırlama, hesap kilitleme, CAPTCHA, MFA ile kolayca yavaşlatılır.</li>
-  <li><b>Çevrim dışı (offline) saldırı</b>: Sızdırılmış hash'ler saldırganın kendi donanımında denenir. Sunucu hiçbir şey görmez → tek savunma <b>hash algoritmasının yavaşlığı</b> ve <b>parolanın gücüdür</b>.</li>
+  <li><b>Çevrim içi (online) saldırı</b>: Giriş formuna tahminler gönderilir. Sunucu her denemeyi görür. Hız sınırlama, hesap kilitleme, CAPTCHA ve MFA ile yavaşlatılır.</li>
+  <li><b>Çevrim dışı (offline) saldırı</b>: Sızdırılmış hash'ler saldırganın kendi donanımında denenir. Sunucu hiçbir şey görmez. Tek savunma, <b>hash algoritmasının yavaşlığı</b> ve <b>parolanın gücüdür</b>.</li>
 </ul>
-<p>Bu ayrım neden bu kadar önemli? Çevrim içi saldırıda hız sunucunun elindedir: hesap başına dakikada 10 deneme sınırı konursa saldırgan bir hesap için günde en fazla 10 × 60 × 24 = 14 400 tahmin yapabilir; bu da yalnızca çok yaygın parolalar için anlamlıdır. Çevrim dışı saldırıda ise bu sınır ortadan kalkar ve hız yalnızca saldırganın donanımına ve hash'in maliyetine bağlıdır. Savunma tarafında bunun pratik sonucu şudur: çevrim içi tarafta <b>izleme ve sınırlama</b>, çevrim dışı tarafta <b>doğru saklama</b> yapılmalıdır; biri diğerinin yerini tutmaz.</p>
-<div class="warn-box"><b>⚠️ Dikkat:</b> Hesap kilitleme tek başına iyi bir çözüm değildir; saldırgan kasıtlı olarak yanlış parola girip meşru kullanıcıları dışarıda bırakabilir (hizmet engelleme). Kademeli gecikme, risk tabanlı ek doğrulama ve MFA genellikle daha dengeli sonuç verir.</div>
+<p>Bu ayrım neden önemlidir? Çevrim içi saldırıda hız sunucunun elindedir. Hesap başına dakikada 10 deneme sınırı konursa, saldırgan bir hesap için günde en fazla 10 × 60 × 24 = 14 400 tahmin yapabilir. Bu sayı yalnızca çok yaygın parolalar için anlamlıdır. Çevrim dışı saldırıda bu sınır yoktur. Hız, yalnızca saldırganın donanımına ve hash'in maliyetine bağlıdır. Savunma tarafında sonuç şudur: çevrim içi tarafta <b>izleme ve sınırlama</b> yapılmalıdır. Çevrim dışı tarafta <b>doğru saklama</b> yapılmalıdır. Biri diğerinin yerini tutmaz.</p>
+<div class="warn-box"><b>⚠️ Dikkat:</b> Hesap kilitleme tek başına iyi bir çözüm değildir. Saldırgan kasıtlı olarak yanlış parola girip meşru kullanıcıları dışarıda bırakabilir (hizmet engelleme). Kademeli gecikme, risk tabanlı ek doğrulama ve MFA daha dengeli sonuç verir.</div>
 <table>
   <tr><th>Saldırı</th><th>Mantık</th><th>Savunma</th></tr>
   <tr><td><b>Kaba kuvvet</b> (brute force)</td><td>Tüm olası kombinasyonları denemek</td><td>Uzun parola, yavaş KDF, hız sınırlama</td></tr>
@@ -199,14 +199,14 @@ False</pre>
   <tr><td><b>Password spraying</b></td><td>Çok hesaba az sayıda yaygın parola denemek (kilitlemeyi atlatmak için)</td><td>Kaynak IP/ASN bazlı izleme, MFA, yaygın parolaları yasaklama</td></tr>
 </table>
 <div class="info-box">
-<b>Denetim araçları hakkında:</b> Hashcat ve John the Ripper gibi araçlar kurumların <i>kendi</i> parola politikalarını yetkili denetimlerde test etmesi için de kullanılır. Bu derste odak, bu araçların karşısında dayanıklı sistem kurmaktır; başkasına ait hash'leri izinsiz kırmak yasa dışıdır (TCK 243–244).
+<b>Denetim araçları hakkında:</b> Hashcat ve John the Ripper gibi araçlar, kurumların <i>kendi</i> parola politikalarını yetkili denetimlerde test etmek için kullanılır. Bu dersin odağı, bu araçlara karşı dayanıklı bir sistem kurmaktır. Başkasına ait hash'leri izinsiz kırmak yasa dışıdır (TCK 243–244).
 </div>
 
 <h2>5. Parola Entropisi</h2>
 <p><b>Entropi</b>, bir parolanın tahmin edilemezliğinin bit cinsinden ölçüsüdür. Parola <i>rastgele</i> seçildiyse:</p>
 $$H = L \cdot \log_2 N$$
-<p>Burada \(L\) uzunluk, \(N\) karakter kümesinin büyüklüğüdür. Olası parola sayısı \(2^H = N^L\); kaba kuvvetle ortalama bulma süresi yaklaşık \(\dfrac{N^L}{2 \cdot \text{hız}}\).</p>
-<p>Formül tek bir logaritma kuralından gelir: her karakter bağımsız olarak \(N\) seçenekten biri olduğundan toplam olasılık \(N^L\)'dir ve \(\log_2(N^L) = L \cdot \log_2 N\). Örneğin 12 rastgele küçük harf: \(12 \times 4{,}70 \approx 56{,}4\) bit. Rastgele seçilmiş 4 Diceware kelimesi: \(4 \times 12{,}92 \approx 51{,}7\) bit; 5 kelime ise \(\approx 64{,}6\) bit. Her ek bit arama uzayını <b>iki katına</b> çıkardığı için, uzunluğu bir karakter artırmak çoğu zaman yeni bir sembol türü zorunlu kılmaktan daha fazla kazandırır.</p>
+<p>Burada \(L\) uzunluk, \(N\) karakter kümesinin büyüklüğüdür. Olası parola sayısı \(2^H = N^L\)'dir. Kaba kuvvetle ortalama bulma süresi yaklaşık \(\dfrac{N^L}{2 \cdot \text{hız}}\) olur.</p>
+<p>Formül, tek bir logaritma kuralına dayanır. Her karakter bağımsız olarak \(N\) seçenekten biridir. Toplam olasılık \(N^L\)'dir. Bu nedenle \(\log_2(N^L) = L \cdot \log_2 N\). Örneğin 12 rastgele küçük harf: \(12 \times 4{,}70 \approx 56{,}4\) bit. Rastgele seçilmiş 4 Diceware kelimesi: \(4 \times 12{,}92 \approx 51{,}7\) bit. 5 kelime ise \(\approx 64{,}6\) bit. Her ek bit arama uzayını <b>iki katına</b> çıkarır. Bu nedenle uzunluğu bir karakter artırmak, çoğu zaman yeni bir sembol türü zorunlu kılmaktan daha fazla kazandırır.</p>
 <table>
   <tr><th>Karakter kümesi</th><th>N</th><th>Karakter başına bit (log<sub>2</sub>N)</th></tr>
   <tr><td>Sadece rakam</td><td>10</td><td>3,32</td></tr>
@@ -216,51 +216,47 @@ $$H = L \cdot \log_2 N$$
   <tr><td>Diceware kelime listesi</td><td>7776 kelime</td><td>12,92 (kelime başına)</td></tr>
 </table>
 <div class="warn-box">
-<b>Önemli:</b> Formül yalnızca <b>rastgele</b> üretilmiş parolalar için geçerlidir. "Ankara2024!" 11 karakter ve 95'lik kümeden görünse de sözlük + kural tabanlı tahminle çok çabuk bulunur; gerçek entropisi formülün verdiğinden çok düşüktür.
+<b>Dikkat:</b> Formül yalnızca <b>rastgele</b> üretilmiş parolalar için geçerlidir. "Ankara2024!" 11 karakter ve 95'lik kümeden görünse de sözlük ve kural tabanlı tahminle çok hızlı bulunur. Gerçek entropisi, formülün verdiğinden çok düşüktür.
 </div>
 
 <h2>6. Modern Parola Politikası (NIST SP 800-63B)</h2>
 <ul>
-  <li>En az 8 (tercihen 15+) karakter; en az 64 karaktere izin ver; boşluk ve Unicode kabul et</li>
-  <li>Zorunlu karmaşıklık kuralları (büyük harf + sembol zorunluluğu) yerine <b>uzunluk</b> ve <b>sızmış parola listesi kontrolü</b></li>
-  <li>Periyodik zorunlu değişiklik <b>yok</b>; yalnızca ihlal şüphesinde değiştir</li>
-  <li>Parola yöneticilerine izin ver (yapıştırmayı engelleme)</li>
-  <li>Çevrim içi denemelerde hız sınırlama; mümkün olan her yerde MFA</li>
+  <li>En az 8 (tercihen 15+) karakter kullanın. En az 64 karaktere izin verin. Boşluk ve Unicode karakterleri kabul edin.</li>
+  <li>Zorunlu karmaşıklık kuralları (büyük harf + sembol zorunluluğu) yerine <b>uzunluk</b> ve <b>sızmış parola listesi kontrolü</b> kullanın.</li>
+  <li>Periyodik zorunlu değişiklik <b>yoktur</b>. Parola yalnızca ihlal şüphesinde değiştirilir.</li>
+  <li>Parola yöneticilerine izin verin. Yapıştırmayı engellemeyin.</li>
+  <li>Çevrim içi denemelerde hız sınırlama uygulayın. Mümkün olan her yerde MFA kullanın.</li>
 </ul>
-<p>Not: Standardın 2025'te yayımlanan 4. revizyonunda, parola <b>tek faktör</b> olarak kullanılıyorsa en az 15 karakter,
-yalnızca MFA'nın bir parçasıysa en az 8 karakter istenir.</p>
+<p>Not: Standardın 2025'te yayımlanan 4. revizyonunda, parola <b>tek faktör</b> olarak kullanılıyorsa en az 15 karakter istenir. Parola yalnızca MFA'nın bir parçasıysa en az 8 karakter istenir.</p>
 <p><b>Bu kurallar neden eski alışkanlıklara ters?</b> Her maddenin arkasında insan davranışına dair bir gözlem vardır:</p>
 <ul>
-  <li><b>Zorunlu karmaşıklık</b> kullanıcıyı öngörülebilir kalıplara iter: "parola" → "Parola1!". Saldırganların kural tabanlı sözlükleri tam olarak bu dönüşümleri dener; kazanılan entropi kâğıt üzerindekinden çok daha azdır.</li>
-  <li><b>90 günde bir zorunlu değişiklik</b> de benzer biçimde "Bahar2025!" → "Yaz2025!" gibi küçük artışlara yol açar. Eski parolayı ele geçiren biri yenisini kolayca tahmin eder; üstelik kullanıcı parolayı yazıp ekranın kenarına yapıştırmaya başlar.</li>
-  <li><b>Yapıştırmayı engellemek</b>, parola yöneticisi kullanan — yani en güçlü, en uzun ve benzersiz parolaları seçen — kullanıcıyı cezalandırır.</li>
-  <li><b>Sızmış parola kontrolü</b> ise doğrudan saldırganın elindeki listeyi hedef alır: bir parola milyonlarca kez sızıntı listelerinde görünmüşse, ne kadar "karmaşık" göründüğünün önemi yoktur.</li>
+  <li><b>Zorunlu karmaşıklık</b> kullanıcıyı öngörülebilir kalıplara iter: "parola" → "Parola1!". Saldırganlar kural tabanlı sözlüklerle tam olarak bu dönüşümleri dener. Kazanılan entropi, kâğıt üzerindekinden çok daha azdır.</li>
+  <li><b>90 günde bir zorunlu değişiklik</b> de benzer biçimde "Bahar2025!" → "Yaz2025!" gibi küçük artışlara yol açar. Eski parolayı ele geçiren biri yenisini kolayca tahmin eder. Ayrıca kullanıcı parolayı yazıp ekranın kenarına yapıştırmaya başlar.</li>
+  <li><b>Yapıştırmayı engellemek</b>, parola yöneticisi kullanan kullanıcıyı cezalandırır. Bu kullanıcı en güçlü, en uzun ve benzersiz parolaları seçer.</li>
+  <li><b>Sızmış parola kontrolü</b> ise doğrudan saldırganın elindeki listeyi hedef alır. Bir parola sızıntı listelerinde milyonlarca kez görünmüşse, ne kadar karmaşık göründüğünün önemi yoktur.</li>
 </ul>
 <div class="info-box">
-<b>🌍 Gerçek dünyada:</b> Büyük sızıntılarda en çok zarar, aynı parolanın birçok sitede kullanılmasından (credential
-stuffing) gelir; bir forum sitesindeki sızıntı, kullanıcının e-posta veya banka hesabının anahtarına dönüşür. Bu yüzden
-kurumlar üç şeyi birlikte uygular: (1) kullanıcılara <b>parola yöneticisi</b> önermek, böylece her site için uzun ve
-benzersiz parola üretilir; (2) kayıt ve parola değiştirme sırasında parolayı bilinen sızıntı listelerine karşı kontrol
-etmek — bazı servisler bunu <b>k-anonimlik</b> ile yapar: parolanın SHA-1 özetinin yalnızca ilk 5 hex karakteri
-gönderilir, servis bu önekle başlayan yüzlerce özeti döndürür ve eşleşme kontrolü istemci tarafında yapılır, yani parola
-veya tam özeti hiç paylaşılmaz; (3) yönetici ve uzaktan erişim hesaplarında MFA'yı, giderek de passkey'i zorunlu kılmak.
+<b>🌍 Gerçek dünyada:</b> Büyük sızıntılarda en çok zarar, aynı parolanın birçok sitede kullanılmasından gelir. Buna credential stuffing denir. Bir forum sitesindeki sızıntı, kullanıcının e-posta veya banka hesabının anahtarına dönüşebilir. Kurumlar bu nedenle üç önlemi birlikte uygular.
+(1) Kullanıcılara <b>parola yöneticisi</b> önerirler. Böylece her site için uzun ve benzersiz bir parola üretilir.
+(2) Kayıt ve parola değiştirme sırasında parolayı bilinen sızıntı listelerine karşı kontrol ederler. Bazı servisler bunu <b>k-anonimlik</b> ile yapar. Parolanın SHA-1 özetinin yalnızca ilk 5 hex karakteri gönderilir. Servis bu önekle başlayan yüzlerce özeti döndürür. Eşleşme kontrolü istemci tarafında yapılır. Parola veya tam özet hiç paylaşılmaz.
+(3) Yönetici ve uzaktan erişim hesaplarında MFA zorunlu kılınır. Giderek passkey de zorunlu kılınır.
 </div>
 
 <h2>7. Passkey: Parolasız Gelecek</h2>
-<p><b>Passkey</b> (FIDO2/WebAuthn), kullanıcının cihazında üretilen bir <b>asimetrik anahtar çiftidir</b>. Sunucu yalnızca açık anahtarı saklar; giriş sırasında sunucunun gönderdiği rastgele "challenge" cihazdaki özel anahtarla imzalanır. Cihaz kilidi parmak izi/yüz/PIN ile açılır.</p>
+<p><b>Passkey</b> (FIDO2/WebAuthn), kullanıcının cihazında üretilen bir <b>asimetrik anahtar çiftidir</b>. Sunucu yalnızca açık anahtarı saklar. Giriş sırasında sunucu rastgele bir "challenge" gönderir. Cihaz bunu özel anahtarıyla imzalar. Cihazın kilidi parmak izi, yüz veya PIN ile açılır.</p>
 <ul>
-  <li>Sunucu sızsa bile çalınacak gizli bir şey yoktur (açık anahtar gizli değildir).</li>
-  <li>İmza alan adına (origin) bağlıdır → sahte sitede çalışmaz → <b>oltalamaya dirençli</b>.</li>
-  <li>Tekrar kullanım, sözlük, rainbow table kavramları anlamını yitirir.</li>
+  <li>Sunucu sızsa bile çalınacak gizli bir şey yoktur. Açık anahtar gizli değildir.</li>
+  <li>İmza alan adına (origin) bağlıdır. Sahte sitede çalışmaz. Bu nedenle <b>oltalamaya dirençlidir</b>.</li>
+  <li>Tekrar kullanım, sözlük ve rainbow table saldırıları anlamını yitirir.</li>
 </ul>
 
 <div class="warn-box">
 <b>⚠️ Sık yapılan hatalar ve kavram yanılgıları</b>
 <ul>
-  <li><b>"Hash'i geri çözdüler."</b> Hash geri çözülmez; saldırgan aday parolaları aynı algoritmadan geçirip sonucu karşılaştırır. Bu yüzden savunma, her denemeyi pahalı kılmaya dayanır.</li>
-  <li><b>"Salt gizli tutulmalı."</b> Salt'ın görevi gizlilik değil benzersizliktir; hash'in yanında açıkça saklanması normaldir. Gizli olması gereken değer pepper'dır.</li>
-  <li><b>"SHA-256'yı 1 kez değil 2 kez uygularsam güvenli olur."</b> Birkaç tekrar maliyeti ancak birkaç kat artırır; gerekli olan, yüz binlerce iterasyon ya da bellek-yoğun, ayarlanabilir bir KDF'dir. Kendi "karışık" şemanızı (ör. <code>md5(sha1(parola))</code>) tasarlamayın.</li>
-  <li><b>Salt'ı tüm kullanıcılar için aynı seçmek</b> veya kullanıcı adını salt olarak kullanmak: Sabit salt rainbow table'ı yalnızca o sistem için yeniden üretmeye zorlar ama aynı parolalı kullanıcılar yine aynı hash'e sahip olur. Salt kriptografik rastgele sayı üreticisiyle, kullanıcı başına üretilmelidir.</li>
+  <li><b>"Hash'i geri çözdüler."</b> Hash geri çözülmez. Saldırgan aday parolaları aynı algoritmadan geçirir ve sonucu karşılaştırır. Bu yüzden savunma, her denemeyi pahalı kılmaya dayanır.</li>
+  <li><b>"Salt gizli tutulmalı."</b> Salt'ın görevi gizlilik değil benzersizliktir. Hash'in yanında açıkça saklanması normaldir. Gizli olması gereken değer pepper'dır.</li>
+  <li><b>"SHA-256'yı 1 kez değil 2 kez uygularsam güvenli olur."</b> Birkaç tekrar maliyeti yalnızca birkaç kat artırır. Gerekli olan, yüz binlerce iterasyon ya da bellek-yoğun ve ayarlanabilir bir KDF'dir. Kendi karışık şemanızı tasarlamayın (ör. <code>md5(sha1(parola))</code>).</li>
+  <li><b>Salt'ı tüm kullanıcılar için aynı seçmek</b> veya kullanıcı adını salt olarak kullanmak: Sabit salt, rainbow table'ı yalnızca o sistem için yeniden üretmeyi gerektirir. Ama aynı parolaya sahip kullanıcılar yine aynı hash'e sahip olur. Salt, kriptografik rastgele sayı üreteciyle ve kullanıcı başına üretilmelidir.</li>
   <li><b>Parolayı loglara yazmak:</b> Hata ayıklama loglarına istek gövdesinin tamamını yazmak, en iyi hash'i bile anlamsız kılar. Parola alanları loglamadan önce maskelenmelidir.</li>
   <li><b>"Parolam karmaşık, MFA'ya gerek yok."</b> Phishing ile çalınan veya başka sitede sızan bir parola, karmaşıklığından bağımsız olarak tek başına hesabı açar.</li>
 </ul>
@@ -275,7 +271,7 @@ veya tam özeti hiç paylaşılmaz; (3) yönetici ve uzaktan erişim hesapların
   <li>(a) log<sub>2</sub>26 ≈ 4,700 → H = 8 × 4,700 ≈ <b>37,6 bit</b></li>
   <li>(b) log<sub>2</sub>95 ≈ 6,570 → H = 12 × 6,570 ≈ <b>78,8 bit</b></li>
 </ol>
-<p><b>Sonuç:</b> 37,6 bit ve 78,8 bit. Her ek bit, arama uzayını 2 katına çıkarır; aradaki ~41 bit fark ≈ 2<sup>41</sup> ≈ 2,2 trilyon kat demektir.</p>
+<p><b>Sonuç:</b> 37,6 bit ve 78,8 bit. Her ek bit arama uzayını 2 katına çıkarır. Aradaki ~41 bitlik fark, yaklaşık 2<sup>41</sup> ≈ 2,2 trilyon kat demektir.</p>
 <div class="warn-box"><b>Sık hata:</b> Entropiyi toplamak yerine çarpmak ya da log tabanını 10 almak. Bit hesabında log<sub>2</sub> kullanılır.</div>
 
 <h3>Örnek 2 (Orta) — Hızlı hash ile yavaş KDF arasındaki fark</h3>
@@ -287,8 +283,8 @@ veya tam özeti hiç paylaşılmaz; (3) yönetici ve uzaktan erişim hesapların
   <li>(b) 2,09 × 10<sup>11</sup> / 10<sup>4</sup> = 2,09 × 10<sup>7</sup> s; / 86 400 ≈ <b>242 gün</b></li>
   <li>Ortalamada uzayın yarısı yeter: (a) ≈ 10 s, (b) ≈ 121 gün</li>
 </ol>
-<p><b>Sonuç:</b> Aynı parola, yalnızca algoritma değiştirilerek saniyelerden aylara taşındı (10<sup>6</sup> kat). Ama 242 gün de "güvenli" değildir — kısa parola yine sorundur; KDF ve uzunluk birlikte gerekir.</p>
-<div class="tip-box"><b>İpucu:</b> Yavaş KDF meşru kullanıcıyı neredeyse etkilemez (girişte bir kez ~0,1 s), ama milyarlarca deneme yapması gereken saldırganı orantılı olarak yavaşlatır.</div>
+<p><b>Sonuç:</b> Aynı parola, yalnızca algoritma değiştirilerek saniyelerden aylara taşındı (10<sup>6</sup> kat). Ama 242 gün de "güvenli" değildir. Kısa parola yine sorundur. KDF ve uzunluk birlikte gerekir.</p>
+<div class="tip-box"><b>İpucu:</b> Yavaş KDF meşru kullanıcıyı neredeyse etkilemez (girişte bir kez ~0,1 s). Ama milyarlarca deneme yapması gereken saldırganı orantılı olarak yavaşlatır.</div>
 
 <h3>Örnek 3 (Orta) — Salt'ın etkisi</h3>
 <p><b>Soru:</b> İki kullanıcı da "123456" parolasını seçti. Tuzsuz SHA-256 ile ve sırasıyla <code>a1b2</code>, <code>c3d4</code> salt'larıyla (salt + parola) hash'leri karşılaştırın. Salt neyi engeller, neyi engellemez?</p>
@@ -297,11 +293,11 @@ veya tam özeti hiç paylaşılmaz; (3) yönetici ve uzaktan erişim hesapların
 SHA256("a1b2"+"123456") ilk 16 hex = 401809e6e575e092
 SHA256("c3d4"+"123456") ilk 16 hex = 328e4788fb56ad5c</pre>
 <ol>
-  <li>Tuzsuz: aynı hash → saldırgan "bu iki kullanıcı aynı parolayı kullanıyor" der; hazır tabloda bu hash'in karşılığı anında bulunur.</li>
-  <li>Tuzlu: hash'ler farklı → önceden hesaplanmış tablo işe yaramaz; her kullanıcı için ayrı ayrı uğraşmak gerekir.</li>
+  <li>Tuzsuz: Hash'ler aynıdır. Saldırgan "bu iki kullanıcı aynı parolayı kullanıyor" sonucunu çıkarır. Hazır tabloda bu hash'in karşılığı anında bulunur.</li>
+  <li>Tuzlu: Hash'ler farklıdır. Önceden hesaplanmış tablo işe yaramaz. Her kullanıcı için ayrı ayrı çalışmak gerekir.</li>
 </ol>
-<p><b>Sonuç:</b> Salt rainbow table'ı ve toplu kırmayı engeller; ama "123456" gibi zayıf bir parolanın sözlükle tek tek denenmesini <b>engellemez</b>. Bu yüzden salt + yavaş KDF + zayıf parola yasağı birlikte kullanılır.</p>
-<div class="warn-box"><b>Sık hata:</b> Salt'ı gizli tutmaya çalışmak veya tüm kullanıcılara aynı salt'ı vermek. Salt gizli değildir ama <b>kullanıcı başına benzersiz ve rastgele</b> olmalıdır (gizli ortak değer pepper'dır).</div>
+<p><b>Sonuç:</b> Salt rainbow table'ı ve toplu kırmayı engeller. Ama "123456" gibi zayıf bir parolanın sözlükle tek tek denenmesini <b>engellemez</b>. Bu yüzden salt, yavaş KDF ve zayıf parola yasağı birlikte kullanılır.</p>
+<div class="warn-box"><b>Sık hata:</b> Salt'ı gizli tutmaya çalışmak veya tüm kullanıcılara aynı salt'ı vermek. Salt gizli değildir ama <b>kullanıcı başına benzersiz ve rastgele</b> olmalıdır. Gizli ortak değer pepper'dır.</div>
 
 <h3>Örnek 4 (Orta) — Parola mı, parola cümlesi mi?</h3>
 <p><b>Soru:</b> Diceware listesinden (7776 kelime) rastgele seçilen 6 kelimelik bir parola cümlesi ile 12 karakterli rastgele tam ASCII parolayı entropi açısından karşılaştırın.</p>
@@ -310,26 +306,26 @@ SHA256("c3d4"+"123456") ilk 16 hex = 328e4788fb56ad5c</pre>
   <li>Kelime başına log<sub>2</sub>7776 ≈ 12,925 bit → 6 × 12,925 ≈ <b>77,5 bit</b></li>
   <li>12 karakter ASCII: ≈ <b>78,8 bit</b> (Örnek 1)</li>
 </ol>
-<p><b>Sonuç:</b> Güç neredeyse eşit, ama "kalem-bulut-masa-nehir-kartal-elma" gibi bir cümle akılda tutması çok daha kolaydır. NIST'in uzunluğu karmaşıklığa tercih etmesinin nedeni budur.</p>
-<div class="warn-box"><b>Sık hata:</b> Kelimeleri kendiniz "rastgele" seçmek. İnsan seçimi tahmin edilebilir; kelimeler zarla veya güvenli rastgele üreteçle seçilmelidir.</div>
+<p><b>Sonuç:</b> Güç neredeyse eşittir. Ama "kalem-bulut-masa-nehir-kartal-elma" gibi bir cümleyi akılda tutmak çok daha kolaydır. NIST'in uzunluğu karmaşıklığa tercih etmesinin nedeni budur.</p>
+<div class="warn-box"><b>Sık hata:</b> Kelimeleri kendiniz "rastgele" seçmek. İnsan seçimi tahmin edilebilir. Kelimeler zarla veya güvenli rastgele üreteçle seçilmelidir.</div>
 
 <h3>Örnek 5 (Zor) — Güvenli parola altyapısı tasarımı</h3>
 <p><b>Soru:</b> Bir üniversite portalının eski sistemi parolaları tuzsuz MD5 ile saklıyor. Kullanıcıları yeniden parola belirlemeye zorlamadan nasıl Argon2id'ye geçilir? Ek olarak hangi kontrolleri önerirsiniz?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li><b>Sarmalama (wrapping):</b> Mevcut her MD5 değeri hemen <code>Argon2id(MD5(parola), salt)</code> olarak yeniden hashlenir ve kayda "sarmalanmış" işareti konur. Böylece eski MD5'ler veritabanında hiç kalmaz.</li>
-  <li><b>Girişte yükseltme:</b> Kullanıcı başarılı giriş yaptığında elimizde düz parola vardır → doğrudan <code>Argon2id(parola, yeni_salt)</code> hesaplanıp kayıt güncellenir, işaret kaldırılır.</li>
-  <li><b>Parametreler:</b> Kayıtta algoritma ve parametreler saklanır (ör. <code>$argon2id$v=19$m=19456,t=2,p=1$...</code>); ileride değerler artırılabilir.</li>
+  <li><b>Sarmalama (wrapping):</b> Mevcut her MD5 değeri, <code>Argon2id(MD5(parola), salt)</code> olarak yeniden hashlenir. Kayda "sarmalanmış" işareti konur. Böylece eski MD5 değerleri veritabanında kalmaz.</li>
+  <li><b>Girişte yükseltme:</b> Kullanıcı başarılı giriş yaptığında elimizde düz parola vardır. Doğrudan <code>Argon2id(parola, yeni_salt)</code> hesaplanır ve kayıt güncellenir. İşaret kaldırılır.</li>
+  <li><b>Parametreler:</b> Kayıtta algoritma ve parametreler saklanır (ör. <code>$argon2id$v=19$m=19456,t=2,p=1$...</code>). İleride değerler artırılabilir.</li>
   <li><b>Pepper:</b> HSM veya gizli yöneticide tutulan bir anahtarla ek HMAC katmanı (opsiyonel).</li>
-  <li><b>Ek kontroller:</b> Giriş uç noktasında hız sınırlama; kayıtta sızmış-parola listesi kontrolü; personel ve yöneticiler için MFA/passkey; başarısız giriş anomalisi için SIEM alarmı (Ders 20).</li>
+  <li><b>Ek kontroller:</b> Giriş uç noktasında hız sınırlama. Kayıtta sızmış-parola listesi kontrolü. Personel ve yöneticiler için MFA veya passkey. Başarısız giriş anomalisi için SIEM alarmı (Ders 20).</li>
 </ol>
-<p><b>Sonuç:</b> Tüm kullanıcılar bir gecede korunur (sarmalama), zamanla saf Argon2id'ye geçilir (girişte yükseltme).</p>
-<div class="tip-box"><b>İpucu:</b> "Yalnızca girişte yükselt" stratejisi tek başına yetersizdir: hiç giriş yapmayan kullanıcıların MD5'leri yıllarca veritabanında kalır.</div>
+<p><b>Sonuç:</b> Tüm kullanıcılar bir gecede korunur (sarmalama). Zamanla saf Argon2id'ye geçilir (girişte yükseltme).</p>
+<div class="tip-box"><b>İpucu:</b> "Yalnızca girişte yükselt" stratejisi tek başına yetersizdir. Hiç giriş yapmayan kullanıcıların MD5 değerleri yıllarca veritabanında kalır.</div>
 
 <h2>📝 Alıştırmalar</h2>
 <ol>
   <li>Salt ile pepper arasındaki iki farkı yazın.
-    <details><summary>Cevabı göster</summary>Salt kullanıcı başına benzersizdir ve hash'in yanında açıkça saklanır; pepper tüm kullanıcılar için ortaktır ve gizlidir, veritabanından ayrı tutulur.</details></li>
+    <details><summary>Cevabı göster</summary>Salt kullanıcı başına benzersizdir ve hash'in yanında açıkça saklanır. Pepper tüm kullanıcılar için ortaktır, gizlidir ve veritabanından ayrı tutulur.</details></li>
   <li>Rastgele 10 karakterli, büyük+küçük harf+rakam (N = 62) parolanın entropisi kaç bittir?
     <details><summary>Cevabı göster</summary>10 × log<sub>2</sub>62 ≈ 10 × 5,954 ≈ 59,5 bit.</details></li>
   <li>Önceki soruda saldırgan saniyede 10<sup>10</sup> deneme yapabiliyorsa tüm uzayı kaç günde tarar?
@@ -337,20 +333,20 @@ SHA256("c3d4"+"123456") ilk 16 hex = 328e4788fb56ad5c</pre>
   <li>bcrypt cost değeri 10'dan 13'e çıkarılırsa tek hash süresi kaç katına çıkar?
     <details><summary>Cevabı göster</summary>2<sup>13−10</sup> = 8 kat.</details></li>
   <li>Rainbow table saldırısını hangi önlem tamamen etkisiz kılar? Bu önlem sözlük saldırısını da engeller mi?
-    <details><summary>Cevabı göster</summary>Kullanıcı başına rastgele salt. Sözlük saldırısını engellemez; yalnızca her kullanıcı için ayrı hesaplamaya zorlar. Yavaş KDF ve zayıf parola yasağı gerekir.</details></li>
+    <details><summary>Cevabı göster</summary>Kullanıcı başına rastgele salt. Sözlük saldırısını engellemez. Yalnızca her kullanıcı için ayrı hesaplamaya zorlar. Yavaş KDF ve zayıf parola yasağı gerekir.</details></li>
   <li>Passkey neden oltalamaya (phishing) dirençlidir?
-    <details><summary>Cevabı göster</summary>İmza, tarayıcının doğruladığı alan adına (origin) bağlıdır; sahte alan adında doğru site için kayıtlı anahtar kullanılmaz. Ayrıca kullanıcının yazıp sahte siteye verebileceği bir gizli bilgi yoktur.</details></li>
+    <details><summary>Cevabı göster</summary>İmza, tarayıcının doğruladığı alan adına (origin) bağlıdır. Sahte alan adında doğru site için kayıtlı anahtar kullanılmaz. Ayrıca kullanıcının yazıp sahte siteye verebileceği bir gizli bilgi yoktur.</details></li>
   <li>Parolaların AES ile şifrelenerek saklanması neden yanlıştır?
-    <details><summary>Cevabı göster</summary>Şifreleme geri döndürülebilir; anahtar (genelde aynı sunucuda) çalınırsa tüm parolalar düz metne döner. Parola doğrulamak için parolayı geri elde etmeye gerek yoktur; tek yönlü KDF yeterlidir.</details></li>
+    <details><summary>Cevabı göster</summary>Şifreleme geri döndürülebilir. Anahtar (genelde aynı sunucuda) çalınırsa tüm parolalar düz metne döner. Parola doğrulamak için parolayı geri elde etmek gerekmez. Tek yönlü KDF yeterlidir.</details></li>
 </ol>
 
 <div class="info-box">
 <b>📌 Özet</b>
 <ul>
   <li>Parolalar düz metin, şifreli veya hızlı hash ile değil; <b>salt'lı yavaş KDF</b> (Argon2id, scrypt, bcrypt, PBKDF2) ile saklanır.</li>
-  <li>Salt rainbow table'ı engeller; pepper veritabanı tek başına sızdığında ek koruma sağlar; iş faktörü zamanla artırılır.</li>
-  <li>Çevrim içi saldırıya hız sınırlama ve MFA; çevrim dışı saldırıya KDF yavaşlığı ve parola uzunluğu karşı koyar.</li>
-  <li>Entropi H = L·log<sub>2</sub>N (yalnızca rastgele parolalar için); uzunluk, karmaşıklık kurallarından daha etkilidir.</li>
+  <li>Salt rainbow table'ı engeller. Pepper, veritabanı tek başına sızdığında ek koruma sağlar. İş faktörü zamanla artırılır.</li>
+  <li>Çevrim içi saldırıya hız sınırlama ve MFA karşı koyar. Çevrim dışı saldırıya KDF yavaşlığı ve parola uzunluğu karşı koyar.</li>
+  <li>Entropi H = L·log<sub>2</sub>N (yalnızca rastgele parolalar için). Uzunluk, karmaşıklık kurallarından daha etkilidir.</li>
   <li>Passkey (FIDO2) sunucuda gizli bilgi bırakmaz ve oltalamaya dirençlidir.</li>
 </ul>
 </div>
@@ -358,7 +354,7 @@ SHA256("c3d4"+"123456") ilk 16 hex = 328e4788fb56ad5c</pre>
 <hr>
 <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:18px 0 60px;"><a href="/blog/siber/data4/index.html">← Ders 4</a><a href="/blog/siber/index.html">📚 Siber Güvenlik ana sayfası</a><a href="/blog/siber/data6/index.html">Ders 6 →</a></div>
             </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

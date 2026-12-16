@@ -129,22 +129,22 @@
   <div class="viz-caption">LSM kernel içinde hook noktaları sunar. DAC geçse bile MAC (SELinux/AppArmor) denebilir. "İki kapı" yaklaşımı.</div>
 </div>
 
-<p>Kernel güvenliği, <b>OS'in en ayrıcalıklı kod parçasını</b> korur. Bir kernel bug = tam root. Linux'ta temel güvenlik katmanları: <b>LSM</b> (SELinux, AppArmor, Tomoyo), <b>Capabilities</b>, <b>Seccomp-BPF</b>, <b>Namespaces</b>, <b>Lockdown</b>.</p>
+<p>Kernel güvenliği, <b>OS'in en ayrıcalıklı kod parçasını</b> korur. Kernel'deki bir hata tam root yetkisi verebilir. Linux'ta temel güvenlik katmanları şunlardır: <b>LSM</b> (SELinux, AppArmor, Tomoyo), <b>Capabilities</b>, <b>Seccomp-BPF</b>, <b>Namespaces</b> ve <b>Lockdown</b>.</p>
 
 <h3>📖 Terimler — Kısa Sözlük</h3>
 <ul>
-  <li><b>DAC (Discretionary Access Control):</b> dosya sahibinin izinleri belirlediği klasik model (rwx, 3. ders).</li>
-  <li><b>MAC (Mandatory Access Control):</b> kuralları sistem politikasının belirlediği, root'un bile kendi isteğiyle aşamadığı model.</li>
-  <li><b>LSM (Linux Security Modules):</b> kernel'in kritik noktalarına (dosya açma, exec, soket…) yerleştirilmiş kancalar; SELinux, AppArmor gibi modüller bu kancalarda "izin/red" kararı verir.</li>
-  <li><b>Type Enforcement (TE):</b> SELinux'ta her süreç bir <i>domain</i> (ör. <code>httpd_t</code>), her dosya bir <i>type</i> (ör. <code>httpd_sys_content_t</code>) taşır; politika hangi domain'in hangi type'a ne yapabileceğini listeler.</li>
-  <li><b>AVC (Access Vector Cache):</b> SELinux kararlarının önbelleği; reddedilen erişimler "AVC denied" olarak audit loguna yazılır.</li>
-  <li><b>Capability:</b> root yetkisinin ~41 parçaya bölünmüş hali (ör. <code>CAP_NET_BIND_SERVICE</code>).</li>
-  <li><b>seccomp-BPF:</b> bir sürecin yapabileceği sistem çağrılarını BPF programıyla filtreleyen mekanizma.</li>
+  <li><b>DAC (Discretionary Access Control):</b> Dosyanın sahibinin izinleri belirlediği klasik modeldir (rwx, 3. ders).</li>
+  <li><b>MAC (Mandatory Access Control):</b> Erişim kurallarını sistem politikası belirler. Root bile bu kuralları kendi isteğiyle aşamaz.</li>
+  <li><b>LSM (Linux Security Modules):</b> Kernel'in kritik noktalarına (dosya açma, exec, soket) yerleştirilmiş kancalardır. SELinux ve AppArmor gibi modüller bu kancalarda izin veya red kararı verir.</li>
+  <li><b>Type Enforcement (TE):</b> SELinux'ta her süreç bir <i>domain</i> (ör. <code>httpd_t</code>), her dosya bir <i>type</i> (ör. <code>httpd_sys_content_t</code>) taşır. Politika, hangi domain'in hangi type'a ne yapabileceğini listeler.</li>
+  <li><b>AVC (Access Vector Cache):</b> SELinux kararlarının önbelleğidir. Reddedilen erişimler "AVC denied" olarak audit loguna yazılır.</li>
+  <li><b>Capability:</b> Root yetkisinin yaklaşık 41 parçaya bölünmüş hâlidir (ör. <code>CAP_NET_BIND_SERVICE</code>).</li>
+  <li><b>seccomp-BPF:</b> Bir sürecin çağırabileceği sistem çağrılarını BPF programıyla süzen mekanizmadır.</li>
 </ul>
-<p><b>Sezgi:</b> DAC "dosyanın sahibi kim?" diye sorar; saldırgan nginx sürecini ele geçirdiğinde nginx kullanıcısının erişebildiği her şeye erişir. MAC ise "bu <i>program</i> bu işi yapmalı mı?" diye sorar: ele geçirilen nginx, dosya izinleri izin verse bile <code>/home</code>'u okuyamaz. Erişim için <b>iki kapının da</b> (DAC ve LSM) açık olması gerekir.</p>
+<p><b>Kısa fark:</b> DAC "dosyanın sahibi kim?" diye sorar. Saldırgan nginx sürecini ele geçirirse, nginx kullanıcısının erişebildiği her şeye erişir. MAC ise "bu program bu işi yapmalı mı?" diye sorar. Ele geçirilen nginx, dosya izinleri izin verse bile <code>/home</code> dizinini okuyamaz. Erişim için <b>iki kapının da</b> (DAC ve LSM) açık olması gerekir.</p>
 
-<p><b>Bir <code>open()</code> çağrısı kernel'de nasıl karara bağlanır?</b> Süreç <code>open("/etc/shadow", O_RDONLY)</code> çağırdığında kernel sırasıyla şunları yapar: (1) yolu çözer ve dosyanın inode'unu bulur; (2) klasik DAC denetimini yapar (sahip/grup/diğer izinleri, root için ilgili capability'ler); (3) DAC geçerse LSM kancasını (ör. <code>security_file_open</code>) çağırır; etkin her güvenlik modülü kendi politikasına bakar. (4) Herhangi bir adım "hayır" derse çağrı <code>EACCES</code> veya <code>EPERM</code> ile döner; SELinux/AppArmor reddi ayrıca audit loguna yazılır. Bu tasarımın önemli bir sonucu vardır: <b>LSM yalnızca kısıtlayabilir, yetki veremez</b>. DAC'in reddettiği bir erişimi hiçbir SELinux kuralı açamaz. Bu yüzden MAC eklemek mevcut güvenliği asla zayıflatmaz, en kötü ihtimalle bir şeyi fazladan engeller.</p>
-<p>SELinux politikası da aynı mantıkla okunur. <code>allow httpd_t httpd_sys_content_t:file { open read getattr };</code> kuralı "httpd_t domain'indeki süreçler, httpd_sys_content_t tipindeki <i>dosyaları</i> açabilir, okuyabilir ve özniteliklerini görebilir" demektir. Yazma izni (<code>write</code>) kuralda olmadığı için verilmez: SELinux'ta varsayılan karar <b>red</b>dir, izin verilenler tek tek sayılır.</p>
+<p><b>Bir <code>open()</code> çağrısı kernel'de nasıl karara bağlanır?</b> Süreç <code>open("/etc/shadow", O_RDONLY)</code> çağırdığında kernel şu adımları sırayla uygular: (1) Yolu çözer ve dosyanın inode'unu bulur. (2) Klasik DAC denetimini yapar: sahip, grup ve diğer izinlerine bakar; root için ilgili capability'leri kontrol eder. (3) DAC geçerse LSM kancasını (ör. <code>security_file_open</code>) çağırır. Etkin her güvenlik modülü kendi politikasına bakar. (4) Bir adım "hayır" derse çağrı <code>EACCES</code> veya <code>EPERM</code> ile döner. SELinux veya AppArmor reddi ayrıca audit loguna yazılır. Bu tasarımın önemli bir sonucu vardır: <b>LSM yalnızca kısıtlayabilir, yetki veremez</b>. DAC'in reddettiği bir erişimi hiçbir SELinux kuralı açamaz. Bu nedenle MAC eklemek mevcut güvenliği zayıflatmaz. En fazla bazı erişimleri fazladan engeller.</p>
+<p>SELinux politikası da aynı mantıkla okunur. <code>allow httpd_t httpd_sys_content_t:file { open read getattr };</code> kuralı şunu söyler: <code>httpd_t</code> domain'indeki süreçler, <code>httpd_sys_content_t</code> tipindeki <i>dosyaları</i> açabilir, okuyabilir ve özniteliklerini görebilir. Yazma (<code>write</code>) izni kuralda yoktur, bu yüzden verilmez. SELinux'ta varsayılan karar <b>red</b>dir. İzin verilenler tek tek sayılır.</p>
 <div class="viz-card">
   <div class="viz-title">🏷️ Type Enforcement Kararı: Domain → Type</div>
   <svg class="viz-svg" viewBox="0 0 640 290" xmlns="http://www.w3.org/2000/svg">
@@ -176,17 +176,17 @@
   </svg>
   <div class="viz-caption">SELinux'ta varsayılan karar red'dir: yalnızca politikada yazılı domain/type/işlem üçlüleri geçer.</div>
 </div>
-<div class="ornek"><div class="ornek-baslik">Benzetme — Apartman kapısı: DAC ile MAC farkı</div>
-<p>Bir apartmanda her dairenin anahtarını daire sahibi verir. Bu <b>DAC</b> gibidir: kimin girebileceğine sahip karar verir. Ama bina yönetimi "çöp odasına yalnızca temizlik görevlisi girer" diye bir kural koymuşsa, daire sahibi o odanın anahtarını da verse kimse giremez. Bu <b>MAC</b>'tir: karar sistemin politikasındadır.</p>
-<p>Linux'a çevirirsek: dosyanın sahibi <code>root</code>, izni <code>0600</code> ise normal bir kullanıcı dosyayı okuyamaz (DAC). Sunucu süreci <code>httpd_t</code> etiketiyle çalışıyorsa, dosya izinleri açık olsa bile etiketi uymayan bir dosyaya erişemez (MAC).</p>
-<div class="sonuc"><b>Sonuç:</b> DAC sahibin kararıdır, MAC sistemin kuralıdır; bir erişim ikisinden de geçmek zorundadır.</div></div>
+<div class="ornek"><div class="ornek-baslik">Örnek — DAC ile MAC farkı</div>
+<p><b>DAC:</b> Dosyanın sahibi, kimin erişebileceğine karar verir. Dosyanın sahibi <code>root</code> ve izni <code>0600</code> ise normal bir kullanıcı dosyayı okuyamaz. Bu DAC kararıdır.</p>
+<p><b>MAC:</b> Sistem politikası, kimin erişebileceğine karar verir. Sunucu süreci <code>httpd_t</code> etiketiyle çalışıyorsa, dosya izinleri açık olsa bile etiketi uymayan bir dosyaya erişemez. Bu MAC kararıdır.</p>
+<div class="sonuc"><b>Sonuç:</b> DAC sahibin kararıdır, MAC sistemin kuralıdır. Bir erişim ikisinden de geçmek zorundadır.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek — Sistemde hangi LSM'ler etkin?</div>
-<p>Kernel'in hangi güvenlik modüllerini etkinleştirdiğini şu dosyadan okuyabilirsin:</p>
+<p>Etkin güvenlik modüllerini şu dosyadan okuyabilirsiniz:</p>
 <pre><code>cat /sys/kernel/security/lsm
 # Tipik çıktı (dağıtıma ve kernel sürümüne göre değişir):
 # lockdown,capability,landlock,yama,apparmor,ima,evm</code></pre>
-<p>Kendi kabuğunun SELinux bağlamını görmek için:</p>
+<p>Kendi kabuğunuzun SELinux bağlamını görmek için:</p>
 <pre><code>id -Z
 # SELinux etkinse: unconfined_u:unconfined_r:unconfined_t:s0-s0:c0.c1023 gibi bir bağlam
 # SELinux yoksa anlamlı bir bağlam dönmez</code></pre>
@@ -205,14 +205,14 @@ ps -eZ | head -3
 # system_u:system_r:kernel_t:s0    2 ? [kthreadd]
 # user_u:user_r:user_t:s0       1234 pts/0 bash
 
-# Policy: "httpd_t" type "httpd_sys_content_t"'i okuyabilir
-# httpd_t shadow_t'i asla okuyamaz — context mismatch
+# Politika: "httpd_t" type "httpd_sys_content_t"'i okuyabilir
+# httpd_t shadow_t'i asla okuyamaz — context uyuşmazlığı
 
-# Boolean'lar (geçici policy değişiklikleri)
+# Boolean'lar (geçici politika değişiklikleri)
 getsebool -a | grep httpd
 setsebool -P httpd_can_network_connect on
 
-# Audit log'u incele
+# Audit logunu incele
 ausearch -m avc -ts recent
 # → neden reddedildi
 sealert -a /var/log/audit/audit.log</code></pre>
@@ -270,44 +270,44 @@ prctl(PR_SET_SECCOMP, SECCOMP_MODE_STRICT);
 capsh --print | head
 
 # Önemli olanlar:
-# CAP_NET_ADMIN    # network config (firewall, routing)
-# CAP_NET_RAW      # raw socket (ping)
+# CAP_NET_ADMIN    # ağ yapılandırması (güvenlik duvarı, yönlendirme)
+# CAP_NET_RAW      # ham soket (ping)
 # CAP_SYS_ADMIN    # "yeni root" — çok geniş (mount, namespace)
-# CAP_SYS_PTRACE   # başka sürece attach
-# CAP_DAC_OVERRIDE # DAC'i bypass
+# CAP_SYS_PTRACE   # başka sürece bağlanma
+# CAP_DAC_OVERRIDE # DAC'i atlatma
 # CAP_KILL         # başka sürece sinyal
 
-# Binary'ye cap ver (SUID yerine)
+# Binary'ye capability ver (SUID yerine)
 sudo setcap cap_net_raw+ep /usr/bin/myping
 
-# Konteynerde drop et (Docker default)
+# Konteynerde capability'leri kaldır (Docker varsayılanı)
 docker run --cap-drop=ALL --cap-add=NET_BIND_SERVICE nginx</code></pre>
 
 <div class="uh-box">
-  <div class="uh-title">🎓 Altında Ne Var? — eBPF &amp; Modern Güvenlik</div>
-  <p><b>eBPF</b> (extended Berkeley Packet Filter) kernel içinde güvenli program çalıştırmayı mümkün kılar — verifier bytecode'u statik analiz edip kabul/red eder. Bu sayede: <b>Falco</b> (runtime threat detection), <b>Cilium</b> (L7 firewall + observability), <b>Tetragon</b>, <b>Tracee</b> gibi modern araçlar kernel modülü yazmadan syscall+file+net izleme yapabiliyor. LSM-BPF (Linux 5.7+) ile kendi MAC politikanı BPF yazabilirsiniz. Google ve Meta production sistemlerinin önemli kısmını eBPF ile gözlüyor.</p>
+  <div class="uh-title">🎓 Altında Ne Var? — eBPF ve Modern Güvenlik</div>
+  <p><b>eBPF</b> (extended Berkeley Packet Filter), kernel içinde güvenli program çalıştırmayı sağlar. Verifier, bytecode'u statik analizle inceler ve kabul ya da red eder. Bu sayede <b>Falco</b> (çalışma zamanı tehdit tespiti), <b>Cilium</b> (L7 güvenlik duvarı ve izleme), <b>Tetragon</b> ve <b>Tracee</b> gibi araçlar kernel modülü yazmadan syscall, dosya ve ağ izleyebilir. LSM-BPF (Linux 5.7 ve üzeri) ile kendi MAC politikanızı BPF olarak yazabilirsiniz. Google ve Meta, üretim sistemlerinin önemli bir kısmını eBPF ile izler.</p>
 </div>
 
 <div class="antipattern">
-  <b>❌ Anti-Pattern: SELinux'u Kapatmak.</b> "Sürekli engelliyor, setenforce 0 çekip geçtim." <b>Doğrusu:</b> <code>audit2allow</code> ile eksik policy kurallarını üret, <code>semodule -i</code> ile ekle. SELinux engelleme yapmazken (<code>setenforce 0</code> = permissive veya <code>disabled</code>) MAC koruması kalkar: ele geçirilen bir servis artık hiçbir etiket sınırıyla durdurulmaz. Geçici çözüm gerekiyorsa yalnızca ilgili domain'i permissive yap: <code>semanage permissive -a httpd_t</code>. audit2allow çıktısını da körü körüne yükleme; önce etiket (<code>restorecon</code>) ve boolean çözümlerine bak (bkz. Örnek 2).
+  <b>❌ Anti-Pattern: SELinux'u Kapatmak.</b> Yanlış: "SELinux sürekli engelliyor, <code>setenforce 0</code> ile kapattım." <b>Doğrusu:</b> <code>audit2allow</code> ile eksik politika kurallarını üretin, <code>semodule -i</code> ile ekleyin. <code>setenforce 0</code> (permissive) veya <code>disabled</code> modunda MAC koruması kalkar. Ele geçirilen bir servis artık etiket sınırıyla durdurulmaz. Geçici çözüm gerekiyorsa yalnızca ilgili domain'i permissive yapın: <code>semanage permissive -a httpd_t</code>. <code>audit2allow</code> çıktısını körü körüne yüklemeyin; önce etiket (<code>restorecon</code>) ve boolean çözümlerine bakın (bkz. Örnek 2).
 </div>
 <h3>🧱 Kernel'in Kendini Koruması</h3>
-<p>LSM'ler kullanıcı alanındaki süreçleri kısıtlar; ama saldırgan bir kernel açığını (ör. bir sürücüdeki bellek hatasını) istismar ederse, kancaları da atlayabilir. Bu yüzden modern çekirdekler kendi kodlarını da sertleştirir:</p>
+<p>LSM'ler kullanıcı alanındaki süreçleri kısıtlar. Ancak saldırgan bir kernel açığını (ör. bir sürücüdeki bellek hatası) istismar ederse kancaları da atlayabilir. Bu nedenle modern kernel'ler kendi kodunu da sertleştirir:</p>
 <ul>
-  <li><b>KASLR:</b> Kernel her açılışta rastgele bir adrese yüklenir; saldırgan kernel fonksiyonlarının adresini önceden bilemez (5. dersteki ASLR'ın kernel karşılığı).</li>
-  <li><b>SMEP / SMAP</b> (x86) ve ARM'daki karşılıkları: Kernel modundayken kullanıcı sayfalarındaki kodun <i>çalıştırılmasını</i> (SMEP) ve bu sayfalara açık izin olmadan <i>erişilmesini</i> (SMAP) donanım düzeyinde engeller. Böylece "kernel'i kullanıcı alanına hazırlanmış koda atlatmak" klasik tekniği çalışmaz.</li>
-  <li><b>Modül imzalama:</b> Kernel yalnızca güvenilir anahtarla imzalanmış modülleri yükleyecek şekilde yapılandırılabilir; Secure Boot ile birlikte (8. ders) root olan bir saldırganın bile kernel'e kod sokmasını zorlaştırır.</li>
-  <li><b>Lockdown LSM:</b> Root kullanıcının bile çalışan kernel'i değiştirebileceği arayüzleri (ör. <code>/dev/mem</code>'e yazma, imzasız kexec) kapatır.</li>
+  <li><b>KASLR:</b> Kernel her açılışta rastgele bir adrese yüklenir. Saldırgan kernel fonksiyonlarının adresini önceden bilemez. (5. dersteki ASLR'nin kernel karşılığıdır.)</li>
+  <li><b>SMEP / SMAP</b> (x86) ve ARM'daki karşılıkları: Kernel modundayken kullanıcı sayfalarındaki kodun <i>çalıştırılmasını</i> (SMEP) ve bu sayfalara açık izin olmadan <i>erişilmesini</i> (SMAP) donanım düzeyinde engeller. Böylece "kernel'i kullanıcı alanına hazırlanmış koda atlatma" tekniği çalışmaz.</li>
+  <li><b>Modül imzalama:</b> Kernel yalnızca güvenilir anahtarla imzalanmış modülleri yükleyecek şekilde yapılandırılabilir. Secure Boot ile birlikte (8. ders) root yetkisi olan bir saldırganın kernel'e kod sokmasını zorlaştırır.</li>
+  <li><b>Lockdown LSM:</b> Root'un bile çalışan kernel'i değiştirebildiği arayüzleri (ör. <code>/dev/mem</code>'e yazma, imzasız kexec) kapatır.</li>
 </ul>
-<p><b>Sahada:</b> Android, uygulamaları birbirinden ve sistemden ayırmak için SELinux'u zorunlu (enforcing) modda kullanır. Red Hat ailesi dağıtımlar SELinux'u, Ubuntu ve SUSE ise varsayılan olarak AppArmor'u etkinleştirir. Docker ve Kubernetes de varsayılan bir seccomp profili ve kısıtlı bir capability kümesi uygular; bunlar bu derste gördüğün mekanizmaların doğrudan uygulamalarıdır.</p>
+<p><b>Sahada:</b> Android, uygulamaları birbirinden ve sistemden ayırmak için SELinux'u zorunlu (enforcing) modda kullanır. Red Hat ailesi dağıtımlar SELinux'u; Ubuntu ve SUSE ise varsayılan olarak AppArmor'u etkinleştirir. Docker ve Kubernetes da varsayılan bir seccomp profili ve kısıtlı bir capability kümesi uygular. Bunlar bu derste gördüğünüz mekanizmaların doğrudan uygulamalarıdır.</p>
 <div class="ornek"><div class="ornek-baslik">Örnek — SMEP ve SMAP destekleniyor mu?</div>
 <p>x86 işlemcilerde bu iki donanım korumasının bayrakları <code>/proc/cpuinfo</code> içinde görünür:</p>
 <pre><code>grep -o -w -E 'smep|smap' /proc/cpuinfo | sort -u
 # Tipik çıktı (x86 makinede):
 # smap
 # smep</code></pre>
-<p>Çıktı boş dönerse işlemci bu korumaları sunmuyor olabilir ya da sanal makine bayrağı göstermiyordur. ARM tarafında karşılıkları PAN ve PXN adlarıyla bulunur; bu komut onları aramaz.</p>
-<div class="sonuc"><b>Sonuç:</b> smap ve smep satırları görünüyorsa işlemci bu korumaları destekliyor demektir; kernel'in bunları etkinleştirmesi ayrıca yapılandırmaya bağlıdır.</div></div>
+<p>Çıktı boş dönerse işlemci bu korumaları sunmuyor olabilir veya sanal makine bayrağı göstermiyordur. ARM tarafında karşılıkları PAN ve PXN adlarıyla bulunur. Bu komut onları aramaz.</p>
+<div class="sonuc"><b>Sonuç:</b> <code>smap</code> ve <code>smep</code> satırları görünüyorsa işlemci bu korumaları destekler. Kernel'in bunları etkinleştirmesi ayrıca yapılandırmaya bağlıdır.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek — KASLR ve modül imza zorunluluğu derlemede açık mı?</div>
 <p>Çalışan kernel'in derleme ayarları çoğu dağıtımda <code>/boot</code> altındaki yapılandırma dosyasında yazılıdır:</p>
@@ -316,17 +316,17 @@ docker run --cap-drop=ALL --cap-add=NET_BIND_SERVICE nginx</code></pre>
 # CONFIG_RANDOMIZE_BASE=y     (KASLR derlemede açık)
 # CONFIG_MODULE_SIG_FORCE=y   (imzasız modül yüklenemez)
 # Birçok dağıtımda ikinci satır "# CONFIG_MODULE_SIG_FORCE is not set" olarak görünür.</code></pre>
-<p>Satır "is not set" biçimindeyse ilgili özellik bu kernel'de derlenmemiştir. Yapılandırma dosyası yoksa bazı kernel'lerde <code>/proc/config.gz</code> de kullanılabilir.</p>
-<div class="sonuc"><b>Sonuç:</b> KASLR ve modül imzası gibi sertleştirmeler derleme seçenekleriyle belirlenir; kontrol komutu bu seçeneklerin açık olup olmadığını gösterir.</div>
-<div class="ipucu"><b>⚠️ Sık hata:</b> Derleme ayarının <code>=y</code> olması, açılışta bir parametrenin korumayı kapatmadığı anlamına gelmez. <code>nokaslr</code> gibi açılış parametreleri KASLR'ı kapatabilir; bu yüzden <code>cat /proc/cmdline</code> çıktısı da kontrol edilmelidir.</div></div>
+<p>Satır "is not set" biçimindeyse ilgili özellik bu kernel'de derlenmemiştir. Yapılandırma dosyası yoksa bazı kernel'lerde <code>/proc/config.gz</code> kullanılabilir.</p>
+<div class="sonuc"><b>Sonuç:</b> KASLR ve modül imzası gibi sertleştirmeler derleme seçenekleriyle belirlenir. Kontrol komutu bu seçeneklerin açık olup olmadığını gösterir.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Derleme ayarının <code>=y</code> olması, açılış parametresinin korumayı kapatmadığı anlamına gelmez. <code>nokaslr</code> gibi açılış parametreleri KASLR'ı kapatabilir. Bu nedenle <code>cat /proc/cmdline</code> çıktısı da kontrol edilmelidir.</div></div>
 
 <h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
 <ul>
-  <li><b>"SELinux bir izin verirse DAC'i aşar":</b> LSM yalnızca kısıtlar; erişim için hem DAC hem MAC'in izin vermesi gerekir.</li>
-  <li><b>"Permissive mod = kapalı":</b> Permissive modda SELinux engellemez ama ihlalleri loglamaya devam eder; politika geliştirmek için kullanılır. <code>setenforce 0</code> ile girilen bu mod yeniden başlatmada <code>/etc/selinux/config</code>'deki moda döner.</li>
-  <li><b>"Capability vermek SUID kadar risklidir":</b> Tek bir dar capability (ör. <code>cap_net_raw</code>) tam root'tan çok daha küçük bir saldırı yüzeyidir. İstisna <code>CAP_SYS_ADMIN</code> gibi çok geniş capability'lerdir.</li>
-  <li><b>"Seccomp dosya erişimini de kısıtlar":</b> Seccomp hangi <i>syscall</i>'ın çağrılabileceğine bakar; <code>openat</code>'a izin verildiyse hangi dosyanın açıldığını ayırt etmez. Dosya bazlı kısıtlama için LSM gerekir.</li>
-  <li><b>İki MAC'in dosya taşımaya tepkisini aynı sanmak:</b> AppArmor kuralları <i>yola</i> bağlıdır; dosya profilin izin verdiği bir dizine taşınırsa erişilebilir hâle gelir. SELinux'ta etiket dosyanın kendisinde (genişletilmiş öznitelik) durur: <code>mv</code> eski etiketi korur (taşınan web içeriğinde 403 hatalarının sık bir nedeni), <code>cp</code> ise hedef dizinin varsayılan etiketini verir.</li>
+  <li><b>"SELinux bir izin verirse DAC'i aşar":</b> LSM yalnızca kısıtlar. Erişim için hem DAC hem MAC izin vermelidir.</li>
+  <li><b>"Permissive mod = kapalı":</b> Permissive modda SELinux engellemez, ama ihlalleri loglamaya devam eder. Politika geliştirmek için kullanılır. <code>setenforce 0</code> ile açılan bu mod, yeniden başlatmada <code>/etc/selinux/config</code> dosyasındaki moda döner.</li>
+  <li><b>"Capability vermek SUID kadar risklidir":</b> Tek ve dar bir capability (ör. <code>cap_net_raw</code>), tam root'tan çok daha küçük bir saldırı yüzeyidir. İstisna, <code>CAP_SYS_ADMIN</code> gibi çok geniş capability'lerdir.</li>
+  <li><b>"Seccomp dosya erişimini de kısıtlar":</b> Seccomp, hangi <i>syscall</i>'ın çağrılabileceğine bakar. <code>openat</code>'a izin verildiyse hangi dosyanın açıldığını ayırt etmez. Dosya bazlı kısıtlama için LSM gerekir.</li>
+  <li><b>İki MAC'in dosya taşımaya tepkisini aynı sanmak:</b> AppArmor kuralları <i>yola</i> bağlıdır. Dosya, profilin izin verdiği bir dizine taşınırsa erişilebilir olur. SELinux'ta etiket dosyanın kendisinde (genişletilmiş öznitelik) durur. <code>mv</code> eski etiketi korur (taşınan web içeriğinde 403 hatalarının sık bir nedeni). <code>cp</code> ise hedef dizinin varsayılan etiketini verir.</li>
 </ul>
 
 <h3>✍️ Çözümlü Örnekler</h3>
@@ -335,46 +335,46 @@ docker run --cap-drop=ALL --cap-add=NET_BIND_SERVICE nginx</code></pre>
 <p><b>Soru:</b> <code>grep Cap /proc/1234/status</code> çıktısında <code>CapEff: 0000000000003000</code> görünüyor. Süreç hangi yetkilere sahip? <code>0x400</code> olsaydı?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>Maske bir bit dizisidir; i. bit 1 ise i numaralı capability etkindir.</li>
+  <li>Maske bir bit dizisidir. i. bit 1 ise i numaralı capability etkindir.</li>
   <li><code>0x3000</code> = 0b0011 0000 0000 0000 → bit 12 ve bit 13 açık.</li>
   <li>Numaralar: 10 = <code>CAP_NET_BIND_SERVICE</code>, 12 = <code>CAP_NET_ADMIN</code>, 13 = <code>CAP_NET_RAW</code>.</li>
-  <li><code>0x3000</code> → <b>net_admin + net_raw</b>; <code>0x400</code> = bit 10 → <b>net_bind_service</b>.</li>
-  <li>Pratik: <code>capsh --decode=0000000000003000</code> → <code>cap_net_admin,cap_net_raw</code>.</li>
+  <li><code>0x3000</code> → <b>net_admin + net_raw</b>. <code>0x400</code> = bit 10 → <b>net_bind_service</b>.</li>
+  <li>Pratik kontrol: <code>capsh --decode=0000000000003000</code> → <code>cap_net_admin,cap_net_raw</code>.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> 0x3000 = ağ yapılandırma + raw soket; 0x400 = yalnızca &lt;1024 port bağlama.</div>
-<div class="ipucu"><b>💡 İpucu:</b> Docker'ın varsayılan maskesi <code>0xa80425fb</code> → chown, dac_override, fowner, fsetid, kill, setgid, setuid, setpcap, net_bind_service, net_raw, sys_chroot, mknod, audit_write, setfcap (14 capability; Python ile çözüldü). Çoğu uygulama bunların neredeyse hiçbirine ihtiyaç duymaz → <code>--cap-drop ALL</code>.</div></div>
+<div class="sonuc"><b>Sonuç:</b> 0x3000 = ağ yapılandırma ve ham soket; 0x400 = yalnızca 1024'ten küçük portlara bağlanma.</div>
+<div class="ipucu"><b>💡 İpucu:</b> Docker'ın varsayılan maskesi <code>0xa80425fb</code>'dir. Bu maske 14 capability içerir: chown, dac_override, fowner, fsetid, kill, setgid, setuid, setpcap, net_bind_service, net_raw, sys_chroot, mknod, audit_write, setfcap (Python ile çözüldü). Çoğu uygulama bunların neredeyse hiçbirine ihtiyaç duymaz. Bu nedenle <code>--cap-drop ALL</code> kullanın.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 2 (Orta) — SELinux AVC reddini doğru düzelt</div>
-<p><b>Soru:</b> Web içeriği <code>/srv/web</code> dizinine taşındı; nginx 403 veriyor. Log:</p>
+<p><b>Soru:</b> Web içeriği <code>/srv/web</code> dizinine taşındı. nginx 403 veriyor. Log:</p>
 <pre><code>type=AVC msg=audit(1732700000.123:842): avc:  denied  { read } for  pid=2211 comm="nginx"
   name="index.html" dev="sda1" ino=393217 scontext=system_u:system_r:httpd_t:s0
   tcontext=unconfined_u:object_r:default_t:s0 tclass=file permissive=0</code></pre>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>Oku: özne (scontext) <code>httpd_t</code>, nesne (tcontext) <code>default_t</code>, sınıf <code>file</code>, izin <code>read</code>. Yani nginx, etiketi "varsayılan/bilinmeyen" olan bir dosyayı okuyamıyor.</li>
-  <li>Kök neden: dosyalar yeni dizinde doğru <b>etiketi</b> almamış. Politika hatalı değil, etiket hatalı.</li>
-  <li>Doğru düzeltme — kalıcı etiket kuralı + uygulama:<br><code>sudo semanage fcontext -a -t httpd_sys_content_t "/srv/web(/.*)?"</code><br><code>sudo restorecon -Rv /srv/web</code></li>
-  <li>Doğrula: <code>ls -Z /srv/web/index.html</code> → <code>httpd_sys_content_t</code>; sayfa açılır.</li>
+  <li>Okuyun: özne (scontext) <code>httpd_t</code>, nesne (tcontext) <code>default_t</code>, sınıf <code>file</code>, izin <code>read</code>. Yani nginx, etiketi "varsayılan/bilinmeyen" olan bir dosyayı okuyamıyor.</li>
+  <li>Kök neden: Dosyalar yeni dizinde doğru <b>etiketi</b> almamış. Politika hatalı değil, etiket hatalı.</li>
+  <li>Doğru düzeltme: kalıcı etiket kuralı ekleyin ve uygulayın.<br><code>sudo semanage fcontext -a -t httpd_sys_content_t "/srv/web(/.*)?"</code><br><code>sudo restorecon -Rv /srv/web</code></li>
+  <li>Doğrulayın: <code>ls -Z /srv/web/index.html</code> → <code>httpd_sys_content_t</code>. Sayfa açılır.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> Etiket düzeltilerek sorun çözülür; politika genişletilmez.</div>
-<div class="ipucu"><b>⚠️ Sık hata:</b> <code>audit2allow -M</code> ile "httpd_t, default_t okuyabilsin" modülü yüklemek. Bu, nginx'e etiketlenmemiş <i>her</i> dosyayı okuma yetkisi verir. audit2allow çıktısı her zaman incelenmeli; önce boolean (<code>getsebool</code>) ve etiket (<code>restorecon</code>) çözümlerine bak.</div></div>
+<div class="sonuc"><b>Sonuç:</b> Etiket düzeltilerek sorun çözülür. Politika genişletilmez.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> <code>audit2allow -M</code> ile "httpd_t, default_t okuyabilsin" modülünü yüklemek. Bu, nginx'e etiketlenmemiş <i>her</i> dosyayı okuma yetkisi verir. <code>audit2allow</code> çıktısı her zaman incelenmelidir. Önce boolean (<code>getsebool</code>) ve etiket (<code>restorecon</code>) çözümlerine bakın.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 3 (Orta) — AppArmor: complain'den enforce'a</div>
-<p><b>Soru:</b> Yeni bir nginx profili yazdın. Üretimde servisi bozmadan nasıl devreye alırsın? Enforce sonrası şu log görülürse ne yaparsın?</p>
+<p><b>Soru:</b> Yeni bir nginx profili yazdınız. Üretimde servisi bozmadan nasıl devreye alırsınız? Enforce sonrası şu log görülürse ne yaparsınız?</p>
 <pre><code>apparmor="DENIED" operation="open" profile="/usr/sbin/nginx" name="/home/ali/.ssh/id_ed25519"
   requested_mask="r" denied_mask="r" fsuid=33 ouid=1000</code></pre>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li><code>sudo aa-complain /etc/apparmor.d/usr.sbin.nginx</code> → profil ihlalleri engellemez, yalnızca loglar.</li>
-  <li>Normal trafiği birkaç gün çalıştır; <code>sudo aa-logprof</code> ile loglardaki meşru erişimleri inceleyip profile ekle.</li>
-  <li>Log temizlenince <code>sudo aa-enforce /etc/apparmor.d/usr.sbin.nginx</code>; <code>aa-status</code> ile "enforce" modunda olduğunu doğrula.</li>
-  <li>Verilen log: www-data (fsuid=33) olarak çalışan nginx, bir kullanıcının <b>SSH özel anahtarını</b> okumaya çalışmış. Bu meşru bir web sunucusu davranışı değildir → profile <i>ekleme</i>; bu bir <b>olay</b> (incident) göstergesidir: süreç ele geçirilmiş olabilir, yol geçişi (path traversal) zafiyeti aranmalı.</li>
+  <li><code>sudo aa-complain /etc/apparmor.d/usr.sbin.nginx</code> komutunu çalıştırın. Profil ihlalleri engellemez, yalnızca loglar.</li>
+  <li>Normal trafiği birkaç gün çalıştırın. <code>sudo aa-logprof</code> ile loglardaki meşru erişimleri inceleyin ve profile ekleyin.</li>
+  <li>Log temizlenince <code>sudo aa-enforce /etc/apparmor.d/usr.sbin.nginx</code> komutunu çalıştırın. <code>aa-status</code> ile "enforce" modunda olduğunu doğrulayın.</li>
+  <li>Verilen log: www-data (fsuid=33) olarak çalışan nginx, bir kullanıcının <b>SSH özel anahtarını</b> okumaya çalışmış. Bu meşru bir web sunucusu davranışı değildir. Profile <i>eklemeyin</i>. Bu bir <b>olay</b> (incident) göstergesidir: süreç ele geçirilmiş olabilir. Yol geçişi (path traversal) zafiyeti aranmalıdır.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> complain → aa-logprof → enforce; SSH anahtarı okuma denemesi engellenmiştir ve güvenlik olayı olarak incelenmelidir.</div>
-<div class="ipucu"><b>💡 İpucu:</b> Her DENIED satırı "profile ekle" demek değildir. MAC'in asıl değeri, tam da bu tür beklenmeyen erişimleri hem engellemesi hem görünür kılmasıdır (9. ders: SIEM alarmı).</div></div>
+<div class="sonuc"><b>Sonuç:</b> complain, aa-logprof ve enforce sırasıyla izlenir. SSH anahtarı okuma denemesi engellenmiştir ve güvenlik olayı olarak incelenmelidir.</div>
+<div class="ipucu"><b>💡 İpucu:</b> Her DENIED satırı "profile ekle" anlamına gelmez. MAC'in asıl değeri, bu tür beklenmeyen erişimleri hem engellemesi hem de görünür kılmasıdır (9. ders: SIEM alarmı).</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 4 (Zor) — SECCOMP_MODE_STRICT tuzağı</div>
-<p><b>Soru:</b> Aşağıdaki program strict mod seccomp'u açıp <code>printf</code> ile yazıyor ve <code>main</code>'den dönüyor. Çıktı ne olur, süreç nasıl biter?</p>
+<p><b>Soru:</b> Aşağıdaki program strict mod seccomp'u açıp <code>printf</code> ile yazıyor ve <code>main</code> fonksiyonundan dönüyor. Çıktı ne olur, süreç nasıl biter?</p>
 <pre><code>#include &lt;stdio.h&gt;
 #include &lt;sys/prctl.h&gt;
 #include &lt;linux/seccomp.h&gt;
@@ -386,20 +386,20 @@ int main(void) {
 }</code></pre>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>Strict mod yalnızca <code>read</code>, <code>write</code>, <code>_exit</code> (<code>exit</code>) ve <code>sigreturn</code>'e izin verir; başka her syscall'da kernel süreci <b>SIGKILL</b> ile öldürür.</li>
-  <li>"once" ve "sonra" <code>write</code> ile yazılır → ikisi de görünür (tampon zaten <code>fflush</code> ile boşaltıldı; tampon boşsa ek syscall gerekmez).</li>
-  <li><code>return 0</code> → libc <code>exit()</code> → kernel'de <b><code>exit_group</code></b> çağrısı. Bu çağrı izin listesinde değil → süreç SIGKILL ile ölür; kabukta <code>Killed</code>, çıkış kodu 137 (128 + 9).</li>
-  <li>Düzgün çıkış için <code>syscall(SYS_exit, 0)</code> kullanılmalı veya daha esnek <b>SECCOMP_MODE_FILTER</b> (BPF ile özel izin listesi, ör. libseccomp) tercih edilmeli.</li>
+  <li>Strict mod yalnızca <code>read</code>, <code>write</code>, <code>_exit</code> (<code>exit</code>) ve <code>sigreturn</code> çağrılarına izin verir. Başka her syscall'da kernel süreci <b>SIGKILL</b> ile öldürür.</li>
+  <li>"once" ve "sonra" <code>write</code> ile yazılır. İkisi de görünür. Tampon <code>fflush</code> ile zaten boşaltıldı.</li>
+  <li><code>return 0</code> → libc <code>exit()</code> → kernel'de <b><code>exit_group</code></b> çağrısı. Bu çağrı izin listesinde değildir. Süreç SIGKILL ile ölür. Kabukta <code>Killed</code> görünür ve çıkış kodu 137 (128 + 9) olur.</li>
+  <li>Düzgün çıkış için <code>syscall(SYS_exit, 0)</code> kullanın. Daha esnek bir çözüm için <b>SECCOMP_MODE_FILTER</b> (BPF ile özel izin listesi, ör. libseccomp) tercih edin.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> "once" ve "sonra" yazılır, ardından süreç SIGKILL ile ölür (çıkış kodu 137).</div>
-<div class="ipucu"><b>⚠️ Sık hata:</b> İzin listesi yazarken libc'nin arka planda yaptığı çağrıları (<code>exit_group</code>, <code>brk</code>, <code>mmap</code>, <code>futex</code>…) unutmak. Profili <code>strace -f -c</code> ile gerçek iş yükünden çıkarmak gerekir; üstteki <code>default.json</code> örneği bu yüzden yalnızca biçimi göstermektedir — bu kadar kısa bir liste ile nginx başlamaz.</div></div>
+<div class="sonuc"><b>Sonuç:</b> "once" ve "sonra" yazılır. Ardından süreç SIGKILL ile ölür (çıkış kodu 137).</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> İzin listesi yazarken libc'nin arka planda yaptığı çağrıları (<code>exit_group</code>, <code>brk</code>, <code>mmap</code>, <code>futex</code> gibi) unutmak. Profili <code>strace -f -c</code> ile gerçek iş yükünden çıkarmak gerekir. Üstteki <code>default.json</code> örneği yalnızca biçimi gösterir. Bu kadar kısa bir liste ile nginx başlamaz.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 5 (Zor) — systemd ile servis sandbox'ı ve skor</div>
-<p><b>Soru:</b> Kendi yazdığın <code>rapor.service</code> (8080 portunda dinleyen, yalnızca <code>/var/lib/rapor</code>'a yazan bir Python servisi) root olarak, hiçbir kısıtlama olmadan çalışıyor. LSM/seccomp/capabilities fikirlerini systemd ile uygula ve etkisini ölç.</p>
+<p><b>Soru:</b> Kendi yazdığınız <code>rapor.service</code> (8080 portunda dinleyen, yalnızca <code>/var/lib/rapor</code> dizinine yazan bir Python servisi) root olarak ve hiçbir kısıtlama olmadan çalışıyor. LSM, seccomp ve capabilities fikirlerini systemd ile uygulayın ve etkisini ölçün.</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>Önce ölç: <code>systemd-analyze security rapor.service</code> → "exposure" skoru (0 = en iyi, 10 = en kötü); kısıtsız servis tipik olarak ≈ 9,x "UNSAFE".</li>
-  <li>Birim dosyasına (drop-in: <code>systemctl edit rapor</code>) ekle:</li>
+  <li>Önce ölçün: <code>systemd-analyze security rapor.service</code>. "exposure" skoru 0 (en iyi) ile 10 (en kötü) arasındadır. Kısıtsız bir servis genellikle yaklaşık 9,x değerini alır ve "UNSAFE" görünür.</li>
+  <li>Birim dosyasına (drop-in: <code>systemctl edit rapor</code>) şu ayarları ekleyin:</li>
 </ol>
 <pre><code>[Service]
 DynamicUser=yes                 # root yerine geçici, yetkisiz kullanıcı
@@ -418,15 +418,15 @@ ProtectKernelTunables=yes
 LockPersonality=yes
 MemoryDenyWriteExecute=yes</code></pre>
 <ol start="3">
-  <li><code>systemctl daemon-reload &amp;&amp; systemctl restart rapor</code>; servis loglarını (<code>journalctl -u rapor</code>) kontrol et — bir izin eksikse hata burada görünür.</li>
-  <li>Yeniden ölç: exposure skoru belirgin biçimde düşer (tipik olarak 2–3 civarı "OK").</li>
+  <li><code>systemctl daemon-reload &amp;&amp; systemctl restart rapor</code> komutlarını çalıştırın. Servis loglarını <code>journalctl -u rapor</code> ile kontrol edin. Bir izin eksikse hata burada görünür.</li>
+  <li>Yeniden ölçün. Exposure skoru belirgin biçimde düşer (tipik olarak 2–3 civarı, "OK").</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> Kod değiştirmeden servis yetkisiz kullanıcıya, salt-okunur dosya sistemine, sıfır capability'ye ve seccomp filtresine alındı.</div>
-<div class="ipucu"><b>⚠️ Sık hata:</b> Tüm seçenekleri birden açıp servis bozulunca hepsini geri almak. Seçenekleri gruplar halinde ekle ve her adımda test et; <code>MemoryDenyWriteExecute</code> JIT kullanan çalışma ortamlarını (ör. Node.js, Java) bozabilir.</div></div>
+<div class="sonuc"><b>Sonuç:</b> Kod değiştirilmeden servis yetkisiz kullanıcıya, salt-okunur dosya sistemine, sıfır capability'ye ve seccomp filtresine alındı.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Tüm seçenekleri birden açıp servis bozulunca hepsini geri almak. Seçenekleri gruplar halinde ekleyin ve her adımda test edin. <code>MemoryDenyWriteExecute</code>, JIT kullanan ortamları (ör. Node.js, Java) bozabilir.</div></div>
 <script type="application/json" class="quiz-data">{"title":"Kernel Güvenliği — Kendini Sına","intro":"LSM, SELinux, AppArmor, seccomp ve capability kavramlarını bu beş soruyla kontrol et.","questions":[{"q":"LSM kancaları hakkında hangisi doğrudur?","opts":["Erişim izni verebilir ve DAC kararını genişletebilir","Yalnızca kullanıcı alanında çalışan programlardır","Yalnızca kısıtlayabilir; reddettikleri erişimi açamazlar","DAC'i tamamen devre dışı bırakır"],"a":2,"explain":"LSM yalnızca reddedebilir. DAC bir erişimi reddetmişse hiçbir SELinux kuralı o erişimi açamaz."},{"q":"Bir dosyanın SELinux etiketini (user:role:type:level) hangi komutla görürsün?","opts":["ls -Z","ls -l","capsh --print","getsebool -a"],"a":0,"explain":"ls -Z etiketi gösterir. ls -l yalnızca POSIX izinlerini, capsh yetenekleri, getsebool ise boolean değerlerini listeler."},{"q":"CAP_SYS_ADMIN için hangisi doğrudur?","opts":["Yalnızca log dosyalarını okumaya izin verir","Yalnızca ağ paketlerini filtreler","Sistemdeki tüm süreçleri sonlandırır","Mount, namespace gibi çok geniş işlemleri kapsadığı için 'yeni root' olarak anılır"],"a":3,"explain":"Çok sayıda yetkiyi tek capability altında topladığı için dar bir yetki gibi düşünülmemelidir."},{"q":"Seccomp-BPF neyi filtreler?","opts":["Dosyaların içeriğini","Süreçlerin çağırabileceği sistem çağrılarını (syscall)","Ağ trafiğinin şifresini","Kullanıcı parolalarını"],"a":1,"explain":"Dosya bazlı kararlar için LSM gerekir; seccomp hangi syscall'ın çağrılabileceğine bakar, dosya adına bakmaz."},{"q":"SELinux permissive modu hakkında hangisi doğrudur?","opts":["İhlalleri loglamaz","SELinux'u tamamen kapatır","Engellemez ama ihlalleri loglamaya devam eder","setenforce 0 yeniden başlatmadan sonra da kalıcıdır"],"a":2,"explain":"setenforce 0 ile girilen mod, yeniden başlatmada /etc/selinux/config dosyasındaki moda döner."}]}</script>
-<div class="exercise-box"><h3 class="ex-title">📝 Ders Sonu Alıştırmaları</h3><ol><li>LSM nedir ve neden kernel içinde?<details><summary>Cevabı göster</summary>Linux Security Module framework — hook noktaları. Kernel-enforced olması zorunluluk.</details></li><li>SELinux Type Enforcement'ı 3 cümleyle anlat.<details><summary>Cevabı göster</summary>Her dosya/proc'a type etiketi. Policy hangi type hangi type'a erişebilir tanımlar. DAC geçse bile TE denebilir.</details></li><li>AppArmor ve SELinux karşılaştır.<details><summary>Cevabı göster</summary>AppArmor path-based, basit profil yazılır. SELinux label-based, daha güçlü ama karmaşık.</details></li><li>Seccomp bir container'ı nasıl sertleştirir?<details><summary>Cevabı göster</summary>Kullanılabilir syscall setini daraltır. Kernel attack surface azalır.</details></li><li>CAP_SYS_ADMIN neden 'yeni root'?<details><summary>Cevabı göster</summary>40+ işlem içerir: mount, namespace, bpf, swapon. Tek cap ~root yetkisi.</details></li><li>eBPF Falco nasıl kullanır?<details><summary>Cevabı göster</summary>Kernel eventlerini (syscall, network) eBPF ile yakalar, kurallara göre alert üretir.</details></li><li>audit2allow ile SELinux kuralı ekleme adımları?<details><summary>Cevabı göster</summary>ausearch ile denial bul → audit2allow ile .te üret → checkmodule → semodule_package → semodule -i.</details></li><li>setuid binary'yi capabilities ile nasıl değiştirirsin?<details><summary>Cevabı göster</summary>chmod u-s /path &amp;&amp; setcap cap_xxx+ep /path. Dry-run önce: capsh test.</details></li></ol></div><div class="ders-nav"><a href="/blog/sistem/data6/">← 6. Zararlı Yazılımlar</a><a href="/blog/sistem/">📚 Ders ana sayfası</a><a href="/blog/sistem/data8/">8. Secure Boot ve TPM →</a></div>
+<div class="exercise-box"><h3 class="ex-title">📝 Ders Sonu Alıştırmaları</h3><ol><li>LSM nedir ve neden kernel içinde?<details><summary>Cevabı göster</summary>Linux Security Module çatısıdır ve kancaları (hook noktaları) kullanır. Kernel içinde zorunlu olarak uygulanması gerekir.</details></li><li>SELinux Type Enforcement'ı 3 cümleyle anlatın.<details><summary>Cevabı göster</summary>Her dosya ve süreç bir type etiketi taşır. Politika, hangi type'ın hangi type'a erişebileceğini tanımlar. DAC izin verse bile TE erişimi engelleyebilir.</details></li><li>AppArmor ve SELinux'u karşılaştırın.<details><summary>Cevabı göster</summary>AppArmor yol tabanlıdır ve basit profiller yazılır. SELinux etiket tabanlıdır, daha güçlüdür ama daha karmaşıktır.</details></li><li>Seccomp bir container'ı nasıl sertleştirir?<details><summary>Cevabı göster</summary>Kullanılabilir syscall kümesini daraltır. Kernel saldırı yüzeyi azalır.</details></li><li>CAP_SYS_ADMIN neden "yeni root" olarak anılır?<details><summary>Cevabı göster</summary>mount, namespace, bpf ve swapon gibi 40'tan fazla işlemi kapsar. Tek bir capability, neredeyse root yetkisi verir.</details></li><li>eBPF, Falco tarafından nasıl kullanılır?<details><summary>Cevabı göster</summary>Kernel olaylarını (syscall, ağ) eBPF ile yakalar ve kurallara göre uyarı üretir.</details></li><li>audit2allow ile SELinux kuralı eklemenin adımları nelerdir?<details><summary>Cevabı göster</summary>ausearch ile reddi bulun. audit2allow ile .te dosyası üretin. checkmodule, semodule_package ve semodule -i komutlarıyla modülü ekleyin.</details></li><li>Bir setuid binary'yi capabilities ile nasıl değiştirirsiniz?<details><summary>Cevabı göster</summary><code>chmod u-s /path</code> ve <code>setcap cap_xxx+ep /path</code> komutlarını kullanın. Önce capsh ile test edin.</details></li></ol></div><div class="ders-nav"><a href="/blog/sistem/data6/">← 6. Zararlı Yazılımlar</a><a href="/blog/sistem/">📚 Ders ana sayfası</a><a href="/blog/sistem/data8/">8. Secure Boot ve TPM →</a></div>
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>

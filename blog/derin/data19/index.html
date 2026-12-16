@@ -109,7 +109,7 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> Seq2Seq, <b>değişken uzunluktaki bir diziyi</b> (kaynak) <b>başka değişken uzunluktaki bir diziye</b> (hedef) dönüştürmenin standart yolu. Mimari: iki RNN — biri kaynağı sıkıştırır (encoder), diğeri hedefi üretir (decoder). Bu modülde mimariyi, eğitim sırasındaki <b>teacher forcing</b> hilesini, çıkarım sırasındaki <b>greedy ve beam search</b> stratejilerini, klasik tek-context yaklaşımının "bottleneck" sorununu ve attention'ın çözümünü inceleyeceğiz.
+<b>Özet:</b> Seq2Seq, <b>değişken uzunluktaki bir diziyi</b> (kaynak) <b>başka değişken uzunluktaki bir diziye</b> (hedef) dönüştürmenin standart yoludur. Mimari iki RNN'den oluşur. Encoder kaynağı sıkıştırır. Decoder hedefi üretir. Bu modülde mimariyi, eğitimdeki <b>teacher forcing</b> yöntemini ve çıkarımdaki <b>greedy ve beam search</b> stratejilerini inceleyeceğiz. Ayrıca tek context vektörünün darboğaz sorununu ve attention çözümünü göreceğiz.
 </div>
 
 <!-- ===================================================== -->
@@ -117,31 +117,31 @@
 <!-- ===================================================== -->
 <h2>19.1) Problem: Değişken Uzunlukta Çıkış</h2>
 
-<p>Modül 17.6'dan: many-to-many şablonları. Ama "PoS tagging" gibi <b>senkron</b> görevlerde girdi ve çıkış uzunluğu eşittir. <b>Asenkron</b> görevlerde değil:</p>
+<p>Modül 17.6'dan many-to-many şablonlarını hatırlayın. "PoS tagging" gibi <b>senkron</b> görevlerde girdi ve çıktı uzunluğu eşittir. <b>Asenkron</b> görevlerde ise eşit değildir:</p>
 
 <table>
 <tr><th>Görev</th><th>Girdi uzunluğu $T$</th><th>Çıktı uzunluğu $T'$</th></tr>
-<tr><td>Çeviri</td><td>$T$ (kaynak kelime)</td><td>$T'$ (hedef kelime, farklı)</td></tr>
+<tr><td>Çeviri</td><td>$T$ (kaynak kelime)</td><td>$T'$ (hedef kelime, farklı olabilir)</td></tr>
 <tr><td>Özetleme</td><td>500 kelime</td><td>20 kelime</td></tr>
 <tr><td>ASR (ses → metin)</td><td>5 saniye ses</td><td>10 kelime</td></tr>
-<tr><td>Soru-cevap</td><td>soru</td><td>cevap (uzunluk değişken)</td></tr>
-<tr><td>Image captioning</td><td>1 görüntü</td><td>cümle</td></tr>
+<tr><td>Soru-cevap</td><td>Soru</td><td>Cevap (uzunluk değişken)</td></tr>
+<tr><td>Image captioning</td><td>1 görüntü</td><td>Cümle</td></tr>
 </table>
 
-<p>Tek bir RNN her girdi adımında bir çıktı verir; bu yüzden girdi ve çıktı uzunluğu eşleşmek zorunda kalır ve çıktı üretmeye başlamadan önce tüm cümleyi görmez. Çözüm: <b>iki ağ</b> — önce tüm kaynağı okuyan bir encoder, sonra istediği uzunlukta üreten bir decoder.</p>
+<p>Tek bir RNN her girdi adımında bir çıktı üretir. Bu nedenle girdi ve çıktı uzunluğu eşleşmek zorundadır. Ayrıca RNN, çıktı üretmeye başlamadan önce tüm cümleyi görmez. Çözüm: <b>iki ağ</b> kullanılır. Önce tüm kaynağı okuyan bir encoder gelir. Sonra istenen uzunlukta çıktı üreten bir decoder gelir.</p>
 
-<div class="tip-box"><b>Terimler:</b> <b>Token</b>: modelin işlediği birim (kelime veya alt-kelime). <code>&lt;SOS&gt;</code>/<code>&lt;EOS&gt;</code>: dizinin başlangıç/bitiş özel token'ları. <b>Autoregressive (öz-bağlanımlı)</b> üretim: her adımda bir önceki adımın çıktısını girdi olarak kullanmak. <b>Context vector</b>: encoder'ın kaynak cümleyi sıkıştırdığı sabit boyutlu vektör.</div>
+<div class="tip-box"><b>Terimler:</b> <b>Token</b>: modelin işlediği birim (kelime veya alt-kelime). <code>&lt;SOS&gt;</code> ve <code>&lt;EOS&gt;</code>: dizinin başlangıç ve bitiş özel token'larıdır. <b>Autoregressive (öz-bağlanımlı)</b> üretim: her adımda bir önceki adımın çıktısı girdi olarak kullanılır. <b>Context vector (bağlam vektörü)</b>: encoder'ın kaynak cümleyi sıkıştırdığı sabit boyutlu vektördür.</div>
 
 <!-- ===================================================== -->
 <!-- 19.2 ENCODER-DECODER                                   -->
 <!-- ===================================================== -->
 <h2>19.2) Encoder-Decoder Mimarisi</h2>
 
-<p>Sutskever, Vinyals, Le (2014) — "Sequence to Sequence Learning with Neural Networks":</p>
+<p>Sutskever, Vinyals ve Le (2014): "Sequence to Sequence Learning with Neural Networks".</p>
 
 <ol>
-<li><b>Encoder LSTM:</b> Kaynak diziyi okur. Son hidden+cell state $(h_T^{\text{enc}}, c_T^{\text{enc}})$ tüm cümlenin "özeti" — <b>context vector</b>.</li>
-<li><b>Decoder LSTM:</b> Context'i başlangıç state'i alır. <code>&lt;SOS&gt;</code> token'ından başlar, her adımda bir hedef kelime üretir, üretileni bir sonraki adımın girdisi yapar. <code>&lt;EOS&gt;</code> üretene kadar devam eder.</li>
+<li><b>Encoder LSTM:</b> Kaynak diziyi okur. Son gizli durum ve hücre durumu $(h_T^{\text{enc}}, c_T^{\text{enc}})$ tüm cümlenin özetidir. Bu özet <b>context vector</b> olarak adlandırılır.</li>
+<li><b>Decoder LSTM:</b> Context vektörünü başlangıç durumu olarak alır. <code>&lt;SOS&gt;</code> token'ından başlar. Her adımda bir hedef kelime üretir ve üretilen kelimeyi bir sonraki adımın girdisi yapar. <code>&lt;EOS&gt;</code> üretilene kadar devam eder.</li>
 </ol>
 
 <div class="viz-card">
@@ -243,11 +243,11 @@
 <!-- ===================================================== -->
 <h2>19.3) Eğitim: Teacher Forcing</h2>
 
-<p>Eğitim sırasında bir sorun: decoder yanlış kelime üretirse, sonraki adımlara da yanlış girdi gider → hata büyür, gradient kaotikleşir.</p>
+<p>Eğitimde bir sorun vardır. Decoder yanlış kelime üretirse, sonraki adımlara da yanlış girdi gider. Hata büyür ve gradient kararsızlaşır.</p>
 
-<p><b>Çözüm:</b> Eğitimde decoder'a <b>kendi tahminini değil, gerçek hedef kelimeyi</b> ver. "Öğretmen düzelterek besler". Bonus: tüm hedef dizi önceden bilindiği için decoder tek bir çağrıda tüm adımları paralel işleyebilir (aşağıdaki kodda <code>self.dec(tgt[:, :-1], h, c)</code>).</p>
+<p><b>Çözüm:</b> Eğitimde decoder'a kendi tahminini değil, <b>gerçek hedef kelimeyi</b> verin. Hedef dizi önceden bilindiği için decoder tüm adımları tek bir çağrıda paralel işleyebilir. Aşağıdaki kodda bu, <code>self.dec(tgt[:, :-1], h, c)</code> satırıyla yapılır.</p>
 
-<div class="warn-box"><b>Exposure bias:</b> Model eğitimde hep <i>doğru</i> önceki kelimeyi görür, testte ise <i>kendi</i> (bazen hatalı) tahminlerini görür. Eğitimde hiç karşılaşmadığı bu hatalı girdiler hatanın birikmesine yol açabilir.</div>
+<div class="warn-box"><b>Exposure bias (maruz kalma önyargısı):</b> Model eğitimde hep doğru önceki kelimeyi görür. Testte ise kendi tahminlerini görür ve bunlar bazen hatalıdır. Eğitimde hiç görmediği bu hatalı girdiler, hataların birikmesine yol açabilir.</div>
 
 <div class="viz-card">
   <div class="viz-title">👨‍🏫 Şekil 2 — Teacher Forcing (Eğitim) vs Autoregressive (Inference)</div>
@@ -314,15 +314,15 @@
 <!-- ===================================================== -->
 <h2>19.4) Çıkarım: Greedy ve Beam Search</h2>
 
-<p>Test zamanında gerçek hedef yok — decoder kendi tahminini bir sonraki adıma koymak zorunda. Hangi token seçilir?</p>
+<p>Test zamanında gerçek hedef yoktur. Decoder, bir sonraki adıma kendi tahminini koymak zorundadır. Hangi token seçilir?</p>
 
 <h3>Greedy Decoding</h3>
 
-<p>Her adımda en yüksek olasılıklı token'ı seç. Hızlı, basit, ama <b>uzun vadeli kötü kararlar verebilir</b>.</p>
+<p>Her adımda en yüksek olasılıklı token seçilir. Hızlıdır ve basittir. Ancak <b>uzun vadede kötü kararlar verebilir</b>.</p>
 
 <h3>Beam Search</h3>
 
-<p>$k$ adet en iyi <b>kısmi hipotez</b>'i tut. Her adımda hepsini genişlet, en iyi $k$'yı sakla. $k=1$ greedy'ye eşit; $k=5$-$10$ pratikte iyi denge.</p>
+<p>$k$ adet en iyi <b>kısmi hipotez</b> tutulur. Her adımda hepsi genişletilir ve en iyi $k$ tanesi saklanır. $k=1$ ise greedy ile aynıdır. Pratikte $k=5$-$10$ iyi bir dengedir.</p>
 
 $$\text{score}(\hat y_{1:t}) = \sum_{i=1}^{t} \log P(\hat y_i \mid \hat y_{\lt i}, x)$$
 
@@ -383,29 +383,29 @@ $$\text{score}(\hat y_{1:t}) = \sum_{i=1}^{t} \log P(\hat y_i \mid \hat y_{\lt i
 
 <h3>19.4 — Sayısal Beam Search Adımı</h3>
 
-<p>$k=2$, sözlüğün $\{$Yapay, Ben, Hava, Zekayı, Sever, Severim$\}$ alt kümesi:</p>
+<p>$k=2$ ve sözlüğün $\{$Yapay, Ben, Hava, Zekayı, Sever, Severim$\}$ alt kümesi için:</p>
 
 <table>
 <tr><th>Adım</th><th>Genişletme</th><th>Skor (log-prob toplamı)</th></tr>
 <tr><td>$t=1$</td><td>&lt;SOS&gt; → "Yapay"</td><td>$-0.51$ ✓</td></tr>
 <tr><td>$t=1$</td><td>&lt;SOS&gt; → "Ben"</td><td>$-1.20$ ✓</td></tr>
-<tr><td>$t=1$</td><td>&lt;SOS&gt; → "Hava"</td><td>$-2.30$ (atılır)</td></tr>
+<tr><td>$t=1$</td><td>&lt;SOS&gt; → "Hava"</td><td>$-2.30$ (elenir)</td></tr>
 <tr><td>$t=2$</td><td>"Yapay" + "Zekayı"</td><td>$-0.51 + (-0.87) = -1.38$ ✓</td></tr>
 <tr><td>$t=2$</td><td>"Ben" + "Yapay"</td><td>$-1.20 + (-0.69) = -1.89$ ✓</td></tr>
-<tr><td>$t=2$</td><td>"Yapay" + "Sever"</td><td>$-2.12$ (atılır)</td></tr>
-<tr><td>$t=2$</td><td>"Ben" + "Severim"</td><td>$-2.40$ (atılır)</td></tr>
+<tr><td>$t=2$</td><td>"Yapay" + "Sever"</td><td>$-2.12$ (elenir)</td></tr>
+<tr><td>$t=2$</td><td>"Ben" + "Severim"</td><td>$-2.40$ (elenir)</td></tr>
 </table>
 
 <div class="info-box">
-<b>Length penalty:</b> Toplam log-prob doğal olarak uzun cümleyi cezalandırır. Pratikte normalize: $\text{score}/\text{len}^\alpha$ ile $\alpha = 0.6$-$1.0$. Aksi takdirde decoder hep kısa cümleleri tercih eder.
+<b>Length penalty (uzunluk cezası):</b> Toplam log-prob, doğal olarak uzun cümleyi cezalandırır. Pratikte skor $\text{score}/\text{len}^\alpha$ ile normalize edilir. $\alpha$ genellikle $0.6$-$1.0$ alınır. Bu yapılmazsa decoder hep kısa cümleleri tercih eder.
 </div>
 
 <!-- ===================================================== -->
 <!-- 19.5 BOTTLENECK                                        -->
 <!-- ===================================================== -->
-<h2>19.5) Bottleneck Sorunu</h2>
+<h2>19.5) Darboğaz (Bottleneck) Sorunu</h2>
 
-<p>Klasik seq2seq: kaynak cümlenin <b>tüm bilgisi tek bir sabit boyutlu vektörde</b> ($h_T^{\text{enc}}$) sıkıştırılır. 50 kelimelik cümle de, 5 kelimelik cümle de aynı 256-boyutlu vektöre sığmak zorunda.</p>
+<p>Klasik seq2seq modelinde kaynak cümlenin <b>tüm bilgisi tek bir sabit boyutlu vektöre</b> ($h_T^{\text{enc}}$) sıkıştırılır. 50 kelimelik cümle de, 5 kelimelik cümle de aynı 256 boyutlu vektöre sığmak zorundadır.</p>
 
 <div class="viz-card">
   <div class="viz-title">🍾 Şekil 4 — Tek Context Vector: Bilgi Şişe Boğazı</div>
@@ -450,19 +450,19 @@ $$\text{score}(\hat y_{1:t}) = \sum_{i=1}^{t} \log P(\hat y_i \mid \hat y_{\lt i
 <!-- 19.6 ATTENTION ÖNİZLEME                                -->
 <!-- ===================================================== -->
 <div class="info-box">
-<b>Attention'dan önceki bir hile — kaynağı ters çevirmek:</b> Sutskever ve ark. (2014), kaynak cümleyi encoder'a <i>ters sırayla</i> vermenin (ör. "AI love I") çeviri kalitesini belirgin biçimde artırdığını raporladı. Sezgisi şöyledir: normal sırada kaynağın ilk kelimesi ile hedefin ilk kelimesi arasında encoder'ın tüm adımları kadar mesafe vardır; ters sırada kaynağın ilk kelimesi encoder'ın en son okuduğu kelime olur ve decoder'ın ilk adımlarına çok yakın düşer. Bu, gradientin kısa yollarla akmasını kolaylaştırır. Hile, şişe boğazının ve uzun mesafe sorununun gerçek olduğunun dolaylı bir kanıtıdır; attention bu sorunu kökten çözdüğü için bugün kullanılmaz.
+<b>Attention öncesi bir yöntem: kaynağı ters çevirmek.</b> Sutskever ve ark. (2014), kaynak cümleyi encoder'a <i>ters sırayla</i> vermenin çeviri kalitesini belirgin biçimde artırdığını bildirdi. Örnek: "AI love I". Normal sırada kaynağın ilk kelimesi ile hedefin ilk kelimesi arasında encoder'ın tüm adımları kadar mesafe vardır. Ters sırada ise kaynağın ilk kelimesi encoder'ın en son okuduğu kelime olur. Bu durumda decoder'ın ilk adımlarına yakın olur. Böylece gradient kısa yollardan akabilir. Bu yöntem, darboğaz sorununun gerçek olduğunu gösterir. Attention bu sorunu doğrudan çözdüğü için bugün bu yöntem kullanılmaz.
 </div>
 
 <h2>19.6) Attention Çözümü (Önizleme)</h2>
 
-<p>Bahdanau et al. (2014): "Tek context yerine, decoder her adımda <b>kaynaktan farklı bir karışım</b> alsın." Modül 20'de ayrıntılı işleyeceğiz.</p>
+<p>Bahdanau ve ark. (2014): "Tek context yerine, decoder her adımda <b>kaynaktan farklı bir karışım</b> alsın." Bunu Modül 20'de ayrıntılı işleyeceğiz.</p>
 
 $$c_t = \sum_{i=1}^{T} \alpha_{t,i} \cdot h_i^{\text{enc}}$$
 
-<p>$\alpha_{t,i}$ "decoder $t$. adımında encoder'ın $i$. token'ına ne kadar dikkat etsin?" — softmax ile $\sum_i \alpha = 1$. Sonuç: <b>her decoder adımı kaynaktan ihtiyacı olan bilgiyi alır</b> → bottleneck yok.</p>
+<p>$\alpha_{t,i}$, decoder'ın $t$. adımında encoder'ın $i$. token'ına ne kadar dikkat edeceğini gösterir. Softmax ile hesaplanır ve $\sum_i \alpha = 1$'dir. Sonuç: <b>her decoder adımı kaynaktan ihtiyacı olan bilgiyi alır</b>. Böylece darboğaz ortadan kalkar.</p>
 
 <div class="success-box">
-<b>Tarihi etki:</b> Attention'lı seq2seq tabanlı Google Neural Machine Translation (2016), eski ifade-tabanlı (phrase-based) sisteme göre insan değerlendirmesinde çeviri hatalarını ortalama ~%60 azalttı. Sonra Vaswani et al. 2017 dedi ki "attention yeterli, RNN gereksiz" → Transformer. RNN'in modern AI'daki yerini büyük ölçüde sonlandırdı.
+<b>Tarihi etki:</b> Attention'lı seq2seq tabanlı Google Neural Machine Translation (2016), eski ifade tabanlı (phrase-based) sisteme göre insan değerlendirmesinde çeviri hatalarını ortalama yaklaşık %60 azalttı. Vaswani ve ark. (2017), "attention yeterlidir, RNN gerekli değildir" dedi ve Transformer'ı önerdi. Bu çalışma, RNN'in modern yapay zekâdaki yerini büyük ölçüde sonlandırdı.
 </div>
 
 <!-- ===================================================== -->
@@ -483,7 +483,7 @@ class Encoder(nn.Module):
     def forward(self, src):                            # src: (B, T_src)
         e = self.emb(src)
         out, (h, c) = self.lstm(e)
-        return h, c                                    # context: son state
+        return h, c                                    # context: son durum
 
 # --- Decoder ---
 class Decoder(nn.Module):
@@ -568,20 +568,20 @@ def translate_beam(model, src, k=5, max_len=50, alpha=0.7):
 <p><b>Soru:</b> Hedef dizi <code>[&lt;SOS&gt;, Yapay, Zekayı, Severim, &lt;EOS&gt;]</code>. (a) Decoder'a verilen girdi ve tahmin edilmesi gereken etiketler nedir? (b) Model doğru token'lara sırasıyla 0.6, 0.5, 0.8, 0.9 olasılık verdiyse ortalama cross-entropy kaybı nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>(a) Girdi = <code>tgt[:, :-1]</code> = <code>[&lt;SOS&gt;, Yapay, Zekayı, Severim]</code>; etiket = <code>tgt[:, 1:]</code> = <code>[Yapay, Zekayı, Severim, &lt;EOS&gt;]</code>. Her adım bir sonraki token'ı tahmin eder.</li>
+<li>(a) Girdi = <code>tgt[:, :-1]</code> = <code>[&lt;SOS&gt;, Yapay, Zekayı, Severim]</code>. Etiket = <code>tgt[:, 1:]</code> = <code>[Yapay, Zekayı, Severim, &lt;EOS&gt;]</code>. Her adım bir sonraki token'ı tahmin eder.</li>
 <li>(b) $-\ln$ değerleri: $-\ln 0.6=0.5108$, $-\ln 0.5=0.6931$, $-\ln 0.8=0.2231$, $-\ln 0.9=0.1054$.</li>
 <li>Ortalama: $(0.5108+0.6931+0.2231+0.1054)/4 = 1.5324/4 = 0.3831$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> Kayıp ≈ 0.383. 4 tahmin adımı var (5 değil), çünkü &lt;SOS&gt; hiçbir zaman tahmin edilmez.</div>
-<div class="warn-box"><b>Sık hata:</b> Girdiyi ve etiketi aynı diziden kaydırmadan vermek: model sadece "girdiyi kopyalamayı" öğrenir, kayıp sıfıra iner ama çeviri yapamaz.</div>
+<div class="success-box"><b>Sonuç:</b> Kayıp ≈ 0.383. Dört tahmin adımı vardır, beş değil. <code>&lt;SOS&gt;</code> hiçbir zaman tahmin edilmez.</div>
+<div class="warn-box"><b>Sık hata:</b> Girdiyi ve etiketi aynı diziden kaydırmadan vermek. Model yalnızca girdiyi kopyalamayı öğrenir. Kayıp sıfıra iner ama çeviri yapamaz.</div>
 
 <h3>Örnek 2 (orta) — Greedy neden yanılabilir? Beam search ($k=2$)</h3>
 <p><b>Soru:</b> İlk adımda $P(A)=0.5,\ P(B)=0.3,\ P(C)=0.2$. İkinci adımın olasılıkları: A'dan sonra $(x:0.4,\ y:0.35,\ z:0.25)$; B'den sonra $(x:0.9,\ y:0.05,\ z:0.05)$. Greedy ve $k=2$ beam search hangi 2 token'lık diziyi seçer?</p>
-<p><b>Greedy:</b> $t=1$'de A (0.5), $t=2$'de x (0.4) → $P(Ax)=0.5\cdot0.4=0.20$, $\log = -1.609$.</p>
+<p><b>Greedy:</b> $t=1$'de A (0.5), $t=2$'de x (0.4). $P(Ax)=0.5\cdot0.4=0.20$, $\log = -1.609$.</p>
 <p><b>Beam ($k=2$):</b></p>
 <ol>
-<li>$t=1$: en iyi 2 → A ($\ln0.5=-0.693$), B ($\ln 0.3=-1.204$). C elenir.</li>
-<li>$t=2$: 6 aday skorları (log toplamı):
+<li>$t=1$: en iyi 2 aday A ($\ln0.5=-0.693$) ve B ($\ln 0.3=-1.204$). C elenir.</li>
+<li>$t=2$: 6 adayın skorları (log toplamı):
 <table>
 <tr><th>Aday</th><th>Skor</th></tr>
 <tr><td>Bx</td><td>$-1.204+\ln0.9 = -1.204-0.105 = \mathbf{-1.309}$ ✓</td></tr>
@@ -591,84 +591,84 @@ def translate_beam(model, src, k=5, max_len=50, alpha=0.7):
 <tr><td>By, Bz</td><td>$-4.200$</td></tr>
 </table></li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> Beam search <b>Bx</b> ($P=0.27$) bulur; greedy <b>Ax</b> ($P=0.20$) ile kalır. İlk adımdaki "en iyi" seçim, toplamda en iyi olmayabilir.</div>
-<div class="warn-box"><b>Sık hata:</b> Olasılıkları çarpmak yerine toplamak, ya da log-olasılıkları çarpmak. Doğrusu: olasılıklar çarpılır ⇔ log'lar toplanır.</div>
+<div class="success-box"><b>Sonuç:</b> Beam search <b>Bx</b> dizisini bulur ($P=0.27$). Greedy ise <b>Ax</b> dizisinde kalır ($P=0.20$). İlk adımdaki en iyi seçim, toplamda en iyi olmayabilir.</div>
+<div class="warn-box"><b>Sık hata:</b> Olasılıkları çarpmak yerine toplamak ya da log-olasılıkları çarpmak. Doğrusu: olasılıklar çarpılır, log değerleri toplanır.</div>
 
 <h3>Örnek 3 (orta) — Length penalty</h3>
-<p><b>Soru:</b> İki tamamlanmış hipotez: $h_1$ 3 token, toplam log-prob $-1.8$; $h_2$ 6 token, $-3.0$. $\text{score}/\text{len}^\alpha$ ile $\alpha=0$, $0.7$ ve $1.0$ için hangisi seçilir?</p>
+<p><b>Soru:</b> İki tamamlanmış hipotez var. $h_1$ 3 token içeriyor ve toplam log-prob $-1.8$. $h_2$ 6 token içeriyor ve toplam log-prob $-3.0$. $\text{score}/\text{len}^\alpha$ ile $\alpha=0$, $0.7$ ve $1.0$ için hangisi seçilir?</p>
 <p><b>Çözüm:</b></p>
 <ul>
-<li>$\alpha=0$ (normalizasyon yok): $-1.8 > -3.0$ → $h_1$.</li>
-<li>$\alpha=0.7$: $3^{0.7}=2.158$, $6^{0.7}=3.505$ → $-1.8/2.158=-0.834$, $-3.0/3.505=-0.856$ → yine $h_1$ (az farkla).</li>
-<li>$\alpha=1$: $-1.8/3=-0.60$, $-3.0/6=-0.50$ → $h_2$.</li>
+<li>$\alpha=0$ (normalizasyon yok): $-1.8 > -3.0$, yani $h_1$ seçilir.</li>
+<li>$\alpha=0.7$: $3^{0.7}=2.158$, $6^{0.7}=3.505$. $-1.8/2.158=-0.834$, $-3.0/3.505=-0.856$. Yine $h_1$ seçilir, fark küçüktür.</li>
+<li>$\alpha=1$: $-1.8/3=-0.60$, $-3.0/6=-0.50$. Bu kez $h_2$ seçilir.</li>
 </ul>
-<div class="success-box"><b>Sonuç:</b> $\alpha$ arttıkça uzun cümlelerin cezası azalır; $\alpha=1$'de token başına ortalama log-prob karşılaştırılır ve $h_2$ kazanır.</div>
-<div class="warn-box"><b>Sık hata:</b> Normalizasyonu sadece bitmiş hipotezlere uygulayıp, karşılaştırmayı bitmemiş (normalize edilmemiş) hipotezlerle yapmak. Aynı ölçekte karşılaştır.</div>
+<div class="success-box"><b>Sonuç:</b> $\alpha$ arttıkça uzun cümlenin cezası azalır. $\alpha=1$ olduğunda token başına ortalama log-prob karşılaştırılır ve $h_2$ kazanır.</div>
+<div class="warn-box"><b>Sık hata:</b> Normalizasyonu yalnızca bitmiş hipotezlere uygulayıp, karşılaştırmayı bitmemiş (normalize edilmemiş) hipotezlerle yapmak. Karşılaştırma aynı ölçekte yapılmalıdır.</div>
 
 <h3>Örnek 4 (zor) — Attention ile context (önizleme)</h3>
-<p><b>Soru:</b> Encoder 3 gizli durum üretti: $h_1=(1,0)$, $h_2=(0,1)$, $h_3=(1,1)$. Decoder'ın $t$ adımındaki hizalama skorları $e=(2,\ 1,\ 0)$. $\alpha_{t,i}$ ağırlıklarını ve $c_t$'yi bul.</p>
+<p><b>Soru:</b> Encoder 3 gizli durum üretti: $h_1=(1,0)$, $h_2=(0,1)$, $h_3=(1,1)$. Decoder'ın $t$ adımındaki hizalama skorları $e=(2,\ 1,\ 0)$. $\alpha_{t,i}$ ağırlıklarını ve $c_t$ değerini bulun.</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>$e^{2}=7.389,\ e^{1}=2.718,\ e^{0}=1$; toplam $=11.107$.</li>
-<li>$\alpha = (7.389,\ 2.718,\ 1)/11.107 = (0.665,\ 0.245,\ 0.090)$ (toplam 1).</li>
+<li>$e^{2}=7.389,\ e^{1}=2.718,\ e^{0}=1$. Toplam $=11.107$.</li>
+<li>$\alpha = (7.389,\ 2.718,\ 1)/11.107 = (0.665,\ 0.245,\ 0.090)$. Toplam 1'dir.</li>
 <li>$c_t = 0.665(1,0) + 0.245(0,1) + 0.090(1,1) = (0.665+0.090,\ 0.245+0.090) = (0.755,\ 0.335)$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> $c_t \approx (0.755,\ 0.335)$. Klasik seq2seq'te her adımda hep $h_3=(1,1)$ kullanılırdı; attention her adımda farklı bir karışım verir.</div>
-<div class="warn-box"><b>Sık hata:</b> Skorları softmax'sız doğrudan ağırlık olarak kullanmak — ağırlıklar negatif olabilir ve toplamı 1 olmaz.</div>
+<div class="success-box"><b>Sonuç:</b> $c_t \approx (0.755,\ 0.335)$. Klasik seq2seq'te her adımda hep $h_3=(1,1)$ kullanılırdı. Attention ise her adımda farklı bir karışım verir.</div>
+<div class="warn-box"><b>Sık hata:</b> Skorları softmax uygulamadan doğrudan ağırlık olarak kullanmak. Bu durumda ağırlıklar negatif olabilir ve toplamı 1 olmaz.</div>
 
 <h3>Örnek 5 (orta) — Encoder-decoder parametre sayısı</h3>
-<p><b>Soru:</b> Yukarıdaki koddaki <code>nn.LSTM(128, 256)</code> kaç parametre içerir? Hedef sözlük $V=10\,000$ ise decoder'ın <code>fc</code> katmanı?</p>
-<p><b>Çözüm:</b> LSTM'de 4 kapı vardır; PyTorch'ta parametre $= 4H\cdot D + 4H\cdot H + 2\cdot 4H$.</p>
+<p><b>Soru:</b> Yukarıdaki koddaki <code>nn.LSTM(128, 256)</code> kaç parametre içerir? Hedef sözlük $V=10\,000$ ise decoder'ın <code>fc</code> katmanı kaç parametre içerir?</p>
+<p><b>Çözüm:</b> LSTM'de 4 kapı vardır. PyTorch'ta parametre sayısı $= 4H\cdot D + 4H\cdot H + 2\cdot 4H$ formülüyle bulunur.</p>
 <ul>
 <li>$4\cdot256\cdot128 = 131\,072$</li>
 <li>$4\cdot256\cdot256 = 262\,144$</li>
-<li>$8\cdot256 = 2\,048$ → LSTM toplam $395\,264$</li>
+<li>$8\cdot256 = 2\,048$. LSTM toplamı $395\,264$.</li>
 <li><code>fc</code>: $256\cdot10\,000 + 10\,000 = 2\,570\,000$</li>
 </ul>
-<div class="success-box"><b>Sonuç:</b> Her LSTM ≈ 0.40M, çıkış katmanı ≈ 2.57M parametre. Seq2seq'te parametrelerin çoğu genellikle embedding ve çıkış katmanındadır.</div>
-<div class="warn-box"><b>Sık hata:</b> LSTM'in 4 kapısını unutup vanilla RNN gibi hesaplamak (yaklaşık 4 kat eksik bulunur).</div>
+<div class="success-box"><b>Sonuç:</b> Her LSTM yaklaşık 0.40 M, çıkış katmanı yaklaşık 2.57 M parametre içerir. Seq2seq modelinde parametrelerin çoğu genellikle embedding ve çıkış katmanındadır.</div>
+<div class="warn-box"><b>Sık hata:</b> LSTM'in 4 kapısını unutup vanilla RNN gibi hesaplamak. Bu durumda yaklaşık 4 kat eksik bulunur.</div>
 
 <!-- ===================================================== -->
 <!-- BÖLÜM SONU                                             -->
 <!-- ===================================================== -->
 <h3>Çeviri Nasıl Puanlanır? BLEU'ya Kısa Bakış</h3>
-<p>Seq2seq çıktısını değerlendirmek sınıflandırmadan zordur: aynı cümlenin birçok doğru çevirisi olabilir. Yaygın otomatik metrik <b>BLEU</b>, aday çevirideki kelime gruplarının (n-gram) referans çeviride ne kadar geçtiğini ölçer. En basit parçası, "kırpılmış" unigram kesinliğidir: adaydaki her kelime, referansta kaç kez geçiyorsa en fazla o kadar sayılır.</p>
-<p><b>Örnek:</b> Referans "kedi halının üstünde oturdu", aday "kedi kedi halının üstünde". Adayda 4 kelime var; "kedi" adayda 2 kez geçiyor ama referansta yalnızca 1 kez, bu yüzden 1 sayılır. Eşleşen: kedi (1) + halının (1) + üstünde (1) = 3 → kırpılmış unigram kesinliği $3/4 = 0.75$. Kırpma olmasaydı "kedi kedi kedi kedi" gibi saçma bir aday $4/4 = 1$ alırdı. Tam BLEU, 1'den 4'e kadar n-gram kesinliklerinin geometrik ortalamasını alır ve referanstan kısa adayları bir "kısalık cezası" (brevity penalty) ile cezalandırır. BLEU anlam benzerliğini değil yüzeysel örtüşmeyi ölçtüğü için, eş anlamlı kelimelerle yapılmış doğru bir çeviriyi bile düşük puanlayabilir; bu yüzden insan değerlendirmesiyle birlikte yorumlanmalıdır.</p>
+<p>Seq2seq çıktısını değerlendirmek sınıflandırmaya göre daha zordur. Aynı cümlenin birçok doğru çevirisi olabilir. Yaygın otomatik ölçüt <b>BLEU</b>'dur. BLEU, aday çevirideki kelime gruplarının (n-gram) referans çeviride ne kadar geçtiğini ölçer. En basit parça, "kırpılmış" unigram kesinliğidir. Adaydaki her kelime, referansta kaç kez geçiyorsa en fazla o kadar sayılır.</p>
+<p><b>Örnek:</b> Referans "kedi halının üstünde oturdu", aday "kedi kedi halının üstünde". Adayda 4 kelime vardır. "kedi" adayda 2 kez geçer, ama referansta 1 kez geçer. Bu nedenle yalnızca 1 sayılır. Eşleşen kelimeler: kedi (1), halının (1), üstünde (1). Toplam 3. Kırpılmış unigram kesinliği $3/4 = 0.75$'tir. Kırpma olmasaydı "kedi kedi kedi kedi" gibi anlamsız bir aday $4/4 = 1$ alırdı. Tam BLEU, 1'den 4'e kadar n-gram kesinliklerinin geometrik ortalamasını alır. Referanstan kısa adayları ise bir "kısalık cezası" (brevity penalty) ile cezalandırır. BLEU anlam benzerliğini değil yüzeysel örtüşmeyi ölçer. Bu nedenle eş anlamlı kelimelerle yapılmış doğru bir çeviri bile düşük puan alabilir. BLEU sonuçları insan değerlendirmesiyle birlikte yorumlanmalıdır.</p>
 
 <h3>Sık Yapılan Hatalar / Kavram Yanılgıları</h3>
 <ul>
-<li><b>"Beam genişliği büyüdükçe çeviri hep iyileşir."</b> $k$'yı çok büyütmek, olasılığı yüksek ama kısa ya da genel geçer cümleleri öne çıkarabilir; pratikte $k = 4$–$10$ civarı genellikle yeterlidir ve hesap maliyeti $k$ ile doğrusal artar.</li>
-<li><b>Eğitim kaybı ile çıkarım kalitesini aynı sanmak.</b> Teacher forcing ile ölçülen kayıp düşükken, autoregressive çıkarımda (kendi tahminleriyle) hatalar birikebilir (exposure bias). Değerlendirme, gerçek çıkarım koşullarında yapılmalıdır.</li>
-<li><b>&lt;PAD&gt; token'larını kayba katmak.</b> <code>ignore_index=PAD_IDX</code> verilmezse model dolgu token'larını tahmin etmeyi de "öğrenir" ve kısa cümlelerin kaybı yapay olarak düşer.</li>
+<li><b>"Beam genişliği büyüdükçe çeviri hep iyileşir."</b> $k$ değerini çok büyütmek, olasılığı yüksek ama kısa ya da genel cümleleri öne çıkarabilir. Pratikte $k = 4$–$10$ aralığı genellikle yeterlidir. Hesap maliyeti $k$ ile doğrusal artar.</li>
+<li><b>Eğitim kaybı ile çıkarım kalitesini aynı saymak.</b> Teacher forcing ile ölçülen kayıp düşük olabilir. Ama autoregressive çıkarımda, yani kendi tahminleriyle çalışırken hatalar birikebilir (exposure bias). Değerlendirme, gerçek çıkarım koşullarında yapılmalıdır.</li>
+<li><b>&lt;PAD&gt; token'larını kayba dahil etmek.</b> <code>ignore_index=PAD_IDX</code> verilmezse model dolgu token'larını da tahmin etmeyi öğrenir. Bu durumda kısa cümlelerin kaybı yapay olarak düşer.</li>
 </ul>
 
 <div class="info-box">
-<b>Sahada:</b> Encoder-decoder fikri, makine çevirisinin yanı sıra metin özetleme, konuşmayı yazıya çevirme (ASR), görüntüden altyazı üretme ve kod üretimi gibi "bir diziden başka bir dizi üret" türündeki tüm görevlerin temel şablonudur. Bugün bu görevlerde RNN yerine Transformer tabanlı encoder-decoder modeller kullanılsa da teacher forcing, beam search ve length penalty kavramları aynen geçerlidir.
+<b>Sahada:</b> Encoder-decoder fikri, makine çevirisinin yanı sıra metin özetleme, konuşmayı yazıya çevirme (ASR), görüntüden altyazı üretme ve kod üretimi gibi görevlerin temel şablonudur. Bu görevlerde bugün RNN yerine Transformer tabanlı encoder-decoder modeller kullanılır. Ancak teacher forcing, beam search ve length penalty kavramları aynen geçerlidir.
 </div>
 
 <h3>Alıştırmalar</h3>
 <ol>
 <li>Teacher forcing ile eğitimde model doğru token'lara $0.9,\ 0.7,\ 0.5$ olasılık veriyor. Ortalama CE kaybı nedir? <i>(Cevap: $-(\ln0.9 + \ln0.7 + \ln0.5)/3 = (0.105 + 0.357 + 0.693)/3 \approx 0.385$.)</i></li>
 <li>Örnek 2'deki dağılımla $k=1$ beam search hangi diziyi bulur? <i>(Cevap: $k=1$ greedy ile aynıdır: Ax.)</i></li>
-<li>Referans "bugün hava çok güzel", aday "hava hava güzel" için kırpılmış unigram kesinliği? <i>(Cevap: "hava" 1'e kırpılır, "güzel" 1 → $2/3 \approx 0.67$.)</i></li>
+<li>Referans "bugün hava çok güzel", aday "hava hava güzel" için kırpılmış unigram kesinliği nedir? <i>(Cevap: "hava" 1'e kırpılır, "güzel" 1. Sonuç $2/3 \approx 0.67$.)</i></li>
 </ol>
 
 <h2>📋 Bölüm Özeti</h2>
 
 <table>
 <tr><th>Konu</th><th>Anahtar fikir</th><th>Not</th></tr>
-<tr><td>Encoder-Decoder</td><td>iki LSTM, paylaşılan context</td><td>Sutskever 2014</td></tr>
-<tr><td>Context vector</td><td>$(h_T^{\text{enc}}, c_T^{\text{enc}})$</td><td>Tüm kaynak özeti</td></tr>
-<tr><td>Teacher forcing</td><td>Eğitimde gerçek hedef girdi</td><td>Stabil eğitim, exposure bias</td></tr>
-<tr><td>Greedy decoding</td><td>Her adımda argmax</td><td>Hızlı, lokal optimal</td></tr>
+<tr><td>Encoder-Decoder</td><td>İki LSTM, paylaşılan context</td><td>Sutskever 2014</td></tr>
+<tr><td>Context vector</td><td>$(h_T^{\text{enc}}, c_T^{\text{enc}})$</td><td>Tüm kaynağın özeti</td></tr>
+<tr><td>Teacher forcing</td><td>Eğitimde gerçek hedef girdi olarak verilir</td><td>Kararlı eğitim, exposure bias</td></tr>
+<tr><td>Greedy decoding</td><td>Her adımda argmax</td><td>Hızlı, lokal optimum</td></tr>
 <tr><td>Beam search</td><td>$k$ kısmi hipotez</td><td>$k=5$-$10$ tipik</td></tr>
-<tr><td>Length penalty</td><td>$\text{score}/\text{len}^\alpha$</td><td>Kısa cümle önyargısını engelle</td></tr>
-<tr><td>Bottleneck</td><td>Tek vektör → bilgi kaybı</td><td>Uzun cümlede zayıf</td></tr>
+<tr><td>Length penalty</td><td>$\text{score}/\text{len}^\alpha$</td><td>Kısa cümle önyargısını engeller</td></tr>
+<tr><td>Bottleneck</td><td>Tek vektör, bilgi kaybı</td><td>Uzun cümlede zayıf</td></tr>
 <tr><td>Attention çözümü</td><td>$c_t = \sum \alpha_{t,i} h_i^{\text{enc}}$</td><td>Modül 20</td></tr>
 </table>
 
 <div class="info-box">
-<b>Sonraki Bölüm:</b> Modül 20'de <b>Attention Mekanizması</b>'na geçeceğiz: bottleneck'i ortadan kaldıran "her token'a farklı dikkat" prensibi. Q, K, V vektörleri, scaled dot-product, multi-head — Transformer'ın temelleri.
+<b>Sonraki Bölüm:</b> Modül 20'de <b>Attention Mekanizması</b>'nı göreceğiz. Her token'a farklı dikkat verme ilkesi darboğazı ortadan kaldırır. Q, K, V vektörlerini, scaled dot-product yöntemini ve multi-head yapısını inceleyeceğiz. Bunlar Transformer'ın temelleridir.
 </div>
 
 <p style="margin-top:32px;">
@@ -680,7 +680,7 @@ def translate_beam(model, src, k=5, max_len=50, alpha=0.7):
 </p>
 
             </div>
-        </article>
+</article>
       </div>
     </div>
 

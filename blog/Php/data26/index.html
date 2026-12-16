@@ -138,16 +138,16 @@
 <b>🎯 Bu derste öğreneceklerin</b>
 <ul>
 <li>Middleware (ara katman) kavramını ve "soğan modeli"ni (onion model),</li>
-<li>PSR-7 (HTTP mesaj nesneleri) ve PSR-15 (middleware/handler arayüzleri) standartlarını,</li>
+<li>PSR-7 (HTTP mesaj nesneleri) ve PSR-15 (middleware ve handler arayüzleri) standartlarını,</li>
 <li>Bir middleware zincirinin (pipeline) çalışma sırasını elle izlemeyi,</li>
 <li>CORS, kimlik doğrulama (Auth), loglama ve hız sınırlama (rate limit) middleware'lerini yazmayı,</li>
 <li>Slim 4 çatısında middleware ekleme ve sıralama kuralını.</li>
 </ul>
 </div>
 
-<h3>1. Sezgi: Her istek bir dizi "kontrol noktasından" geçer</h3>
-<p>Bir API'ye gelen her istekte tekrarlanan işler vardır: isteği logla, CORS başlıklarını ekle, token'ı kontrol et, istek sayısı limitinin aşılıp aşılmadığına bak… Bunları her controller'a (isteği işleyen asıl kod) kopyalamak yerine, isteği controller'a ulaşmadan önce ve yanıtı istemciye dönmeden önce işleyen küçük, tek görevli katmanlar yazarız. Bu katmanlara <b>middleware</b> denir.</p>
-<p><b>Soğan modeli:</b> Middleware'ler iç içe katmanlar gibidir. İstek dıştan içe doğru her katmandan geçer, en içte <b>handler</b> (controller) yanıtı üretir, yanıt da içten dışa doğru aynı katmanlardan ters sırayla geri çıkar. Her katman isterse zinciri <b>kısa devre</b> yapıp (ör. token yoksa 401) içeriye hiç iletmeden kendi yanıtını döndürebilir.</p>
+<h3>1. Sezgi: Her istek bir dizi kontrol noktasından geçer</h3>
+<p>Bir API'ye gelen her istekte tekrarlanan işler vardır. Örneğin isteği loglamak, CORS başlıklarını eklemek, token'ı kontrol etmek ve istek sayısı limitini denetlemek. Bu işleri her controller'a (isteği işleyen asıl kod) kopyalamak yerine, küçük ve tek görevli katmanlar yazarız. Bu katmanlara <b>middleware</b> denir. Middleware, isteği controller'a ulaşmadan önce ve yanıtı istemciye dönmeden önce işler.</p>
+<p><b>Soğan modeli</b> (onion model): Middleware'ler iç içe katmanlardır. İstek dıştan içe doğru her katmandan geçer. En içte <b>handler</b> (controller) yanıtı üretir. Yanıt, içten dışa doğru aynı katmanlardan ters sırayla geri çıkar. Bir katman zinciri kısa devre yapabilir. Örneğin token yoksa 401 döner ve isteği içeriye iletmez.</p>
 
 <div class="viz-card">
   <div class="viz-title">🧅 Şekil 1 — Soğan modeli</div>
@@ -171,9 +171,9 @@
 </div>
 
 <h3>2. PSR-7 ve PSR-15 kısaca</h3>
-<p><b>PSR</b> (PHP Standards Recommendation), PHP-FIG grubunun yayımladığı ortak arayüz standartlarıdır; farklı kütüphanelerin birbirleriyle uyumlu çalışmasını sağlar.</p>
+<p><b>PSR</b> (PHP Standards Recommendation), PHP-FIG grubunun yayımladığı ortak arayüz standartlarıdır. Farklı kütüphanelerin birlikte çalışmasını sağlarlar.</p>
 <ul>
-<li><b>PSR-7</b>: HTTP isteği (<code>ServerRequestInterface</code>) ve yanıtı (<code>ResponseInterface</code>) temsil eden nesneler. Bu nesneler <b>değiştirilemezdir</b> (immutable): <code>$res-&gt;withHeader('X', '1')</code> mevcut nesneyi değiştirmez, <b>yeni</b> bir nesne döndürür. Sonucu bir değişkene atamayı unutmak klasik hatadır.</li>
+<li><b>PSR-7</b>: HTTP isteğini (<code>ServerRequestInterface</code>) ve yanıtını (<code>ResponseInterface</code>) temsil eden nesnelerdir. Bu nesneler <b>değiştirilemez</b> (immutable). <code>$res-&gt;withHeader('X', '1')</code> mevcut nesneyi değiştirmez. Bunun yerine <b>yeni</b> bir nesne döndürür. Sonucu bir değişkene atamayı unutmak klasik bir hatadır.</li>
 <li><b>PSR-15</b>: İki arayüz tanımlar:</li>
 </ul>
 <pre><code>&lt;?php
@@ -194,7 +194,7 @@ interface MiddlewareInterface
         RequestHandlerInterface $handler       // "zincirin geri kalanı"
     ): ResponseInterface;
 }</code></pre>
-<p>Bir middleware'in <code>process()</code> metodu üç şeyden birini yapar: (1) isteği değiştirip <code>$handler-&gt;handle($request)</code> ile içeri iletir, (2) içeriden gelen yanıtı değiştirip döndürür, (3) içeri hiç iletmeden kendi yanıtını döndürür (kısa devre).</p>
+<p>Bir middleware'in <code>process()</code> metodu şu üç işten birini yapar: (1) İsteği değiştirip <code>$handler-&gt;handle($request)</code> ile içeri iletir. (2) İçeriden gelen yanıtı değiştirip döndürür. (3) İsteği içeri iletmeden kendi yanıtını döndürür (kısa devre).</p>
 
 <h3>3. Tipik middleware'ler</h3>
 <pre><code>&lt;?php
@@ -250,10 +250,10 @@ final class AuthMiddleware implements MiddlewareInterface
         return $h-&gt;handle($req-&gt;withAttribute('kullanici_id', $kullaniciId));
     }
 }</code></pre>
-<p><code>TokenDogrulayici</code> ve <code>ResponseFactory</code> burada örnek amaçlı varsayılmış yardımcı sınıflardır (gerçek projede JWT kütüphanesi ve PSR-17 response factory kullanılır). <b>Attribute</b>: PSR-7 isteğine eklenebilen, middleware'den controller'a veri taşıyan anahtar-değer çiftidir; controller'da <code>$req-&gt;getAttribute('kullanici_id')</code> ile okunur.</p>
+<p><code>TokenDogrulayici</code> ve <code>ResponseFactory</code> bu örnekte varsayılmış yardımcı sınıflardır. Gerçek projede bir JWT kütüphanesi ve PSR-17 response factory kullanılır. <b>Attribute</b>, PSR-7 isteğine eklenen ve middleware'den controller'a veri taşıyan bir anahtar-değer çiftidir. Controller bunu <code>$req-&gt;getAttribute('kullanici_id')</code> ile okur.</p>
 
-<h3>4. Zincir (pipeline) nasıl kurulur? — Bağımlılıksız mini uygulama</h3>
-<p>Kütüphanesiz, sadece fikri görmek için PSR'ye benzeyen ama dizi ve closure kullanan küçük bir pipeline:</p>
+<h3>4. Zincir (pipeline) nasıl kurulur? Bağımlılıksız mini uygulama</h3>
+<p>Kütüphane kullanmadan, yalnızca fikri görmek için küçük bir pipeline yazıyoruz. Bu pipeline dizi ve closure kullanır:</p>
 <pre><code>&lt;?php
 // Her middleware: function(array $istek, callable $sonraki): string
 function pipeline(array $middlewares, callable $handler): callable
@@ -292,7 +292,7 @@ auth: kontrol
 handler: çalıştı
 log: sonra
 200 OK</code></pre>
-<p><code>array_reduce</code> listeyi tersten katlar: önce <code>$auth</code> handler'ı sarar, sonra <code>$log</code> bu sarılmış hali sarar. Sonuç: <code>$log</code> en dıştadır, yani dizideki <b>ilk</b> eleman ilk çalışır.</p>
+<p><code>array_reduce</code> listeyi tersten katlar. Önce <code>$auth</code> handler'ı sarar, sonra <code>$log</code> bu sarılmış hali sarar. Sonuç: <code>$log</code> en dıştadır. Yani dizideki <b>ilk</b> eleman ilk çalışır.</p>
 
 <h3>5. Slim 4'te middleware</h3>
 <pre><code>&lt;?php
@@ -316,7 +316,7 @@ $app-&gt;run();</code></pre>
 <div class="under-hood">
 <span class="uh-tag">KRİTİK KURAL</span>
 <h4>Slim'de "son eklenen ilk çalışır" (LIFO)</h4>
-<p>Slim, <code>add()</code> ile eklenen her middleware'i mevcut zincirin <b>dışına</b> sarar. Bu yüzden en son eklenen en dış katmandır ve isteği <b>ilk</b> o görür. Hata middleware'i her şeyi yakalayabilsin diye <b>en son</b> eklenir. Bu, Bölüm 4'teki "dizideki ilk eleman en dışta" kuralının tersidir; kullandığın çatının sıralama kuralını mutlaka belgelerden kontrol et.</p>
+<p>Slim, <code>add()</code> ile eklenen her middleware'i mevcut zincirin <b>dışına</b> sarar. Bu yüzden en son eklenen en dış katmandır ve isteği <b>ilk</b> o görür. Hata middleware'i her şeyi yakalayabilsin diye <b>en son</b> eklenir. Bu, Bölüm 4'teki "dizideki ilk eleman en dışta" kuralının tersidir. Kullandığın çatının sıralama kuralını mutlaka belgelerden kontrol et.</p>
 </div>
 
 <h3>✍️ Çözümlü Örnekler</h3>
@@ -327,15 +327,15 @@ $app-&gt;run();</code></pre>
 <p><b>Çözüm:</b></p>
 <ol>
 <li><code>$log</code> çalışır: "log: önce".</li>
-<li><code>$sonraki</code> = sarılmış <code>$auth</code> → "auth: kontrol"; token yanlış → <code>"401 Yetkisiz"</code> döner, handler çağrılmaz.</li>
-<li>Kontrol <code>$log</code>'a döner: "log: sonra"; yanıt dışarı verilir.</li>
+<li><code>$sonraki</code> sarılmış <code>$auth</code>'tur. "auth: kontrol" yazılır. Token yanlış olduğu için <code>"401 Yetkisiz"</code> döner. Handler çağrılmaz.</li>
+<li>Kontrol <code>$log</code>'a döner: "log: sonra". Yanıt dışarı verilir.</li>
 </ol>
 <p><b>Sonuç:</b></p>
 <pre><code>log: önce
 auth: kontrol
 log: sonra
 401 Yetkisiz</code></pre>
-<div class="ipucu">💡 Logger en dışta olduğu için reddedilen istekler de loglanır — istenen davranış budur. Logger'ı Auth'un içine koysaydın 401'ler loglanmazdı.</div>
+<div class="ipucu">💡 Logger en dışta olduğu için reddedilen istekler de loglanır. İstenen davranış budur. Logger'ı Auth'un içine koysaydın 401 yanıtları loglanmazdı.</div>
 </div>
 
 <div class="ornek">
@@ -348,14 +348,14 @@ public function process(Request $req, Handler $h): Response
     $res-&gt;withHeader('X-Powered-By', 'Kangal-API');
     return $res;
 }</code></pre>
-<p><b>Çözüm:</b> PSR-7 yanıtları değiştirilemez. <code>withHeader()</code> başlığı eklenmiş <b>yeni</b> bir nesne döndürür; dönen değer atılmış, eski <code>$res</code> döndürülmüştür.</p>
+<p><b>Çözüm:</b> PSR-7 yanıtları değiştirilemez. <code>withHeader()</code> başlığı eklenmiş <b>yeni</b> bir nesne döndürür. Dönen değer atılmış, eski <code>$res</code> döndürülmüştür.</p>
 <p><b>Sonuç:</b> Düzeltme: <code>$res = $res-&gt;withHeader('X-Powered-By', 'Kangal-API');</code> veya doğrudan <code>return $res-&gt;withHeader(...);</code>.</p>
-<div class="ipucu">💡 Aynı kural istek için de geçerli: <code>$req-&gt;withAttribute(...)</code> sonucunu <code>$h-&gt;handle()</code>'a vermezsen controller attribute'u göremez.</div>
+<div class="ipucu">💡 Aynı kural istek için de geçerlidir. <code>$req-&gt;withAttribute(...)</code> sonucunu <code>$h-&gt;handle()</code>'a vermezsen controller attribute'u göremez.</div>
 </div>
 
 <div class="ornek">
 <h4>Örnek 3 (orta) — Sıralama sorusu</h4>
-<p><b>Soru:</b> Bölüm 4'teki <code>pipeline()</code> fonksiyonuyla <code>pipeline([$A, $B, $C], $H)</code> kuruldu. Her middleware önce kendi adını, <code>$sonraki</code> döndükten sonra adının küçük harfini yazıyor; handler "H" yazıyor. Çıktı dizisi nedir?</p>
+<p><b>Soru:</b> Bölüm 4'teki <code>pipeline()</code> fonksiyonuyla <code>pipeline([$A, $B, $C], $H)</code> kuruldu. Her middleware önce kendi adını yazıyor. <code>$sonraki</code> döndükten sonra adının küçük harfini yazıyor. Handler "H" yazıyor. Çıktı dizisi nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li><code>array_reverse</code> → [C, B, A]. Katlama: <code>C(H)</code> → <code>B(C(H))</code> → <code>A(B(C(H)))</code>.</li>
@@ -363,12 +363,12 @@ public function process(Request $req, Handler $h): Response
 <li>Dönüş yolu içten dışa: c, b, a.</li>
 </ol>
 <p><b>Sonuç:</b> <code>A B C H c b a</code></p>
-<div class="ipucu">💡 Aynı üç middleware'i Slim'de <code>$app-&gt;add($A); $app-&gt;add($B); $app-&gt;add($C);</code> ile eklersen sıra tersine döner: <code>C B A H a b c</code>.</div>
+<div class="ipucu">💡 Aynı üç middleware'i Slim'de <code>$app-&gt;add($A); $app-&gt;add($B); $app-&gt;add($C);</code> ile eklerseniz sıra tersine döner: <code>C B A H a b c</code>.</div>
 </div>
 
 <div class="ornek">
 <h4>Örnek 4 (orta) — Basit rate limit middleware'i</h4>
-<p><b>Soru:</b> Aynı IP'den dakikada en fazla 60 istek kabul eden, aşınca 429 dönen bir middleware yaz. (Sayaç için APCu varsayalım.)</p>
+<p><b>Soru:</b> Aynı IP'den dakikada en fazla 60 isteği kabul eden ve sınır aşılınca 429 dönen bir middleware yazın. Sayaç için APCu kullanılsın.</p>
 <pre><code>&lt;?php
 final class RateLimitMiddleware implements MiddlewareInterface
 {
@@ -393,21 +393,21 @@ final class RateLimitMiddleware implements MiddlewareInterface
 }</code></pre>
 <p><b>Çözüm adımları:</b></p>
 <ol>
-<li><b>Sabit pencere</b> (fixed window): zaman 60 saniyelik dilimlere bölünür; <code>intdiv(time(), 60)</code> aynı dakikadaki tüm istekler için aynı sayıyı verir.</li>
-<li>61. istekte <code>$sayi = 61 &gt; 60</code> → 429 Too Many Requests; <code>Retry-After</code> pencerenin bitmesine kalan saniyedir. Ör. <code>time() % 60 = 45</code> ise 15 saniye.</li>
-<li>Başarılı isteklerde kalan hak başlıkta bildirilir: 1. istekte 59, 60. istekte 0.</li>
+<li><b>Sabit pencere</b> (fixed window): Zaman 60 saniyelik dilimlere bölünür. <code>intdiv(time(), 60)</code> aynı dakikadaki tüm istekler için aynı sayıyı verir.</li>
+<li>61. istekte <code>$sayi = 61 &gt; 60</code> olur ve 429 Too Many Requests döner. <code>Retry-After</code>, pencerenin bitmesine kalan saniyedir. Örneğin <code>time() % 60 = 45</code> ise bu değer 15 saniyedir.</li>
+<li>Başarılı isteklerde kalan hak başlıkta bildirilir. 1. istekte 59, 60. istekte 0 görünür.</li>
 </ol>
-<p><b>Sonuç:</b> Dakikada 60 istek geçer, fazlası 429 alır.</p>
-<div class="ipucu">💡 Birden çok sunucu varsa APCu (sunucuya yerel) yetmez; sayaç Redis gibi paylaşılan bir depoda tutulmalıdır (35. ders). Sabit pencere, dakika sınırında 2 × limit patlamasına izin verir; daha hassas çözüm "kayan pencere"dir (sliding window).</div>
+<p><b>Sonuç:</b> Dakikada 60 istek geçer. Fazlası 429 alır.</p>
+<div class="ipucu">💡 Birden çok sunucu varsa APCu (sunucuya yerel) yeterli değildir. Sayaç Redis gibi paylaşılan bir depoda tutulmalıdır (35. ders). Sabit pencere, dakika sınırında kısa sürede 2 × limit kadar isteğe izin verebilir. Daha hassas bir çözüm "kayan pencere" (sliding window) yöntemidir.</div>
 </div>
 
 <div class="ornek">
 <h4>Örnek 5 (zor) — CORS preflight'ı kısa devreyle yanıtlamak</h4>
-<p><b>Soru:</b> Tarayıcı, <code>Authorization</code> başlıklı bir isteği farklı bir origin'den göndermeden önce <code>OPTIONS</code> metoduyla "preflight" (ön kontrol) isteği yollar. Bu istek Auth middleware'ine takılıp 401 alırsa ne olur? CORS middleware'i nereye konmalı ve OPTIONS'ı nasıl yanıtlamalı?</p>
+<p><b>Soru:</b> Tarayıcı, <code>Authorization</code> başlıklı bir isteği farklı bir origin'den göndermeden önce <code>OPTIONS</code> metoduyla bir "preflight" (ön kontrol) isteği yollar. Bu istek Auth middleware'ine takılıp 401 alırsa ne olur? CORS middleware'i nereye konmalı ve OPTIONS isteği nasıl yanıtlanmalı?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>Preflight isteğinde tarayıcı token göndermez. CORS, Auth'un <b>içinde</b> kalırsa OPTIONS isteği 401 alır ve CORS başlıkları eklenmez → tarayıcı asıl isteği hiç göndermez, konsolda "CORS error" görünür.</li>
-<li>Bu yüzden CORS middleware'i Auth'tan <b>daha dışta</b> olmalı ve OPTIONS'a kısa devreyle 204 dönmelidir:</li>
+<li>Preflight isteğinde tarayıcı token göndermez. CORS, Auth'un <b>içinde</b> kalırsa OPTIONS isteği 401 alır. CORS başlıkları eklenmez. Tarayıcı asıl isteği hiç göndermez ve konsolda "CORS error" görünür.</li>
+<li>Bu yüzden CORS middleware'i Auth'tan <b>daha dışta</b> olmalıdır. OPTIONS isteğine kısa devreyle 204 dönmelidir:</li>
 </ol>
 <pre><code>&lt;?php
 public function process(Request $req, Handler $h): Response
@@ -427,23 +427,23 @@ public function process(Request $req, Handler $h): Response
     }
     return $res;
 }</code></pre>
-<p><b>Sonuç:</b> Sıra (dıştan içe): Error → Logger → CORS → RateLimit → Auth → Routing/Handler. Preflight CORS katmanında 204 ile biter; asıl istek Auth'a ulaşır.</p>
-<div class="ipucu">💡 Hata yanıtlarının (401, 429, 500) da CORS başlığı taşıması gerekir, yoksa tarayıcıdaki JavaScript hata mesajını okuyamaz. CORS'u dışta tutmak bunu da çözer.</div>
+<p><b>Sonuç:</b> Sıra dıştan içe şöyledir: Error → Logger → CORS → RateLimit → Auth → Routing/Handler. Preflight CORS katmanında 204 ile biter. Asıl istek Auth katmanına ulaşır.</p>
+<div class="ipucu">💡 Hata yanıtlarının (401, 429, 500) da CORS başlığı taşıması gerekir. Aksi halde tarayıcıdaki JavaScript hata mesajını okuyamaz. CORS'u dışta tutmak bunu da çözer.</div>
 </div>
 <h3>📝 Alıştırmalar</h3>
 <ol>
-<li>Her yanıta <code>X-Request-Id</code> başlığı ekleyen ve aynı ID'yi isteğe attribute olarak koyan middleware'i yaz.
+<li>Her yanıta <code>X-Request-Id</code> başlığı ekleyen ve aynı ID'yi isteğe attribute olarak koyan middleware'i yazın.
 <details><summary>Cevabı göster</summary><code>$id = bin2hex(random_bytes(8)); $res = $h-&gt;handle($req-&gt;withAttribute('request_id', $id)); return $res-&gt;withHeader('X-Request-Id', $id);</code></details></li>
-<li>Logger'ı Auth'un içine koyarsan hangi istekler loglanmaz?
-<details><summary>Cevabı göster</summary>Auth'un kısa devre yaptığı (401 alan) istekler; Logger'a hiç ulaşmazlar.</details></li>
-<li>Bölüm 4'teki pipeline'a, yanıtın sonuna " [gzip]" ekleyen bir middleware eklersen ve listenin <b>başına</b> koyarsan <code>$app(['token'=&gt;'gizli'])</code> ne döndürür?
-<details><summary>Cevabı göster</summary><code>"200 OK [gzip]"</code> — en dış katman, içeriden gelen yanıtı son olarak değiştirir. Token yanlış olsaydı <code>"401 Yetkisiz [gzip]"</code>.</details></li>
-<li>Middleware ile controller arasındaki sorumluluk ayrımını bir cümleyle açıkla.
-<details><summary>Cevabı göster</summary>Middleware tüm (veya bir grup) istekte ortak, iş mantığından bağımsız kesişen işleri (cross-cutting concerns) yapar; controller tek bir uç noktanın iş mantığını yürütür.</details></li>
+<li>Logger'ı Auth'un içine koyarsanız hangi istekler loglanmaz?
+<details><summary>Cevabı göster</summary>Auth'un kısa devre yaptığı (401 aldığı) istekler loglanmaz. Bu istekler Logger'a hiç ulaşmaz.</details></li>
+<li>Bölüm 4'teki pipeline'a, yanıtın sonuna " [gzip]" ekleyen bir middleware ekleyin ve listenin <b>başına</b> koyun. <code>$app(['token'=&gt;'gizli'])</code> ne döndürür?
+<details><summary>Cevabı göster</summary><code>"200 OK [gzip]"</code>. En dış katman, içeriden gelen yanıtı son olarak değiştirir. Token yanlış olsaydı sonuç <code>"401 Yetkisiz [gzip]"</code> olurdu.</details></li>
+<li>Middleware ile controller arasındaki sorumluluk ayrımını bir cümleyle açıklayın.
+<details><summary>Cevabı göster</summary>Middleware, tüm istekler veya bir grup istek için ortak olan ve iş mantığından bağımsız işleri yapar (cross-cutting concerns). Controller, tek bir uç noktanın iş mantığını yürütür.</details></li>
 </ol>
 
 <div class="ozet-kutu">
-<b>📌 Özet:</b> Middleware = isteği handler'dan önce, yanıtı handler'dan sonra işleyen tek görevli katman. Soğan modeli: istek dıştan içe, yanıt içten dışa; her katman kısa devre yapabilir. PSR-15: <code>process($req, $handler)</code> ve <code>handle($req)</code>; PSR-7 nesneleri immutable — <code>with*()</code> sonucunu ata. Veri taşımak için <code>withAttribute</code>. Sıra önemlidir: Error ve Logger en dışta, CORS Auth'tan dışta, Auth handler'a yakın. Slim'de son eklenen en dıştadır.
+<b>📌 Özet:</b> Middleware, isteği handler'dan önce ve yanıtı handler'dan sonra işleyen tek görevli bir katmandır. Soğan modelinde istek dıştan içe, yanıt içten dışa akar. Her katman kısa devre yapabilir. PSR-15: <code>process($req, $handler)</code> ve <code>handle($req)</code>. PSR-7 nesneleri değiştirilemez. <code>with*()</code> metodunun sonucunu mutlaka atayın. Veri taşımak için <code>withAttribute</code> kullanılır. Sıra önemlidir: Error ve Logger en dışta, CORS Auth'tan dışta, Auth handler'a yakın olmalıdır. Slim'de son eklenen en dıştadır.
 </div>
 
 <div class="ders-nav">
@@ -453,7 +453,7 @@ public function process(Request $req, Handler $h): Response
 </div>
 
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

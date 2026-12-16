@@ -186,9 +186,9 @@
   <div class="viz-caption">Virtual memory = her process "ben 256 TB bellekte yaşıyorum" zanneder. MMU her erişimi fiziksel adrese çevirir. İzolasyon + güvenlik + fazla-taahhüt.</div>
 </div>
 
-<p>Her process kendi bellek adresini görür (virtual). CPU'nun <b>MMU</b>'su bunu fiziksel RAM adresine çevirir. İzolasyon, güvenlik, swap — hepsi buradan.</p>
+<p>Her process kendi bellek adresini görür. Bu adrese sanal adres (virtual address) denir. CPU'nun <b>MMU</b>'su bu adresi fiziksel RAM adresine çevirir. İzolasyon, güvenlik ve swap bu mekanizmaya dayanır.</p>
 
-<div class="sezgi-kutu"><b>🧭 Sezgi — Neden önemli?</b> Bir otelde her misafirin oda kartında "Oda 101" yazar; resepsiyon hangi misafirin 101'inin binadaki hangi gerçek odaya denk geldiğini bilir. Programlar da hep aynı "sanal" adresleri kullanır, işletim sistemi + MMU bunları farklı fiziksel adreslere eşler. Terimler: <b>virtual address (VA)</b> = programın gördüğü adres; <b>physical address (PA)</b> = RAM üzerindeki gerçek adres; <b>page</b> = sanal bellekte sabit boyutlu blok, <b>frame</b> = fiziksel bellekte aynı boyutlu karşılığı; <b>VPN / PFN</b> = sanal sayfa numarası / fiziksel frame numarası; <b>page table</b> = VPN → PFN eşlemesini tutan, her process'e ait tablo.</div>
+<div class="sezgi-kutu"><b>🧭 Sezgi — Neden önemli?</b> Programlar hep aynı sanal adresleri kullanabilir. Örneğin iki process de 0x1000 adresini kullanır. İşletim sistemi ve MMU bu adresleri farklı fiziksel adreslere eşler. Terimler: <b>virtual address (VA)</b> = programın gördüğü adres; <b>physical address (PA)</b> = RAM üzerindeki gerçek adres; <b>page</b> = sanal bellekte sabit boyutlu blok; <b>frame</b> = fiziksel bellekte aynı boyutlu karşılığı; <b>VPN / PFN</b> = sanal sayfa numarası / fiziksel frame numarası; <b>page table</b> = VPN → PFN eşlemesini tutan, her process'e ait tablo.</div>
 
 <h3>1. Paging — Bellek Sayfaları</h3>
 
@@ -203,9 +203,8 @@ Virtual addr = [VPN: page number | OFFSET: 12 bit]
          → MMU: VPN 0x12 → physical page 0x7A
          → Physical: (0x7A &lt;&lt; 12) | 0x345 = 0x7A345
 </pre>
-<p><b>Neden 12 bit offset?</b> Sayfa 4 KB = 4096 = 2<sup>12</sup> byte olduğundan, sayfa içindeki her byte'ı numaralamak için 12 bit gerekir. Çevirinin en önemli özelliği şudur: <b>offset hiç değişmez</b>. Sanal sayfa, fiziksel bir frame'e bütün olarak taşındığı için sayfanın 0x345. byte'ı, frame'in de 0x345. byte'ıdır. MMU yalnızca üst kısmı — VPN'i — PFN'e çevirir ve offset'i olduğu gibi yanına ekler. 48 bitlik sanal adreste 48 − 12 = 36 bit VPN kalır; 2<sup>48</sup> byte = 256 TB adres alanı eder.</p>
-<p>Bir kitabın "sayfa numarası + satır numarası" ile adreslendiğini düşün: kitabın baskısı değişince sayfa numaraları kayabilir (VPN → PFN), ama bir satırın sayfa içindeki yeri (offset) aynı kalır.</p>
-<p class="dikkat-not">⚠️ <b>Dikkat:</b> Tek seviyeli bir page table bu adres alanında 2<sup>36</sup> giriş ister; giriş başına 8 byte ile her process için 512 GB tablo eder — açıkça imkânsız. Aşağıdaki çok seviyeli yapının sebebi budur.</p>
+<p><b>Neden 12 bit offset?</b> Sayfa 4 KB = 4096 = 2<sup>12</sup> byte'tır. Sayfadaki her byte'ı numaralamak için 12 bit gerekir. Çevirinin en önemli özelliği şudur: <b>offset hiç değişmez</b>. Sanal sayfa, bütün olarak bir fiziksel frame'e taşınır. Yani sayfanın 0x345. byte'ı, frame'in de 0x345. byte'ıdır. MMU yalnızca VPN'i PFN'e çevirir. Offset'i olduğu gibi yanına ekler. Sayfa numarası değişebilir (VPN → PFN), ama sayfa içindeki yer (offset) aynı kalır. 48 bitlik sanal adreste 48 − 12 = 36 bit VPN kalır. 2<sup>48</sup> byte = 256 TB adres alanı eder.</p>
+<p class="dikkat-not">⚠️ <b>Dikkat:</b> Tek seviyeli bir page table, bu adres alanında 2<sup>36</sup> giriş ister. Giriş başına 8 byte ile her process için 512 GB tablo gerekir. Bu açıkça imkânsızdır. Aşağıdaki çok seviyeli yapının sebebi budur.</p>
 
 <h3>2. Page Table</h3>
 
@@ -222,8 +221,8 @@ Process'in page table'ı:
 48-bit VA → multi-level page table (4 seviye)
 Her çeviri (TLB miss'te) 4 ek bellek okuması → YAVAŞ!
 </pre>
-<p><b>Page table girişi (PTE) neler içerir?</b> PFN'in yanında birkaç kontrol biti bulunur: <b>valid/present</b> (sayfa şu an RAM'de mi), <b>dirty</b> (sayfa yazıldı mı — yazıldıysa diske atılmadan önce kaydedilmeli), <b>accessed</b> (son zamanlarda kullanıldı mı — OS hangi sayfayı diske atacağına karar verirken kullanır) ve <b>izin bitleri</b> (okuma/yazma/çalıştırma, kullanıcı/çekirdek). İzinler sayesinde ör. kod sayfasına yazma ya da çekirdek belleğine kullanıcı programından erişme MMU tarafından donanımda engellenir.</p>
-<p><b>Çok seviyeli tablo nasıl çalışır?</b> x86-64'te 36 bitlik VPN dört parçaya bölünür: 9 + 9 + 9 + 9 bit. Her parça bir tablo içinde 2<sup>9</sup> = 512 girişten birini seçer; giriş 8 byte olduğundan her tablo 512 × 8 = 4 KB, yani tam bir sayfa eder. En üst tablonun fiziksel adresini özel bir register (x86'da <code>CR3</code>) tutar. MMU birinci seviyeden ikinciyi, ondan üçüncüyü, ondan dördüncüyü bulur; dördüncü seviyedeki giriş PFN'i verir. Kazanç şuradadır: process'in kullanmadığı devasa boş bölgeler için alt tablolar hiç oluşturulmaz, üst seviyedeki giriş "geçersiz" bırakılır. Tipik bir program birkaç MB'lık tabloyla yetinir.</p>
+<p><b>Page table girişi (PTE) neler içerir?</b> PFN'in yanında birkaç kontrol biti bulunur. <b>valid/present</b>: sayfa şu an RAM'de mi? <b>dirty</b>: sayfa yazıldı mı? Yazıldıysa diske atılmadan önce kaydedilmelidir. <b>accessed</b>: son zamanlarda kullanıldı mı? OS, hangi sayfayı diske atacağına karar verirken bunu kullanır. <b>İzin bitleri</b>: okuma, yazma ve çalıştırma; kullanıcı ve çekirdek düzeyi. İzinler sayesinde MMU, bazı erişimleri donanımda engeller. Örneğin kod sayfasına yazma veya çekirdek belleğine kullanıcı programından erişme engellenir.</p>
+<p><b>Çok seviyeli tablo nasıl çalışır?</b> x86-64'te 36 bitlik VPN dört parçaya bölünür: 9 + 9 + 9 + 9 bit. Her parça, bir tablodaki 2<sup>9</sup> = 512 girişten birini seçer. Giriş 8 byte olduğundan her tablo 512 × 8 = 4 KB eder. Yani tam bir sayfa. En üst tablonun fiziksel adresini özel bir register (x86'da <code>CR3</code>) tutar. MMU birinci seviyeden ikinciyi, ikinciden üçüncüyü, üçüncüden dördüncüyü bulur. Dördüncü seviyedeki giriş PFN'i verir. Kazanç şudur: process'in kullanmadığı büyük boş bölgeler için alt tablolar hiç oluşturulmaz. Üst seviyedeki giriş "geçersiz" bırakılır. Tipik bir program birkaç MB'lık tabloyla yetinir.</p>
 <div class="viz-card">
   <div class="viz-title">🪜 Şekil 2 — 4 seviyeli page table walk (x86-64, 4 KB sayfa)</div>
   <svg class="viz-svg" viewBox="0 0 640 170" xmlns="http://www.w3.org/2000/svg">
@@ -262,9 +261,9 @@ Modern CPU:
 • DTLB (data) 64 entry
 • L2 TLB (shared) 1024+ entry
 </pre>
-<p>TLB, page table'ın <b>cache'idir</b>: aynı locality ilkesiyle çalışır. Bir sayfaya ait çeviri bir kez bulununca, o sayfadaki 4096 byte'ın hepsine yapılan sonraki erişimler aynı TLB girişini kullanır. Bu yüzden küçük bir TLB bile yüksek hit oranı verir. <b>TLB reach</b> (TLB kapsamı) = giriş sayısı × sayfa boyutu; 64 girişlik bir DTLB ve 4 KB sayfayla 64 × 4 KB = 256 KB'lık bir çalışma alanı TLB miss olmadan dolaşılabilir.</p>
-<p><b>Mini örnek:</b> TLB hit oranı %98, TLB erişimi 1 cycle, bir page table walk 4 bellek okuması × 100 cycle = 400 cycle olsun. Ortalama çeviri maliyeti = 0,98 × 1 + 0,02 × (1 + 400) = 0,98 + 8,02 = <b>9 cycle</b>. Hit oranındaki %2'lik kayıp bile ortalamayı 1'den 9'a çıkarıyor; gerçek işlemciler bu yüzden page table girişlerini de normal veri cache'lerinde tutar ve walk'u hızlandıran özel cache'ler kullanır.</p>
-<p class="dikkat-not">⚠️ <b>Dikkat:</b> İki process aynı VPN'i farklı PFN'lere eşleyebildiği için, process değişiminde (context switch) TLB ya boşaltılmalı ya da girişler process kimliğiyle (ASID; x86'da PCID) etiketlenmelidir. Aksi hâlde yeni process eski process'in fiziksel sayfalarına erişirdi.</p>
+<p>TLB, page table'ın <b>cache'idir</b>. Aynı locality ilkesiyle çalışır. Bir sayfanın çevirisi bir kez bulunursa, o sayfadaki 4096 byte'a yapılan sonraki erişimler aynı TLB girişini kullanır. Bu yüzden küçük bir TLB bile yüksek hit oranı verir. <b>TLB reach</b> (TLB kapsamı) = giriş sayısı × sayfa boyutu. 64 girişlik bir DTLB ve 4 KB sayfayla, 64 × 4 KB = 256 KB'lık bir çalışma alanı TLB miss olmadan dolaşılabilir.</p>
+<p><b>Mini örnek:</b> TLB hit oranı %98, TLB erişimi 1 cycle olsun. Bir page table walk, 4 bellek okuması × 100 cycle = 400 cycle sürsün. Ortalama çeviri maliyeti = 0,98 × 1 + 0,02 × (1 + 400) = 0,98 + 8,02 = <b>9 cycle</b>. Hit oranındaki %2'lik kayıp bile ortalamayı 1'den 9'a çıkarır. Gerçek işlemciler bu yüzden page table girişlerini normal veri cache'lerinde tutar. Ayrıca walk'u hızlandıran özel cache'ler kullanır.</p>
+<p class="dikkat-not">⚠️ <b>Dikkat:</b> İki process aynı VPN'i farklı PFN'lere eşleyebilir. Bu yüzden process değişiminde (context switch) TLB boşaltılmalı ya da girişler process kimliğiyle (ASID; x86'da PCID) etiketlenmelidir. Aksi hâlde yeni process, eski process'in fiziksel sayfalarına erişir.</p>
 
 <h3>4. Page Fault</h3>
 
@@ -280,10 +279,10 @@ Page table: valid = 0 (bellekte değil!)
 
 Swap: Az kullanılan sayfalar diske yazılır (pagefile)
 </pre>
-<p>Page fault'un çoğu zaman bir <b>hata olmadığını</b> anlamak önemlidir; OS'un bilerek kullandığı bir mekanizmadır. <b>Demand paging</b> (talep üzerine sayfalama) sayesinde bir program başlatıldığında hiçbir sayfası RAM'e yüklenmez; her sayfa ilk dokunulduğunda fault ile getirilir. Hiç kullanılmayan kod hiç yüklenmemiş olur. Fault'lar ikiye ayrılır: <b>minor fault</b> — sayfa zaten RAM'dedir (ör. başka bir process'le paylaşılan kütüphane ya da yeni sıfırlanmış boş frame), OS yalnızca PTE'yi doldurur, mikrosaniyeler sürer; <b>major fault</b> — sayfa diskten okunmalıdır, milisaniyeler sürer, yani milyonlarca cycle.</p>
-<p>RAM, process'lerin aktif kullandığı sayfalara (çalışma kümesi, <i>working set</i>) yetmediğinde OS sürekli sayfa atıp geri getirmeye başlar; CPU zamanının çoğu diski beklemekle geçer. Buna <b>thrashing</b> denir: sistem "kilitlenmiş gibi" yavaşlar. Çözüm daha fazla RAM ya da aynı anda daha az process çalıştırmaktır.</p>
+<p>Page fault çoğu zaman bir <b>hata değildir</b>. OS bunu bilerek kullanır. <b>Demand paging</b> (talep üzerine sayfalama) ile bir program başlatıldığında hiçbir sayfası RAM'e yüklenmez. Her sayfa ilk kullanıldığında fault ile getirilir. Hiç kullanılmayan kod hiç yüklenmez. Fault'lar ikiye ayrılır. <b>Minor fault</b>: sayfa zaten RAM'dedir. Örneğin başka bir process ile paylaşılan kütüphane ya da yeni sıfırlanmış boş frame söz konusudur. OS yalnızca PTE'yi doldurur. Mikrosaniyeler sürer. <b>Major fault</b>: sayfa diskten okunmalıdır. Milisaniyeler sürer; yani milyonlarca cycle.</p>
+<p>RAM, process'lerin aktif kullandığı sayfalara (çalışma kümesi, <i>working set</i>) yetmediğinde OS sürekli sayfa atıp geri getirir. CPU zamanının çoğu diski beklemekle geçer. Buna <b>thrashing</b> denir. Sistem donmuş gibi yavaşlar. Çözüm, daha fazla RAM takmak veya aynı anda daha az process çalıştırmaktır.</p>
 
-<p><b>Hangi sayfa atılacak?</b> RAM doluyken yeni bir sayfa getirilmesi gerekiyorsa OS bir <b>kurban</b> (victim) sayfa seçer. Bu, Ders 9'daki cache replacement sorusunun aynısıdır, ama ölçek farklıdır: yanlış seçimin bedeli birkaç düzine cycle değil, milisaniyeler süren bir disk erişimidir. Bu yüzden OS daha akıllı (ve yazılımla çalışan) algoritmalar kullanabilir. Sayfa tablosundaki <b>accessed</b> (erişildi) biti burada işe yarar: <b>Clock</b> (ikinci şans) algoritması sayfaları bir saat kadranı gibi dolaşır; biti 1 olanın bitini sıfırlayıp ona bir şans daha verir, biti 0 olanı atar. Böylece LRU'ya pahalı bir sıralama tutmadan yaklaşılır. Atılacak sayfa dirty ise önce diske yazılmalıdır; temiz bir sayfayı atmak bu yüzden daha ucuzdur.</p>
+<p><b>Hangi sayfa atılacak?</b> RAM doluyken yeni bir sayfa getirilmesi gerekirse OS bir <b>kurban</b> (victim) sayfa seçer. Bu, Ders 9'daki cache replacement sorusunun aynısıdır. Ama ölçek farklıdır. Yanlış seçimin bedeli birkaç düzine cycle değil, milisaniyeler süren bir disk erişimidir. Bu yüzden OS daha akıllı algoritmalar kullanır. Sayfa tablosundaki <b>accessed</b> biti burada işe yarar. <b>Clock</b> (ikinci şans) algoritması sayfaları dairesel bir liste üzerinde sırayla gözden geçirir. Biti 1 olan sayfanın bitini 0'a çevirir ve ona bir şans daha verir. Biti 0 olan sayfayı atar. Böylece LRU'ya pahalı bir sıralama tutmadan yaklaşılır. Atılacak sayfa dirty ise önce diske yazılmalıdır. Temiz bir sayfayı atmak bu yüzden daha ucuzdur.</p>
 
 <h3>5. Process İzolasyonu</h3>
 
@@ -297,41 +296,41 @@ Biri diğerinin belleğine erişemez (güvenlik).
 Shared memory: aynı PA'ya iki VPN haritalanır (IPC için).
 </pre>
 
-<p><b>Sahada sanal bellek:</b> Bu mekanizma günlük kullandığın yazılımların içinde sürekli çalışır. Modern tarayıcılar sekmeleri ayrı process'lerde çalıştırır; kötü niyetli bir sayfadaki kod, başka bir sekmenin belleğine ulaşmaya çalıştığında ilk engel page table izolasyonudur. Bir programı başlattığında dosyanın tamamı RAM'e okunmaz: çalıştırılabilir dosya belleğe <i>eşlenir</i> (memory-mapped) ve yalnızca dokunulan sayfalar page fault ile diskten getirilir. Linux varsayılan olarak fiziksel RAM'den fazlasının "söz verilmesine" (overcommit) izin verir, çünkü ayrılan belleğin hepsi genellikle kullanılmaz. Söz tutulamayacak duruma gelince çekirdekteki <b>OOM killer</b> (Out-Of-Memory) bir process'i sonlandırarak belleği geri alır.</p>
+<p><b>Sahada sanal bellek:</b> Bu mekanizma, kullandığın yazılımların içinde sürekli çalışır. Modern tarayıcılar her sekmeyi ayrı process'te çalıştırır. Kötü niyetli bir sayfadaki kod, başka bir sekmenin belleğine ulaşmaya çalışırsa ilk engel page table izolasyonudur. Bir programı başlattığında dosyanın tamamı RAM'e okunmaz. Çalıştırılabilir dosya belleğe <i>eşlenir</i> (memory-mapped). Yalnızca dokunulan sayfalar page fault ile diskten getirilir. Linux, varsayılan olarak fiziksel RAM'den fazla belleğin ayrılmasına izin verir (overcommit). Ayrılan belleğin hepsi genellikle kullanılmaz. Fiziksel bellek yetmez hale gelirse çekirdekteki <b>OOM killer</b> (Out-Of-Memory) bir process'i sonlandırır ve belleği geri alır.</p>
 
-<div class="ozet-kutu"><b>💡 Özet:</b> Virtual memory = her process ayrı bellek illüzyonu. Page table VA→PA mapping. TLB hızlandırır. Page fault disk'ten getirir (swap). Process izolasyonu = güvenlik.</div>
+<div class="ozet-kutu"><b>💡 Özet:</b> Sanal bellek, her process için ayrı bir bellek görünümüdür. Page table, VA → PA eşlemesini tutar. TLB çeviriyi hızlandırır. Page fault, veriyi diskten (swap) getirir. Process izolasyonu güvenlik sağlar.</div>
 
 <div class="under-hood">
   <div class="uh-tag">UNDER THE HOOD</div>
   <h4>Huge Pages + ASLR + Copy-on-Write</h4>
-  <p><b>Huge Pages (2 MB/1 GB):</b> Veritabanı gibi büyük heap'ler için 4 KB sayfa yetmez — milyonlarca TLB entry gerekir. 2 MB page: 1 GB heap için 512 entry. Linux: <code>transparent hugepages</code>; PostgreSQL gibi veritabanları sistemde ayrılmış huge page varsa bunları kullanabilir (<code>huge_pages</code> ayarı).</p>
-  <p><b>ASLR (Address Space Layout Randomization):</b> Her process başlangıcında kod/stack/heap adresleri rastgelelesir. Buffer overflow saldırılarını zorlaştırır — saldırgan sabit adres bilemez. Linux, Windows, macOS hepsi default açık.</p>
-  <p><b>Copy-on-Write (fork):</b> <code>fork()</code> çocuk process oluşturur ama bellek kopyalamaz — aynı fiziksel sayfalar paylaşılır, read-only. Biri yazmaya çalışınca OS o sayfayı kopyalar. Bu olmasaydı her <code>fork</code> GB'larca RAM kopyalardı.</p>
+  <p><b>Huge Pages (2 MB/1 GB):</b> Veritabanı gibi büyük heap'ler için 4 KB sayfa yetmez. Milyonlarca TLB girişi gerekir. 2 MB'lık sayfa ile 1 GB heap için 512 giriş yeter. Linux: <code>transparent hugepages</code>. PostgreSQL gibi veritabanları, sistemde ayrılmış huge page varsa bunları kullanabilir (<code>huge_pages</code> ayarı).</p>
+  <p><b>ASLR (Address Space Layout Randomization):</b> Her process başlangıcında kod, stack ve heap adresleri rastgele seçilir. Buffer overflow saldırılarını zorlaştırır. Saldırgan sabit adres bilemez. Linux, Windows ve macOS'ta varsayılan olarak açıktır.</p>
+  <p><b>Copy-on-Write (fork):</b> <code>fork()</code> yeni bir çocuk process oluşturur, ama belleği kopyalamaz. Aynı fiziksel sayfalar paylaşılır ve salt okunurdur. Biri yazmaya çalışınca OS o sayfayı kopyalar. Bu olmasaydı her <code>fork</code> GB'larca RAM kopyalardı.</p>
 </div>
 
 <h3>✍️ Çözümlü Örnekler</h3>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 1 (Kolay) — Tek seviyeli page table ne kadar büyük?</div>
-  <p><b>Soru:</b> 32-bit sanal adres, 4 KB sayfa, her page table girdisi (PTE) 4 byte. Bir process'in tek seviyeli page table'ı kaç byte?</p>
+  <p><b>Soru:</b> 32-bit sanal adres, 4 KB sayfa ve her page table girdisi (PTE) 4 byte. Bir process'in tek seviyeli page table'ı kaç byte?</p>
   <ol>
     <li>OFFSET = log<sub>2</sub>(4096) = 12 bit → VPN = 32 − 12 = 20 bit.</li>
     <li>Girdi sayısı = 2<sup>20</sup> = 1 048 576.</li>
     <li>Boyut = 2<sup>20</sup> × 4 B = 4 MB.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> Process başına 4 MB — 100 process varsa sırf tablolar için 400 MB. Çok seviyeli tablolar bu yüzden var: kullanılmayan bölgeler için alt tablo hiç oluşturulmaz.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> Process başına 4 MB. 100 process varsa yalnızca tablolar için 400 MB gerekir. Çok seviyeli tablolar bu yüzden vardır. Kullanılmayan bölgeler için alt tablo oluşturulmaz.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 2 (Kolay) — Adres çevirisi</div>
-  <p><b>Soru:</b> 4 KB sayfalar. Page table'da VPN 0x00403 → PFN 0x1F2 (valid = 1). VA = <code>0x00403A7C</code>'nin PA'sı nedir?</p>
+  <p><b>Soru:</b> 4 KB sayfalar. Page table'da VPN 0x00403, PFN 0x1F2 ile eşleşiyor (valid = 1). VA = <code>0x00403A7C</code> için PA nedir?</p>
   <ol>
     <li>Alt 12 bit (3 hex hane) offset: 0xA7C.</li>
     <li>Üst 20 bit VPN: 0x00403 → PFN 0x1F2.</li>
     <li>PA = (PFN &lt;&lt; 12) | offset = 0x1F2000 | 0xA7C = 0x001F2A7C.</li>
   </ol>
   <p class="co-sonuc"><b>Sonuç:</b> PA = <code>0x001F2A7C</code>.</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Offset'i de çevirmeye çalışmak. Offset sayfa içindeki konumdur, çeviride <b>hiç değişmez</b>; yalnızca sayfa numarası değişir.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Offset'i de çevirmeye çalışmak. Offset sayfa içindeki konumdur. Çeviride <b>hiç değişmez</b>. Yalnızca sayfa numarası değişir.</p>
 </div>
 
 <div class="cozum-ornek">
@@ -342,37 +341,37 @@ Shared memory: aynı PA'ya iki VPN haritalanır (IPC için).
     <li>VPN = 48 − 12 = 36 bit → 36 / 9 = 4 seviye.</li>
     <li>Adres düzeni: <code>[9 | 9 | 9 | 9 | 12]</code> (PML4, PDPT, PD, PT, offset).</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> 4 seviye. (57-bit adresleme kullanan yeni işlemciler 5. seviyeyi ekler.)</p>
+  <p class="co-sonuc"><b>Sonuç:</b> 4 seviye. 57-bit adresleme kullanan yeni işlemciler 5. seviyeyi ekler.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 4 (Orta) — TLB ile etkin erişim süresi</div>
-  <p><b>Soru:</b> TLB erişimi 1 ns, bellek erişimi 100 ns, TLB hit oranı %98, miss'te 4 seviyeli page walk (her seviye 1 bellek erişimi; page walk cache yok varsayalım). Ortalama bellek erişim süresi?</p>
+  <p><b>Soru:</b> TLB erişimi 1 ns, bellek erişimi 100 ns, TLB hit oranı %98. Miss olduğunda 4 seviyeli page walk yapılır; her seviye 1 bellek erişimi. Page walk cache olmadığını varsayalım. Ortalama bellek erişim süresi nedir?</p>
 <pre>
 TLB hit : 1 + 100                 = 101 ns
 TLB miss: 1 + 4×100 (walk) + 100  = 501 ns
 EAT = 0,98 × 101 + 0,02 × 501 = 98,98 + 10,02 = 109 ns
 </pre>
-  <p class="co-sonuc"><b>Sonuç:</b> 109 ns — TLB sayesinde çevirinin maliyeti %9'a iniyor. TLB olmasaydı her erişim 500 ns olurdu.</p>
-  <p class="co-ipucu"><b>💡 İpucu:</b> TLB reach = girdi sayısı × sayfa boyutu. 64 girdi × 4 KB = 256 KB; 2 MB'lık huge page ile 64 × 2 MB = 128 MB. Çalışma kümesi TLB reach'ten büyükse TLB miss'ler patlar.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> 109 ns. TLB sayesinde çevirinin maliyeti %9'a iner. TLB olmasaydı her erişim 500 ns olurdu.</p>
+  <p class="co-ipucu"><b>💡 İpucu:</b> TLB reach = girdi sayısı × sayfa boyutu. 64 girdi × 4 KB = 256 KB. 2 MB'lık huge page ile 64 × 2 MB = 128 MB. Çalışma kümesi TLB reach'ten büyükse TLB miss'ler artar.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 5 (Zor) — Page fault'un etkisi</div>
-  <p><b>Soru:</b> Bellek erişimi 100 ns, bir page fault'u diskten karşılamak 8 ms. 100 000 erişimde 1 page fault oluyorsa etkin erişim süresi nedir?</p>
+  <p><b>Soru:</b> Bellek erişimi 100 ns. Bir page fault'u diskten karşılamak 8 ms sürer. 100 000 erişimde 1 page fault oluyorsa, etkin erişim süresi nedir?</p>
 <pre>
 p = 1 / 100 000 = 0,00001
 EAT = (1 − p) × 100 ns + p × 8 000 000 ns
     = 99,999 + 80
     ≈ 180 ns
 </pre>
-  <p class="co-sonuc"><b>Sonuç:</b> ≈ 180 ns → yüz binde bir fault bile sistemi %80 yavaşlatır. Yavaşlamayı %10'un altında tutmak için p &lt; 1,25×10<sup>−6</sup> (≈ 800 000 erişimde 1) olmalı.</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> ms ile ns'yi karıştırmak: 8 ms = 8 000 000 ns. Birim çevirmeden hesaplamak sonucu milyon kat saptırır.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> ≈ 180 ns. Yüz binde bir fault bile sistemi %80 yavaşlatır. Yavaşlamayı %10'un altında tutmak için p &lt; 1,25×10<sup>−6</sup> olmalı (≈ 800 000 erişimde 1).</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> ms ile ns'yi karıştırmak. 8 ms = 8 000 000 ns. Birimi çevirmeden hesaplarsan sonuç milyon kat yanlış çıkar.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 6 (Orta) — FIFO ve LRU sayfa değiştirme</div>
-  <p><b>Soru:</b> Bir process'e 3 fiziksel frame ayrılmış, başlangıçta hepsi boş. Sayfa erişim dizisi: 7, 0, 1, 2, 0, 3, 0, 4, 2, 3. FIFO ve LRU ile kaç page fault olur?</p>
+  <p><b>Soru:</b> Bir process'e 3 fiziksel frame ayrılmış. Başlangıçta hepsi boş. Sayfa erişim dizisi: 7, 0, 1, 2, 0, 3, 0, 4, 2, 3. FIFO ve LRU ile kaç page fault olur?</p>
 <pre>
 Erişim:   7    0    1    2    0    3    0    4    2    3
 FIFO
@@ -384,19 +383,19 @@ LRU (en eski kullanılan solda)
 </pre>
   <ol>
     <li>İlk üç erişim boş frame'leri doldurur (compulsory fault).</li>
-    <li>"3" geldiğinde FIFO en önce <i>gelen</i> sayfayı (0) atar; oysa 0 hemen ardından yeniden kullanılacaktır. LRU ise 0'ın az önce kullanıldığını bildiği için en uzun süredir dokunulmayan 1'i atar.</li>
+    <li>"3" geldiğinde FIFO, en önce gelen sayfayı (0) atar. Oysa 0 hemen ardından yeniden kullanılacaktır. LRU ise 0'ın az önce kullanıldığını bilir. Bu yüzden en uzun süredir kullanılmayan 1'i atar.</li>
     <li>Bu tek fark, LRU'ya bir hit kazandırır.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> FIFO 9, LRU 8 page fault (Python simülasyonuyla doğrulandı).</p>
-  <p class="co-ipucu"><b>💡 İpucu:</b> FIFO bir sayfanın ne kadar <i>yaşlı</i> olduğuna, LRU ne kadar <i>yakın zamanda kullanıldığına</i> bakar. Temporal locality'den yararlanan LRU'dur. FIFO'nun ilginç bir zaafı da vardır: bazı erişim dizilerinde frame sayısını artırmak fault sayısını <i>artırabilir</i> (Belady anomalisi). LRU'da bu olmaz.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> FIFO 9, LRU 8 page fault. (Python simülasyonuyla doğrulandı.)</p>
+  <p class="co-ipucu"><b>💡 İpucu:</b> FIFO bir sayfanın ne kadar eski olduğuna bakar. LRU ise bir sayfanın ne kadar yakın zamanda kullanıldığına bakar. Temporal locality'den yararlanan LRU'dur. FIFO'nun bir zaafı da vardır: bazı erişim dizilerinde frame sayısını artırmak fault sayısını <i>artırabilir</i> (Belady anomalisi). LRU'da bu olmaz.</p>
 </div>
 
 <h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
 <ul>
-  <li><b>"Sanal bellek = swap alanı":</b> Sanal bellek bir adres çevirme ve izolasyon mekanizmasıdır; swap bunun yalnızca isteğe bağlı bir parçasıdır. Hiç swap'ı olmayan sistemler de sanal bellek kullanır.</li>
-  <li><b>Her page fault'u hata sanmak:</b> Demand paging ve copy-on-write'ta page fault normal ve beklenen bir olaydır; yalnızca geçersiz erişim SIGSEGV ile sonuçlanır.</li>
-  <li><b>TLB'yi veri cache'i sanmak:</b> TLB veri tutmaz, yalnızca VPN → PFN çevirilerini tutar. TLB hit olsa bile verinin kendisi cache'te olmayabilir.</li>
-  <li><b>Offset'in de çevrildiğini düşünmek:</b> Çeviride yalnızca sayfa numarası değişir; offset aynen korunur.</li>
+  <li><b>"Sanal bellek = swap alanı":</b> Sanal bellek, bir adres çevirme ve izolasyon mekanizmasıdır. Swap ise bunun isteğe bağlı bir parçasıdır. Swap'ı olmayan sistemler de sanal bellek kullanır.</li>
+  <li><b>Her page fault'u hata sanmak:</b> Demand paging ve copy-on-write'ta page fault normal ve beklenen bir olaydır. Yalnızca geçersiz erişim SIGSEGV ile sonuçlanır.</li>
+  <li><b>TLB'yi veri cache'i sanmak:</b> TLB veri tutmaz. Yalnızca VPN → PFN çevirilerini tutar. TLB hit olsa bile verinin kendisi cache'te olmayabilir.</li>
+  <li><b>Offset'in de çevrildiğini düşünmek:</b> Çeviride yalnızca sayfa numarası değişir. Offset aynen korunur.</li>
   <li><b>Çok seviyeli tablonun her zaman daha az bellek kullandığını sanmak:</b> Adres alanı yoğun kullanılıyorsa ara seviye tablolar ek yük getirir. Kazanç, kullanılmayan bölgeler için alt tabloların hiç oluşturulmamasından gelir.</li>
 </ul>
 
@@ -406,32 +405,32 @@ LRU (en eski kullanılan solda)
     <details><summary><b>Cevabı göster</b></summary>4 KB (yaygın). Huge: 2 MB, 1 GB.</details>
   </li>
   <li><b>VA vs PA:</b> Virtual address nedir?
-    <details><summary><b>Cevabı göster</b></summary>Process'in gördüğü adres — gerçek RAM'de değil.</details>
+    <details><summary><b>Cevabı göster</b></summary>Process'in gördüğü adres. Gerçek RAM'deki adres değildir.</details>
   </li>
   <li><b>MMU Rolü:</b> MMU ne yapar?
-    <details><summary><b>Cevabı göster</b></summary>Her bellek erişiminde VA → PA çevirimi. Page table + TLB kullanır.</details>
+    <details><summary><b>Cevabı göster</b></summary>Her bellek erişiminde VA → PA çevirimi yapar. Page table + TLB kullanır.</details>
   </li>
   <li><b>TLB:</b> TLB miss ne kadar pahalı?
     <details><summary><b>Cevabı göster</b></summary>Multi-level page walk: 4 bellek erişimi. ~100+ cycle.</details>
   </li>
   <li><b>Page Fault:</b> Page fault'ta OS ne yapar?
-    <details><summary><b>Cevabı göster</b></summary>Adres geçerliyse sayfayı diskten getirir ya da yeni frame ayırır, sonra komutu tekrarlar; geçersiz adres veya izin ihlali ise SIGSEGV.</details>
+    <details><summary><b>Cevabı göster</b></summary>Adres geçerliyse sayfayı diskten getirir ya da yeni frame ayırır, sonra komutu tekrarlar. Geçersiz adres veya izin ihlali ise SIGSEGV.</details>
   </li>
   <li><b>Process Isolation:</b> İki process aynı VA'yı kullanabilir mi?
-    <details><summary><b>Cevabı göster</b></summary>Evet — farklı PA'ya haritalanır. İzolasyon.</details>
+    <details><summary><b>Cevabı göster</b></summary>Evet. Farklı PA'lara haritalanır. Bu izolasyondur.</details>
   </li>
   <li><b>Huge Pages:</b> Neden huge page kullanılır?
-    <details><summary><b>Cevabı göster</b></summary>Büyük heap'lerde TLB entries tasarrufu → daha az TLB miss.</details>
+    <details><summary><b>Cevabı göster</b></summary>Büyük heap'lerde TLB girişi tasarrufu sağlar. Daha az TLB miss olur.</details>
   </li>
   <li><b>Copy-on-Write:</b> fork() neden çabuk?
-    <details><summary><b>Cevabı göster</b></summary>Bellek kopyalamaz — shared read-only. Yazma anında kopyalar.</details>
+    <details><summary><b>Cevabı göster</b></summary>Bellek kopyalamaz; paylaşılan salt okunur sayfa kullanır. Yazma anında kopyalar.</details>
   </li>
 </ol>
 
 
 <div class="ders-nav"><a href="/blog/mimari/data9/">← 9. Cache</a><a href="/blog/mimari/">📚 Ders ana sayfası</a><a href="/blog/mimari/data11/">11. Paralel İşleme →</a></div>
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

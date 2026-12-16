@@ -147,15 +147,15 @@
 <div class="hedef-kutu">
 <b>🎯 Bu derste öğreneceklerin</b>
 <ul>
-  <li>HTTP'nin durumsuz (stateless) olması ve bu sorunu çözen cookie/oturum mekanizması</li>
-  <li><code>setcookie</code> ile çerez yazma, <code>$_COOKIE</code> ile okuma, güvenlik bayrakları (HttpOnly, Secure, SameSite)</li>
-  <li><code>session_start</code> ve <code>$_SESSION</code> ile sunucu tarafı oturum</li>
-  <li><code>password_hash</code> / <code>password_verify</code> ile güvenli login, logout ve sayfa koruma (yetkilendirme)</li>
+  <li>HTTP durumsuzdur (stateless). Bu sorunu çerez (cookie) ve oturum mekanizması çözer.</li>
+  <li><code>setcookie</code> ile çerez yazılır, <code>$_COOKIE</code> ile okunur. Güvenlik bayrakları: HttpOnly, Secure, SameSite.</li>
+  <li><code>session_start</code> ve <code>$_SESSION</code> ile sunucu tarafında oturum kullanılır.</li>
+  <li><code>password_hash</code> ve <code>password_verify</code> ile güvenli giriş, çıkış ve sayfa koruma (yetkilendirme) yapılır.</li>
 </ul>
 </div>
 
-<h3>1. Sezgi: HTTP hafızasızdır</h3>
-<p>HTTP <b>durumsuz</b> (stateless) bir protokoldür: sunucu her isteği bağımsız değerlendirir, bir önceki isteği "hatırlamaz". Peki giriş yaptıktan sonra diğer sayfalar seni nasıl tanıyor? Cevap: <b>çerez</b> (cookie). Çerez, sunucunun tarayıcıya "bunu sakla ve bana her istekte geri gönder" dediği küçük bir ad=değer verisidir. <b>Oturum</b> (session) ise verinin kendisini <b>sunucuda</b> tutar; tarayıcıya yalnızca rastgele bir <b>oturum kimliği</b> (session ID) içeren çerez verir.</p>
+<h3>1. Temel fikir: HTTP hafızasızdır</h3>
+<p>HTTP <b>durumsuz</b> (stateless) bir protokoldür. Sunucu her isteği bağımsız değerlendirir. Bir önceki isteği hatırlamaz. Peki giriş yaptıktan sonra diğer sayfalar kullanıcıyı nasıl tanır? Bunu <b>çerez</b> (cookie) sağlar. Çerez, sunucunun tarayıcıya sakladığı ve her istekte geri göndermesini istediği küçük bir ad=değer verisidir. <b>Oturum</b> (session) ise verinin kendisini <b>sunucuda</b> tutar. Tarayıcıya yalnızca rastgele bir <b>oturum kimliği</b> (session ID) içeren çerez verilir.</p>
 
 <div class="viz-card">
   <div class="viz-title">🐘 Şekil 1 — Oturum çerezi akışı</div>
@@ -190,11 +190,11 @@ setcookie('tema', 'koyu', [
 ]);</code></pre>
 <table>
   <tr><th>Seçenek</th><th>Anlamı</th></tr>
-  <tr><td><code>expires</code></td><td>Son kullanma zamanı (saniye cinsinden Unix zamanı). 0 veya verilmezse <b>oturum çerezi</b>: tarayıcı kapanınca silinir.</td></tr>
+  <tr><td><code>expires</code></td><td>Son kullanma zamanı (saniye cinsinden Unix zamanı). 0 veya verilmezse <b>oturum çerezi</b> olur: tarayıcı kapanınca silinir.</td></tr>
   <tr><td><code>path</code> / <code>domain</code></td><td>Çerezin hangi yol ve alan adına gönderileceği</td></tr>
   <tr><td><code>secure</code></td><td>Yalnızca HTTPS bağlantısında gönderilir</td></tr>
-  <tr><td><code>httponly</code></td><td>JavaScript okuyamaz → XSS ile çerez çalınmasını zorlaştırır</td></tr>
-  <tr><td><code>samesite</code></td><td><code>Strict</code> / <code>Lax</code> / <code>None</code>: başka siteden tetiklenen isteklerde çerezin gönderilip gönderilmeyeceği (CSRF'e karşı)</td></tr>
+  <tr><td><code>httponly</code></td><td>JavaScript okuyamaz. XSS ile çerezin çalınmasını zorlaştırır.</td></tr>
+  <tr><td><code>samesite</code></td><td><code>Strict</code> / <code>Lax</code> / <code>None</code>: başka siteden tetiklenen isteklerde çerezin gönderilip gönderilmeyeceğini belirler (CSRF'e karşı)</td></tr>
 </table>
 
 <h4>Okuma ve silme</h4>
@@ -202,12 +202,12 @@ setcookie('tema', 'koyu', [
 $tema = $_COOKIE['tema'] ?? 'acik';                 // yoksa varsayılan
 // Silmek: geçmiş bir tarih ver
 setcookie('tema', '', ['expires' =&gt; time() - 3600, 'path' =&gt; '/']);</code></pre>
-<p><b>Önemli incelik:</b> <code>setcookie</code> çağrıldığı istekte <code>$_COOKIE</code> <b>değişmez</b>; çerez tarayıcıya gider ve ancak <b>bir sonraki istekte</b> geri gelir.</p>
+<p><b>Dikkat:</b> <code>setcookie</code> çağrıldığı istekte <code>$_COOKIE</code> <b>değişmez</b>. Çerez tarayıcıya gider. Çerez ancak <b>bir sonraki istekte</b> geri gelir.</p>
 <div class="anti-pattern">
   <h4>⚠️ Çereze asla güvenme</h4>
-  <p>Çerez kullanıcının bilgisayarında durur ve kullanıcı tarafından <b>değiştirilebilir</b>. <code>rol=admin</code> veya <code>kullanici_id=42</code> gibi yetki bilgilerini çerezde tutmak, herkesin kendini admin yapabilmesi demektir.</p>
+  <p>Çerez kullanıcının bilgisayarında durur. Kullanıcı çerezi <b>değiştirebilir</b>. <code>rol=admin</code> veya <code>kullanici_id=42</code> gibi yetki bilgisini çerezde tutmak, her kullanıcının kendini admin yapabilmesi anlamına gelir.</p>
   <div class="bad">setcookie('rol', 'admin');  if ($_COOKIE['rol'] === 'admin') { ... }</div>
-  <div class="good">$_SESSION['rol'] = 'admin';  // veri sunucuda, tarayıcıda sadece rastgele ID</div>
+  <div class="good">$_SESSION['rol'] = 'admin';  // veri sunucuda, tarayıcıda sadece rastgele kimlik</div>
 </div>
 
 <h3>3. Oturum (Session)</h3>
@@ -216,30 +216,30 @@ session_start();                       // her sayfanın en başında, çıktıda
 $_SESSION['sayac'] = ($_SESSION['sayac'] ?? 0) + 1;
 echo "Bu sayfayı {$_SESSION['sayac']}. kez ziyaret ediyorsun.";</code></pre>
 <ul>
-  <li><code>session_start()</code> tarayıcıdan gelen <code>PHPSESSID</code> çerezine bakar: varsa o oturumun verisini yükler, yoksa yeni bir rastgele ID üretip çerezi gönderir.</li>
-  <li><code>$_SESSION</code> normal bir dizi gibi kullanılır; betik bitince veri sunucuda (varsayılan olarak dosyada) saklanır.</li>
-  <li>Oturum verisi kullanıcı tarafından doğrudan değiştirilemez; ama oturum ID'si çalınırsa (session hijacking) saldırgan kullanıcının yerine geçebilir. Bu yüzden HTTPS + HttpOnly çerez + girişte ID yenileme şarttır.</li>
+  <li><code>session_start()</code> tarayıcıdan gelen <code>PHPSESSID</code> çerezine bakar. Çerez varsa o oturumun verisini yükler. Yoksa yeni bir rastgele kimlik üretir ve çerezi gönderir.</li>
+  <li><code>$_SESSION</code> normal bir dizi gibi kullanılır. Betik bitince veri sunucuda saklanır (varsayılan olarak dosyada).</li>
+  <li>Kullanıcı oturum verisini doğrudan değiştiremez. Ancak oturum kimliği çalınırsa (session hijacking) saldırgan kullanıcının yerine geçebilir. Bu yüzden HTTPS, HttpOnly çerez ve girişte kimlik yenileme zorunludur.</li>
 </ul>
 <table>
   <tr><th>Fonksiyon</th><th>Görev</th></tr>
-  <tr><td><code>session_regenerate_id(true)</code></td><td>Yeni ID üret, eskisini sil. <b>Girişten hemen sonra</b> çağrılır (session fixation saldırısına karşı).</td></tr>
-  <tr><td><code>unset($_SESSION['x'])</code></td><td>Tek bir değeri sil</td></tr>
-  <tr><td><code>$_SESSION = []</code> + <code>session_destroy()</code></td><td>Tüm oturumu sonlandır (logout)</td></tr>
-  <tr><td><code>session_set_cookie_params([...])</code></td><td>Oturum çerezinin bayraklarını <code>session_start</code>'tan önce ayarla</td></tr>
+  <tr><td><code>session_regenerate_id(true)</code></td><td>Yeni kimlik üretir, eskisini siler. <b>Girişten hemen sonra</b> çağrılır (session fixation saldırısına karşı).</td></tr>
+  <tr><td><code>unset($_SESSION['x'])</code></td><td>Tek bir değeri siler</td></tr>
+  <tr><td><code>$_SESSION = []</code> + <code>session_destroy()</code></td><td>Tüm oturumu sonlandırır (çıkış)</td></tr>
+  <tr><td><code>session_set_cookie_params([...])</code></td><td>Oturum çerezinin bayraklarını <code>session_start</code>'tan önce ayarlar</td></tr>
 </table>
 
 <table>
   <tr><th></th><th>Cookie</th><th>Session</th></tr>
-  <tr><td>Veri nerede?</td><td>Tarayıcıda</td><td>Sunucuda (tarayıcıda yalnızca ID)</td></tr>
-  <tr><td>Kullanıcı değiştirebilir mi?</td><td>Evet</td><td>Hayır (ID'yi değiştirebilir, veriyi değil)</td></tr>
+  <tr><td>Veri nerede?</td><td>Tarayıcıda</td><td>Sunucuda (tarayıcıda yalnızca kimlik)</td></tr>
+  <tr><td>Kullanıcı değiştirebilir mi?</td><td>Evet</td><td>Hayır (kimliği değiştirebilir, veriyi değil)</td></tr>
   <tr><td>Boyut</td><td>~4 KB / çerez</td><td>Sunucu kapasitesi kadar</td></tr>
-  <tr><td>Ömür</td><td><code>expires</code> ile uzun olabilir</td><td>Genelde tarayıcı kapanana / zaman aşımına kadar</td></tr>
+  <tr><td>Ömür</td><td><code>expires</code> ile uzun olabilir</td><td>Genelde tarayıcı kapanana veya zaman aşımına kadar</td></tr>
   <tr><td>Tipik kullanım</td><td>Tema, dil, "beni hatırla" belirteci</td><td>Giriş bilgisi, sepet, flash mesaj, CSRF token</td></tr>
 </table>
 
-<h3>4. Basit login / logout sistemi</h3>
+<h3>4. Basit giriş ve çıkış sistemi</h3>
 <h4>Şifreyi saklamak: password_hash</h4>
-<p>Şifreler veritabanında <b>asla düz metin</b> ya da <code>md5</code>/<code>sha1</code> ile saklanmaz. <code>password_hash</code> yavaş ve tuzlu (salted) bir algoritma (varsayılan bcrypt) kullanır; aynı şifre her seferinde farklı bir özet (hash) üretir. Doğrulama <code>password_verify</code> ile yapılır.</p>
+<p>Şifreler veritabanında <b>düz metin</b> olarak saklanmaz. <code>md5</code> veya <code>sha1</code> ile de saklanmaz. <code>password_hash</code>, yavaş ve tuzlu (salted) bir algoritma kullanır. Varsayılan algoritma bcrypt'tir. Aynı şifre her seferinde farklı bir özet (hash) üretir. Doğrulama <code>password_verify</code> ile yapılır.</p>
 <pre><code>&lt;?php
 $hash = password_hash("Gizli123!", PASSWORD_DEFAULT);
 echo strlen($hash), " ", substr($hash, 0, 4), "\n";   // bcrypt: 60 karakter, "$2y$" ile başlar
@@ -279,7 +279,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 &lt;/form&gt;</code></pre>
 
 <h4>Sayfa koruma (auth guard) ve yetkilendirme</h4>
-<p><b>Kimlik doğrulama</b> (authentication) "kimsin?" sorusudur; <b>yetkilendirme</b> (authorization) "buna iznin var mı?" sorusudur.</p>
+<p><b>Kimlik doğrulama</b> (authentication) "kimsin?" sorusunu yanıtlar. <b>Yetkilendirme</b> (authorization) "buna iznin var mı?" sorusunu yanıtlar.</p>
 <pre><code>&lt;?php
 // auth.php — korunan her sayfanın başında require edilir
 session_start();
@@ -310,26 +310,26 @@ exit;</code></pre>
 
 <div class="ornek">
 <h4>Örnek 1 (kolay) — Son kullanma süresi</h4>
-<p><b>Soru:</b> "Dil" çerezini 7 gün geçerli olacak şekilde yaz. <code>expires</code> değeri, şu anki zaman damgası 1 700 000 000 ise kaç olur?</p>
+<p><b>Soru:</b> "Dil" çerezini 7 gün geçerli olacak şekilde yaz. Şu anki zaman damgası 1 700 000 000 ise <code>expires</code> değeri kaç olur?</p>
 <p><b>Çözüm:</b> 7 gün = 7 × 24 × 60 × 60 = 604 800 saniye. <code>expires</code> = 1 700 000 000 + 604 800 = <b>1 700 604 800</b>.</p>
 <pre><code>&lt;?php
 setcookie('dil', 'tr', ['expires' =&gt; time() + 7 * 24 * 60 * 60, 'path' =&gt; '/', 'samesite' =&gt; 'Lax']);</code></pre>
-<div class="ipucu">💡 <code>expires</code> bir süre değil, <b>mutlak</b> bir zamandır. <code>'expires' =&gt; 604800</code> yazarsan 1970'e göre 7. gün olur ve çerez anında silinir.</div>
+<div class="ipucu">💡 <code>expires</code> bir süre değil, <b>mutlak</b> bir zamandır. <code>'expires' =&gt; 604800</code> yazarsan 1970'e göre 7. gün olur ve çerez hemen silinir.</div>
 </div>
 
 <div class="ornek">
 <h4>Örnek 2 (kolay) — Neden ilk istekte görünmüyor?</h4>
-<p><b>Soru:</b> Aşağıdaki kod ilk ziyarette "Merhaba misafir", sonraki ziyarette ne yazar?</p>
+<p><b>Soru:</b> Aşağıdaki kod ilk ziyarette "Merhaba misafir" yazar. Sonraki ziyarette ne yazar?</p>
 <pre><code>&lt;?php
 setcookie('ad', 'Ali', ['expires' =&gt; time() + 3600]);
 echo "Merhaba " . htmlspecialchars($_COOKIE['ad'] ?? 'misafir');</code></pre>
-<p><b>Çözüm:</b> İlk istekte tarayıcı henüz çerezi göndermedi → <code>$_COOKIE['ad']</code> yok → "Merhaba misafir". Yanıtla birlikte <code>Set-Cookie</code> gelir; ikinci istekte tarayıcı çerezi gönderir → <b>"Merhaba Ali"</b>.</p>
-<div class="ipucu">💡 Aynı istekte değeri kullanmak istiyorsan bir değişkende tut: <code>$ad = 'Ali'; setcookie('ad', $ad, ...);</code></div>
+<p><b>Çözüm:</b> İlk istekte tarayıcı çerezi henüz göndermedi. <code>$_COOKIE['ad']</code> yoktur. Sonuç: "Merhaba misafir". Yanıtla birlikte <code>Set-Cookie</code> gelir. İkinci istekte tarayıcı çerezi gönderir. Sonuç: <b>"Merhaba Ali"</b>.</p>
+<div class="ipucu">💡 Aynı istekte değeri kullanmak için değeri bir değişkende tut: <code>$ad = 'Ali'; setcookie('ad', $ad, ...);</code></div>
 </div>
 
 <div class="ornek">
 <h4>Örnek 3 (orta) — Oturumla alışveriş sepeti</h4>
-<p><b>Soru:</b> <code>sepet.php?ekle=5</code> her çağrıldığında 5 numaralı üründen bir adet ekle; sepetteki toplam adedi göster. Sırasıyla <code>ekle=5</code>, <code>ekle=5</code>, <code>ekle=8</code> istekleri sonrası sepet ve toplam ne olur?</p>
+<p><b>Soru:</b> <code>sepet.php?ekle=5</code> her çağrıldığında 5 numaralı üründen bir adet ekle. Sepetteki toplam adedi göster. Sırasıyla <code>ekle=5</code>, <code>ekle=5</code>, <code>ekle=8</code> istekleri sonrası sepet ve toplam ne olur?</p>
 <pre><code>&lt;?php
 session_start();
 $_SESSION['sepet'] ??= [];
@@ -339,13 +339,13 @@ if ($id) {
 }
 echo "Toplam ürün: ", array_sum($_SESSION['sepet']);</code></pre>
 <p><b>Adımlar:</b> (1) <code>[5 =&gt; 1]</code> → toplam 1. (2) <code>[5 =&gt; 2]</code> → toplam 2. (3) <code>[5 =&gt; 2, 8 =&gt; 1]</code> → toplam <b>3</b>.</p>
-<div class="ipucu">💡 Sepete fiyat koyma; fiyatı ödeme anında veritabanından oku. Oturumda yalnızca ürün ID ve adet tut. (Gerçek uygulamada ekleme GET değil POST + CSRF token ile yapılmalı.)</div>
+<div class="ipucu">💡 Sepete fiyat koyma. Fiyatı ödeme anında veritabanından oku. Oturumda yalnızca ürün kimliği ve adet tut. Gerçek uygulamada ekleme işlemi GET ile değil, POST ve CSRF token ile yapılmalıdır.</div>
 </div>
 
 <div class="ornek">
 <h4>Örnek 4 (orta) — Hareketsizlik zaman aşımı</h4>
 <p><b>Soru:</b> Kullanıcı 15 dakika işlem yapmazsa otomatik çıkış yapılsın.</p>
-<p><b>Çözüm:</b> Her istekte son etkinlik zamanını oturumda tut; fark 900 saniyeyi aşarsa oturumu sonlandır.</p>
+<p><b>Çözüm:</b> Her istekte son etkinlik zamanını oturumda tut. Fark 900 saniyeyi aşarsa oturumu sonlandır.</p>
 <pre><code>&lt;?php
 session_start();
 $limit = 15 * 60;   // 900 saniye
@@ -356,22 +356,22 @@ if (isset($_SESSION['son_etkinlik']) &amp;&amp; time() - $_SESSION['son_etkinlik
     exit;
 }
 $_SESSION['son_etkinlik'] = time();</code></pre>
-<p>Örnek: Son etkinlik 10:00:00, yeni istek 10:16:30 → fark 990 s &gt; 900 s → çıkış. 10:14:00 olsaydı fark 840 s → devam, son etkinlik güncellenir.</p>
-<div class="ipucu">💡 PHP'nin <code>session.gc_maxlifetime</code> ayarı eski oturum dosyalarını temizler ama tam zamanında değil (olasılıksal). Kesin zaman aşımı için bu kontrolü kendin yap.</div>
+<p>Örnek: Son etkinlik 10:00:00, yeni istek 10:16:30. Fark 990 s &gt; 900 s, çıkış yapılır. İstek 10:14:00'te gelseydi fark 840 s olurdu. Oturum devam eder ve son etkinlik güncellenir.</p>
+<div class="ipucu">💡 PHP'nin <code>session.gc_maxlifetime</code> ayarı eski oturum dosyalarını temizler. Ama bunu tam zamanında yapmaz (olasılıksal). Kesin zaman aşımı için bu kontrolü kendin yaz.</div>
 </div>
 
 <div class="ornek">
 <h4>Örnek 5 (zor) — Güvenli "Beni hatırla"</h4>
-<p><b>Soru:</b> Oturum kapansa bile kullanıcı 30 gün boyunca otomatik giriş yapabilsin. Çereze kullanıcı ID'si yazmak neden yanlış, doğru yöntem nedir?</p>
+<p><b>Soru:</b> Oturum kapansa bile kullanıcı 30 gün boyunca otomatik giriş yapabilsin. Çereze kullanıcı kimliği yazmak neden yanlıştır? Doğru yöntem nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li><code>setcookie('uid', 42)</code> → kullanıcı çerezi 43 yaparak başkasının hesabına girer. Yanlış.</li>
-  <li>Doğrusu: Rastgele, tahmin edilemez bir belirteç (token) üret: <code>$token = bin2hex(random_bytes(32));</code> (64 hex karakter).</li>
-  <li>Veritabanına token'ın <b>hash</b>'ini (<code>hash('sha256', $token)</code>), kullanıcı ID'sini ve son kullanma tarihini kaydet; çereze düz token'ı yaz (<code>httponly</code>, <code>secure</code>, 30 gün).</li>
-  <li>Oturum yokken çerez gelirse: <code>hash('sha256', $_COOKIE['hatirla'])</code> ile veritabanında ara, süresi geçmemişse oturumu başlat, <code>session_regenerate_id(true)</code> çağır ve <b>token'ı yenile</b> (eskisini sil — rotation).</li>
-  <li>Logout'ta veritabanındaki token silinir ve çerez geçmiş tarihle temizlenir.</li>
+  <li><code>setcookie('uid', 42)</code> yazılırsa kullanıcı çerezi 43 yapar ve başkasının hesabına girer. Bu yanlıştır.</li>
+  <li>Doğrusu: rastgele ve tahmin edilemez bir belirteç (token) üret. <code>$token = bin2hex(random_bytes(32));</code> (64 hex karakter).</li>
+  <li>Veritabanına token'ın <b>hash</b>'ini (<code>hash('sha256', $token)</code>), kullanıcı kimliğini ve son kullanma tarihini kaydet. Çereze düz token'ı yaz (<code>httponly</code>, <code>secure</code>, 30 gün).</li>
+  <li>Oturum yokken çerez gelirse: <code>hash('sha256', $_COOKIE['hatirla'])</code> ile veritabanında ara. Süresi geçmemişse oturumu başlat. <code>session_regenerate_id(true)</code> çağır. Token'ı yenile: eskisini sil (rotation).</li>
+  <li>Çıkışta veritabanındaki token silinir. Çerez geçmiş bir tarihle temizlenir.</li>
 </ol>
-<div class="ipucu">💡 Token'ın kendisini değil hash'ini saklamak, veritabanı sızsa bile saldırganın çerez üretememesini sağlar (şifrelerdeki mantığın aynısı).</div>
+<div class="ipucu">💡 Token'ın kendisini değil, hash'ini saklarsın. Veritabanı sızsa bile saldırgan geçerli çerez üretemez. Bu, şifrelerdeki mantığın aynısıdır.</div>
 </div>
 
 
@@ -380,25 +380,25 @@ $_SESSION['son_etkinlik'] = time();</code></pre>
   <li>Kullanıcının seçtiği temayı (acik/koyu) 1 yıl saklayan ve yalnızca bu iki değeri kabul eden kodu yaz.
     <details><summary>Cevabı göster</summary><code>$t = $_GET['tema'] ?? ''; if (in_array($t, ['acik','koyu'], true)) setcookie('tema', $t, ['expires' =&gt; time() + 365*24*3600, 'path' =&gt; '/', 'samesite' =&gt; 'Lax']);</code></details>
   </li>
-  <li>"Flash mesaj" nedir, oturumla nasıl yapılır?
-    <details><summary>Cevabı göster</summary>Yalnızca bir kez gösterilen mesaj. Yönlendirmeden önce <code>$_SESSION['flash'] = 'Kaydedildi';</code>, sonraki sayfada <code>$m = $_SESSION['flash'] ?? null; unset($_SESSION['flash']);</code> ve göster.</details>
+  <li>Flash mesaj nedir? Oturumla nasıl yapılır?
+    <details><summary>Cevabı göster</summary>Flash mesaj yalnızca bir kez gösterilen mesajdır. Yönlendirmeden önce <code>$_SESSION['flash'] = 'Kaydedildi';</code> yaz. Sonraki sayfada <code>$m = $_SESSION['flash'] ?? null; unset($_SESSION['flash']);</code> kodunu çalıştır ve mesajı göster.</details>
   </li>
-  <li>Login hata mesajında "Bu e-posta kayıtlı değil" demek neden kötü bir fikirdir?
+  <li>Giriş hata mesajında "Bu e-posta kayıtlı değil" demek neden kötü bir fikirdir?
     <details><summary>Cevabı göster</summary>Saldırgana hangi e-postaların kayıtlı olduğunu öğretir (user enumeration). Genel mesaj kullan: "E-posta veya şifre hatalı."</details>
   </li>
   <li><code>session_start()</code> çağrısından önce <code>echo "x";</code> yazılırsa ne olur?
-    <details><summary>Cevabı göster</summary>Çerez header'ı gönderilemez: "Session cannot be started after headers have already been sent" uyarısı; oturum çalışmaz.</details>
+    <details><summary>Cevabı göster</summary>Çerez header'ı gönderilemez. "Session cannot be started after headers have already been sent" uyarısı çıkar. Oturum çalışmaz.</details>
   </li>
 </ol>
 
 <div class="ozet-kutu">
 <b>📌 Özet</b>
 <ul>
-  <li>HTTP durumsuzdur; çerezler tarayıcıda, oturum verisi sunucuda saklanır.</li>
-  <li><code>setcookie</code> çıktıdan önce çağrılır; değer ancak sonraki istekte <code>$_COOKIE</code>'de görünür. Bayraklar: <code>httponly</code>, <code>secure</code>, <code>samesite</code>.</li>
-  <li>Yetki bilgisini asla çerezde tutma; <code>$_SESSION</code> kullan.</li>
-  <li>Login: <code>password_verify</code> → <code>session_regenerate_id(true)</code> → <code>$_SESSION</code>'a kullanıcı → PRG yönlendirme.</li>
-  <li>Logout: <code>$_SESSION = []</code>, çerezi sil, <code>session_destroy()</code>.</li>
+  <li>HTTP durumsuzdur. Çerezler tarayıcıda, oturum verisi sunucuda saklanır.</li>
+  <li><code>setcookie</code> çıktıdan önce çağrılır. Değer yalnızca sonraki istekte <code>$_COOKIE</code> içinde görünür. Bayraklar: <code>httponly</code>, <code>secure</code>, <code>samesite</code>.</li>
+  <li>Yetki bilgisini çerezde tutma. <code>$_SESSION</code> kullan.</li>
+  <li>Giriş: <code>password_verify</code>, sonra <code>session_regenerate_id(true)</code>, sonra <code>$_SESSION</code>'a kullanıcı bilgisi, sonra PRG yönlendirme.</li>
+  <li>Çıkış: <code>$_SESSION = []</code>, çerezi sil, <code>session_destroy()</code>.</li>
 </ul>
 </div>
 
@@ -409,7 +409,7 @@ $_SESSION['son_etkinlik'] = time();</code></pre>
 </div>
 
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

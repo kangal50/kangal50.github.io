@@ -15,18 +15,18 @@
 <ul>
 <li>Asenkron (eşzamansız) kodun neden gerekli olduğunu event loop üzerinden açıklamak</li>
 <li>Error-first callback desenini ve “callback hell” sorununu tanımak</li>
-<li>Promise oluşturmak, zincirlemek; <code>Promise.all / allSettled / race / any</code> farkını bilmek</li>
+<li>Promise oluşturmak ve zincirlemek; <code>Promise.all / allSettled / race / any</code> farkını bilmek</li>
 <li><code>async/await</code> ile sıralı ve paralel çalışmayı bilinçli seçmek, hataları <code>try/catch</code> ile yakalamak</li>
-<li>Mikro görev / makro görev sırasını tahmin etmek</li>
+<li>Mikro görev ve makro görev sırasını tahmin etmek</li>
 </ul></div>
 
-<h2>1. Sezgi: Garson benzetmesi</h2>
-<p>Node.js tek bir JavaScript iş parçacığında (thread) çalışır (bkz. Ders 1). Bir restoranda tek garson olduğunu düşün: Garson bir masanın siparişini mutfağa iletip <i>yemek pişene kadar mutfak kapısında beklerse</i> diğer masalar aç kalır. Bunun yerine siparişi bırakır, diğer masalara bakar; yemek hazır olunca mutfak onu çağırır.</p>
-<p>İşte <b>asenkron programlama</b> budur: Disk okuma, veritabanı sorgusu, HTTP isteği gibi <b>I/O</b> (girdi/çıktı) işlemleri başlatılır, beklenmez; işlem bitince sonucu işleyecek kod (callback, Promise) daha sonra çalıştırılır. Bu sayede tek thread binlerce eşzamanlı bağlantıya hizmet edebilir.</p>
-<div class="tip-box"><b>💡 Neden önemli?</b> <code>fs.readFileSync</code> gibi senkron (bloklayan) bir çağrı 200 ms sürerse, o 200 ms boyunca sunucu <b>hiçbir</b> isteğe cevap veremez. Backend'de I/O her zaman asenkron yapılmalıdır.</div>
+<h2>1. Asenkron programlama nedir?</h2>
+<p>Node.js tek bir JavaScript iş parçacığında (thread) çalışır (bkz. Ders 1). Bu iş parçacığı yavaş bir işlemi beklerse, diğer istekler de beklemek zorunda kalır.</p>
+<p>Bu yüzden <b>asenkron programlama</b> kullanılır. <b>I/O</b> (girdi/çıktı) işlemleri başlatılır ama beklenmez. Disk okuma, veritabanı sorgusu ve HTTP isteği bu işlemlere örnektir. İşlem bitince sonucu işleyen kod (callback, Promise) çalışır. Böylece tek iş parçacığı binlerce eşzamanlı bağlantıya hizmet eder.</p>
+<div class="tip-box"><b>💡 Neden önemli?</b> <code>fs.readFileSync</code> gibi senkron (bloklayan) bir çağrı 200 ms sürerse, bu süre boyunca sunucu hiçbir isteğe cevap veremez. Backend'de I/O işlemleri her zaman asenkron yapılmalıdır.</div>
 
 <h2>2. Callback deseni</h2>
-<p><b>Callback</b>, bir fonksiyona argüman olarak verilen ve iş bitince çağrılan fonksiyondur. Node'un çekirdek API'leri <b>error-first callback</b> kullanır: ilk parametre hata (yoksa <code>null</code>), ikincisi sonuçtur.</p>
+<p><b>Callback</b>, bir fonksiyona argüman olarak verilen ve iş bittiğinde çağrılan fonksiyondur. Node'un çekirdek API'leri <b>error-first callback</b> kullanır. İlk parametre hatadır (hata yoksa <code>null</code>). İkinci parametre sonuçtur.</p>
 <pre>const fs = require('fs');
 
 fs.readFile('config.json', 'utf8', (err, data) =&gt; {
@@ -39,7 +39,7 @@ fs.readFile('config.json', 'utf8', (err, data) =&gt; {
 console.log('Bu satır dosya okunmadan ÖNCE yazılır');</pre>
 
 <h3>Callback hell (piramit)</h3>
-<p>Birbirine bağımlı işlemler callback ile yazılınca kod sağa doğru kayar, hata kontrolü her seviyede tekrar eder:</p>
+<p>Birbirine bağımlı işlemler callback ile yazılınca kod sağa doğru kayar. Hata kontrolü her seviyede tekrarlanır:</p>
 <pre>getUser(id, (err, user) =&gt; {
   if (err) return done(err);
   getOrders(user.id, (err, orders) =&gt; {
@@ -55,7 +55,7 @@ console.log('Bu satır dosya okunmadan ÖNCE yazılır');</pre>
 });</pre>
 
 <h2>3. Promise</h2>
-<p><b>Promise</b>, “ileride tamamlanacak bir değerin” nesnesidir. Üç durumu vardır: <b>pending</b> (bekliyor), <b>fulfilled</b> (başarılı, değer var), <b>rejected</b> (başarısız, hata var). Bir kez fulfilled/rejected olan Promise (<i>settled</i>) bir daha değişmez.</p>
+<p><b>Promise</b>, ileride tamamlanacak bir değeri temsil eden nesnedir. Üç durumu vardır: <b>pending</b> (bekliyor), <b>fulfilled</b> (başarılı, değer var) ve <b>rejected</b> (başarısız, hata var). Bir kez fulfilled veya rejected olan Promise (<i>settled</i>) bir daha değişmez.</p>
 <pre>function wait(ms, value) {
   return new Promise((resolve, reject) =&gt; {
     if (ms &lt; 0) return reject(new Error('Negatif süre'));
@@ -93,7 +93,7 @@ await fsp.readFile('a.txt', 'utf8');             // async fonksiyon içinde (CJS
 </table>
 
 <h2>5. async / await</h2>
-<p><code>async</code> fonksiyon <b>her zaman Promise döndürür</b>. İçinde <code>await</code>, Promise sonuçlanana kadar <i>o fonksiyonun</i> devamını askıya alır (thread'i bloklamaz; event loop başka işlere devam eder).</p>
+<p><code>async</code> fonksiyon her zaman Promise döndürür. Fonksiyon içinde <code>await</code> kullanılır. Promise sonuçlanana kadar o fonksiyonun devamı durur. Thread bloklanmaz; event loop başka işlere devam eder.</p>
 <pre>async function faturaGonder(id) {
   try {
     const user    = await getUser(id);
@@ -116,10 +116,10 @@ const c = await wait(300, 'C');
 
 // PARALEL: toplam ≈ max(100, 200, 300) = 300 ms
 const [a2, b2, c2] = await Promise.all([wait(100,'A'), wait(200,'B'), wait(300,'C')]);</pre>
-<p>Kural: Bir işlem diğerinin <b>sonucuna ihtiyaç duyuyorsa</b> sıralı; değilse paralel çalıştır.</p>
+<p>Kural: Bir işlem diğerinin <b>sonucuna ihtiyaç duyuyorsa</b> sıralı çalıştırın. İhtiyaç duymuyorsa paralel çalıştırın.</p>
 
 <h2>6. Mikro görev ve makro görev sırası</h2>
-<p>Event loop her makro görevden (timer, I/O callback, setImmediate) sonra iki kuyruğu tamamen boşaltır: önce <code>process.nextTick</code> kuyruğu, sonra <b>microtask</b> kuyruğu (Promise <code>then/catch/finally</code>, <code>await</code> devamları). Sonra sıradaki <b>macrotask</b>'a geçer.</p>
+<p>Event loop her makro görevden (timer, I/O callback, setImmediate) sonra iki kuyruğu tamamen boşaltır. Önce <code>process.nextTick</code> kuyruğu çalışır. Sonra <b>microtask</b> kuyruğu çalışır. Microtask kuyruğunda Promise <code>then/catch/finally</code> ve <code>await</code> devamları bulunur. Ardından sıradaki <b>macrotask</b> çalışır.</p>
 <table>
 <tr><th>Öncelik</th><th>Kuyruk</th><th>Örnek</th></tr>
 <tr><td>1</td><td>Senkron kod (call stack)</td><td><code>console.log</code></td></tr>
@@ -130,10 +130,10 @@ const [a2, b2, c2] = await Promise.all([wait(100,'A'), wait(200,'B'), wait(300,'
 
 <h2>7. Hata yönetimi kuralları</h2>
 <ul>
-<li>Her Promise zincirinin sonunda <code>.catch</code> olmalı veya <code>await</code> bir <code>try/catch</code> içinde olmalı.</li>
-<li>Yakalanmayan reddedilmiş Promise'ler (<b>unhandled rejection</b>) Node 15+'da süreci sonlandırır. Son savunma hattı: <code>process.on('unhandledRejection', ...)</code> ile logla ve kontrollü kapan.</li>
-<li><code>throw</code> yalnızca <code>Error</code> nesnesi olmalı (stack trace için): <code>throw new Error('...')</code>.</li>
-<li>Express 4'te async route içindeki hata kendiliğinden error middleware'e gitmez; <code>try/catch</code> + <code>next(err)</code> gerekir (Express 5 bunu otomatik yapar).</li>
+<li>Her Promise zincirinin sonunda <code>.catch</code> bulunmalıdır. Ya da <code>await</code> bir <code>try/catch</code> içinde yazılmalıdır.</li>
+<li>Yakalanmayan reddedilmiş Promise'ler (<b>unhandled rejection</b>) Node 15+ sürümünde süreci sonlandırır. Son savunma hattı olarak <code>process.on('unhandledRejection', ...)</code> kullanın. Hatayı loglayın ve kontrollü kapanın.</li>
+<li><code>throw</code> yalnızca <code>Error</code> nesnesi olmalıdır (stack trace için): <code>throw new Error('...')</code>.</li>
+<li>Express 4'te async route içindeki hata kendiliğinden error middleware'e gitmez. <code>try/catch</code> ve <code>next(err)</code> gerekir. Express 5 bunu otomatik yapar.</li>
 </ul>
 
 <h2>✍️ Çözümlü Örnekler</h2>
@@ -148,10 +148,10 @@ process.nextTick(() =&gt; console.log('5: nextTick'));
 console.log('6: senkron son');</pre>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>Önce tüm senkron kod: <b>1</b>, <b>6</b>.</li>
-<li>Call stack boşalınca nextTick kuyruğu: <b>5</b>.</li>
-<li>Sonra microtask kuyruğu: <b>4</b>.</li>
-<li>Son olarak macrotask'lar: <b>2</b> ve <b>3</b>. Ana modülde <code>setTimeout(…,0)</code> ile <code>setImmediate</code> arasındaki sıra <b>garanti değildir</b> (timer'ın 1 ms eşiğinin döngü başladığında dolup dolmadığına bağlıdır).</li>
+<li>Önce tüm senkron kod çalışır: <b>1</b> ve <b>6</b>.</li>
+<li>Call stack boşalınca nextTick kuyruğu çalışır: <b>5</b>.</li>
+<li>Sonra microtask kuyruğu çalışır: <b>4</b>.</li>
+<li>Son olarak macrotask'lar çalışır: <b>2</b> ve <b>3</b>. Ana modülde <code>setTimeout(…,0)</code> ile <code>setImmediate</code> arasındaki sıra <b>garanti değildir</b>. Timer'ın 1 ms eşiğinin döngü başladığında dolup dolmadığına bağlıdır.</li>
 </ol>
 <pre>1: senkron başlangıç
 6: senkron son
@@ -160,10 +160,10 @@ console.log('6: senkron son');</pre>
 3: setImmediate      ← bu iki satırın sırası
 2: setTimeout        ← çalıştırmadan çalıştırmaya değişebilir</pre>
 <p class="res"><b>Sonuç:</b> 1 → 6 → 5 → 4 → (2, 3 belirsiz sırada). Node 26 ile yapılan denemede yukarıdaki çıktı alındı.</p>
-<p class="hint">💡 İpucu: Bir I/O callback'inin <i>içinde</i> çağrılırsa <code>setImmediate</code> her zaman <code>setTimeout(…,0)</code>'dan önce çalışır, çünkü döngü I/O fazından hemen sonra check fazına geçer.</p></div>
+<p class="hint">💡 İpucu: Bir I/O callback'inin <i>içinde</i> çağrılırsa <code>setImmediate</code> her zaman <code>setTimeout(…,0)</code>'dan önce çalışır. Döngü I/O fazından hemen sonra check fazına geçer.</p></div>
 
 <div class="ex"><h3>Örnek 2 (kolay) — Callback'ten Promise'e</h3>
-<p class="q">Soru: <code>fs.readFile</code>'ı saran ve Promise döndüren bir <code>oku(path)</code> fonksiyonu yaz. Var olmayan bir dosya okununca ne olur?</p>
+<p class="q">Soru: <code>fs.readFile</code>'ı saran ve Promise döndüren bir <code>oku(path)</code> fonksiyonu yazın. Var olmayan bir dosya okunursa ne olur?</p>
 <p><b>Çözüm:</b></p>
 <pre>const fs = require('fs');
 
@@ -178,40 +178,40 @@ function oku(path) {
 
 oku('/yok.txt').catch(e =&gt; console.log('hata kodu:', e.code));</pre>
 <ol>
-<li>Promise constructor'ı, callback'in iki dalını <code>resolve</code>/<code>reject</code>'e bağlar.</li>
-<li>Dosya yoksa Node, <code>code: 'ENOENT'</code> (Error NO ENTry) içeren bir hata verir; bu <code>reject</code> ile <code>catch</code>'e ulaşır.</li>
+<li>Promise constructor'ı, callback'in iki dalını <code>resolve</code> ve <code>reject</code>'e bağlar.</li>
+<li>Dosya yoksa Node, <code>code: 'ENOENT'</code> (Error NO ENTry) içeren bir hata verir. Bu hata <code>reject</code> ile <code>catch</code>'e ulaşır.</li>
 </ol>
 <p class="res"><b>Sonuç:</b> <code>hata kodu: ENOENT</code> yazılır. Aynı işi tek satırda <code>util.promisify(fs.readFile)</code> veya <code>require('fs/promises').readFile</code> yapar.</p>
-<p class="hint">⚠️ Sık hata: <code>if (err) reject(err);</code> deyip <code>return</code> yazmamak. Promise zaten settled olduğu için sonraki <code>resolve</code> etkisizdir ama callback desenlerinde bu hata çift cevaba (“headers already sent”) yol açar.</p></div>
+<p class="hint">⚠️ Dikkat: Sık hata, <code>if (err) reject(err);</code> yazıp <code>return</code> yazmamaktır. Promise zaten settled olduğu için sonraki <code>resolve</code> etkisizdir. Ancak callback desenlerinde bu hata çift cevaba (“headers already sent”) yol açar.</p></div>
 
 <div class="ex"><h3>Örnek 3 (orta) — Sıralı ve paralel süre hesabı</h3>
-<p class="q">Soru: <code>wait(ms, v)</code> 100, 200 ve 300 ms bekleyen üç işlem için sıralı <code>await</code> ve <code>Promise.all</code> sürelerini hesapla. Bu üç işlem bağımsız DB sorgularıysa saniyede 50 istek gelen bir endpoint'te ne kazanırız?</p>
+<p class="q">Soru: <code>wait(ms, v)</code> 100, 200 ve 300 ms bekleyen üç işlem için sıralı <code>await</code> ve <code>Promise.all</code> sürelerini hesaplayın. Bu üç işlem bağımsız DB sorgularıysa, saniyede 50 istek gelen bir endpoint'te ne kazanılır?</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Sıralı: her <code>await</code> bir öncekinin bitmesini bekler → 100 + 200 + 300 = <b>600 ms</b>.</li>
-<li>Paralel: üç zamanlayıcı aynı anda başlar, en uzun olan belirler → max(100, 200, 300) = <b>300 ms</b>.</li>
-<li>İstek başına kazanç 300 ms; 50 istek/s için kullanıcıların toplam bekleme süresi saniyede 50 × 0,3 = 15 s daha az olur. Gecikme (latency) yarıya iner.</li>
+<li>Paralel: üç zamanlayıcı aynı anda başlar. En uzun olan süreyi belirler → max(100, 200, 300) = <b>300 ms</b>.</li>
+<li>İstek başına kazanç 300 ms. 50 istek/s için kullanıcıların toplam bekleme süresi saniyede 50 × 0,3 = 15 s azalır. Gecikme (latency) yarıya iner.</li>
 </ol>
 <pre>sıralı [ 'A', 'B', 'C' ] 600 ms
 paralel [ 'A', 'B', 'C' ] 300 ms</pre>
 <p class="res"><b>Sonuç:</b> 600 ms → 300 ms (ölçüm sonucu 100 ms'ye yuvarlanarak doğrulandı). <code>Promise.all</code> sonuçları tamamlanma sırasına değil, <b>giriş sırasına</b> göre döndürür.</p>
-<p class="hint">💡 İpucu: Paralellik CPU'yu değil beklemeyi çakıştırır. Üç işlem CPU-yoğun (ör. büyük JSON parse) olsaydı tek thread'de yine sırayla çalışırdı.</p></div>
+<p class="hint">💡 İpucu: Paralellik CPU'yu değil, beklemeyi çakıştırır. Üç işlem CPU yoğun olsaydı (ör. büyük JSON parse) tek thread'de yine sırayla çalışırdı.</p></div>
 
 <div class="ex"><h3>Örnek 4 (orta) — Dört kombinatorun farkı</h3>
-<p class="q">Soru: <code>yavaş</code> (300 ms, başarılı), <code>hızlı-hata</code> (100 ms, reject), <code>orta</code> (200 ms, başarılı) Promise'leri için <code>all</code>, <code>allSettled</code>, <code>race</code>, <code>any</code> ne döndürür?</p>
-<p><b>Çözüm:</b> Zaman çizelgesini çiz: t=100 ms hata, t=200 ms “orta”, t=300 ms “yavaş”.</p>
+<p class="q">Soru: <code>yavaş</code> (300 ms, başarılı), <code>hızlı-hata</code> (100 ms, reject) ve <code>orta</code> (200 ms, başarılı) Promise'leri için <code>all</code>, <code>allSettled</code>, <code>race</code> ve <code>any</code> ne döndürür?</p>
+<p><b>Çözüm:</b> Zaman çizelgesini çizin: t=100 ms hata, t=200 ms “orta”, t=300 ms “yavaş”.</p>
 <ol>
-<li><b>all:</b> İlk hata anında (t=100) reject → <code>Error: hızlı-hata</code>.</li>
+<li><b>all:</b> İlk hata anında (t=100) reject olur → <code>Error: hızlı-hata</code>.</li>
 <li><b>allSettled:</b> Hepsini bekler (t=300) → <code>[{fulfilled,'yavaş'}, {rejected,hızlı-hata}, {fulfilled,'orta'}]</code> (giriş sırası).</li>
-<li><b>race:</b> İlk <i>biten</i> hata olduğu için (t=100) reject → <code>hızlı-hata</code>.</li>
+<li><b>race:</b> İlk <i>biten</i> hata olduğu için (t=100) reject olur → <code>hızlı-hata</code>.</li>
 <li><b>any:</b> Hataları atlar, ilk <i>başarılıyı</i> alır (t=200) → <code>'orta'</code>.</li>
 </ol>
 <pre>all -&gt; hızlı-hata
 allSettled -&gt; ["yavaş","HATA:hızlı-hata","orta"]
 race -&gt; reject: hızlı-hata
 any -&gt; orta</pre>
-<p class="res"><b>Sonuç:</b> Yukarıdaki gibi (Node ile çalıştırılarak doğrulandı). Hepsi reject olsaydı <code>any</code>, <code>.errors</code> dizisi taşıyan bir <code>AggregateError</code> fırlatırdı.</p>
-<p class="hint">⚠️ Sık hata: <code>Promise.all</code> reject olduğunda diğer işlemler <b>iptal edilmez</b>; arka planda çalışmaya devam ederler. Sadece sonuçları yok sayılır.</p></div>
+<p class="res"><b>Sonuç:</b> Yukarıdaki gibidir (Node ile çalıştırılarak doğrulandı). Hepsi reject olursa <code>any</code>, <code>.errors</code> dizisi taşıyan bir <code>AggregateError</code> fırlatır.</p>
+<p class="hint">⚠️ Dikkat: <code>Promise.all</code> reject olduğunda diğer işlemler <b>iptal edilmez</b>. Arka planda çalışmaya devam ederler. Yalnızca sonuçları yok sayılır.</p></div>
 
 <div class="ex"><h3>Örnek 5 (zor) — forEach + async tuzağı</h3>
 <p class="q">Soru: Aşağıdaki kodda ilk <code>console.log</code> neden boş dizi yazar? Nasıl düzeltilir?</p>
@@ -220,19 +220,19 @@ ids.forEach(async id =&gt; { await wait(50); out.push(id); });
 console.log('forEach sonrası:', out);   // ?</pre>
 <p><b>Çözüm:</b></p>
 <ol>
-<li><code>forEach</code>, callback'in döndürdüğü Promise'i <b>beklemez</b>; üç async fonksiyonu başlatır ve hemen döner.</li>
-<li>Bu noktada hiçbir <code>wait(50)</code> bitmemiştir → <code>out</code> boştur: <code>[]</code>.</li>
-<li>Düzeltme 1 (sıralı): <code>for (const id of ids) { await wait(10); out.push(id * 10); }</code> (her adım bir öncekinin bitmesini bekler)</li>
+<li><code>forEach</code>, callback'in döndürdüğü Promise'i <b>beklemez</b>. Üç async fonksiyonu başlatır ve hemen döner.</li>
+<li>Bu noktada hiçbir <code>wait(50)</code> bitmemiştir. Bu yüzden <code>out</code> boştur: <code>[]</code>.</li>
+<li>Düzeltme 1 (sıralı): <code>for (const id of ids) { await wait(10); out.push(id * 10); }</code>. Her adım bir öncekinin bitmesini bekler.</li>
 <li>Düzeltme 2 (paralel, sıra korunur): <code>const res = await Promise.all(ids.map(async id =&gt; { ...; return id * 100; }))</code></li>
 </ol>
 <pre>forEach sonrası: []
 for...of sonrası: [ 10, 20, 30 ]
 map+all: [ 100, 200, 300 ]</pre>
-<p class="res"><b>Sonuç:</b> <code>forEach</code> async-farkında değildir; <code>for...of</code> veya <code>map + Promise.all</code> kullan. (map'te bekleme süreleri 30/20/10 ms olacak şekilde ters verilse bile sonuç sırası <code>[100,200,300]</code> kalır.)</p>
-<p class="hint">💡 Aynı tuzak <code>filter</code> ve <code>reduce</code> için de geçerlidir: async callback Promise döndürür; <code>filter</code> için Promise her zaman “truthy”dir, <code>reduce</code>'ta ise akümülatör bir Promise'e dönüşür.</p></div>
+<p class="res"><b>Sonuç:</b> <code>forEach</code> async işlemleri beklemez. <code>for...of</code> veya <code>map + Promise.all</code> kullanın. (map'te bekleme süreleri 30/20/10 ms olacak şekilde ters verilse bile sonuç sırası <code>[100,200,300]</code> kalır.)</p>
+<p class="hint">💡 İpucu: Aynı tuzak <code>filter</code> ve <code>reduce</code> için de geçerlidir. Async callback Promise döndürür. <code>filter</code> için Promise her zaman “truthy” değerdir. <code>reduce</code>'ta ise akümülatör bir Promise'e dönüşür.</p></div>
 
 <div class="ex"><h3>Örnek 6 (zor) — Timeout ve yeniden deneme (retry)</h3>
-<p class="q">Soru: (a) Bir Promise 200 ms içinde bitmezse “Zaman aşımı” hatası veren <code>timeout(p, ms)</code>; (b) başarısız olursa üstel bekleme (100, 200 ms…) ile en çok 3 kez deneyen <code>retry(fn)</code> yaz.</p>
+<p class="q">Soru: (a) Bir Promise 200 ms içinde bitmezse “Zaman aşımı” hatası veren <code>timeout(p, ms)</code> fonksiyonunu yazın. (b) Başarısız olursa üstel bekleme (100, 200 ms…) ile en çok 3 kez deneyen <code>retry(fn)</code> fonksiyonunu yazın.</p>
 <pre>function timeout(p, ms) {
   let t;
   const zamanlayici = new Promise((_, rej) =&gt; {
@@ -253,10 +253,10 @@ async function retry(fn, n = 3, delay = 100) {
   }
 }</pre>
 <ol>
-<li><code>race</code>: Asıl iş ile “sonra reject eden” zamanlayıcıyı yarıştırır; hangisi önce biterse sonuç odur.</li>
-<li><code>finally(clearTimeout)</code>: İş erken biterse zamanlayıcı temizlenir; yoksa süreç gereksiz yere 200 ms açık kalır.</li>
-<li>Retry: <code>return await</code> sayesinde hata aynı <code>try</code> içinde yakalanır. Bekleme <code>delay × 2<sup>i−1</sup></code> → 1. hatadan sonra 100 ms, 2.'den sonra 200 ms.</li>
-<li>İlk iki deneme hata verip üçüncüsü başarılı olan bir fonksiyonla toplam ek bekleme 100 + 200 = 300 ms'dir.</li>
+<li><code>race</code>: Asıl işi ve “sonra reject eden” zamanlayıcıyı yarıştırır. Hangisi önce biterse sonuç odur.</li>
+<li><code>finally(clearTimeout)</code>: İş erken biterse zamanlayıcı temizlenir. Temizlenmezse süreç gereksiz yere 200 ms açık kalır.</li>
+<li>Retry: <code>return await</code> sayesinde hata aynı <code>try</code> içinde yakalanır. Bekleme <code>delay × 2<sup>i−1</sup></code> formülüyle hesaplanır. 1. hatadan sonra 100 ms, 2. hatadan sonra 200 ms beklenir.</li>
+<li>İlk iki deneme hata verip üçüncüsü başarılı olursa toplam ek bekleme 100 + 200 = 300 ms olur.</li>
 </ol>
 <pre>Zaman aşımı: 200ms
 zamanında
@@ -264,35 +264,36 @@ deneme 1 başarısız: ECONNRESET
 deneme 2 başarısız: ECONNRESET
 sonuç: bağlandı</pre>
 <p class="res"><b>Sonuç:</b> Çıktı Node ile doğrulandı.</p>
-<p class="hint">⚠️ Sık hata: <code>return fn(i)</code> (await'siz) yazmak. O zaman reddedilen Promise doğrudan çağırana gider ve <code>catch</code> hiç çalışmaz; retry bozulur.</p></div>
+<p class="hint">⚠️ Dikkat: <code>return fn(i)</code> yazıp <code>await</code> kullanmayın. Bu durumda reddedilen Promise doğrudan çağırana gider ve <code>catch</code> hiç çalışmaz. Retry bozulur.</p></div>
 
 <h2>📝 Alıştırmalar</h2>
 <ol>
 <li><code>async function f(){ return 5; }</code> — <code>f()</code> ne döndürür?
-<details><summary>Cevabı göster</summary><code>Promise&lt;5&gt;</code> (fulfilled, değeri 5). Değeri almak için <code>await f()</code> veya <code>f().then(...)</code>.</details></li>
-<li>Kullanıcı profili, son 10 sipariş ve bildirim sayısı birbirinden bağımsız üç sorguyla geliyor (80, 120, 50 ms). Sıralı ve paralel toplam süre?
+<details><summary>Cevabı göster</summary><code>Promise&lt;5&gt;</code> (fulfilled, değeri 5). Değeri almak için <code>await f()</code> veya <code>f().then(...)</code> kullanın.</details></li>
+<li>Kullanıcı profili, son 10 sipariş ve bildirim sayısı birbirinden bağımsız üç sorguyla gelir (80, 120 ve 50 ms). Sıralı ve paralel toplam süre nedir?
 <details><summary>Cevabı göster</summary>Sıralı: 80+120+50 = 250 ms. Paralel (<code>Promise.all</code>): max = 120 ms.</details></li>
-<li>100 kullanıcıya e-posta atıyorsun; birkaçı başarısız olsa bile hangilerinin gittiğini raporlamak istiyorsun. Hangi kombinatoru seçersin?
-<details><summary>Cevabı göster</summary><code>Promise.allSettled</code>: hiç reject olmaz, her biri için <code>{status, value|reason}</code> verir.</details></li>
-<li><code>console.log('A'); setTimeout(()=&gt;console.log('B')); Promise.resolve().then(()=&gt;console.log('C')); console.log('D');</code> çıktısı?
-<details><summary>Cevabı göster</summary>A, D, C, B (senkron → microtask → macrotask).</details></li>
-<li>Express 4'te <code>app.get('/u', async (req,res)=&gt;{ throw new Error('x'); })</code> neden sunucuyu askıda bırakır / unhandled rejection üretir? Düzelt.
-<details><summary>Cevabı göster</summary>Express 4 handler'ın döndürdüğü Promise'i izlemez. Çözüm: <code>try { ... } catch (e) { next(e); }</code> ya da <code>const ah = fn =&gt; (req,res,next) =&gt; Promise.resolve(fn(req,res,next)).catch(next);</code> sarmalayıcısı. Express 5 bunu kendisi yapar.</details></li>
+<li>100 kullanıcıya e-posta gönderiyorsunuz. Birkaçı başarısız olsa bile hangilerinin gittiğini raporlamak istiyorsunuz. Hangi kombinatoru seçersiniz?
+<details><summary>Cevabı göster</summary><code>Promise.allSettled</code>. Hiç reject olmaz ve her biri için <code>{status, value|reason}</code> verir.</details></li>
+<li><code>console.log('A'); setTimeout(()=&gt;console.log('B')); Promise.resolve().then(()=&gt;console.log('C')); console.log('D');</code> çıktısı nedir?
+<details><summary>Cevabı göster</summary>A, D, C, B (senkron, microtask, macrotask sırasıyla).</details></li>
+<li>Express 4'te <code>app.get('/u', async (req,res)=&gt;{ throw new Error('x'); })</code> neden sunucuyu askıda bırakır veya unhandled rejection üretir? Düzeltin.
+<details><summary>Cevabı göster</summary>Express 4, handler'ın döndürdüğü Promise'i izlemez. Çözüm: <code>try { ... } catch (e) { next(e); }</code> kullanın. Alternatif olarak <code>const ah = fn =&gt; (req,res,next) =&gt; Promise.resolve(fn(req,res,next)).catch(next);</code> sarmalayıcısını yazın. Express 5 bunu kendisi yapar.</details></li>
 </ol>
 
 <div class="sum-box"><b>📌 Özet</b>
 <ul>
-<li>I/O asenkron yapılır ki tek thread bloklanmasın.</li>
-<li>Callback (error-first) → Promise (then/catch) → async/await: aynı fikrin giderek okunaklı halleri.</li>
-<li>Bağımsız işler: <code>Promise.all</code>; hata toleransı: <code>allSettled</code>; timeout: <code>race</code>; ilk başarılı: <code>any</code>.</li>
-<li>Sıra: senkron → nextTick → microtask (Promise) → macrotask (timer, setImmediate, I/O).</li>
-<li><code>forEach</code> async'i beklemez; <code>for...of</code> veya <code>map + Promise.all</code>.</li>
+<li>I/O işlemleri asenkron yapılır. Böylece tek thread bloklanmaz.</li>
+<li>Callback (error-first), Promise (then/catch) ve async/await aynı fikrin farklı yazımlarıdır.</li>
+<li>Bağımsız işler: <code>Promise.all</code>. Hata toleransı: <code>allSettled</code>. Timeout: <code>race</code>. İlk başarılı: <code>any</code>.</li>
+<li>Sıra: senkron, nextTick, microtask (Promise), macrotask (timer, setImmediate, I/O).</li>
+<li><code>forEach</code> async işlemleri beklemez. <code>for...of</code> veya <code>map + Promise.all</code> kullanın.</li>
 </ul></div>
 
 
 <div class="tip-box navrow"><a href="/blog/nodejs/data3/index.html">← 3. Modüller — CommonJS vs ES Modules</a><a href="/blog/nodejs/">📚 Ders ana sayfası</a><a href="/blog/nodejs/data5/index.html">5. Express Temelleri →</a></div>
 
-</div></article></div></div>
+</div>
+</article></div></div>
 <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>

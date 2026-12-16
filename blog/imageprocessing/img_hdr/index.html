@@ -47,18 +47,18 @@
 
 <div class="intuition-box">
 <b>💡 Sezgi</b><br>
-Pencere önündeki bir fotoğrafta ya dışarısı patlar ya arkadaş kapkara çıkar: sahnenin en parlak/en karanlık oranı (<b>dinamik aralık</b>) on binlerce kat, 8-bit JPEG ise 256 seviyedir. Çözüm: farklı pozlamalarla birkaç kare çekmek (kısa pozlama parlakları, uzun pozlama karanlıkları yakalar), birleştirmek (HDR) ve ekran aralığına sıkıştırmak (ton eşleme).
+Pencere önünde çekilen bir fotoğrafta ya dışarı patlar ya da içerideki kişi kapkara çıkar. Sahnenin en parlak ve en karanlık noktası arasındaki oran (<b>dinamik aralık</b>) çok büyüktür. 8-bit JPEG ise yalnızca 256 parlaklık seviyesi tutar. Çözüm üç adımdır: farklı pozlamalarla birkaç kare çekin (kısa pozlama parlakları, uzun pozlama karanlıkları yakalar), bu kareleri birleştirin (HDR) ve ekran aralığına sıkıştırın (ton eşleme).
 </div>
 
 <h3>1. Temel Kavramlar</h3>
 <table>
   <tr><th>Terim</th><th>Anlamı</th></tr>
   <tr><td><b>Pozlama süresi</b> (Δt)</td><td>Sensörün ışık topladığı süre (ör. 1/30 s)</td></tr>
-  <tr><td><b>EV / stop</b></td><td>Işık miktarında 2 kat değişim = 1 stop. İki pozlama arası fark = log₂(t₂/t₁)</td></tr>
-  <tr><td><b>Dinamik aralık</b></td><td>En parlak / en karanlık ayırt edilebilir değer oranı; stop olarak log₂(oran)</td></tr>
-  <tr><td><b>Radyans</b> (E)</td><td>Sahnedeki gerçek ışık şiddeti (birimsiz, göreli); HDR görüntü bunu saklar</td></tr>
-  <tr><td><b>Kamera yanıt fonksiyonu</b> (CRF)</td><td>Sensöre gelen ışığın (E·Δt) piksel değerine (0–255) nasıl çevrildiği; doğrusal değildir</td></tr>
-  <tr><td><b>Ton eşleme</b></td><td>HDR değerlerini 0–1 (ekran) aralığına detay kaybetmeden sıkıştırma</td></tr>
+  <tr><td><b>EV / stop</b></td><td>Işık miktarında 2 kat değişim = 1 stop. İki pozlama arasındaki fark = log₂(t₂/t₁)</td></tr>
+  <tr><td><b>Dinamik aralık</b></td><td>En parlak ve en karanlık ayırt edilebilir değerin oranı; stop olarak log₂(oran)</td></tr>
+  <tr><td><b>Radyans</b> (E)</td><td>Sahnedeki gerçek ışık şiddeti (birimsiz, göreli). HDR görüntü bu değeri saklar.</td></tr>
+  <tr><td><b>Kamera yanıt fonksiyonu</b> (CRF)</td><td>Sensöre gelen ışığın (E·Δt) piksel değerine (0–255) dönüşümü. Doğrusal değildir.</td></tr>
+  <tr><td><b>Ton eşleme</b></td><td>HDR değerlerini detay kaybetmeden 0–1 (ekran) aralığına sıkıştırma</td></tr>
 </table>
 
 <h3>2. HDR Oluşturma (Debevec)</h3>
@@ -83,12 +83,12 @@ birlestir = cv2.createMergeDebevec()
 hdr = birlestir.process(goruntuler, sureler, crf)   # float32, değerler 1'den çok büyük olabilir
 cv2.imwrite('sahne.hdr', hdr)                       # Radiance .hdr formatı
 </pre>
-<p>Robertson yöntemi alternatiftir: <code>cv2.createCalibrateRobertson</code> + <code>cv2.createMergeRobertson</code>.</p>
+<p>Robertson yöntemi bir alternatiftir: <code>cv2.createCalibrateRobertson</code> + <code>cv2.createMergeRobertson</code>.</p>
 <h4>Debevec yönteminin arkasındaki fikir</h4>
-<p>Kamerada piksel değeri Z, sensöre düşen toplam ışığın (radyans × süre) bilinmeyen ama <b>monoton artan</b> bir fonksiyonudur: Z = f(E·Δt). f'nin tersini alıp logaritmaya geçince çarpım toplama dönüşür:</p>
+<p>Kamerada piksel değeri Z, sensöre gelen toplam ışığa (E·Δt) bağlıdır. Bu ilişki bilinmeyen bir fonksiyondur, ama her zaman artar (<b>monoton artan</b>). Fonksiyonun tersini alıp logaritma kullanırsak çarpma toplamaya dönüşür:</p>
 <p style="text-align:center"><b>g(Z) = ln E + ln Δt</b> &nbsp;&nbsp; (g = ln f<sup>−1</sup>)</p>
-<p>Δt'ler bilinir; g (256 değerlik tablo) ve her pikselin ln E'si bilinmez. Çok sayıda piksel ve birkaç pozlama bilinmeyenlerden fazla denklem verir; Debevec bunu en küçük karelerle çözer ve g'yi <b>pürüzsüz</b> tutan bir ceza terimi ekler. <code>CalibrateDebevec</code> bu g eğrisini bulur.</p>
-<p>Sonra her pikselin radyansı, tüm pozlamalardan gelen tahminlerin <b>ağırlıklı ortalamasıdır</b>: ln E = Σ w(Z<sub>j</sub>)·(g(Z<sub>j</sub>) − ln Δt<sub>j</sub>) / Σ w(Z<sub>j</sub>). Şapka ağırlık, ör. w(Z) = min(Z, 255 − Z): orta tonlar en güvenilirdir; 0'a yakınlar gürültülü, 255'e yakınlar doymuş olduğundan neredeyse katkı vermez.</p>
+<p>Δt değerleri bilinir. g (256 değerlik tablo) ve her pikselin ln E değeri bilinmez. Çok sayıda piksel ve birkaç pozlama, bilinmeyenlerden fazla denklem verir. Debevec bu denklemleri en küçük kareler yöntemiyle çözer. g eğrisinin <b>pürüzsüz</b> kalması için bir ceza terimi ekler. <code>CalibrateDebevec</code> bu g eğrisini bulur.</p>
+<p>Her pikselin radyansı, tüm pozlamalardan gelen tahminlerin <b>ağırlıklı ortalamasıdır</b>: ln E = Σ w(Z<sub>j</sub>)·(g(Z<sub>j</sub>) − ln Δt<sub>j</sub>) / Σ w(Z<sub>j</sub>). Örnek ağırlık fonksiyonu: w(Z) = min(Z, 255 − Z). Orta tonlar en güvenilirdir. 0'a yakın değerler gürültülüdür. 255'e yakın değerler doymuştur ve neredeyse katkı vermez.</p>
 
 <div class="ex-box">
 <h4>Örnek 6 (orta) — Ağırlıklı birleştirme (doğrusal kamera)</h4>
@@ -100,8 +100,8 @@ cv2.imwrite('sahne.hdr', hdr)                       # Radiance .hdr formatı
   <li>Pay: 40·10 000 + 85·10 200 + 0·7 650 = 400 000 + 867 000 + 0 = 1 267 000; payda: 40 + 85 + 0 = 125.</li>
   <li>E ≈ 1 267 000 / 125 = 10 136 → <b>≈ 10 136</b>.</li>
 </ol>
-<p><b>Sonuç:</b> ≈ 10 136. Doymuş ölçüm (7 650) gerçek değeri olduğundan düşük gösterirdi; ağırlığı 0 olduğu için sonucu bozmadı. (Debevec ortalamayı logaritmik alanda yapar: ln E = (40·ln 10 000 + 85·ln 10 200)/125 = (368,41 + 784,56)/125 ≈ 9,2238 → E ≈ 10 136; bu örnekte iki ortalama pratikte aynıdır.)</p>
-<div class="tip">💡 <b>İpucu:</b> İki güvenilir ölçümün birbirine yakın olması (10 000 ve 10 200), kameranın gerçekten yaklaşık doğrusal davrandığının ve kareler arasında hareket olmadığının iyi bir işaretidir.</div>
+<p><b>Sonuç:</b> ≈ 10 136. Doymuş ölçüm (7 650) gerçek değerden düşük çıkardı. Ağırlığı 0 olduğu için sonucu bozmadı. (Debevec ortalamayı logaritmik alanda yapar: ln E = (40·ln 10 000 + 85·ln 10 200)/125 = (368,41 + 784,56)/125 ≈ 9,2238 → E ≈ 10 136; bu örnekte iki ortalama pratikte aynıdır.)</p>
+<div class="tip">💡 <b>Not:</b> İki güvenilir ölçümün birbirine yakın olması (10 000 ve 10 200), kameranın yaklaşık doğrusal çalıştığının ve kareler arasında hareket olmadığının iyi bir işareti.</div>
 </div>
 
 <h3>3. Ton Eşleme</h3>
@@ -115,11 +115,11 @@ ldr2 = drago.process(hdr) * 3                       # Drago genelde koyu çıkar
 ldr8 = np.clip(np.nan_to_num(ldr) * 255, 0, 255).astype(np.uint8)   # NaN/taşma güvenliği
 cv2.imwrite('ldr_reinhard.jpg', ldr8)
 </pre>
-<p><b>Reinhard</b> operatörünün temel fikri: L<sub>d</sub> = L / (1 + L). Küçük L'ler neredeyse aynen kalır (L/(1+L) ≈ L), çok büyük L'ler yavaşça 1'e yaklaşır → parlak bölgeler patlamaz.</p>
-<p><b>Global</b> operatörler (L/(1+L) gibi) her piksele aynı eğriyi uygular; hızlı ve doğaldır ama yerel kontrastı (bulut dokusu) düzleştirebilir. <b>Yerel</b> operatörler pikseli çevresinin ortalamasına göre ayarlar (gözün uyumuna benzer); bedeli, güçlü uygulandığında sınırlarda "hale" (halo) ve yapay "HDR görünümü"dür.</p>
+<p><b>Reinhard</b> operatörünün temel formülü: L<sub>d</sub> = L / (1 + L). Küçük L değerleri neredeyse aynı kalır (L/(1+L) ≈ L). Çok büyük L değerleri yavaşça 1'e yaklaşır. Böylece parlak bölgeler patlamaz.</p>
+<p><b>Global</b> operatörler her piksele aynı eğriyi uygular. Hızlıdır ve doğal görünür, ama yerel kontrastı (ör. bulut dokusunu) azaltabilir. <b>Yerel</b> operatörler her pikseli çevresinin ortalamasına göre ayarlar. Güçlü uygulandığında sınırlarda <b>hale</b> (halo) oluşur ve görüntü yapay bir "HDR görünümü" alır.</p>
 
 <h3>4. Mertens Pozlama Füzyonu (Exposure Fusion)</h3>
-<p>HDR hesaplamadan, pozlama sürelerini bile bilmeden, her pozlamadan "iyi" pikselleri ağırlıklı olarak birleştirir. Ağırlıklar üç ölçüte dayanır: <b>kontrast</b>, <b>doygunluk</b> ve <b>iyi pozlanmışlık</b> (değerin 0.5'e yakınlığı):</p>
+<p>Bu yöntem HDR hesaplamaz ve pozlama sürelerini bilmez. Her pozlamadan iyi pikselleri ağırlıklı olarak birleştirir. Ağırlıklar üç ölçüte dayanır: <b>kontrast</b>, <b>doygunluk</b> ve <b>iyi pozlanmışlık</b> (değerin 0.5'e yakınlığı):</p>
 <p style="text-align:center"><b>w = exp(−(I − 0.5)² / (2·0.2²))</b> &nbsp; (I: 0–1 aralığına ölçeklenmiş piksel)</p>
 <pre>
 mertens = cv2.createMergeMertens()
@@ -137,32 +137,32 @@ cv2.imwrite('fuzyon.jpg', np.clip(fuzyon * 255, 0, 255).astype(np.uint8))
 
 <div class="ex-box">
 <h4>Örnek 1 (kolay) — Pozlamalar arası kaç stop?</h4>
-<p><b>Soru:</b> 1/120 s ve 1/30 s pozlamalar arasında kaç EV (stop) fark vardır? 1/250 s ile 4 s arası?</p>
+<p><b>Soru:</b> 1/120 s ve 1/30 s pozlamalar arasında kaç EV (stop) fark vardır? 1/250 s ile 4 s arasında kaç stop vardır?</p>
 <p><b>Çözüm:</b></p>
 <ol>
   <li>Fark = log₂(t₂/t₁). t₂/t₁ = (1/30)/(1/120) = 120/30 = 4 → log₂4 = log₂(2²) = <b>2 stop</b>.</li>
   <li>t₂/t₁ = 4/(1/250) = 4·250 = 1000 → log₂1000 = 3·log₂10 = 3·3.322 = <b>9.97 stop</b> (kontrol: 2<sup>10</sup> = 1024 ≈ 1000).</li>
 </ol>
-<p><b>Sonuç:</b> 2 stop ve ≈10 stop. HDR serilerinde genellikle ±2 EV aralıkla 3–5 kare çekilir.</p>
-<div class="tip">⚠️ <b>Sık hata:</b> Süre oranını doğrudan stop sanmak (4 kat = 4 stop değil, 2 stop).</div>
+<p><b>Sonuç:</b> 2 stop ve ≈10 stop. HDR serilerinde ±2 EV aralıkla 3–5 kare çekilir.</p>
+<div class="tip">⚠️ <b>Dikkat:</b> Süre oranını doğrudan stop sanmayın. 4 kat, 4 stop değil, 2 stop eder.</div>
 </div>
 
 <div class="ex-box">
 <h4>Örnek 2 (kolay) — Dinamik aralık</h4>
-<p><b>Soru:</b> Bir sahnede en parlak/en karanlık oranı 10 000:1. Kaç stop? 8-bit doğrusal görüntü kaç stop saklayabilir?</p>
+<p><b>Soru:</b> Bir sahnede en parlak ve en karanlık değerin oranı 10 000:1. Kaç stop eder? 8-bit doğrusal görüntü kaç stop saklayabilir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
   <li>log₂(10 000) = 4·log₂10 = 4·3.322 = 13.29 ≈ <b>13.3 stop</b> (desibel olarak 20·log₁₀(10 000) = 20·4 = 80 dB).</li>
   <li>8-bit doğrusal: 1'den 255'e oran 255 → log₂255 = 7.99 ≈ <b>8 stop</b> (2<sup>8</sup> = 256).</li>
   <li>Fark: 13.3 − 8 = 5.3 stop.</li>
 </ol>
-<p><b>Sonuç:</b> Sahnenin ≈5 stop'u tek bir pozlamaya sığmaz; ya parlaklar patlar ya karanlıklar kaybolur.</p>
-<div class="tip">💡 <b>İpucu:</b> JPEG'deki gamma eğrisi algısal olarak biraz daha fazla aralık sığdırır, ama yine de sahnenin tamamını yakalayamaz.</div>
+<p><b>Sonuç:</b> Sahnenin yaklaşık 5 stop'u tek bir pozlamaya sığmaz. Parlaklar patlar veya karanlıklar kaybolur.</p>
+<div class="tip">💡 <b>Not:</b> JPEG'in gamma eğrisi algısal olarak biraz daha fazla aralık sığdırır. Yine de sahnenin tamamını yakalayamaz.</div>
 </div>
 
 <div class="ex-box">
 <h4>Örnek 3 (orta) — Reinhard sıkıştırması</h4>
-<p><b>Soru:</b> HDR'da parlaklıklar L = 0.1, 1, 4, 9 olan dört piksel L/(1+L) ile eşlenirse çıktılar? Hangi bölgeler daha çok sıkışır?</p>
+<p><b>Soru:</b> HDR'da parlaklıkları L = 0.1, 1, 4, 9 olan dört piksel L/(1+L) ile eşlenirse çıktılar ne olur? Hangi bölgeler daha çok sıkışır?</p>
 <p><b>Çözüm:</b></p>
 <ol>
   <li>L = 0.1: 0.1 / (1 + 0.1) = 0.1 / 1.1 ≈ <b>0.091</b></li>
@@ -171,8 +171,8 @@ cv2.imwrite('fuzyon.jpg', np.clip(fuzyon * 255, 0, 255).astype(np.uint8))
   <li>L = 9: 9 / (1 + 9) = 9 / 10 = <b>0.9</b></li>
   <li>Farklar: girişte 9 − 4 = 5 → çıkışta 0.9 − 0.8 = 0.1; girişte 1 − 0.1 = 0.9 → çıkışta 0.5 − 0.091 = 0.409.</li>
 </ol>
-<p><b>Sonuç:</b> Girişte 4 ile 9 arası 5 birimlik fark çıkışta yalnızca 0.1'e iner; 0.1 ile 1 arası 0.9'luk fark ise ≈0.41 olur. Karanlık/orta tonlar korunur, parlaklar sıkıştırılır — hiçbir piksel 1'i aşmaz.</p>
-<div class="tip">⚠️ <b>Sık hata:</b> Ton eşleme çıktısını 255 ile çarpmadan uint8'e çevirmek: tüm görüntü 0 veya 1 olur ve simsiyah görünür.</div>
+<p><b>Sonuç:</b> Girişte 4 ile 9 arasındaki 5 birimlik fark, çıkışta yalnızca 0.1 olur. 0.1 ile 1 arasındaki 0.9'luk fark ise ≈0.41 olur. Karanlık ve orta tonlar korunur. Parlaklar sıkıştırılır. Hiçbir piksel 1'i aşmaz.</p>
+<div class="tip">⚠️ <b>Dikkat:</b> Ton eşleme çıktısını 255 ile çarpmadan uint8'e çevirmeyin. Tüm görüntü 0 veya 1 olur ve simsiyah görünür.</div>
 </div>
 
 <div class="ex-box">
@@ -187,53 +187,53 @@ cv2.imwrite('fuzyon.jpg', np.clip(fuzyon * 255, 0, 255).astype(np.uint8))
   <li>Normalleştir: toplam 0.135 + 1 + 0.135 = 1.27 → ağırlıklar 0.135/1.27 ≈ 0.106, 1/1.27 ≈ 0.787, 0.106 (toplam 0.999 ≈ 1).</li>
   <li>Sonuç ≈ 0.106·0.1 + 0.787·0.5 + 0.106·0.9 = 0.0106 + 0.3935 + 0.0954 ≈ <b>0.5</b>.</li>
 </ol>
-<p><b>Sonuç:</b> Orta pozlama baskın gelir; neredeyse siyah/beyaz (ör. I = 1.0 → e<sup>−3.125</sup> ≈ 0.044) pikseller sonuca çok az katılır.</p>
-<div class="tip">💡 <b>İpucu:</b> Gerçek Mertens, bu ağırlıkları kontrast ve doygunlukla çarpar ve harmanlamayı Laplacian piramidinde yapar (Ders 27) → dikiş/halo oluşmaz.</div>
+<p><b>Sonuç:</b> Orta pozlama baskın gelir. Neredeyse siyah veya beyaz pikseller (ör. I = 1.0 → e<sup>−3.125</sup> ≈ 0.044) sonuca çok az katılır.</p>
+<div class="tip">💡 <b>Not:</b> Gerçek Mertens, bu ağırlıkları kontrast ve doygunlukla çarpar. Harmanlamayı Laplacian piramidinde yapar (Ders 27). Böylece dikiş ve hale oluşmaz.</div>
 </div>
 
 <div class="ex-box">
 <h4>Örnek 5 (zor) — Radyansı geri hesaplamak</h4>
-<p><b>Soru:</b> Kamera yanıtı doğrusal kabul edilsin (piksel ∝ E·Δt). Bir piksel 1/250 s'de 40, 1/30 s'de 255 (doymuş) okunuyor. Göreli radyansı tahmin et; hangi ölçümü kullanmalısın?</p>
+<p><b>Soru:</b> Kamera yanıtı doğrusal kabul edilsin (piksel ∝ E·Δt). Bir piksel 1/250 s'de 40, 1/30 s'de 255 (doymuş) okunuyor. Göreli radyansı tahmin edin. Hangi ölçümü kullanmalısınız?</p>
 <p><b>Çözüm:</b></p>
 <ol>
   <li>Doymuş (255) değer güvenilmez: gerçek değer 255'ten büyük olabilir → atılır (Debevec'te kenar değerler küçük ağırlık alır).</li>
   <li>E ≈ Z / Δt = 40 / (1/250) = 40·250 = <b>10 000</b> (göreli birim).</li>
   <li>Kontrol: Bu E ile 1/30 s'de beklenen değer 10 000/30 ≈ 333 &gt; 255 → doyması tutarlı.</li>
 </ol>
-<p><b>Sonuç:</b> E ≈ 10 000. HDR birleştirme her piksel için bunu tüm pozlamalarda yapar ve güvenilir ölçümlerin ağırlıklı ortalamasını alır.</p>
-<div class="tip">⚠️ <b>Sık hata:</b> <code>sureler</code>'i Python listesi veya float64 vermek; OpenCV <code>np.float32</code> dizi bekler. Ayrıca görüntülerin sırası ile sürelerin sırası aynı olmalı.</div>
+<p><b>Sonuç:</b> E ≈ 10 000. HDR birleştirme her piksel için bunu tüm pozlamalarda yapar. Güvenilir ölçümlerin ağırlıklı ortalamasını alır.</p>
+<div class="tip">⚠️ <b>Dikkat:</b> <code>sureler</code> değişkenini Python listesi veya float64 olarak vermeyin. OpenCV <code>np.float32</code> dizi bekler. Görüntülerin sırası ile sürelerin sırası aynı olmalıdır.</div>
 </div>
 
 <h3>⚠️ Kavram Yanılgıları</h3>
 <ul>
-  <li><b>"HDR = doygun, abartılı renkli fotoğraf."</b> O görünüm, HDR verisinin aşırı yerel ton eşlemeyle sıkıştırılmasının bir yan etkisidir. HDR'ın kendisi yalnızca geniş aralıklı ışık ölçümüdür; iyi bir ton eşleme sonucu doğal görünür.</li>
-  <li><b>"HDR dosyasını JPEG olarak kaydederim."</b> HDR radyans değerleri 1'in çok üstüne çıkabilen ondalıklı sayılardır; 8 bitlik JPEG bunları tutamaz. Ham sonuç <code>.hdr</code> veya <code>.exr</code> gibi float formatlarda saklanır, JPEG yalnızca ton eşlenmiş son hâl içindir.</li>
-  <li><b>Pozlamayı ISO veya diyafram ile değiştirmek:</b> ISO değişimi gürültüyü, diyafram değişimi alan derinliğini de değiştirir; seri çekimde değiştirilmesi gereken pozlama süresidir.</li>
+  <li><b>"HDR = doygun, abartılı renkli fotoğraf."</b> Bu görünüm, HDR verisinin aşırı yerel ton eşlemeyle sıkıştırılmasının yan etkisidir. HDR'ın kendisi yalnızca geniş aralıklı ışık ölçümüdür. İyi bir ton eşleme sonucu doğal görünür.</li>
+  <li><b>"HDR dosyasını JPEG olarak kaydederim."</b> HDR radyans değerleri 1'in çok üstüne çıkabilen ondalıklı sayılardır. 8 bitlik JPEG bunları tutamaz. Ham sonuç <code>.hdr</code> veya <code>.exr</code> gibi float formatlarda saklanır. JPEG yalnızca ton eşlenmiş son hâl içindir.</li>
+  <li><b>Pozlamayı ISO veya diyafram ile değiştirmek:</b> ISO değişimi gürültüyü, diyafram değişimi alan derinliğini etkiler. Seri çekimde değiştirilmesi gereken, pozlama süresidir.</li>
 </ul>
-<p><b>🌍 Gerçek dünya:</b> Telefon "HDR"/gece modları (birkaç kareyi hizalayıp birleştirir), iç mekân fotoğrafında pozlama füzyonu, film/oyunda 360° HDR çevre görüntüleri, HDR10 ekranlar ve otomotiv kameralarında tünel çıkışı gibi sahneler için çoklu pozlama.</p>
+<p><b>🌍 Gerçek dünya:</b> Telefon HDR ve gece modları (birkaç kareyi hizalayıp birleştirir), iç mekân fotoğrafında pozlama füzyonu, film ve oyunlarda 360° HDR çevre görüntüleri, HDR10 ekranlar ve otomotiv kameralarında tünel çıkışı gibi sahneler için çoklu pozlama.</p>
 
 <h3>📝 Alıştırmalar</h3>
 <ol>
-  <li>Üç pozlamayı ±2 EV aralıkla çekeceksiniz; orta pozlama 1/60 s. Diğerleri?
+  <li>Üç pozlamayı ±2 EV aralıkla çekeceksiniz. Orta pozlama 1/60 s. Diğer iki pozlama hangileridir?
     <details><summary>Cevabı göster</summary>2 stop = 4 kat: 1/240 s (≈1/250) ve 1/15 s.</details></li>
   <li>Reinhard'da L = 99 olan piksel kaça eşlenir?
     <details><summary>Cevabı göster</summary>99/(1 + 99) = 99/100 = 0.99.</details></li>
   <li>Mertens sonucunu kaydederken neden 255 ile çarpıp kırparız?
-    <details><summary>Cevabı göster</summary>Çıktı float ≈0–1 (hafifçe dışına taşabilir); uint8 dosya 0–255 ister.</details></li>
-  <li>Elde çekilen seride HDR sonucu "hayalet" (ghosting) ve çift kenar içeriyor. Neden, ne yapılır?
-    <details><summary>Cevabı göster</summary>Kareler arası kamera/nesne hareketi. <code>createAlignMTB</code> ile hizalayın, tripod kullanın; hareketli nesneler için tek pozlamayı referans alan yöntemler gerekir.</details></li>
+    <details><summary>Cevabı göster</summary>Çıktı float ≈0–1 aralığındadır ve hafifçe dışına taşabilir. uint8 dosya 0–255 ister.</details></li>
+  <li>Elde çekilen seride HDR sonucunda "hayalet" (ghosting) ve çift kenar var. Neden? Ne yaparsınız?
+    <details><summary>Cevabı göster</summary>Kareler arasında kamera veya nesne hareket etmiştir. <code>createAlignMTB</code> ile hizalayın ve tripod kullanın. Hareketli nesneler için tek pozlamayı referans alan yöntemler gerekir.</details></li>
   <li>Drago sonucu çok koyu çıktı. Ne yaparsınız?
-    <details><summary>Cevabı göster</summary>Çıktıyı bir sabitle (ör. ×3) çarpıp kırpın veya gamma/saturation parametrelerini ayarlayın.</details></li>
+    <details><summary>Cevabı göster</summary>Çıktıyı bir sabitle (ör. ×3) çarpıp kırpın veya gamma ve saturation parametrelerini ayarlayın.</details></li>
 </ol>
 
 <div class="summary-box">
 <b>📌 Özet</b>
 <ul>
   <li>Gerçek sahnelerin dinamik aralığı (10+ stop) 8-bit görüntüye (≈8 stop) sığmaz.</li>
-  <li>HDR: pozlama serisi + süreler → <code>CalibrateDebevec</code> (CRF) → <code>MergeDebevec</code> → float32 radyans.</li>
-  <li>Ton eşleme (Reinhard: L/(1+L), Drago…) HDR'ı 0–1'e sıkıştırır; sonra ×255 ve uint8.</li>
+  <li>HDR: pozlama serisi ve süreler → <code>CalibrateDebevec</code> (CRF) → <code>MergeDebevec</code> → float32 radyans.</li>
+  <li>Ton eşleme (Reinhard: L/(1+L), Drago vb.) HDR'ı 0–1 aralığına sıkıştırır. Sonra ×255 ve uint8.</li>
   <li>Mertens füzyonu süre bilgisi olmadan, iyi pozlanmış pikselleri ağırlıklandırarak doğrudan sonuç üretir.</li>
-  <li>Elde çekimde önce <code>AlignMTB</code> ile hizala: <code>align.process(imgs, imgs)</code>.</li>
+  <li>Elde çekimde önce <code>AlignMTB</code> ile hizalayın: <code>align.process(imgs, imgs)</code>.</li>
 </ul>
 </div>
 
@@ -243,7 +243,8 @@ cv2.imwrite('fuzyon.jpg', np.clip(fuzyon * 255, 0, 255).astype(np.uint8))
   <a href="/blog/imageprocessing/img_fmt/index.html">Baştan başla: 1. Temel Kavramlar ↺</a>
 </div>
 
-      </div></article></div></div>
+      </div>
+</article></div></div>
     <footer class="fixed-bottom">© Copyright 2025 Evrim Ersin Kangal.</footer>
   <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script><script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script></body>
 </html>

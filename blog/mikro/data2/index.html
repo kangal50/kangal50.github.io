@@ -150,21 +150,21 @@
 <b>🎯 Bu haftanın hedefleri</b>
 <ul>
   <li>İkilik (binary), onaltılık (hexadecimal) ve onluk sayılar arasında hızlı dönüşüm yapabilmek.</li>
-  <li>BCD (Binary Coded Decimal) ve ASCII kodlamalarını tanımak; rakam/karakter dönüşümlerini assembly ile yapabilmek.</li>
+  <li>BCD (Binary Coded Decimal) ve ASCII kodlamalarını tanımak; rakam ve karakter dönüşümlerini assembly ile yapabilmek.</li>
   <li>İşaretsiz ve işaretli (2'ye tümleyen — two's complement) sayıların aralıklarını ve gösterimini bilmek.</li>
   <li>Elde (carry, CF) ile taşma (overflow, OF) arasındaki farkı 8086 bayraklarıyla açıklayabilmek.</li>
-  <li>Byte/word/doubleword boyutlarını ve little-endian bellek yerleşimini okuyabilmek.</li>
+  <li>Byte, word ve doubleword boyutlarını ve little-endian bellek yerleşimini okuyabilmek.</li>
 </ul>
 </div>
 
-<h3>💡 Sezgi: İşlemci neden "sayı" değil "bit" görür?</h3>
+<h3>💡 Giriş: İşlemci sayıyı nasıl görür?</h3>
 <div class="sezgi-kutu">
-<b>Bir arabanın kilometre sayacını düşünün.</b> 6 haneli sayaç 999 999'dan sonra 000 000'a döner: sayaç kaç tur döndüğünü bilmez, yalnızca son 6 haneyi tutar. 8 bitlik bir register da aynıdır: FFh'ye 1 eklenince 00h olur ve "bir tur döndü" bilgisi ayrı bir bayrakta (<b>CF — carry flag</b>, elde bayrağı) saklanır. Üstelik aynı bit dizisi, bakış açısına göre farklı anlam taşır: <code>1111 1111</code> işaretsiz bakışla 255, işaretli bakışla −1, ASCII tablosunda ise bir karakterdir. İşlemci yorum yapmaz; <i>yorumu programcı yapar</i> ve doğru bayrağa bakar.
+<b>Bir register yalnızca bit tutar.</b> 8 bitlik bir register 0 ile 255 arasındaki değerleri tutar. 255 değerine 1 eklenirse sonuç 00h olur. "Taşma oldu" bilgisi ayrı bir bayrakta, <b>CF — carry flag</b> (elde bayrağı) içinde saklanır. Aynı bit dizisinin anlamı bakış açısına göre değişir. <code>1111 1111</code> işaretsiz okunursa 255, işaretli okunursa −1 eder. ASCII tablosunda ise bir karakterdir. İşlemci anlamı kendisi seçmez. Anlamı programcı belirler ve doğru bayrağa bakar.
 </div>
-<p>Bu hafta, sonraki tüm haftaların dili olan sayı gösterimlerini kuruyoruz. Assembly yazarken her sabiti onaltılık düşüneceğiz, bayrakları okuyarak karar vereceğiz ve belleği byte byte inceleyeceğiz.</p>
+<p>Bu hafta, sonraki tüm haftalarda kullanacağımız sayı gösterimlerini öğreniyoruz. Assembly yazarken sabitleri onaltılık yazacağız, kararları bayraklara bakarak vereceğiz ve belleği byte byte inceleyeceğiz.</p>
 
 <h3>1. Sayı tabanları</h3>
-<p>Bir sayının değeri, basamakların taban kuvvetleriyle çarpımlarının toplamıdır: (d<sub>n−1</sub>…d<sub>1</sub>d<sub>0</sub>)<sub>b</sub> = Σ d<sub>i</sub>·b<sup>i</sup>. Assembly'de taban son ekle belirtilir: <code>1010b</code> (ikilik), <code>0Ah</code> (onaltılık), <code>10</code> veya <code>10d</code> (onluk). Harfle başlayan hex sabitlerin önüne 0 konur (<code>0FFh</code>), yoksa assembler onu bir etiket (label) sanır.</p>
+<p>Bir sayının değeri, her basamağın taban kuvvetiyle çarpımlarının toplamıdır: (d<sub>n−1</sub>…d<sub>1</sub>d<sub>0</sub>)<sub>b</sub> = Σ d<sub>i</sub>·b<sup>i</sup>. Assembly'de taban son ekle belirtilir: <code>1010b</code> (ikilik), <code>0Ah</code> (onaltılık), <code>10</code> veya <code>10d</code> (onluk). Harfle başlayan onaltılık sabitlerin önüne 0 yazılır (<code>0FFh</code>). Yazılmazsa assembler bunu bir etiket (label) sanır.</p>
 <div class="tbl-wrap">
 <table>
 <tr><th>Onluk</th><th>İkilik</th><th>Hex</th><th>Onluk</th><th>İkilik</th><th>Hex</th></tr>
@@ -178,7 +178,7 @@
 <tr><td>7</td><td>0111</td><td>7</td><td>15</td><td>1111</td><td>F</td></tr>
 </table>
 </div>
-<p>Her hex basamak tam olarak 4 bite (bir <b>nibble</b>'a) karşılık gelir; bu yüzden ikilik ↔ hex dönüşümü, bitleri sağdan 4'erli gruplamaktan ibarettir.</p>
+<p>Her onaltılık basamak tam 4 bite karşılık gelir. Bu nedenle ikilik ile onaltılık arasında dönüşüm, bitleri sağdan 4'erli gruplamaktır. Bu 4 bitlik gruba <b>nibble</b> denir.</p>
 
 <h3>2. Veri boyutları ve little-endian</h3>
 <table>
@@ -187,7 +187,7 @@
 <tr><td>word</td><td>16</td><td><code>DW</code></td><td>0 … 65 535</td><td>−32 768 … 32 767</td></tr>
 <tr><td>doubleword</td><td>32</td><td><code>DD</code></td><td>0 … 4 294 967 295</td><td>−2 147 483 648 … 2 147 483 647</td></tr>
 </table>
-<p><b>Little-endian:</b> Çok byte'lı bir değerin <i>en az anlamlı byte'ı</i> (LSB) en düşük adrese yazılır. x86 ve (varsayılan ayarıyla) ARM little-endian'dır. Ağ protokolleri ise big-endian kullanır.</p>
+<p><b>Little-endian:</b> Çok byte'lı bir değerde en az anlamlı byte (LSB) en düşük adrese yazılır. x86 işlemciler little-endian'dır. ARM da varsayılan ayarında little-endian'dır. Ağ protokolleri ise big-endian kullanır.</p>
 <div class="viz-card">
   <div class="viz-title">🔌 Şekil 1 — <code>DD 12345678h</code> değerinin DS:0100'den itibaren yerleşimi</div>
   <svg class="viz-svg" viewBox="0 0 600 150" xmlns="http://www.w3.org/2000/svg" font-family="monospace">
@@ -213,64 +213,64 @@
 </div>
 
 <h3>3. İşaretli sayılar: 2'ye tümleyen</h3>
-<p><b>2'ye tümleyen</b> (two's complement): Negatif bir sayıyı göstermek için mutlak değerinin bitleri ters çevrilir (1'e tümleyen) ve 1 eklenir. En anlamlı bit (MSB) <b>işaret biti</b>dir: 0 → pozitif, 1 → negatif. n bitte değer = −d<sub>n−1</sub>·2<sup>n−1</sup> + Σ<sub>i&lt;n−1</sub> d<sub>i</sub>·2<sup>i</sup>.</p>
+<p><b>2'ye tümleyen</b> (two's complement) ile negatif sayı gösterilir. Önce sayının mutlak değerinin bitleri ters çevrilir (1'e tümleyen). Sonra 1 eklenir. En anlamlı bit (MSB) <b>işaret biti</b>dir. 0 pozitif, 1 negatif demektir. n bitlik bir sayıda değer = −d<sub>n−1</sub>·2<sup>n−1</sup> + Σ<sub>i&lt;n−1</sub> d<sub>i</sub>·2<sup>i</sup> olur.</p>
 <ul>
-  <li>Toplama/çıkarma devresi işaretli ve işaretsiz için <i>aynıdır</i>; fark yalnızca bayrakların yorumundadır.</li>
-  <li><b>İşaret genişletme</b> (sign extension): 8 bitlik işaretli sayıyı 16 bite taşırken MSB üst byte'a kopyalanır. 8086'da <code>CBW</code> (AL → AX) ve <code>CWD</code> (AX → DX:AX) bunu yapar.</li>
+  <li>Toplama ve çıkarma devresi, işaretli ve işaretsiz sayılar için aynıdır. Fark yalnızca bayrakların yorumundadır.</li>
+  <li><b>İşaret genişletme</b> (sign extension): 8 bitlik işaretli sayı 16 bite taşınırken MSB üst byte'a kopyalanır. 8086'da <code>CBW</code> (AL → AX) ve <code>CWD</code> (AX → DX:AX) bu işi yapar.</li>
 </ul>
-<h4>Neden böyle? "Ters çevir + 1" kuralı nereden geliyor?</h4>
-<p>Kilometre sayacı benzetmesine dönelim. 8 bitlik bir register yalnızca 0–255 arasını tutar ve 256'da başa döner; yani yaptığı her işlem aslında <b>mod 256</b> (genel olarak mod 2<sup>n</sup>) aritmetiğidir. Bu dünyada "−x" demek, x ile toplandığında 0'a (yani 256'ya) ulaşan sayı demektir: −x ≡ 2<sup>n</sup> − x. Bunu hesaplamanın kolay yolu şudur:</p>
+<h4>Neden "ters çevir + 1" kuralı çalışır?</h4>
+<p>8 bitlik bir register yalnızca 0–255 arasını tutar. 256 değerine ulaşınca başa döner. Yani her işlem <b>mod 256</b> (genel olarak mod 2<sup>n</sup>) aritmetiğidir. Bu sistemde "−x", x ile toplandığında 0 veren sayıdır: −x ≡ 2<sup>n</sup> − x. Bunu hesaplamanın yolu şudur:</p>
 <ol>
-  <li>Tüm bitleri 1 olan sayı 2<sup>n</sup> − 1'dir (8 bitte FFh = 255).</li>
-  <li>x'in bitlerini ters çevirmek, onu FFh'den çıkarmakla aynıdır: (2<sup>n</sup> − 1) − x. Bu çıkarmada hiç ödünç oluşmaz, çünkü her basamakta 1'den 0 ya da 1 çıkarılır.</li>
-  <li>Sonuca 1 eklenince (2<sup>n</sup> − 1) − x + 1 = 2<sup>n</sup> − x elde edilir; bu da tam olarak −x'in mod 2<sup>n</sup> karşılığıdır.</li>
+  <li>Tüm bitleri 1 olan sayı 2<sup>n</sup> − 1 değerindedir (8 bitte FFh = 255).</li>
+  <li>x'in bitlerini ters çevirmek, onu FFh'den çıkarmakla aynıdır: (2<sup>n</sup> − 1) − x. Bu çıkarmada ödünç oluşmaz, çünkü her basamakta 1'den 0 ya da 1 çıkarılır.</li>
+  <li>Sonuca 1 eklenirse (2<sup>n</sup> − 1) − x + 1 = 2<sup>n</sup> − x elde edilir. Bu, −x'in mod 2<sup>n</sup> karşılığıdır.</li>
 </ol>
-<p>Bu yüzden işlemci için ayrı bir "çıkarma devresi" gerekmez: <b>A − B = A + (ters B) + 1</b>. Örneğin 25 − 40: 25 = 19h, 40 = 28h, ters(28h) + 1 = D8h; 19h + D8h = F1h. F1h'nin MSB'si 1, tümleyeni 0Fh = 15 olduğundan sonuç −15'tir ✓. Toplamada MSB'den elde çıkmadığına dikkat edin; 8086 çıkarmada CF'yi "ödünç var" anlamında kullandığı için <code>SUB AL,28h</code> (AL = 19h) sonrası <b>CF = 1</b>, SF = 1, OF = 0 olur. Yani 8086'da çıkarmanın CF'si, bu iç toplamanın eldesinin tersidir.</p>
-<p>2'ye tümleyenin bir başka güzelliği de sıfırın tek gösterimi olmasıdır (00h). Eski "işaret-büyüklük" ya da 1'e tümleyen gösterimlerinde +0 ve −0 diye iki ayrı sıfır vardı ve karşılaştırma devreleri karmaşıklaşıyordu. Bedeli ise aralığın simetrik olmamasıdır: 8 bitte −128 vardır ama +128 yoktur; bu yüzden <code>NEG</code> komutu 80h'ye uygulanınca sonuç yine 80h çıkar ve OF = 1 olur.</p>
+<p>Bu nedenle işlemcide ayrı bir çıkarma devresi gerekmez: <b>A − B = A + (B'nin tersi) + 1</b>. Örneğin 25 − 40 işleminde 25 = 19h, 40 = 28h. 28h'nin tersi + 1 = D8h. 19h + D8h = F1h. F1h'nin MSB'si 1'dir. Tümleyeni 0Fh = 15 olduğundan sonuç −15'tir ✓. Bu toplamada MSB'den elde çıkmaz. 8086, çıkarmada CF'yi "ödünç var" anlamında kullanır. Bu yüzden <code>SUB AL,28h</code> (AL = 19h) sonrasında <b>CF = 1</b>, SF = 1, OF = 0 olur. Yani 8086'da çıkarmanın CF'si, iç toplamadaki elde bitinin tersidir.</p>
+<p>2'ye tümleyende sıfırın tek gösterimi vardır (00h). Eski işaret-büyüklük ve 1'e tümleyen gösterimlerde +0 ve −0 diye iki sıfır vardı. Bu da karşılaştırma devresini karmaşıklaştırıyordu. Bunun bedeli, aralığın simetrik olmamasıdır. 8 bitte −128 vardır, +128 yoktur. Bu nedenle <code>NEG</code> komutu 80h'ye uygulandığında sonuç yine 80h çıkar ve OF = 1 olur.</p>
 
 <h3>4. Elde (CF) ve taşma (OF)</h3>
 <table>
-<tr><th>Bayrak</th><th>Ne zaman 1?</th><th>Kimin için anlamlı?</th></tr>
-<tr><td><b>CF</b> (carry)</td><td>Toplamada MSB'den dışarı elde çıkarsa; çıkarmada ödünç (borrow) alınırsa</td><td>İşaretsiz sayılar</td></tr>
-<tr><td><b>OF</b> (overflow)</td><td>İki aynı işaretli sayının toplamı farklı işaretli çıkarsa (pozitif+pozitif=negatif vb.)</td><td>İşaretli sayılar</td></tr>
-<tr><td><b>SF</b> (sign)</td><td>Sonucun MSB'si 1 ise</td><td>İşaretli</td></tr>
-<tr><td><b>ZF</b> (zero)</td><td>Sonuç 0 ise</td><td>Her ikisi</td></tr>
-<tr><td><b>PF</b> (parity)</td><td>Sonucun <i>alt byte'ında</i> çift sayıda 1 varsa</td><td>Haberleşme/hata denetimi</td></tr>
-<tr><td><b>AF</b> (auxiliary)</td><td>Bit 3'ten bit 4'e elde/ödünç varsa</td><td>BCD aritmetiği (DAA/DAS)</td></tr>
+<tr><th>Bayrak</th><th>Ne zaman 1 olur?</th><th>Hangi sayılar için anlamlı?</th></tr>
+<tr><td><b>CF</b> (carry)</td><td>Toplamada MSB'den elde çıkarsa. Çıkarmada ödünç alınırsa.</td><td>İşaretsiz sayılar</td></tr>
+<tr><td><b>OF</b> (overflow)</td><td>Aynı işaretli iki sayının toplamı farklı işaretli çıkarsa (pozitif + pozitif = negatif gibi).</td><td>İşaretli sayılar</td></tr>
+<tr><td><b>SF</b> (sign)</td><td>Sonucun MSB'si 1 ise.</td><td>İşaretli</td></tr>
+<tr><td><b>ZF</b> (zero)</td><td>Sonuç 0 ise.</td><td>Her ikisi</td></tr>
+<tr><td><b>PF</b> (parity)</td><td>Sonucun alt byte'ında çift sayıda 1 varsa.</td><td>Haberleşme ve hata denetimi</td></tr>
+<tr><td><b>AF</b> (auxiliary)</td><td>Bit 3'ten bit 4'e elde veya ödünç varsa.</td><td>BCD aritmetiği (DAA/DAS)</td></tr>
 </table>
 
 <h3>5. BCD ve ASCII</h3>
-<p><b>BCD</b> (ikilik kodlu onluk): Her onluk basamak 4 bitle ayrı ayrı kodlanır. <i>Paketli BCD</i>de bir byte'a iki basamak sığar (59 → <code>59h</code>), <i>paketsiz BCD</i>de her byte'ta bir basamak vardır (59 → <code>05h 09h</code>). Saat yongaları (RTC) ve hesap makineleri BCD kullanır.</p>
-<p><b>ASCII</b>: 7 bitlik karakter kodu. Hatırlanması gerekenler: <code>'0'</code>–<code>'9'</code> = 30h–39h, <code>'A'</code> = 41h, <code>'a'</code> = 61h (büyük/küçük farkı = 20h, yani bit 5), boşluk = 20h, satır başı CR = 0Dh, satır sonu LF = 0Ah. Klavyeden gelen her tuş ASCII'dir; <code>'7'</code> tuşu sayı 7 değil 37h'dir!</p>
-<h4>🌍 Sahada: Bu konular nerede karşınıza çıkar?</h4>
+<p><b>BCD</b> (ikilik kodlu onluk): Her onluk basamak 4 bitle ayrı ayrı kodlanır. <i>Paketli BCD</i>'de bir byte'a iki basamak sığar (59 → <code>59h</code>). <i>Paketsiz BCD</i>'de her byte'ta bir basamak bulunur (59 → <code>05h 09h</code>). Saat çipleri (RTC) ve hesap makineleri BCD kullanır.</p>
+<p><b>ASCII</b>: 7 bitlik karakter kodudur. Bilinmesi gerekenler: <code>'0'</code>–<code>'9'</code> = 30h–39h. <code>'A'</code> = 41h. <code>'a'</code> = 61h. Büyük ve küçük harf arasındaki fark 20h'dir, yani bit 5. Boşluk = 20h. Satır başı CR = 0Dh. Satır sonu LF = 0Ah. Klavyeden girilen her tuş ASCII koddur. <code>'7'</code> tuşu 7 sayısı değil, 37h değeridir.</p>
+<h4>🌍 Uygulamada: Bu konular nerede karşınıza çıkar?</h4>
 <ul>
-  <li><b>Ağ programlama:</b> TCP/IP başlıklarındaki port ve adres alanları big-endian ("ağ bayt sırası" — network byte order) gönderilir. Little-endian bir PC'de bu değerleri yazmadan önce byte'ların yer değiştirmesi gerekir; C'deki <code>htons</code>/<code>ntohs</code> fonksiyonları bu işi yapar. Unutulursa 80 numaralı port karşı tarafa 20480 (5000h) olarak ulaşır.</li>
-  <li><b>Taşma hataları:</b> 1996'da Ariane 5 roketinin ilk uçuşu, 64 bitlik kayan noktalı bir değerin 16 bitlik işaretli tamsayıya dönüştürülürken taşması sonucu başarısızlıkla sonuçlandı. 32 bitlik işaretli zaman sayacı kullanan sistemlerin 2038 yılında taşacak olması ("2038 problemi") da aynı konunun güncel bir örneğidir.</li>
-  <li><b>BCD:</b> Gerçek zaman saati (RTC) yongaları saat/dakika/saniyeyi genellikle paketli BCD tutar; böylece değer doğrudan 7 parçalı göstergeye ya da ekrana basılabilir. Finans yazılımlarında ise onluk kesirlerin ikilik yuvarlama hatası olmadan saklanması için onluk (decimal) formatlar tercih edilir.</li>
+  <li><b>Ağ programlama:</b> TCP/IP başlıklarındaki port ve adres alanları big-endian (ağ bayt sırası — network byte order) olarak gönderilir. Little-endian bir bilgisayarda bu değerler gönderilmeden önce byte sırası değiştirilmelidir. C'deki <code>htons</code> ve <code>ntohs</code> fonksiyonları bu işi yapar. Bu yapılmazsa 80 numaralı port karşı tarafa 20480 (5000h) olarak ulaşır.</li>
+  <li><b>Taşma hataları:</b> 1996'da Ariane 5 roketinin ilk uçuşu başarısız oldu. Sebebi, 64 bitlik kayan noktalı bir değerin 16 bitlik işaretli tamsayıya dönüştürülmesiydi. Bu değer taşmıştı. 32 bitlik işaretli zaman sayacı kullanan sistemler 2038 yılında taşacaktır. Bu, "2038 problemi" olarak bilinir ve aynı konunun güncel bir örneğidir.</li>
+  <li><b>BCD:</b> Gerçek zamanlı saat (RTC) çipleri saat, dakika ve saniyeyi genellikle paketli BCD olarak tutar. Böylece değer doğrudan 7 parçalı göstergeye ya da ekrana yazılabilir. Finans yazılımlarında ise onluk kesirler ikilik yuvarlama hatası olmadan saklanmak istenir. Bu nedenle onluk (decimal) formatlar tercih edilir.</li>
 </ul>
 
 <h3>✍️ Çözümlü Örnekler</h3>
-<p>Assembly izlerinde başlangıçta tüm bayraklar 0 kabul edilmiştir; bir komuttan sonra değişen hücreler <b style="color:#C62828">kalın-kırmızı</b> gösterilir. MOV bayrakları etkilemez.</p>
+<p>Assembly izlerinde başlangıçta tüm bayraklar 0 kabul edilmiştir. Bir komuttan sonra değişen hücreler <b style="color:#C62828">kalın-kırmızı</b> gösterilir. MOV bayrakları etkilemez.</p>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 1 (Kolay) — Onluktan ikilik ve hex'e</div>
   <p><b>Soru:</b> 2026 sayısını ikilik ve onaltılık tabanda yazın.</p>
   <ol>
-    <li>16'ya ardışık bölme: 2026 ÷ 16 = 126 kalan <b>10 (A)</b>; 126 ÷ 16 = 7 kalan <b>14 (E)</b>; 7 ÷ 16 = 0 kalan <b>7</b>.</li>
-    <li>Kalanlar aşağıdan yukarı: <code>7EAh</code>.</li>
-    <li>Her hex basamağı 4 bite aç: 7 = 0111, E = 1110, A = 1010 → <code>0111 1110 1010b</code>.</li>
+    <li>16'ya ardışık bölün: 2026 ÷ 16 = 126, kalan <b>10 (A)</b>. 126 ÷ 16 = 7, kalan <b>14 (E)</b>. 7 ÷ 16 = 0, kalan <b>7</b>.</li>
+    <li>Kalanları aşağıdan yukarı okuyun: <code>7EAh</code>.</li>
+    <li>Her hex basamağını 4 bite çevirin: 7 = 0111, E = 1110, A = 1010 → <code>0111 1110 1010b</code>.</li>
     <li>Kontrol: 7·256 + 14·16 + 10 = 1792 + 224 + 10 = 2026 ✓</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> 2026 = 7EAh = 111 1110 1010b (16 bitte 07EAh).</p>
+  <p class="co-sonuc"><b>Sonuç:</b> 2026 = 7EAh = 111 1110 1010b. 16 bitte 07EAh.</p>
   <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Kalanları yukarıdan aşağı okuyup AE7h yazmak. İlk kalan en düşük basamaktır.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 2 (Kolay) — Negatif sayı ve işaret genişletme</div>
-  <p><b>Soru:</b> −45'i 8 ve 16 bitte 2'ye tümleyenle yazın; sonucu 8086'da <code>NEG</code> ve <code>CBW</code> ile doğrulayın.</p>
+  <p><b>Soru:</b> −45'i 8 ve 16 bitte 2'ye tümleyen ile yazın. Sonucu 8086'da <code>NEG</code> ve <code>CBW</code> ile doğrulayın.</p>
   <ol>
-    <li>45 = 0010 1101b = 2Dh. Bitleri ters çevir: 1101 0010b = D2h. 1 ekle: <b>D3h</b>.</li>
-    <li>16 bite işaret genişlet: MSB = 1 → üst byte FFh → <b>FFD3h</b>.</li>
+    <li>45 = 0010 1101b = 2Dh. Bitleri ters çevirin: 1101 0010b = D2h. 1 ekleyin: <b>D3h</b>.</li>
+    <li>16 bite işaret genişletin: MSB = 1, üst byte FFh olur → <b>FFD3h</b>.</li>
   </ol>
 <pre>
 MOV AL,45     ; AL = 2Dh
@@ -283,14 +283,14 @@ CBW           ; AL'yi AX'e işaretli genişlet
 <tr><td>NEG AL</td><td><b>00D3</b></td><td><b>1</b></td><td>0</td><td><b>1</b></td><td>0</td><td>0</td><td><b>1</b></td></tr>
 <tr><td>CBW</td><td><b>FFD3</b></td><td>1</td><td>0</td><td>1</td><td>0</td><td>0</td><td>1</td></tr>
 </table></div>
-  <p>NEG, "0 − AL" çıkarması yaptığı için işlenen sıfır değilse CF = 1 olur; 0 − Dh alt nibble'da ödünç gerektirdiğinden AF = 1. D3h = 1101 0011b'de beş adet 1 var → PF = 0. CBW bayrakları değiştirmez.</p>
+  <p>NEG, "0 − AL" çıkarması yapar. İşlenen sıfır değilse CF = 1 olur. 0 − Dh alt nibble'da ödünç gerektirdiği için AF = 1. D3h = 1101 0011b değerinde beş adet 1 vardır, PF = 0. CBW bayrakları değiştirmez.</p>
   <p class="co-sonuc"><b>Sonuç:</b> −45 = D3h (8 bit) = FFD3h (16 bit).</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> 16 bite geçerken üst byte'ı 00h ile doldurmak (00D3h = +211 olur). İşaretli sayılarda daima işaret biti kopyalanır.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> 16 bite geçerken üst byte'ı 00h ile doldurmak. Bu durumda sonuç 00D3h = +211 olur. İşaretli sayılarda işaret biti her zaman kopyalanır.</p>
 </div>
 
 <div class="cozum-ornek">
-  <div class="co-baslik">Örnek 3 (Orta) — ASCII ↔ sayı, küçük ↔ büyük harf</div>
-  <p><b>Soru:</b> Klavyeden gelen <code>'7'</code> karakterini sayıya, <code>'a'</code> harfini büyük harfe çevirin. Ayrıca 59 sayısının paketli BCD ve ikilik gösterimlerini karşılaştırın.</p>
+  <div class="co-baslik">Örnek 3 (Orta) — ASCII ile sayı arasında dönüşüm ve küçük-büyük harf</div>
+  <p><b>Soru:</b> Klavyeden gelen <code>'7'</code> karakterini sayıya çevirin. <code>'a'</code> harfini büyük harfe çevirin. Ayrıca 59 sayısının paketli BCD ve ikilik gösterimlerini karşılaştırın.</p>
 <pre>
 MOV AL,'7'    ; 37h
 SUB AL,30h    ; '0' çıkar → 07h
@@ -304,34 +304,34 @@ SUB BL,20h    ; 41h = 'A'
 <tr><td>MOV BL,&#x27;a&#x27;   ; 61h</td><td>0007</td><td><b>0061</b></td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>SUB BL,20h</td><td>0007</td><td><b>0041</b></td><td>0</td><td>0</td><td>0</td><td>0</td><td><b>1</b></td><td>0</td></tr>
 </table></div>
-  <p>41h = 0100 0001b'de iki adet 1 → PF = 1. 07h'de üç adet 1 → PF = 0.</p>
-  <p>59 sayısı: ikilik 59 = 3Bh = 0011 1011b; paketli BCD = <b>59h</b> = 0101 1001b. Aynı sayı, iki farklı bit dizisi!</p>
-  <p class="co-sonuc"><b>Sonuç:</b> AL = 07h, BL = 41h ('A'). 59 → ikilik 3Bh, BCD 59h.</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Kullanıcıdan alınan <code>'7'</code> ile doğrudan toplama yapmak: '3' + '4' = 33h + 34h = 67h ('g') olur, 7 değil. Önce her rakamdan 30h çıkarın. (İpucu: büyük harfe çevirmek için <code>AND BL,0DFh</code> de kullanılabilir; bit 5'i temizler.)</p>
+  <p>41h = 0100 0001b değerinde iki adet 1 vardır, PF = 1. 07h değerinde üç adet 1 vardır, PF = 0.</p>
+  <p>59 sayısı: ikilik gösterimi 59 = 3Bh = 0011 1011b. Paketli BCD gösterimi <b>59h</b> = 0101 1001b. Aynı sayının iki farklı bit dizisi olduğuna dikkat edin.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> AL = 07h, BL = 41h ('A'). 59 için ikilik 3Bh, BCD 59h.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Klavyeden alınan <code>'7'</code> ile doğrudan toplama yapmak. Örneğin '3' + '4' = 33h + 34h = 67h ('g') olur, 7 olmaz. Önce her rakamdan 30h çıkarın. Büyük harfe çevirmek için <code>AND BL,0DFh</code> de kullanılabilir. Bu komut bit 5'i temizler.</p>
 </div>
 
 <div class="cozum-ornek">
-  <div class="co-baslik">Örnek 4 (Orta) — Dört toplama, dört bayrak tablosu</div>
-  <p><b>Soru:</b> Aşağıdaki 8 bitlik toplamaların her biri için sonucu ve CF, ZF, SF, OF, PF, AF bayraklarını bulun; hangi yorumda (işaretsiz/işaretli) sonucun yanlış olduğunu belirtin.</p>
-  <p><b>(a) 7Fh + 01h</b> (işaretsiz 127+1, işaretli 127+1)</p>
+  <div class="co-baslik">Örnek 4 (Orta) — Dört toplama ve dört bayrak tablosu</div>
+  <p><b>Soru:</b> Aşağıdaki 8 bitlik toplamaların her biri için sonucu ve CF, ZF, SF, OF, PF, AF bayraklarını bulun. Hangi yorumda (işaretsiz veya işaretli) sonucun yanlış olduğunu belirtin.</p>
+  <p><b>(a) 7Fh + 01h</b> (işaretsiz 127 + 1, işaretli 127 + 1)</p>
 <div class="tbl-wrap"><table class="iz"><tr><th>Komut</th><th>AX</th><th>CF</th><th>ZF</th><th>SF</th><th>OF</th><th>PF</th><th>AF</th></tr>
 <tr><td><i>başlangıç</i></td><td>0000</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>MOV AL,7Fh</td><td><b>007F</b></td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>ADD AL,01h</td><td><b>0080</b></td><td>0</td><td>0</td><td><b>1</b></td><td><b>1</b></td><td>0</td><td><b>1</b></td></tr>
 </table></div>
-  <p><b>(b) FFh + 01h</b> (işaretsiz 255+1, işaretli −1+1)</p>
+  <p><b>(b) FFh + 01h</b> (işaretsiz 255 + 1, işaretli −1 + 1)</p>
 <div class="tbl-wrap"><table class="iz"><tr><th>Komut</th><th>AX</th><th>CF</th><th>ZF</th><th>SF</th><th>OF</th><th>PF</th><th>AF</th></tr>
 <tr><td><i>başlangıç</i></td><td>0000</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>MOV AL,0FFh</td><td><b>00FF</b></td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>ADD AL,01h</td><td><b>0000</b></td><td><b>1</b></td><td><b>1</b></td><td>0</td><td>0</td><td><b>1</b></td><td><b>1</b></td></tr>
 </table></div>
-  <p><b>(c) 80h + 80h</b> (işaretsiz 128+128, işaretli −128+(−128))</p>
+  <p><b>(c) 80h + 80h</b> (işaretsiz 128 + 128, işaretli −128 + (−128))</p>
 <div class="tbl-wrap"><table class="iz"><tr><th>Komut</th><th>AX</th><th>CF</th><th>ZF</th><th>SF</th><th>OF</th><th>PF</th><th>AF</th></tr>
 <tr><td><i>başlangıç</i></td><td>0000</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>MOV AL,80h</td><td><b>0080</b></td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>ADD AL,80h</td><td><b>0000</b></td><td><b>1</b></td><td><b>1</b></td><td>0</td><td><b>1</b></td><td><b>1</b></td><td>0</td></tr>
 </table></div>
-  <p><b>(d) 50h + 20h</b> (işaretsiz 80+32, işaretli 80+32)</p>
+  <p><b>(d) 50h + 20h</b> (işaretsiz 80 + 32, işaretli 80 + 32)</p>
 <div class="tbl-wrap"><table class="iz"><tr><th>Komut</th><th>AX</th><th>CF</th><th>ZF</th><th>SF</th><th>OF</th><th>PF</th><th>AF</th></tr>
 <tr><td><i>başlangıç</i></td><td>0000</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>MOV AL,50h</td><td><b>0050</b></td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
@@ -339,18 +339,18 @@ SUB BL,20h    ; 41h = 'A'
 </table></div>
   <table>
   <tr><th></th><th>Sonuç</th><th>İşaretsiz doğru mu?</th><th>İşaretli doğru mu?</th><th>Açıklama</th></tr>
-  <tr><td>(a)</td><td>80h</td><td>✓ 128</td><td>✗ (−128 çıktı, OF=1)</td><td>poz + poz = neg</td></tr>
+  <tr><td>(a)</td><td>80h</td><td>✓ 128</td><td>✗ (−128 çıktı, OF=1)</td><td>pozitif + pozitif = negatif</td></tr>
   <tr><td>(b)</td><td>00h</td><td>✗ (256 sığmadı, CF=1)</td><td>✓ 0</td><td>elde var, taşma yok</td></tr>
-  <tr><td>(c)</td><td>00h</td><td>✗ (CF=1)</td><td>✗ (OF=1)</td><td>neg + neg = poz</td></tr>
-  <tr><td>(d)</td><td>70h</td><td>✓ 112</td><td>✓ 112</td><td>hiç sorun yok</td></tr>
+  <tr><td>(c)</td><td>00h</td><td>✗ (CF=1)</td><td>✗ (OF=1)</td><td>negatif + negatif = pozitif</td></tr>
+  <tr><td>(d)</td><td>70h</td><td>✓ 112</td><td>✓ 112</td><td>sorun yok</td></tr>
   </table>
-  <p class="co-sonuc"><b>Sonuç:</b> CF işaretsiz taşmayı, OF işaretli taşmayı bildirir; ikisi birbirinden bağımsızdır.</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> "Elde çıktıysa taşma da vardır" sanmak. (b)'de CF = 1 ama OF = 0; (a)'da CF = 0 ama OF = 1. OF için kısa kural: MSB'ye giren elde ≠ MSB'den çıkan elde ise OF = 1.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> CF işaretsiz taşmayı, OF işaretli taşmayı bildirir. İkisi birbirinden bağımsızdır.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> "Elde çıktıysa taşma da vardır" sanmak. (b)'de CF = 1 ama OF = 0. (a)'da CF = 0 ama OF = 1. OF için kısa kural: MSB'ye giren elde ile MSB'den çıkan elde farklıysa OF = 1.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 5 (Orta) — Çıkarmada ödünç ve taşma</div>
-  <p><b>Soru:</b> 30h − 50h ve 80h − 01h işlemlerini 8086'da yapın, bayrakları yorumlayın.</p>
+  <p><b>Soru:</b> 30h − 50h ve 80h − 01h işlemlerini 8086'da yapın. Bayrakları yorumlayın.</p>
 <pre>
 MOV AL,30h
 SUB AL,50h    ; 48 - 80
@@ -365,16 +365,16 @@ SUB BL,01h    ; işaretli: -128 - 1
 <tr><td>SUB BL,01h</td><td>00E0</td><td><b>007F</b></td><td><b>0</b></td><td>0</td><td><b>0</b></td><td><b>1</b></td><td>0</td><td><b>1</b></td></tr>
 </table></div>
   <ol>
-    <li>30h − 50h = E0h. İşaretsiz: 48 &lt; 80 olduğu için ödünç alındı → <b>CF = 1</b> (sonuç işaretsiz olarak geçersiz). İşaretli: 48 − 80 = −32 = E0h ✓ → <b>OF = 0</b>, SF = 1.</li>
-    <li>80h − 01h = 7Fh. İşaretsiz 128 − 1 = 127 ✓ (CF = 0). İşaretli −128 − 1 = −129, 8 bite sığmaz → <b>OF = 1</b>. Alt nibble 0 − 1 ödünç ister → AF = 1.</li>
+    <li>30h − 50h = E0h. İşaretsiz yorumda 48 &lt; 80 olduğu için ödünç alınır, <b>CF = 1</b>. Sonuç bu yorumda geçersizdir. İşaretli yorumda 48 − 80 = −32 = E0h ✓. Bu nedenle <b>OF = 0</b> ve SF = 1.</li>
+    <li>80h − 01h = 7Fh. İşaretsiz yorumda 128 − 1 = 127 ✓, CF = 0. İşaretli yorumda −128 − 1 = −129 olur. Bu değer 8 bite sığmaz, <b>OF = 1</b>. Alt nibble 0 − 1 için ödünç ister, AF = 1.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> Çıkarmada CF = "ödünç alındı" (işaretsiz A &lt; B), OF = işaretli aralık aşıldı.</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Çıkarmada CF'nin anlamını tersine çevirmek. Bazı işlemcilerde (ör. ARM) çıkarmada C bayrağı "ödünç yok" anlamına gelir; 8086'da CF = 1 <i>ödünç var</i> demektir.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> Çıkarmada CF, "ödünç alındı" anlamına gelir (işaretsiz A &lt; B). OF ise işaretli aralığın aşıldığını gösterir.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Çıkarmada CF'nin anlamını ters okumak. Bazı işlemcilerde (ör. ARM) çıkarmada C bayrağı "ödünç yok" demektir. 8086'da ise CF = 1 "ödünç var" demektir.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 6 (Zor) — Bellek dökümünü little-endian okumak</div>
-  <p><b>Soru:</b> DS:0100h'den itibaren bellek: <code>34 12 78 56</code>. Aşağıdaki komutlardan sonra AX, BX, CL ve DX ne olur? Ayrıca DX'teki değer ile FF9Ch değerinin işaretli karşılıklarını bulun.</p>
+  <p><b>Soru:</b> DS:0100h adresinden itibaren bellek şöyledir: <code>34 12 78 56</code>. Aşağıdaki komutlardan sonra AX, BX, CL ve DX ne olur? Ayrıca DX'teki değerin ve FF9Ch değerinin işaretli karşılığını bulun.</p>
 <pre>
 MOV AX,[0100h]   ; word
 MOV BX,[0101h]   ; tek adresten word!
@@ -389,19 +389,19 @@ MOV DX,[0102h]
 <tr><td>MOV DX,[0102h]</td><td>1234</td><td>7812</td><td>0056</td><td><b>5678</b></td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 </table></div>
   <ol>
-    <li>AX: 0100h'deki byte (34h) AL'ye, 0101h'deki (12h) AH'ye → <b>1234h</b>.</li>
-    <li>BX: 0101h (12h) → BL, 0102h (78h) → BH → <b>7812h</b>. Word tek adreste başlıyor; 8086 bunu iki yol çevrimiyle okur (4. hafta).</li>
-    <li>CL = [0103h] = <b>56h</b>; CH değişmez (00h).</li>
-    <li>DX: 78h → DL, 56h → DH → <b>5678h</b> = +22 136 (MSB = 0, pozitif).</li>
-    <li>FF9Ch işaretli: MSB = 1 → negatif. FF9Ch − 10000h = −100 (veya: tümle → 0063h, +1 → 0064h = 100 → −100).</li>
+    <li>AX: 0100h'deki byte (34h) AL'ye, 0101h'deki byte (12h) AH'ye gider. Sonuç <b>1234h</b>.</li>
+    <li>BX: 0101h'deki byte (12h) BL'ye, 0102h'deki byte (78h) BH'ye gider. Sonuç <b>7812h</b>. Word tek adreste başlar. 8086 bunu iki yol çevrimiyle okur (4. hafta).</li>
+    <li>CL = [0103h] = <b>56h</b>. CH değişmez, 00h kalır.</li>
+    <li>DX: 78h → DL, 56h → DH. Sonuç <b>5678h</b> = +22 136. MSB = 0 olduğundan pozitiftir.</li>
+    <li>FF9Ch işaretli okunursa MSB = 1, sayı negatiftir. FF9Ch − 10000h = −100. Ya da tümleyeni alın: 0063h, 1 ekleyin: 0064h = 100. Yani −100.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> AX = 1234h, BX = 7812h, CX = 0056h, DX = 5678h; FF9Ch = −100.</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Döküm soldan sağa okunduğu için AX'i 3412h sanmak. Kural: <i>düşük adres → düşük byte</i>.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> AX = 1234h, BX = 7812h, CX = 0056h, DX = 5678h. FF9Ch = −100.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Döküm soldan sağa okunduğu için AX'i 3412h sanmak. Kural: <i>düşük adres, düşük byte</i>.</p>
 </div>
 
 <h3>🧪 Laboratuvar / Kendin dene</h3>
 <div class="lab-kutu">
-<b>Görev:</b> BL'deki bir byte'ı iki hex rakam olarak ekrana yazan program. DOS'un <code>INT 21h / AH=02h</code> servisi DL'deki ASCII karakteri ekrana basar. emu8086 veya DOSBox+MASM ile deneyin; BL'ye farklı değerler (3Bh, 0A7h, 09h) koyun.
+<b>Görev:</b> BL'deki bir byte'ı iki onaltılık rakam olarak ekrana yazan programı yazın. DOS'un <code>INT 21h / AH=02h</code> servisi DL'deki ASCII karakteri ekrana basar. emu8086 veya DOSBox ile MASM kullanarak deneyin. BL'ye farklı değerler verin: 3Bh, 0A7h, 09h.
 </div>
 <pre>
 .MODEL SMALL
@@ -433,43 +433,43 @@ TAMAM:
 HEXYAZ ENDP
 END MAIN
 </pre>
-<p><b>Beklenen çıktı:</b> <code>3B</code> (BL = 0A7h için <code>A7</code>, 09h için <code>09</code>). Neden <code>ADD AL,7</code>? Çünkü ASCII tablosunda '9' (39h) ile 'A' (41h) arasında 7 karakter (<code>: ; &lt; = &gt; ? @</code>) vardır. <code>SHR</code> ve <code>AND</code> komutlarını 7. haftada ayrıntılı göreceğiz.</p>
+<p><b>Beklenen çıktı:</b> <code>3B</code>. BL = 0A7h için çıktı <code>A7</code>, 09h için <code>09</code> olur. Neden <code>ADD AL,7</code> yazılır? ASCII tablosunda '9' (39h) ile 'A' (41h) arasında 7 karakter vardır: <code>: ; &lt; = &gt; ? @</code>. <code>SHR</code> ve <code>AND</code> komutlarını 7. haftada ayrıntılı göreceğiz.</p>
 
 <h3>📝 Alıştırmalar</h3>
 <ol>
-  <li>1011 0110b sayısını hex'e ve onluğa çevirin; işaretli 8 bit olarak değeri nedir?
+  <li>1011 0110b sayısını onaltılık ve onluk tabana çevirin. İşaretli 8 bit olarak değeri nedir?
     <details><summary>Cevabı göster</summary>B6h = 182 (işaretsiz). İşaretli: 182 − 256 = <b>−74</b>.</details></li>
   <li>−1, −128 ve +127 sayılarının 8 bitlik 2'ye tümleyen gösterimlerini yazın.
     <details><summary>Cevabı göster</summary>−1 = FFh, −128 = 80h, +127 = 7Fh.</details></li>
   <li>16 bitte 7FFFh + 0001h işleminden sonra CF ve OF ne olur?
-    <details><summary>Cevabı göster</summary>Sonuç 8000h. CF = 0 (işaretsiz 32 768 sığar), OF = 1 (işaretli 32 767 + 1 = −32 768 çıktı), SF = 1.</details></li>
+    <details><summary>Cevabı göster</summary>Sonuç 8000h. CF = 0 (işaretsiz 32 768 sığar). OF = 1 (işaretli 32 767 + 1 = −32 768 çıktı). SF = 1.</details></li>
   <li>"Ali" dizgisi bellekte hangi byte'larla saklanır? Küçük harfe çevirmek için hangi tek mantık komutu yeterlidir?
-    <details><summary>Cevabı göster</summary>41h 6Ch 69h. Büyük harfleri küçültmek için <code>OR AL,20h</code> (bit 5'i 1 yapar).</details></li>
-  <li>1987 sayısını paketli BCD olarak kaç byte'ta ve hangi değerlerle saklarsınız (little-endian word)?
-    <details><summary>Cevabı göster</summary>2 byte; word değeri 1987h → bellekte <code>87 19</code>.</details></li>
-  <li>DS:0200h'den itibaren bellek <code>EF BE AD DE</code> ise <code>MOV AX,[0200h]</code> ve <code>MOV DX,[0202h]</code> sonrası DX:AX çifti hangi 32 bitlik değeri tutar?
-    <details><summary>Cevabı göster</summary>AX = BEEFh, DX = DEADh → DX:AX = <b>DEADBEEFh</b>.</details></li>
-  <li>8 bitlik C8h sayısını CBW ile 16 bite genişletirseniz AX ne olur? 48h için?
-    <details><summary>Cevabı göster</summary>C8h (MSB=1) → AX = FFC8h (−56). 48h (MSB=0) → AX = 0048h (+72).</details></li>
+    <details><summary>Cevabı göster</summary>41h 6Ch 69h. Büyük harfleri küçük harfe çevirmek için <code>OR AL,20h</code> kullanılır. Bu komut bit 5'i 1 yapar.</details></li>
+  <li>1987 sayısını paketli BCD olarak kaç byte'ta ve hangi değerlerle saklarsınız? (little-endian word)
+    <details><summary>Cevabı göster</summary>2 byte. Word değeri 1987h. Bellekte <code>87 19</code> olarak saklanır.</details></li>
+  <li>DS:0200h adresinden itibaren bellek <code>EF BE AD DE</code> ise <code>MOV AX,[0200h]</code> ve <code>MOV DX,[0202h]</code> sonrası DX:AX çifti hangi 32 bitlik değeri tutar?
+    <details><summary>Cevabı göster</summary>AX = BEEFh, DX = DEADh. DX:AX = <b>DEADBEEFh</b>.</details></li>
+  <li>8 bitlik C8h sayısını CBW ile 16 bite genişletirseniz AX ne olur? 48h için ne olur?
+    <details><summary>Cevabı göster</summary>C8h (MSB = 1): AX = FFC8h (−56). 48h (MSB = 0): AX = 0048h (+72).</details></li>
   <li>Hangi 8 bitlik toplamada hem CF hem OF 1 olur? Bir örnek verin ve kuralı açıklayın.
-    <details><summary>Cevabı göster</summary>İki negatif sayının toplamı pozitif çıktığında: ör. 80h + 80h = 00h veya 90h + A0h = 30h (CF=1, OF=1). İki negatifin MSB'leri toplanınca elde çıkar (CF), ama sonuç pozitif çıkınca işaretli taşma (OF) da oluşur.</details></li>
+    <details><summary>Cevabı göster</summary>İki negatif sayının toplamı pozitif çıktığında. Örnek: 80h + 80h = 00h, ya da 90h + A0h = 30h. Her iki durumda da CF = 1 ve OF = 1 olur. İki negatifin MSB'leri toplanınca elde çıkar (CF). Sonuç pozitif çıktığı için işaretli taşma da oluşur (OF).</details></li>
 </ol>
 
 <div class="ozet-kutu">
 <b>📋 Özet</b>
 <ul>
-  <li>Hex basamak = 4 bit; assembly'de <code>…h</code>, <code>…b</code> son ekleri; harfle başlayan hex'in önüne 0.</li>
-  <li>İşaretli sayılar 2'ye tümleyenle: ters çevir + 1; 8 bit −128…127, 16 bit −32 768…32 767; genişletmede işaret biti kopyalanır (CBW/CWD).</li>
-  <li>CF işaretsiz taşma/ödünç, OF işaretli taşma; SF, ZF, PF (alt byte paritesi), AF (bit 3→4 eldesi).</li>
-  <li>BCD: basamak başına 4 bit; ASCII: '0' = 30h, 'A' = 41h, 'a' = 61h.</li>
-  <li>x86 little-endian: düşük adres ← düşük byte.</li>
+  <li>Onaltılık bir basamak 4 bittir. Assembly'de <code>…h</code> ve <code>…b</code> son ekleri kullanılır. Harfle başlayan onaltılık sayının önüne 0 yazılır.</li>
+  <li>İşaretli sayılar 2'ye tümleyen ile gösterilir: ters çevir, sonra 1 ekle. 8 bit aralığı −128…127, 16 bit aralığı −32 768…32 767. Genişletmede işaret biti kopyalanır (CBW/CWD).</li>
+  <li>CF işaretsiz taşmayı veya ödünç almayı, OF işaretli taşmayı gösterir. SF, ZF, PF (alt byte paritesi) ve AF (bit 3'ten 4'e elde) de vardır.</li>
+  <li>BCD: basamak başına 4 bit. ASCII: '0' = 30h, 'A' = 41h, 'a' = 61h.</li>
+  <li>x86 little-endian çalışır: düşük adres, düşük byte.</li>
 </ul>
 </div>
 
 
 <div class="ders-nav"><a href="/blog/mikro/data1/">← Önceki: Mikroişlemcilere Giriş</a><a href="/blog/mikro/">📚 Ders ana sayfası</a><a href="/blog/mikro/data3/">Sonraki: 8086 İç Mimarisi →</a></div>
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

@@ -109,19 +109,19 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> CNN'ler, görüntü ve sinyal verisinde <b>yerel desenleri</b> ve <b>öteleme değişmezliğini</b> matematiksel olarak gömen ağ türüdür. Her katman bir <b>filtre paylaşımı</b> ile FC ağdan binlerce kat daha az parametre kullanır. Bu modülde tek bir 5×5 görüntü üzerinde Sobel filtresinin tam matematiksel akışını, max pooling örneğini, çok kanallı evrişimi, çıkış boyut formülünü ve LeNet-tipi bir uçtan-uca mimariyi şekil takibiyle inceleyeceğiz.
+<b>Özet:</b> CNN'ler, görüntü ve sinyal verisindeki <b>yerel desenleri</b> ve <b>öteleme değişmezliğini</b> matematiksel olarak modele katan bir ağ türüdür. Her katman <b>filtre paylaşımı</b> kullanır. Bu nedenle FC ağdan binlerce kat daha az parametre kullanır. Bu modülde şunları inceleriz: tek bir 5×5 görüntü üzerinde Sobel filtresinin tam hesabı, max pooling örneği, çok kanallı konvolüsyon, çıkış boyutu formülü ve LeNet tipi uçtan uca bir mimari. Şekil takibi ile gösteririz.
 </div>
 
 <!-- ===================================================== -->
 <!-- 13.1 NEDEN CNN?                                        -->
 <!-- ===================================================== -->
-<h2>13.1) Neden CNN? FC'nin Görüntüde Çöküşü</h2>
+<h2>13.1) Neden CNN? FC Ağının Görüntüdeki Sorunu</h2>
 
-<p>$224 \times 224 \times 3$ ImageNet görüntüsünü FC'ye verirsek: $224^2 \cdot 3 = 150\,528$ giriş. İlk gizli katman 1000 nöron ise ağırlık sayısı:</p>
+<p>$224 \times 224 \times 3$ boyutundaki bir ImageNet görüntüsünü FC katmana verirsek giriş sayısı $224^2 \cdot 3 = 150\,528$ olur. İlk gizli katmanda 1000 nöron varsa ağırlık sayısı:</p>
 
 $$150\,528 \times 1000 = 150 \text{ milyon parametre}$$
 
-<p><b>Tek katmanda!</b> Bu kadar parametreyi eğitmek hem bellek hem veri açısından çok pahalıdır ve ağ kolayca aşırı öğrenir (overfit). Ayrıca bir piksele bağlı öğrenilen ağırlık komşu pikselle tamamen ilgisiz — <b>yerellik</b> (locality) bilgisi kayboldu.</p>
+<p><b>Tek katmanda bu kadar parametre vardır!</b> Bu kadar parametreyi eğitmek hem bellek hem veri açısından pahalıdır. Ağ kolayca aşırı öğrenir (overfit). Ayrıca bir piksele bağlı ağırlık, komşu pikselle tamamen ilgisizdir. <b>Yerellik</b> (locality) bilgisi kaybolur.</p>
 
 <table>
 <tr><th>Mimari</th><th>Param sayısı</th><th>Yerellik</th><th>Öteleme değişmez</th></tr>
@@ -132,24 +132,24 @@ $$150\,528 \times 1000 = 150 \text{ milyon parametre}$$
 <div class="info-box">
 <b>İki temel ilke:</b>
 <ul style="margin:6px 0 0 18px;">
-<li><b>Yerel bağlantı:</b> Her çıkış sadece küçük bir yerel pencereye bakar (3×3, 5×5...).</li>
-<li><b>Ağırlık paylaşımı:</b> Aynı filtre tüm görüntüde kayar → "kedi gözü" detektörü her yerde aynı.</li>
+<li><b>Yerel bağlantı:</b> Her çıkış yalnızca küçük bir yerel pencereye bakar (3×3, 5×5 gibi).</li>
+<li><b>Ağırlık paylaşımı:</b> Aynı filtre tüm görüntüde kayar. Örneğin kenar dedektörü her konumda aynı ağırlıklarla çalışır.</li>
 </ul>
-İkisi birden FC'ye göre hem parametre azaltır hem doğru <b>tümevarımsal yanlılık</b> (inductive bias — modele veriden önce verilen varsayım; burada "yakın pikseller ilişkilidir ve desen her yerde aynı anlama gelir") verir.
+İkisi birlikte FC'ye göre parametre sayısını azaltır. Ayrıca doğru bir <b>tümevarımsal yanlılık</b> (inductive bias) sağlar. Yani modele veriden önce şu varsayım verilir: yakın pikseller ilişkilidir ve bir desen her yerde aynı anlama gelir.
 </div>
 
 <!-- ===================================================== -->
 <!-- 13.2 CONVOLUTION                                       -->
 <!-- ===================================================== -->
-<h2>13.2) Convolution Operasyonu</h2>
+<h2>13.2) Konvolüsyon Operasyonu</h2>
 
-<p>2D evrişim: $H \times W$ giriş ve $K \times K$ kernel için çıkış:</p>
+<p>2D konvolüsyon: $H \times W$ girdi ve $K \times K$ kernel için çıkış:</p>
 
 $$\boxed{\;Y_{i,j} = \sum_{m=0}^{K-1}\sum_{n=0}^{K-1} X_{i+m,\, j+n} \cdot K_{m,n} + b\;}$$
 
-<div class="tip-box"><b>Terimler:</b> <b>Kernel / filtre</b>: küçük öğrenilebilir ağırlık matrisi. <b>Özellik haritası (feature map)</b>: bir filtrenin tüm konumlarda ürettiği çıkış matrisi. <b>Not:</b> Derin öğrenme kütüphanelerindeki "convolution" aslında matematikteki <b>çapraz korelasyondur</b> (cross-correlation): kernel ters çevrilmeden kaydırılır. Kernel zaten öğrenildiği için bu fark pratikte önemsizdir.</div>
+<div class="tip-box"><b>Terimler:</b> <b>Kernel / filtre</b>: küçük öğrenilebilir ağırlık matrisi. <b>Özellik haritası (feature map)</b>: bir filtrenin tüm konumlarda ürettiği çıkış matrisi. <b>Not:</b> Derin öğrenme kütüphanelerindeki "convolution" aslında matematikteki <b>çapraz korelasyondur</b> (cross-correlation). Kernel ters çevrilmeden kaydırılır. Kernel öğrenildiği için bu fark pratikte önemsizdir.</div>
 
-<p>Kernel <b>tüm konumlarda kayar</b>; her konumda noktasal çarpım + toplam. Çıkış boyutu (stride 1, padding 0):</p>
+<p>Kernel tüm konumlarda kayar. Her konumda eleman bazlı çarpım yapılır ve sonuçlar toplanır. Çıkış boyutu (stride 1, padding 0):</p>
 
 $$H_{\text{out}} = H_{\text{in}} - K + 1$$
 
@@ -286,17 +286,17 @@ $$H_{\text{out}} = H_{\text{in}} - K + 1$$
 
 $$X_{\text{patch}} = \begin{pmatrix} 1 & 0 & 1 \\ 0 & 1 & 2 \\ 1 & 2 & 0 \end{pmatrix}, \qquad K = \begin{pmatrix} -1 & 0 & 1 \\ -2 & 0 & 2 \\ -1 & 0 & 1 \end{pmatrix}$$
 
-<p>Eleman çarpım toplamı:</p>
+<p>Eleman çarpımlarının toplamı:</p>
 
 $$Y_{0,0} = (-1)(1) + (0)(0) + (1)(1) + (-2)(0) + (0)(1) + (2)(2) + (-1)(1) + (0)(2) + (1)(0)$$
 $$= -1 + 0 + 1 + 0 + 0 + 4 + -1 + 0 + 0 = \boxed{3}$$
 
-<p>Aynı işlem 9 konum için → 3×3 çıkış matrisi:</p>
+<p>Aynı işlem 9 konumda yapılınca 3×3 çıkış matrisi elde edilir:</p>
 
 $$Y = \begin{pmatrix} 3 & -1 & -2 \\ -1 & -3 & 0 \\ -1 & -2 & -1 \end{pmatrix}$$
 
 <div class="info-box">
-<b>Sobel-X yorumu:</b> Sol sütun negatif, sağ sütun pozitif → <b>yatay yöndeki parlaklık değişimini</b> ölçer, yani <b>dikey kenarları</b> yakalar. Pozitif çıkış: solunda karanlık, sağında aydınlık (sol→sağ kenar). Bu kernel'i elle vermek yerine ağ kendi öğrenirse, ilk katmanlarda benzer "kenar dedektörleri" doğal olarak ortaya çıkar.
+<b>Sobel-X yorumu:</b> Sol sütun negatif, sağ sütun pozitiftir. Bu kernel, yatay yöndeki parlaklık değişimini ölçer. Yani <b>dikey kenarları</b> yakalar. Pozitif çıkış, solda karanlık ve sağda aydınlık bir kenarı gösterir (sol→sağ kenar). Bu kerneli elle vermek yerine ağ kendisi öğrenirse, ilk katmanlarda benzer kenar dedektörleri ortaya çıkar.
 </div>
 
 <!-- ===================================================== -->
@@ -308,7 +308,7 @@ $$Y = \begin{pmatrix} 3 & -1 & -2 \\ -1 & -3 & 0 \\ -1 & -2 & -1 \end{pmatrix}$$
 
 $$\boxed{\;H_{\text{out}} = \left\lfloor \dfrac{H_{\text{in}} + 2P - K}{S} \right\rfloor + 1\;}$$
 
-<p>$P$ = padding (girdiyi sıfırla genişlet), $S$ = stride (kayma adımı).</p>
+<p>$P$ = padding (girdiyi sıfırlarla genişletme), $S$ = stride (kayma adımı).</p>
 
 <table>
 <tr><th>Senaryo</th><th>$H_{\text{in}}$</th><th>$K$</th><th>$P$</th><th>$S$</th><th>$H_{\text{out}}$</th></tr>
@@ -362,20 +362,20 @@ $$\boxed{\;H_{\text{out}} = \left\lfloor \dfrac{H_{\text{in}} + 2P - K}{S} \righ
 <!-- ===================================================== -->
 <!-- 13.4 ÇOK KANALLI                                       -->
 <!-- ===================================================== -->
-<h2>13.4) Çok Kanallı (Multi-Channel) Convolution</h2>
+<h2>13.4) Çok Kanallı (Multi-Channel) Konvolüsyon</h2>
 
-<p>Renkli görüntü 3 kanal (R, G, B) → tensör $X \in \mathbb{R}^{C_{\text{in}} \times H \times W}$. Bir filtre artık <b>3D</b>: $K \in \mathbb{R}^{C_{\text{in}} \times K \times K}$. Çıkış kanalı için <b>tüm girdi kanallarını topla</b>:</p>
+<p>Renkli görüntünün 3 kanalı vardır (R, G, B). Girdi tensörü $X \in \mathbb{R}^{C_{\text{in}} \times H \times W}$ olur. Bir filtre artık <b>3 boyutludur</b>: $K \in \mathbb{R}^{C_{\text{in}} \times K \times K}$. Bir çıkış kanalı için <b>tüm girdi kanalları toplanır</b>:</p>
 
 $$Y_{i,j} = \sum_{c=1}^{C_{\text{in}}} \sum_{m,n} X_{c, i+m, j+n} \cdot K_{c, m, n} + b$$
 
-<p>$C_{\text{out}}$ farklı filtre uygularsak (her biri farklı $K$) → çıkış $C_{\text{out}}$ kanallı.</p>
+<p>$C_{\text{out}}$ farklı filtre uygulanırsa (her biri farklı $K$ ile) çıkış $C_{\text{out}}$ kanallı olur.</p>
 
 <h3>13.4 — Sayısal Örnek: 2 Kanallı Girdi, Tek Filtre</h3>
-<p>Kanalların "toplandığını" somut görelim. $3\times3$'lük iki kanallı bir girdi, kanal başına bir $2\times2$ çekirdek dilimi ve bias $b=1$:</p>
+<p>Kanalların toplandığını somut görelim. Girdi iki kanallıdır ve her kanal $3\times3$ boyutundadır. Her kanal için bir $2\times2$ kernel dilimi vardır. Bias $b=1$:</p>
 $$X_1 = \begin{pmatrix} 1 & 0 & 2 \\ 3 & 1 & 0 \\ 0 & 2 & 1 \end{pmatrix},\ K_1 = \begin{pmatrix} 1 & 0 \\ 0 & -1 \end{pmatrix}; \qquad X_2 = \begin{pmatrix} 0 & 1 & 1 \\ 2 & 0 & 1 \\ 1 & 1 & 0 \end{pmatrix},\ K_2 = \begin{pmatrix} 1 & 1 \\ 0 & 0 \end{pmatrix}$$
-<p>Sol-üst konum $(0,0)$: 1. kanal katkısı $1\cdot1 + 0\cdot0 + 3\cdot0 + 1\cdot(-1) = 0$; 2. kanal katkısı $0\cdot1 + 1\cdot1 + 2\cdot0 + 0\cdot0 = 1$; toplam $0 + 1 + b = 2$. Aynı işlem diğer üç konum için yapılınca:</p>
+<p>Sol-üst konum $(0,0)$ için: 1. kanal katkısı $1\cdot1 + 0\cdot0 + 3\cdot0 + 1\cdot(-1) = 0$. 2. kanal katkısı $0\cdot1 + 1\cdot1 + 2\cdot0 + 0\cdot0 = 1$. Toplam: $0 + 1 + b = 2$. Diğer üç konum için aynı işlem yapılır:</p>
 $$Y = \begin{pmatrix} 0+1+1 & 0+2+1 \\ 1+2+1 & 0+1+1 \end{pmatrix} = \begin{pmatrix} 2 & 3 \\ 4 & 2 \end{pmatrix}$$
-<p>Önemli nokta: iki kanal için iki ayrı çıktı <b>üretilmez</b>; bir filtre, bütün girdi kanallarını tek bir özellik haritasına indirger. Bu filtre $2\cdot2\cdot2 = 8$ ağırlık ve 1 bias taşır. Çıkışta 64 kanal isteseydik, böyle 64 bağımsız filtre olurdu. Benzetme: her filtre, renkli bir görüntünün kırmızı, yeşil ve mavi katmanlarına aynı anda bakan ve tek bir "evet/hayır, burada aradığım desen var" puanı veren bir dedektördür.</p>
+<p>Önemli: İki kanal için iki ayrı çıktı <b>üretilmez</b>. Bir filtre, tüm girdi kanallarını tek bir özellik haritasına indirger. Bu filtrenin $2\cdot2\cdot2 = 8$ ağırlığı ve 1 bias'ı vardır. Çıkışta 64 kanal istenirse 64 bağımsız filtre gerekir. Her filtre, tüm girdi kanallarındaki desenin varlığını tek bir değerle ölçer.</p>
 
 <h3>Parametre Sayısı</h3>
 
@@ -384,14 +384,14 @@ $$\#\text{params} = C_{\text{in}} \cdot K \cdot K \cdot C_{\text{out}} + C_{\tex
 <p>(son terim bias). Örnek: 3 → 64 kanal, 3×3 kernel:</p>
 $$3 \cdot 3 \cdot 3 \cdot 64 + 64 = 1728 + 64 = 1792$$
 
-<p>FC ile karşılaştır: $224 \cdot 224 \cdot 3 \cdot 64 = 9.6$M. <b>5400× tasarruf!</b></p>
+<p>FC ile karşılaştırın: $224 \cdot 224 \cdot 3 \cdot 64 = 9.6$M. Bu, yaklaşık <b>5400 kat tasarruftur</b>.</p>
 
 <!-- ===================================================== -->
 <!-- 13.5 POOLING                                           -->
 <!-- ===================================================== -->
 <h2>13.5) Pooling: Boyut İndirme</h2>
 
-<p>Conv'dan farklı: <b>parametresiz</b>. Komşu pikselleri tek değere özetler. İki türü:</p>
+<p>Konvolüsyondan farklı olarak pooling <b>parametresizdir</b>. Komşu pikselleri tek bir değerde özetler. İki türü vardır:</p>
 
 <ul>
 <li><b>Max Pooling:</b> $Y_{i,j} = \max\{X[Si:Si+K,\ Sj:Sj+K]\}$</li>
@@ -403,7 +403,7 @@ $$3 \cdot 3 \cdot 3 \cdot 64 + 64 = 1728 + 64 = 1792$$
 
 $$X = \begin{pmatrix} 1 & 3 & 2 & 1 \\ 4 & 2 & 1 & 5 \\ 2 & 6 & 3 & 0 \\ 1 & 1 & 4 & 2 \end{pmatrix}$$
 
-<p>4 adet 2×2 pencere:</p>
+<p>Dört adet 2×2 pencere vardır:</p>
 
 <table>
 <tr><th>Pencere</th><th>Değerler</th><th>Max</th><th>Average</th></tr>
@@ -484,7 +484,7 @@ $$\mathrm{MaxPool}(X) = \begin{pmatrix} 4 & 5 \\ 6 & 4 \end{pmatrix}, \qquad \ma
 </div>
 
 <div class="info-box">
-<b>Modern trend:</b> Eskiden her conv bloktan sonra max pool koyulurdu. Modern mimariler (ResNet, EfficientNet) genelde <b>strided conv</b> ile downsample yapar — pooling parametresiz olduğu için "öğrenme fırsatı" kaçırır. Pool hâlâ global average pool olarak son katmanda yaygın.
+<b>Modern eğilim:</b> Eskiden her konvolüsyon bloğundan sonra max pooling konurdu. Modern mimariler (ResNet, EfficientNet) genellikle <b>strided konvolüsyon</b> ile boyut indirir. Pooling parametresiz olduğu için öğrenme fırsatı kaçar. Pooling, son katmanda global average pooling olarak hâlâ yaygındır.
 </div>
 
 <!-- ===================================================== -->
@@ -492,20 +492,20 @@ $$\mathrm{MaxPool}(X) = \begin{pmatrix} 4 & 5 \\ 6 & 4 \end{pmatrix}, \qquad \ma
 <!-- ===================================================== -->
 <h2>13.6) Fully Connected Sınıflama Başlığı</h2>
 
-<p>Conv-pool yığınları sonunda <b>özellik haritası</b> $H_f \times W_f \times C_f$ kalır. Bunu vektöre <b>flatten</b> et, FC katmanına ver:</p>
+<p>Konvolüsyon-pooling yığınlarının sonunda özellik haritası $H_f \times W_f \times C_f$ kalır. Bunu <b>flatten</b> ile vektöre çevirin ve FC katmanına verin:</p>
 
 $$f = \mathrm{flatten}(F) \in \mathbb{R}^{H_f W_f C_f}, \qquad \hat y = \mathrm{softmax}(W f + b)$$
 
-<p>Modern CNN'lerde flatten yerine <b>Global Average Pool</b> popüler:</p>
+<p>Modern CNN'lerde flatten yerine <b>Global Average Pool</b> (GAP) yaygındır:</p>
 
 $$f_c = \dfrac{1}{H_f W_f} \sum_{i,j} F_{c, i, j}, \qquad f \in \mathbb{R}^{C_f}$$
 
-<p>Avantaj: parametre yok, overfitting az, herhangi giriş boyutuyla çalışır.</p>
+<p>Avantajı: parametre yoktur, overfitting azdır ve herhangi bir girdi boyutuyla çalışır.</p>
 
 <!-- ===================================================== -->
 <!-- 13.7 TAM MİMARİ                                        -->
 <!-- ===================================================== -->
-<h2>13.7) Uçtan-Uca Mimari: LeNet-Tipi MNIST Sınıflayıcı</h2>
+<h2>13.7) Uçtan Uca Mimari: LeNet Tipi MNIST Sınıflayıcı</h2>
 
 <div class="viz-card">
   <div class="viz-title">🏗️ Şekil 4 — LeNet Akışı: Şekil Takibi</div>
@@ -598,7 +598,7 @@ $$f_c = \dfrac{1}{H_f W_f} \sum_{i,j} F_{c, i, j}, \qquad f \in \mathbb{R}^{C_f}
 </table>
 
 <div class="success-box">
-<b>Anahtar gözlem:</b> Conv katmanları sadece <b>%13</b> parametre (2.5K), FC katmanları <b>%87</b> (17K). Görüntü ne kadar büyürse FC oranı o kadar artar — modern mimariler bu yüzden global average pool ile FC'yi tamamen kaldırdı.
+<b>Anahtar gözlem:</b> Konvolüsyon katmanları yalnızca <b>%13</b> parametre (2.5K) içerir. FC katmanları <b>%87</b> (17K) içerir. Görüntü büyüdükçe FC oranı artar. Bu nedenle modern mimariler, global average pooling ile FC'yi tamamen kaldırdı.
 </div>
 
 <!-- ===================================================== -->
@@ -606,7 +606,7 @@ $$f_c = \dfrac{1}{H_f W_f} \sum_{i,j} F_{c, i, j}, \qquad f \in \mathbb{R}^{C_f}
 <!-- ===================================================== -->
 <h2>13.8) Receptive Field: Bir Nöron Ne Görür?</h2>
 
-<p>Derin bir katmandaki tek bir nöronun çıkışı, girdideki <b>kaç piksele</b> bağlıdır? Buna <b>receptive field</b> (RF) denir. Her conv katmanı RF'i $K-1$ kadar büyütür (stride 1):</p>
+<p>Derin bir katmandaki tek bir nöronun çıkışı, girdideki <b>kaç piksele</b> bağlıdır? Buna <b>receptive field</b> (RF, alıcı alan) denir. Stride 1 ile her konvolüsyon katmanı RF'i $K-1$ kadar büyütür:</p>
 
 $$\mathrm{RF}_\ell = \mathrm{RF}_{\ell-1} + (K - 1) \cdot \prod_{i<\ell} S_i$$
 
@@ -620,20 +620,20 @@ $$\mathrm{RF}_\ell = \mathrm{RF}_{\ell-1} + (K - 1) \cdot \prod_{i<\ell} S_i$$
 <tr><td>Conv5 3×3</td><td>3</td><td>1</td><td>16</td></tr>
 </table>
 
-<p>Yani 5 conv + 1 pool sonrası tek bir nöron 16×16 alan görür. Pool/stride RF'i hızla büyütür → derin ağ bütün görüntüyü "anlar".</p>
+<p>Yani 5 konvolüsyon ve 1 pooling katmanından sonra tek bir nöron 16×16 alan görür. Pooling ve stride, RF'i hızla büyütür. Böylece derin ağ tüm görüntüyü bağlamında değerlendirir.</p>
 
 <!-- ===================================================== -->
 <!-- 13.9 ÇEVİRİ DEĞİŞMEZLİĞİ                                -->
 <!-- ===================================================== -->
-<h2>13.9) Translation Equivariance: CNN'in Süper Gücü</h2>
+<h2>13.9) Translation Equivariance: CNN'in Temel Özelliği</h2>
 
-<p>$T_v$: girdiyi $v$ piksel kaydır operatörü. Conv için:</p>
+<p>$T_v$: girdiyi $v$ piksel kaydıran operatör. Konvolüsyon için:</p>
 
 $$\mathrm{Conv}(T_v\, x) = T_v\, \mathrm{Conv}(x)$$
 
-<p>"Önce kaydır sonra evrişim uygula, ya da önce evrişim uygula sonra kaydır → aynı sonuç". Bu sayede ağ "kediyi sol-üstte gördükten sonra" sağ-altta da kolayca tanıyabilir.</p>
+<p>Önce kaydırıp sonra konvolüsyon uygulamak ile önce konvolüsyon uygulayıp sonra kaydırmak aynı sonucu verir. Bu sayede ağ, kediyi sol üstte tanıdıktan sonra sağ altta da kolayca tanıyabilir.</p>
 
-<p><b>Eşdeğişkenlik (equivariance)</b>: girdi kayınca çıkış da aynı miktar kayar. <b>Değişmezlik (invariance)</b>: girdi kayınca çıkış hiç değişmez. Conv eşdeğişkendir (stride 1'de ve kenar etkileri hariç); <b>pool ekleyince</b> yaklaşık değişmezlik doğar — ağ küçük ötelemelere duyarsız hale gelir.</p>
+<p><b>Eşdeğişkenlik (equivariance)</b>: girdi kayınca çıkış da aynı miktar kayar. <b>Değişmezlik (invariance)</b>: girdi kayınca çıkış hiç değişmez. Konvolüsyon eşdeğişkendir (stride 1'de ve kenar etkileri hariç). Pooling eklenince yaklaşık değişmezlik oluşur. Ağ, küçük ötelemelere karşı duyarsız hâle gelir.</p>
 
 <!-- ===================================================== -->
 <!-- 13.10 PYTORCH                                          -->
@@ -699,7 +699,7 @@ sum(p.numel() for p in model.parameters())          # 19 670 (13.7 tablosuyla ay
 <h2>✍️ Çözümlü Örnekler</h2>
 
 <h3>Örnek 1 (kolay) — Çıkış boyutu formülü</h3>
-<p><b>Soru:</b> Aşağıdaki durumların her biri için $H_{\text{out}}$'u bul: (a) $32\times32$ girdi, $K=5$, $P=0$, $S=1$; (b) $32\times32$, $K=3$, $P=1$, $S=2$; (c) AlexNet ilk katmanı: $227\times227$, $K=11$, $P=0$, $S=4$; (d) $55\times55$ üzerine max pool $K=3$, $S=2$.</p>
+<p><b>Soru:</b> Aşağıdaki durumların her biri için $H_{\text{out}}$'u bulun: (a) $32\times32$ girdi, $K=5$, $P=0$, $S=1$. (b) $32\times32$, $K=3$, $P=1$, $S=2$. (c) AlexNet ilk katmanı: $227\times227$, $K=11$, $P=0$, $S=4$. (d) $55\times55$ üzerine max pool, $K=3$, $S=2$.</p>
 <p><b>Çözüm:</b> $H_{\text{out}} = \lfloor (H_{\text{in}}+2P-K)/S\rfloor + 1$:</p>
 <ul>
 <li>(a) $(32 - 5)/1 + 1 = 28$</li>
@@ -708,43 +708,43 @@ sum(p.numel() for p in model.parameters())          # 19 670 (13.7 tablosuyla ay
 <li>(d) $\lfloor(55 - 3)/2\rfloor + 1 = 26 + 1 = 27$</li>
 </ul>
 <p><b>Sonuç:</b> 28, 16, 55, 27.</p>
-<div class="warn-box"><b>Sık yapılan hata:</b> "+1"i unutmak ya da padding'i tek taraflı ($+P$) saymak. Padding iki kenara da eklenir: $+2P$. Bölme sonucu tam değilse <b>aşağı</b> yuvarlanır (kenarda sığmayan pencere atlanır).</div>
+<div class="warn-box"><b>Dikkat:</b> Son "+1"i unutmayın. Padding'i tek taraflı ($+P$) saymayın. Padding iki kenara da eklenir: $+2P$. Bölme tam değilse sonuç <b>aşağı</b> yuvarlanır. Kenarda sığmayan pencere atlanır.</div>
 
-<h3>Örnek 2 (kolay) — Elle evrişim: ortadaki hücre</h3>
-<p><b>Soru:</b> 13.2'deki 5×5 girdi ve Sobel-X kernel'i ile $Y_{1,1}$'i hesaplayarak tablodaki $-3$ değerini doğrula.</p>
-<p><b>Çözüm:</b> Pencere $X[1:4,\,1:4] = \begin{pmatrix}1&2&1\\2&0&1\\1&1&0\end{pmatrix}$. Satır satır çarp-topla:</p>
+<h3>Örnek 2 (kolay) — Elle konvolüsyon: ortadaki hücre</h3>
+<p><b>Soru:</b> 13.2'deki 5×5 girdi ve Sobel-X kernel'i ile $Y_{1,1}$'i hesaplayarak tablodaki $-3$ değerini doğrulayın.</p>
+<p><b>Çözüm:</b> Pencere $X[1:4,\,1:4] = \begin{pmatrix}1&2&1\\2&0&1\\1&1&0\end{pmatrix}$. Satır satır çarpıp toplayın:</p>
 <ul>
 <li>1. satır: $(-1)(1) + 0\cdot 2 + (1)(1) = 0$</li>
 <li>2. satır: $(-2)(2) + 0\cdot 0 + (2)(1) = -2$</li>
 <li>3. satır: $(-1)(1) + 0\cdot 1 + (1)(0) = -1$</li>
 </ul>
-<p><b>Sonuç:</b> $Y_{1,1} = 0 - 2 - 1 = -3$ ✓. Negatif değer: bu bölgede soldan sağa parlaklık <b>azalıyor</b>.</p>
+<p><b>Sonuç:</b> $Y_{1,1} = 0 - 2 - 1 = -3$ ✓. Negatif değer, bu bölgede soldan sağa parlaklığın <b>azaldığını</b> gösterir.</p>
 <div class="tip-box"><b>İpucu:</b> Sobel-X'in orta sütunu sıfır olduğu için yalnızca sol ve sağ sütunları karşılaştırmak yeter: (sağ sütun ağırlıklı toplamı) − (sol sütun ağırlıklı toplamı) $= (1 + 2\cdot1 + 0) - (1 + 2\cdot2 + 1) = 3 - 6 = -3$.</div>
 
 <h3>Örnek 3 (orta) — Parametre ve aktivasyon sayısı</h3>
 <p><b>Soru:</b> $64\times56\times56$ girdiye <code>Conv2d(64, 128, kernel_size=3, stride=2, padding=1)</code> uygulanıyor. Çıkış şekli, parametre sayısı ve tek örnek için çıkış aktivasyon (sayı) adedi nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>Uzamsal boyut: $\lfloor(56 + 2 - 3)/2\rfloor + 1 = 27 + 1 = 28$ → çıkış $128\times28\times28$.</li>
+<li>Uzamsal boyut: $\lfloor(56 + 2 - 3)/2\rfloor + 1 = 27 + 1 = 28$. Çıkış $128\times28\times28$.</li>
 <li>Parametre: $C_{\text{in}}K^2C_{\text{out}} + C_{\text{out}} = 64\cdot9\cdot128 + 128 = 73\,728 + 128 = 73\,856$.</li>
 <li>Aktivasyon: $128\cdot 28\cdot 28 = 100\,352$.</li>
 </ol>
-<p><b>Sonuç:</b> $128\times28\times28$; 73 856 parametre; 100 352 aktivasyon.</p>
-<div class="warn-box"><b>Sık yapılan hata:</b> Parametre sayısının girdi çözünürlüğüne bağlı olduğunu sanmak. Conv parametresi $H, W$'den <b>bağımsızdır</b> (ağırlık paylaşımı); çözünürlük yalnızca aktivasyon sayısını ve hesap maliyetini (FLOP) etkiler.</div>
+<p><b>Sonuç:</b> $128\times28\times28$. 73 856 parametre. 100 352 aktivasyon.</p>
+<div class="warn-box"><b>Dikkat:</b> Parametre sayısının girdi çözünürlüğüne bağlı olduğunu sanmayın. Konvolüsyon parametresi $H, W$'den <b>bağımsızdır</b> (ağırlık paylaşımı). Çözünürlük yalnızca aktivasyon sayısını ve hesap maliyetini (FLOP) etkiler.</div>
 
-<h3>Örnek 4 (orta) — İki 3×3 mi, bir 5×5 mi?</h3>
-<p><b>Soru:</b> 64 kanallı bir katmanda (giriş = çıkış = 64, bias yok) iki ardışık 3×3 conv ile tek bir 5×5 conv'u receptive field ve parametre açısından karşılaştır.</p>
+<h3>Örnek 4 (orta) — İki 3×3 mü, bir 5×5 mi?</h3>
+<p><b>Soru:</b> 64 kanallı bir katmanda (giriş = çıkış = 64, bias yok) iki ardışık 3×3 konvolüsyon ile tek bir 5×5 konvolüsyonu, receptive field ve parametre açısından karşılaştırın.</p>
 <p><b>Çözüm:</b></p>
 <ul>
-<li>RF: İki 3×3 → $1 + 2 + 2 = 5$; tek 5×5 → $5$. <b>Aynı.</b></li>
-<li>Parametre: İki 3×3 → $2\cdot(3\cdot3\cdot64\cdot64) = 73\,728$; 5×5 → $5\cdot5\cdot64\cdot64 = 102\,400$.</li>
+<li>RF: İki 3×3 → $1 + 2 + 2 = 5$. Tek 5×5 → $5$. <b>Aynı.</b></li>
+<li>Parametre: İki 3×3 → $2\cdot(3\cdot3\cdot64\cdot64) = 73\,728$. 5×5 → $5\cdot5\cdot64\cdot64 = 102\,400$.</li>
 </ul>
-<p><b>Sonuç:</b> Aynı görüş alanı, ~%28 daha az parametre, üstelik arada bir ReLU daha → daha fazla doğrusal olmama. VGG'nin yalnızca 3×3 kullanmasının gerekçesi budur.</p>
-<div class="tip-box"><b>İpucu:</b> Genel kural: stride 1 ile $n$ adet 3×3 conv'un RF'i $2n+1$'dir. Üç 3×3 = bir 7×7 görüş alanı.</div>
+<p><b>Sonuç:</b> Aynı görüş alanı, yaklaşık %28 daha az parametre. Ayrıca aradaki ReLU sayesinde daha fazla doğrusal olmama elde edilir. VGG'nin yalnızca 3×3 kullanmasının gerekçesi budur.</p>
+<div class="tip-box"><b>İpucu:</b> Genel kural: stride 1 ile $n$ adet 3×3 konvolüsyonun RF'i $2n+1$'dir. Üç 3×3, bir 7×7 görüş alanı verir.</div>
 
 <h3>Örnek 5 (zor) — Stride'lı yığında receptive field</h3>
-<p><b>Soru:</b> $64\times64$ girdiye sırayla şu katmanlar uygulanıyor (hepsi $K=3$, $P=1$): conv $S=2$, conv $S=1$, conv $S=2$, conv $S=1$. Her katmandan sonra uzamsal boyutu ve RF'i bul.</p>
-<p><b>Çözüm:</b> $\mathrm{RF}_\ell = \mathrm{RF}_{\ell-1} + (K-1)\cdot j_{\ell-1}$, burada $j$ = önceki katmanların stride çarpımı ("atlama"; başlangıçta $\mathrm{RF}=1$, $j=1$).</p>
+<p><b>Soru:</b> $64\times64$ girdiye sırayla şu katmanlar uygulanıyor (hepsi $K=3$, $P=1$): konvolüsyon $S=2$, konvolüsyon $S=1$, konvolüsyon $S=2$, konvolüsyon $S=1$. Her katmandan sonra uzamsal boyutu ve RF'i bulun.</p>
+<p><b>Çözüm:</b> $\mathrm{RF}_\ell = \mathrm{RF}_{\ell-1} + (K-1)\cdot j_{\ell-1}$. Burada $j$, önceki katmanların stride çarpımıdır (atlama adımı). Başlangıçta $\mathrm{RF}=1$ ve $j=1$.</p>
 <table>
 <tr><th>Katman</th><th>Boyut</th><th>$j$ (öncesi)</th><th>RF</th></tr>
 <tr><td>Conv1, S=2</td><td>$\lfloor(64+2-3)/2\rfloor+1 = 32$</td><td>1</td><td>$1 + 2\cdot1 = 3$</td></tr>
@@ -752,15 +752,15 @@ sum(p.numel() for p in model.parameters())          # 19 670 (13.7 tablosuyla ay
 <tr><td>Conv3, S=2</td><td>16</td><td>2</td><td>$7 + 2\cdot2 = 11$</td></tr>
 <tr><td>Conv4, S=1</td><td>16</td><td>4</td><td>$11 + 2\cdot4 = 19$</td></tr>
 </table>
-<p><b>Sonuç:</b> Çıkış $16\times16$, her nöron girdide $19\times19$'luk bir alanı görür.</p>
-<div class="warn-box"><b>Sık yapılan hata:</b> Stride'ın etkisini <b>o katmanın kendisinde</b> uygulamak. Bir katmanın stride'ı yalnızca <b>sonraki</b> katmanların RF artışını büyütür; Conv1'in RF'i stride 2 olsa da 3'tür.</div>
+<p><b>Sonuç:</b> Çıkış $16\times16$. Her nöron girdide $19\times19$'luk bir alanı görür.</p>
+<div class="warn-box"><b>Dikkat:</b> Stride'ın etkisini <b>o katmanın kendisinde</b> uygulamayın. Bir katmanın stride'ı yalnızca <b>sonraki</b> katmanların RF artışını büyütür. Conv1'in stride'ı 2 olsa da Conv1'in RF'i 3'tür.</div>
 
 <h3>Alıştırmalar</h3>
 <ol>
-<li>$1\times28\times28$ MNIST girdisine <code>Conv2d(1, 32, 3, padding=1)</code> → <code>MaxPool2d(2)</code> → <code>Conv2d(32, 64, 3, padding=1)</code> → <code>MaxPool2d(2)</code> uygulanıyor. Son şekil ve iki conv'un toplam parametre sayısı?
+<li>$1\times28\times28$ MNIST girdisine <code>Conv2d(1, 32, 3, padding=1)</code> → <code>MaxPool2d(2)</code> → <code>Conv2d(32, 64, 3, padding=1)</code> → <code>MaxPool2d(2)</code> uygulanıyor. Son şekil ve iki konvolüsyonun toplam parametre sayısı nedir?
 <details><summary>Cevabı göster</summary>28 → 28 → 14 → 14 → 7: çıkış $64\times7\times7$ (flatten = 3136). Parametre: $(1\cdot9\cdot32+32) + (32\cdot9\cdot64+64) = 320 + 18\,496 = 18\,816$.</details></li>
 <li>13.5'teki $X$ matrisine stride 1'li 2×2 max pool uygulanırsa çıkış boyutu ve sol-üst değeri ne olur?
-<details><summary>Cevabı göster</summary>$(4-2)/1+1 = 3$ → $3\times3$ çıkış; sol-üst $= \max\{1,3,4,2\} = 4$.</details></li>
+<details><summary>Cevabı göster</summary>$(4-2)/1+1 = 3$ → $3\times3$ çıkış. Sol-üst $= \max\{1,3,4,2\} = 4$.</details></li>
 <li>$224\times224$ girdide "same" çıkış için $K=7$, $S=1$ ile $P$ kaç olmalı? $S=2$ olursa çıkış kaç olur?
 <details><summary>Cevabı göster</summary>$P = (K-1)/2 = 3$. $S=2$: $\lfloor(224+6-7)/2\rfloor+1 = 111+1 = 112$.</details></li>
 </ol>
@@ -770,13 +770,13 @@ sum(p.numel() for p in model.parameters())          # 19 670 (13.7 tablosuyla ay
 <!-- ===================================================== -->
 <h3>Sık Yapılan Hatalar / Kavram Yanılgıları</h3>
 <ul>
-<li><b>"CNN tamamen kaymadan bağımsızdır (invariant)."</b> Konvolüsyon eşdeğişkendir (equivariant); değişmezlik ancak pooling ve global ortalama gibi katmanlarla <i>kısmen</i> elde edilir. Stride ve pooling yüzünden birkaç piksellik kaymalar bile çıktıyı değiştirebilir. Ayrıca CNN'ler döndürme ve ölçek değişimine doğal olarak dayanıklı değildir; bunu genellikle augmentation sağlar.</li>
-<li><b>Kanal sırasını karıştırmak.</b> PyTorch tensörleri $(N, C, H, W)$, birçok görüntü kütüphanesi ise $(H, W, C)$ düzeninde tutar. Yanlış düzende verilen görüntü hata vermeden yanlış sonuç üretebilir; <code>permute(2, 0, 1)</code> gibi dönüşümler gerekir.</li>
-<li><b>Parametre sayısını hesap maliyetiyle eşitlemek.</b> Bir conv katmanının çarpma-toplama sayısı yaklaşık $C_{\text{in}}K^2C_{\text{out}}\cdot H_{\text{out}}W_{\text{out}}$'tur. Örnek 3'teki katman yalnızca 73 856 parametreye sahipken tek görüntü için $73\,728\cdot 28\cdot28 \approx 5.8\times10^7$ çarpma-toplama yapar. Az parametre ≠ az hesap.</li>
+<li><b>"CNN tamamen kaymadan bağımsızdır (invariant)."</b> Konvolüsyon eşdeğişkendir (equivariant). Değişmezlik yalnızca pooling ve global ortalama gibi katmanlarla <i>kısmen</i> elde edilir. Stride ve pooling yüzünden birkaç piksellik kaymalar bile çıktıyı değiştirebilir. CNN'ler döndürme ve ölçek değişimine doğal olarak dayanıklı değildir. Bunu genellikle augmentation sağlar.</li>
+<li><b>Kanal sırasını karıştırmak.</b> PyTorch tensörleri $(N, C, H, W)$ düzenindedir. Birçok görüntü kütüphanesi ise $(H, W, C)$ düzenini kullanır. Yanlış düzende verilen görüntü hata vermeden yanlış sonuç üretebilir. <code>permute(2, 0, 1)</code> gibi dönüşümler gerekir.</li>
+<li><b>Parametre sayısını hesap maliyetiyle karıştırmak.</b> Bir conv katmanının çarpma-toplama sayısı yaklaşık $C_{\text{in}}K^2C_{\text{out}}\cdot H_{\text{out}}W_{\text{out}}$'tur. Örnek 3'teki katmanın yalnızca 73 856 parametresi vardır. Ancak tek görüntü için $73\,728\cdot 28\cdot28 \approx 5.8\times10^7$ çarpma-toplama yapar. Az parametre, az hesap anlamına gelmez.</li>
 </ul>
 
 <div class="info-box">
-<b>Sahada:</b> CNN'ler, telefon kameralarındaki yüz algılamadan tıbbi görüntülerde (röntgen, MR) bulgu tespitine, otonom araçlarda şerit ve yaya algılamadan üretim hattında kusurlu parça ayıklamaya kadar geniş bir alanda kullanılır. Konvolüsyonun "yerel desen + paylaşımlı ağırlık" fikri yalnızca görüntüye özgü de değildir: 1D konvolüsyon ses ve sensör sinyallerinde (ör. EKG'de ritim bozukluğu tespiti), 3D konvolüsyon ise video ve hacimsel tıbbi verilerde aynı mantıkla uygulanır.
+<b>Sahada:</b> CNN'ler, telefon kameralarındaki yüz algılamadan tıbbi görüntülerde (röntgen, MR) bulgu tespitine kadar geniş bir alanda kullanılır. Otonom araçlarda şerit ve yaya algılar. Üretim hattında kusurlu parçaları ayıklar. Konvolüsyonun yerel desen ve paylaşımlı ağırlık fikri yalnızca görüntüye özgü değildir. 1D konvolüsyon ses ve sensör sinyallerinde kullanılır (ör. EKG'de ritim bozukluğu tespiti). 3D konvolüsyon ise video ve hacimsel tıbbi verilerde uygulanır.
 </div>
 
 <h2>📋 Bölüm Özeti</h2>
@@ -793,7 +793,7 @@ sum(p.numel() for p in model.parameters())          # 19 670 (13.7 tablosuyla ay
 </table>
 
 <div class="info-box">
-<b>Sonraki Bölüm:</b> Modül 14'te <b>ResNet</b>'i göreceğiz: skip connection ile 152 katmanlı ağ nasıl eğitiliyor? Modül 4'te gördüğümüz vanishing gradient'in CNN-spesifik çözümü.
+<b>Sonraki Bölüm:</b> Modül 14'te <b>ResNet</b>'i göreceğiz: skip connection ile 152 katmanlı ağ nasıl eğitilir? Modül 4'te gördüğümüz vanishing gradient'in CNN'e özgü çözümüdür.
 </div>
 
 <p style="margin-top:32px;">
@@ -805,7 +805,7 @@ sum(p.numel() for p in model.parameters())          # 19 670 (13.7 tablosuyla ay
 </p>
 
             </div>
-        </article>
+</article>
       </div>
     </div>
 

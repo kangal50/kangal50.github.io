@@ -19,7 +19,7 @@
     <article class="post-content" style="text-align:justify"><div class="container">
 <div class="hedef"><b>🎯 Bu derste öğrenecekleriniz</b>
 <ul>
-<li>Parlaklık/kontrast ayarını doğrusal dönüşüm (α·p + β) olarak yazmayı,</li>
+<li>Parlaklık ve kontrast ayarını doğrusal dönüşüm (α·p + β) olarak yazmayı,</li>
 <li><b>Sepya</b> efektini 3×3 renk matrisi ve <code>cv2.transform</code> ile uygulamayı,</li>
 <li>Gauss maskesiyle <b>vinyet</b> (köşe kararması) oluşturmayı,</li>
 <li><b>Karakalem (sketch)</b> efektini "color dodge" bölmesiyle elde etmeyi,</li>
@@ -42,10 +42,10 @@
   <div class="viz-caption">Artistik filtreler, önceki derslerde öğrendiğimiz piksel aritmetiği, renk dönüşümü ve blur'un birleşimidir.</div>
 </div>
 
-<div class="sezgi"><b>💡 Sezgi / Neden önemli?</b> Her filtre piksellere uygulanan küçük bir formüldür. Eski fotoğraflar kahverengimsidir (gümüşün sepya tonlu bileşiklere dönüşmesi) ve köşeleri karanlıktır (lens ışığı kenarlara eşit dağıtamaz: vinyetleme); bu kusurları sayısal olarak taklit ediyoruz.</div>
+<div class="sezgi"><b>💡 Sezgi / Neden önemli?</b> Her filtre, piksellere uygulanan küçük bir formüldür. Eski fotoğraflar kahverengimsidir. Gümüş, sepya tonlu bileşiklere dönüşmüştür. Köşeleri karanlıktır, çünkü lens ışığı kenarlara eşit dağıtamaz (vinyetleme). Bu kusurları sayısal olarak taklit ediyoruz.</div>
 
 <h3>1. Parlaklık ve Kontrast (Doğrusal Nokta İşlemi)</h3>
-<p><b>Nokta işlemi (point operation)</b>: her pikselin yeni değeri yalnızca kendi eski değerine bağlıdır. En basit hâli: <b>g = α·p + β</b>. α kontrastı (α &gt; 1 artırır, &lt; 1 azaltır), β parlaklığı kaydırır.</p>
+<p><b>Nokta işlemi (point operation)</b>: Her pikselin yeni değeri yalnızca kendi eski değerine bağlıdır. En basit biçim: <b>g = α·p + β</b>. α kontrastı ayarlar: α &gt; 1 artırır, α &lt; 1 azaltır. β parlaklığı kaydırır.</p>
 <pre>
 import cv2
 
@@ -56,7 +56,7 @@ canli = cv2.convertScaleAbs(img, alpha=1.3, beta=-20)
 </pre>
 
 <h4>Doğrusal olmayan nokta işlemleri ve arama tablosu (LUT)</h4>
-<p>g = α·p + β her tonu aynı oranda değiştirir. <b>Gama düzeltmesi</b> ise doğrusal değildir: g = 255·(p/255)<sup>γ</sup>. γ &lt; 1 koyu tonları açar (0 ve 255 sabit kalır), γ &gt; 1 orta tonları koyulaştırır; "soluk eski fotoğraf" görünümü de böyle bir ton eğrisiyle elde edilir. Seçili girişler için LUT değerleri (p = i):</p>
+<p>g = α·p + β her tonu aynı oranda değiştirir. <b>Gama düzeltmesi</b> doğrusal değildir: g = 255·(p/255)<sup>γ</sup>. γ &lt; 1 koyu tonları açar. 0 ve 255 sabit kalır. γ &gt; 1 orta tonları koyulaştırır. "Soluk eski fotoğraf" görünümü de böyle bir ton eğrisiyle elde edilir. Seçili girişler için LUT değerleri (p = i):</p>
 <table>
 <tr><th>i</th><th>i/255</th><th>γ = 0,5: 255·(i/255)<sup>0,5</sup></th><th>γ = 2: 255·(i/255)<sup>2</sup></th></tr>
 <tr><td>0</td><td>0</td><td>0</td><td>0</td></tr>
@@ -65,17 +65,17 @@ canli = cv2.convertScaleAbs(img, alpha=1.3, beta=-20)
 <tr><td>192</td><td>0,7529</td><td>255·0,8677 = 221,26 → <b>221</b></td><td>255·0,5669 = 144,56 → <b>145</b></td></tr>
 <tr><td>255</td><td>1</td><td>255</td><td>255</td></tr>
 </table>
-<p>Çeyrek parlaklıktaki ton (64) γ = 0,5 ile orta griye (128) çıkar, γ = 2 ile 16'ya iner; 0 ve 255 değişmez.</p>
-<p>8 bitte yalnızca 256 olası giriş olduğundan, formül ne kadar karmaşık olursa olsun sonuç 256 elemanlı bir <b>arama tablosuna</b> (LUT) yazılıp <code>cv2.LUT(img, tablo)</code> ile uygulanabilir: üs alma 256 kez yapılır, milyonlarca kez değil. "Eğriler" aracı kanal başına birer LUT'tur.</p>
+<p>Çeyrek parlaklıktaki ton (64), γ = 0,5 ile orta griye (128) çıkar. γ = 2 ile 16 değerine iner. 0 ve 255 değişmez.</p>
+<p>8 bitte yalnızca 256 olası giriş vardır. Bu nedenle formül ne kadar karmaşık olursa olsun, sonuç 256 elemanlı bir <b>arama tablosuna</b> (LUT) yazılabilir. Tablo <code>cv2.LUT(img, tablo)</code> ile uygulanır. Üs alma 256 kez yapılır, milyonlarca kez değil. "Eğriler" aracı kanal başına birer LUT'tur.</p>
 
 <h3>2. Sepya (Sepia) Efekti</h3>
-<p>Sepya, her çıkış kanalını giriş kanallarının ağırlıklı toplamı olarak hesaplar (Microsoft'un yaygınlaşan katsayıları, RGB sırası):</p>
+<p>Sepya efektinde her çıkış kanalı, giriş kanallarının ağırlıklı toplamıdır. Katsayılar Microsoft'un yaygın kullandığı değerlerdir. Sıra RGB'dir:</p>
 <pre>
 R' = 0.393·R + 0.769·G + 0.189·B
 G' = 0.349·R + 0.686·G + 0.168·B
 B' = 0.272·R + 0.534·G + 0.131·B
 </pre>
-<p>OpenCV BGR kullandığı için matrisin satır ve sütunlarını <b>B, G, R</b> sırasına çevirmeliyiz. <code>cv2.transform</code> her piksele bu 3×3 matrisi uygular ve sonucu 0–255'e doyurur.</p>
+<p>OpenCV BGR kullandığı için matrisin satır ve sütunlarını <b>B, G, R</b> sırasına çevirmeliyiz. <code>cv2.transform</code> her piksele bu 3×3 matrisi uygular. Sonucu 0–255 aralığına doyurur.</p>
 <pre>
 import cv2
 import numpy as np
@@ -90,12 +90,12 @@ sepya = cv2.transform(img, sepya_bgr)            # uint8 girer, uint8 çıkar (d
 cv2.imshow('Sepya', sepya)
 cv2.waitKey(0)
 </pre>
-<p>R' satırının toplamı 1,351 &gt; 1 olduğundan açık renkler kırmızı kanalda 255'e doyar; bu, sepyanın sıcak (sarı-kahve) tonunu verir.</p>
+<p>R' satırının toplamı 1,351'dir ve 1'den büyüktür. Bu nedenle açık renkler kırmızı kanalda 255'e doyar. Sonuç, sepyanın sıcak sarı-kahve tonunu verir.</p>
 
-<p><b>Matrisin gizli yapısı:</b> Satırlar neredeyse <b>orantılıdır</b>: G'/R' katsayıları 0,349/0,393 ≈ 0,686/0,769 ≈ 0,168/0,189 ≈ 0,89; B'/R' katsayıları ≈ 0,69. Yani matris önce parlaklığa benzeyen tek bir sayı (≈ 0,393R + 0,769G + 0,189B) hesaplar, sonra onu sabit bir "kahverengi" yönle (1 : 0,89 : 0,69) çarpar; sonuç tek tonludur. Bu yüzden Alıştırma 1'deki "önce gri, sonra sepya" ile doğrudan sepya birbirine çok benzer.</p>
+<p><b>Matrisin yapısı:</b> Satırlar neredeyse orantılıdır. G'/R' katsayıları 0,349/0,393 ≈ 0,686/0,769 ≈ 0,168/0,189 ≈ 0,89 değerindedir. B'/R' katsayıları ise yaklaşık 0,69'dur. Matris önce parlaklığa benzeyen tek bir sayı hesaplar: 0,393R + 0,769G + 0,189B. Sonra bu sayıyı sabit bir kahverengi yönle (1 : 0,89 : 0,69) çarpar. Sonuç tek tonludur. Bu nedenle Alıştırma 1'deki "önce gri, sonra sepya" ile doğrudan sepya birbirine çok benzer.</p>
 
 <h3>3. Vinyet (Vignette)</h3>
-<p><b>Vinyet</b>, görüntünün merkezden kenarlara doğru kararmasıdır. 2-B Gauss fonksiyonu ile bir maske oluşturup (merkez 1, kenarlar &lt; 1) her kanalla çarparız.</p>
+<p><b>Vinyet</b>, görüntünün merkezden kenarlara doğru kararmasıdır. 2-B Gauss fonksiyonuyla bir maske oluşturulur. Merkez değeri 1, kenarlar 1'den küçüktür. Maske her kanalla çarpılır.</p>
 <pre>
 h, w = img.shape[:2]
 kx = cv2.getGaussianKernel(w, w / 2)     # (w, 1) sütun vektör, sigma = w/2
@@ -105,10 +105,10 @@ maske = maske / maske.max()               # merkez = 1
 
 vinyet = (img * maske[:, :, np.newaxis]).astype(np.uint8)
 </pre>
-<p>sigma küçüldükçe kararma daha güçlü olur. <code>maske[:, :, np.newaxis]</code> maskeyi (h, w, 1) yaparak 3 kanala yayınlar.</p>
+<p>sigma küçüldükçe kararma güçlenir. <code>maske[:, :, np.newaxis]</code> maskeyi (h, w, 1) yapar. Böylece maske 3 kanala yayılır.</p>
 
 <h3>4. Karakalem (Pencil Sketch) Efekti</h3>
-<p>Fikir: gri görüntüyü, kendisinin ters-bulanık hâline "color dodge" ile bölmek. Düz bölgelerde pay ve payda yakın olduğundan sonuç ≈ 255 (beyaz kâğıt); kenarlarda fark büyür ve koyu çizgiler kalır.</p>
+<p>Fikir şudur: Gri görüntüyü, kendisinin ters bulanık hâline "color dodge" yöntemiyle bölün. Düz bölgelerde pay ve payda yakındır. Sonuç yaklaşık 255 olur, yani beyaz kâğıt görünür. Kenarlarda fark büyür ve koyu çizgiler kalır.</p>
 <pre>
 gri = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
 ters = 255 - gri
@@ -146,123 +146,124 @@ def eski_foto(img, gren=12, sigma_oran=0.6, cizik=15, seed=0):
 
 cv2.imwrite('eski.jpg', eski_foto(cv2.imread('resim.jpg')))
 </pre>
-<div class="ipucu">💡 Ara hesapları <code>float32</code> ile yapıp en sonda bir kez <code>np.clip</code> + <code>astype(np.uint8)</code> yapmak, her adımda taşma/kırpma kaybını önler.</div>
+<div class="ipucu">💡 Ara hesapları <code>float32</code> ile yapın. En sonda bir kez <code>np.clip</code> ve <code>astype(np.uint8)</code> uygulayın. Böylece her adımda taşma ve kırpma kaybı oluşmaz.</div>
 
 <h3>✍️ Çözümlü Örnekler</h3>
 
 <div class="ornek">
-<h4>Örnek 1 — Parlaklık/kontrast (kolay)</h4>
+<h4>Örnek 1: Parlaklık ve kontrast (kolay)</h4>
 <p><b>Soru:</b> <code>convertScaleAbs(img, alpha=1.2, beta=-20)</code> 100 ve 200 değerli piksellere ne yapar?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>g = |α·p + β|. 100: 1,2·100 = 120; 120 − 20 = 100.</li>
-<li>200: 1,2·200 = 240; 240 − 20 = 220.</li>
-<li>İki piksel arasındaki fark 100'den 120'ye çıktı → kontrast arttı.</li>
+<li>g = |α·p + β|. 100 için: 1,2·100 = 120; 120 − 20 = 100.</li>
+<li>200 için: 1,2·200 = 240; 240 − 20 = 220.</li>
+<li>İki piksel arasındaki fark 100'den 120'ye çıktı. Kontrast arttı.</li>
 </ol>
-<p><b>Sonuç:</b> 100 → 100, 200 → 220 (venv'de doğrulandı).</p>
-<div class="ipucu">⚠️ <code>convertScaleAbs</code> <b>mutlak değer</b> alır: α·p + β negatifse (ör. β = −150, p = 50, α = 1 → −100) sonuç 0 değil <b>100</b> olur! Negatif β ile dikkatli olun ya da <code>np.clip</code> kullanın.</div>
+<p><b>Sonuç:</b> 100 → 100, 200 → 220 (sanal ortamda doğrulandı).</p>
+<div class="ipucu">⚠️ <b>Dikkat:</b> <code>convertScaleAbs</code> <b>mutlak değer</b> alır. α·p + β negatifse sonuç 0 olmaz. Örneğin β = −150, p = 50, α = 1 için değer −100 olur ve sonuç <b>100</b> çıkar. Negatif β kullanırken dikkatli olun veya <code>np.clip</code> kullanın.</div>
 </div>
 
 <div class="ornek">
-<h4>Örnek 2 — Bir pikselin sepya değeri</h4>
+<h4>Örnek 2: Bir pikselin sepya değeri</h4>
 <p><b>Soru:</b> BGR (100, 150, 200) pikseli sepya matrisiyle nereye gider?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>RGB'ye çevir: R = 200, G = 150, B = 100. (Aşağıdaki RGB katsayılı satırlar, koddaki BGR matrisinin satırlarıyla aynı sayıları kullanır: örn. B' = 0,131·B + 0,534·G + 0,272·R = 13,1 + 80,1 + 54,4 = 147,6.)</li>
+<li>RGB'ye çevirin: R = 200, G = 150, B = 100. Aşağıdaki hesaplar, koddaki BGR matrisinin satırlarıyla aynı sayıları kullanır. Örneğin B' = 0,131·B + 0,534·G + 0,272·R = 13,1 + 80,1 + 54,4 = 147,6.</li>
 <li>R' = 0,393·200 + 0,769·150 + 0,189·100 = 78,6 + 115,35 + 18,9 = 212,85.</li>
 <li>G' = 0,349·200 + 0,686·150 + 0,168·100 = 69,8 + 102,9 + 16,8 = 189,5.</li>
 <li>B' = 0,272·200 + 0,534·150 + 0,131·100 = 54,4 + 80,1 + 13,1 = 147,6.</li>
-<li>Yuvarla (BGR sırasıyla): (148, 189 veya 190, 213). G' = 189,5 tam yarım değer olduğundan sonuç kayan nokta hassasiyetine bağlıdır; bu denemede OpenCV <b>189</b> verdi (başka sürüm/ortamda 190 çıkabilir; ±1 fark normaldir).</li>
+<li>BGR sırasıyla yuvarlayın: (148, 189 veya 190, 213). G' tam yarım değerdir (189,5). Bu nedenle sonuç kayan nokta hassasiyetine bağlıdır. Bu denemede OpenCV <b>189</b> verdi. Başka bir sürüm veya ortamda 190 çıkabilir. ±1 fark normaldir.</li>
 </ol>
-<p><b>Sonuç:</b> BGR (148, 189, 213) — <code>cv2.transform</code> ile doğrulandı.</p>
-<div class="ipucu">⚠️ Sık hata: RGB katsayılarını BGR görüntüye doğrudan uygulamak. Sonuç mavimsi-mor bir "ters sepya" olur.</div>
+<p><b>Sonuç:</b> BGR (148, 189, 213). <code>cv2.transform</code> ile doğrulandı.</p>
+<div class="ipucu">⚠️ <b>Dikkat:</b> Sık hata, RGB katsayılarını BGR görüntüye doğrudan uygulamaktır. Sonuç mavimsi-mor bir "ters sepya" olur.</div>
 </div>
 
 <div class="ornek">
-<h4>Örnek 3 — Beyaz pikselde doyma</h4>
-<p><b>Soru:</b> Saf beyaz (255,255,255) piksel sepyada ne olur?</p>
+<h4>Örnek 3: Beyaz pikselde doyma</h4>
+<p><b>Soru:</b> Saf beyaz (255, 255, 255) piksel sepyada ne olur?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>Üç kanal da 255 olduğundan her çıkış = 255 × (o satırın katsayı toplamı).</li>
-<li>R': 0,393+0,769+0,189 = 1,351; 255·1,351 = 344,5 → 255'e kırp → <b>255</b> (doyma).</li>
-<li>G': 0,349+0,686+0,168 = 1,203; 255·1,203 = 306,8 → <b>255</b>.</li>
-<li>B': 0,272+0,534+0,131 = 0,937; 255·0,937 = 238,9 → <b>239</b>.</li>
+<li>Üç kanal da 255'tir. Her çıkış değeri, 255 çarpı o satırın katsayı toplamıdır.</li>
+<li>R': 0,393 + 0,769 + 0,189 = 1,351. 255·1,351 = 344,5. 255'e kırpılır, sonuç <b>255</b> (doyma).</li>
+<li>G': 0,349 + 0,686 + 0,168 = 1,203. 255·1,203 = 306,8. Sonuç <b>255</b>.</li>
+<li>B': 0,272 + 0,534 + 0,131 = 0,937. 255·0,937 = 238,9. Sonuç <b>239</b>.</li>
 </ol>
-<p><b>Sonuç:</b> BGR (239, 255, 255) — hafif sarımsı beyaz.</p>
-<div class="ipucu">💡 Satır toplamlarını 1'e normalize ederseniz (her satırı kendi toplamına bölün) doyma olmaz ama efekt daha soluk ve griye yakın görünür.</div>
+<p><b>Sonuç:</b> BGR (239, 255, 255). Hafif sarımsı bir beyaz oluşur.</p>
+<div class="ipucu">💡 <b>İpucu:</b> Her satırı kendi toplamına bölerek normalize ederseniz doyma olmaz. Ancak efekt daha soluk ve griye yakın görünür.</div>
 </div>
 
 <div class="ornek">
-<h4>Örnek 4 — Vinyet maskesinin köşe değeri</h4>
-<p><b>Soru:</b> 200×100 (G×Y) görüntü, σ<sub>x</sub> = w/2 = 100, σ<sub>y</sub> = h/2 = 50 ile vinyet. Sol-üst köşedeki maske değeri yaklaşık kaçtır? Köşedeki 200 parlaklıklı piksel ne olur?</p>
+<h4>Örnek 4: Vinyet maskesinin köşe değeri</h4>
+<p><b>Soru:</b> 200×100 (G×Y) görüntü için σ<sub>x</sub> = w/2 = 100 ve σ<sub>y</sub> = h/2 = 50 alınıyor. Sol üst köşedeki maske değeri yaklaşık kaçtır? Köşedeki 200 parlaklıklı piksel ne olur?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>Merkez x<sub>c</sub> = 99,5, y<sub>c</sub> = 49,5. Köşe (0,0) uzaklıkları dx = 99,5, dy = 49,5.</li>
+<li>Merkez x<sub>c</sub> = 99,5, y<sub>c</sub> = 49,5. Köşe (0,0) için uzaklıklar dx = 99,5 ve dy = 49,5.</li>
 <li>Normalize Gauss: m = exp(−dx²/(2σ<sub>x</sub>²)) · exp(−dy²/(2σ<sub>y</sub>²)) = exp(−9900/20000) · exp(−2450/5000) = exp(−0,495) · exp(−0,490).</li>
-<li>= 0,6096 · 0,6126 ≈ <b>0,373</b>. (Kontrol: üsler toplanır, −0,495 − 0,490 = −0,985; e<sup>−0,985</sup> ≈ 0,373.)</li>
+<li>= 0,6096 · 0,6126 ≈ <b>0,373</b>. Kontrol: Üsler toplanır. −0,495 − 0,490 = −0,985. e<sup>−0,985</sup> ≈ 0,373.</li>
 <li>Piksel: 200 · 0,373 ≈ 74,7 → 74.</li>
 </ol>
-<p><b>Sonuç:</b> Köşede maske ≈ 0,373 (OpenCV <code>getGaussianKernel</code> ile birebir 0,373); 200 → 74.</p>
-<div class="ipucu">💡 Daha yumuşak vinyet için σ'yı büyütün (ör. w): köşe değeri exp(−0,124)·exp(−0,122) ≈ 0,78 olur.</div>
+<p><b>Sonuç:</b> Köşede maske değeri yaklaşık 0,373'tür. OpenCV <code>getGaussianKernel</code> ile birebir aynı sonuç çıkar. 200 değeri 74 olur.</p>
+<div class="ipucu">💡 <b>İpucu:</b> Daha yumuşak bir vinyet için σ değerini büyütün (ör. w). Bu durumda köşe değeri exp(−0,124) · exp(−0,122) ≈ 0,78 olur.</div>
 </div>
 
 <div class="ornek">
-<h4>Örnek 5 — Color dodge ile karakalem (zor)</h4>
-<p><b>Soru:</b> Bir pikselde gri = 100, ters-bulanık değer = 150. <code>cv2.divide(gri, 255 − bulanik, scale=256)</code> sonucu nedir? Düz bir bölgede (gri = 100, çevresi de 100) ne olur?</p>
+<h4>Örnek 5: Color dodge ile karakalem (zor)</h4>
+<p><b>Soru:</b> Bir pikselde gri = 100 ve ters bulanık değer = 150 olsun. <code>cv2.divide(gri, 255 − bulanik, scale=256)</code> sonucu nedir? Düz bir bölgede (gri = 100, çevresi de 100) ne olur?</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Payda: 255 − 150 = 105.</li>
-<li>Sonuç: gri · 256 / payda = 100 · 256 / 105 = 25 600 / 105 ≈ 243,8 → <b>244</b> (açık gri).</li>
-<li>Düz bölge: ters = 155, bulanık da 155 → payda = 255 − 155 = 100 → 100·256/100 = 256 → <b>255</b> (beyaz kâğıt).</li>
-<li>Kenarın koyu tarafında piksel çevresinden koyu olduğu için gri &lt; payda olur ve oran 1'in altına iner → koyu çizgi.</li>
+<li>Sonuç: gri · 256 / payda = 100 · 256 / 105 = 25 600 / 105 ≈ 243,8. Sonuç <b>244</b> (açık gri).</li>
+<li>Düz bölge: Ters değer 155 ve bulanık değer de 155 olur. Payda 255 − 155 = 100 olur. 100·256/100 = 256. Sonuç <b>255</b> (beyaz kâğıt).</li>
+<li>Kenarın koyu tarafında piksel çevresinden koyudur. Gri değer paydadan küçük olur. Oran 1'in altına iner ve koyu çizgi oluşur.</li>
 </ol>
-<p><b>Sonuç:</b> 244; düz bölge 255. Efekt yalnızca yerel değişimleri koyulaştırır.</p>
-<div class="ipucu">⚠️ <code>gri / (255 − bulanik)</code> NumPy ile uint8'de yapılırsa tamsayı bölme ve sıfıra bölme sorunları çıkar; <code>cv2.divide</code> sıfır paydada 0 döndürür ve doyurur.</div>
+<p><b>Sonuç:</b> 244. Düz bölge 255 olur. Efekt yalnızca yerel değişimleri koyulaştırır.</p>
+<div class="ipucu">⚠️ <b>Dikkat:</b> <code>gri / (255 − bulanik)</code> işlemini NumPy ile uint8 üzerinde yaparsanız tamsayı bölme ve sıfıra bölme sorunları çıkar. <code>cv2.divide</code> sıfır paydada 0 döndürür ve doyurur.</div>
 </div>
 
 <h3>Efektlerin fiziksel kökeni</h3>
 <ul>
-<li><b>Vinyet:</b> kenara eğik gelen ışık daha uzun yol alır ve lens gövdesince kısmen kesilir.</li>
-<li><b>Gren:</b> filmdeki gümüş halojenür kristallerinin rastgele dağılımı; her pikselde bağımsız ve ince tanelidir (gürültüyü fazla bulanıklaştırmak "plastik" görünüm verir).</li>
-<li><b>Sepya:</b> baskıyı dayanıklı kılan kimyasal tonlama.</li>
-<li><b>Solukluk:</b> boya ve kâğıdın bozulmasıyla siyahların griye, beyazların sarımsıya dönmesi.</li>
+<li><b>Vinyet:</b> Kenara eğik gelen ışık daha uzun yol alır. Lens gövdesi bu ışığın bir kısmını keser.</li>
+<li><b>Gren:</b> Filmdeki gümüş halojenür kristallerinin rastgele dağılımıdır. Her piksel bağımsız ve ince tanelidir. Gürültüyü fazla bulanıklaştırmak "plastik" bir görünüm verir.</li>
+<li><b>Sepya:</b> Baskıyı dayanıklı kılan kimyasal tonlamadır.</li>
+<li><b>Solukluk:</b> Boya ve kâğıdın bozulmasıyla siyahlar griye, beyazlar sarımsıya döner.</li>
 </ul>
 
 <h3>⚠️ Sık Yapılan Hatalar</h3>
 <ul>
-<li><b>Adımları uint8'de zincirlemek:</b> Her adımda kırpma ve yuvarlama yapıldığı için küçük kayıplar birikir; özellikle vinyet ve gren art arda uygulanınca bantlaşma oluşur. Tüm zinciri float32'de kurun.</li>
-<li><b>Gürültüyü yalnızca pozitif eklemek:</b> <code>np.random.randint(0, 30)</code> gibi yalnızca pozitif gürültü görüntüyü genel olarak açar; ortalaması 0 olan gürültü (ör. <code>np.random.normal(0, σ)</code>) parlaklığı korur.</li>
-<li><b>Vinyet maskesini her karede yeniden hesaplamak:</b> Videoda maske görüntü boyutuna bağlıdır, içeriğe değil; bir kez hesaplanıp tekrar kullanılmalıdır.</li>
+<li><b>Adımları uint8 üzerinde zincirlemek:</b> Her adımda kırpma ve yuvarlama yapılır. Küçük kayıplar birikir. Özellikle vinyet ve gren art arda uygulanınca bantlaşma oluşur. Tüm zinciri float32 üzerinde kurun.</li>
+<li><b>Gürültüyü yalnızca pozitif eklemek:</b> <code>np.random.randint(0, 30)</code> yalnızca pozitif gürültü üretir. Bu görüntüyü genel olarak açar. Ortalaması 0 olan gürültü (ör. <code>np.random.normal(0, σ)</code>) parlaklığı korur.</li>
+<li><b>Vinyet maskesini her karede yeniden hesaplamak:</b> Maske görüntü boyutuna bağlıdır, içeriğe bağlı değildir. Videoda maske bir kez hesaplanmalı ve tekrar kullanılmalıdır.</li>
 </ul>
-<p><b>🌍 Gerçek dünya:</b> Kamera/sosyal medya filtreleri, renk derecelendirme (LUT), oyunlarda vinyet ve film greni, ton eğrileri. Lens vinyetini <i>düzeltmek</i> için görüntü aynı maskeye bölünür.</p>
+<p><b>🌍 Gerçek dünya:</b> Kamera ve sosyal medya filtreleri, renk derecelendirme (LUT), oyunlarda vinyet ve film greni, ton eğrileri. Lens vinyetini düzeltmek için görüntü aynı maskeye bölünür.</p>
 
 <h3>Alıştırmalar</h3>
 <ol>
-<li>Bir resmi siyah-beyaz yapıp sonra sepya uygulayın; doğrudan renkli resme sepya uygulamakla farkı karşılaştırın.
-<details class="cevap"><summary>Cevabı göster</summary>Gri → <code>cv2.cvtColor(gri, cv2.COLOR_GRAY2BGR)</code> → sepya. Gri girişte üç kanal eşit olduğu için sonuç yalnızca parlaklığa bağlı tek tonlu olur; renkli girişte orijinal renkler hafifçe "sızar".</details></li>
-<li>Vinyet gücünü trackbar ile (σ = w·k, k ∈ [0,2; 1,5]) ayarlayın.
-<details class="cevap"><summary>Cevabı göster</summary><code>k = max(2, cv2.getTrackbarPos('k','W')) / 10</code>; maskeyi her değişimde <code>getGaussianKernel(w, w*k)</code> ile yeniden kurun.</details></li>
+<li>Bir resmi siyah-beyaz yapın, sonra sepya uygulayın. Doğrudan renkli resme sepya uygulamakla farkı karşılaştırın.
+<details class="cevap"><summary>Cevabı göster</summary>Gri → <code>cv2.cvtColor(gri, cv2.COLOR_GRAY2BGR)</code> → sepya. Gri girişte üç kanal eşittir. Sonuç yalnızca parlaklığa bağlı tek tonlu olur. Renkli girişte orijinal renkler hafifçe sızar.</details></li>
+<li>Vinyet gücünü trackbar ile ayarlayın (σ = w·k, k ∈ [0,2; 1,5]).
+<details class="cevap"><summary>Cevabı göster</summary><code>k = max(2, cv2.getTrackbarPos('k','W')) / 10</code>. Maskeyi her değişimde <code>getGaussianKernel(w, w*k)</code> ile yeniden kurun.</details></li>
 <li>Negatif (film negatifi) efektini tek satırda yazın.
 <details class="cevap"><summary>Cevabı göster</summary><code>neg = 255 - img</code> veya <code>cv2.bitwise_not(img)</code>.</details></li>
-<li>Karakalem efektinde blur çekirdeğini (5,5), (21,21), (51,51) deneyin. Ne değişiyor?
-<details class="cevap"><summary>Cevabı göster</summary>Küçük çekirdek ince ve az çizgi; büyük çekirdek kalın, gölgeli, daha "karakalem" çizgiler verir.</details></li>
+<li>Karakalem efektinde blur çekirdeğini (5,5), (21,21) ve (51,51) ile deneyin. Ne değişir?
+<details class="cevap">Küçük çekirdek ince ve az çizgi üretir. Büyük çekirdek kalın, gölgeli ve daha "karakalem" çizgiler üretir.</details></li>
 <li>"Soğuk ton" (mavimsi) efekti için bir 3×3 BGR matrisi tasarlayın.
-<details class="cevap"><summary>Cevabı göster</summary>Örneğin <code>[[1.1,0,0],[0,1.0,0],[0,0,0.85]]</code> (B artır, R azalt) — <code>cv2.transform</code> ile uygulayın.</details></li>
-<li><code>eski_foto</code> fonksiyonuna kenarlara sarımsı "kâğıt lekesi" ekleyin.
-<details class="cevap"><summary>Cevabı göster</summary>Düşük çözünürlüklü rastgele gürültüyü büyütüp (<code>cv2.resize</code> + blur) bir leke maskesi üretin; <code>addWeighted</code> ile sarı (BGR ≈ 120,200,230) bir katmanla karıştırın.</details></li>
+<details class="cevap">Örneğin <code>[[1.1,0,0],[0,1.0,0],[0,0,0.85]]</code> kullanın. B değerini artırır, R değerini azaltır. <code>cv2.transform</code> ile uygulayın.</details></li>
+<li><code>eski_foto</code> fonksiyonuna kenarlarda sarımsı bir "kâğıt lekesi" ekleyin.
+<details class="cevap">Düşük çözünürlüklü rastgele gürültüyü büyütüp (<code>cv2.resize</code> ve blur) bir leke maskesi üretin. Sonra <code>addWeighted</code> ile sarı bir katmanla (BGR ≈ 120, 200, 230) karıştırın.</details></li>
 </ol>
 
 <div class="ozet"><b>📌 Özet</b>
 <ul>
-<li>Parlaklık/kontrast: g = α·p + β (<code>convertScaleAbs</code> mutlak değer alır!).</li>
-<li>Sepya: 3×3 renk matrisi, BGR sırasına çevrilmiş; <code>cv2.transform</code> doyurmalı uygular.</li>
-<li>Vinyet: Gauss dış çarpım maskesi, max'a normalize, kanallarla çarpım.</li>
+<li>Parlaklık ve kontrast: g = α·p + β. <code>convertScaleAbs</code> mutlak değer alır.</li>
+<li>Sepya: BGR sırasına çevrilmiş 3×3 renk matrisi. <code>cv2.transform</code> doyurarak uygular.</li>
+<li>Vinyet: Gauss dış çarpım maskesi. Maksimuma normalize edilir ve kanallarla çarpılır.</li>
 <li>Karakalem: gri / (255 − blur(255 − gri)) · 256 (color dodge).</li>
-<li>Ara hesaplar float32, en sonda clip + uint8.</li>
+<li>Ara hesaplar float32 ile yapılır. En sonda clip ve uint8 uygulanır.</li>
 </ul></div>
 
 <div class="ders-nav"><a href="/blog/imageprocessing/img_blur/index.html">← 10. Bulanıklaştırma</a><a href="/blog/imageprocessing/index.html">📚 Ders Ana Sayfası</a><a href="/blog/imageprocessing/img_morf/index.html">12. Morfolojik Operasyonlar →</a></div>
-      </div></article></div></div>
+      </div>
+</article></div></div>
     <footer class="fixed-bottom">© Copyright 2025 Evrim Ersin Kangal.</footer>
   <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script><script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script></body>
 </html>

@@ -96,7 +96,7 @@
   <b>🎯 Bu haftanın hedefleri</b>
   <ul>
     <li><code>G4VUserDetectorConstruction</code> sınıfının görevini ve <code>Construct()</code> metodunu anlamak.</li>
-    <li>Solid / logical / physical üçlüsünü ayırt etmek; anne-kız (mother-daughter) hacim hiyerarşisini kurmak.</li>
+    <li>Solid, logical volume ve physical volume üçlüsünü ayırt etmek; anne-kız (mother-daughter) hacim hiyerarşisini kurmak.</li>
     <li>NIST veritabanından ve elle (element + oran) malzeme tanımlamak.</li>
     <li>Boolean (birleşik) solid'ler, replica ve parametrised hacimlerle tekrarlı geometri kurmak; çakışma (overlap) kontrolü yapmak.</li>
   </ul>
@@ -104,19 +104,19 @@
 
 <h3>1. DetectorConstruction'ın Görevi</h3>
 
-<p>Her Geant4 uygulaması üç zorunlu kullanıcı sınıfı ister: geometri (<code>G4VUserDetectorConstruction</code>), fizik listesi ve birincil kaynak. Geometri sınıfının tek zorunlu metodu <code>Construct()</code>'tur ve <b>dünya hacminin (world) physical volume işaretçisini</b> döndürür. Tüm diğer hacimler doğrudan ya da dolaylı olarak dünyanın içine yerleştirilir.</p>
+<p>Her Geant4 uygulaması üç zorunlu kullanıcı sınıfı ister: geometri (<code>G4VUserDetectorConstruction</code>), fizik listesi ve birincil kaynak (primary generator). Geometri sınıfının tek zorunlu metodu <code>Construct()</code>'tur. Bu metot <b>world'ün (dünya hacminin) physical volume işaretçisini</b> döndürür. Diğer tüm hacimler world'ün içine doğrudan ya da dolaylı olarak yerleştirilir.</p>
 
 <div class="sezgi">
-  <b>💡 Sezgi:</b> Geometriyi bir Matruşka bebeği gibi düşünün. En dıştaki bebek <b>world</b>'dür (genellikle hava veya vakumla dolu bir kutu). Her bebek (hacim) yalnızca kendi annesinin içinde yer alabilir ve kardeşleriyle <b>çakışmamalıdır</b>. Parçacık izlenirken Geant4, "şu an hangi bebeğin içindeyim?" sorusunu bu ağaç üzerinden hızla cevaplar (navigasyon).
+  <b>💡 Sezgi:</b> Hacimler iç içe bir ağaç yapısı oluşturur. En dış hacim world'dür; genellikle hava veya vakum ile dolu bir kutudur. Her hacim yalnızca kendi anne hacminin içinde yer alır. Kardeş hacimler birbiriyle çakışmamalıdır. Parçacık izlenirken Geant4, hangi hacimde olduğunu bu ağaca bakarak bulur (navigasyon).
 </div>
 
 <h3>2. Solid'ler — Şekiller</h3>
 
-<p><b>Önemli kural:</b> Geant4 solid'lerinin çoğu <b>yarı uzunluk (half-length)</b> alır. <code>G4Box("b", 5*cm, 5*cm, 10*cm)</code> 10×10×20 cm'lik bir kutudur.</p>
+<p><b>Önemli kural:</b> Geant4 solid'lerinin çoğu <b>yarı uzunluk (half-length)</b> parametresi alır. <code>G4Box("b", 5*cm, 5*cm, 10*cm)</code> 10 × 10 × 20 cm'lik bir kutudur.</p>
 
-<p>Neden yarı uzunluk? Geant4 her solid'i kendi merkezi orijinde olacak şekilde tanımlar; bu durumda kutunun yüzeyleri x = ±dx, y = ±dy, z = ±dz düzlemleridir ve "bir nokta içeride mi?" testi |x| ≤ dx gibi basit karşılaştırmalara iner. Mini-örnek: 1 m uzunluğunda, 2 cm çapında bir çubuk için <code>G4Tubs("rod", 0., 1*cm, 50*cm, 0., 360.*deg)</code> yazılır — yarıçap zaten "yarım" bir büyüklüktür, z uzunluğu ise 100 cm'nin yarısı olan 50 cm'dir.</p>
+<p>Neden yarı uzunluk? Geant4 her solid'i merkezi orijinde tanımlar. Bu durumda kutunun yüzeyleri x = ±dx, y = ±dy, z = ±dz düzlemleridir. Bir noktanın kutunun içinde olup olmadığı |x| ≤ dx gibi basit karşılaştırmalarla kontrol edilir. Örnek: 1 m uzunluğunda, 2 cm çapında bir çubuk için <code>G4Tubs("rod", 0., 1*cm, 50*cm, 0., 360.*deg)</code> yazılır. Yarıçap zaten yarı büyüklüktür. Z uzunluğu, 100 cm'nin yarısı olan 50 cm'dir.</p>
 
-<div class="dikkat"><b>⚠️ Dikkat:</b> Yarı uzunluk kuralı yalnızca <i>uzunluklar</i> için geçerlidir. Açılar (Δφ, Δθ) tam aralık olarak verilir: tam silindir için Δφ = 360°, 180° değil.</div>
+<div class="dikkat"><b>⚠️ Dikkat:</b> Yarı uzunluk kuralı yalnızca <i>uzunluklar</i> için geçerlidir. Açılar (Δφ, Δθ) tam aralık olarak verilir. Tam silindir için Δφ = 360°, 180° değil.</div>
 
 <table>
   <tr><th>Sınıf</th><th>Yapıcı parametreleri</th><th>Örnek kullanım</th></tr>
@@ -128,16 +128,16 @@
 </table>
 
 <h4>Boolean solid'ler</h4>
-<p>İki solid'den yeni şekil üretmek için <code>G4UnionSolid</code>, <code>G4SubtractionSolid</code>, <code>G4IntersectionSolid</code> kullanılır. Örneğin ortası delik bir kolimatör:</p>
+<p>İki solid'den yeni bir şekil üretmek için <code>G4UnionSolid</code>, <code>G4SubtractionSolid</code> veya <code>G4IntersectionSolid</code> kullanılır. Örnek: ortası delik bir kolimatör.</p>
 <pre>
 auto* block = new G4Box("Block", 5*cm, 5*cm, 2*cm);
 auto* hole  = new G4Tubs("Hole", 0., 0.5*cm, 2.1*cm, 0., 360.*deg); // biraz uzun: yüzey kesişmesin
 auto* coll  = new G4SubtractionSolid("Collimator", block, hole);
 </pre>
 
-<p>Boolean işlemde delik (Hole) bloktan biraz daha uzun tutulur, çünkü iki solid'in yüzeyleri tam üst üste gelirse (çakışık yüzeyler, coincident surfaces) kayan nokta yuvarlama hataları yüzünden "nokta içeride mi dışarıda mı" sorusu belirsizleşir ve deliğin ağzında ince bir zar kalabilir. Ayrıca Boolean solid'lerde navigasyon, iki bileşenin de sorgulanmasını gerektirdiğinden basit solid'lere göre yavaştır; çok sayıda iç içe Boolean işlemi yerine mümkünse kız hacim yerleştirmek tercih edilir.</p>
+<p>Boolean işlemde delik (Hole), bloktan biraz daha uzun tutulur. Neden? İki solid'in yüzeyleri tam üst üste gelirse (çakışık yüzeyler, coincident surfaces) yuvarlama hataları oluşur. Bu hatalar nedeniyle "nokta içeride mi dışarıda mı" sorusu belirsizleşir. Deliğin ağzında ince bir zar kalabilir. Ayrıca Boolean solid'lerde navigasyon iki bileşeni de sorgular. Bu yüzden basit solid'lere göre yavaştır. Mümkünse, çok sayıda iç içe Boolean işlemi yerine kız hacim yerleştirmek tercih edilir.</p>
 
-<p>Şekli tanımladık; ancak bir şekil tek başına fiziksel bir nesne değildir. Parçacığın onunla nasıl etkileşeceğini belirlemek için içini bir malzemeyle doldurmamız gerekir.</p>
+<p>Şekli tanımladık. Ancak şekil tek başına fiziksel bir nesne değildir. Parçacığın etkileşimini belirlemek için şekli bir malzemeyle doldurmak gerekir.</p>
 
 <h3>3. Malzemeler</h3>
 
@@ -149,7 +149,7 @@ G4Material* air   = nist-&gt;FindOrBuildMaterial("G4_AIR");
 G4Material* pb    = nist-&gt;FindOrBuildMaterial("G4_Pb");
 G4Material* nai   = nist-&gt;FindOrBuildMaterial("G4_SODIUM_IODIDE");
 </pre>
-<p>Tam listeyi görmek için makroda <code>/material/nist/listMaterials all</code> komutu kullanılır.</p>
+<p>Tam listeyi görmek için makroda <code>/material/nist/listMaterials all</code> komutunu kullanın.</p>
 
 <h4>3.2 Elle tanımlama</h4>
 <pre>
@@ -165,20 +165,20 @@ myWater2-&gt;AddElement(elH, 0.1119);
 myWater2-&gt;AddElement(elO, 0.8881);
 </pre>
 
-<p>İki yöntemin farkı şudur: (a)'da her elementin <b>molekül başına atom sayısı</b>, (b)'de ise <b>kütle oranı</b> verilir. Kütle oranları atom sayılarından hesaplanabilir: H₂O'da hidrojenin kütlesi 2 × 1.008 = 2.016, oksijeninki 15.999 g/mol; toplam 18.015 g/mol. Hidrojenin kütle oranı 2.016/18.015 ≈ 0.1119, oksijeninki ≈ 0.8881'dir — koddaki sayılar buradan gelir. Belirli bir kimyasal formülü olmayan karışımlarda (beton, doku, alaşım) yalnızca (b) yöntemi kullanılabilir; ayrıca iki yöntem aynı malzemede karıştırılamaz.</p>
+<p>İki yöntem arasındaki fark şudur: (a) yönteminde her elementin molekül başına atom sayısı verilir. (b) yönteminde ise kütle oranı verilir. Kütle oranları atom sayılarından hesaplanabilir. H₂O'da hidrojenin kütlesi 2 × 1.008 = 2.016 g/mol'dür. Oksijenin kütlesi 15.999 g/mol'dür. Toplam 18.015 g/mol'dür. Hidrojenin kütle oranı 2.016 / 18.015 ≈ 0.1119'dur. Oksijenin kütle oranı ≈ 0.8881'dir. Koddaki sayılar bu hesaptan gelir. Belirli bir kimyasal formülü olmayan karışımlarda (beton, doku, alaşım) yalnızca (b) yöntemi kullanılır. İki yöntem aynı malzemede karıştırılamaz.</p>
 
-<div class="dikkat"><b>⚠️ Dikkat:</b> Geant4 yoğunluğu bileşimden hesaplamaz; <code>1.0*g/cm3</code> gibi değeri siz verirsiniz. Yanlış yoğunluk, tesir kesitinden bağımsız olarak μ = nσ'yı ve dolayısıyla tüm etkileşim mesafelerini doğrudan bozar.</div>
+<div class="dikkat"><b>⚠️ Dikkat:</b> Geant4 yoğunluğu bileşimden hesaplamaz. <code>1.0*g/cm3</code> gibi yoğunluk değerini siz verirsiniz. Yanlış yoğunluk, tesir kesitinden bağımsız olarak μ = nσ değerini bozar. Bu da tüm etkileşim mesafelerini doğrudan bozar.</div>
 
-<p><b>Malzeme fiziği nasıl belirler?</b> Bir parçacık için "malzeme", birkaç türetilmiş büyüklüğe indirgenir ve Geant4 bunları <code>G4Material</code> oluşturulurken bileşim ve yoğunluktan bir kez hesaplar:</p>
+<p><b>Malzeme fiziği nasıl belirler?</b> Bir parçacık için malzeme birkaç türetilmiş büyüklüğe indirgenir. Geant4 bu büyüklükleri <code>G4Material</code> oluşturulurken bileşim ve yoğunluktan bir kez hesaplar:</p>
 <ul>
-  <li><b>Elektron yoğunluğu</b> (birim hacimdeki elektron sayısı): Compton saçılmasını ve iyonlaşmayla enerji kaybını belirler. Bu yüzden kütle başına bakıldığında su, kemik ve plastik birbirine oldukça benzer davranır.</li>
-  <li><b>Atom numarası Z</b> (ve bileşiklerde elementlerin karışımı): fotoelektrik olay (∝ Z<sup>4–5</sup>) ve çift oluşumu (∝ Z²) burada devreye girer; yüksek Z, düşük enerjili fotonlar için güçlü bir soğurucu demektir.</li>
-  <li><b>Ortalama uyarılma enerjisi I</b>: Bethe-Bloch formülündeki logaritmanın içindedir; NIST malzemelerinde önerilen değer hazır gelir.</li>
-  <li><b>Radyasyon uzunluğu X₀</b>: elektron/foton sağanağının (shower) ne kadar hızlı geliştiğini belirler; Örnek 5'te kullanacağız.</li>
+  <li><b>Elektron yoğunluğu</b> (birim hacimdeki elektron sayısı): Compton saçılmasını ve iyonlaşmayla enerji kaybını belirler. Bu nedenle kütle başına bakıldığında su, kemik ve plastik birbirine oldukça benzer davranır.</li>
+  <li><b>Atom numarası Z</b> (ve bileşiklerde elementlerin karışımı): fotoelektrik olay (∝ Z<sup>4–5</sup>) ve çift oluşumu (∝ Z²) bu büyüklüğe bağlıdır. Yüksek Z, düşük enerjili fotonlar için güçlü bir soğurucu demektir.</li>
+  <li><b>Ortalama uyarılma enerjisi I</b>: Bethe-Bloch formülündeki logaritmanın içinde yer alır. NIST malzemelerinde önerilen değer hazır gelir.</li>
+  <li><b>Radyasyon uzunluğu X₀</b>: elektron ve foton sağanağının (shower) ne kadar hızlı geliştiğini belirler. Örnek 5'te kullanacağız.</li>
 </ul>
-<p><b>World neden hava (ya da vakum)?</b> Dünya hacmindeki malzeme de fiziğe katılır. 1 m hava yalnızca ≈ 0,12 g/cm² kütle kalınlığıdır: 1 MeV'lik bir fotonun bu yolda etkileşme olasılığı μx ≈ 0,0636 cm²/g × 0,12 g/cm² ≈ %0,8 kadardır, yani fotonlar için hava neredeyse şeffaftır. Ama 5 MeV'lik bir alfa parçacığı havada yalnızca birkaç santimetre ilerleyebilir. Gerçek deney havada yapılıyorsa world'ü <code>G4_AIR</code> yap; havanın etkisini dışlamak istiyorsan çok düşük yoğunluklu <code>G4_Galactic</code> (pratikte vakum) kullan. Bu seçimi bilinçli yapmak, simülasyonla ölçümü karşılaştırırken önemli bir sistematik farkı ortadan kaldırır.</p>
+<p><b>World neden hava (ya da vakum) olur?</b> World'deki malzeme de fiziğe katılır. 1 m hava yalnızca ≈ 0,12 g/cm² kütle kalınlığına sahiptir. 1 MeV'lik bir foton bu yolda μx ≈ 0,0636 cm²/g × 0,12 g/cm² ≈ %0,8 olasılıkla etkileşir. Yani fotonlar için havanın etkisi çok küçüktür. Ancak 5 MeV'lik bir alfa parçacığı havada yalnızca birkaç santimetre ilerleyebilir. Gerçek deney havada yapılıyorsa world'ü <code>G4_AIR</code> yapın. Havanın etkisini dışlamak istiyorsanız çok düşük yoğunluklu <code>G4_Galactic</code> malzemesini kullanın. Bu malzeme pratikte vakumdur. Bu seçimi bilinçli yapmak, simülasyonla ölçümü karşılaştırırken önemli bir sistematik farkı ortadan kaldırır.</p>
 
-<p>Artık bir şeklimiz ve bir malzememiz var; geriye bunları birleştirip dünyada bir yere koymak kalıyor.</p>
+<p>Artık bir şeklimiz ve bir malzememiz var. Sıradaki adım, ikisini birleştirip world içinde bir konuma yerleştirmektir.</p>
 
 <h3>4. Logical ve Physical Volume</h3>
 
@@ -208,29 +208,29 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
 }
 </pre>
 
-<p>Geant4 bir hacmi üç katmanda tanımlar. Bu ayrım ilk bakışta fazladan iş gibi görünür, ama aynı nesneyi yüzlerce kez yerleştirirken bellek ve kod tasarrufu sağlar: 1000 özdeş kristal için bir solid ve bir logical volume yeterlidir, yalnızca 1000 physical volume (yerleştirme) oluşturulur.</p>
+<p>Geant4 bir hacmi üç katmanda tanımlar. Bu ayrım ilk bakışta fazladan iş gibi görünür. Ancak aynı nesne çok kez yerleştirildiğinde bellek ve kod tasarrufu sağlar. Örnek: 1000 özdeş kristal için tek bir solid ve tek bir logical volume yeterlidir. Yalnızca 1000 physical volume (yerleştirme) oluşturulur.</p>
 
 <table>
-  <tr><th>Katman</th><th>Sorusu</th><th>İçerdiği bilgi</th><th>Benzetme</th></tr>
-  <tr><td><b>Solid</b> (<code>G4VSolid</code>)</td><td>Şekli ve boyutu ne?</td><td>Geometrik şekil, boyutlar</td><td>Kalıp</td></tr>
-  <tr><td><b>Logical volume</b> (<code>G4LogicalVolume</code>)</td><td>Neyden yapılmış, nasıl davranır?</td><td>Solid + malzeme (+ hassas detektör, görsel özellikler, alan)</td><td>Kalıptan dökülmüş tuğla</td></tr>
-  <tr><td><b>Physical volume</b> (<code>G4PVPlacement</code> vb.)</td><td>Nerede ve hangi yönde duruyor?</td><td>Logical + konum + dönme + anne + kopya no</td><td>Duvara konmuş belirli bir tuğla</td></tr>
+  <tr><th>Katman</th><th>Sorusu</th><th>İçerdiği bilgi</th><th>Örnek</th></tr>
+  <tr><td><b>Solid</b> (<code>G4VSolid</code>)</td><td>Şekli ve boyutu ne?</td><td>Geometrik şekil, boyutlar</td><td><code>G4Tubs</code> ile silindir</td></tr>
+  <tr><td><b>Logical volume</b> (<code>G4LogicalVolume</code>)</td><td>Neyden yapılmış, nasıl davranır?</td><td>Solid + malzeme (+ hassas detektör, görsel özellikler, alan)</td><td>NaI kristali: solid + <code>G4_SODIUM_IODIDE</code></td></tr>
+  <tr><td><b>Physical volume</b> (<code>G4PVPlacement</code> vb.)</td><td>Nerede ve hangi yönde duruyor?</td><td>Logical + konum + dönme + anne + kopya no</td><td>World içinde (20 cm, 0, 0) konumundaki kristal</td></tr>
 </table>
 
-<p>Konum, <b>annenin yerel koordinat sisteminde</b> verilir: anne kendi içinde merkezi orijin kabul eder. Yukarıdaki NaI kristali world'ün içinde (20 cm, 0, 0)'da durur; eğer kristal world yerine 20 cm'de duran bir kutunun içine (0, 0, 0) konumuyla yerleştirilseydi, dünyadaki yeri yine (20 cm, 0, 0) olurdu. Bu, hacimleri gruplayıp topluca taşımayı kolaylaştırır.</p>
+<p>Konum, <b>anne hacmin yerel koordinat sisteminde</b> verilir. Anne hacim kendi merkezini orijin kabul eder. Yukarıdaki NaI kristali world içinde (20 cm, 0, 0) konumundadır. Kristal, world içinde 20 cm konumdaki bir kutunun içine (0, 0, 0) konumuyla yerleştirilseydi, dünyadaki konumu yine (20 cm, 0, 0) olurdu. Bu yöntem hacimleri gruplayıp birlikte taşımayı kolaylaştırır.</p>
 
-<div class="dikkat"><b>⚠️ Dikkat:</b> <code>G4PVPlacement</code>'ın dönme matrisi alan yapıcısında matris, kız hacmin değil, <i>koordinat çerçevesinin</i> dönmesi (pasif dönme) olarak yorumlanır; bu yüzden asimetrik bir nesnede dönme yönü beklenenin tersi gibi görünebilir. <code>G4Transform3D</code> alan yapıcı ise nesneyi doğrudan (aktif olarak) döndürür. Bu örnekteki simetrik silindirde 90° ve −90° aynı sonucu verdiği için fark görünmez.</div>
+<div class="dikkat"><b>⚠️ Dikkat:</b> <code>G4PVPlacement</code> alan yapıcısında verilen dönme matrisi, kız hacmi değil <i>koordinat çerçevesini</i> döndürür. Bu pasif dönmedir. Bu nedenle asimetrik bir nesnede dönme yönü beklenenin tersi görünebilir. <code>G4Transform3D</code> alan yapıcısı ise nesneyi doğrudan, yani aktif olarak döndürür. Bu örnekteki simetrik silindirde 90° ve −90° aynı sonucu verir. Bu nedenle fark görünmez.</div>
 
-<p><code>G4PVPlacement</code> parametreleri sırasıyla: dönme matrisi, konum (annenin merkezine göre), logical volume, isim, <b>anne logical volume</b> (world için <code>nullptr</code>), boolean (kullanılmıyor, <code>false</code>), kopya numarası, overlap kontrolü.</p>
+<p><code>G4PVPlacement</code> parametreleri sırasıyla şunlardır: dönme matrisi; konum (annenin merkezine göre); logical volume; isim; <b>anne logical volume</b> (world için <code>nullptr</code>); boolean (kullanılmıyor, <code>false</code>); kopya numarası; overlap kontrolü.</p>
 
 <h3>5. Tekrarlı Geometri: Replica ve Parametrised Volume</h3>
 
-<p>Gerçek detektörler çoğunlukla aynı parçanın tekrarından oluşur: kalorimetre katmanları, piksel dizileri, kristal matrisleri. Bunları tek tek yazmak yerine Geant4 üç yol sunar:</p>
+<p>Gerçek detektörler çoğunlukla aynı parçanın tekrarından oluşur. Örnekler: kalorimetre katmanları, piksel dizileri ve kristal matrisleri. Bunları tek tek yazmak yerine Geant4 üç yol sunar:</p>
 
 <ul>
-  <li><b>Çoklu <code>G4PVPlacement</code></b>: döngüyle aynı logical'ı farklı kopya numarasıyla yerleştirmek. En basit ve en esnek yöntem.</li>
-  <li><b><code>G4PVReplica</code></b>: annenin bir eksen boyunca <b>eşit dilimlere tamamen bölünmesi</b> (boşluk yok). Kalorimetre katmanları için idealdir.</li>
-  <li><b><code>G4PVParameterised</code></b>: her kopyanın boyutu/konumu/malzemesi bir fonksiyonla (<code>G4VPVParameterisation</code>) belirlenir; voksel fantomlarında (13. hafta) kullanılır.</li>
+  <li><b>Çoklu <code>G4PVPlacement</code></b>: Bir döngüyle aynı logical volume'u farklı kopya numaralarıyla yerleştirmek. En basit ve en esnek yöntemdir.</li>
+  <li><b><code>G4PVReplica</code></b>: Anne hacim, bir eksen boyunca eşit dilimlere tamamen bölünür. Dilimler arasında boşluk yoktur. Kalorimetre katmanları için idealdir.</li>
+  <li><b><code>G4PVParameterised</code></b>: Her kopyanın boyutu, konumu ve malzemesi bir fonksiyonla (<code>G4VPVParameterisation</code>) belirlenir. Voksel fantomlarında (13. hafta) kullanılır.</li>
 </ul>
 
 <pre>
@@ -255,9 +255,9 @@ auto* gapLV = new G4LogicalVolume(gapS, scint, "Gap");
 new G4PVPlacement(nullptr, G4ThreeVector(0,0, absThick/2), gapLV, "Gap", layLV, false, 0, true);
 </pre>
 
-<p>Replica'nın sınırlamalarını bilmek önemlidir: anne hacim (burada <code>calLV</code>) replica'dan başka kız içeremez ve dilimler anneyi boşluksuz doldurmak zorundadır (20 × 7 mm = 140 mm, annenin tam kalınlığı). Karşılığında Geant4, 20 katmanı bellekte 20 ayrı nesne olarak tutmaz; tek bir hacmi koordinatı kaydırarak yeniden kullanır. Her dilimin kopya numarası 0'dan n−1'e kadardır; bu numara 8. haftada hit'in hangi katmanda oluştuğunu bulmak için kullanılacak. Katmanın içine konan absorber ve sintilatör ise normal <code>G4PVPlacement</code> ile, katmanın yerel koordinatlarında yerleştirilir.</p>
+<p>Replica'nın sınırlamalarını bilmek önemlidir. Anne hacim (burada <code>calLV</code>) replica dışında kız hacim içeremez. Dilimler anne hacmi boşluksuz doldurmak zorundadır: 20 × 7 mm = 140 mm, yani annenin tam kalınlığı. Karşılığında Geant4, 20 katmanı bellekte 20 ayrı nesne olarak tutmaz. Tek bir hacmi koordinatı kaydırarak yeniden kullanır. Her dilimin kopya numarası 0 ile n−1 arasındadır. Bu numara, 8. haftada hit'in hangi katmanda oluştuğunu bulmak için kullanılacaktır. Katmanın içine konan absorber ve sintilatör, normal <code>G4PVPlacement</code> ile katmanın yerel koordinatlarında yerleştirilir.</p>
 
-<p>Kontrol: absorber merkezi −2.5 mm, yarı kalınlığı 1 mm → [−3.5, −1.5] mm; gap merkezi +1 mm, yarı kalınlığı 2.5 mm → [−1.5, +3.5] mm. Katman [−3.5, +3.5] mm. Boşluk yok, çakışma yok. ✔</p>
+<p>Kontrol: absorber merkezi −2.5 mm, yarı kalınlığı 1 mm; aralık [−3.5, −1.5] mm. Gap merkezi +1 mm, yarı kalınlığı 2.5 mm; aralık [−1.5, +3.5] mm. Katman [−3.5, +3.5] mm. Boşluk yoktur, çakışma yoktur. ✔</p>
 
 <div class="anti-pattern">
   <h4>YAYGIN HATA: Kızı annenin dışına taşırmak</h4>
@@ -274,7 +274,7 @@ new G4PVPlacement(nullptr, G4ThreeVector(0,0,45*cm), boxLV, "Box", logicWorld, f
 <div class="under-hood">
   <div class="uh-tag">UNDER THE HOOD</div>
   <h4>Navigasyon neden hızlı?</h4>
-  <p>Geant4, her logical volume'un kızlarını <b>voxel</b>lere (smartless voxelisation) ayırır; böylece bir noktanın hangi kız hacimde olduğu, tüm kızları tek tek denemek yerine yalnızca ilgili voxel'deki birkaç aday kontrol edilerek bulunur. Bu yüzden 10⁵ kristalli bir kalorimetre bile hızlı gezilir. Bir hacmin <code>/geometry/test/run</code> ile test edilmesi, rastgele noktalarda bu yapıyı ve çakışmaları sınar.</p>
+  <p>Geant4, her logical volume'un kız hacimlerini <b>voxel</b>lere ayırır (smartless voxelisation). Bir noktanın hangi kız hacimde olduğu bu yapıyla bulunur. Tüm kız hacimler tek tek denenmez. Yalnızca ilgili voxel içindeki birkaç aday kontrol edilir. Bu yüzden 10⁵ kristalli bir kalorimetre bile hızlı taranır. <code>/geometry/test/run</code> komutu, rastgele noktalarda bu yapıyı ve çakışmaları test eder.</p>
 </div>
 
 <h3>✍️ Çözümlü Örnekler</h3>
@@ -284,12 +284,12 @@ new G4PVPlacement(nullptr, G4ThreeVector(0,0,45*cm), boxLV, "Box", logicWorld, f
   <p><b>Soru:</b> <code>new G4Box("Phantom", 15*cm, 15*cm, 10*cm)</code> ile tanımlanan su fantomunun gerçek boyutları, hacmi ve kütlesi nedir?</p>
   <p><b>Çözüm:</b></p>
   <ol>
-    <li>Parametreler yarı-uzunluktur ⇒ tam boyut 30 × 30 × 20 cm.</li>
+    <li>Parametreler yarı uzunluktur. Tam boyut 30 × 30 × 20 cm'dir.</li>
     <li>V = 30 × 30 × 20 = 18 000 cm³.</li>
     <li>m = ρV = 1.0 g/cm³ × 18 000 cm³ = 18 000 g = 18 kg.</li>
   </ol>
   <div class="sonuc">Sonuç: 30×30×20 cm, 18 L, 18 kg.</div>
-  <div class="ipucu">💡 Kontrol için <code>logicPhantom-&gt;GetMass()/kg</code> değeri yazdırılabilir. Tam boyutları (30, 30, 20 cm) yanlışlıkla yarı-uzunluk yerine girerseniz kutu her yönde 2 kat, hacim 8 kat büyür ve 144 kg okursunuz.</div>
+  <div class="ipucu">💡 Kontrol için <code>logicPhantom-&gt;GetMass()/kg</code> değeri yazdırılabilir. Tam boyutlar (30, 30, 20 cm) yarı uzunluk yerine girilirse her yön 2 kat, hacim 8 kat büyür. Bu durumda 144 kg okunur.</div>
 </div>
 
 <div class="ornek">
@@ -297,12 +297,12 @@ new G4PVPlacement(nullptr, G4ThreeVector(0,0,45*cm), boxLV, "Box", logicWorld, f
   <p><b>Soru:</b> 2"×2" NaI kristali (çap 5.08 cm, boy 5.08 cm, ρ = 3.67 g/cm³) için <code>G4Tubs</code> parametrelerini yazın ve kütleyi hesaplayın.</p>
   <p><b>Çözüm:</b></p>
   <ol>
-    <li>rmin = 0, rmax = 2.54 cm, dz/2 = 2.54 cm, φ: 0 → 360°: <code>new G4Tubs("NaI", 0., 2.54*cm, 2.54*cm, 0., 360.*deg)</code>.</li>
+    <li>rmin = 0, rmax = 2.54 cm, dz/2 = 2.54 cm, φ: 0 → 360°. Kod: <code>new G4Tubs("NaI", 0., 2.54*cm, 2.54*cm, 0., 360.*deg)</code>.</li>
     <li>V = π r² h = π × 2.54² × 5.08 = π × 6.4516 × 5.08 = 102.96 cm³.</li>
     <li>m = 3.67 × 102.96 = 377.9 g.</li>
   </ol>
   <div class="sonuc">Sonuç: V ≈ 103 cm³, m ≈ 378 g.</div>
-  <div class="ipucu">💡 Açı parametrelerini birimsiz (<code>360.</code>) yazmak 360 <i>radyan</i> demektir; Geant4'te açının iç birimi radyandır — mutlaka <code>*deg</code> ekleyin.</div>
+  <div class="ipucu">💡 Açı parametrelerini birimsiz (<code>360.</code>) yazmak 360 <i>radyan</i> anlamına gelir. Geant4'te açının iç birimi radyandır. Bu nedenle her açıya <code>*deg</code> ekleyin.</div>
 </div>
 
 <div class="ornek">
@@ -312,23 +312,23 @@ new G4PVPlacement(nullptr, G4ThreeVector(0,0,45*cm), boxLV, "Box", logicWorld, f
   <ol>
     <li>Molar kütle: 2×1.008 + 15.999 = 18.015 g/mol.</li>
     <li>w<sub>H</sub> = 2.016/18.015 = 0.1119; w<sub>O</sub> = 15.999/18.015 = 0.8881.</li>
-    <li>Toplam 1.0000 ✔ → <code>AddElement(elH, 0.1119); AddElement(elO, 0.8881);</code></li>
+    <li>Toplam 1.0000'dır ✔. Kod: <code>AddElement(elH, 0.1119); AddElement(elO, 0.8881);</code></li>
   </ol>
   <div class="sonuc">Sonuç: w<sub>H</sub> = 0.1119, w<sub>O</sub> = 0.8881.</div>
-  <div class="ipucu">💡 <code>AddElement(el, int)</code> atom sayısı, <code>AddElement(el, double)</code> kütle oranı demektir; <code>2</code> yerine <code>2.0</code> yazarsanız "kütle oranı 2" olur ve hata alırsınız.</div>
+  <div class="ipucu">💡 <code>AddElement(el, int)</code> atom sayısını, <code>AddElement(el, double)</code> kütle oranını ifade eder. <code>2</code> yerine <code>2.0</code> yazarsanız bu "kütle oranı 2" anlamına gelir ve hata alırsınız.</div>
 </div>
 
 <div class="ornek">
   <h4><span class="etiket orta">Orta</span> Örnek 4 — Çakışma bulma</h4>
-  <p><b>Soru:</b> World yarı-uzunluğu 1 m'dir. İçine z = 95 cm'ye yarı-uzunluğu 10 cm olan bir kutu yerleştiriliyor. Sorun nedir, nasıl düzeltilir?</p>
+  <p><b>Soru:</b> World yarı uzunluğu 1 m'dir. İçine z = 95 cm konumunda, yarı uzunluğu 10 cm olan bir kutu yerleştiriliyor. Sorun nedir, nasıl düzeltilir?</p>
   <p><b>Çözüm:</b></p>
   <ol>
     <li>Kutunun z aralığı: 95 − 10 = 85 cm ile 95 + 10 = 105 cm.</li>
-    <li>World z ∈ [−100, 100] cm ⇒ kutu 5 cm dışarı taşıyor ("protrusion").</li>
-    <li>Çözüm: kutu merkezini ≤ 90 cm'ye çekmek ya da world'ü büyütmek; <code>checkOverlaps = true</code> ile doğrulamak.</li>
+    <li>World'ün z aralığı [−100, 100] cm'dir. Kutu 5 cm dışarı taşar (protrusion).</li>
+    <li>Çözüm: kutu merkezini en fazla 90 cm'ye çekin ya da world'ü büyütün. Ardından <code>checkOverlaps = true</code> ile doğrulayın.</li>
   </ol>
-  <div class="sonuc">Sonuç: Kutu 5 cm taşıyor; merkez z ≤ 90 cm olmalı.</div>
-  <div class="ipucu">💡 Geant4 bu durumda program çökmeden çalışabilir ama sonuçlar yanlıştır. Başlangıç çıktısında <code>G4Exception ... GeomVol1002 ... Overlap</code> uyarısını asla görmezden gelmeyin.</div>
+  <div class="sonuc">Sonuç: Kutu 5 cm taşıyor. Merkez z ≤ 90 cm olmalı.</div>
+  <div class="ipucu">💡 Geant4 bu durumda program çökmeden çalışabilir. Ancak sonuçlar yanlıştır. Başlangıç çıktısındaki <code>G4Exception ... GeomVol1002 ... Overlap</code> uyarısını asla görmezden gelmeyin.</div>
 </div>
 
 <div class="ornek">
@@ -336,47 +336,47 @@ new G4PVPlacement(nullptr, G4ThreeVector(0,0,45*cm), boxLV, "Box", logicWorld, f
   <p><b>Soru:</b> Yukarıdaki 20 katmanlı kalorimetre (2 mm Pb + 5 mm plastik sintilatör) kaç radyasyon uzunluğudur? (X₀(Pb) = 0.56 cm, X₀(polistiren) ≈ 41.3 cm) Elektromanyetik sağanağı (~20 X₀) tutmaya yeter mi?</p>
   <p><b>Çözüm:</b></p>
   <ol>
-    <li>Toplam Pb: 20 × 0.2 cm = 4.0 cm ⇒ 4.0/0.56 = 7.14 X₀.</li>
-    <li>Toplam sintilatör: 20 × 0.5 = 10 cm ⇒ 10/41.3 = 0.24 X₀.</li>
-    <li>Toplam ≈ 7.4 X₀ (kalınlıklar X₀ cinsinden toplanabilir).</li>
-    <li>~20 X₀ için: Pb kalınlığını 5.5 mm'ye çıkarmak (20 × 0.55/0.56 ≈ 19.6 X₀) ya da katman sayısını ~54'e çıkarmak gerekir.</li>
+    <li>Toplam Pb kalınlığı: 20 × 0.2 cm = 4.0 cm. Bu, 4.0 / 0.56 = 7.14 X₀'dır.</li>
+    <li>Toplam sintilatör kalınlığı: 20 × 0.5 = 10 cm. Bu, 10 / 41.3 = 0.24 X₀'dır.</li>
+    <li>Toplam ≈ 7.4 X₀. Kalınlıklar X₀ cinsinden toplanabilir.</li>
+    <li>20 X₀ için iki yol vardır. Pb kalınlığını 5.5 mm'ye çıkarın (20 × 0.55 / 0.56 ≈ 19.6 X₀). Ya da katman sayısını yaklaşık 54'e çıkarın.</li>
   </ol>
-  <div class="sonuc">Sonuç: ≈ 7.4 X₀ — sağanağın önemli kısmı arkadan sızar (leakage); tasarım yetersiz.</div>
-  <div class="ipucu">💡 <code>G4PVReplica</code> annenin tamamını doldurmalıdır: <code>nLayers × layerThick</code> annenin tam kalınlığına eşit değilse geometri hatalı olur.</div>
+  <div class="sonuc">Sonuç: ≈ 7.4 X₀. Sağanağın önemli kısmı arkadan sızar (leakage). Tasarım yetersizdir.</div>
+  <div class="ipucu">💡 <code>G4PVReplica</code> annenin tamamını doldurmalıdır. <code>nLayers × layerThick</code> değeri annenin tam kalınlığına eşit değilse geometri hatalıdır.</div>
 </div>
 
 <div class="ornek">
   <h4><span class="etiket orta">Orta</span> Örnek 6 — Örnekleme kalorimetresinde "sampling fraction"</h4>
-  <p><b>Soru:</b> Aynı kalorimetrede yalnızca sintilatör ışık verir, yani ölçülen sinyal yalnızca sintilatöre bırakılan enerjiden gelir. Katmanlara dik geçen bir MIP (minimum iyonize eden parçacık, ör. yüksek enerjili bir müon) için bir katmanda bırakılan enerjinin hangi kesri sintilatörde kalır? (MIP için Pb: 1,122 MeV·cm²/g, ρ = 11,35 g/cm³; polistiren: 1,936 MeV·cm²/g, ρ = 1,06 g/cm³)</p>
+  <p><b>Soru:</b> Aynı kalorimetrede yalnızca sintilatör ışık verir. Ölçülen sinyal bu yüzden yalnızca sintilatöre bırakılan enerjiden gelir. Katmanlara dik geçen bir MIP (minimum iyonize eden parçacık, ör. yüksek enerjili bir müon) için bir katmanda bırakılan enerjinin hangi kesri sintilatörde kalır? (MIP için Pb: 1,122 MeV·cm²/g, ρ = 11,35 g/cm³; polistiren: 1,936 MeV·cm²/g, ρ = 1,06 g/cm³)</p>
   <p><b>Çözüm:</b></p>
   <ol>
-    <li>Pb'de kayıp: 1,122 × 11,35 × 0,2 cm ≈ 2,55 MeV.</li>
-    <li>Sintilatörde kayıp: 1,936 × 1,06 × 0,5 cm ≈ 1,03 MeV.</li>
+    <li>Pb'deki kayıp: 1,122 × 11,35 × 0,2 cm ≈ 2,55 MeV.</li>
+    <li>Sintilatördeki kayıp: 1,936 × 1,06 × 0,5 cm ≈ 1,03 MeV.</li>
     <li>Örnekleme kesri (sampling fraction): <i>f</i> = 1,03 / (2,55 + 1,03) ≈ 0,29.</li>
   </ol>
-  <div class="sonuc">Sonuç: Enerjinin yalnızca ≈ %29'u "görülür". Gerçek enerjiyi geri kazanmak için ölçülen sinyal 1/<i>f</i> ≈ 3,5 ile çarpılarak kalibre edilir.</div>
-  <div class="ipucu">💡 Elektromanyetik sağanaklarda bu kesir genellikle MIP değerinden düşüktür (düşük enerjili fotonlar yüksek Z'li Pb'de fotoelektrik olayla daha çok soğurulur). Gerçek kalibrasyon kesri bu yüzden tam olarak simülasyonla belirlenir; Geant4'ün kalorimetre tasarımında en çok kullanıldığı yerlerden biri budur.</div>
+  <div class="sonuc">Sonuç: Enerjinin yalnızca ≈ %29'u ölçülür. Gerçek enerjiyi bulmak için ölçülen sinyal 1/<i>f</i> ≈ 3,5 ile çarpılarak kalibre edilir.</div>
+  <div class="ipucu">💡 Elektromanyetik sağanaklarda bu kesir MIP değerinden düşüktür. Düşük enerjili fotonlar, yüksek Z'li Pb'de fotoelektrik olayla daha çok soğurulur. Gerçek kalibrasyon kesri bu nedenle simülasyonla belirlenir. Bu, Geant4'ün kalorimetre tasarımında en çok kullanıldığı alanlardan biridir.</div>
 </div>
 
 
 <h3>🎓 Hafta 4 Alıştırmaları</h3>
 <ol class="alistirma">
   <li>Örnek 6'daki kalorimetrede sintilatör kalınlığı 5 mm'den 10 mm'ye çıkarılırsa MIP için örnekleme kesri ne olur? Bu değişikliğin enerji çözünürlüğüne etkisini sezgisel olarak yorumlayın.
-    <details><summary>Cevabı göster</summary>Sintilatörde kayıp ≈ 2,05 MeV ⇒ <i>f</i> ≈ 2,05/(2,55 + 2,05) ≈ 0,45. Daha büyük kesir, sağanağın daha büyük kısmının "örneklenmesi" demektir; örnekleme dalgalanmaları azalır ve çözünürlük iyileşir. Bedeli, aynı X₀ için kalorimetrenin daha uzun olmasıdır.</details></li>
-  <li>B1 örneğindeki world boyutunu %20 küçültüp <code>checkOverlaps</code> çıktısını inceleyin.
-    <details><summary>Cevabı göster</summary>Zarf (envelope) world'den büyük kalırsa "protrusion" uyarısı çıkar; B1'de world zarftan 1.2 kat büyük tanımlıdır, %20 küçültünce sınırlar çakışır.</details></li>
-  <li>İç yarıçapı 3 cm, dış yarıçapı 3.5 cm, boyu 1 m olan bir alüminyum ışın borusunu <code>G4Tubs</code> ile yazın ve kütlesini hesaplayın (ρ = 2.70 g/cm³).
+    <details><summary>Cevabı göster</summary>Sintilatörde kayıp ≈ 2,05 MeV. Bu nedenle f ≈ 2,05/(2,55 + 2,05) ≈ 0,45. Daha büyük kesir, sağanağın daha büyük kısmının örneklenmesi demektir. Örnekleme dalgalanmaları azalır ve çözünürlük iyileşir. Bedeli, aynı X₀ için kalorimetrenin daha uzun olmasıdır.</details></li>
+  <li>B1 örneğinde world boyutunu %20 küçültün. <code>checkOverlaps</code> çıktısını inceleyin.
+    <details><summary>Cevabı göster</summary>Zarf (envelope) world'den büyük kalırsa "protrusion" uyarısı çıkar. B1'de world, zarftan 1.2 kat büyük tanımlıdır. Boyutu %20 küçülttüğünüzde sınırlar çakışır.</details></li>
+  <li>İç yarıçapı 3 cm, dış yarıçapı 3.5 cm, boyu 1 m olan bir alüminyum ışın borusunu <code>G4Tubs</code> ile yazın. Kütlesini hesaplayın (ρ = 2.70 g/cm³).
     <details><summary>Cevabı göster</summary><code>new G4Tubs("Pipe", 3*cm, 3.5*cm, 50*cm, 0., 360.*deg)</code>; V = π(3.5²−3²)·100 = π·3.25·100 ≈ 1021 cm³; m ≈ 2.76 kg.</details></li>
-  <li>5×5 = 25 özdeş BGO kristalini (her biri 2×2×20 cm) döngüyle <code>G4PVPlacement</code> kullanarak yerleştirin; kopya numarası i·5+j olsun.
-    <details><summary>Cevabı göster</summary>İki iç içe döngü: x = (i−2)·2 cm, y = (j−2)·2 cm; <code>new G4PVPlacement(nullptr, G4ThreeVector(x,y,0), crystalLV, "Crystal", matrixLV, false, i*5+j, true)</code>. Anne hacmin yarı boyutu ≥ 5 cm × 5 cm × 10 cm olmalı.</details></li>
-  <li>Ortası 1 cm çaplı delikli 10×10×5 cm'lik tungsten kolimatörü boolean ile oluşturun.
+  <li>5×5 = 25 özdeş BGO kristalini (her biri 2×2×20 cm) bir döngü ve <code>G4PVPlacement</code> ile yerleştirin. Kopya numarası i·5+j olsun.
+    <details><summary>Cevabı göster</summary>İki iç içe döngü kullanılır: x = (i−2)·2 cm, y = (j−2)·2 cm. <code>new G4PVPlacement(nullptr, G4ThreeVector(x,y,0), crystalLV, "Crystal", matrixLV, false, i*5+j, true)</code>. Anne hacmin yarı boyutu en az 5 cm × 5 cm × 10 cm olmalıdır.</details></li>
+  <li>Ortasında 1 cm çaplı delik bulunan 10×10×5 cm'lik tungsten kolimatörünü boolean ile oluşturun.
     <details><summary>Cevabı göster</summary><code>G4SubtractionSolid("Col", new G4Box("B",5*cm,5*cm,2.5*cm), new G4Tubs("H",0,0.5*cm,2.6*cm,0,360*deg))</code>; malzeme <code>G4_W</code>.</details></li>
-  <li>Kalorimetrede Pb yerine W (X₀ = 0.35 cm) kullanılırsa 20 katman × 2 mm kaç X₀ olur?
-    <details><summary>Cevabı göster</summary>4.0/0.35 ≈ 11.4 X₀ (+ sintilatörden ≈ 0.24 X₀).</details></li>
+  <li>Kalorimetrede Pb yerine W (X₀ = 0.35 cm) kullanılırsa 20 katman × 2 mm kaç X₀ eder?
+    <details><summary>Cevabı göster</summary>4.0/0.35 ≈ 11.4 X₀. Sintilatörden ≈ 0.24 X₀ eklenir.</details></li>
 </ol>
 
 <div class="ozet-kutu">
-  <b>📌 Özet:</b> Geometri = solid (şekil) → logical (malzeme) → physical (konum) zinciri. Solid parametreleri yarı-uzunluktur, açılar <code>*deg</code> ile verilir. Malzemeler NIST'ten ya da element+oran ile tanımlanır. Tekrarlı yapılar için döngüyle placement, <code>G4PVReplica</code> veya <code>G4PVParameterised</code> kullanılır. <code>checkOverlaps = true</code> ve <code>/geometry/test/run</code> her zaman açık olmalı. <code>Construct()</code> world'ün physical volume'unu döndürür.
+  <b>📌 Özet:</b> Geometri, solid (şekil), logical volume (malzeme) ve physical volume (konum) zinciriyle kurulur. Solid parametreleri yarı uzunluktur. Açılar <code>*deg</code> ile verilir. Malzemeler NIST'ten alınır ya da element ve oran ile tanımlanır. Tekrarlı yapılar için döngüyle placement, <code>G4PVReplica</code> veya <code>G4PVParameterised</code> kullanılır. <code>checkOverlaps = true</code> ve <code>/geometry/test/run</code> her zaman etkin tutulmalıdır. <code>Construct()</code>, world'ün physical volume'unu döndürür.
 </div>
 
 <div class="nav-week">
@@ -386,7 +386,7 @@ new G4PVPlacement(nullptr, G4ThreeVector(0,0,45*cm), boxLV, "Box", logicWorld, f
 </div>
 
           </div>
-        </article>
+</article>
       </div>
     </div>
 

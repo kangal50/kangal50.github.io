@@ -24,20 +24,20 @@ svg text{font-family:Arial,sans-serif}
 
 <div class="goal-box"><b>🎯 Bu derste öğreneceklerin</b>
 <ul>
-<li><b>Kimlik doğrulama</b> (authentication) ile <b>yetkilendirme</b> (authorization) farkını,</li>
-<li>JWT'nin üç parçasını, <b>base64url</b> kodlamasını ve standart alanları (<code>sub</code>, <code>exp</code>, <code>iat</code>…),</li>
-<li><b>HS256</b> imzasının matematiğini (HMAC-SHA256) ve imzanın neyi garanti ettiğini,</li>
-<li>Parolaları <b>bcrypt</b> ile saklamayı ve <i>cost</i> faktörünün anlamını,</li>
-<li>Access + refresh token akışını ve <b>refresh token rotation</b>'ı.</li>
+<li><b>Kimlik doğrulama</b> (authentication) ile <b>yetkilendirme</b> (authorization) farkını açıklamak.</li>
+<li>JWT'nin üç parçasını, <b>base64url</b> kodlamasını ve standart alanları (<code>sub</code>, <code>exp</code>, <code>iat</code>) öğrenmek.</li>
+<li><b>HS256</b> imzasının matematiğini (HMAC-SHA256) ve imzanın neyi garanti ettiğini anlamak.</li>
+<li>Parolaları <b>bcrypt</b> ile saklamayı ve <i>cost</i> faktörünün anlamını bilmek.</li>
+<li>Access ve refresh token akışını ve <b>refresh token rotation</b> işlemini uygulamak.</li>
 </ul></div>
 
-<h2>1. Sezgi: Festival Bilekliği</h2>
+<h2>1. JWT nedir?</h2>
 <div class="intuition">
-<p>Festivale girişte kimliğini gösterirsin (<b>login</b>: e-posta + parola). Görevli sana sahte yapılamayan, üzerinde "VIP, Cumartesi geçerli" yazan bir bileklik takar (<b>token</b>). Sonraki her kapıda kimliğini tekrar göstermezsin; görevli sadece bilekliğe bakar ve <i>mühürün gerçek olup olmadığını</i> kontrol eder.</p>
-<p><b>JWT</b> (<i>JSON Web Token</i>) bu bilekliktir: içinde kim olduğun ve yetkilerin yazılıdır (<b>payload</b>), sunucunun gizli anahtarıyla üretilmiş bir mühür taşır (<b>signature</b>). Sunucu her istekte veritabanına bakmadan, sadece imzayı doğrulayarak kim olduğunu bilir → <b>stateless</b> kimlik doğrulama.</p>
+<p>Kullanıcı önce giriş yapar (<b>login</b>: e-posta ve parola). Sunucu bir <b>token</b> üretir ve kullanıcıya verir. Sonraki isteklerde kullanıcı parolasını tekrar göndermez. Yalnızca token'ı gönderir. Sunucu token'ın imzasını doğrular.</p>
+<p><b>JWT</b> (<i>JSON Web Token</i>) bir token türüdür. İçinde kullanıcı bilgisi ve yetkiler yazılıdır (<b>payload</b>). Sunucunun gizli anahtarıyla üretilmiş bir imza da taşır (<b>signature</b>). Sunucu her istekte veritabanına bakmaz. Yalnızca imzayı doğrulayarak kullanıcıyı tanır. Buna <b>stateless</b> kimlik doğrulama denir.</p>
 <ul>
-<li><b>Authentication</b>: "Sen kimsin?" → hata kodu 401.</li>
-<li><b>Authorization</b>: "Bunu yapmaya iznin var mı?" → hata kodu 403.</li>
+<li><b>Authentication</b>: "Sen kimsin?" Hata kodu 401.</li>
+<li><b>Authorization</b>: "Bunu yapmaya iznin var mı?" Hata kodu 403.</li>
 </ul>
 </div>
 
@@ -50,7 +50,7 @@ svg text{font-family:Arial,sans-serif}
 <tr><td>Payload</td><td><code>{"sub":"42","role":"user","iat":1700000000,"exp":4102444800}</code> — <b>claim</b>'ler (iddialar)</td></tr>
 <tr><td>Signature</td><td>HMAC-SHA256(secret, header + "." + payload) — 32 bayt, base64url</td></tr>
 </table>
-<p><b>base64url</b>: İkili veriyi URL'de güvenle taşınabilen metne çeviren kodlama (base64'teki <code>+</code> → <code>-</code>, <code>/</code> → <code>_</code>, sondaki <code>=</code> atılır). <b>Şifreleme değildir</b>: herkes çözebilir.</p>
+<p><b>base64url</b>: İkili veriyi URL'de güvenle taşınabilen metne çeviren bir kodlamadır. Base64'teki <code>+</code> karakteri <code>-</code> olur. <code>/</code> karakteri <code>_</code> olur. Sondaki <code>=</code> atılır. <b>Bu bir şifreleme değildir</b>: herkes çözebilir.</p>
 
 <h3>Standart claim'ler</h3>
 <table>
@@ -62,20 +62,20 @@ svg text{font-family:Arial,sans-serif}
 <tr><td><code>iss</code> / <code>aud</code></td><td>Issuer (üreten) / Audience (hedef servis)</td></tr>
 <tr><td><code>jti</code></td><td>JWT ID — benzersiz kimlik (iptal listeleri için)</td></tr>
 </table>
-<div class="warn-box"><b>⚠️</b> Payload herkes tarafından okunabilir. İçine <b>parola, TC kimlik no, kart bilgisi</b> gibi gizli veri koyma. JWT bütünlüğü (değiştirilmediğini) garanti eder, gizliliği değil.</div>
+<div class="warn-box"><b>⚠️ Dikkat:</b> Payload herkes tarafından okunabilir. İçine <b>parola, TC kimlik no veya kart bilgisi</b> koymayın. JWT bütünlüğü (değiştirilmediğini) garanti eder, gizliliği garanti etmez.</div>
 
 <h2>3. HS256 İmzasının Matematiği</h2>
 <p><b>HMAC</b> (<i>Hash-based Message Authentication Code</i>), bir gizli anahtar ve bir hash fonksiyonuyla mesaj için doğrulama kodu üretir:</p>
 <p style="text-align:center">HMAC(K, m) = H( (K′ ⊕ opad) ‖ H( (K′ ⊕ ipad) ‖ m ) )</p>
-<p>Burada H = SHA-256, K′ = blok boyutuna (64 bayt) getirilmiş anahtar, ipad = 0x36 tekrarı, opad = 0x5c tekrarı, ‖ birleştirme, ⊕ XOR'dur. JWT için:</p>
+<p>Burada H = SHA-256. K′, blok boyutuna (64 bayt) getirilmiş anahtardır. ipad = 0x36 tekrarı, opad = 0x5c tekrarıdır. ‖ birleştirme, ⊕ ise XOR işlemidir. JWT için:</p>
 <p style="text-align:center"><b>signature = base64url( HMAC-SHA256( secret, base64url(header) + "." + base64url(payload) ) )</b></p>
-<p><b>Neden güvenli?</b> Anahtarı bilmeyen biri payload'u değiştirirse (ör. <code>"role":"admin"</code>), yeni payload için doğru imzayı hesaplayamaz; SHA-256'nın özellikleri nedeniyle anahtarı tahmin etmek pratikte imkânsızdır (anahtar yeterince uzun ve rastgele ise: en az 256 bit, ör. <code>crypto.randomBytes(32).toString('hex')</code>).</p>
-<p><b>HS256 vs RS256:</b> HS256 simetriktir (aynı gizli anahtarla imzala ve doğrula). <b>RS256</b> asimetriktir: auth sunucusu <b>özel</b> anahtarla imzalar, diğer servisler <b>açık</b> anahtarla yalnızca doğrular. Birden çok servis token doğruluyorsa RS256 (veya ES256) tercih edilir.</p>
+<p><b>Neden güvenli?</b> Anahtarı bilmeyen biri payload'u değiştirirse (ör. <code>"role":"admin"</code>), yeni payload için doğru imzayı hesaplayamaz. SHA-256'nın özellikleri nedeniyle anahtarı tahmin etmek pratikte imkânsızdır. Anahtar yeterince uzun ve rastgele olmalıdır: en az 256 bit, ör. <code>crypto.randomBytes(32).toString('hex')</code>.</p>
+<p><b>HS256 ve RS256:</b> HS256 simetriktir. Aynı gizli anahtarla imzalanır ve doğrulanır. <b>RS256</b> asimetriktir. Auth sunucusu <b>özel</b> anahtarla imzalar. Diğer servisler <b>açık</b> anahtarla yalnızca doğrular. Birden çok servis token doğruluyorsa RS256 veya ES256 tercih edilir.</p>
 
 <h2>4. Parola Saklama: bcrypt</h2>
-<p>Parolalar asla düz metin ya da hızlı bir hash (MD5, SHA-256) ile saklanmaz. Veritabanı sızarsa saldırgan GPU ile saniyede milyarlarca SHA-256 deneyebilir. <b>bcrypt</b> kasıtlı olarak <b>yavaş</b> ve <b>tuzlu</b> (salt) bir parola hash fonksiyonudur.</p>
+<p>Parolalar asla düz metin olarak saklanmaz. Hızlı bir hash (MD5, SHA-256) ile de saklanmaz. Veritabanı sızarsa saldırgan GPU ile saniyede milyarlarca SHA-256 denemesi yapabilir. <b>bcrypt</b>, kasıtlı olarak <b>yavaş</b> ve <b>tuzlu</b> (salt) bir parola hash fonksiyonudur.</p>
 <ul>
-<li><b>Salt</b>: Her parolaya eklenen rastgele değer. Aynı parolayı kullanan iki kullanıcının hash'leri farklı olur; önceden hesaplanmış tablolar (rainbow table) işe yaramaz.</li>
+<li><b>Salt</b>: Her parolaya eklenen rastgele bir değerdir. Aynı parolayı kullanan iki kullanıcının hash'leri farklı olur. Önceden hesaplanmış tablolar (rainbow table) işe yaramaz.</li>
 <li><b>Cost faktörü</b> c: İç döngü 2<sup>c</sup> kez çalışır. c'yi 1 artırmak süreyi <b>2 katına</b> çıkarır.</li>
 </ul>
 <pre>$2b$10$pR7/PzSp/epjLL1neYjgM.Wh3mpJTBVOolgOMc6Xzj4w70eFoQenO
@@ -121,7 +121,7 @@ app.get('/me', requireAuth, (req, res) =&gt; res.json({ id: req.user.sub }));
 app.delete('/users/:id', requireAuth, requireRole('ADMIN'), deleteUser);   // Ders 13'teki enum Role değeri</pre>
 
 <h2>6. Refresh Token ve Rotation</h2>
-<p>Access token'ı kısa ömürlü tutmak (5–15 dk) çalınırsa zararı sınırlar, ama kullanıcıyı sürekli login ekranına atmak istemeyiz. Çözüm iki token:</p>
+<p>Access token kısa ömürlü olmalıdır (5–15 dk). Çalınırsa zarar sınırlı kalır. Ama kullanıcıyı sürekli giriş ekranına göndermek istemeyiz. Çözüm iki token kullanmaktır:</p>
 <table>
 <tr><th></th><th>Access token</th><th>Refresh token</th></tr>
 <tr><td>Ömür</td><td>Kısa (15 dk)</td><td>Uzun (7–30 gün)</td></tr>
@@ -129,14 +129,14 @@ app.delete('/users/:id', requireAuth, requireRole('ADMIN'), deleteUser);   // De
 <tr><td>Nerede saklanır?</td><td>Bellekte (JS değişkeni)</td><td><code>httpOnly; Secure; SameSite=Strict</code> cookie</td></tr>
 <tr><td>Sunucuda kayıt?</td><td>Hayır (stateless)</td><td>Evet (hash'i DB/Redis'te) → iptal edilebilir</td></tr>
 </table>
-<p><b>Rotation</b> (döndürme): Her <code>/auth/refresh</code> çağrısında eski refresh token geçersiz kılınır ve yenisi verilir. Daha önce kullanılmış (geçersiz) bir refresh token tekrar gelirse bu <b>çalınma işaretidir</b> → o kullanıcının tüm refresh token ailesi iptal edilir (<b>reuse detection</b>).</p>
+<p><b>Rotation</b> (döndürme): Her <code>/auth/refresh</code> çağrısında eski refresh token geçersiz kılınır ve yenisi verilir. Daha önce kullanılmış bir refresh token tekrar gelirse bu <b>çalınma işaretidir</b>. Bu durumda o kullanıcının tüm refresh token ailesi iptal edilir (<b>reuse detection</b>).</p>
 
 <h2>✍️ Çözümlü Örnekler</h2>
 <p>Kodlar Node.js'in <code>crypto</code> modülü, <code>jsonwebtoken</code> ve <code>bcryptjs</code> paketleriyle çalıştırılarak doğrulanmıştır.</p>
 
 <div class="example">
 <h3>Örnek 1 (orta) — Kütüphanesiz HS256 JWT üretmek</h3>
-<p><span class="lbl">Soru:</span> <code>{ sub: '42', role: 'user', iat: 1700000000, exp: 4102444800 }</code> payload'u ve <code>super-gizli-anahtar</code> secret'ı ile JWT'yi elle üretin. (Bu secret yalnızca ders örneğidir; gerçek projede secret kodda sabit yazılmaz, <code>.env</code>'den okunur ve en az 256 bit rastgele olur.)</p>
+<p><span class="lbl">Soru:</span> <code>{ sub: '42', role: 'user', iat: 1700000000, exp: 4102444800 }</code> payload'u ve <code>super-gizli-anahtar</code> secret'ı ile JWT'yi elle üretin. Bu secret yalnızca ders örneğidir. Gerçek projede secret kodda sabit yazılmaz. <code>.env</code> dosyasından okunur ve en az 256 bit rastgele olur.</p>
 <pre>const crypto = require('crypto');
 const b64url = (obj) =&gt; Buffer.from(JSON.stringify(obj)).toString('base64url');
 
@@ -150,28 +150,28 @@ const token = signHS256({ sub: '42', role: 'user', iat: 1700000000, exp: 4102444
                         'super-gizli-anahtar');</pre>
 <p><span class="lbl">Çözüm:</span></p>
 <ol>
-<li>base64url(header) = <code>eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9</code> (<code>{"alg":"HS256","typ":"JWT"}</code>'nin kodlanmışı; her HS256 JWT bununla başlar).</li>
+<li>base64url(header) = <code>eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9</code>. Bu, <code>{"alg":"HS256","typ":"JWT"}</code> değerinin kodlanmışıdır. Her HS256 JWT bununla başlar.</li>
 <li>base64url(payload) = <code>eyJzdWIiOiI0MiIsInJvbGUiOiJ1c2VyIiwiaWF0IjoxNzAwMDAwMDAwLCJleHAiOjQxMDI0NDQ4MDB9</code></li>
 <li>HMAC-SHA256 → 32 bayt → base64url (43 karakter): <code>o9pca1Ubxz7N4LVPqNEUCygEhu_sBbTR4a1r_57MAEA</code></li>
 </ol>
-<div class="result"><b>Sonuç:</b> Üretilen token, <code>jsonwebtoken</code>'ın <code>jwt.verify(token, secret)</code> fonksiyonundan başarıyla geçti ve aynı payload'u döndürdü.</div>
-<div class="pitfall"><b>İpucu:</b> Bunu üretimde kendin yazma; kütüphaneler algoritma kontrolü, saat toleransı, <code>aud/iss</code> doğrulaması gibi ayrıntıları da yapar. Amaç mekanizmayı anlamak.</div>
+<div class="result"><b>Sonuç:</b> Üretilen token, <code>jsonwebtoken</code> kütüphanesinin <code>jwt.verify(token, secret)</code> fonksiyonundan geçti ve aynı payload'u döndürdü.</div>
+<div class="pitfall"><b>İpucu:</b> Bunu üretimde kendiniz yazmayın. Kütüphaneler algoritma kontrolü, saat toleransı ve <code>aud/iss</code> doğrulaması gibi ayrıntıları da yapar. Amaç mekanizmayı anlamaktır.</div>
 </div>
 
 <div class="example">
 <h3>Örnek 2 (kolay) — Payload'u kim okuyabilir?</h3>
-<p><span class="lbl">Soru:</span> Elinde yalnızca token var, secret yok. Payload'u okuyabilir misin?</p>
+<p><span class="lbl">Soru:</span> Elinizde yalnızca token var, secret yok. Payload'u okuyabilir misiniz?</p>
 <pre>const [h, p] = token.split('.');
 console.log(Buffer.from(h, 'base64url').toString());   // {"alg":"HS256","typ":"JWT"}
 console.log(JSON.parse(Buffer.from(p, 'base64url').toString()));
 // { sub: '42', role: 'user', iat: 1700000000, exp: 4102444800 }</pre>
-<div class="result"><b>Sonuç:</b> Evet, secret olmadan herkes okur (jwt.io sitesi de bunu yapar). Secret yalnızca <b>imza üretmek ve doğrulamak</b> için gerekir.</div>
-<div class="pitfall"><b>Sık hata:</b> <code>jwt.decode()</code> ile kullanıcıyı "doğrulamak". <code>decode</code> imzayı kontrol etmez; kimlik doğrulamada her zaman <code>jwt.verify()</code>.</div>
+<div class="result"><b>Sonuç:</b> Evet. Secret olmadan herkes okuyabilir. jwt.io sitesi de bunu yapar. Secret yalnızca imza üretmek ve doğrulamak için gerekir.</div>
+<div class="pitfall"><b>Sık hata:</b> <code>jwt.decode()</code> ile kullanıcıyı doğrulamak. <code>decode</code> imzayı kontrol etmez. Kimlik doğrulamada her zaman <code>jwt.verify()</code> kullanın.</div>
 </div>
 
 <div class="example">
 <h3>Örnek 3 (orta) — Değiştirilmiş token'ı yakalamak</h3>
-<p><span class="lbl">Soru:</span> Saldırgan payload'daki <code>role</code>'ü <code>admin</code> yapıp eski imzayı koruyor. Ne olur?</p>
+<p><span class="lbl">Soru:</span> Saldırgan payload'daki <code>role</code> alanını <code>admin</code> yapıp eski imzayı korur. Ne olur?</p>
 <pre>const [h, p, s] = token.split('.');
 const evil = Buffer.from(JSON.stringify({ sub: '42', role: 'admin', iat: 1700000000, exp: 4102444800 })).toString('base64url');
 jwt.verify(`${h}.${evil}.${s}`, secret);
@@ -187,40 +187,40 @@ function verifyHS256(token, secret) {
   if (payload.exp &amp;&amp; Date.now() / 1000 &gt;= payload.exp) throw new Error('Token süresi dolmuş');
   return payload;
 }</pre>
-<p><span class="lbl">Çözüm:</span> Sunucu <code>HMAC(secret, h + "." + evil)</code>'i yeniden hesaplar; payload değiştiği için sonuç eski imzadan tamamen farklıdır (SHA-256'da tek bit değişikliği çıktının ~yarısını değiştirir).</p>
-<div class="result"><b>Sonuç (çalıştırıldı):</b> <code>jsonwebtoken</code>: <code>JsonWebTokenError: invalid signature</code>; elle: <code>Geçersiz imza</code> → 401.</div>
-<div class="pitfall"><b>İpucu:</b> İmzaları <code>===</code> ile değil <code>crypto.timingSafeEqual</code> ile karşılaştır; <code>===</code> ilk farklı karakterde durduğu için ölçülen süre farkıyla imza bayt bayt tahmin edilebilir (timing attack).</div>
+<p><span class="lbl">Çözüm:</span> Sunucu <code>HMAC(secret, h + "." + evil)</code> değerini yeniden hesaplar. Payload değiştiği için sonuç eski imzadan tamamen farklıdır. SHA-256'da tek bit değişikliği çıktının yaklaşık yarısını değiştirir.</p>
+<div class="result"><b>Sonuç (çalıştırıldı):</b> <code>jsonwebtoken</code>: <code>JsonWebTokenError: invalid signature</code>. Elle doğrulamada: <code>Geçersiz imza</code>. Sonuç 401.</div>
+<div class="pitfall"><b>İpucu:</b> İmzaları <code>===</code> ile değil <code>crypto.timingSafeEqual</code> ile karşılaştırın. <code>===</code> ilk farklı karakterde durur. Ölçülen süre farkıyla imza bayt bayt tahmin edilebilir (timing attack).</div>
 </div>
 
 <div class="example">
 <h3>Örnek 4 (kolay) — <code>exp</code> hesabı</h3>
-<p><span class="lbl">Soru:</span> Token <code>iat = 1700000000</code> anında <code>expiresIn: '15m'</code> ile üretildi. <code>exp</code> nedir, UTC olarak hangi tarihe karşılık gelir? <code>1700001000</code> anında doğrulanırsa?</p>
+<p><span class="lbl">Soru:</span> Token <code>iat = 1700000000</code> anında <code>expiresIn: '15m'</code> ile üretildi. <code>exp</code> nedir? UTC olarak hangi tarihe karşılık gelir? <code>1700001000</code> anında doğrulanırsa ne olur?</p>
 <p><span class="lbl">Çözüm:</span></p>
 <ol>
 <li>15 dk = 15 × 60 = 900 sn → <code>exp = 1700000000 + 900 = 1700000900</code>.</li>
-<li><code>new Date(1700000000 * 1000)</code> = 2023-11-14T22:13:20Z → exp = <b>2023-11-14T22:28:20Z</b>. (JWT zamanları <b>saniye</b>, JS <code>Date</code> <b>milisaniye</b> kullanır: ×1000.)</li>
+<li><code>new Date(1700000000 * 1000)</code> = 2023-11-14T22:13:20Z. Bu durumda exp = <b>2023-11-14T22:28:20Z</b>. JWT zamanları <b>saniye</b> kullanır. JS <code>Date</code> ise <b>milisaniye</b> kullanır. Bu yüzden ×1000 yapılır.</li>
 <li>1700001000 &gt; 1700000900 → süresi 100 sn önce dolmuş.</li>
 </ol>
-<div class="result"><b>Sonuç (çalıştırıldı):</b> <code>jwt.sign({sub:'42'}, secret, {expiresIn:'15m'})</code> için <code>exp − iat = 900</code>; süresi dolmuş token'da <code>TokenExpiredError: jwt expired</code>, <code>expiredAt = 2023-11-14T22:28:20.000Z</code>.</div>
-<div class="pitfall"><b>Sık hata:</b> <code>exp: Date.now() + 900</code> yazmak: milisaniye ile saniyeyi karıştırmak token'ı ~54 bin yıl geçerli yapar! <code>Math.floor(Date.now()/1000) + 900</code> olmalı.</div>
+<div class="result"><b>Sonuç (çalıştırıldı):</b> <code>jwt.sign({sub:'42'}, secret, {expiresIn:'15m'})</code> için <code>exp − iat = 900</code>. Süresi dolmuş token'da <code>TokenExpiredError: jwt expired</code> hatası ve <code>expiredAt = 2023-11-14T22:28:20.000Z</code> alınır.</div>
+<div class="pitfall"><b>Sık hata:</b> <code>exp: Date.now() + 900</code> yazmak. Milisaniye ile saniye karışır ve token yaklaşık 54 bin yıl geçerli olur. Doğrusu <code>Math.floor(Date.now()/1000) + 900</code> olmalıdır.</div>
 </div>
 
 <div class="example">
 <h3>Örnek 5 (orta) — bcrypt cost seçimi</h3>
-<p><span class="lbl">Soru:</span> Bu makinede cost 10 ile bir hash ≈ 53 ms sürdü. (a) Cost 12 kaç ms sürer? (b) Saldırgan aynı hızda bir çekirdekle 1 milyon parolalık sözlüğü tek bir hash'e karşı denemek isterse cost 10 ve 12'de kaç saat sürer?</p>
+<p><span class="lbl">Soru:</span> Bu makinede cost 10 ile bir hash yaklaşık 53 ms sürdü. (a) Cost 12 kaç ms sürer? (b) Saldırgan aynı hızda bir çekirdekle 1 milyon parolalık sözlüğü tek bir hash'e karşı denemek isterse cost 10 ve 12'de kaç saat sürer?</p>
 <p><span class="lbl">Çözüm:</span></p>
 <ol>
 <li>(a) 2<sup>12</sup>/2<sup>10</sup> = 4 kat → 53 × 4 ≈ <b>212 ms</b> (ölçülen: <b>196 ms</b>).</li>
-<li>(b) cost 10: 10<sup>6</sup> × 0.053 s = 53 000 s ≈ <b>14.7 saat</b>; cost 12: 10<sup>6</sup> × 0.212 s = 212 000 s ≈ <b>58.9 saat</b>. Üstelik salt sayesinde bu iş <b>her kullanıcı için ayrı</b> yapılmalıdır.</li>
-<li>Karşılaştırma: SHA-256 bir GPU'da saniyede milyarlarca hesaplanır → aynı sözlük milisaniyeler içinde biter.</li>
+<li>(b) Cost 10: 10<sup>6</sup> × 0.053 s = 53 000 s ≈ <b>14.7 saat</b>. Cost 12: 10<sup>6</sup> × 0.212 s = 212 000 s ≈ <b>58.9 saat</b>. Ayrıca salt nedeniyle bu iş <b>her kullanıcı için ayrı</b> yapılmalıdır.</li>
+<li>Karşılaştırma: SHA-256, bir GPU'da saniyede milyarlarca hesaplanır. Aynı sözlük milisaniyeler içinde biter.</li>
 </ol>
-<div class="result"><b>Sonuç:</b> Pratik kural: login'de hash süresi ~100–300 ms olacak şekilde cost seç (günümüzde tipik 10–12).</div>
-<div class="pitfall"><b>Gözlem:</b> Aynı parolayı iki kez hash'lemek farklı sonuç verir (<code>same? false</code>) çünkü salt rastgeledir. Bu yüzden karşılaştırma <code>hash === hash</code> ile değil <code>bcrypt.compare</code> ile yapılır (salt'ı hash'in içinden okur). Not: bcrypt girdinin yalnızca ilk 72 baytını kullanır.</div>
+<div class="result"><b>Sonuç:</b> Pratik kural: login'de hash süresi yaklaşık 100–300 ms olacak şekilde cost seçilir (günümüzde tipik 10–12).</div>
+<div class="pitfall"><b>Gözlem:</b> Aynı parolayı iki kez hash'lemek farklı sonuç verir (<code>same? false</code>). Salt rastgeledir. Bu yüzden karşılaştırma <code>hash === hash</code> ile değil <code>bcrypt.compare</code> ile yapılır. Salt, hash'in içinden okunur. Not: bcrypt girdinin yalnızca ilk 72 baytını kullanır.</div>
 </div>
 
 <div class="example">
 <h3>Örnek 6 (zor) — Refresh token reuse detection senaryosu</h3>
-<p><span class="lbl">Soru:</span> Kullanıcı login olur ve R1 alır. Saldırgan R1'i çalar. Kullanıcı önce yeniler (R1 → R2), sonra saldırgan R1 ile yenilemeye çalışır. Rotation + reuse detection'lı bir sistemde ne olur?</p>
+<p><span class="lbl">Soru:</span> Kullanıcı giriş yapar ve R1 alır. Saldırgan R1'i çalar. Kullanıcı önce yeniler (R1 → R2). Sonra saldırgan R1 ile yenilemeye çalışır. Rotation ve reuse detection kullanan bir sistemde ne olur?</p>
 <p><span class="lbl">Çözüm:</span></p>
 <table>
 <tr><th>Adım</th><th>Olay</th><th>Sunucudaki durum</th></tr>
@@ -228,7 +228,7 @@ function verifyHS256(token, secret) {
 <tr><td>2</td><td>Kullanıcı R1 ile yeniler → yeni access + R2</td><td>F: {R1: kullanıldı, R2: geçerli}</td></tr>
 <tr><td>3</td><td>Saldırgan R1 ile yeniler</td><td>R1 "kullanıldı" → <b>yeniden kullanım tespit edildi</b></td></tr>
 <tr><td>4</td><td>Sunucu F ailesinin tamamını iptal eder</td><td>F: {R1, R2: iptal}</td></tr>
-<tr><td>5</td><td>Saldırgan 401 alır; kullanıcı da bir sonraki yenilemede 401 alıp tekrar login olur</td><td>Yeni aile G</td></tr>
+<tr><td>5</td><td>Saldırgan 401 alır. Kullanıcı da bir sonraki yenilemede 401 alır ve tekrar giriş yapar.</td><td>Yeni aile G</td></tr>
 </table>
 <pre>app.post('/auth/refresh', async (req, res) =&gt; {
   const token = req.cookies.refresh;                         // cookie-parser gerekir
@@ -248,35 +248,36 @@ function verifyHS256(token, secret) {
                                      path: '/auth/refresh', maxAge: 7 * 24 * 3600 * 1000 });
   res.json({ accessToken: jwt.sign({ sub: String(rec.userId) }, JWT_SECRET, { expiresIn: '15m' }) });
 });</pre>
-<div class="result"><b>Sonuç:</b> Çalınan token en fazla bir kez işe yarar; çalınma fark edildiği anda tüm oturum ailesi kapanır.</div>
-<div class="pitfall"><b>İpucu:</b> Refresh token'ı veritabanında da parola gibi <b>hash'li</b> sakla; DB sızarsa token'lar kullanılamaz. Rastgele 32 baytlık token için hızlı SHA-256 yeterlidir (parolalardan farklı olarak tahmin edilemez).</div>
+<div class="result"><b>Sonuç:</b> Çalınan token en fazla bir kez işe yarar. Çalınma fark edildiği anda tüm oturum ailesi kapanır.</div>
+<div class="pitfall"><b>İpucu:</b> Refresh token'ı veritabanında da parola gibi <b>hash'li</b> saklayın. Veritabanı sızarsa token'lar kullanılamaz. Rastgele 32 baytlık token için hızlı SHA-256 yeterlidir. Parolalardan farklı olarak bu token tahmin edilemez.</div>
 </div>
 
 <h2>📝 Alıştırmalar</h2>
 <ol>
-<li><p>Header'ı <code>{"alg":"none"}</code> olan, imzasız bir token sunucuya gönderiliyor. <code>jwt.verify(token, secret)</code> ne yapar? Kendi doğrulamanı yazarken neye dikkat etmelisin?</p>
-<details><summary>Cevabı göster</summary><p><code>jsonwebtoken</code> reddeder (test: <code>JsonWebTokenError: jwt signature is required</code>). Kendi kodunda header'daki <code>alg</code>'a güvenme; beklenen algoritmayı sabitle (<code>{ algorithms: ['HS256'] }</code>). "alg: none" ve RS256→HS256 karışıklığı bilinen saldırılardır.</p></details></li>
+<li><p>Header'ı <code>{"alg":"none"}</code> olan, imzasız bir token sunucuya gönderiliyor. <code>jwt.verify(token, secret)</code> ne yapar? Kendi doğrulamanızı yazarken neye dikkat etmelisiniz?</p>
+<details><summary>Cevabı göster</summary><p><code>jsonwebtoken</code> reddeder (test: <code>JsonWebTokenError: jwt signature is required</code>). Kendi kodunuzda header'daki <code>alg</code> alanına güvenmeyin. Beklenen algoritmayı sabitleyin: <code>{ algorithms: ['HS256'] }</code>. "alg: none" ve RS256→HS256 karışıklığı bilinen saldırılardır.</p></details></li>
 <li><p>Access token'ı <code>localStorage</code>'da saklamanın riski nedir?</p>
-<details><summary>Cevabı göster</summary><p>Sayfada bir XSS açığı olursa saldırganın JS kodu <code>localStorage</code>'ı okuyup token'ı çalabilir. <code>httpOnly</code> cookie'ler JS'den okunamaz. Yaygın çözüm: kısa ömürlü access token bellekte, refresh token httpOnly cookie'de (cookie kullanıldığında CSRF'e karşı <code>SameSite</code> önlemi).</p></details></li>
-<li><p>Kullanıcı "çıkış yap" dediğinde stateless bir access token'ı nasıl geçersiz kılarsın?</p>
-<details><summary>Cevabı göster</summary><p>Tam olarak kılamazsın; süresi dolana kadar geçerlidir. Bu yüzden ömür kısa tutulur. Çıkışta refresh token iptal edilir (yeni access alınamaz). Anında iptal şartsa <code>jti</code>'leri <code>exp</code>'e kadar Redis'te bir kara listede tut ve <code>requireAuth</code>'ta kontrol et (stateless'lığın bir kısmından vazgeçilir).</p></details></li>
+<details><summary>Cevabı göster</summary><p>Sayfada bir XSS açığı varsa saldırganın JS kodu <code>localStorage</code>'ı okuyup token'ı çalabilir. <code>httpOnly</code> cookie'ler JS'den okunamaz. Yaygın çözüm: kısa ömürlü access token bellekte, refresh token <code>httpOnly</code> cookie'de tutulur. Cookie kullanıldığında <code>SameSite</code> ayarı CSRF'e karşı önlem alır.</p></details></li>
+<li><p>Kullanıcı "çıkış yap" dediğinde stateless bir access token'ı nasıl geçersiz kılarsınız?</p>
+<details><summary>Cevabı göster</summary><p>Tam olarak geçersiz kılamazsınız. Token süresi dolana kadar geçerlidir. Bu yüzden ömrü kısa tutulur. Çıkışta refresh token iptal edilir ve yeni access token alınamaz. Anında iptal gerekiyorsa <code>jti</code> değerlerini <code>exp</code> süresine kadar Redis'te bir kara listede tutun. Her istekte <code>requireAuth</code> içinde kontrol edin. Bunun bedeli, stateless yapının bir kısmından vazgeçmektir.</p></details></li>
 <li><p>Cost 11 için 100 ms ölçülüyor. Cost 13 kaç ms sürer?</p>
-<details><summary>Cevabı göster</summary><p>2<sup>13−11</sup> = 4 → ≈ 400 ms.</p></details></li>
+<details><summary>Cevabı göster</summary><p>2<sup>13−11</sup> = 4 → yaklaşık 400 ms.</p></details></li>
 </ol>
 
 <div class="summary-box"><b>📌 Özet</b>
 <ul>
-<li>JWT = base64url(header).base64url(payload).signature; payload okunabilir, gizli değildir.</li>
-<li>HS256: signature = HMAC-SHA256(secret, header.payload); değiştirilen payload doğrulamadan geçmez.</li>
-<li>Her zaman <code>jwt.verify</code> + sabit algoritma; secret ≥ 256 bit rastgele ve <code>.env</code>'de.</li>
-<li>Parolalar bcrypt ile (cost 10–12, süre ×2 / cost+1); <code>bcrypt.compare</code> ile kontrol.</li>
-<li>Kısa ömürlü access token + httpOnly cookie'de refresh token + rotation + reuse detection.</li>
-<li>401 = kimlik yok/geçersiz, 403 = yetki yok.</li>
+<li>JWT = base64url(header).base64url(payload).signature. Payload okunabilir, gizli değildir.</li>
+<li>HS256: signature = HMAC-SHA256(secret, header.payload). Değiştirilen payload doğrulamadan geçmez.</li>
+<li>Her zaman <code>jwt.verify</code> ve sabit algoritma kullanın. Secret en az 256 bit rastgele olmalı ve <code>.env</code> dosyasında durmalıdır.</li>
+<li>Parolalar bcrypt ile saklanır (cost 10–12). Süre her cost artışında iki katına çıkar. Kontrol <code>bcrypt.compare</code> ile yapılır.</li>
+<li>Kısa ömürlü access token, httpOnly cookie'de refresh token, rotation ve reuse detection kullanılır.</li>
+<li>401 = kimlik yok veya geçersiz. 403 = yetki yok.</li>
 </ul></div>
 
 <div class="lesson-nav"><a href="/blog/nodejs/data14/index.html">← 14. Redis — Caching ve Rate Limit</a><a href="/blog/nodejs/index.html">📚 Ders ana sayfası</a><a href="/blog/nodejs/data16/index.html">16. OAuth 2.0 ve Sessions →</a></div>
 
-</div></article></div></div>
+</div>
+</article></div></div>
 <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script>

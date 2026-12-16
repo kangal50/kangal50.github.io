@@ -100,13 +100,13 @@
           <div class="container">
 <div class="hedef-kutu"><b>🎯 Bu derste:</b>
 <ul>
-<li>Klasik rwx'in yetmediği yerde <b>POSIX ACL</b> (<code>setfacl</code>/<code>getfacl</code>) ve <b>mask</b> kavramını</li>
+<li>Klasik rwx'in yetmediği durumda <b>POSIX ACL</b> (<code>setfacl</code>/<code>getfacl</code>) ve <b>mask</b> kavramını</li>
 <li><b>LUKS</b> ile tam disk şifrelemeyi, AES-XTS kipini ve anahtar yuvalarını (keyslot)</li>
-<li>Dizin bazında şifreleme (<b>fscrypt</b>) ve dosya bazında şifreleme/imza (<b>GPG</b>) farkını</li>
-<li>Bütünlük (integrity) korumasını: <b>dm-verity</b> Merkle ağacı ve <b>IMA</b> ölçümü</li>
+<li>Dizin bazında şifrelemeyi (<b>fscrypt</b>) ve dosya bazında şifrelemeyi/imzalamayı (<b>GPG</b>) ayırt etmeyi</li>
+<li>Bütünlük (integrity) korumasını: <b>dm-verity</b> Merkle ağacını ve <b>IMA</b> ölçümünü</li>
 </ul></div>
 
-<p><b>Sezgi:</b> Dosya sistemi güvenliğinin üç farklı sorusu vardır. <b>1) Kim okuyabilir?</b> — çalışan sistemde izinler ve ACL cevap verir. <b>2) Disk çalınırsa ne olur?</b> — izinler artık işe yaramaz, çünkü saldırgan diski başka makineye takar; burada <i>şifreleme</i> devreye girer (gizlilik). <b>3) Biri dosyayı sessizce değiştirirse fark eder miyim?</b> — burada <i>bütünlük</i> mekanizmaları (hash, imza, dm-verity, IMA) gerekir. CIA üçlüsünün (Ders 1) "C" ve "I" harflerini dosya düzeyinde uyguluyoruz.</p>
+<p><b>Sezgi:</b> Dosya sistemi güvenliğinde üç ayrı soru vardır. <b>1) Kim okuyabilir?</b> Çalışan sistemde izinler ve ACL bu soruyu yanıtlar. <b>2) Disk çalınırsa ne olur?</b> İzinler bu durumda işe yaramaz, çünkü saldırgan diski başka bir makineye takar. Bu durumda <i>şifreleme</i> gerekir (gizlilik). <b>3) Biri dosyayı sessizce değiştirirse fark eder miyim?</b> Bu soru için <i>bütünlük</i> mekanizmaları gerekir: hash, imza, dm-verity ve IMA. CIA üçlüsünün (Ders 1) "C" ve "I" harflerini dosya düzeyinde uyguluyoruz.</p>
 
 <div class="viz-card">
   <div class="viz-title">🗂️ Dosya Sistemi Koruma Katmanları</div>
@@ -130,7 +130,7 @@
 </div>
 
 <h3>📋 POSIX ACL — rwx'in Ötesi</h3>
-<p>Klasik modelde bir dosya için yalnızca <i>bir</i> sahip ve <i>bir</i> grup tanımlanabilir. "Ayşe okusun, Mehmet yazsın, muhasebe grubu sadece okusun" gibi istekler için <b>ACL</b> (Access Control List — erişim listesi) kullanılır: dosyaya kullanıcı/grup bazında ek kayıtlar eklenir.</p>
+<p>Klasik modelde bir dosya için yalnızca <i>bir</i> sahip ve <i>bir</i> grup tanımlanabilir. "Ayşe okusun, Mehmet yazsın, muhasebe grubu sadece okusun" gibi istekler için <b>ACL</b> (Access Control List — erişim listesi) kullanılır. Dosyaya kullanıcı ve grup bazında ek kayıtlar eklenir.</p>
 <pre><code>setfacl -m u:ayse:r-- rapor.pdf          # ayşe'ye okuma
 setfacl -m g:muhasebe:rw- rapor.pdf      # muhasebe grubuna oku/yaz
 getfacl rapor.pdf
@@ -149,21 +149,21 @@ ls -l rapor.pdf    # -rw-rw----+   ("+" = ACL var)
 setfacl -d -m g:devops:rwx /srv/proje    # VARSAYILAN ACL: yeni dosyalara miras
 setfacl -x u:ayse rapor.pdf              # kaydı sil
 setfacl -b rapor.pdf                     # tüm ACL'yi kaldır</code></pre>
-<p><b>Mask</b>: adlandırılmış kullanıcılar (<code>user:ayse</code>), adlandırılmış gruplar ve sahip grup için izin verilebilecek <b>en fazla</b> hakkı belirler. Etkin hak = kayıt AND mask. ACL'li dosyada <code>ls -l</code>'deki grup sütunu aslında mask'ı gösterir; bu yüzden <code>chmod g-w</code> ACL'li dosyada mask'ı daraltır.</p>
-<p><b>Mini örnek — mask kaydı nasıl ezer?</b> Mehmet önce <code>setfacl -m u:ayse:rw- rapor.pdf</code> ile Ayşe'ye okuma-yazma veriyor, sonra "gruba yazma kalmasın" diye <code>chmod g-w rapor.pdf</code> çalıştırıyor. ACL'li dosyada bu komut sahip grubu değil <b>mask</b>'ı <code>r--</code> yapar. Ayşe'nin kaydı hâlâ <code>rw-</code> görünür, ama etkin hakkı <code>rw- AND r-- = r--</code> olur. <code>getfacl</code> bunu açıkça gösterir:</p>
+<p><b>Mask</b>: adlandırılmış kullanıcılar (<code>user:ayse</code>), adlandırılmış gruplar ve sahip grup için izin verilebilecek <b>en fazla</b> hakkı belirler. Etkin hak = kayıt AND mask. ACL'li dosyada <code>ls -l</code> çıktısındaki grup sütunu aslında mask'ı gösterir. Bu yüzden <code>chmod g-w</code>, ACL'li dosyada mask'ı daraltır.</p>
+<p><b>Mini örnek — mask kaydı nasıl ezer?</b> Mehmet önce <code>setfacl -m u:ayse:rw- rapor.pdf</code> komutuyla Ayşe'ye okuma ve yazma hakkı verir. Sonra gruba yazma hakkı kalmasın diye <code>chmod g-w rapor.pdf</code> komutunu çalıştırır. ACL'li dosyada bu komut sahip grubu değil <b>mask</b>'ı <code>r--</code> yapar. Ayşe'nin kaydı hâlâ <code>rw-</code> görünür. Ama etkin hakkı <code>rw- AND r-- = r--</code> olur. <code>getfacl</code> bunu açıkça gösterir:</p>
 <pre><code>user:ayse:rw-      #effective:r--
 mask::r--</code></pre>
-<div class="dikkat">⚠️ <b>Dikkat:</b> ACL'li dosyalarda <code>ls -l</code> çıktısına güvenerek denetim yapma; grup sütunu gerçek grup iznini değil mask'ı gösterir ve adlandırılmış kayıtlar hiç görünmez. Denetimde <code>getfacl -R</code> kullan ve <code>ls</code> çıktısındaki <code>+</code> işaretini "ayrıca incelenmeli" diye oku. Ayrıca her yedekleme aracı ACL'leri korumaz; <code>tar --acls</code> veya <code>rsync -A</code> gibi seçenekler gerekir.</div>
+<div class="dikkat">⚠️ <b>Dikkat:</b> ACL'li dosyalarda <code>ls -l</code> çıktısına güvenerek denetim yapma. Grup sütunu gerçek grup iznini değil mask'ı gösterir. Adlandırılmış kayıtlar ise hiç görünmez. Denetimde <code>getfacl -R</code> kullan. <code>ls</code> çıktısındaki <code>+</code> işaretini "ayrıca incelenmeli" diye oku. Ayrıca her yedekleme aracı ACL'leri korumaz. <code>tar --acls</code> veya <code>rsync -A</code> gibi seçenekler gerekir.</div>
 
 <h3>🔐 LUKS — Tam Disk Şifreleme</h3>
-<p><b>dm-crypt</b>, Linux çekirdeğinde blok aygıtını şeffaf biçimde şifreleyen katmandır. <b>LUKS</b> (Linux Unified Key Setup) bunun üstüne standart bir başlık (header) formatı ekler: hangi algoritma, hangi anahtar türetme fonksiyonu kullanıldığı ve <b>anahtar yuvaları</b> burada durur.</p>
+<p><b>dm-crypt</b>, Linux çekirdeğinde blok aygıtını şeffaf biçimde şifreleyen katmandır. <b>LUKS</b> (Linux Unified Key Setup) bunun üstüne standart bir başlık (header) biçimi ekler. Başlıkta algoritma, anahtar türetme fonksiyonu ve <b>anahtar yuvaları</b> bulunur.</p>
 <ul>
-<li><b>Ana anahtar (master/volume key)</b>: diski gerçekten şifreleyen rastgele anahtar. Parolan bu değildir.</li>
-<li><b>Keyslot</b>: ana anahtarın, senin parolandan türetilmiş bir anahtarla şifrelenmiş kopyası. LUKS2'de 32 yuva olabilir (parola, kurtarma anahtarı, TPM...). Parola değiştirmek diski yeniden şifrelemez, sadece yuvayı değiştirir.</li>
-<li><b>KDF (Key Derivation Function)</b>: paroladan anahtar türetir. LUKS2 varsayılanı <b>Argon2id</b> — bilerek yavaş ve bellek-yoğundur, kaba kuvvet tahminini pahalılaştırır.</li>
-<li><b>AES-XTS</b>: disk şifrelemeye özel bir kip. Her sektörün numarası "tweak" olarak kullanılır; böylece aynı içerik farklı sektörlerde farklı şifreli metin üretir. XTS iki anahtar kullanır: <code>--key-size 512</code> = 2 × AES-256.</li>
+<li><b>Ana anahtar (master/volume key)</b>: diski gerçekten şifreleyen rastgele anahtar. Parolan bu anahtar değildir.</li>
+<li><b>Keyslot (anahtar yuvası)</b>: ana anahtarın, parolandan türetilmiş bir anahtarla şifrelenmiş kopyası. LUKS2'de 32 yuva olabilir (parola, kurtarma anahtarı, TPM...). Parolayı değiştirmek diski yeniden şifrelemez; yalnızca yuvayı değiştirir.</li>
+<li><b>KDF (Key Derivation Function — anahtar türetme fonksiyonu)</b>: paroladan anahtar türetir. LUKS2 varsayılanı <b>Argon2id</b>'dir. Bu fonksiyon bilerek yavaştır ve çok bellek kullanır. Kaba kuvvet tahminini pahalılaştırır.</li>
+<li><b>AES-XTS</b>: disk şifrelemeye özel bir kip. Her sektörün numarası tweak olarak kullanılır. Böylece aynı içerik farklı sektörlerde farklı şifreli metin üretir. XTS iki anahtar kullanır: <code>--key-size 512</code> = 2 × AES-256.</li>
 </ul>
-<p><b>Neden parola doğrudan anahtar değil?</b> Bunu bir kasa gibi düşün: kasanın tek bir gerçek anahtarı (ana anahtar) var; bu anahtarın kopyaları, her biri farklı bir şifreyle kilitlenmiş zarflara (keyslot) konmuş. Ayşe kendi şifresiyle kendi zarfını açar, içinden gerçek anahtarı alır ve kasayı açar. Böylece üç önemli işlem ucuzlaşır: (1) parola değiştirmek yalnızca bir zarfı yenilemektir, terabaytlarca veri yeniden şifrelenmez; (2) birden çok kişi veya yöntem (parola, kurtarma anahtarı, TPM) aynı diski açabilir; (3) ayrılan bir çalışanın erişimini kaldırmak için onun yuvası silinir.</p>
+<p><b>Neden parola doğrudan anahtar olarak kullanılmaz?</b> Ana anahtar tek ve gerçek anahtardır. Her yuva bu anahtarın ayrı bir kopyasını tutar. Her kopya kendi parolasıyla şifrelenmiştir. Kullanıcı parolasını girer, ilgili yuva açılır ve ana anahtar elde edilir. Bu yapıyla üç işlem ucuzlar: (1) Parola değiştirmek yalnızca bir yuvayı yeniler; terabaytlarca veri yeniden şifrelenmez. (2) Birden çok kişi veya yöntem (parola, kurtarma anahtarı, TPM) aynı diski açabilir. (3) Ayrılan bir çalışanın erişimini kaldırmak için onun yuvası silinir.</p>
 <div class="viz-card">
   <div class="viz-title">🔐 LUKS2 Anahtar Yuvaları ve Ana Anahtar</div>
   <svg class="viz-svg" viewBox="0 0 660 370" xmlns="http://www.w3.org/2000/svg">
@@ -204,7 +204,7 @@ mask::r--</code></pre>
   </svg>
   <div class="viz-caption">Her yöntem kendi keyslot'unu açar; hepsi aynı ana anahtara çıkar. Bu yüzden yöntem eklemek veya kaldırmak diski yeniden şifrelemeyi gerektirmez.</div>
 </div>
-<p><b>Argon2id ne kazandırır?</b> Disk açılırken KDF bir kez çalışır ve yaklaşık 1–2 saniye sürecek biçimde ayarlanır. Meşru kullanıcı için bu kabul edilebilir bir bekleme; ama diski çalan saldırgan için her parola tahmini de aynı süreyi ve yüzlerce MB bellek ister. Bellek gereksinimi, saldırganın binlerce GPU çekirdeğinde paralel deneme yapmasını özellikle zorlaştırır.</p>
+<p><b>Argon2id ne sağlar?</b> Disk açılırken KDF bir kez çalışır ve yaklaşık 1–2 saniye sürer. Meşru kullanıcı için bu kabul edilebilir bir bekleme süresidir. Saldırgan ise her parola tahmini için aynı süreyi ve yüzlerce MB bellek harcar. Bellek gereksinimi, saldırganın binlerce GPU çekirdeğinde paralel deneme yapmasını özellikle zorlaştırır.</p>
 <pre><code># DİKKAT: luksFormat diskteki veriyi siler — sadece boş/test diskinde
 sudo cryptsetup luksFormat --type luks2 --cipher aes-xts-plain64 \
      --key-size 512 --pbkdf argon2id /dev/sdb1
@@ -214,11 +214,11 @@ sudo cryptsetup luksDump /dev/sdb1             # başlık, keyslot, KDF bilgisi
 sudo cryptsetup luksAddKey /dev/sdb1           # kurtarma parolası ekle
 sudo cryptsetup luksHeaderBackup /dev/sdb1 --header-backup-file sdb1-header.img
 sudo cryptsetup close guvenli</code></pre>
-<p><b>Savunma denetimi:</b> <code>luksDump</code> çıktısında her yuvanın <code>PBKDF: argon2id</code> kullandığını ve kullanılmayan yuvaların boş olduğunu doğrula. Eski LUKS1 biçiminden dönüştürülmüş disklerde yuvalar hâlâ PBKDF2 kullanıyor olabilir; <code>cryptsetup luksConvertKey --pbkdf argon2id</code> ile güncellenir. Kişi ayrıldığında <code>cryptsetup luksKillSlot /dev/sdb1 &lt;yuva_no&gt;</code> ile ilgili yuva silinir.</p>
-<div class="antipattern"><b>❌ Anti-Pattern: Başlık yedeği almamak.</b> LUKS başlığı bozulursa (ilk birkaç MB), doğru parolayı bilsen bile veri kurtarılamaz. Başlık yedeğini al — ama onu şifreli diskin <i>dışında</i> ve güvenli bir yerde sakla; başlık yedeği eski parolalarla açılabilir.</div>
-<p><b>Sınırlar:</b> LUKS yalnız <i>kapalı</i> sistemi korur. Disk açıkken (mount edilmişken) çalışan bir saldırgan dosyaları düz metin görür. Ayrıca dm-crypt bütünlük sağlamaz: şifreli bloklar değiştirilirse bu tespit edilmez (LUKS2 + <code>--integrity</code> seçeneği bu açığı kapatmaya yöneliktir).</p>
+<p><b>Savunma denetimi:</b> <code>luksDump</code> çıktısında her yuvanın <code>PBKDF: argon2id</code> kullandığını doğrula. Kullanılmayan yuvalar boş olmalıdır. Eski LUKS1 biçiminden dönüştürülen disklerde yuvalar hâlâ PBKDF2 kullanıyor olabilir. Bu durumda <code>cryptsetup luksConvertKey --pbkdf argon2id</code> komutuyla güncelle. Bir kişi ayrıldığında <code>cryptsetup luksKillSlot /dev/sdb1 &lt;yuva_no&gt;</code> ile ilgili yuvayı sil.</p>
+<div class="antipattern"><b>❌ Anti-Pattern: Başlık yedeği almamak.</b> LUKS başlığı bozulursa (ilk birkaç MB), doğru parolayı bilsen bile veri kurtarılamaz. Başlık yedeğini al. Yedeği şifreli diskin <i>dışında</i>, güvenli bir yerde sakla. Başlık yedeği eski parolalarla açılabilir.</div>
+<p><b>Sınırlar:</b> LUKS yalnızca <i>kapalı</i> sistemi korur. Disk açıkken (mount edilmişken) çalışan bir saldırgan dosyaları düz metin olarak görür. Ayrıca dm-crypt bütünlük sağlamaz. Şifreli bloklar değiştirilirse bu fark edilmez. LUKS2 ile <code>--integrity</code> seçeneği bu açığı kapatmaya yöneliktir.</p>
 
-<p><b>Silmek gerçekten silmek mi?</b> <code>rm</code> yalnızca dosyanın dizin kaydını kaldırır ve bloklarını "boş" olarak işaretler; veri, üzerine yeni bir şey yazılana kadar diskte durur. HDD'lerde dosyanın üzerine rastgele veri yazan <code>shred</code> gibi araçlar işe yarardı. SSD'lerde ise denetleyici, yıpranmayı dengelemek (wear leveling) için yazmaları farklı fiziksel hücrelere yönlendirir. "Üzerine yazdığın" blok aslında başka bir yere yazılır ve eski kopya bir süre erişilemeyen bir hücrede kalabilir. Bu yüzden SSD'de güvenilir yöntem <b>kriptografik silme</b>dir (crypto-erase): disk baştan LUKS ile şifrelenmişse ana anahtarı yok etmek (ör. <code>cryptsetup luksErase</code> ile tüm anahtar yuvalarını silmek) verinin tamamını anında okunamaz hâle getirir. Bir diski elden çıkarmadan önce şifreli olması bu yüzden büyük kolaylıktır.</p>
+<p><b>Silmek gerçekten silmek mi?</b> <code>rm</code> yalnızca dosyanın dizin kaydını kaldırır. Blokları "boş" olarak işaretler. Veri, üzerine yeni bir şey yazılana kadar diskte kalır. HDD'lerde dosyanın üzerine rastgele veri yazan <code>shred</code> gibi araçlar işe yarar. SSD'lerde ise denetleyici, aşınmayı dengelemek (wear leveling) için yazmaları farklı fiziksel hücrelere yönlendirir. Yani üzerine yazdığın blok aslında başka bir yere yazılır. Eski kopya bir süre erişilemeyen bir hücrede kalabilir. Bu yüzden SSD'de güvenilir yöntem <b>kriptografik silme</b>dir (crypto-erase). Disk baştan LUKS ile şifrelenmişse ana anahtarı yok etmek verinin tamamını anında okunamaz hâle getirir. Bunun için <code>cryptsetup luksErase</code> ile tüm anahtar yuvalarını sil. Bu yüzden bir diski elden çıkarmadan önce şifrelemek büyük kolaylık sağlar.</p>
 
 <h3>📁 fscrypt ve GPG</h3>
 <table>
@@ -235,20 +235,20 @@ gpg --decrypt yedek.tar.gz.gpg > yedek.tar.gz           # imza da doğrulanır
 gpg --detach-sign --armor paket.tar.gz                  # ayrı imza: paket.tar.gz.asc
 gpg --verify paket.tar.gz.asc paket.tar.gz</code></pre>
 <div class="ornek"><div class="ornek-baslik">Örnek — fscrypt ile tek kullanıcının dizinini korumak</div>
-<p><b>Durum:</b> Ali'nin, aynı makinedeki diğer kullanıcılardan gizlemek istediği bir <code>/mnt/veri/ali</code> dizini var. Dosya sistemi ext4 ve bağlı (mount) durumda.</p>
+<p><b>Durum:</b> Ali, aynı makinedeki diğer kullanıcılardan gizlemek istediği bir <code>/mnt/veri/ali</code> dizinine sahip. Dosya sistemi ext4 ve bağlı (mount) durumda.</p>
 <pre><code>sudo fscrypt setup /mnt/veri                 # dosya sistemi için fscrypt meta verisini hazırlar (root gerekir)
 sudo fscrypt encrypt /mnt/veri/ali --source=pam_passphrase --user=ali
 fscrypt status /mnt/veri                     # korumalı dizinleri ve kilit durumunu listeler</code></pre>
-<div class="sonuc"><b>Sonuç:</b> Dizin, Ali'nin giriş parolasından türetilen bir anahtarla şifrelenir. Ali oturumu kapatınca anahtar bellekten çıkar ve dizin içeriği okunamaz hâle gelir; diğer kullanıcılar da bu dizini açamaz.</div>
-<div class="ipucu"><b>Sık hata:</b> Dizinde dosya varken şifreleme başlatmak. fscrypt boş bir dizin ister; mevcut veriyi geçici bir yere alıp şifreli dizine sonra geri taşımak gerekir.</div></div>
-<div class="ornek"><div class="ornek-baslik">Örnek — İndirilen paketin imzasını doğrulamak (kargo mührü benzetmesi)</div>
-<p><b>Durum:</b> Bir yazılım paketi (<code>paket.tar.gz</code>) ve yanında yayıncının imza dosyası (<code>paket.tar.gz.asc</code>) indirdin. İmza, kargo kutusundaki mühür gibidir: mühür sağlamsa kutu göndericiden geldi ve yolda açılmadı.</p>
+<div class="sonuc"><b>Sonuç:</b> Dizin, Ali'nin giriş parolasından türetilen bir anahtarla şifrelenir. Ali oturumu kapatınca anahtar bellekten çıkar. Dizin içeriği okunamaz hâle gelir. Diğer kullanıcılar da bu dizini açamaz.</div>
+<div class="ipucu"><b>Sık hata:</b> Dizinde dosya varken şifrelemeyi başlatmak. fscrypt boş bir dizin ister. Mevcut veriyi geçici bir yere taşı; şifreli dizin oluştuktan sonra geri taşı.</div></div>
+<div class="ornek"><div class="ornek-baslik">Örnek — İndirilen paketin imzasını doğrulamak</div>
+<p><b>Durum:</b> Bir yazılım paketi (<code>paket.tar.gz</code>) ve yayıncının imza dosyasını (<code>paket.tar.gz.asc</code>) indirdin. İmza, paketin yayıncıdan geldiğini ve yolda değişmediğini gösterir.</p>
 <pre><code>gpg --import yayinci-anahtari.asc            # yayıncının açık anahtarını içe aktar
 gpg --verify paket.tar.gz.asc paket.tar.gz</code></pre>
-<div class="sonuc"><b>Sonuç:</b> Beklenen çıktıda <code>Good signature from</code> satırı görülür. Bu tek başına yeterli değildir: anahtarın gerçekten yayıncıya ait olduğunu parmak izinden ayrıca doğrulamalısın; GPG "bu anahtar güvenilir olarak işaretlenmemiş" uyarısı verebilir. Paketin tek bir baytı değişse imza geçersiz olur.</div></div>
+<div class="sonuc"><b>Sonuç:</b> Beklenen çıktıda <code>Good signature from</code> satırı görünür. Bu tek başına yeterli değildir. Anahtarın gerçekten yayıncıya ait olduğunu parmak izinden ayrıca doğrulamalısın. GPG "bu anahtar güvenilir olarak işaretlenmemiş" uyarısı verebilir. Paketin tek bir baytı değişirse imza geçersiz olur.</div></div>
 
 <h3>🌳 dm-verity — Merkle Ağacıyla Salt-Okunur Bütünlük</h3>
-<p><b>Merkle ağacı</b>: verinin her bloğunun hash'i alınır, bu hash'ler gruplanıp tekrar hash'lenir, en sonunda tek bir <b>kök hash (root hash)</b> kalır. Tek bir bitin değişmesi kök hash'i değiştirir. dm-verity bu ağacı blok aygıtı düzeyinde kullanır: her blok <i>okunduğunda</i> yolu boyunca hash'ler kontrol edilir; uyuşmazsa okuma hata verir. Kök hash imzalı (ör. Secure Boot zincirinin parçası) ise sistem bölümü değiştirilemez. Android, ChromeOS ve immutable Linux dağıtımları bunu kullanır.</p>
+<p><b>Merkle ağacı</b>: verinin her bloğunun hash'i alınır. Bu hash'ler gruplanıp yeniden hash'lenir. En sonunda tek bir <b>kök hash (root hash)</b> kalır. Tek bir bitin değişmesi kök hash'i değiştirir. dm-verity bu ağacı blok aygıtı düzeyinde kullanır. Her blok <i>okunduğunda</i> yolu boyunca hash'ler kontrol edilir. Uyuşmazsa okuma hata verir. Kök hash imzalıysa (ör. Secure Boot zincirinin parçası) sistem bölümü değiştirilemez. Android, ChromeOS ve immutable Linux dağıtımları bunu kullanır.</p>
 <div class="viz-card">
   <div class="viz-title">🌳 Merkle Ağacı (basitleştirilmiş, dal sayısı 2)</div>
   <svg class="viz-svg" viewBox="0 0 640 220" xmlns="http://www.w3.org/2000/svg">
@@ -270,15 +270,15 @@ gpg --verify paket.tar.gz.asc paket.tar.gz</code></pre>
   </svg>
   <div class="viz-caption">B3 değişirse h3, onun üstündeki düğüm ve kök hash değişir. Gerçek dm-verity'de bir 4 KiB hash bloğu 128 adet SHA-256 hash taşır (dal sayısı 128).</div>
 </div>
-<p><b>Neden ağaç, düz bir hash listesi değil?</b> Tüm diskin tek bir hash'ini almak, her okumada bütün diski okumayı gerektirirdi. Ağaç yapısında ise bir bloğu doğrulamak için yalnızca o bloğun kökten aşağı inen yolundaki hash'ler gerekir. Mini hesap: 1 GiB'lık bölüm 4 KiB'lık bloklara bölünürse 2<sup>30</sup> / 2<sup>12</sup> = 262.144 blok olur. Dal sayısı 128 ise bu hash'ler 2.048 hash bloğuna, onlar 16 bloğa, onlar da tek bir bloğa sığar: yani herhangi bir veri bloğunu doğrulamak için yalnızca <b>3 hash bloğu</b> okunur (bunlar da önbellekte tutulur). Yaprak düzeyindeki hash'ler 262.144 × 32 bayt = 8 MiB yer kaplar — verinin yaklaşık %0,8'i.</p>
-<div class="dikkat">⚠️ <b>Dikkat:</b> dm-verity'nin bütün güvenliği kök hash'in güvenilir olmasına dayanır. Kök hash, doğrulanan bölümle aynı yerde ve imzasız duruyorsa saldırgan veriyi değiştirip yeni bir ağaç ve yeni bir kök hash üretebilir. Bu yüzden kök hash imzalı çekirdek komut satırında veya imzalı bir önyükleme bileşeninde saklanır.</div>
+<p><b>Neden ağaç, düz bir hash listesi değil?</b> Tüm diskin tek bir hash'ini almak, her okumada bütün diski okumayı gerektirir. Ağaç yapısında ise bir bloğu doğrulamak için yalnızca o bloğun kökten aşağı inen yolundaki hash'ler gerekir. Örnek hesap: 1 GiB'lık bölüm 4 KiB'lık bloklara bölünürse 2<sup>30</sup> / 2<sup>12</sup> = 262.144 blok olur. Dal sayısı 128 ise bu hash'ler 2.048 hash bloğuna sığar. Bunlar 16 bloğa, onlar da tek bir bloğa sığar. Yani herhangi bir veri bloğunu doğrulamak için yalnızca <b>3 hash bloğu</b> okunur. Bu bloklar önbellekte tutulur. Yaprak düzeyindeki hash'ler 262.144 × 32 bayt = 8 MiB yer kaplar. Bu, verinin yaklaşık %0,8'idir.</p>
+<div class="dikkat">⚠️ <b>Dikkat:</b> dm-verity'nin bütün güvenliği kök hash'in güvenilir olmasına dayanır. Kök hash, doğrulanan bölümle aynı yerde ve imzasız duruyorsa saldırgan veriyi değiştirip yeni bir ağaç ve yeni bir kök hash üretebilir. Bu yüzden kök hash, imzalı çekirdek komut satırında veya imzalı bir önyükleme bileşeninde saklanır.</div>
 <pre><code>sudo veritysetup format /dev/sdc1 /dev/sdc2      # sdc1=veri, sdc2=hash ağacı → Root hash yazdırır
 sudo veritysetup open /dev/sdc1 sistem /dev/sdc2 &lt;root_hash&gt;
 sudo veritysetup status sistem</code></pre>
 
 <h3>📏 IMA — Çalıştırılan Dosyaları Ölçmek</h3>
-<p><b>IMA</b> (Integrity Measurement Architecture), çekirdeğin bir dosyayı çalıştırmadan veya açmadan önce hash'ini alıp bir ölçüm listesine yazmasıdır. Bu ölçümler TPM'e (Ders 8) kaydedilebilir; böylece uzaktaki bir doğrulayıcı makinede hangi dosyaların çalıştığını kanıtlı biçimde görebilir. <b>IMA-appraisal</b> bir adım öteye gider: dosyanın <code>security.ima</code> genişletilmiş özniteliğindeki (xattr) imza/hash doğru değilse erişimi reddeder. <b>EVM</b> ise bu öznitelikleri (sahip, izin, SELinux etiketi) değişikliğe karşı korur.</p>
-<p><b>Ölçüm (measurement) ile değerlendirme (appraisal) farkı</b> bir güvenlik kamerası ile kapı görevlisi farkı gibidir. Ölçüm yalnızca kaydeder: değiştirilmiş bir <code>/usr/bin/sshd</code> çalışır, ama hash'i listeye düşer ve uzaktan doğrulama (remote attestation) sırasında ortaya çıkar — <i>tespit</i> sağlar. Değerlendirme ise kapıda durdurur: hash uyuşmazsa dosya hiç çalıştırılmaz — <i>önleme</i> sağlar. Pratikte önce ölçüm kipiyle başlanır, beklenen hash listesi oluşturulur, yanlış alarmlar ayıklandıktan sonra appraisal'a geçilir; aksi halde tek bir eksik imza sistemi açılmaz hâle getirebilir.</p>
+<p><b>IMA</b> (Integrity Measurement Architecture), çekirdeğin bir dosyayı çalıştırmadan veya açmadan önce hash'ini alıp bir ölçüm listesine yazmasıdır. Bu ölçümler TPM'e (Ders 8) kaydedilebilir. Böylece uzaktaki bir doğrulayıcı, hangi dosyaların çalıştığını kanıtlı biçimde görebilir. <b>IMA-appraisal</b> bir adım daha ileri gider. Dosyanın <code>security.ima</code> genişletilmiş özniteliğindeki (xattr) imza veya hash doğru değilse erişimi reddeder. <b>EVM</b> ise bu öznitelikleri (sahip, izin, SELinux etiketi) değişikliğe karşı korur.</p>
+<p><b>Ölçüm ile değerlendirme farkı</b> şudur. Ölçüm yalnızca kaydeder. Değiştirilmiş bir <code>/usr/bin/sshd</code> yine çalışır. Ama hash'i listeye düşer ve uzaktan doğrulama (remote attestation) sırasında ortaya çıkar. Yani ölçüm <i>tespit</i> sağlar. Değerlendirme ise çalıştırmayı durdurur. Hash uyuşmazsa dosya hiç çalıştırılmaz. Yani değerlendirme <i>önleme</i> sağlar. Pratikte önce ölçüm kipiyle başlanır. Beklenen hash listesi oluşturulur ve yanlış alarmlar ayıklanır. Ondan sonra appraisal'a geçilir. Aksi halde tek bir eksik imza sistemi açılmaz hâle getirebilir.</p>
 <div class="viz-card">
   <div class="viz-title">📏 IMA Akışı: Ölçüm (Tespit) ve Appraisal (Önleme)</div>
   <svg class="viz-svg" viewBox="0 0 700 320" xmlns="http://www.w3.org/2000/svg">
@@ -321,72 +321,72 @@ sudo head -5 /sys/kernel/security/ima/ascii_runtime_measurements
 # 10 &lt;template-hash&gt; ima-ng sha256:&lt;dosya-hash&gt; /usr/bin/bash
 getfattr -m security.ima -d /usr/bin/bash   # appraisal için saklanan değer</code></pre>
 <div class="ornek"><div class="ornek-baslik">Örnek — Ölçüm listesinde bir sistem ikilisini aramak</div>
-<p><b>Durum:</b> Bir sunucuda <code>sshd</code> ikilisinin beklenmedik biçimde değişip değişmediğini kontrol etmek istiyorsun. Önce ölçüm listesinde o dosyanın kayıtlarını bulursun:</p>
+<p><b>Durum:</b> Bir sunucuda <code>sshd</code> ikilisinin beklenmedik biçimde değişip değişmediğini kontrol etmek istiyorsun. Önce ölçüm listesinde o dosyanın kayıtlarını bul:</p>
 <pre><code>sudo grep '/usr/sbin/sshd' /sys/kernel/security/ima/ascii_runtime_measurements
 # 10 template-hash ima-ng sha256:HASH /usr/sbin/sshd</code></pre>
-<p>Aynı yol için birden çok satır görürsen, bunlar farklı zamanlarda ölçülmüş farklı sürümleri gösterebilir; güncelleme sonrası bu normaldir. Hash'i güvenilir bir referansla (kurulum anındaki kayıt ya da imzalı paket bilgisi) karşılaştırırsın.</p>
-<div class="sonuc"><b>Sonuç:</b> Hash referansla eşleşirse kayıt beklenen sürümdedir. Eşleşmeyen bir hash, dosyanın değiştiği ya da güncellendiği anlamına gelir ve incelenmelidir. Bu kontrol yalnızca tespit eder; çalıştırmayı engellemez.</div>
-<div class="ipucu"><b>Sık hata:</b> Ölçüm listesinin her açılışta sıfırlandığını unutup geçmiş kayıtları aramak. Liste açılışta yeniden oluşur; geçmiş için listeyi merkezi bir yerde saklamak gerekir.</div></div>
+<p>Aynı yol için birden çok satır görürsen, bunlar farklı zamanlarda ölçülmüş farklı sürümleri gösterebilir. Güncelleme sonrası bu normaldir. Hash'i güvenilir bir referansla (kurulum anındaki kayıt ya da imzalı paket bilgisi) karşılaştır.</p>
+<div class="sonuc"><b>Sonuç:</b> Hash referansla eşleşirse kayıt beklenen sürümdedir. Eşleşmeyen bir hash, dosyanın değiştiğini veya güncellendiğini gösterir. Bu durumda dosya incelenmelidir. Bu kontrol yalnızca tespit eder; çalıştırmayı engellemez.</div>
+<div class="ipucu"><b>Sık hata:</b> Ölçüm listesinin her açılışta sıfırlandığını unutup geçmiş kayıtları aramak. Liste açılışta yeniden oluşur. Geçmiş için listeyi merkezi bir yerde sakla.</div></div>
 
 <div class="uh-box">
   <div class="uh-title">🎓 Altında Ne Var? — Gizlilik ≠ Bütünlük</div>
-  <p>Şifreleme veriyi <i>okunamaz</i> kılar, ama <i>değiştirilemez</i> kılmaz. XTS kipinde bir saldırgan şifreli bir sektörü bozarsa çözülen düz metin rastgele çöpe dönüşür, fakat sistem bunu "hata" olarak algılamaz. Bütünlük için hash/MAC/imza gerekir: dm-verity (salt-okunur bölüm), dm-integrity (yazılabilir bölüm), IMA/EVM (dosya), GPG imzası (taşınan dosya). İyi bir tasarım ikisini birlikte kullanır.</p>
+  <p>Şifreleme veriyi <i>okunamaz</i> kılar. Ama <i>değiştirilemez</i> kılmaz. XTS kipinde bir saldırgan şifreli bir sektörü bozarsa çözülen düz metin rastgele bozulur. Sistem bunu "hata" olarak algılamaz. Bütünlük için hash, MAC veya imza gerekir. dm-verity salt-okunur bölüm için, dm-integrity yazılabilir bölüm için, IMA/EVM dosyalar için, GPG imzası ise taşınan dosyalar için kullanılır. İyi bir tasarım ikisini birlikte kullanır.</p>
 </div>
 
 <h3>🧷 Bağlama (Mount) Seçenekleri ve Dosya Öznitelikleri</h3>
-<p>ACL ve şifrelemenin yanında, dosya sistemi düzeyinde çok ucuz ama etkili iki kontrol daha vardır. <b>Bağlama seçenekleri</b>, bir bölümün tamamı için geçerli kurallar koyar: <code>nosuid</code> o bölümdeki SUID/SGID bitlerini yok sayar, <code>nodev</code> aygıt dosyalarının yorumlanmasını engeller, <code>noexec</code> doğrudan program çalıştırmayı engeller. Herkesin yazabildiği <code>/tmp</code> ve <code>/dev/shm</code> gibi dizinleri bu seçeneklerle bağlamak, saldırganın oraya bıraktığı bir SUID ikili dosyasını ya da sahte aygıt dosyasını işe yaramaz kılar.</p>
+<p>ACL ve şifrelemenin yanında, dosya sistemi düzeyinde iki kontrol daha vardır. Ucuzdur ve etkilidir. <b>Bağlama seçenekleri</b> bir bölümün tamamı için kurallar koyar: <code>nosuid</code> o bölümdeki SUID/SGID bitlerini yok sayar. <code>nodev</code> aygıt dosyalarının yorumlanmasını engeller. <code>noexec</code> doğrudan program çalıştırmayı engeller. Herkesin yazabildiği <code>/tmp</code> ve <code>/dev/shm</code> gibi dizinleri bu seçeneklerle bağlamak önemlidir. Saldırganın oraya bıraktığı bir SUID ikili dosyası ya da sahte aygıt dosyası işe yaramaz hâle gelir.</p>
 <pre><code># /etc/fstab satırı örneği
 tmpfs  /tmp  tmpfs  defaults,nosuid,nodev,noexec,size=1G  0 0
 findmnt -no OPTIONS /tmp        # etkin seçenekleri doğrula</code></pre>
-<p><b>Dosya öznitelikleri</b> (ext4 ve benzerlerinde) izin bitlerinden bağımsızdır: <code>chattr +i dosya</code> dosyayı <b>değiştirilemez</b> (immutable) yapar; root bile özniteliği kaldırmadan yazamaz, silemez, yeniden adlandıramaz. <code>chattr +a</code> ise yalnızca <b>sona ekleme</b>ye (append-only) izin verir, bu da log dosyaları için uygundur. <code>lsattr</code> ile görüntülenir. Bunlar saldırganı tamamen durdurmaz, çünkü root özniteliği kaldırabilir. Ama sıradan bir betiğin ya da dikkatsiz bir komutun kritik dosyayı bozmasını engeller ve öznitelik değişikliği auditd ile izlenebilen ayrı bir olaydır.</p>
+<p><b>Dosya öznitelikleri</b> (ext4 ve benzerlerinde) izin bitlerinden bağımsızdır. <code>chattr +i dosya</code> dosyayı <b>değiştirilemez</b> (immutable) yapar. Root bile özniteliği kaldırmadan yazamaz, silemez ve yeniden adlandıramaz. <code>chattr +a</code> ise yalnızca <b>sona ekleme</b> (append-only) izni verir. Bu, log dosyaları için uygundur. <code>lsattr</code> ile görüntülenir. Bu öznitelikler saldırganı tamamen durdurmaz. Çünkü root özniteliği kaldırabilir. Ama sıradan bir betiğin veya dikkatsiz bir komutun kritik dosyayı bozmasını engeller. Öznitelik değişikliği ayrı bir olaydır ve auditd ile izlenebilir.</p>
 <div class="ornek"><div class="ornek-baslik">Örnek — Log dosyasını yalnızca eklemeye açık tutmak</div>
-<p><b>Durum:</b> <code>/var/log/uygulama.log</code> dosyasına uygulama yalnızca yeni satır eklesin; mevcut kayıtlar silinmesin ya da değiştirilmesin.</p>
+<p><b>Durum:</b> <code>/var/log/uygulama.log</code> dosyasına uygulama yalnızca yeni satır eklesin. Mevcut kayıtlar silinmesin veya değiştirilmesin.</p>
 <pre><code>sudo chattr +a /var/log/uygulama.log
 echo "yeni kayit" | sudo tee -a /var/log/uygulama.log   # ekleme çalışır
 echo "bozuk" | sudo tee /var/log/uygulama.log           # üzerine yazma reddedilir
 lsattr /var/log/uygulama.log                             # çıktıda "a" bayrağı görünür</code></pre>
-<div class="sonuc"><b>Sonuç:</b> Ekleme başarılı olur; üzerine yazma "Operation not permitted" hatasıyla reddedilir. Root yine <code>chattr -a</code> ile özniteliği kaldırabilir; bu yüzden değişikliğin auditd ile izlenmesi önemlidir.</div></div>
+<div class="sonuc"><b>Sonuç:</b> Ekleme başarılı olur. Üzerine yazma "Operation not permitted" hatasıyla reddedilir. Root yine <code>chattr -a</code> ile özniteliği kaldırabilir. Bu yüzden değişikliğin auditd ile izlenmesi önemlidir.</div></div>
 <div class="ornek"><div class="ornek-baslik">Örnek — noexec bağlamında /tmp üzerinden betik çalıştırmak</div>
-<p><b>Durum:</b> Saldırganın <code>/tmp</code>'e bıraktığı varsayılan bir betiği, <code>noexec</code> seçeneğiyle bağlanmış <code>/tmp</code> üzerinde çalıştırmayı deniyorsun.</p>
+<p><b>Durum:</b> Saldırganın <code>/tmp</code> dizinine bıraktığı bir betiği, <code>noexec</code> seçeneğiyle bağlanmış <code>/tmp</code> üzerinde çalıştırmayı deniyorsun.</p>
 <pre><code>chmod +x /tmp/betik.sh && /tmp/betik.sh     # bash: /tmp/betik.sh: Permission denied
 sh /tmp/betik.sh                            # yorumlayıcı üzerinden okunur ve çalışır</code></pre>
-<div class="sonuc"><b>Sonuç:</b> Doğrudan çalıştırma engellenir, ama <code>sh</code> ile çalıştırma engellenmez. Bu yüzden <code>noexec</code> tek başına yeterli değildir; dosya çalıştırma izni, AppArmor/SELinux kuralları ve izleme ile birlikte düşünülmelidir.</div></div>
+<div class="sonuc"><b>Sonuç:</b> Doğrudan çalıştırma engellenir. Ama <code>sh</code> ile çalıştırma engellenmez. Bu yüzden <code>noexec</code> tek başına yeterli değildir. Dosya çalıştırma izni, AppArmor/SELinux kuralları ve izleme ile birlikte düşünülmelidir.</div></div>
 
 <h3>⚠️ Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
 <ul>
-  <li><b>"Disk şifreli, sunucu güvende":</b> LUKS yalnızca kapalı sistemi ve çalınan diski korur; çalışan sistemdeki bir saldırgan dosyaları düz metin olarak görür.</li>
-  <li><b><code>chmod</code> ile ACL'nin silindiğini sanmak:</b> ACL'li bir dosyada <code>chmod g-w</code> grup bitini değil <i>mask</i>'ı değiştirir; adlandırılmış kayıtlar yerinde kalır. Tamamen kaldırmak için <code>setfacl -b</code> gerekir.</li>
-  <li><b>"Şifreleme bütünlüğü de sağlar":</b> Şifreleme gizlilik sağlar; değişikliği fark etmek için MAC/imza, dm-verity ya da IMA appraisal gerekir.</li>
-  <li><b><code>noexec</code>'i mutlak engel sanmak:</b> <code>noexec</code> doğrudan çalıştırmayı engeller, ama bir betik yorumlayıcıyla çalıştırılabilir (ör. <code>sh /tmp/betik.sh</code>). Tek başına değil, diğer katmanlarla birlikte anlamlıdır.</li>
-  <li><b>Kurtarma yolunu unutmak:</b> Başlık yedeği ve kurtarma parolası olmadan şifreli disk, donanım arızasında sahibine de kapanır; erişilebilirlik (CIA'nın A'sı) da bir güvenlik hedefidir.</li>
+  <li><b>"Disk şifreli, sunucu güvende":</b> LUKS yalnızca kapalı sistemi ve çalınan diski korur. Çalışan sistemdeki bir saldırgan dosyaları düz metin olarak görür.</li>
+  <li><b><code>chmod</code> ile ACL'nin silindiğini sanmak:</b> ACL'li bir dosyada <code>chmod g-w</code> grup bitini değil <i>mask</i>'ı değiştirir. Adlandırılmış kayıtlar yerinde kalır. Tamamen kaldırmak için <code>setfacl -b</code> gerekir.</li>
+  <li><b>"Şifreleme bütünlüğü de sağlar":</b> Şifreleme gizlilik sağlar. Değişikliği fark etmek için MAC/imza, dm-verity ya da IMA appraisal gerekir.</li>
+  <li><b><code>noexec</code>'i mutlak engel sanmak:</b> <code>noexec</code> doğrudan çalıştırmayı engeller. Ama bir betik yorumlayıcıyla çalıştırılabilir (ör. <code>sh /tmp/betik.sh</code>). Tek başına değil, diğer katmanlarla birlikte anlamlıdır.</li>
+  <li><b>Kurtarma yolunu unutmak:</b> Başlık yedeği ve kurtarma parolası olmadan şifreli disk, donanım arızasında sahibi için de kapanır. Erişilebilirlik (CIA'nın A'sı) da bir güvenlik hedefidir.</li>
 </ul>
 
 <h3>✍️ Çözümlü Örnekler</h3>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 1 (Kolay) — ACL mask ile etkin hak</div>
-<p><b>Soru:</b> <code>getfacl</code> çıktısında <code>user:ayse:rwx</code>, <code>group::r-x</code>, <code>mask::r--</code> var. Ayşe ve dosyanın sahip grubu fiilen hangi haklara sahiptir?</p>
+<p><b>Soru:</b> <code>getfacl</code> çıktısında <code>user:ayse:rwx</code>, <code>group::r-x</code> ve <code>mask::r--</code> var. Ayşe ve dosyanın sahip grubu fiilen hangi haklara sahiptir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Etkin hak = kayıt AND mask.</li>
 <li>Ayşe: <code>rwx</code> AND <code>r--</code> = <code>r--</code>. (<code>getfacl</code> bunu <code>#effective:r--</code> diye gösterir.)</li>
 <li>Sahip grup: <code>r-x</code> AND <code>r--</code> = <code>r--</code>.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> İkisi de yalnız okuyabilir. Ayşe'ye yazma vermek için mask'ı da genişletmek gerekir: <code>setfacl -m m::rwx dosya</code>.</div>
-<div class="ipucu"><b>⚠️ Sık hata:</b> ACL kaydı ekleyip "neden yazamıyor?" diye şaşırmak. Önce <code>getfacl</code>'daki <code>#effective</code> notlarına bak. Mask, dosyanın sahibini (<code>user::</code>) ve <code>other::</code>'ı etkilemez.</div></div>
+<div class="sonuc"><b>Sonuç:</b> İkisi de yalnızca okuyabilir. Ayşe'ye yazma hakkı vermek için mask'ı da genişletmek gerekir: <code>setfacl -m m::rwx dosya</code>.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> ACL kaydı ekleyip "neden yazamıyor?" diye şaşırmak. Önce <code>getfacl</code> çıktısındaki <code>#effective</code> notlarına bak. Mask, dosyanın sahibini (<code>user::</code>) ve <code>other::</code> kaydını etkilemez.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 2 (Orta) — Ekip dizinine kalıcı paylaşım</div>
 <p><b>Soru:</b> <code>/srv/rapor</code> dizininde <code>denetci</code> kullanıcısının, ileride oluşturulacak dosyalar dahil her şeyi <i>okuyabilmesi</i> ama hiçbir şeyi değiştirememesi isteniyor.</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>Mevcut içerik için (özyinelemeli): <code>setfacl -R -m u:denetci:rX /srv/rapor</code>. Büyük <code>X</code>: sadece dizinlere ve zaten çalıştırılabilir dosyalara x ver — dizine girmek için x gerekir.</li>
+<li>Mevcut içerik için (özyinelemeli): <code>setfacl -R -m u:denetci:rX /srv/rapor</code>. Büyük <code>X</code> yalnızca dizinlere ve zaten çalıştırılabilir dosyalara x hakkı verir. Dizine girmek için x gerekir.</li>
 <li>Gelecekteki dosyalar için varsayılan ACL: <code>setfacl -R -d -m u:denetci:rX /srv/rapor</code>.</li>
-<li>Kontrol: yeni bir dosya oluştur, <code>getfacl yeni.txt</code> → <code>user:denetci:r--</code> görünmeli.</li>
+<li>Kontrol: yeni bir dosya oluştur. <code>getfacl yeni.txt</code> çıktısında <code>user:denetci:r--</code> görünmelidir.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> İki komut: biri mevcut (<code>-m</code>), biri varsayılan (<code>-d -m</code>) ACL. Denetçi okur, yazamaz.</div>
-<div class="ipucu"><b>⚠️ Sık hata:</b> Sadece varsayılan ACL koymak — bu var olan dosyalara uygulanmaz. Ya da küçük <code>x</code> kullanıp tüm dosyaları çalıştırılabilir yapmak.</div></div>
+<div class="sonuc"><b>Sonuç:</b> İki komut: biri mevcut (<code>-m</code>), biri varsayılan (<code>-d -m</code>) ACL'dir. Denetçi okur, yazamaz.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Yalnızca varsayılan ACL koymak. Bu, var olan dosyalara uygulanmaz. Ya da küçük <code>x</code> kullanıp tüm dosyaları çalıştırılabilir yapmak.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 3 (Orta) — LUKS parolasının gücü</div>
-<p><b>Soru:</b> LUKS parolası 7776 kelimelik Diceware listesinden rastgele seçilmiş 6 kelime. Argon2id ayarları nedeniyle saldırganın toplam (tüm donanımıyla) saniyede 10 000 deneme yapabildiğini varsayalım. Parolanın entropisi ve ortalama kırılma süresi nedir? Ana anahtara (AES-XTS 512 bit) doğrudan saldırmak daha mı kolay?</p>
+<p><b>Soru:</b> LUKS parolası, 7776 kelimelik Diceware listesinden rastgele seçilmiş 6 kelimedir. Argon2id ayarları nedeniyle saldırganın tüm donanımıyla saniyede 10 000 deneme yapabildiğini varsayalım. Parolanın entropisi ve ortalama kırılma süresi nedir? Ana anahtara (AES-XTS 512 bit) doğrudan saldırmak daha mı kolay?</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Olası parola sayısı: 7776<sup>6</sup> ≈ 2,21 × 10<sup>23</sup>. Entropi: log<sub>2</sub>(7776<sup>6</sup>) = 6 × 12,925 ≈ <b>77,5 bit</b>.</li>
@@ -394,28 +394,28 @@ sh /tmp/betik.sh                            # yorumlayıcı üzerinden okunur ve
 <li>Süre: 1,1×10<sup>23</sup> / 10<sup>4</sup> = 1,1×10<sup>19</sup> s ≈ 1,1×10<sup>19</sup> / 3,15×10<sup>7</sup> ≈ <b>3,5 × 10<sup>11</sup> yıl</b>.</li>
 <li>Ana anahtar: XTS'te 512 bit = 2 adet 256 bit anahtar; güvenlik ≈ 256 bit (veri anahtarı). 2<sup>255</sup> deneme, saniyede 10<sup>12</sup> ile bile ≈ 1,8×10<sup>57</sup> yıl.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> ≈77,5 bit; ~350 milyar yıl. Zayıf halka her zaman paroladır, ana anahtar değil — bu yüzden KDF (Argon2id) ve uzun parola önemlidir.</div>
-<div class="ipucu"><b>⚠️ Sık hata:</b> "512 bit anahtar = 512 bit güvenlik" sanmak. XTS anahtarın yarısını tweak için kullanır. Ayrıca insanın "uydurduğu" parolalar rastgele seçilmediği için hesaplanan entropiden çok daha zayıftır.</div></div>
+<div class="sonuc"><b>Sonuç:</b> ≈77,5 bit; yaklaşık 350 milyar yıl. Zayıf halka her zaman paroladır, ana anahtar değildir. Bu yüzden KDF (Argon2id) ve uzun parola önemlidir.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> "512 bit anahtar = 512 bit güvenlik" sanmak. XTS anahtarın yarısını tweak için kullanır. Ayrıca insanın uydurduğu parolalar rastgele seçilmediği için hesaplanan entropiden çok daha zayıftır.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 4 (Zor) — dm-verity hash ağacının boyutu</div>
-<p><b>Soru:</b> 1 GiB'lık salt-okunur bir sistem bölümü dm-verity ile korunacak. Blok boyutu 4 KiB, hash SHA-256 (32 bayt). Ağaç kaç seviyedir ve hash aygıtı yaklaşık ne kadar yer kaplar?</p>
+<p><b>Soru:</b> 1 GiB'lık salt-okunur bir sistem bölümü dm-verity ile korunacak. Blok boyutu 4 KiB, hash SHA-256 (32 bayt). Ağaç kaç seviyelidir ve hash aygıtı yaklaşık ne kadar yer kaplar?</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Veri blok sayısı: 2<sup>30</sup> / 2<sup>12</sup> = 2<sup>18</sup> = 262 144.</li>
-<li>Bir hash bloğuna sığan hash: 4096 / 32 = 128.</li>
+<li>Bir hash bloğuna sığan hash sayısı: 4096 / 32 = 128.</li>
 <li>Seviye 0: ⌈262 144 / 128⌉ = 2048 hash bloğu.</li>
 <li>Seviye 1: ⌈2048 / 128⌉ = 16 blok. Seviye 2: ⌈16 / 128⌉ = 1 blok → bunun hash'i kök hash'tir.</li>
-<li>Toplam: 2048 + 16 + 1 = 2065 blok × 4 KiB = 8260 KiB ≈ <b>8,07 MiB</b> (veri boyutunun ~%0,8'i; superblock hariç).</li>
+<li>Toplam: 2048 + 16 + 1 = 2065 blok × 4 KiB = 8260 KiB ≈ <b>8,07 MiB</b> (veri boyutunun yaklaşık %0,8'i; superblock hariç).</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> 3 seviye, ≈8 MiB hash. Her blok okumasında en fazla 3 hash bloğu kontrol edilir (önbellekte olanlar tekrar doğrulanmaz). Python ile doğrulandı.</div>
-<div class="ipucu"><b>⚠️ Sık hata:</b> Ağaç boyutunu ikili (dal sayısı 2) ağaç gibi hesaplayıp log<sub>2</sub>(262 144)=18 seviye bulmak. dm-verity'de dal sayısı 128'dir: log<sub>128</sub>(262 144) ≈ 2,57 → 3 seviye.</div></div>
+<div class="sonuc"><b>Sonuç:</b> 3 seviye ve yaklaşık 8 MiB hash. Her blok okumasında en fazla 3 hash bloğu kontrol edilir. Önbellekte olanlar tekrar doğrulanmaz. Python ile doğrulandı.</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Ağaç boyutunu ikili (dal sayısı 2) ağaç gibi hesaplayıp log<sub>2</sub>(262 144) = 18 seviye bulmak. dm-verity'de dal sayısı 128'dir: log<sub>128</sub>(262 144) ≈ 2,57 → 3 seviye.</div></div>
 
 <div class="ornek"><div class="ornek-baslik">Örnek 5 (Zor) — Basit dosya bütünlüğü izleyicisi (FIM)</div>
-<p><b>Soru:</b> IMA/AIDE'nin temel fikrini (referans hash + karşılaştırma) kavramak için <code>/etc</code> benzeri bir dizinin SHA-256 referansını alıp sonradan değişen, eklenen ve silinen dosyaları raporlayan küçük bir Python betiği yaz.</p>
+<p><b>Soru:</b> IMA/AIDE'nin temel fikrini (referans hash ve karşılaştırma) kavramak için <code>/etc</code> benzeri bir dizinin SHA-256 referansını alıp sonradan değişen, eklenen ve silinen dosyaları raporlayan küçük bir Python betiği yaz.</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Dizini dolaş, her dosyanın SHA-256 değerini sözlüğe koy, JSON olarak kaydet (referans/baseline).</li>
-<li>Kontrolde tekrar tara; iki sözlüğün anahtar birleşimi üzerinde karşılaştır.</li>
+<li>Kontrolde tekrar tara. İki sözlüğün anahtar birleşimi üzerinde karşılaştır.</li>
 </ol>
 <pre><code>import hashlib, json, os, sys
 def tara(kok):
@@ -435,29 +435,29 @@ else:
         if y not in yeni: print('SILINDI  ', y)
         elif y not in eski: print('YENI     ', y)
         elif eski[y] != yeni[y]: print('DEGISTI  ', y)</code></pre>
-<p>Deneme: <code>python3 fim.py baz etc</code> → sshd_config içinde <code>PermitRootLogin no</code> satırını <code>yes</code> yap, <code>yeni.conf</code> ekle → <code>python3 fim.py kontrol etc</code>:</p>
+<p>Deneme: <code>python3 fim.py baz etc</code> komutuyla referansı al. <code>sshd_config</code> içinde <code>PermitRootLogin no</code> satırını <code>yes</code> yap. <code>yeni.conf</code> dosyası ekle. Sonra <code>python3 fim.py kontrol etc</code> çalıştır:</p>
 <pre><code>DEGISTI   etc/sshd_config
 YENI      etc/yeni.conf</code></pre>
-<div class="sonuc"><b>Sonuç:</b> Tek karakterlik değişiklik bile hash'i tamamen değiştirdiği için yakalanır (çıktı gerçekten çalıştırılarak alındı).</div>
-<div class="ipucu"><b>⚠️ Sık hata:</b> Referans dosyasını (<code>baz.json</code>) aynı makinede, yazılabilir halde bırakmak — saldırgan dosyayı değiştirip referansı da günceller. Referansı salt-okunur ortamda veya imzalı (GPG) tut. Gerçek sistemlerde AIDE, Tripwire veya IMA kullan.</div></div>
+<div class="sonuc"><b>Sonuç:</b> Tek karakterlik değişiklik bile hash'i tamamen değiştirdiği için yakalanır. (Çıktı gerçekten çalıştırılarak alındı.)</div>
+<div class="ipucu"><b>⚠️ Sık hata:</b> Referans dosyasını (<code>baz.json</code>) aynı makinede, yazılabilir halde bırakmak. Saldırgan dosyayı değiştirir ve referansı da günceller. Referansı salt-okunur ortamda veya imzalı (GPG) tut. Gerçek sistemlerde AIDE, Tripwire veya IMA kullan.</div></div>
 <script type="application/json" class="quiz-data">{"title":"Kendini Sına: Dosya Sistemi Güvenliği","intro":"ACL, LUKS, dm-verity ve IMA üzerine kısa sorular. Bir şık seçtiğinde doğru cevap ve açıklama hemen görünür.","questions":[{"q":"ACL'li bir dosyada chmod g-w komutu neyi değiştirir?","opts":["Sahip grubun grup bitini ve tüm ACL kayıtlarını siler","Mask kaydını daraltır; adlandırılmış kayıtlar yerinde kalır","Adlandırılmış kullanıcıların kaydını tamamen kaldırır","Dosyanın sahibini değiştirir"],"a":1,"explain":"ACL'li dosyada ls -l grup sütunu mask'ı gösterir; chmod g-w mask'ı değiştirir, kayıtlar yerinde kalır. Tamamen kaldırmak için setfacl -b gerekir."},{"q":"Bir adlandırılmış kullanıcının etkin hakkı nasıl hesaplanır?","opts":["Kayıt OR mask","Sahip izni ile other izninin toplamı","Yalnızca kullanıcı kaydı okunarak","Kayıt AND mask"],"a":3,"explain":"Etkin hak, ACL kaydı ile mask'ın AND işlemiyle bulunur. Mask, izin verilebilecek en fazla hakkı belirleyen üst sınırdır."},{"q":"LUKS parolası değiştirildiğinde neler yenilenir?","opts":["Yalnızca ilgili keyslot yenilenir, veri aynı kalır","Bütün disk yeniden şifrelenir","Ana anahtar yeni parolaya göre değişir","Dosya sistemi yeniden biçimlendirilir"],"a":0,"explain":"Parola ana anahtarın bir keyslot kopyasını açar. Parola değişince yalnızca o keyslot güncellenir; terabaytlarca veri yeniden şifrelenmez."},{"q":"LUKS2 için varsayılan parola türetme fonksiyonu (KDF) hangisidir?","opts":["MD5","SHA-1","Argon2id","CRC32"],"a":2,"explain":"LUKS2 varsayılanı Argon2id'dir. Bilerek yavaş ve bellek yoğun olduğu için parola tahminini pahalılaştırır."},{"q":"dm-verity neyi korur?","opts":["Dosyaların gizliliğini","Salt-okunur bölümün bütünlüğünü, Merkle ağacı ile","Ağ trafiğini","Kullanıcı parolalarını"],"a":1,"explain":"dm-verity okunan her bloğun hash yolunu doğrular ve kök hash imzalıysa bölüm değiştirilemez. Bu bir bütünlük korumasıdır, gizlilik değildir."}]}</script>
 
 <div class="exercise-box"><h3 class="ex-title">📝 Ders Sonu Alıştırmaları</h3><ol>
-<li><code>ls -l</code> çıktısında izinlerin sonundaki <code>+</code> ne anlama gelir?<details><summary>Cevabı göster</summary>Dosyada genişletilmiş POSIX ACL kayıtları vardır; ayrıntı için <code>getfacl</code>.</details></li>
+<li><code>ls -l</code> çıktısında izinlerin sonundaki <code>+</code> ne anlama gelir?<details><summary>Cevabı göster</summary>Dosyada genişletilmiş POSIX ACL kayıtları vardır. Ayrıntı için <code>getfacl</code> kullan.</details></li>
 <li><code>user:ali:rw-</code> ve <code>mask::r-x</code> ise Ali'nin etkin hakkı nedir?<details><summary>Cevabı göster</summary><code>rw-</code> AND <code>r-x</code> = <code>r--</code>.</details></li>
-<li>LUKS parolasını değiştirmek neden diski yeniden şifrelemez?<details><summary>Cevabı göster</summary>Diski ana anahtar şifreler; parola sadece bir keyslot'taki ana anahtar kopyasını açar. Değişen yalnız keyslot'tur.</details></li>
-<li>Açık (mount edilmiş) LUKS diskini, sistemde root yetkisi kazanmış bir saldırgana karşı korur mu?<details><summary>Cevabı göster</summary>Hayır. Açık durumda çekirdek veriyi şeffaf biçimde çözer; LUKS yalnız kapalı/çalınmış diske karşı korur.</details></li>
-<li>fscrypt'in LUKS'a göre avantajı ne olabilir?<details><summary>Cevabı göster</summary>Kullanıcı başına ayrı anahtar: bir kullanıcının dizini o oturum açmadıkça kilitli kalır; sistemin geri kalanı açılabilir.</details></li>
+<li>LUKS parolasını değiştirmek neden diski yeniden şifrelemez?<details><summary>Cevabı göster</summary>Diski ana anahtar şifreler. Parola yalnızca bir keyslot'taki ana anahtar kopyasını açar. Değişen yalnızca keyslot'tur.</details></li>
+<li>Açık (mount edilmiş) LUKS diskini, sistemde root yetkisi kazanmış bir saldırgana karşı korur mu?<details><summary>Cevabı göster</summary>Hayır. Açık durumda çekirdek veriyi şeffaf biçimde çözer. LUKS yalnızca kapalı veya çalınmış diske karşı korur.</details></li>
+<li>fscrypt'in LUKS'a göre avantajı ne olabilir?<details><summary>Cevabı göster</summary>Kullanıcı başına ayrı anahtar vardır. Bir kullanıcının dizini, o oturum açmadıkça kilitli kalır. Sistemin geri kalanı açılabilir.</details></li>
 <li>2 GiB bölüm, 4 KiB blok, SHA-256 için dm-verity seviye-0 hash blok sayısını hesapla.<details><summary>Cevabı göster</summary>2<sup>31</sup>/2<sup>12</sup> = 524 288 blok; /128 = 4096 hash bloğu (sonra 32, sonra 1 → 3 seviye).</details></li>
-<li>dm-crypt ile dm-verity arasındaki farkı CIA terimleriyle açıkla.<details><summary>Cevabı göster</summary>dm-crypt gizlilik (C) sağlar; dm-verity bütünlük (I) sağlar ve salt-okunurdur.</details></li>
-<li>GPG ile bir yedeği hem şifreleyip hem imzalamanın faydası nedir?<details><summary>Cevabı göster</summary>Şifreleme yalnız alıcının okumasını, imza ise yedeğin senden geldiğini ve değiştirilmediğini garanti eder.</details></li>
+<li>dm-crypt ile dm-verity arasındaki farkı CIA terimleriyle açıkla.<details><summary>Cevabı göster</summary>dm-crypt gizlilik (C) sağlar. dm-verity bütünlük (I) sağlar ve salt-okunurdur.</details></li>
+<li>GPG ile bir yedeği hem şifreleyip hem imzalamanın faydası nedir?<details><summary>Cevabı göster</summary>Şifreleme yalnızca alıcının okumasını sağlar. İmza ise yedeğin senden geldiğini ve değiştirilmediğini garanti eder.</details></li>
 </ol></div>
 
-<div class="ozet-kutu"><b>📌 Özet:</b> POSIX ACL kullanıcı/grup bazında ek izin verir; etkin hak = kayıt AND mask, varsayılan ACL (<code>-d</code>) yeni dosyalara miras kalır. LUKS2 blok aygıtını AES-XTS ile şifreler; parola Argon2id ile keyslot'u açar, ana anahtarı değil — başlığı yedekle. fscrypt dizin, GPG dosya düzeyinde şifreler; GPG ayrıca imzalar. Şifreleme bütünlük sağlamaz: dm-verity (Merkle ağacı, imzalı kök hash) salt-okunur bölümleri, IMA/EVM dosyaları ölçer ve doğrular.</div>
+<div class="ozet-kutu"><b>📌 Özet:</b> POSIX ACL, kullanıcı ve grup bazında ek izin verir. Etkin hak = kayıt AND mask. Varsayılan ACL (<code>-d</code>) yeni dosyalara miras kalır. LUKS2, blok aygıtını AES-XTS ile şifreler. Parola, Argon2id ile bir keyslot'u açar; ana anahtarı doğrudan açmaz. Başlığı yedekle. fscrypt dizin, GPG dosya düzeyinde şifreler. GPG ayrıca imzalar. Şifreleme bütünlük sağlamaz. dm-verity (Merkle ağacı, imzalı kök hash) salt-okunur bölümleri, IMA/EVM ise dosyaları ölçer ve doğrular.</div>
 
 <div class="ders-nav"><a href="/blog/sistem/data3/">← 3. Kullanıcı ve İzin Yönetimi</a><a href="/blog/sistem/">📚 Ders ana sayfası</a><a href="/blog/sistem/data5/">5. Bellek Güvenliği →</a></div>
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom"><div class="container mt-0">© Copyright 2025 Evrim Ersin Kangal.</div></footer>

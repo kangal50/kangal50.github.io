@@ -77,11 +77,11 @@
           <div class="container">
 
 <div class="ozet-kutu">
-  <b>Sezgi / Neden önemli?</b> <b>Lambda</b>, yerinde tanımlanan isimsiz bir fonksiyon nesnesidir. Derleyici her lambda için gizli bir sınıf üretir; dış değişkenlerden aldıkları (<b>capture</b>) bu sınıfın üye değişkenleri, gövde ise <code>operator()</code> fonksiyonu olur. Böylece "biraz veri + biraz davranış" gerektiren her yerde (sıralama ölçütü, callback, algoritma argümanı) ayrı bir sınıf yazmadan iş görürsün.
+  <b>Sezgi / Neden önemli?</b> <b>Lambda</b>, yerinde tanımlanan isimsiz bir fonksiyon nesnesidir. Derleyici her lambda için gizli bir sınıf üretir. Dış değişkenler bu sınıfın üye değişkenleri olur. Gövde ise <code>operator()</code> fonksiyonu olur. Böylece ayrı bir sınıf yazmadan küçük bir işlev tanımlarsınız. Bu, sıralama ölçütü, callback ve algoritma argümanı için kullanılır.
 </div>
 
 <h3>1. Lambda Anatomisi</h3>
-<p>Önce bir örnek: değer ve referans ile yakalamayı yan yana gösteren kısa bir program:</p>
+<p>Önce bir örnek. Değer ve referans ile yakalamayı yan yana gösterir:</p>
 <pre>
 #include &lt;algorithm&gt;
 #include &lt;iostream&gt;
@@ -102,7 +102,7 @@ int main() {
     std::cout &lt;&lt; cnt &lt;&lt; ' ' &lt;&lt; big(0) &lt;&lt; '\n';   // 3 1000
 }
 </pre>
-<p>Beklenen çıktı: <code>3 1000</code> (sayım, <code>v[0] = 100</code> atamasından önce yapılır; <code>big</code> ise referansla güncel değeri görür.)</p>
+<p>Beklenen çıktı: <code>3 1000</code>. Sayım, <code>v[0] = 100</code> atamasından önce yapılır. <code>big</code> ise referansla güncel değeri görür.</p>
 
 <pre>
 [ capture ] ( params ) specs -&gt; ret { body }
@@ -110,15 +110,15 @@ int main() {
 
 <table>
   <tr><th>Bölüm</th><th>Anlam</th></tr>
-  <tr><td><code>[capture]</code></td><td>Dış kapsamdan ne alınacak: <code>[]</code>, <code>[=]</code>, <code>[&amp;]</code>, <code>[x, &amp;y]</code></td></tr>
-  <tr><td><code>(params)</code></td><td>Argüman listesi; varsayılan değerler de mümkün</td></tr>
+  <tr><td><code>[capture]</code></td><td>Dış kapsamdan ne alınacağı: <code>[]</code>, <code>[=]</code>, <code>[&amp;]</code>, <code>[x, &amp;y]</code></td></tr>
+  <tr><td><code>(params)</code></td><td>Argüman listesi. Varsayılan değerler de yazılabilir.</td></tr>
   <tr><td><code>specs</code></td><td><code>mutable</code>, <code>noexcept</code>, <code>constexpr</code>, <code>consteval</code></td></tr>
-  <tr><td><code>-&gt; ret</code></td><td>Sonda yazılan (trailing) dönüş tipi; yazılmazsa dönüş tipi <code>return</code> ifadesinden çıkarılır</td></tr>
+  <tr><td><code>-&gt; ret</code></td><td>Sonda yazılan dönüş tipi. Yazılmazsa tip <code>return</code> ifadesinden çıkarılır.</td></tr>
   <tr><td><code>{body}</code></td><td>Gövde</td></tr>
 </table>
 
 <h3>2. Capture Türleri</h3>
-<p><b>Kopya ile yakalama</b> (<code>[a]</code>), lambda oluşturulduğu andaki değeri saklar; sonradan <code>a</code> değişse de lambda eski değeri görür. <b>Referans ile yakalama</b> (<code>[&amp;a]</code>) ise değişkenin kendisine bağlanır; bu yüzden lambda, yakaladığı değişkenden <i>daha uzun yaşarsa</i> sarkan referans (dangling reference) oluşur.</p>
+<p><b>Kopya ile yakalama</b> (<code>[a]</code>), lambda oluşturulduğu andaki değeri saklar. Sonra <code>a</code> değişse bile lambda eski değeri görür. <b>Referans ile yakalama</b> (<code>[&amp;a]</code>), değişkenin kendisine bağlanır. Lambda, yakaladığı değişkenden daha uzun yaşarsa sarkan referans (dangling reference) oluşur.</p>
 <div class="viz-card">
   <div class="viz-title">📸 Şekil 2 — [a] kopyalar, [&amp;a] bağlanır</div>
   <svg class="viz-svg" viewBox="0 0 640 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Dış kapsamda a önce 1 iken lambda oluşturuldu, sonra a 10 yapıldı; [a] closure'ı kopya olan 1'i, [&amp;a] closure'ı dış a'yı görüp 10'u döndürür">
@@ -142,11 +142,11 @@ int a = 1, b = 2;
 [&amp;a]     (){ return a; };            // a referans
 [=]      (){ return a + b; };        // gövdede KULLANILAN tüm yereller kopya
 [&amp;]      (){ return a + b; };        // gövdede KULLANILAN tüm yereller referans
-[a, &amp;b]  (){ return a + b; };        // mix
-[=, &amp;b]  (){ return a + b; };        // varsayılan kopya, b ref
-[this]   (){ return data; };         // this işaretçisi kopyalanır → üyelere referans gibi erişim
+[a, &amp;b]  (){ return a + b; };        // karışık
+[=, &amp;b]  (){ return a + b; };        // varsayılan kopya, b referans
+[this]   (){ return data; };         // this işaretçisi kopyalanır
 [*this]  (){ return data; };         // nesnenin tamamı kopyalanır (C++17)
-// Not: C++20'de [=] ile this'in örtük yakalanması deprecated; [=, this] yaz.
+// Not: C++20'de [=] ile this'in örtük yakalanması deprecated. [=, this] yazın.
 
 // C++14: init capture
 [x = std::move(unique_x)](){ ... };
@@ -173,18 +173,18 @@ auto sqr = []&lt;std::integral T&gt;(T x) { return x * x; };
 <h3>4. <code>mutable</code> ve <code>constexpr</code> Lambda</h3>
 
 <pre>
-// Default: lambda'nın operator() const'tur
+// Varsayılan: lambda'nın operator() const'tur
 auto counter = [n = 0]() mutable { return ++n; };
 counter();    // 1
 counter();    // 2
 
 // constexpr lambda — derleme zamanında değerlendirilebilir
-// (C++17'den beri koşullar uygunsa lambda zaten örtük constexpr'dir; açıkça yazmak niyeti belgeler)
+// (C++17'den beri uygun koşullarda lambda zaten örtük constexpr'dir. Açıkça yazmak niyeti belgeler.)
 constexpr auto sqr = [](int x) constexpr { return x * x; };
 static_assert(sqr(5) == 25);
 </pre>
 
-<h3>5. Immediately-Invoked Lambda (IIFE)</h3>
+<h3>5. Hemen Çağrılan Lambda (IIFE)</h3>
 
 <pre>
 const int x = [&amp;]{
@@ -193,12 +193,12 @@ const int x = [&amp;]{
     return total;
 }();      // ← () lambda'yı hemen çağırır
 
-// Faydası: const initialization, karmaşık başlatma için
+// Faydası: const başlatma, karmaşık başlatma için
 </pre>
 
 <h3>6. <code>std::function</code> — Tip Silen Sarmalayıcı</h3>
 
-<p>Her lambda farklı bir tipe sahiptir (<code>__Lam_42</code>, <code>__Lam_43</code> gibi anonim sınıflar). Birden fazla farklı lambda'yı aynı container'da saklamak için tip silen sarmalayıcı:</p>
+<p>Her lambda farklı bir tipe sahiptir. Örneğin <code>__Lam_42</code> ve <code>__Lam_43</code> gibi anonim sınıflardır. Farklı lambdaları aynı container içinde tutmak için tip silen sarmalayıcı kullanılır:</p>
 
 <pre>
 #include &lt;functional&gt;
@@ -213,10 +213,10 @@ for (auto&amp; f : ops) std::cout &lt;&lt; f(5) &lt;&lt; ' ';   // 6 10 25
 </pre>
 
 <div class="ozet-kutu">
-  <b>Maliyeti:</b> <code>std::function</code> küçük buffer optimization (SBO) kullanır — kapasitesi uygulamaya göre değişir (tipik olarak ~16-32 byte); çağrılabilir nesne sığarsa <code>std::function</code> nesnesinin kendi içinde tutulur, sığmazsa heap'ten yer ayrılır. Her çağrı bir dolaylı çağrıdır (vtable benzeri; <code>call qword ptr [...]</code>) ve derleyici gövdeyi çoğu zaman inline edemez; bu yüzden küçük gövdeli lambda'larda doğrudan çağrıdan birkaç kat yavaş olabilir. Performans-kritik döngülerde direkt template parametresi kullan.
+  <b>Maliyeti:</b> <code>std::function</code> küçük buffer optimization (SBO) kullanır. Kapasitesi uygulamaya göre değişir, tipik olarak ~16-32 byte. Nesne sığarsa <code>std::function</code> içinde tutulur. Sığmazsa heap'ten yer ayrılır. Her çağrı dolaylı bir çağrıdır ve derleyici gövdeyi çoğu zaman inline edemez. Bu yüzden küçük lambdalarda doğrudan çağrıdan birkaç kat yavaş olabilir. Performans kritik döngülerde template parametresi kullanın.
 </div>
 
-<h3>7. Type Erasure Pattern — Kendin Yaz</h3>
+<h3>7. Tip Silme Deseni — Kendiniz Yazın</h3>
 <div class="viz-card">
   <div class="viz-title">🎭 Şekil 3 — AnyCallable içinde çağrının yolu</div>
   <svg class="viz-svg" viewBox="0 0 640 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="AnyCallable tipsiz dış katmandan pImpl üzerinden Model&lt;F&gt; tip-spesifik katmanına, oradan f(x) çağrısına iner; geçiş tek bir virtual fonksiyonla olur">
@@ -238,7 +238,7 @@ class AnyCallable {
         virtual ~Concept() = default;
     };
     template &lt;typename F&gt;
-    struct Model : Concept {            // tip-spesifik wrapper
+    struct Model : Concept {            // tip özel sarmalayıcı
         F f;
         Model(F f) : f(std::move(f)) {}
         int call(int x) override { return f(x); }
@@ -267,7 +267,7 @@ std::any v = 42;
 v = std::string("hello");
 auto s = std::any_cast&lt;std::string&gt;(v);
 
-// std::variant — bilinen tipler arasından biri
+// std::variant — bilinen tiplerden biri
 std::variant&lt;int, std::string, double&gt; w = 3.14;
 std::visit([](auto&amp;&amp; x) { std::cout &lt;&lt; x; }, w);
 
@@ -278,31 +278,31 @@ if (std::holds_alternative&lt;int&gt;(w)) {
 </pre>
 
 <table>
-  <tr><th>Tip</th><th>Tip seti</th><th>Heap?</th><th>Performans</th></tr>
-  <tr><td><code>std::any</code></td><td>Sınırsız</td><td>Genelde evet (büyük tipler)</td><td>Yavaş — RTTI'ye dayalı</td></tr>
-  <tr><td><code>std::variant&lt;Ts...&gt;</code></td><td>Compile-time bilinen</td><td>Hayır</td><td>Hızlı — discriminator + union</td></tr>
-  <tr><td><code>std::function</code></td><td>Belirli imzadaki çağrılabilirler</td><td>Küçükse hayır (SBO), büyükse evet</td><td>Orta — dolaylı çağrı, inline yok</td></tr>
-  <tr><td>Custom type erasure</td><td>İhtiyaç duyduğun</td><td>Sen seçersin (yukarıdaki örnek <code>unique_ptr</code> ile heap kullanır)</td><td>Özel SBO ile çok hızlı olabilir</td></tr>
+  <tr><th>Tip</th><th>Tip kümesi</th><th>Heap?</th><th>Performans</th></tr>
+  <tr><td><code>std::any</code></td><td>Sınırsız</td><td>Genelde evet (büyük tipler)</td><td>Yavaş. RTTI'ye dayanır.</td></tr>
+  <tr><td><code>std::variant&lt;Ts...&gt;</code></td><td>Derleme zamanında bilinen</td><td>Hayır</td><td>Hızlı. Etiket ve union kullanır.</td></tr>
+  <tr><td><code>std::function</code></td><td>Belirli imzadaki çağrılabilirler</td><td>Küçükse hayır (SBO), büyükse evet</td><td>Orta. Dolaylı çağrı, inline yok.</td></tr>
+  <tr><td>Özel tip silme</td><td>İhtiyacınız olan</td><td>Siz seçersiniz (yukarıdaki örnek <code>unique_ptr</code> ile heap kullanır)</td><td>Özel SBO ile çok hızlı olabilir</td></tr>
 </table>
 
 <div class="anti-pattern">
-  <h4>YAYGIN HATA: Hot loop'ta <code>std::function</code></h4>
+  <h4>YAYGIN HATA: Hot loop içinde <code>std::function</code></h4>
   <div class="bad">void apply(std::vector&lt;int&gt;&amp; v, std::function&lt;int(int)&gt; f) {
-    for (auto&amp; x : v) x = f(x);    // her çağrı indirect call
+    for (auto&amp; x : v) x = f(x);    // her çağrı dolaylı çağrıdır
 }</div>
   <div class="good">template &lt;typename F&gt;
 void apply(std::vector&lt;int&gt;&amp; v, F&amp;&amp; f) {
-    for (auto&amp; x : v) x = f(x);    // f inline edilebilir → çoğu zaman belirgin hız
+    for (auto&amp; x : v) x = f(x);    // f inline edilebilir, çoğu zaman belirgin hız kazanılır
 }</div>
 </div>
 
 <div class="under-hood">
   <div class="uh-tag">UNDER THE HOOD</div>
-  <h4>Lambda'nın closure tipi compiler tarafından nasıl üretilir?</h4>
-  <p>Her <code>[..](..){..}</code> ifadesi için compiler benzersiz bir anonim sınıf üretir: closure type. Capture'sız (<i>captureless</i>) lambda, <code>operator()</code>'a ek olarak fonksiyon pointer'ına dönüşüm operatörü taşır; dönüşüm örtük olarak ya da unary <code>+</code> ile yapılabilir (C bağlamlarında kullanışlı). Capture'lı lambda'da pointer'a dönüşüm yoktur. <code>operator()</code> default <code>const</code>'tur — capture'lara yazma yapamazsın; <code>mutable</code> bunu kapatır. Trivially copyable mı? Capture'lar trivially copyable ise evet — bu, closure nesnesinin register'larda tutulup kopyalanmasına izin verir; çoğu durumda compiler closure'u <i>tamamen elimine eder</i>, geriye sadece çağırıldığı kod kalır. Bu yüzden modern C++'ta lambda direkt fonksiyon pointer'ı kadar verimlidir — ama <code>std::function</code>'a sarıldığında bu avantaj kaybolur.</p>
+  <h4>Lambda'nın closure tipi derleyici tarafından nasıl üretilir?</h4>
+  <p>Her <code>[..](..){..}</code> ifadesi için derleyici benzersiz bir anonim sınıf üretir. Bu sınıfa closure tipi denir. Capture'sız (<i>captureless</i>) lambda, <code>operator()</code> dışında fonksiyon pointer'ına dönüşüm operatörü de taşır. Dönüşüm örtük olarak yapılabilir veya tekli <code>+</code> ile yapılabilir. Capture'lı lambda'da pointer'a dönüşüm yoktur. <code>operator()</code> varsayılan olarak <code>const</code>'tur. Yani capture'lara yazamazsınız. <code>mutable</code> bu kısıtı kaldırır. Capture'lar trivially copyable ise closure da trivially copyable olur. Bu durumda derleyici çoğu zaman closure'u tamamen kaldırır ve yalnızca çağrılan kod kalır. Bu yüzden lambda, doğrudan fonksiyon pointer'ı kadar verimli olabilir. Ancak <code>std::function</code>'a sarıldığında bu avantaj kaybolur.</p>
 </div>
 
-<div class="quiz-box"><h3 class="quiz-title">🧠 Kendini Sına</h3><div class="quiz-intro">Bu bölümü anladın mı? Aşağıdaki 5 soruyu yanıtla.</div><div class="quiz-body"></div><div class="quiz-result"></div>
+<div class="quiz-box"><h3 class="quiz-title">🧠 Kendini Sına</h3><div class="quiz-intro">Bu bölümü anladınız mı? Aşağıdaki 5 soruyu yanıtlayın.</div><div class="quiz-body"></div><div class="quiz-result"></div>
 <script type="application/json" class="quiz-data">{"questions":[{"q":"Bir lambda ifadesi derleyici tarafından ne olarak derlenir?","opts":["Global bir fonksiyon","Anonim bir closure sınıfı; gövde operator() üye fonksiyonudur","void* işaretçi","std::function nesnesi"],"correct":1,"explain":"Her lambda ifadesi için benzersiz bir sınıf üretilir. Capture'lar bu sınıfın üye değişkenleri, gövde ise operator() olur."},{"q":"<code>int n = 5; auto f = [n]() mutable { return ++n; }; n = 100; f(); std::cout &lt;&lt; f();</code> son satır ne yazar?","opts":["5","6","7","101"],"correct":2,"explain":"Lambda 5 değerini kopyalar. İlk f() çağrısı 6, ikincisi 7 döndürür. Dıştaki n = 100 atamasının closure'a etkisi yoktur."},{"q":"Capture'lı ama <code>mutable</code> olmayan bir lambda içinde yakalanmış değeri <code>++n</code> ile değiştirmeye çalışırsan ne olur?","opts":["Değer artar ve dışarıdaki değişken değişir","Çalışma zamanında tanımsız davranış oluşur","Yalnızca ilk çağrıda artar","Derleme hatası oluşur (operator() const)"],"correct":3,"explain":"Varsayılan operator() const'tur; capture'lar bu fonksiyonda değiştirilemez. mutable bu kısıtı kaldırır."},{"q":"<code>std::vector&lt;std::function&lt;int(int)&gt;&gt;</code> içindeki üç fonksiyon (x + 1, x * 2, x * x) zincir hâlinde, her birinin sonucu sıradakine girdi olacak biçimde 3'ten başlayarak uygulanırsa sonuç nedir?","opts":["64","25","36","10"],"correct":0,"explain":"3 → 4 → 8 → 64."},{"q":"Hangisi doğrudur? (a) <code>int (*fp)(int) = [](int x){ return x * 3; };</code> (b) <code>int k = 2; int (*gp)(int) = [k](int x){ return x * k; };</code>","opts":["İkisi de derlenir","Yalnızca (a) derlenir","Yalnızca (b) derlenir","İkisi de derlenmez"],"correct":1,"explain":"Capture'sız lambda fonksiyon pointer'ına dönüşür. Capture'lı lambda veri taşıyamaz, bu yüzden düz fonksiyon pointer'ına dönüşemez ve derlenmez."}]}</script></div>
 
 <h3>✍️ Çözümlü Örnekler</h3>
@@ -318,24 +318,24 @@ std::cout &lt;&lt; byval() &lt;&lt; " " &lt;&lt; byref();
 </pre>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
-  <li><code>byval</code> oluşturulurken <code>a</code>'nın o anki değeri (1) closure içine <i>kopyalanır</i>.</li>
+  <li><code>byval</code> oluşturulurken <code>a</code>'nın o anki değeri (1) closure içine kopyalanır.</li>
   <li><code>byref</code>, <code>b</code> değişkeninin kendisine referans tutar.</li>
-  <li><code>a = 10</code> closure'daki kopyayı etkilemez; <code>b = 20</code> ise referans üzerinden görünür.</li>
+  <li><code>a = 10</code> closure'daki kopyayı etkilemez. <code>b = 20</code> ise referans üzerinden görünür.</li>
 </ol>
 <p><b>Sonuç:</b> <code>1 20</code></p>
-<div class="ozet-kutu"><b>Sık hata:</b> Kopya ile yakalanan değişkenin "canlı" olduğunu sanmak. Kopya, lambda'nın <i>oluşturulduğu</i> anın fotoğrafıdır; çağrıldığı anın değil.</div>
+<div class="ozet-kutu"><b>Sık hata:</b> Kopya ile yakalanan değişkenin canlı olduğunu sanmak. Kopya, lambda'nın oluşturulduğu anın değeridir. Çağrıldığı anın değeri değildir.</div>
 
 <h4>Örnek 2 (kolay) — <code>mutable</code> sayaç ve kopyalanan closure</h4>
 <p><b>Soru:</b> <code>auto c = [n = 0]() mutable { return ++n; }; auto c2 = c; c(); c();</code> sonrasında <code>c()</code> ve <code>c2()</code> ne döndürür?</p>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
-  <li><code>n = 0</code> bir init capture'dır: closure içinde <code>n</code> adlı üye değişken oluşturur.</li>
-  <li><code>c2 = c</code> anında closure nesnesi (içindeki <code>n = 0</code> ile) kopyalanır; artık iki bağımsız sayaç var.</li>
-  <li><code>c()</code> iki kez çağrılır → <code>c</code>'nin <code>n</code>'i 2 olur. Üçüncü <code>c()</code> → 3.</li>
-  <li><code>c2</code> hiç çağrılmamıştı → ilk çağrı 1 döndürür.</li>
+  <li><code>n = 0</code> bir init capture'dır. Closure içinde <code>n</code> adlı üye değişken oluşturur.</li>
+  <li><code>c2 = c</code> anında closure nesnesi kopyalanır. İçindeki <code>n = 0</code> de kopyalanır. Artık iki bağımsız sayaç vardır.</li>
+  <li><code>c()</code> iki kez çağrılır. <code>c</code> içindeki <code>n</code> 2 olur. Üçüncü <code>c()</code> çağrısı 3 döndürür.</li>
+  <li><code>c2</code> hiç çağrılmamıştı. İlk çağrı 1 döndürür.</li>
 </ol>
 <p><b>Sonuç:</b> <code>c() == 3</code>, <code>c2() == 1</code>.</p>
-<div class="ozet-kutu"><b>İpucu:</b> <code>mutable</code> olmadan <code>++n</code> derleme hatasıdır, çünkü <code>operator()</code> varsayılan olarak <code>const</code>'tur. Ayrıca lambda'yı değer ile bir algoritmaya geçirmek de onu kopyalar — sayaç orijinalde artmaz.</div>
+<div class="ozet-kutu"><b>İpucu:</b> <code>mutable</code> olmadan <code>++n</code> derleme hatasıdır. Çünkü <code>operator()</code> varsayılan olarak <code>const</code>'tur. Ayrıca lambda'yı değerle bir algoritmaya geçirmek onu kopyalar. Sayaç orijinalde artmaz.</div>
 
 <h4>Örnek 3 (orta) — <code>std::function</code> zinciri</h4>
 <p><b>Soru:</b> Bölüm 6'daki <code>ops</code> vektöründeki fonksiyonları sırayla aynı değişkene uygularsak (<code>v = f(v)</code>), <code>v = 3</code> ile başlayınca sonuç ne olur?</p>
@@ -345,12 +345,12 @@ std::cout &lt;&lt; byval() &lt;&lt; " " &lt;&lt; byref();
   <li><code>x * 2</code>: 4 → 8</li>
   <li><code>x * x</code>: 8 → 64</li>
 </ol>
-<p><b>Sonuç:</b> <code>64</code>. Üç farklı closure tipi tek bir <code>std::function&lt;int(int)&gt;</code> tipine "silinerek" aynı vektörde tutulabildi.</p>
-<div class="ozet-kutu"><b>Sık hata:</b> <code>std::vector&lt;decltype(lambda)&gt;</code> ile farklı lambda'ları aynı vektöre koymaya çalışmak. Her lambda ifadesinin tipi benzersizdir, iki "aynı görünen" lambda bile farklı tiptir.</div>
+<p><b>Sonuç:</b> <code>64</code>. Üç farklı closure tipi tek bir <code>std::function&lt;int(int)&gt;</code> tipine silinerek aynı vektörde tutulabildi.</p>
+<div class="ozet-kutu"><b>Sık hata:</b> <code>std::vector&lt;decltype(lambda)&gt;</code> ile farklı lambdaları aynı vektöre koymaya çalışmak. Her lambda ifadesinin tipi benzersizdir. Aynı görünen iki lambda bile farklı tiptir.</div>
 
 <h4>Örnek 4 (orta) — <code>std::variant</code> + <code>std::visit</code> ile tipe göre işlem</h4>
-<p><b>Soru:</b> <code>std::vector&lt;std::variant&lt;int,double,std::string&gt;&gt; vs{7, 2.5, std::string("abc")}</code> için int'leri 2 ile çarpan, double'ları 2'ye bölen, string'lerin uzunluğunu yazan bir ziyaretçi yaz.</p>
-<p><b>Adım adım çözüm:</b> Generic lambda içinde gerçek tipi <code>std::decay_t&lt;decltype(y)&gt;</code> ile alıp <code>if constexpr</code> ile dallanırız:</p>
+<p><b>Soru:</b> <code>std::vector&lt;std::variant&lt;int,double,std::string&gt;&gt; vs{7, 2.5, std::string("abc")}</code> için bir ziyaretçi yazın. Int değerleri 2 ile çarpsın. Double değerleri 2'ye bölsün. String değerlerin uzunluğunu yazsın.</p>
+<p><b>Adım adım çözüm:</b> Generic lambda içinde gerçek tipi <code>std::decay_t&lt;decltype(y)&gt;</code> ile alırız. Sonra <code>if constexpr</code> ile dallanırız:</p>
 <pre>
 for (auto&amp; x : vs)
   std::visit([](auto&amp;&amp; y) {
@@ -361,37 +361,37 @@ for (auto&amp; x : vs)
   }, x);
 </pre>
 <p><b>Sonuç:</b> <code>int:14 double:1.25 string:3</code></p>
-<div class="ozet-kutu"><b>Sık hata:</b> <code>if constexpr</code> yerine düz <code>if</code> kullanmak: o zaman <code>y.size()</code> int için de derlenmeye çalışılır ve hata verir. <code>decay_t</code> unutulursa <code>T</code> referans tip olur (<code>int&amp;</code>) ve <code>is_same_v</code> hep false döner.</div>
+<div class="ozet-kutu"><b>Sık hata:</b> <code>if constexpr</code> yerine düz <code>if</code> kullanmak. Bu durumda <code>y.size()</code> int için de derlenmeye çalışılır ve hata verir. <code>decay_t</code> unutulursa <code>T</code> referans tip olur (<code>int&amp;</code>). Bu durumda <code>is_same_v</code> hep false döner.</div>
 
 <h4>Örnek 5 (zor) — Lambda'dan fonksiyon pointer'ına</h4>
 <p><b>Soru:</b> Hangisi derlenir? (a) <code>int (*fp)(int) = [](int x){ return x * 3; };</code> (b) <code>int k = 2; int (*gp)(int) = [k](int x){ return x * k; };</code> Derlenenin <code>fp(4)</code> değeri nedir?</p>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
-  <li>(a) capture'sızdır; closure'un durumu yoktur, bu yüzden derleyici örtük bir fonksiyon pointer dönüşümü sağlar → derlenir; <code>fp(4) = 12</code>.</li>
-  <li>(b) <code>k</code>'yı yakalar; closure nesnesi veri taşır. Düz fonksiyon pointer'ı bu veriyi taşıyamaz → <b>derleme hatası</b>.</li>
-  <li>Dönüşümü açıkça zorlamak için tekli <code>+</code> kullanılabilir: <code>auto p = +[](int x){ return x - 1; };</code> → <code>p</code>'nin tipi <code>int(*)(int)</code>, <code>p(4) = 3</code>.</li>
+  <li>(a) capture'sızdır. Closure'un durumu yoktur. Derleyici örtük bir fonksiyon pointer dönüşümü yapar. Derlenir ve <code>fp(4) = 12</code> olur.</li>
+  <li>(b) <code>k</code>'yı yakalar. Closure nesnesi veri taşır. Düz fonksiyon pointer'ı bu veriyi taşıyamaz. Bu yüzden <b>derleme hatası</b> oluşur.</li>
+  <li>Dönüşümü açıkça zorlamak için tekli <code>+</code> kullanılabilir: <code>auto p = +[](int x){ return x - 1; };</code>. <code>p</code>'nin tipi <code>int(*)(int)</code> olur. <code>p(4) = 3</code>.</li>
 </ol>
-<p><b>Sonuç:</b> Yalnızca (a) derlenir, <code>fp(4) == 12</code>.</p>
-<div class="ozet-kutu"><b>İpucu:</b> C API'lerine (ör. <code>qsort</code>, <code>atexit</code>) yalnızca capture'sız lambda verilebilir. Durum taşıman gerekiyorsa API'nin <code>void* user_data</code> parametresini kullan.</div>
+<p><b>Sonuç:</b> Yalnızca (a) derlenir. <code>fp(4) == 12</code>.</p>
+<div class="ozet-kutu"><b>İpucu:</b> C API'lerine, örneğin <code>qsort</code> ve <code>atexit</code>'e, yalnızca capture'sız lambda verilebilir. Durum taşımanız gerekiyorsa API'nin <code>void* user_data</code> parametresini kullanın.</div>
 
 <h3>🎓 Hafta 8 Alıştırmaları</h3>
 <ol>
-  <li>Bir lambda yaz: <code>[counter = 0]() mutable</code> ile çağrı sayısını döndür.
-    <details><summary>Cevabı göster</summary><code>auto say = [counter = 0]() mutable { return ++counter; };</code> — üç çağrı 1, 2, 3 döndürür (Örnek 2).</details></li>
-  <li><code>generic lambda</code> ile <code>add(auto, auto)</code> yaz; int, double, string ile test et.
-    <details><summary>Cevabı göster</summary><code>auto add = [](auto a, auto b){ return a + b; };</code> → <code>add(1,2)==3</code>, <code>add(1.5,2.5)==4.0</code>, <code>add(std::string("ab"), std::string("cd"))=="abcd"</code>. Dikkat: <code>add("ab","cd")</code> derlenmez (iki <code>const char*</code> toplanamaz).</details></li>
-  <li><code>std::function</code> ile event callback listesi tut; farklı türde 5 lambda ekle, hepsini çağır.
-    <details><summary>Cevabı göster</summary><code>std::vector&lt;std::function&lt;void(int)&gt;&gt; cbs;</code> → <code>cbs.push_back([](int e){...});</code> ile capture'sız, kopya/ref capture'lı, mutable ve generic lambda'lar eklenebilir; <code>for (auto&amp; f : cbs) f(olay);</code> ile çağrılır.</details></li>
-  <li>Custom type erasure sınıfı yaz — <code>AnyShape</code>: hem <code>Circle</code> hem <code>Square</code> kabul edip <code>area()</code> çağırsın.
-    <details><summary>Cevabı göster</summary>Bölüm 7'deki <code>AnyCallable</code> iskeleti: <code>Concept</code>'te <code>virtual double area() const = 0;</code>, <code>Model&lt;T&gt;</code>'de <code>double area() const override { return obj.area(); }</code>. <code>Circle</code>/<code>Square</code> ortak bir taban sınıftan türemek zorunda değildir — yalnızca <code>area()</code> üyesi olması yeter.</details></li>
-  <li><code>std::variant</code> + <code>std::visit</code> ile basit hesap makinesi yaz.
-    <details><summary>Cevabı göster</summary>Ör. <code>using Op = std::variant&lt;Add, Sub, Mul, Div&gt;;</code> her struct iki sayı tutar; <code>std::visit</code> içindeki generic lambda <code>if constexpr</code> ile işlemi seçer (Örnek 4). Bölmede sıfıra bölmeyi kontrol et.</details></li>
-  <li><code>std::function</code> vs template parameter performans benchmark'i (1M çağrı).
-    <details><summary>Cevabı göster</summary><code>std::chrono::steady_clock</code> ile ölç, <code>-O2</code> ile derle. Template sürümü genelde inline edildiği için belirgin şekilde hızlıdır; fark gövde küçüldükçe büyür. Sonucu kullan (ör. toplamı yazdır), yoksa derleyici döngüyü tamamen silebilir.</details></li>
-  <li>IIFE pattern ile <code>const std::vector&lt;int&gt; v</code>'yi karmaşık başlat.
+  <li>Bir lambda yazın: <code>[counter = 0]() mutable</code> ile çağrı sayısını döndürsün.
+    <details><summary>Cevabı göster</summary><code>auto say = [counter = 0]() mutable { return ++counter; };</code> üç çağrıda sırasıyla 1, 2, 3 döndürür (Örnek 2).</details></li>
+  <li><code>generic lambda</code> ile <code>add(auto, auto)</code> yazın. int, double ve string ile test edin.
+    <details><summary>Cevabı göster</summary><code>auto add = [](auto a, auto b){ return a + b; };</code> → <code>add(1,2)==3</code>, <code>add(1.5,2.5)==4.0</code>, <code>add(std::string("ab"), std::string("cd"))=="abcd"</code>. Dikkat: <code>add("ab","cd")</code> derlenmez. İki <code>const char*</code> toplanamaz.</details></li>
+  <li><code>std::function</code> ile olay callback listesi tutun. Farklı türde 5 lambda ekleyin ve hepsini çağırın.
+    <details><summary>Cevabı göster</summary><code>std::vector&lt;std::function&lt;void(int)&gt;&gt; cbs;</code> ile başlayın. <code>cbs.push_back([](int e){...});</code> ile capture'sız, kopya veya referans capture'lı, mutable ve generic lambdalar ekleyin. <code>for (auto&amp; f : cbs) f(olay);</code> ile çağırın.</details></li>
+  <li>Özel tip silme sınıfı yazın: <code>AnyShape</code>. Hem <code>Circle</code> hem <code>Square</code> kabul etsin ve <code>area()</code> çağırsın.
+    <details><summary>Cevabı göster</summary>Bölüm 7'deki <code>AnyCallable</code> iskeletini kullanın. <code>Concept</code> içinde <code>virtual double area() const = 0;</code> olsun. <code>Model&lt;T&gt;</code> içinde <code>double area() const override { return obj.area(); }</code> olsun. <code>Circle</code> ve <code>Square</code> ortak bir taban sınıftan türemek zorunda değildir. Yalnızca <code>area()</code> üyesi olmaları yeterlidir.</details></li>
+  <li><code>std::variant</code> ve <code>std::visit</code> ile basit bir hesap makinesi yazın.
+    <details><summary>Cevabı göster</summary>Örneğin <code>using Op = std::variant&lt;Add, Sub, Mul, Div&gt;;</code> kullanın. Her struct iki sayı tutar. <code>std::visit</code> içindeki generic lambda, <code>if constexpr</code> ile işlemi seçer (Örnek 4). Bölmede sıfıra bölmeyi kontrol edin.</details></li>
+  <li><code>std::function</code> ile template parametresi performansını ölçün (1 milyon çağrı).
+    <details><summary>Cevabı göster</summary><code>std::chrono::steady_clock</code> ile ölçün ve <code>-O2</code> ile derleyin. Template sürümü genelde inline edildiği için belirgin şekilde hızlıdır. Fark, gövde küçüldükçe büyür. Sonucu kullanın. Örneğin toplamı yazdırın. Aksi halde derleyici döngüyü tamamen silebilir.</details></li>
+  <li>IIFE deseni ile <code>const std::vector&lt;int&gt; v</code> değişkenini karmaşık şekilde başlatın.
     <details><summary>Cevabı göster</summary><code>const std::vector&lt;int&gt; v = []{ std::vector&lt;int&gt; t; for (int i = 1; i &lt;= 10; ++i) if (i % 3) t.push_back(i * i); return t; }();</code> → <code>{1, 4, 16, 25, 49, 64, 100}</code>.</details></li>
-  <li>godbolt'ta capture'sız lambda'nın fonksiyon pointer'ına dönüşümünü gör.
-    <details><summary>Cevabı göster</summary><code>int (*fp)(int) = [](int x){ return x * 3; };</code> yaz; çıktıda closure'un statik bir "invoker" fonksiyonu görülür ve <code>fp</code> onun adresini tutar. Capture eklersen dönüşüm satırı derleme hatası verir (Örnek 5).</details></li>
+  <li>godbolt'ta capture'sız lambda'nın fonksiyon pointer'ına dönüşümünü inceleyin.
+    <details><summary>Cevabı göster</summary><code>int (*fp)(int) = [](int x){ return x * 3; };</code> yazın. Çıktıda closure'un statik bir invoker fonksiyonu görülür. <code>fp</code> bu fonksiyonun adresini tutar. Capture eklerseniz dönüşüm satırı derleme hatası verir (Örnek 5).</details></li>
 </ol>
 
 
@@ -401,7 +401,7 @@ for (auto&amp; x : vs)
 </div>
 
           </div>
-        </article>
+</article>
       </div>
     </div>
 

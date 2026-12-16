@@ -127,7 +127,7 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> Batch Normalization (Ioffe &amp; Szegedy, 2015), her mini-batch'in aktivasyonlarını <b>çalışma sırasında</b> normalize eden bir katmandır. Ağırlık başlangıcının (Modül 10) tek seferlik tedbir olduğu yerde, BN aktivasyonun "sağlığını" <b>sürekli</b> koruyarak: (i) <b>2-10× daha hızlı</b> yakınsama, (ii) çok daha yüksek learning rate kullanma, (iii) init'e duyarlılığı azaltma sağlar. Bu modülde formülün tam türetimini, sayısal örneği, train/eval farkını, BN/LN/IN/GN karşılaştırmasını ve modern pratik tartışmaları (BN-ReLU vs ReLU-BN) işleyeceğiz.
+<b>Özet:</b> Batch Normalization (Ioffe ve Szegedy, 2015), her mini-batch'in aktivasyonlarını <b>çalışma sırasında</b> normalize eden bir katmandır. Modül 10'daki ağırlık başlangıcı tek seferlik bir önlemdir. BN ise aktivasyonun sağlığını <b>sürekli</b> korur. Sağladığı üç fayda: (i) <b>2-10 kat daha hızlı</b> yakınsama, (ii) çok daha yüksek learning rate kullanabilme, (iii) init'e duyarlılığın azalması. Bu modülde formülün tam türetimini, sayısal bir örneği, train ve eval farkını, BN/LN/IN/GN karşılaştırmasını ve modern tartışmaları (BN-ReLU ile ReLU-BN) işleyeceğiz.
 </div>
 
 <!-- ===================================================== -->
@@ -135,11 +135,11 @@
 <!-- ===================================================== -->
 <h2>11.1) Sorun: Internal Covariate Shift</h2>
 
-<div class="tip-box"><b>Terimler:</b> <b>Normalizasyon</b>: bir değerler kümesinden ortalamayı çıkarıp standart sapmaya bölerek ortalaması 0, varyansı 1 olan değerler elde etmek. <b>Mini-batch</b>: bir güncellemede birlikte işlenen $m$ örneklik grup. <b>Aktivasyon</b>: bir katmanın (aktivasyon fonksiyonu öncesi ya da sonrası) ürettiği ara çıktı.</div>
+<div class="tip-box"><b>Terimler:</b> <b>Normalizasyon</b>: bir değerler kümesinden ortalamayı çıkarıp standart sapmaya bölerek ortalaması 0 ve varyansı 1 olan değerler elde etmek. <b>Mini-batch</b>: bir güncellemede birlikte işlenen $m$ örneklik grup. <b>Aktivasyon</b>: bir katmanın (aktivasyon fonksiyonu öncesi ya da sonrası) ürettiği ara çıktı.</div>
 
-<p>Klasik istatistikte "covariate shift" = eğitim ve test verisinin dağılımı farklı. Ioffe-Szegedy bunu ağ <b>içine</b> taşıdı: <b>derin katmanın girdisi sürekli değişiyor</b>, çünkü önceki katmanların ağırlıkları her adımda değişiyor.</p>
+<p>Klasik istatistikte "covariate shift" terimi, eğitim ve test verisinin dağılımının farklı olmasını anlatır. Ioffe ve Szegedy bu kavramı ağın <b>içine</b> taşıdı. Derin katmanın girdisi sürekli değişir, çünkü önceki katmanların ağırlıkları her adımda değişir.</p>
 
-<p>Sonuç: 1. katman her adımda değiştiği için 5. katman sabit bir girdi dağılımına uyum sağlayamaz (hedef sürekli kaçar) → öğrenme yavaş ve dengesiz.</p>
+<p>Sonuç: 1. katman her adımda değiştiği için 5. katman sabit bir girdi dağılımına uyum sağlayamaz. Hedef sürekli kayar. Bu nedenle öğrenme yavaş ve dengesiz olur.</p>
 
 <div class="viz-card">
   <div class="viz-title">🌊 Şekil 1 — Internal Covariate Shift</div>
@@ -189,27 +189,28 @@
 </div>
 
 <div class="info-box">
-<b>Tarihsel düzeltme:</b> Santurkar et al. (2018), "How Does Batch Normalization Help Optimization?" makalesi BN'in faydasının "internal covariate shift"i azaltmaktan değil, <b>loss yüzeyini düzleştirmesinden</b> geldiğini gösterdi. Asıl mekanizma ne olursa olsun, sonuç değişmez: BN gerçekten işe yarıyor.
+<b>Tarihsel düzeltme:</b> Santurkar ve arkadaşları (2018), "How Does Batch Normalization Help Optimization?" makalesinde BN'in faydasının "internal covariate shift"i azaltmaktan gelmediğini gösterdi. Faydası loss yüzeyini düzleştirmesinden gelir. Asıl mekanizma ne olursa olsun, sonuç değişmez: BN işe yarar.
 </div>
 
 <!-- ===================================================== -->
 <!-- 11.2 BN FORMÜLÜ                                        -->
 <!-- ===================================================== -->
-<h2>11.2) BN Formülü: 4-Adımlı Algoritma</h2>
+<h2>11.2) BN Formülü: 4 Adımlı Algoritma</h2>
 
-<p>Mini-batch $\mathcal{B} = \{x_1, ..., x_m\}$, her bir özellik için ayrı uygulanır:</p>
+<p>Mini-batch $\mathcal{B} = \{x_1, ..., x_m\}$ için algoritma her özellik ayrı ayrı uygulanır:</p>
 
 $$\boxed{\;\begin{aligned}
 \mu_\mathcal{B} &= \tfrac{1}{m}\sum_{i=1}^m x_i \quad &&\text{(1) batch ortalaması} \\
 \sigma_\mathcal{B}^2 &= \tfrac{1}{m}\sum_{i=1}^m (x_i - \mu_\mathcal{B})^2 \quad &&\text{(2) batch varyansı} \\
 \hat x_i &= \dfrac{x_i - \mu_\mathcal{B}}{\sqrt{\sigma_\mathcal{B}^2 + \epsilon}} \quad &&\text{(3) normalize} \\
-y_i &= \gamma\, \hat x_i + \beta \quad &&\text{(4) ölçekle + kaydır}
+y_i &= \gamma\, \hat x_i + \beta \quad &&\text{(4) ölçekle ve kaydır}
 \end{aligned}\;}$$
 
-<p>$\gamma$ ve $\beta$ <b>öğrenilebilir</b> parametrelerdir (her özellik için ayrı). Bunlar olmasaydı normalize hep N(0,1) yapardı; ağ "lazımsa" normalize'i geri alıp orijinal ölçeği koruyabilmeli — $\gamma=\sigma$, $\beta=\mu$ ise birim dönüşüm. $\epsilon \approx 10^{-5}$ sayısal stabilite için.</p>
+<p>$\gamma$ ve $\beta$ <b>öğrenilebilir</b> parametrelerdir. Her özellik için ayrı tutulurlar. Bunlar olmasaydı normalize çıktı her zaman N(0,1) olurdu. Ağ gerekiyorsa normalizasyonu geri alıp orijinal ölçeği koruyabilmelidir. $\gamma=\sigma$ ve $\beta=\mu$ olduğunda dönüşüm birim dönüşüme eşit olur. $\epsilon \approx 10^{-5}$, sayısal kararlılık içindir.</p>
 
-<p><b>Sezgi — "çan eğrisine göre not":</b> Bir hoca, sınav zor geldiğinde notları sınıf ortalamasına ve dağılımına göre yeniden ölçeklendirir: ortalamanın kaç standart sapma üstündesin, ona bakar. Böylece sınavın o hafta zor ya da kolay olması (önceki katmanların ağırlıklarının o adımda nasıl değiştiği) notun anlamını bozmaz. Adım (3) tam olarak budur. Adım (4) ise "bu ders için ortalamayı 70, dağılımı 10 puan tutalım" diyen ve bu tercihleri ağın kendisinin öğrendiği bir ayardır.</p>
-<p><b>"Her özellik için ayrı" CNN'de ne demek?</b> Konvolüsyon katmanında bir kanal, görüntünün her konumunda aynı filtreyi uyguladığı için aynı "özelliği" ölçer. Bu yüzden BN, bir kanalın istatistiğini batch'teki <i>tüm örnekler ve tüm uzamsal konumlar</i> üzerinden hesaplar. Örneğin $B=32$ ve $16\times16$ boyutunda öznitelik haritası için her kanalın $\mu$ ve $\sigma^2$'si $32\cdot16\cdot16 = 8192$ değerden hesaplanır; 64 kanallı bir katmanda 64 ayrı $(\mu, \sigma^2, \gamma, \beta)$ dörtlüsü vardır. Tam bağlı katmanda ise her nöronun istatistiği yalnızca $B$ değerden çıkar — küçük batch'te BN'in tam bağlı katmanlarda daha çabuk bozulmasının bir nedeni budur.</p>
+<p><b>Adımların anlamı:</b> Adım (3), her değeri batch ortalamasına ve standart sapmasına göre ölçekler. Adım (4) ise ağın öğrendiği $\gamma$ ve $\beta$ değerleriyle ortalamayı ve ölçeği yeniden belirler. Bu iki parametre ağ tarafından eğitim sırasında ayarlanır.</p>
+
+<p><b>CNN'de "her özellik için ayrı" ne demek?</b> Konvolüsyon katmanında bir kanal, görüntünün her konumunda aynı filtreyi uygular. Bu nedenle bir kanal aynı özelliği ölçer. BN, bir kanalın istatistiğini batch'teki <i>tüm örnekler ve tüm uzamsal konumlar</i> üzerinden hesaplar. Örneğin $B=32$ ve $16\times16$ boyutunda öznitelik haritası için her kanalın $\mu$ ve $\sigma^2$ değeri $32\cdot16\cdot16 = 8192$ değerden hesaplanır. 64 kanallı bir katmanda 64 ayrı $(\mu, \sigma^2, \gamma, \beta)$ dörtlüsü vardır. Tam bağlı katmanda ise her nöronun istatistiği yalnızca $B$ değerden çıkar. Küçük batch'te BN'in tam bağlı katmanlarda daha çabuk bozulmasının nedeni budur.</p>
 
 <div class="viz-card">
   <div class="viz-title">⚙️ Şekil 2 — BN Algoritmasının Akışı</div>
@@ -262,7 +263,7 @@ y_i &= \gamma\, \hat x_i + \beta \quad &&\text{(4) ölçekle + kaydır}
 <!-- ===================================================== -->
 <h2>11.3) Tam Sayısal Simülasyon</h2>
 
-<p>Mini-batch $m=4$, tek özellik (kolaylık için): $x = (2.0,\ 4.0,\ 6.0,\ 8.0)$. $\gamma=1$, $\beta=0$, $\epsilon=0$ alalım.</p>
+<p>Mini-batch $m=4$ ve tek özellik olsun. Kolaylık için $x = (2.0,\ 4.0,\ 6.0,\ 8.0)$ alalım. $\gamma=1$, $\beta=0$ ve $\epsilon=0$ olsun.</p>
 
 <h3>Adım 1 — Ortalama</h3>
 $$\mu = \dfrac{2 + 4 + 6 + 8}{4} = \dfrac{20}{4} = 5.0$$
@@ -279,21 +280,21 @@ $$\hat x_3 = \dfrac{6 - 5}{2.236} = +0.447, \quad \hat x_4 = \dfrac{8 - 5}{2.236
 <p>$\bar{\hat x} = (-1.342 - 0.447 + 0.447 + 1.342)/4 = 0$ ✓</p>
 <p>$\mathrm{Var}(\hat x) = (1.802 + 0.2 + 0.2 + 1.802)/4 = 1.0$ ✓</p>
 
-<h3>Adım 5 — Ölçek + Shift</h3>
-<p>Eğitim ilerlerse $\gamma$ ve $\beta$ değişir. Diyelim ki bir noktada $\gamma=2.0$, $\beta=3.0$ öğrenildi:</p>
+<h3>Adım 5 — Ölçek + Kaydırma</h3>
+<p>Eğitim ilerledikçe $\gamma$ ve $\beta$ değişir. Diyelim ki bir noktada $\gamma=2.0$ ve $\beta=3.0$ öğrenildi:</p>
 $$y_1 = 2.0 \cdot (-1.342) + 3.0 = -2.684 + 3.0 = 0.316$$
 $$y_4 = 2.0 \cdot (+1.342) + 3.0 = 2.684 + 3.0 = 5.684$$
 
 <div class="success-box">
-<b>Anahtar gözlem:</b> Sonraki katmanın gördüğü dağılımın ortalama ve varyansı artık <b>önceki katmanın ağırlıklarından bağımsız</b> — sadece $\gamma, \beta$'ya bağlı (ağ kontrol eder). Orijinal makalenin "internal covariate shift"i azaltma iddiası budur (mekanizmanın gerçekte daha çok optimizasyonu kolaylaştırmak olduğu için 11.1'deki nota bak).
+<b>Anahtar gözlem:</b> Sonraki katmanın gördüğü dağılımın ortalaması ve varyansı artık <b>önceki katmanın ağırlıklarından bağımsızdır</b>. Yalnızca $\gamma$ ve $\beta$'ya bağlıdır ve bu değerleri ağ kontrol eder. Orijinal makalenin "internal covariate shift"i azaltma iddiası budur. Mekanizmanın gerçekte optimizasyonu kolaylaştırdığı için 11.1'deki nota bakın.
 </div>
 
 <!-- ===================================================== -->
 <!-- 11.4 TRAIN VS EVAL                                     -->
 <!-- ===================================================== -->
-<h2>11.4) Train vs Eval Mode: BN'in Çift Yüzü</h2>
+<h2>11.4) Train ve Eval Modu: BN'in İki Yüzü</h2>
 
-<p>BN'in "kirli sırrı": eğitim ve test farklı davranır.</p>
+<p>BN'in önemli bir özelliği vardır: eğitim ve test sırasında farklı davranır.</p>
 
 <table>
 <tr><th>Mod</th><th>$\mu, \sigma$ kaynağı</th><th>Davranış</th></tr>
@@ -301,15 +302,15 @@ $$y_4 = 2.0 \cdot (+1.342) + 3.0 = 2.684 + 3.0 = 5.684$$
 <tr><td>Eval</td><td>Eğitim boyunca biriktirilen <b>running average</b></td><td>Deterministik</td></tr>
 </table>
 
-<p>Eğitim sırasında BN şunu da yapar:</p>
+<p>Eğitim sırasında BN ayrıca şunu hesaplar:</p>
 
 $$\mu_{\text{running}} \leftarrow (1-\alpha)\, \mu_{\text{running}} + \alpha\, \mu_\mathcal{B}$$
 $$\sigma^2_{\text{running}} \leftarrow (1-\alpha)\, \sigma^2_{\text{running}} + \alpha\, \sigma^2_\mathcal{B}$$
 
-<p>Tipik momentum $\alpha = 0.1$. Test/inference zamanı bu running stats kullanılır.</p>
+<p>Tipik momentum $\alpha = 0.1$'dir. Test ve inference sırasında running istatistikler kullanılır.</p>
 
 <div class="danger-box">
-<b>Sık yapılan hata:</b> <code>model.eval()</code> çağırmamak. Test sırasında ağ hâlâ train modundaysa, mini-batch'lik istatistik kullanır → küçük batch'te dağılım güvenilmez → tahminler tutarsız. <b>Inference öncesi mutlaka</b> <code>model.eval()</code>!
+<b>Sık yapılan hata:</b> <code>model.eval()</code> çağırmamak. Test sırasında ağ hâlâ train modundaysa, mini-batch istatistiğini kullanır. Küçük batch'te dağılım güvenilir değildir ve tahminler tutarsız olur. <b>Inference öncesi mutlaka</b> <code>model.eval()</code> çağırın.
 </div>
 
 <!-- ===================================================== -->
@@ -361,11 +362,11 @@ $$\sigma^2_{\text{running}} \leftarrow (1-\alpha)\, \sigma^2_{\text{running}} + 
 
 <table>
 <tr><th>Fayda</th><th>Açıklama</th></tr>
-<tr><td>Yüksek learning rate</td><td>BN yüzeyi düzleştirir → η 5-10× artırılabilir</td></tr>
-<tr><td>Init duyarlılığı azalır</td><td>Aktivasyonlar her katmanda yeniden normalize edilir → He / Xavier seçimi daha az kritik hâle gelir</td></tr>
-<tr><td>Hafif düzenleyici (regularizer)</td><td>Mini-batch gürültüsü dropout-benzeri etki</td></tr>
-<tr><td>Vanishing gradient azalır</td><td>Aktivasyonlar doygunluk bölgesinde kalmaz</td></tr>
-<tr><td>2-10× hızlı yakınsama</td><td>Yukarıdakilerin birleşimi</td></tr>
+<tr><td>Yüksek learning rate</td><td>BN yüzeyi düzleştirir. η 5-10 kat artırılabilir.</td></tr>
+<tr><td>Init duyarlılığı azalır</td><td>Aktivasyonlar her katmanda yeniden normalize edilir. He veya Xavier seçimi daha az kritik olur.</td></tr>
+<tr><td>Hafif düzenleyici (regularizer)</td><td>Mini-batch gürültüsü dropout benzeri bir etki yaratır.</td></tr>
+<tr><td>Vanishing gradyan azalır</td><td>Aktivasyonlar doygunluk bölgesinde kalmaz.</td></tr>
+<tr><td>2-10 kat hızlı yakınsama</td><td>Yukarıdaki faydaların birleşimi.</td></tr>
 </table>
 
 <!-- ===================================================== -->
@@ -373,39 +374,39 @@ $$\sigma^2_{\text{running}} \leftarrow (1-\alpha)\, \sigma^2_{\text{running}} + 
 <!-- ===================================================== -->
 <h2>11.6) BN'in Akrabaları: LN, IN, GN, RMSNorm</h2>
 
-<h3>Layer Normalization (Ba et al. 2016)</h3>
+<h3>Layer Normalization (Ba ve arkadaşları, 2016)</h3>
 
-<p>BN: batch boyutu üzerinden ortalama. <b>LN: özellik boyutu üzerinden</b>. Her örnek <i>kendi</i> aktivasyonlarından normalize olur — batch'ten bağımsız!</p>
+<p>BN ortalamayı batch boyutu üzerinden alır. <b>LN ise özellik boyutu üzerinden alır.</b> Her örnek kendi aktivasyonlarından normalize olur. Yani batch'ten bağımsızdır.</p>
 
-<p>Bu özellik LN'i Transformer için ideal yapar: küçük batch (B=1) çalışır, RNN'de zaman adımı boyu sabit, dağıtık eğitimde batch istatistiği problemi yok.</p>
+<p>Bu özellik LN'i Transformer için uygun yapar. Küçük batch ile (B=1) çalışır. RNN'de zaman adımı boyunca sabit kalır. Dağıtık eğitimde batch istatistiği sorunu yoktur.</p>
 
 $$\mu_i = \tfrac{1}{H}\sum_{j=1}^{H} x_{ij}, \qquad \sigma_i^2 = \tfrac{1}{H}\sum_{j=1}^{H} (x_{ij} - \mu_i)^2$$
 
-<p>($H$ özellik sayısı, $i$ örnek indeksi).</p>
+<p>($H$ özellik sayısı, $i$ örnek indeksidir.)</p>
 
-<h3>Instance Normalization (Ulyanov et al. 2017)</h3>
+<h3>Instance Normalization (Ulyanov ve arkadaşları, 2017)</h3>
 
-<p>Her örnek + her kanal için ayrı normalize. Style transfer'de standart — stilin "anlık" istatistiğini siler.</p>
+<p>Her örnek ve her kanal için ayrı normalize eder. Style transfer'de standarttır. Stilin anlık istatistiğini siler.</p>
 
-<h3>Group Normalization (Wu &amp; He, 2018)</h3>
+<h3>Group Normalization (Wu ve He, 2018)</h3>
 
-<p>Kanalları $G$ gruba böl, her grup içinde normalize. BN'in batch zayıflığını çözer (B=2'de çalışır), küçük detection/segmentation için ideal.</p>
+<p>Kanalları $G$ gruba böler. Her grup içinde normalize eder. BN'in batch zayıflığını çözer (B=2 ile çalışır). Küçük detection ve segmentation için idealdir.</p>
 
-<h3>RMSNorm (Zhang &amp; Sennrich, 2019)</h3>
+<h3>RMSNorm (Zhang ve Sennrich, 2019)</h3>
 
-<p>LN'nin sadeleştirilmiş hâli — sadece ölçek normalize, ortalama çıkartma yok:</p>
+<p>LN'nin sadeleştirilmiş halidir. Yalnızca ölçeği normalize eder. Ortalama çıkarmaz:</p>
 
 $$y_{ij} = \dfrac{x_{ij}}{\sqrt{\tfrac{1}{H}\sum_{k=1}^{H} x_{ik}^2 + \epsilon}} \cdot \gamma_j$$
 
-<p>Ortalama hesabı ve $\beta$ olmadığı için daha az işlem yapar (makalede normalizasyon katmanında %7–64 hızlanma raporlanır), performans pratikte LN ile aynı. <b>LLaMA, Mistral, Gemma</b> gibi modern LLM'lerin tercihi.</p>
+<p>Ortalama hesabı ve $\beta$ olmadığı için daha az işlem yapar. Makalede normalizasyon katmanında %7-64 hızlanma raporlanır. Performans pratikte LN ile aynıdır. <b>LLaMA, Mistral ve Gemma</b> gibi modern LLM'ler bunu tercih eder.</p>
 
 <table>
 <tr><th>Şema</th><th>Hangi eksen?</th><th>Batch'e bağlı?</th><th>Tipik kullanım</th></tr>
-<tr><td>BatchNorm (BN)</td><td>B, H, W (kanal başına)</td><td>EVET</td><td>CNN — ResNet, VGG</td></tr>
+<tr><td>BatchNorm (BN)</td><td>B, H, W (kanal başına)</td><td>EVET</td><td>CNN: ResNet, VGG</td></tr>
 <tr><td>LayerNorm (LN)</td><td>C, H, W (örnek başına)</td><td>HAYIR</td><td>Transformer, RNN</td></tr>
-<tr><td>InstanceNorm (IN)</td><td>H, W (örnek+kanal)</td><td>HAYIR</td><td>Style transfer, GAN</td></tr>
-<tr><td>GroupNorm (GN)</td><td>C/G kanal + H, W (örnek başına)</td><td>HAYIR</td><td>Detection (küçük B)</td></tr>
-<tr><td>RMSNorm</td><td>C (sadece ölçek)</td><td>HAYIR</td><td>Modern LLM (LLaMA)</td></tr>
+<tr><td>InstanceNorm (IN)</td><td>H, W (örnek ve kanal)</td><td>HAYIR</td><td>Style transfer, GAN</td></tr>
+<tr><td>GroupNorm (GN)</td><td>C/G kanal ve H, W (örnek başına)</td><td>HAYIR</td><td>Detection (küçük B)</td></tr>
+<tr><td>RMSNorm</td><td>C (yalnızca ölçek)</td><td>HAYIR</td><td>Modern LLM (LLaMA)</td></tr>
 </table>
 
 <!-- ===================================================== -->
@@ -415,9 +416,9 @@ $$y_{ij} = \dfrac{x_{ij}}{\sqrt{\tfrac{1}{H}\sum_{k=1}^{H} x_{ik}^2 + \epsilon}}
 
 <p>Klasik sıralama: <b>Conv → BN → ReLU</b> (orijinal makale).</p>
 
-<p>Alternatif: <b>Conv → ReLU → BN</b>. Empirik olarak ikisi de çalışır, fark küçük.</p>
+<p>Alternatif: <b>Conv → ReLU → BN</b>. Deneysel olarak ikisi de çalışır. Fark küçüktür.</p>
 
-<p>Modern (pre-activation): <b>BN → ReLU → Conv</b> — He et al. 2016, ResNet v2. Skip connection'lı mimaride %0.5-1 daha iyi.</p>
+<p>Modern (pre-activation) sıralama: <b>BN → ReLU → Conv</b>. He ve arkadaşları (2016), ResNet v2 ile önerdi. Skip connection'lı mimaride %0.5-1 daha iyi sonuç verir.</p>
 
 <div class="viz-card">
   <div class="viz-title">🔀 Şekil 4 — BN Yerleştirme Tartışması</div>
@@ -471,10 +472,10 @@ $$y_{ij} = \dfrac{x_{ij}}{\sqrt{\tfrac{1}{H}\sum_{k=1}^{H} x_{ik}^2 + \epsilon}}
 <div class="warn-box">
 <b>BN'in zayıf yönleri:</b>
 <ul style="margin:6px 0 0 18px;">
-<li>Küçük batch (B&lt;16) → istatistik gürültülü, BN bozulur. Çözüm: GroupNorm.</li>
-<li>RNN'de zaman boyu çalışmaz (her t farklı dağılım). Çözüm: LayerNorm.</li>
-<li>Eğitim/test mod farkı bug kaynağı.</li>
-<li>Distributed training'te batch parçalanır → senkronize SyncBN gerekir.</li>
+<li>Küçük batch (B&lt;16) ile istatistik gürültülü olur ve BN bozulur. Çözüm: GroupNorm.</li>
+<li>RNN'de zaman boyunca çalışmaz, çünkü her t farklı dağılıma sahiptir. Çözüm: LayerNorm.</li>
+<li>Eğitim ve test modu farkı hata kaynağıdır.</li>
+<li>Dağıtık eğitimde batch parçalanır. Senkronize SyncBN gerekir.</li>
 </ul>
 </div>
 
@@ -535,7 +536,7 @@ with torch.no_grad():
 model = nn.SyncBatchNorm.convert_sync_batchnorm(model)</pre>
 
 <div class="tip-box">
-<b>Pratik kural:</b> BN'li conv layer'da <code>bias=False</code> yap — BN zaten $\beta$ öğreniyor, conv bias gereksiz parametre + hesap. Yıllarca yapılan ufak bir israftı; modern kütüphaneler bu kuralı vurgular.
+<b>Pratik kural:</b> BN'li conv katmanında <code>bias=False</code> kullanın. BN zaten $\beta$ öğrendiği için conv bias'ı gereksiz bir parametredir ve ek hesap yapar. Yıllarca küçük bir israf olarak yapıldı. Modern kütüphaneler bu kuralı vurgular.
 </div>
 
 <!-- ===================================================== -->
@@ -544,84 +545,84 @@ model = nn.SyncBatchNorm.convert_sync_batchnorm(model)</pre>
 <h2>✍️ Çözümlü Örnekler</h2>
 
 <h3>Örnek 1 (kolay) — $\gamma, \beta$ ile BN ileri geçişi</h3>
-<p><b>Soru:</b> Tek özellik, mini-batch $x = (1,\ 2,\ 6,\ 7)$, $\gamma = 0.5$, $\beta = 1$, $\epsilon = 10^{-5}$. BN çıktısını hesapla.</p>
+<p><b>Soru:</b> Tek özellik için mini-batch $x = (1,\ 2,\ 6,\ 7)$, $\gamma = 0.5$, $\beta = 1$ ve $\epsilon = 10^{-5}$. BN çıktısını hesaplayın.</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Ortalama: $\mu = (1+2+6+7)/4 = 16/4 = 4$</li>
 <li>Varyans: $\sigma^2 = \big((-3)^2 + (-2)^2 + 2^2 + 3^2\big)/4 = (9+4+4+9)/4 = 6.5$</li>
 <li>Payda: $\sqrt{6.5 + 10^{-5}} \approx 2.5495$</li>
 <li>Normalize: $\hat x = (-3, -2, 2, 3)/2.5495 = (-1.177,\ -0.784,\ 0.784,\ 1.177)$</li>
-<li>Ölçek + kaydır: $y = 0.5\,\hat x + 1 = (0.412,\ 0.608,\ 1.392,\ 1.588)$</li>
+<li>Ölçek ve kaydırma: $y = 0.5\,\hat x + 1 = (0.412,\ 0.608,\ 1.392,\ 1.588)$</li>
 </ol>
-<p><b>Sonuç:</b> $y \approx (0.41,\ 0.61,\ 1.39,\ 1.59)$; çıktının ortalaması $\beta = 1$, standart sapması $\gamma = 0.5$'tir.</p>
-<div class="warn-box"><b>Sık yapılan hata:</b> Varyansta $m-1 = 3$'e bölmek. BN, eğitimde normalize ederken <b>yanlı (biased)</b> varyansı ($1/m$) kullanır. (PyTorch running varyansı güncellerken ise yansız $m/(m-1)$ düzeltmeli versiyonu biriktirir: burada $6.5\cdot 4/3 = 8.67$.)</div>
+<p><b>Sonuç:</b> $y \approx (0.41,\ 0.61,\ 1.39,\ 1.59)$. Çıktının ortalaması $\beta = 1$, standart sapması $\gamma = 0.5$'tir.</p>
+<div class="warn-box"><b>Sık yapılan hata:</b> Varyansı $m-1 = 3$'e bölmek. BN eğitimde normalize ederken <b>yanlı (biased)</b> varyansı ($1/m$) kullanır. PyTorch running varyansı güncellerken yansız $m/(m-1)$ düzeltmeli versiyonu biriktirir. Burada $6.5\cdot 4/3 = 8.67$ olur.</div>
 
 <h3>Örnek 2 (kolay) — Running istatistiklerin güncellenmesi</h3>
-<p><b>Soru:</b> Başlangıçta $\mu_{\text{run}} = 0$, $\sigma^2_{\text{run}} = 1$ (PyTorch varsayılanı), $\alpha = 0.1$. Ardışık üç batch'in istatistikleri: $(\mu_\mathcal{B}, \sigma^2_\mathcal{B}) = (4, 2), (6, 3), (5, 2.5)$. Üç adım sonra running değerler nedir?</p>
-<p><b>Çözüm:</b> $\mu_{\text{run}} \leftarrow 0.9\,\mu_{\text{run}} + 0.1\,\mu_\mathcal{B}$ (varyans için aynı):</p>
+<p><b>Soru:</b> Başlangıçta $\mu_{\text{run}} = 0$, $\sigma^2_{\text{run}} = 1$ (PyTorch varsayılanı) ve $\alpha = 0.1$. Ardışık üç batch'in istatistikleri: $(\mu_\mathcal{B}, \sigma^2_\mathcal{B}) = (4, 2), (6, 3), (5, 2.5)$. Üç adım sonra running değerler nedir?</p>
+<p><b>Çözüm:</b> $\mu_{\text{run}} \leftarrow 0.9\,\mu_{\text{run}} + 0.1\,\mu_\mathcal{B}$. Varyans için aynı işlem uygulanır:</p>
 <table>
 <tr><th>Adım</th><th>$\mu_{\text{run}}$</th><th>$\sigma^2_{\text{run}}$</th></tr>
 <tr><td>1</td><td>$0.9\cdot 0 + 0.4 = 0.40$</td><td>$0.9\cdot 1 + 0.2 = 1.10$</td></tr>
 <tr><td>2</td><td>$0.36 + 0.6 = 0.96$</td><td>$0.99 + 0.3 = 1.29$</td></tr>
 <tr><td>3</td><td>$0.864 + 0.5 = 1.364$</td><td>$1.161 + 0.25 = 1.411$</td></tr>
 </table>
-<p><b>Sonuç:</b> $\mu_{\text{run}} = 1.364$, $\sigma^2_{\text{run}} = 1.411$ — gerçek ortalamadan (~5) hâlâ çok uzak.</p>
-<div class="tip-box"><b>İpucu:</b> EMA'nın gerçek değere oturması için birkaç on adım gerekir ($0.9^{k}$ küçülmeli). Çok kısa eğitilmiş veya az adım görmüş bir BN modeli eval modunda kötü sonuç verebilir; nedeni budur.</div>
+<p><b>Sonuç:</b> $\mu_{\text{run}} = 1.364$ ve $\sigma^2_{\text{run}} = 1.411$. Bu değerler gerçek ortalamadan (~5) hâlâ çok uzaktır.</p>
+<div class="tip-box"><b>İpucu:</b> EMA'nın gerçek değere yaklaşması için birkaç on adım gerekir ($0.9^{k}$ küçülmelidir). Çok kısa eğitilmiş veya az adım görmüş bir BN modeli eval modunda kötü sonuç verebilir. Nedeni budur.</div>
 
 <h3>Örnek 3 (orta) — Eval modunda BN çıktısı</h3>
-<p><b>Soru:</b> Eğitim bitti: $\mu_{\text{run}} = 5$, $\sigma^2_{\text{run}} = 4$, $\gamma = 2$, $\beta = 0.5$. Test örneği $x = 8$ için BN çıktısı (eval modunda) nedir? Aynı örnek tek başına train modunda verilseydi ne olurdu?</p>
+<p><b>Soru:</b> Eğitim bitti: $\mu_{\text{run}} = 5$, $\sigma^2_{\text{run}} = 4$, $\gamma = 2$ ve $\beta = 0.5$. Test örneği $x = 8$ için eval modunda BN çıktısı nedir? Aynı örnek tek başına train modunda verilseydi ne olurdu?</p>
 <p><b>Çözüm:</b> Eval: $y = 2\cdot\dfrac{8 - 5}{\sqrt{4 + 10^{-5}}} + 0.5 = 2\cdot 1.5 + 0.5 = 3.5$.<br>
-Train modunda ve batch boyutu 1: $\mu_\mathcal{B} = 8$, $\sigma^2_\mathcal{B} = 0$ → $\hat x = 0/\sqrt{\epsilon} = 0$ → $y = \beta = 0.5$. Girdi ne olursa olsun çıktı hep 0.5!</p>
-<p><b>Sonuç:</b> Eval: 3.5; train (B=1): 0.5 (bilgi tamamen kaybolur). PyTorch, eğitimde kanal başına tek değer kalan durumda hata bile verir.</p>
-<div class="danger-box"><b>Sık yapılan hata:</b> Inference'ta <code>model.eval()</code>'ü unutmak. Bu örnek neden tehlikeli olduğunu sayıyla gösteriyor. Değerlendirmeden sonra eğitime dönerken de <code>model.train()</code> çağırmayı unutma.</div>
+Train modunda ve batch boyutu 1 iken: $\mu_\mathcal{B} = 8$ ve $\sigma^2_\mathcal{B} = 0$. Bu durumda $\hat x = 0/\sqrt{\epsilon} = 0$ ve $y = \beta = 0.5$. Girdi ne olursa olsun çıktı her zaman 0.5 olur.</p>
+<p><b>Sonuç:</b> Eval: 3.5. Train (B=1): 0.5. Bilgi tamamen kaybolur. PyTorch, eğitimde kanal başına tek değer kaldığında hata verir.</p>
+<div class="danger-box"><b>Sık yapılan hata:</b> Inference sırasında <code>model.eval()</code> çağırmayı unutmak. Bu örnek, bunun neden tehlikeli olduğunu sayılarla gösteriyor. Değerlendirmeden sonra eğitime dönerken de <code>model.train()</code> çağırmayı unutmayın.</div>
 
 <h3>Örnek 4 (orta) — Aynı matriste BN ve LN farkı</h3>
-<p><b>Soru:</b> Batch = 2 örnek, 3 özellik: $X = \begin{pmatrix}1 & 2 & 3\\ 10 & 20 & 30\end{pmatrix}$. ($\gamma=1, \beta=0, \epsilon=0$) BN ve LN çıktılarını bul.</p>
+<p><b>Soru:</b> Batch = 2 örnek ve 3 özellik var: $X = \begin{pmatrix}1 & 2 & 3\\ 10 & 20 & 30\end{pmatrix}$. ($\gamma=1, \beta=0, \epsilon=0$) BN ve LN çıktılarını bulun.</p>
 <p><b>Çözüm:</b></p>
 <ul>
-<li><b>BN (her sütun/özellik, batch üzerinden):</b> 1. sütun $(1,10)$: $\mu = 5.5$, $\sigma^2 = 20.25$, $\sigma = 4.5$ → $(-1, +1)$. Diğer sütunlar da aynı mantıkla $(-1, +1)$ verir.
+<li><b>BN (her sütun, yani her özellik, batch üzerinden):</b> 1. sütun $(1,10)$ için $\mu = 5.5$, $\sigma^2 = 20.25$, $\sigma = 4.5$. Sonuç $(-1, +1)$. Diğer sütunlar da aynı mantıkla $(-1, +1)$ verir.
 $$\text{BN}(X) = \begin{pmatrix}-1 & -1 & -1\\ 1 & 1 & 1\end{pmatrix}$$</li>
-<li><b>LN (her satır/örnek, özellikler üzerinden):</b> 1. satır: $\mu = 2$, $\sigma^2 = 2/3$, $\sigma = 0.8165$ → $(-1.225,\ 0,\ 1.225)$. 2. satır: $\mu = 20$, $\sigma^2 = 66.67$ → yine $(-1.225,\ 0,\ 1.225)$.
+<li><b>LN (her satır, yani her örnek, özellikler üzerinden):</b> 1. satır için $\mu = 2$, $\sigma^2 = 2/3$, $\sigma = 0.8165$. Sonuç $(-1.225,\ 0,\ 1.225)$. 2. satır için $\mu = 20$ ve $\sigma^2 = 66.67$. Sonuç yine $(-1.225,\ 0,\ 1.225)$.
 $$\text{LN}(X) = \begin{pmatrix}-1.225 & 0 & 1.225\\ -1.225 & 0 & 1.225\end{pmatrix}$$</li>
 </ul>
-<p><b>Sonuç:</b> BN "bu örnek batch'teki diğerlerine göre nerede?" sorusunu, LN "bu özellik aynı örneğin diğer özelliklerine göre nerede?" sorusunu cevaplar. LN, ikinci satırın 10× büyük ölçeğini tamamen siler.</p>
-<div class="tip-box"><b>İpucu:</b> Hangi eksende ortalama alındığını hatırlamak için: BN → <b>sütun</b> (batch boyunca), LN → <b>satır</b> (örnek içinde). LN, B=1'de bile çalışır; BN çalışmaz (Örnek 3).</div>
+<p><b>Sonuç:</b> BN, "bu örnek batch'teki diğerlerine göre nerede?" sorusunu yanıtlar. LN ise "bu örnek, kendi diğer özelliklerine göre nerede?" sorusunu yanıtlar. LN, ikinci satırın 10 kat büyük ölçeğini tamamen siler.</p>
+<div class="tip-box"><b>İpucu:</b> Hangi eksende ortalama alındığını hatırlamak için: BN için <b>sütun</b> (batch boyunca), LN için <b>satır</b> (örnek içinde). LN, B=1 iken bile çalışır. BN çalışmaz (Örnek 3).</div>
 
 <h3>Örnek 5 (zor) — Parametre sayımı ve <code>bias=False</code></h3>
-<p><b>Soru:</b> <code>Conv2d(64, 128, kernel_size=3)</code> + <code>BatchNorm2d(128)</code>. (a) Conv'un bias'lı ve bias'sız parametre sayısı? (b) BN'in öğrenilebilir parametre ve buffer sayısı? (c) Conv bias'ı neden gereksizdir?</p>
+<p><b>Soru:</b> <code>Conv2d(64, 128, kernel_size=3)</code> ve <code>BatchNorm2d(128)</code>. (a) Conv'un bias'lı ve bias'sız parametre sayısı nedir? (b) BN'in öğrenilebilir parametre ve buffer sayısı nedir? (c) Conv bias'ı neden gereksizdir?</p>
 <p><b>Çözüm:</b></p>
 <ol type="a">
-<li>Ağırlık: $128 \cdot 64 \cdot 3 \cdot 3 = 73\,728$. Bias ile $+128$ → $73\,856$; <code>bias=False</code> ile $73\,728$.</li>
-<li>BN öğrenilebilir: $\gamma$ ve $\beta$ kanal başına → $2\cdot 128 = 256$. Buffer (öğrenilmez): <code>running_mean</code>, <code>running_var</code> → $256$ (+ 1 adet <code>num_batches_tracked</code>).</li>
-<li>Conv çıktısına sabit $b$ eklensin: $z + b$. BN ortalamayı çıkarır: $(z+b) - (\mu_z + b) = z - \mu_z$. Yani $b$ normalize adımında <b>tamamen silinir</b>; kaydırma işini zaten $\beta$ yapar.</li>
+<li>Ağırlık: $128 \cdot 64 \cdot 3 \cdot 3 = 73\,728$. Bias ile $+128$ gelir ve $73\,856$ olur. <code>bias=False</code> ile $73\,728$ olur.</li>
+<li>BN öğrenilebilir: $\gamma$ ve $\beta$ kanal başına. Yani $2\cdot 128 = 256$. Buffer (öğrenilmez): <code>running_mean</code> ve <code>running_var</code>, toplam $256$ (+ 1 adet <code>num_batches_tracked</code>).</li>
+<li>Conv çıktısına sabit $b$ eklensin: $z + b$. BN ortalamayı çıkarır: $(z+b) - (\mu_z + b) = z - \mu_z$. Yani $b$ normalize adımında <b>tamamen silinir</b>. Kaydırma işini zaten $\beta$ yapar.</li>
 </ol>
-<p><b>Sonuç:</b> (a) 73 856 / 73 728, (b) 256 parametre + 256 buffer, (c) bias BN tarafından iptal edilir.</p>
-<div class="warn-box"><b>Sık yapılan hata:</b> BN'in buffer'larını "parametre" sanmak. <code>sum(p.numel() for p in model.parameters())</code> yalnızca $\gamma, \beta$'yı sayar; running istatistikler <code>model.buffers()</code>'tadır ve gradyan almaz.</div>
+<p><b>Sonuç:</b> (a) 73 856 ve 73 728. (b) 256 parametre ve 256 buffer. (c) Bias, BN tarafından iptal edilir.</p>
+<div class="warn-box"><b>Sık yapılan hata:</b> BN'in buffer'larını "parametre" saymak. <code>sum(p.numel() for p in model.parameters())</code> yalnızca $\gamma$ ve $\beta$'yı sayar. Running istatistikler <code>model.buffers()</code> içindedir ve gradyan almaz.</div>
 
 <h3>Alıştırmalar</h3>
 <ol>
-<li>$x = (3, 3, 3, 3)$ batch'i için BN ($\epsilon = 10^{-5}$, $\gamma=1, \beta=0$) çıktısı nedir? $\epsilon$ olmasaydı ne olurdu?
-<details><summary>Cevabı göster</summary>$\mu = 3$, $\sigma^2 = 0$ → $\hat x = 0/\sqrt{10^{-5}} = 0$; çıktı $(0,0,0,0)$. $\epsilon$ olmasaydı $0/0$ → NaN.</details></li>
-<li>RMSNorm ile $x = (3, 4)$ vektörünü ($\gamma = 1$, $\epsilon \approx 0$) normalize et.
-<details><summary>Cevabı göster</summary>$\text{RMS} = \sqrt{(9+16)/2} = \sqrt{12.5} = 3.536$ → $y = (0.849,\ 1.131)$. Ortalama çıkarılmadığına dikkat (çıktı ortalaması 0 değil).</details></li>
-<li><code>GroupNorm(num_groups=8, num_channels=64)</code>: her grupta kaç kanal vardır? <code>num_groups=1</code> ve <code>num_groups=64</code> hangi normalizasyonlara denk gelir?
-<details><summary>Cevabı göster</summary>Grup başı 8 kanal. $G=1$ → LayerNorm (C,H,W üzerinden); $G=C=64$ → InstanceNorm.</details></li>
+<li>$x = (3, 3, 3, 3)$ batch'i için BN ($\epsilon = 10^{-5}$, $\gamma=1$, $\beta=0$) çıktısı nedir? $\epsilon$ olmasaydı ne olurdu?
+<details><summary>Cevabı göster</summary>$\mu = 3$ ve $\sigma^2 = 0$. Bu durumda $\hat x = 0/\sqrt{10^{-5}} = 0$. Çıktı $(0,0,0,0)$. $\epsilon$ olmasaydı $0/0$ olur ve sonuç NaN olurdu.</details></li>
+<li>RMSNorm ile $x = (3, 4)$ vektörünü ($\gamma = 1$, $\epsilon \approx 0$) normalize edin.
+<details><summary>Cevabı göster</summary>$\text{RMS} = \sqrt{(9+16)/2} = \sqrt{12.5} = 3.536$, yani $y = (0.849,\ 1.131)$. Ortalama çıkarılmadığına dikkat edin. Çıktının ortalaması 0 değildir.</details></li>
+<li><code>GroupNorm(num_groups=8, num_channels=64)</code> için her grupta kaç kanal vardır? <code>num_groups=1</code> ve <code>num_groups=64</code> hangi normalizasyonlara denk gelir?
+<details><summary>Cevabı göster</summary>Grup başına 8 kanal vardır. $G=1$ ise LayerNorm'dur (C, H, W üzerinden). $G=C=64$ ise InstanceNorm'dur.</details></li>
 </ol>
 
 <!-- ===================================================== -->
 <!-- BÖLÜM SONU                                             -->
 <!-- ===================================================== -->
 <h3>Sahada: Çıkarımda BN'i Konvolüsyona Gömmek</h3>
-<p>Eval modunda BN artık sabit sayılarla yapılan bir afin dönüşümdür: $y = \gamma\,(z-\mu_{\text{run}})/\sqrt{\sigma^2_{\text{run}}+\epsilon} + \beta$. Önündeki katman da afin olduğundan ($z = Wx + b$) ikisi tek bir katmanda birleştirilebilir (BN <i>folding</i>):</p>
+<p>Eval modunda BN sabit sayılarla yapılan bir afin dönüşümdür: $y = \gamma\,(z-\mu_{\text{run}})/\sqrt{\sigma^2_{\text{run}}+\epsilon} + \beta$. Önündeki katman da afindir ($z = Wx + b$). Bu nedenle ikisi tek bir katmanda birleştirilebilir. Bu işleme BN <i>folding</i> denir:</p>
 $$W' = \frac{\gamma}{\sqrt{\sigma^2_{\text{run}}+\epsilon}}\,W, \qquad b' = \frac{\gamma\,(b - \mu_{\text{run}})}{\sqrt{\sigma^2_{\text{run}}+\epsilon}} + \beta$$
-<p><b>Sayısal kontrol</b> (Örnek 3'ün değerleriyle, $\epsilon \approx 0$): $\mu_{\text{run}}=5$, $\sigma^2_{\text{run}}=4$, $\gamma=2$, $\beta=0.5$ ve önceki katman $z = 2x + 1$ olsun. $W' = (2/2)\cdot 2 = 2$, $b' = 2(1-5)/2 + 0.5 = -3.5$. $x = 3.5$ için: ayrı ayrı hesapta $z = 8$ ve BN çıktısı $3.5$; birleşik katmanda $2\cdot3.5 - 3.5 = 3.5$ ✓. Telefon veya gömülü cihazlara model aktaran araçlar bu birleştirmeyi rutin olarak yapar: BN katmanı çıkarımda tamamen ortadan kalkar, ek hesap ve bellek maliyeti sıfırlanır. Bu, aynı zamanda BN'in eğitimde "dinamik", çıkarımda ise "sabit" bir dönüşüm olduğunun en net göstergesidir.</p>
+<p><b>Sayısal kontrol</b> (Örnek 3'ün değerleriyle, $\epsilon \approx 0$): $\mu_{\text{run}}=5$, $\sigma^2_{\text{run}}=4$, $\gamma=2$, $\beta=0.5$ ve önceki katman $z = 2x + 1$ olsun. $W' = (2/2)\cdot 2 = 2$ ve $b' = 2(1-5)/2 + 0.5 = -3.5$. $x = 3.5$ için ayrı hesapta $z = 8$ ve BN çıktısı $3.5$'tir. Birleşik katmanda $2\cdot3.5 - 3.5 = 3.5$ elde edilir (doğrulandı). Modeli mobil veya gömülü cihazlara aktaran araçlar bu birleştirmeyi rutin olarak yapar. BN katmanı çıkarımda tamamen kalkar ve ek hesap ile bellek maliyeti sıfır olur. Bu durum, BN'in eğitimde dinamik, çıkarımda ise sabit bir dönüşüm olduğunu en açık gösterir.</p>
 
 <h3>Sık Yapılan Hatalar / Kavram Yanılgıları</h3>
 <ul>
-<li><b>"BN, aktivasyonları kalıcı olarak N(0,1) yapar."</b> Çıktının ortalaması ve std'si $\beta$ ve $\gamma$'dır; bunlar öğrenilir ve eğitim boyunca 0 ve 1'den uzaklaşabilir.</li>
-<li><b>Ön eğitimli modeli küçük batch'le ince ayarlarken BN'i train modunda bırakmak.</b> $B=2$–$4$ ile running istatistikler gürültülü batch değerleriyle bozulabilir. Yaygın çözüm BN katmanlarını dondurmak (eval modunda tutmak) veya GroupNorm kullanan bir model seçmektir.</li>
-<li><b>BN ile dropout'u aynı yerde rastgele sırayla kullanmak.</b> Dropout eğitimde aktivasyon varyansını değiştirir, eval'de değiştirmez; arkasından gelen BN'in running varyansı bu yüzden eval'deki gerçek varyansla uyuşmayabilir. Pratikte dropout genellikle BN'li bloklardan sonra, sınıflandırıcıya yakın yerlerde kullanılır.</li>
-<li><b>"LayerNorm, BatchNorm'un daha iyi versiyonudur."</b> Hangisinin daha iyi olduğu mimariye bağlıdır: CNN'lerde BN hâlâ yaygın ve güçlüdür, Transformer'larda ise LN/RMSNorm standarttır.</li>
+<li><b>"BN, aktivasyonları kalıcı olarak N(0,1) yapar."</b> Çıktının ortalaması ve std'si $\beta$ ve $\gamma$'dır. Bunlar öğrenilir ve eğitim boyunca 0 ve 1'den uzaklaşabilir.</li>
+<li><b>Önceden eğitilmiş modeli küçük batch ile ince ayar yaparken BN'i train modunda bırakmak.</b> $B=2$–$4$ ile running istatistikler gürültülü batch değerleriyle bozulabilir. Yaygın çözüm, BN katmanlarını dondurmak (eval modunda tutmak) ya da GroupNorm kullanan bir model seçmektir.</li>
+<li><b>BN ile dropout'u aynı yerde rastgele sırayla kullanmak.</b> Dropout eğitimde aktivasyon varyansını değiştirir, eval'de değiştirmez. Arkasından gelen BN'in running varyansı bu yüzden eval'deki gerçek varyansla uyuşmayabilir. Pratikte dropout genellikle BN'li bloklardan sonra, sınıflandırıcıya yakın yerlerde kullanılır.</li>
+<li><b>"LayerNorm, BatchNorm'un daha iyi versiyonudur."</b> Hangisinin daha iyi olduğu mimariye bağlıdır. CNN'lerde BN hâlâ yaygın ve güçlüdür. Transformer'larda ise LN veya RMSNorm standarttır.</li>
 </ul>
 
 <h2>📋 Bölüm Özeti</h2>
@@ -629,16 +630,16 @@ $$W' = \frac{\gamma}{\sqrt{\sigma^2_{\text{run}}+\epsilon}}\,W, \qquad b' = \fra
 <table>
 <tr><th>Konu</th><th>Anahtar formül</th><th>Yer</th></tr>
 <tr><td>BN ileri</td><td>$y = \gamma\,(x-\mu_\mathcal{B})/\sigma_\mathcal{B} + \beta$</td><td>Conv-BN-ReLU</td></tr>
-<tr><td>Train mode</td><td>$\mu, \sigma$ = mini-batch</td><td>fit aşaması</td></tr>
-<tr><td>Eval mode</td><td>$\mu, \sigma$ = running EMA</td><td>inference</td></tr>
-<tr><td>LayerNorm</td><td>özellik boyu üzerinden</td><td>Transformer</td></tr>
-<tr><td>InstanceNorm</td><td>örnek+kanal başına</td><td>Style transfer</td></tr>
-<tr><td>GroupNorm</td><td>kanal grupları</td><td>Küçük batch</td></tr>
-<tr><td>RMSNorm</td><td>sadece ölçek normalize</td><td>Modern LLM</td></tr>
+<tr><td>Train modu</td><td>$\mu, \sigma$ = mini-batch</td><td>Fit aşaması</td></tr>
+<tr><td>Eval modu</td><td>$\mu, \sigma$ = running EMA</td><td>Inference</td></tr>
+<tr><td>LayerNorm</td><td>Özellik boyutu üzerinden</td><td>Transformer</td></tr>
+<tr><td>InstanceNorm</td><td>Örnek ve kanal başına</td><td>Style transfer</td></tr>
+<tr><td>GroupNorm</td><td>Kanal grupları</td><td>Küçük batch</td></tr>
+<tr><td>RMSNorm</td><td>Yalnızca ölçek normalize edilir</td><td>Modern LLM</td></tr>
 </table>
 
 <div class="info-box">
-<b>Sonraki Bölüm:</b> Modül 12'de <b>Dropout ve Düzenleme</b>'ye geçeceğiz: rastgele nöron kapatma, L1/L2 ceza, early stopping — overfitting'i engellemenin teknikleri.
+<b>Sonraki Bölüm:</b> Modül 12'de <b>Dropout ve Düzenleme</b>'ye geçeceğiz. Rastgele nöron kapatma, L1 ve L2 ceza, early stopping konularını işleyeceğiz. Bunlar overfitting'i engellemenin teknikleridir.
 </div>
 
 <p style="margin-top:32px;">
@@ -650,7 +651,7 @@ $$W' = \frac{\gamma}{\sqrt{\sigma^2_{\text{run}}+\epsilon}}\,W, \qquad b' = \fra
 </p>
 
             </div>
-        </article>
+</article>
       </div>
     </div>
 

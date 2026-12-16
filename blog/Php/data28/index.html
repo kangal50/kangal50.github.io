@@ -152,24 +152,24 @@
 <b>🎯 Bu dersin hedefleri</b>
 <ul>
 <li>AJAX'ın ne olduğunu ve klasik form gönderiminden farkını açıklamak.</li>
-<li><code>fetch()</code> + <code>async/await</code> ve <code>FormData</code> ile sayfa yenilemeden PHP'ye veri (ve dosya) göndermek.</li>
-<li>PHP tarafında JSON yanıt üretmek; doğru HTTP durum kodlarıyla alan bazlı (inline) hata göstermek.</li>
-<li>CSRF token'ı başlıkla göndermek; <code>AbortController</code>, debounce ve yükleme ilerleme çubuğu kullanmak.</li>
+<li><code>fetch()</code> + <code>async/await</code> ve <code>FormData</code> ile sayfayı yenilemeden PHP'ye veri (ve dosya) göndermek.</li>
+<li>PHP tarafında JSON yanıt üretmek. Doğru HTTP durum kodlarıyla alan bazlı (inline) hata göstermek.</li>
+<li>CSRF token'ı başlıkla göndermek. <code>AbortController</code>, debounce ve yükleme ilerleme çubuğu kullanmak.</li>
 </ul>
 </div>
 
 <h3>1. AJAX nedir?</h3>
-<p><b>AJAX</b> (Asynchronous JavaScript and XML), tarayıcıdaki JavaScript'in sayfayı yeniden yüklemeden arka planda sunucuya HTTP isteği gönderip yanıtı işlemesidir. Adında XML geçse de bugün veri neredeyse her zaman <b>JSON</b> olarak taşınır. <b>Asenkron</b>, isteğin yanıtı beklenirken sayfanın donmaması, kullanıcının etkileşime devam edebilmesi demektir.</p>
+<p><b>AJAX</b> (Asynchronous JavaScript and XML), tarayıcıdaki JavaScript'in sayfayı yeniden yüklemeden sunucuya HTTP isteği göndermesidir. Yanıtı da JavaScript işler. Adında XML geçse de bugün veri neredeyse her zaman <b>JSON</b> olarak taşınır. <b>Asenkron</b> demek, yanıt beklenirken sayfanın donmaması ve kullanıcının işlemine devam edebilmesi demektir.</p>
 <table>
 <tr><th></th><th>Klasik form gönderimi</th><th>AJAX (fetch)</th></tr>
 <tr><td>Sayfa</td><td>Tamamen yeniden yüklenir</td><td>Yerinde kalır</td></tr>
 <tr><td>PHP'nin döndürdüğü</td><td>Tam HTML sayfası</td><td>Genelde küçük bir JSON</td></tr>
-<tr><td>Hata gösterimi</td><td>Sayfa yeniden çizilir, girilen değerler kaybolabilir</td><td>Yalnızca ilgili alanın altına mesaj</td></tr>
-<tr><td>JavaScript kapalıysa</td><td>Çalışır</td><td>Çalışmaz (bu yüzden form <code>action</code>'ı yedek olarak kalmalı)</td></tr>
+<tr><td>Hata gösterimi</td><td>Sayfa yeniden çizilir. Girilen değerler kaybolabilir.</td><td>Yalnızca ilgili alanın altında mesaj gösterilir</td></tr>
+<tr><td>JavaScript kapalıysa</td><td>Çalışır</td><td>Çalışmaz. Bu yüzden form <code>action</code> özniteliği yedek olarak kalmalıdır.</td></tr>
 </table>
 
 <div class="sezgi-kutu">
-<b>💡 Sezgi:</b> Klasik form, garsona sipariş verip tüm masanın yeniden kurulmasını beklemek gibidir. AJAX ise garsona küçük bir not iletmek gibidir: masa olduğu gibi kalır, yalnızca gelen tabak (veri) masaya eklenir.
+<b>💡 Not:</b> AJAX'ta sayfa değişmez. Sunucudan yalnızca gelen veri alınır ve sayfanın ilgili kısmı güncellenir.
 </div>
 
 <h3>2. Temel akış</h3>
@@ -213,9 +213,9 @@ form.addEventListener("submit", async (e) =&gt; {
   }
 });</code></pre>
 <ul>
-<li><code>fetch</code> bir <b>Promise</b> (ileride tamamlanacak işlemi temsil eden nesne) döndürür; <code>await</code> sonucu bekler.</li>
-<li><b>Önemli:</b> <code>fetch</code> 400/422/500 gibi HTTP hatalarında <b>hata fırlatmaz</b>; yalnızca ağ hatasında fırlatır. Durumu <code>yanit.ok</code> (200–299 arası mı?) ile kontrol etmelisin.</li>
-<li><code>FormData</code> gönderildiğinde <code>Content-Type</code> başlığını <b>elle yazma</b>; tarayıcı <code>multipart/form-data; boundary=...</code> değerini kendisi ekler. Böylece PHP'de veriler normal şekilde <code>$_POST</code> ve <code>$_FILES</code>'a gelir.</li>
+<li><code>fetch</code> bir <b>Promise</b> döndürür. Promise, ileride tamamlanacak işlemi temsil eden nesnedir. <code>await</code> sonucu bekler.</li>
+<li><b>Önemli:</b> <code>fetch</code>, 400, 422 veya 500 gibi HTTP hatalarında hata fırlatmaz. Yalnızca ağ hatasında hata fırlatır. Durumu <code>yanit.ok</code> ile kontrol etmelisin. Bu özellik 200-299 aralığındaki kodlar için <code>true</code> olur.</li>
+<li><code>FormData</code> gönderirken <code>Content-Type</code> başlığını elle yazma. Tarayıcı <code>multipart/form-data; boundary=...</code> değerini kendisi ekler. Böylece PHP verileri <code>$_POST</code> ve <code>$_FILES</code> içinde alır.</li>
 </ul>
 
 <h3>3. PHP tarafı: JSON yanıt</h3>
@@ -249,7 +249,7 @@ if ($hatalar) {
 }
 // ... veritabanına kaydet (prepared statement) ...
 yanit(201, ["mesaj" =&gt; "Kayıt başarılı, hoş geldin $ad!"]);</code></pre>
-<p><code>$_SERVER["HTTP_X_CSRF_TOKEN"]</code>: PHP, gelen <code>X-CSRF-Token</code> başlığını büyük harfe çevirip tireleri alt çizgi yaparak ve başına <code>HTTP_</code> ekleyerek <code>$_SERVER</code>'a koyar. <b>422 Unprocessable Content</b>, isteğin biçimi doğru ama içeriği doğrulamadan geçemediğinde kullanılan durum kodudur.</p>
+<p><code>$_SERVER["HTTP_X_CSRF_TOKEN"]</code>: PHP, gelen <code>X-CSRF-Token</code> başlığını <code>$_SERVER</code> içine şöyle yerleştirir. Harfleri büyük yapar, tireleri alt çizgi yapar ve başına <code>HTTP_</code> ekler. <b>422 Unprocessable Content</b> kodu, isteğin biçimi doğru ama içeriğin doğrulamayı geçemediği durumda kullanılır.</p>
 
 <h4>3.1 JSON gövde göndermek (FormData yerine)</h4>
 <pre><code>// JS
@@ -266,7 +266,7 @@ echo $veri["not"];   // 85</code></pre>
 
 <h3>4. İleri teknikler</h3>
 <h4>4.1 Yükleme ilerleme çubuğu</h4>
-<p><code>fetch</code> API'si (2025 itibarıyla) yükleme ilerlemesini raporlamaz; bunun için hâlâ <code>XMLHttpRequest</code>'in <code>upload.onprogress</code> olayı kullanılır.</p>
+<p><code>fetch</code> API'si (2025 itibarıyla) yükleme ilerlemesini raporlamaz. Bunun için hâlâ <code>XMLHttpRequest</code> nesnesinin <code>upload.onprogress</code> olayı kullanılır.</p>
 <pre><code>function yukle(dosya, cubuk) {
   return new Promise((coz, reddet) =&gt; {
     const fd = new FormData();
@@ -282,8 +282,8 @@ echo $veri["not"];   // 85</code></pre>
   });
 }</code></pre>
 
-<h4>4.2 Debounce ve AbortController (canlı arama / kullanıcı adı kontrolü)</h4>
-<p><b>Debounce</b>, kullanıcı yazmayı bırakana kadar (örneğin 300 ms) isteği ertelemektir; her tuşta istek atmayı engeller. <b>AbortController</b>, artık gereksiz hale gelen eski bir isteği iptal eder; böylece geç gelen eski yanıt yeni sonucu ezmez.</p>
+<h4>4.2 Debounce ve AbortController (canlı arama ve kullanıcı adı kontrolü)</h4>
+<p><b>Debounce</b>, kullanıcı yazmayı bırakana kadar isteği erteleme tekniğidir. Örneğin 300 ms beklenir. Bu sayede her tuşta istek gönderilmez. <b>AbortController</b>, artık gereksiz olan eski bir isteği iptal eder. Böylece geç gelen eski yanıt yeni sonucun üzerine yazmaz.</p>
 <pre><code>let zamanlayici, kontrolcu;
 input.addEventListener("input", () =&gt; {
   clearTimeout(zamanlayici);
@@ -303,7 +303,7 @@ input.addEventListener("input", () =&gt; {
 
 <div class="anti-pattern">
 <h4>⚠️ Yalnızca istemci tarafı doğrulama</h4>
-<p>JavaScript doğrulaması kullanıcı deneyimi içindir, güvenlik için değildir: saldırgan isteği tarayıcı olmadan (curl, Postman) gönderebilir. Her kontrol PHP'de <b>tekrar</b> yapılmalıdır. Ayrıca sunucudan gelen metni <code>innerHTML</code> ile basmak XSS'e kapı açar; <code>textContent</code> kullan.</p>
+<p>JavaScript doğrulaması kullanıcı deneyimi içindir. Güvenlik sağlamaz. Saldırgan isteği tarayıcı olmadan (curl, Postman) gönderebilir. Her kontrol PHP tarafında <b>tekrar</b> yapılmalıdır. Ayrıca sunucudan gelen metni <code>innerHTML</code> ile basmak XSS açığına yol açar. Bunun yerine <code>textContent</code> kullan.</p>
 <div class="bad">el.innerHTML = veri.mesaj;</div>
 <div class="good">el.textContent = veri.mesaj;</div>
 </div>
@@ -317,7 +317,7 @@ input.addEventListener("input", () =&gt; {
   const r = await fetch("kayit.php", { method: "POST", body: new FormData(form) });
   durum.textContent = (await r.json()).mesaj;
 });</code></pre>
-<p><b>Çözüm:</b> Olay dinleyici <code>e.preventDefault()</code> çağırmıyor. Tarayıcı varsayılan davranışı uygular: formu klasik yolla gönderip sayfayı yeniden yükler; fetch'in sonucu işlenemeden sayfa değişir.</p>
+<p><b>Çözüm:</b> Olay dinleyicisi <code>e.preventDefault()</code> çağırmıyor. Tarayıcı varsayılan davranışı uygular. Form klasik yolla gönderilir ve sayfa yeniden yüklenir. Fetch'in sonucu işlenemeden sayfa değişir.</p>
 <div class="sonuc"><b>Sonuç:</b> <code>async (e) =&gt; { e.preventDefault(); ... }</code> eklenmeli.</div>
 </div>
 
@@ -331,68 +331,68 @@ input.addEventListener("input", () =&gt; {
 } catch (e) {
   console.log("hata", e);
 }</code></pre>
-<p><b>Çözüm:</b> 422 bir ağ hatası değildir; fetch Promise'i başarıyla çözülür. <code>r.ok</code> <code>false</code>'tur ama kod bunu kontrol etmediği için "başarılı" yazdırılır.</p>
-<div class="sonuc"><b>Sonuç:</b> <code>try</code> bloğu çalışır ve yanlış biçimde "başarılı" loglanır. Düzeltme: <code>if (!r.ok) { /* hataları göster */ return; }</code></div>
+<p><b>Çözüm:</b> 422 bir ağ hatası değildir. Fetch Promise'i başarıyla çözülür. <code>r.ok</code> değeri <code>false</code>'tur. Kod bunu kontrol etmediği için "başarılı" yazdırılır.</p>
+<div class="sonuc"><b>Sonuç:</b> <code>try</code> bloğu çalışır ve yanlış biçimde "başarılı" yazdırılır. Düzeltme: <code>if (!r.ok) { /* hataları göster */ return; }</code></div>
 </div>
 
 <div class="ornek">
 <h4><span class="etiket orta">Orta</span> Örnek 3 — Doğrulama yanıtını tahmin et</h4>
-<p><b>Soru:</b> Yukarıdaki <code>kayit.php</code>'ye geçerli CSRF token'la <code>ad = " A "</code>, <code>eposta = "ali@site"</code> gönderiliyor. HTTP kodu ve JSON gövdesi nedir?</p>
+<p><b>Soru:</b> Yukarıdaki <code>kayit.php</code> dosyasına geçerli CSRF token ile <code>ad = " A "</code> ve <code>eposta = "ali@site"</code> gönderiliyor. HTTP kodu ve JSON gövdesi nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li><code>trim(" A ")</code> → <code>"A"</code>, <code>mb_strlen</code> = 1 &lt; 2 → <code>hatalar["ad"]</code> eklenir.</li>
-<li><code>filter_var("ali@site", FILTER_VALIDATE_EMAIL)</code>: alan adı kısmında nokta olmadığı için PHP bunu geçersiz sayar → <code>false</code> → <code>hatalar["eposta"]</code> eklenir.</li>
-<li><code>$hatalar</code> boş değil → 422.</li>
+<li><code>trim(" A ")</code> → <code>"A"</code>. <code>mb_strlen</code> = 1 &lt; 2 olduğu için <code>hatalar["ad"]</code> eklenir.</li>
+<li><code>filter_var("ali@site", FILTER_VALIDATE_EMAIL)</code>: Alan adında nokta yoktur. PHP bunu geçersiz sayar ve <code>false</code> döner. <code>hatalar["eposta"]</code> eklenir.</li>
+<li><code>$hatalar</code> boş değildir. Yanıt 422 olur.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> HTTP 422,<br><code>{"mesaj":"Formda hatalar var","hatalar":{"ad":"Ad en az 2 karakter olmalı","eposta":"Geçerli bir e-posta girin"}}</code><br>(<code>JSON_UNESCAPED_UNICODE</code> sayesinde Türkçe harfler <code>ı</code> gibi kaçışlanmadan yazılır.)</div>
+<div class="sonuc"><b>Sonuç:</b> HTTP 422.<br><code>{"mesaj":"Formda hatalar var","hatalar":{"ad":"Ad en az 2 karakter olmalı","eposta":"Geçerli bir e-posta girin"}}</code><br>(<code>JSON_UNESCAPED_UNICODE</code> sayesinde Türkçe harfler kaçışlanmadan yazılır.)</div>
 </div>
 
 <div class="ornek">
 <h4><span class="etiket orta">Orta</span> Örnek 4 — Debounce ile istek sayısı</h4>
-<p><b>Soru:</b> Kullanıcı "kangal" kelimesini her harf arasında 120 ms bekleyerek yazıyor, sonra duruyor. Debounce olmadan ve 300 ms debounce ile kaç istek gider?</p>
+<p><b>Soru:</b> Kullanıcı "kangal" kelimesini yazıyor. Her harf arasında 120 ms bekliyor, sonra duruyor. Debounce olmadan kaç istek gider? 300 ms debounce ile kaç istek gider?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-<li>"kangal" 6 harf → 6 <code>input</code> olayı.</li>
-<li>Debounce yok: her olayda istek → <b>6 istek</b>.</li>
-<li>300 ms debounce: olaylar arası 120 ms &lt; 300 ms olduğundan her yeni harf önceki zamanlayıcıyı iptal eder; yalnızca son harften 300 ms sonra 1 istek gider → <b>1 istek</b>.</li>
+<li>"kangal" 6 harf içerir. Bu 6 <code>input</code> olayı demektir.</li>
+<li>Debounce yoksa her olayda istek gider. Toplam <b>6 istek</b>.</li>
+<li>300 ms debounce ile olaylar arası 120 ms'dir. 120 ms, 300 ms'den kısa olduğu için her yeni harf önceki zamanlayıcıyı iptal eder. Yalnızca son harften 300 ms sonra 1 istek gider. Toplam <b>1 istek</b>.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> 6 istek → 1 istek (sunucu yükü 6 kat azaldı).</div>
+<div class="sonuc"><b>Sonuç:</b> 6 istek yerine 1 istek gider. Sunucu yükü 6 kat azalır.</div>
 </div>
 
 <div class="ornek">
 <h4><span class="etiket zor">Zor</span> Örnek 5 — Yarış durumu ve AbortController</h4>
-<p><b>Soru:</b> Canlı aramada kullanıcı önce "ph" (yanıt 900 ms sürüyor), sonra "php" (yanıt 200 ms sürüyor) arıyor. İkinci istek, ilkinden 400 ms sonra başlıyor. AbortController olmadan ekranda hangi sonuç kalır?</p>
+<p><b>Soru:</b> Canlı aramada kullanıcı önce "ph" arar. Bu isteğin yanıtı 900 ms sürer. Sonra "php" arar. Bu isteğin yanıtı 200 ms sürer. İkinci istek, ilkinden 400 ms sonra başlar. AbortController olmadan ekranda hangi sonuç kalır?</p>
 <p><b>Çözüm (zaman çizelgesi, t = ms):</b></p>
 <table>
 <tr><th>t</th><th>Olay</th></tr>
-<tr><td>0</td><td>"ph" isteği başlar (bitiş t = 900)</td></tr>
-<tr><td>400</td><td>"php" isteği başlar (bitiş t = 600)</td></tr>
+<tr><td>0</td><td>"ph" isteği başlar. Bitiş t = 900.</td></tr>
+<tr><td>400</td><td>"php" isteği başlar. Bitiş t = 600.</td></tr>
 <tr><td>600</td><td>"php" sonuçları ekrana yazılır ✔</td></tr>
 <tr><td>900</td><td>"ph" sonuçları gelir ve "php" sonuçlarının <b>üzerine yazılır</b> ✘</td></tr>
 </table>
-<div class="sonuc"><b>Sonuç:</b> Ekranda eski "ph" sonuçları kalır, kutuda ise "php" yazar — tutarsız durum. AbortController ile t = 400'de "ph" isteği iptal edilir (<code>AbortError</code> yakalanıp yok sayılır) ve ekranda doğru "php" sonuçları kalır.</div>
+<div class="sonuc"><b>Sonuç:</b> Ekranda eski "ph" sonuçları kalır. Kutuda ise "php" yazar. Bu tutarsız bir durumdur. AbortController ile t = 400 anında "ph" isteği iptal edilir. <code>AbortError</code> yakalanır ve yok sayılır. Ekranda doğru "php" sonuçları kalır.</div>
 </div>
 
 <h3>📝 Alıştırmalar</h3>
 <ol>
 <li>FormData gönderirken neden <code>Content-Type</code> başlığını elle yazmamalıyız?
-<details><summary>Cevabı göster</summary>Tarayıcı multipart gövdeyi ayıran <code>boundary</code> değerini başlığa kendisi ekler. Elle yazarsan boundary eksik kalır ve PHP <code>$_POST</code>/<code>$_FILES</code>'ı dolduramaz.</details></li>
+<details><summary>Cevabı göster</summary>Tarayıcı, çok parçalı gövdeyi ayıran <code>boundary</code> değerini başlığa kendisi ekler. Elle yazarsan boundary eksik kalır. Bu durumda PHP <code>$_POST</code> ve <code>$_FILES</code> dizilerini dolduramaz.</details></li>
 <li>JSON gövdeyle gelen veriyi PHP'de nasıl okursun?
 <details><summary>Cevabı göster</summary><code>$veri = json_decode(file_get_contents("php://input"), true);</code></details></li>
 <li><code>X-Requested-With</code> veya <code>X-CSRF-Token</code> başlığı PHP'de hangi anahtarla okunur?
 <details><summary>Cevabı göster</summary><code>$_SERVER["HTTP_X_REQUESTED_WITH"]</code>, <code>$_SERVER["HTTP_X_CSRF_TOKEN"]</code></details></li>
 <li>Gönder düğmesini istek sırasında neden devre dışı bırakırız?
-<details><summary>Cevabı göster</summary>Kullanıcı birden çok kez tıklayıp aynı kaydı iki kez oluşturmasın (çift gönderim). <code>finally</code> bloğunda yeniden etkinleştirilir.</details></li>
+<details><summary>Cevabı göster</summary>Kullanıcı birden çok kez tıklayıp aynı kaydı iki kez oluşturmasın diye. Düğme <code>finally</code> bloğunda yeniden etkinleştirilir.</details></li>
 </ol>
 
 
 <div class="ozet-kutu">
 <b>📌 Özet</b>
 <ul>
-<li>AJAX: <code>e.preventDefault()</code> → <code>await fetch(url, {method, body: new FormData(form), headers})</code> → <code>r.ok</code> kontrolü → <code>await r.json()</code>.</li>
-<li>PHP: <code>Content-Type: application/json</code>, uygun durum kodu (201, 403, 405, 422), <code>json_encode(..., JSON_UNESCAPED_UNICODE)</code>. JSON gövde için <code>php://input</code>.</li>
-<li>CSRF token'ı <code>X-CSRF-Token</code> başlığıyla gönder, PHP'de <code>hash_equals</code> ile karşılaştır.</li>
-<li>İlerleme için XHR <code>upload.onprogress</code>; canlı aramada debounce + AbortController. Sunucu tarafı doğrulamayı asla atlama, çıktıyı <code>textContent</code> ile bas.</li>
+<li>AJAX: <code>e.preventDefault()</code>, ardından <code>await fetch(url, {method, body: new FormData(form), headers})</code>, ardından <code>r.ok</code> kontrolü, ardından <code>await r.json()</code>.</li>
+<li>PHP: <code>Content-Type: application/json</code> başlığı gönderilir. Uygun durum kodu kullanılır (201, 403, 405, 422). <code>json_encode(..., JSON_UNESCAPED_UNICODE)</code> kullanılır. JSON gövde için <code>php://input</code> okunur.</li>
+<li>CSRF token'ı <code>X-CSRF-Token</code> başlığıyla gönderilir. PHP tarafında <code>hash_equals</code> ile karşılaştırılır.</li>
+<li>İlerleme için XHR <code>upload.onprogress</code> kullanılır. Canlı aramada debounce ve AbortController kullanılır. Sunucu tarafı doğrulama atlanmaz. Çıktı <code>textContent</code> ile basılır.</li>
 </ul>
 </div>
 
@@ -402,7 +402,8 @@ input.addEventListener("input", () =&gt; {
   <a href="/blog/Php/data29/index.html">Sonraki: Template Engine →</a>
 </div>
           </div>
-        </article>
+
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

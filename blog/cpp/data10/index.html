@@ -86,9 +86,9 @@
 
 <h3>1. C++ Bellek Modeli — Niçin Var?</h3>
 
-<p>Modern CPU'lar instruction'ları <i>sırayla yazılmış olsa bile</i> aynı sırada çalıştırmaz: pipelining, store buffer, out-of-order execution. <b>Tek thread için</b> bu yeniden sıralama görünmez (as-if rule). Ama <b>çok thread'li</b> kodda bir thread'in başka thread'in <i>yazma sırasını</i> nasıl gördüğü tehlikeli olabilir. C++11 bunun için resmi <i>memory model</i>'i tanımladı.</p>
+<p>Modern CPU'lar komutları yazıldığı sırayla çalıştırmayabilir. Bunun nedeni pipelining, store buffer ve out-of-order execution gibi tekniklerdir. <b>Tek thread için</b> bu yeniden sıralama fark edilmez (as-if kuralı). <b>Çok thread'li</b> kodda ise bir thread, başka bir thread'in yazma sırasını yanlış görebilir. Bu tehlikelidir. C++11, bu sorun için resmi <i>memory model</i> (bellek modeli) tanımladı.</p>
 <div class="ozet-kutu">
-  <b>Sezgi:</b> Her çekirdeğin önünde bir "posta kutusu" (store buffer) olduğunu düşün: yazdıkların hemen herkese ulaşmaz, sırası da başkalarına farklı görünebilir. Üstelik derleyici de bağımsız görünen satırların yerini değiştirebilir. <b>Memory order</b> (bellek sıralaması), bir atomic işlem etrafındaki diğer okuma/yazmaların başka thread'lere hangi sırayla görüneceğini belirleyen sözleşmedir. Temel kavram <b>happens-before</b>: A işlemi B'den "önce olur" ise, B, A'nın tüm etkilerini görmek zorundadır.
+  <b>Sezgi:</b> Her çekirdek yazdığı değerleri önce kendi store buffer'ına koyar. Bu değerler diğer çekirdeklere hemen ulaşmayabilir. Ayrıca derleyici, birbirinden bağımsız satırların sırasını değiştirebilir. <b>Memory order</b> (bellek sırası), bir atomic işlemin çevresindeki okuma ve yazmaların diğer thread'lere hangi sırayla görüneceğini belirleyen kuraldır. Temel kavram <b>happens-before</b> (önce olur) ilişkisidir. A, B'den önce olursa B, A'nın tüm etkilerini görmek zorundadır.
 </div>
 
 <pre>
@@ -110,7 +110,7 @@ if (ready) {         // ← true gördü
 </pre>
 
 <h3>2. <code>std::atomic&lt;T&gt;</code> ve memory_order</h3>
-<p>Önce tek bir atomic değişken üzerinde temel işlemlere bakalım. Tek thread kullanıldığı için çıktı her çalıştırmada aynıdır; buradaki amaç işlemlerin ne döndürdüğünü görmektir.</p>
+<p>Önce tek bir atomic değişken üzerinde temel işlemlere bakalım. Tek thread kullanıldığı için çıktı her çalıştırmada aynıdır. Amaç, işlemlerin ne döndürdüğünü görmektir.</p>
 
 <pre>
 #include &lt;atomic&gt;
@@ -133,11 +133,11 @@ int main() {
 
 <table>
   <tr><th>Order</th><th>Garanti</th><th>x86 maliyet</th><th>ARM maliyet</th></tr>
-  <tr><td><code>relaxed</code></td><td>Sadece atomicity</td><td>≈ regular load/store</td><td>Hafif</td></tr>
-  <tr><td><code>consume</code></td><td>Derleyiciler acquire gibi uygular; C++17'den beri önerilmez, C++26'da deprecated — kullanma</td><td>—</td><td>—</td></tr>
-  <tr><td><code>acquire</code> (load)</td><td>Bu okumadan <i>sonraki</i> erişimler öncesine taşınamaz</td><td>Ücretsiz (düz <code>mov</code>)</td><td><code>ldar</code> (ARMv8)</td></tr>
-  <tr><td><code>release</code> (store)</td><td>Bu yazmadan <i>önceki</i> erişimler sonrasına taşınamaz</td><td>Ücretsiz (düz <code>mov</code>)</td><td><code>stlr</code> (ARMv8)</td></tr>
-  <tr><td><code>acq_rel</code></td><td>Hem acquire hem release (read-modify-write için)</td><td><code>lock</code>'lu komut (RMW zaten öyle)</td><td><code>ldaxr/stlxr</code> veya LSE atomikleri</td></tr>
+  <tr><td><code>relaxed</code></td><td>Yalnızca atomicity (bölünmezlik)</td><td>≈ regular load/store</td><td>Hafif</td></tr>
+  <tr><td><code>consume</code></td><td>Derleyiciler acquire gibi uygular. C++17'den beri önerilmez, C++26'da deprecated. Kullanmayın.</td><td>—</td><td>—</td></tr>
+  <tr><td><code>acquire</code> (load)</td><td>Bu okumadan <i>sonraki</i> erişimler, okumadan önceye taşınamaz</td><td>Ücretsiz (düz <code>mov</code>)</td><td><code>ldar</code> (ARMv8)</td></tr>
+  <tr><td><code>release</code> (store)</td><td>Bu yazmadan <i>önceki</i> erişimler, yazmadan sonraya taşınamaz</td><td>Ücretsiz (düz <code>mov</code>)</td><td><code>stlr</code> (ARMv8)</td></tr>
+  <tr><td><code>acq_rel</code></td><td>Hem acquire hem release (okuma-değiştirme-yazma için)</td><td><code>lock</code>'lu komut (RMW zaten öyle)</td><td><code>ldaxr/stlxr</code> veya LSE atomikleri</td></tr>
   <tr><td><code>seq_cst</code></td><td>Tüm thread'lerin üzerinde anlaştığı tek global sıra</td><td>Load ücretsiz; store <code>xchg</code> (veya <code>mov</code>+<code>mfence</code>)</td><td><code>ldar</code>/<code>stlr</code> (ARMv8)</td></tr>
 </table>
 
@@ -195,7 +195,7 @@ while (!counter.compare_exchange_weak(
     ;                                      //  retry
 </pre>
 
-<p><b>CAS</b> (compare-and-swap): "değer hâlâ beklediğim <code>curr</code> ise yenisini yaz, değilse yazma ve bana güncel değeri <code>curr</code>'e koy" işlemini bölünemez şekilde yapar. <b>weak vs strong:</b> <code>compare_exchange_weak</code> spurious fail edebilir (LL/SC mimarilerinde). Döngüde <i>weak</i>; tek atış denemede <i>strong</i> kullan.</p>
+<p><b>CAS</b> (compare-and-swap, karşılaştır ve değiştir): Değer hâlâ <code>curr</code> ise yeni değeri yazar. Değilse yazmaz ve güncel değeri <code>curr</code>'e koyar. Bu işlem bölünemez (atomik) yapılır. <b>Weak ve strong:</b> <code>compare_exchange_weak</code>, LL/SC mimarilerinde sahte başarısızlık verebilir. Döngüde <i>weak</i> kullanın. Tek denemede <i>strong</i> kullanın.</p>
 
 <h3>5. Lock-Free Stack — Treiber'ın Klasiği</h3>
 
@@ -232,8 +232,8 @@ public:
 
 <h3>6. ABA Problemi</h3>
 
-<p><b>ABA</b>: bir değer A'dan B'ye değişip tekrar A'ya döndüğünde CAS'in bunu "hiç değişmemiş" sanmasıdır. Yığında: Thread 1 <code>pop</code> başlatır, <code>old = X</code> ve <code>old-&gt;next = Y</code> okur, sonra askıya alınır. Thread 2 <code>X</code>'i ve <code>Y</code>'yi pop edip ikisini de siler, sonra yeni bir düğüm push eder — bellek ayırıcı aynı adresi verdiği için yeni düğüm yine <code>X</code> adresindedir. Thread 1 uyanır: <code>head == X</code> olduğu için CAS başarılı olur ve <code>head = Y</code> yazar — ama <code>Y</code> silinmiştir → bozulma (corruption).</p>
-<p>Aşağıdaki örnek ABA'yı tek thread'de, değerlerin sabit sırayla değiştirildiği bir senaryoyla gösterir. Düz CAS, değerin 1 → 2 → 1 dönüşünü fark etmez. Etiket (tag) eklenen sürümde ise her değişim etiketi artırdığı için bayat CAS başarısız olur.</p>
+<p><b>ABA</b>: Bir değer A'dan B'ye değişir, sonra tekrar A olur. CAS bu değişimi fark etmez. Değerin hiç değişmediğini sanar. Yığında durum şöyledir. Thread 1, <code>pop</code> işlemini başlatır. <code>old = X</code> ve <code>old-&gt;next = Y</code> değerlerini okur, sonra askıya alınır. Thread 2, <code>X</code> ve <code>Y</code> düğümlerini çıkarıp siler. Sonra yeni bir düğüm ekler. Bellek ayırıcı aynı adresi verdiği için yeni düğüm yine <code>X</code> adresindedir. Thread 1 uyanır. <code>head == X</code> olduğu için CAS başarılı olur ve <code>head = Y</code> yazar. Ama <code>Y</code> silinmiştir. Bu durumda veri bozulur (corruption).</p>
+<p>Aşağıdaki örnek ABA'yı tek thread'de gösterir. Değer sabit bir sırayla değiştirilir. Düz CAS, 1 → 2 → 1 dönüşünü fark etmez. Etiket (tag) eklenen sürümde her değişim etiketi artırır. Bu yüzden eski CAS başarısız olur.</p>
 
 <pre>
 #include &lt;atomic&gt;
@@ -303,10 +303,10 @@ etiketli CAS: false value=1 tag=2
 
 <table>
   <tr><th>Çözüm</th><th>Yöntem</th></tr>
-  <tr><td><b>Hazard Pointers</b></td><td>Thread "şu an okuyorum" diye işaretler; freelist hazardlı pointer'ları reclaim etmez</td></tr>
-  <tr><td><b>Epoch-based</b></td><td>Tüm thread'ler epoch'tan çıkana kadar reclaim ertelenir</td></tr>
-  <tr><td><b>Tagged pointer</b></td><td>Pointer'ın yanında bir sayaç (ör. x86-64'te kullanılmayan üst 16 bit ya da 128-bit çift genişlikli CAS); her değişimde artar, böylece "A → B → A" ayırt edilir</td></tr>
-  <tr><td><b>RCU</b> (Linux kernel)</td><td>Read-Copy-Update; reader'lar kilitsiz, reclaim grace period sonrası</td></tr>
+  <tr><td><b>Hazard Pointers</b></td><td>Thread, okuduğu işaretçiyi işaretler. İşaretli işaretçiler geri kazanılmaz.</td></tr>
+  <tr><td><b>Epoch-based</b></td><td>Tüm thread'ler epoch'tan çıkana kadar geri kazanım ertelenir.</td></tr>
+  <tr><td><b>Tagged pointer</b></td><td>İşaretçinin yanında bir sayaç tutulur (ör. x86-64'te kullanılmayan üst 16 bit ya da 128-bit çift genişlikli CAS). Her değişimde sayaç artar. Böylece "A → B → A" dönüşü ayırt edilir.</td></tr>
+  <tr><td><b>RCU</b> (Linux kernel)</td><td>Read-Copy-Update. Okuyucular kilitsiz çalışır. Geri kazanım, grace period (bekleme süresi) sonrasında yapılır.</td></tr>
 </table>
 
 <h3>7. <code>std::atomic_flag</code> ve Spinlock</h3>
@@ -326,7 +326,7 @@ public:
 </pre>
 
 <div class="ozet-kutu">
-  <b>Spinlock ne zaman?</b> Çok kısa kritik bölgelerde (~100 ns), thread sayısı ≤ core sayısı, contention düşük. Aksi halde mutex (kernel'e geçer, ama bekleyen thread'leri uyutur — CPU yakmaz).
+  <b>Spinlock ne zaman kullanılır?</b> Kritik bölge çok kısaysa (yaklaşık 100 ns), thread sayısı çekirdek sayısını aşmıyorsa ve çekişme (contention) düşükse spinlock kullanın. Aksi halde mutex kullanın. Mutex, bekleyen thread'leri uyutur. Böylece CPU boşuna harcanmaz.
 </div>
 
 <h3>8. <code>std::atomic_ref</code> (C++20)</h3>
@@ -343,10 +343,10 @@ int x = 0;                              // klasik int, atomic değil
 // (std::atomic_ref&lt;int&gt;::required_alignment).
 </pre>
 
-<p>Mevcut bir struct'ı dokunmadan üyelerine atomic erişim sağlar — özel kütüphanelerde değerli.</p>
+<p>Mevcut bir struct'ı değiştirmeden üyelerine atomik erişim sağlar. Özel kütüphanelerde değerlidir.</p>
 
 <div class="anti-pattern">
-  <h4>YAYGIN HATA: relaxed üzerinde flag pattern</h4>
+  <h4>DİKKAT: relaxed üzerinde flag pattern</h4>
   <div class="bad">std::atomic&lt;bool&gt; ready{false};
 int data;
 
@@ -368,36 +368,36 @@ if (ready.load(std::memory_order_acquire)) {
 <div class="under-hood">
   <div class="uh-tag">UNDER THE HOOD</div>
   <h4>x86 vs ARM bellek modeli</h4>
-  <p>x86 <b>TSO</b> (Total Store Order) modelini benimser: store'lar başka core'lar tarafından <i>store buffer</i>'dan sonra görünür ama <i>aynı sırada</i>. Bu yüzden x86'da <code>release</code> ve <code>acquire</code> için ek donanım bariyeri komutu gerekmez (derleyicinin yeniden sıralamasını engelleme yükümlülüğü yine de sürer). Yalnızca <code>seq_cst</code> <i>store</i> ek maliyet getirir (<code>xchg</code> veya <code>mov</code>+<code>mfence</code>); çünkü TSO'da izin verilen tek yeniden sıralama "store'dan sonra gelen load'un öne geçmesi"dir. <b>ARM</b> ve <b>POWER</b> ise <i>weakly ordered</i>: donanım neredeyse her sıralamayı değiştirebilir. ARMv8'de acquire/release için özel komutlar (<code>ldar</code>, <code>stlr</code>) vardır; ARMv7 ve POWER'da bariyerler (<code>dmb ish</code>, <code>lwsync</code>, <code>sync</code>) eklenir. Bir kod x86'da test edildi diye doğru sayılmaz — ARM cihazda relaxed ile yazılmış flag pattern bozulur. Modern derleyiciler tüm bunu <code>std::atomic</code> üzerinden soyutlar; ama <code>memory_order</code> seçimi platforma göre farklı maliyet doğurur. <b>Acquire/release ücretsiz</b> demeden önce hedef ISA'yı bil.</p>
+  <p>x86, <b>TSO</b> (Total Store Order) modelini kullanır. Store işlemleri diğer çekirdeklere store buffer'dan sonra görünür. Ama bu görünüm aynı sıradadır. Bu yüzden x86'da <code>release</code> ve <code>acquire</code> için ek donanım bariyeri komutu gerekmez. Derleyicinin yeniden sıralamasını engelleme görevi yine de vardır. Yalnızca <code>seq_cst</code> store ek maliyet getirir (<code>xchg</code> veya <code>mov</code>+<code>mfence</code>). TSO'da izin verilen tek yeniden sıralama, store'dan sonra gelen load'un öne geçmesidir. <b>ARM</b> ve <b>POWER</b> ise <i>weakly ordered</i> (zayıf sıralı) mimarilerdir. Donanım neredeyse her sıralamayı değiştirebilir. ARMv8'de acquire/release için özel komutlar vardır: <code>ldar</code> ve <code>stlr</code>. ARMv7 ve POWER'da bariyer komutları (<code>dmb ish</code>, <code>lwsync</code>, <code>sync</code>) eklenir. Kod x86'da test edildi diye doğru sayılmaz. ARM cihazda relaxed ile yazılmış flag pattern bozulabilir. Modern derleyiciler bunları <code>std::atomic</code> ile soyutlar. Ama <code>memory_order</code> seçimi platforma göre farklı maliyet doğurur. <b>Acquire/release ücretsiz</b> demeden önce hedef ISA'yı öğrenin.</p>
 </div>
 
 <h3>✍️ Çözümlü Örnekler</h3>
 
 <h4>Örnek 1 (kolay) — Sayaç için hangi memory order?</h4>
-<p><b>Soru:</b> 8 thread bir <code>std::atomic&lt;int&gt; hits</code>'i artırıyor; tüm thread'ler join edildikten sonra <code>main</code> değeri yazdırıyor. <code>fetch_add(1, relaxed)</code> yeterli mi?</p>
+<p><b>Soru:</b> 8 thread bir <code>std::atomic&lt;int&gt; hits</code> değerini artırıyor. Tüm thread'ler join edildikten sonra <code>main</code> değeri yazdırıyor. <code>fetch_add(1, relaxed)</code> yeterli mi?</p>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
-  <li>Her <code>fetch_add</code> bölünemezdir — <code>relaxed</code> bile olsa artış kaybolmaz (atomicity her order'da var).</li>
-  <li>Sayaç başka bir veriyi "yayınlamak" için kullanılmıyor; yani başka değişkenlerle sıralama ilişkisine ihtiyaç yok.</li>
-  <li><code>main</code>'in son değeri görmesini <code>join()</code> garanti eder (join, thread'in tüm işlemleriyle happens-before kurar).</li>
+  <li>Her <code>fetch_add</code> bölünemezdir. <code>relaxed</code> olsa bile artış kaybolmaz (atomicity her order'da vardır).</li>
+  <li>Sayaç başka bir veriyi yayınlamak için kullanılmıyor. Bu yüzden başka değişkenlerle sıralama ilişkisine gerek yoktur.</li>
+  <li><code>main</code>, son değeri <code>join()</code> sayesinde görür. Join, thread'in tüm işlemleriyle happens-before ilişkisi kurar.</li>
 </ol>
-<p><b>Sonuç:</b> Evet, <code>relaxed</code> yeterli ve en ucuz seçenek.</p>
-<div class="ozet-kutu"><b>Sık hata:</b> "relaxed = güvensiz" sanmak. relaxed yalnızca <i>diğer</i> değişkenlerle sıralama vermez; atomic değişkenin kendisi her zaman tutarlıdır.</div>
+<p><b>Sonuç:</b> Evet, <code>relaxed</code> yeterlidir. Bu en ucuz seçenektir.</p>
+<div class="ozet-kutu"><b>Dikkat:</b> "relaxed = güvensiz" sanmayın. relaxed yalnızca <i>diğer</i> değişkenlerle sıralama sağlamaz. Atomic değişkenin kendisi her zaman tutarlıdır.</div>
 
 <h4>Örnek 2 (orta) — Store buffering: <code>r1 == r2 == 0</code> mümkün mü?</h4>
 <p><b>Soru:</b> <code>x = y = 0</code> (ikisi de atomic). Thread A: <code>x.store(1); r1 = y.load();</code> Thread B: <code>y.store(1); r2 = x.load();</code> Hangi (r1, r2) sonuçları mümkün? (a) relaxed (b) seq_cst.</p>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
-  <li>Sezgisel sıralamalar: A tamamen önce → (0,1); B tamamen önce → (1,0); iç içe → (1,1).</li>
-  <li>(a) relaxed: her thread'in store'u kendi store buffer'ında bekleyebilir, load'u ise öne geçip belleği okur → ikisi de 0 görür. <b>(0,0) mümkün.</b> Bu sayfa hazırlanırken ARM bir makinede 20.000 denemede 193 kez (0,0) gözlendi.</li>
-  <li>(b) seq_cst: dört işlemin tek bir global sırası vardır. Bu sırada ilk yapılan işlem bir store olmak zorunda (her thread önce store yapıyor); o store'dan sonra gelen karşı load 1 görür → (0,0) <b>imkânsız</b>.</li>
-  <li>Acquire/release (a ile b arası) <i>yetmez</i>: release-store'dan sonraki acquire-load öne geçebilir; bu tam olarak x86'ın da izin verdiği tek yeniden sıralamadır.</li>
+  <li>Sezgisel sıralar: A tamamen önce ise (0,1). B tamamen önce ise (1,0). İç içe ise (1,1).</li>
+  <li>(a) relaxed: Her thread'in store işlemi kendi store buffer'ında bekleyebilir. Load işlemi ise öne geçip belleği okuyabilir. İkisi de 0 görebilir. <b>(0,0) mümkündür.</b> Bu sayfa hazırlanırken ARM bir makinede 20.000 denemenin 193'ünde (0,0) gözlendi.</li>
+  <li>(b) seq_cst: Dört işlemin tek bir global sırası vardır. İlk yapılan işlem bir store olmak zorundadır. Her thread önce store yapar. Bu store'dan sonra gelen karşı load 1 görür. Bu yüzden <b>(0,0) imkânsızdır.</b></li>
+  <li>Acquire/release (a ile b arası) yetmez. Release-store'dan sonraki acquire-load öne geçebilir. Bu, x86'nın da izin verdiği tek yeniden sıralamadır.</li>
 </ol>
-<p><b>Sonuç:</b> relaxed ve acq/rel: {(0,1), (1,0), (1,1), (0,0)}; seq_cst: (0,0) hariç.</p>
-<div class="ozet-kutu"><b>İpucu:</b> Dekker/Peterson gibi "ben bayrağımı kaldırdım, sen kaldırdın mı?" algoritmaları bu yüzden seq_cst gerektirir.</div>
+<p><b>Sonuç:</b> relaxed ve acq/rel: {(0,1), (1,0), (1,1), (0,0)}. seq_cst: (0,0) hariç.</p>
+<div class="ozet-kutu"><b>İpucu:</b> Dekker ve Peterson gibi "ben bayrağımı kaldırdım, sen kaldırdın mı?" algoritmaları bu yüzden seq_cst gerektirir.</div>
 
 <h4>Örnek 3 (orta) — CAS döngüsüyle <code>fetch_max</code></h4>
-<p><b>Soru:</b> Atomic'teki değeri <code>max(eski, v)</code> yapan ve eski değeri döndüren fonksiyon yaz. <code>a = 10</code> iken <code>fetch_max(a, 7)</code> ve ardından <code>fetch_max(a, 25)</code> ne döndürür?</p>
+<p><b>Soru:</b> Atomic'teki değeri <code>max(eski, v)</code> yapan ve eski değeri döndüren bir fonksiyon yazın. <code>a = 10</code> iken <code>fetch_max(a, 7)</code> ve ardından <code>fetch_max(a, 25)</code> ne döndürür?</p>
 <pre>
 int fetch_max(std::atomic&lt;int&gt;&amp; a, int v) {
     int cur = a.load(std::memory_order_relaxed);
@@ -411,53 +411,53 @@ int fetch_max(std::atomic&lt;int&gt;&amp; a, int v) {
 </pre>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
-  <li><code>fetch_max(a, 7)</code>: cur = 10; <code>10 &lt; 7</code> yanlış → döngüye hiç girmez, yazma yok, 10 döner; a = 10.</li>
-  <li><code>fetch_max(a, 25)</code>: cur = 10; <code>10 &lt; 25</code> → CAS(10 → 25). Başka thread araya girmediyse başarılı → 10 döner; a = 25. Araya biri girip a'yı 30 yaptıysa CAS başarısız olur, cur = 30 olur, <code>30 &lt; 25</code> yanlış → döngü biter.</li>
+  <li><code>fetch_max(a, 7)</code>: cur = 10. <code>10 &lt; 7</code> yanlıştır. Döngüye girilmez. Yazma yapılmaz. 10 döner. a = 10 kalır.</li>
+  <li><code>fetch_max(a, 25)</code>: cur = 10. <code>10 &lt; 25</code> doğrudur. CAS(10 → 25) denenir. Başka thread araya girmediyse CAS başarılı olur. 10 döner. a = 25 olur. Araya biri girip a'yı 30 yaptıysa CAS başarısız olur. cur = 30 olur. <code>30 &lt; 25</code> yanlış olduğu için döngü biter.</li>
 </ol>
 <p><b>Sonuç:</b> 10 (a = 10), 10 (a = 25). 8 thread ile 0..799999 değerleri gönderildiğinde sonuç her zaman 799999 çıktı.</p>
-<div class="ozet-kutu"><b>Sık hata:</b> Döngüde <code>cur</code>'u elle yeniden <code>load</code> etmek gereksizdir — başarısız <code>compare_exchange</code> bunu zaten yapar. <code>cur &lt; v</code> kontrolünü unutursan daha küçük değer büyüğün üzerine yazılabilir.</div>
+<div class="ozet-kutu"><b>Dikkat:</b> Döngüde <code>cur</code> değerini elle yeniden <code>load</code> etmeyin. Başarısız <code>compare_exchange</code> bunu zaten yapar. <code>cur &lt; v</code> kontrolünü unutursanız, küçük bir değer büyük olanın üzerine yazabilir.</div>
 
 <h4>Örnek 4 (orta) — release/acquire ile yayınlama: hangi değer görülür?</h4>
 <p><b>Soru:</b> Thread A: <code>data = 42; extra = 7; ready.store(true, release); late = 99;</code> Thread B: <code>while(!ready.load(acquire)); print(data, extra, late);</code> B neleri garantili görür?</p>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
-  <li>Release-store'dan <i>önceki</i> tüm yazmalar (<code>data</code>, <code>extra</code>), aynı değeri okuyan acquire-load'dan sonra görünür → 42 ve 7 garantili.</li>
-  <li><code>late = 99</code> release'den <i>sonra</i> yapıldı; hiçbir garanti yok. Üstelik B onu okurken A yazıyor olabileceğinden bu bir veri yarışıdır (UB).</li>
+  <li>Release-store'dan önceki tüm yazmalar (<code>data</code>, <code>extra</code>), aynı değeri okuyan acquire-load'dan sonra görünür. Yani 42 ve 7 garantilidir.</li>
+  <li><code>late = 99</code> işlemi release'den sonra yapılır. Bu değer için hiçbir garanti yoktur. B bu değeri okurken A yazıyor olabilir. Bu bir veri yarışıdır (UB).</li>
 </ol>
-<p><b>Sonuç:</b> <code>data == 42</code>, <code>extra == 7</code> garanti; <code>late</code> okunmamalı.</p>
-<div class="ozet-kutu"><b>İpucu:</b> Release "buraya kadar yazdıklarımı paketle gönder", acquire "paketi açtıktan sonra okumaya başla" demektir. Paketten sonra yazılan bir şey pakete girmez.</div>
+<p><b>Sonuç:</b> <code>data == 42</code> ve <code>extra == 7</code> garantilidir. <code>late</code> okunmamalıdır.</p>
+<div class="ozet-kutu"><b>İpucu:</b> Release, "buraya kadar yazdıklarımı paketle gönder" demektir. Acquire, "paketi açtıktan sonra okumaya başla" demektir. Paketten sonra yazılan veri pakete girmez.</div>
 
 <h4>Örnek 5 (zor) — Spinlock'ta hangi order gerekli?</h4>
-<p><b>Soru:</b> Bölüm 7'deki spinlock'ta <code>test_and_set</code>'i <code>relaxed</code> yapsak ne olur? 4 thread × 100.000 kilitli <code>++c</code> için beklenen sonuç nedir?</p>
+<p><b>Soru:</b> Bölüm 7'deki spinlock'ta <code>test_and_set</code> işlemini <code>relaxed</code> yapsak ne olur? 4 thread × 100.000 kilitli <code>++c</code> için beklenen sonuç nedir?</p>
 <p><b>Adım adım çözüm:</b></p>
 <ol>
-  <li>Kilit iki şey sağlamalı: karşılıklı dışlama (aynı anda tek thread) ve önceki sahibin kritik bölgedeki yazmalarını görme.</li>
-  <li><code>test_and_set</code> atomik olduğundan relaxed ile de dışlama sağlanır. Ama <code>unlock</code>'taki release ile eşleşecek acquire olmadığı için yeni sahip, önceki sahibin <code>c</code> yazmasını görmeyebilir; ayrıca kritik bölgedeki erişimler kilit alınmadan önceye taşınabilir.</li>
-  <li>Doğru eşleşme: <code>lock</code>'ta acquire, <code>unlock</code>'ta release. Böylece her kilit devri bir happens-before kurar.</li>
+  <li>Kilit iki şey sağlamalıdır: karşılıklı dışlama (aynı anda tek thread) ve önceki sahibin kritik bölgedeki yazmalarını görme.</li>
+  <li><code>test_and_set</code> atomik olduğu için relaxed ile de dışlama sağlanır. Ama <code>unlock</code> içindeki release ile eşleşen bir acquire yoktur. Bu yüzden yeni sahip, önceki sahibin <code>c</code> yazmasını görmeyebilir. Ayrıca kritik bölgedeki erişimler, kilit alınmadan önceye taşınabilir.</li>
+  <li>Doğru eşleşme: <code>lock</code> içinde acquire, <code>unlock</code> içinde release kullanılır. Böylece her kilit devri bir happens-before ilişkisi kurar.</li>
 </ol>
-<p><b>Sonuç:</b> acquire/release ile sonuç her zaman 4 × 100.000 = <b>400000</b> (denemede de 400000). relaxed sürüm yanlış (veri yarışlı) olur — çalışıyor gibi görünse bile.</p>
-<div class="ozet-kutu"><b>Sık hata:</b> Spinlock'u uzun kritik bölgelerde kullanmak; kilidi tutan thread işletim sistemince askıya alınırsa diğerleri boşuna CPU yakar.</div>
-<div class="quiz-box"><h3 class="quiz-title">🧠 Kendini Sına</h3><div class="quiz-intro">Bu bölümü anladın mı? Aşağıdaki 5 soruyu yanıtla.</div><div class="quiz-body"></div><div class="quiz-result"></div>
+<p><b>Sonuç:</b> acquire/release ile sonuç her zaman 4 × 100.000 = <b>400000</b> olur. Denemede de 400000 çıktı. relaxed sürüm yanlıştır (veri yarışlı). Çalışıyor gibi görünse bile yanlıştır.</p>
+<div class="ozet-kutu"><b>Dikkat:</b> Spinlock'u uzun kritik bölgelerde kullanmayın. Kilidi tutan thread işletim sistemi tarafından askıya alınırsa diğer thread'ler boşuna CPU harcar.</div>
+<div class="quiz-box"><h3 class="quiz-title">🧠 Kendini Sına</h3><div class="quiz-intro">Bu bölümü anladınız mı? Aşağıdaki 5 soruyu yanıtlayın.</div><div class="quiz-body"></div><div class="quiz-result"></div>
 <script type="application/json" class="quiz-data">{"questions":[{"q":"<code>memory_order_relaxed</code> hangi garantiyi verir?","opts":["Yalnızca atomicity (işlemin bölünmezliği); diğer değişkenlerle sıralama garanti edilmez","Tüm thread'lerin üzerinde anlaştığı tek global sıra","Önceki tüm yazmaların diğer thread'lere görünürlüğü","Derleyici yeniden sıralamasının tamamen engellenmesi"],"correct":0,"explain":"<code>relaxed</code> işlemin bölünemez olmasını sağlar, ama başka bir değişkenle sıralama vermez. Tüm thread'lerin üzerinde anlaştığı tek sıra <code>seq_cst</code> ile sağlanır."},{"q":"Bir <code>store(..., memory_order_release)</code> ve onu okuyan <code>load(..., memory_order_acquire)</code> eşleştiğinde ne olur?","opts":["Store'dan sonraki okumalar hemen görünür olur","Atomic değişken sıfırlanır","Hiçbir garanti oluşmaz, yalnızca atomicity sağlanır","acquire-load'u gören thread, release-store'dan önceki yazmaları da görür (happens-before kurulur)"],"correct":3,"explain":"Release ile acquire eşleşince, release'den önceki yazmalar acquire'dan sonraki okumalara görünür olur. Bu, flag pattern'in temelidir."},{"q":"Aşağıdaki kodda <code>ready.store(true, std::memory_order_relaxed)</code> ve <code>ready.load(std::memory_order_relaxed)</code> kullanılıyor; <code>data</code> ise atomik değil. Thread B <code>ready</code> değerini true görürse ne söylenebilir?","opts":["<code>data</code> her zaman 42 görünür","<code>data</code> eski değerini (örneğin 0) gösterebilir; bu bir veri yarışıdır (tanımsız davranış)","Program derlenmez","<code>ready</code> atomik olduğu için <code>data</code> da otomatik atomik olur"],"correct":1,"explain":"<code>relaxed</code>, <code>data</code> yazımını <code>ready</code>'den önce görünür kılmaz. <code>data</code> atomik olmadığı için eşzamanlı erişim bir veri yarışıdır ve C++'ta tanımsız davranıştır."},{"q":"Thread A: <code>x.store(1)</code>, sonra <code>r1 = y.load()</code>. Thread B: <code>y.store(1)</code>, sonra <code>r2 = x.load()</code>. Hepsi <code>seq_cst</code> ve başlangıçta <code>x = y = 0</code> ise hangi <code>(r1, r2)</code> sonucu mümkün DEĞİLDİR?","opts":["(0, 1)","(1, 0)","(1, 1)","(0, 0)"],"correct":3,"explain":"<code>seq_cst</code> tüm bu işlemlere tek bir global sıra verir. Bu sırada ilk işlem bir store olmalıdır ve sonradan yapılan karşı load 1 görür. Bu yüzden (0, 0) imkânsızdır."},{"q":"CAS döngüsünde <code>compare_exchange_weak</code> neden kullanılabilir?","opts":["Her zaman <code>strong</code> sürümden hızlıdır ve hiç başarısız olmaz","Yalnızca mutex ile birlikte kullanılabilir","Yanlış (spurious) başarısızlık verebilir; ama döngü içinde yeniden denendiği için sorun olmaz","Değeri hiç güncellemez"],"correct":2,"explain":"<code>compare_exchange_weak</code>, LL/SC tabanlı mimarilerde gerçek bir değişim olmadan da başarısız olabilir. Döngüde tekrar denendiği için bu zararsızdır; tek denemede <code>strong</code> kullanılır."}]}</script></div>
 
 <h3>🎓 Hafta 11 Alıştırmaları</h3>
 <ol>
-  <li><code>std::atomic&lt;int&gt;</code> ile thread-safe sayaç; relaxed yeterli mi? Niçin?
-    <details><summary>Cevabı göster</summary>Evet (Örnek 1): atomicity her order'da vardır; sayaç başka veriyi yayınlamıyorsa sıralama gerekmez ve son değeri okumayı <code>join()</code> garanti eder.</details></li>
-  <li>Acquire-release ile single-producer/single-consumer queue.
-    <details><summary>Cevabı göster</summary>Sabit boyutlu halka tampon + iki atomic indeks: producer <code>buf[tail] = v; tail.store(t+1, release);</code>, consumer <code>if (head == tail.load(acquire)) boş; v = buf[head]; head.store(h+1, release);</code>. Producer dolu kontrolünde <code>head.load(acquire)</code> okur. Her indeksi tek bir thread yazar.</details></li>
-  <li>Treiber stack'i tam yaz; AddressSanitizer'la double-free testi yap.
-    <details><summary>Cevabı göster</summary><code>pop</code>'ta <code>delete old;</code> satırını açıp çok thread'le çalıştır, <code>-fsanitize=address</code> ile derle: ASan "heap-use-after-free" (<code>old-&gt;next</code> okuması) raporlar. Çözüm: hazard pointer / epoch ile ertelenmiş silme.</details></li>
-  <li>Spinlock ile kritik bölge; mutex'le hız karşılaştır.
-    <details><summary>Cevabı göster</summary>Kısa kritik bölgede ve thread sayısı ≤ çekirdek sayısıyken spinlock genelde daha hızlıdır; thread sayısı çekirdekleri aşınca veya bölge uzayınca mutex öne geçer. Her iki sürüm de 400000 vermelidir (Örnek 5).</details></li>
-  <li><code>compare_exchange</code> CAS loop ile fetch_max yaz.
-    <details><summary>Cevabı göster</summary>Örnek 3. (C++26 standart <code>fetch_max</code> üye fonksiyonunu da ekliyor.)</details></li>
-  <li>godbolt'ta <code>seq_cst</code> store vs <code>release</code> store asm farkını gör (x86 ve ARM).
-    <details><summary>Cevabı göster</summary>x86-64: release → <code>mov</code>; seq_cst → <code>xchg</code> (GCC/Clang). ARMv8: store için ikisi de <code>stlr</code>; fark komutta değil, seq_cst'nin sağladığı ek global sıralama garantisindedir.</details></li>
-  <li>ABA problemi yaratan örnek; tagged pointer ile düzelt.
-    <details><summary>Cevabı göster</summary>Bölüm 6'daki senaryo. Düzeltme: <code>struct Tagged { Node* p; std::uintptr_t tag; }; std::atomic&lt;Tagged&gt; head;</code> — her başarılı CAS'te <code>tag + 1</code> yazılır; adres aynı olsa bile tag farklı olduğundan bayat CAS başarısız olur. (128-bit CAS için x86-64'te <code>-mcx16</code> gerekebilir.)</details></li>
-  <li>RCU'nun bir mini versiyonu: epoch-based reclaim örneği.
-    <details><summary>Cevabı göster</summary>Global epoch sayacı + her thread için "şu an epoch e'deyim" kaydı. Silinen düğüm, silindiği epoch ile bir listeye konur; tüm thread'ler o epoch'tan en az bir ileri geçince düğüm gerçekten <code>delete</code> edilir.</details></li>
+  <li><code>std::atomic&lt;int&gt;</code> ile thread-safe sayaç yazın. relaxed yeterli mi? Neden?
+    <details><summary>Cevabı göster</summary>Evet (Örnek 1). Atomicity her order'da vardır. Sayaç başka veriyi yayınlamıyorsa sıralama gerekmez. Son değeri okumayı <code>join()</code> garanti eder.</details></li>
+  <li>Acquire-release ile single-producer/single-consumer kuyruk yazın.
+    <details><summary>Cevabı göster</summary>Sabit boyutlu halka tampon ve iki atomic indeks kullanın. Producer: <code>buf[tail] = v; tail.store(t+1, release);</code>. Consumer: <code>if (head == tail.load(acquire)) boş; v = buf[head]; head.store(h+1, release);</code>. Producer, dolu kontrolünde <code>head.load(acquire)</code> okur. Her indeksi tek bir thread yazar.</details></li>
+  <li>Treiber stack'i tam yazın. AddressSanitizer ile double-free testi yapın.
+    <details><summary>Cevabı göster</summary><code>pop</code> içindeki <code>delete old;</code> satırını açın. Kodu çok thread ile çalıştırın. <code>-fsanitize=address</code> ile derleyin. ASan, "heap-use-after-free" raporu verir. Bu rapor <code>old-&gt;next</code> okumasından kaynaklanır. Çözüm: hazard pointer veya epoch ile ertelenmiş silme.</details></li>
+  <li>Spinlock ile kritik bölge yazın. Mutex ile hızını karşılaştırın.
+    <details><summary>Cevabı göster</summary>Kısa kritik bölgede ve thread sayısı çekirdek sayısını aşmıyorsa spinlock genelde daha hızlıdır. Thread sayısı çekirdek sayısını aşarsa veya bölge uzarsa mutex öne geçer. İki sürüm de 400000 vermelidir (Örnek 5).</details></li>
+  <li><code>compare_exchange</code> ile CAS döngüsü kullanarak fetch_max yazın.
+    <details><summary>Cevabı göster</summary>Örnek 3. (C++26 standardı <code>fetch_max</code> üye fonksiyonunu da ekliyor.)</details></li>
+  <li>godbolt'ta <code>seq_cst</code> store ile <code>release</code> store'un asm farkını inceleyin (x86 ve ARM).
+    <details><summary>Cevabı göster</summary>x86-64: release → <code>mov</code>; seq_cst → <code>xchg</code> (GCC/Clang). ARMv8: store için ikisi de <code>stlr</code> kullanır. Fark komutta değildir. Fark, seq_cst'nin sağladığı ek global sıralama garantisindedir.</details></li>
+  <li>ABA problemi yaratan bir örnek yazın. Tagged pointer ile düzeltin.
+    <details><summary>Cevabı göster</summary>Bölüm 6'daki senaryo. Düzeltme: <code>struct Tagged { Node* p; std::uintptr_t tag; }; std::atomic&lt;Tagged&gt; head;</code>. Her başarılı CAS'te <code>tag + 1</code> yazılır. Adres aynı olsa bile tag farklıdır. Bu yüzden eski CAS başarısız olur. (128-bit CAS için x86-64'te <code>-mcx16</code> gerekebilir.)</details></li>
+  <li>RCU'nun mini bir versiyonunu yazın: epoch-based reclaim örneği.
+    <details><summary>Cevabı göster</summary>Global epoch sayacı tutun. Her thread için "şu an epoch e'deyim" kaydı tutun. Silinen düğüm, silindiği epoch ile bir listeye konur. Tüm thread'ler o epoch'tan en az bir ileri geçince düğüm gerçekten <code>delete</code> edilir.</details></li>
 </ol>
 
 
@@ -467,7 +467,7 @@ int fetch_max(std::atomic&lt;int&gt;&amp; a, int v) {
 </div>
 
           </div>
-        </article>
+</article>
       </div>
     </div>
 

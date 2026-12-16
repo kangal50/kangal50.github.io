@@ -109,7 +109,7 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> Vanilla RNN (Modül 17) uzun bağımlılıklarda vanishing gradient ile çöküyordu. LSTM ve GRU, <b>sigmoid kapılarla</b> bilgi akışını öğrenilebilir biçimde kontrol ederek bu sorunu çözer. LSTM'in <b>cell state</b>'i $c_t$ "gradient otobanı" gibi davranır — vanishing yerine bilgi 100+ adım önce de korunabilir. Bu modülde LSTM'in 3 kapısını ve aday hücreyi, tek adımlık tam sayısal hesabı, gradient akışındaki büyüsünü, GRU'nun sadeleştirmesini ve PyTorch karşılığını inceleyeceğiz.
+<b>Özet:</b> Vanilla RNN (Modül 17) uzun bağımlılıklarda vanishing gradient sorunu nedeniyle başarısız olur. LSTM ve GRU, <b>sigmoid kapılarla</b> bilgi akışını öğrenilebilir biçimde kontrol eder. Bu sorunu çözerler. LSTM'in <b>hücre durumu (cell state)</b> $c_t$, bilgiyi 100'den fazla adım boyunca koruyabilir. Bu modülde LSTM'in 3 kapısını ve aday hücreyi inceleyeceğiz. Ayrıca tek adımlık sayısal hesabı, gradient akışını, GRU'yu ve PyTorch karşılığını göreceğiz.
 </div>
 
 <!-- ===================================================== -->
@@ -117,37 +117,37 @@
 <!-- ===================================================== -->
 <h2>18.1) Neden Kapılı (Gated) Ağ?</h2>
 
-<p>Modül 17.5'te gördük: vanilla RNN'de gradient $T$ adımda $\|W_{hh}\|^T$ ile çarpılır → uzun zincir kaybolur veya patlar.</p>
+<p>Modül 17.5'te gördük: vanilla RNN'de gradient her adımda $\|W_{hh}\|$ ile çarpılır. $T$ adım sonra gradient ya söner ya da patlar.</p>
 
-<div class="tip-box"><b>Sezgi:</b> Bir kitabı okurken her cümlede tüm hafızanızı silip baştan yazmazsınız; önemli bilgiyi ("katil uşaktı") saklar, önemsizi unutursunuz. <b>Kapı</b> (gate), 0 ile 1 arasında bir sayıyla bir sinyalin ne kadarının geçeceğini belirleyen öğrenilebilir bir "vana"dır. LSTM bu vanalarla hafızayı seçici biçimde günceller.</div>
+<div class="tip-box"><b>Kapı (gate):</b> 0 ile 1 arasında bir sayıdır. Bu sayı, bir sinyalin ne kadarının geçeceğini belirler. Kapının değeri eğitimle öğrenilir. LSTM, hafızayı bu kapılarla seçerek günceller. Örnek: "katil uşaktı" bilgisi korunur, önemsiz ayrıntı unutulur.</div>
 
-<p>Çare: $h$'yi her adımda <b>tamamen yeniden hesaplamak yerine</b>, "neyi tut, neyi unut" kararını <b>öğrenilebilir bir kapıya</b> bırak. Sigmoid çıkışı $[0,1]$ → çarpan: 0 = "tamamen kapat", 1 = "tamamen aç".</p>
+<p>Çözüm: $h$'yi her adımda tamamen yeniden hesaplamayın. Bunun yerine "neyi tut, neyi unut" kararını <b>öğrenilebilir bir kapıya</b> bırakın. Sigmoid çıkışı $[0,1]$ aralığındadır. Çarpan 0 ise bilgi tamamen kapanır. Çarpan 1 ise bilgi tamamen açılır.</p>
 
 <table>
 <tr><th>Vanilla RNN</th><th>LSTM</th></tr>
-<tr><td>$h_t = \tanh(Wh + Ux + b)$ — her adımda yeniden yaz</td><td>$c_t = f_t \cdot c_{t-1} + i_t \cdot \tilde c_t$ — eskiyi tut + yeni ekle</td></tr>
-<tr><td>Gradient $\|W\|^T$ ile çarpan</td><td>Gradient $\prod f_t$ ile çarpan ($f \approx 1$ ise korunur)</td></tr>
+<tr><td>$h_t = \tanh(Wh + Ux + b)$ — her adımda yeniden yazar</td><td>$c_t = f_t \cdot c_{t-1} + i_t \cdot \tilde c_t$ — eskiyi tutar, yeniyi ekler</td></tr>
+<tr><td>Gradient $\|W\|^T$ ile çarpılır</td><td>Gradient $\prod f_t$ ile çarpılır ($f \approx 1$ ise korunur)</td></tr>
 </table>
 
 <!-- ===================================================== -->
 <!-- 18.2 LSTM ANATOMİSİ                                    -->
 <!-- ===================================================== -->
-<h2>18.2) LSTM Hücre Anatomisi: 3 Kapı + Cell State</h2>
+<h2>18.2) LSTM Hücre Anatomisi: 3 Kapı + Hücre Durumu</h2>
 
-<p>LSTM'in iki "hafıza" yapısı vardır:</p>
+<p>LSTM'in iki hafıza yapısı vardır:</p>
 
 <ul>
-<li><b>Cell state $c_t$:</b> uzun vadeli hafıza. Doğrusal akar, kapılarla yazılır/silinir.</li>
-<li><b>Hidden state $h_t$:</b> kısa vadeli/dış çıkış. $c_t$'nin filtrelenmiş hâli.</li>
+<li><b>Hücre durumu $c_t$:</b> uzun vadeli hafıza. Doğrusal akar. Kapılarla yazılır ve silinir.</li>
+<li><b>Gizli durum $h_t$:</b> kısa vadeli hafıza ve dış çıkış. $c_t$'nin filtrelenmiş hâlidir.</li>
 </ul>
 
-<p>Üç kapı:</p>
+<p>Üç kapı vardır:</p>
 
 <table>
 <tr><th>Kapı</th><th>Sembol</th><th>Görevi</th></tr>
-<tr><td>Forget</td><td>$f_t$</td><td>"Önceki cell state'in ne kadarını tut?"</td></tr>
-<tr><td>Input</td><td>$i_t$</td><td>"Yeni adaydan ne kadar al?"</td></tr>
-<tr><td>Output</td><td>$o_t$</td><td>"Cell state'i hidden'a ne kadar yansıt?"</td></tr>
+<tr><td>Unutma (forget)</td><td>$f_t$</td><td>Önceki hücre durumunun ne kadarı tutulur?</td></tr>
+<tr><td>Giriş (input)</td><td>$i_t$</td><td>Yeni adaydan ne kadar alınır?</td></tr>
+<tr><td>Çıkış (output)</td><td>$o_t$</td><td>Hücre durumunun ne kadarı gizli duruma yansır?</td></tr>
 </table>
 
 <div class="viz-card">
@@ -393,22 +393,22 @@ $$\dfrac{\partial c_t}{\partial c_{t-1}} = f_t \quad (\text{element-wise!})$$
 <!-- ===================================================== -->
 <h2>18.6) GRU — Daha Sade Bir Alternatif</h2>
 
-<p>Cho et al. (2014). LSTM'in 3 kapı + cell state'ini <b>2 kapı</b>'ya indirir, cell state'i ayrı tutmaz:</p>
+<p>Cho ve ark. (2014). GRU, LSTM'in 3 kapısını ve hücre durumunu <b>2 kapıya</b> indirir. Hücre durumunu ayrı tutmaz:</p>
 
 $$\boxed{\;\begin{aligned}
-z_t &= \sigma(W_{xz} x_t + W_{hz} h_{t-1} + b_z) \quad &&\text{update kapısı} \\
-r_t &= \sigma(W_{xr} x_t + W_{hr} h_{t-1} + b_r) \quad &&\text{reset kapısı} \\
-\tilde h_t &= \tanh(W_{xh} x_t + W_{hh}(r_t \odot h_{t-1}) + b_h) \quad &&\text{aday hidden} \\
-h_t &= (1 - z_t) \odot h_{t-1} + z_t \odot \tilde h_t \quad &&\text{son hidden}
+z_t &= \sigma(W_{xz} x_t + W_{hz} h_{t-1} + b_z) \quad &&\text{güncelleme kapısı} \\
+r_t &= \sigma(W_{xr} x_t + W_{hr} h_{t-1} + b_r) \quad &&\text{sıfırlama kapısı} \\
+\tilde h_t &= \tanh(W_{xh} x_t + W_{hh}(r_t \odot h_{t-1}) + b_h) \quad &&\text{aday gizli durum} \\
+h_t &= (1 - z_t) \odot h_{t-1} + z_t \odot \tilde h_t \quad &&\text{son gizli durum}
 \end{aligned}\;}$$
 
 <table>
-<tr><th>GRU Kapı</th><th>İşlevi</th><th>LSTM karşılığı</th></tr>
-<tr><td>$z_t$ (update)</td><td>Eskisi vs yenisi karışım oranı</td><td>$f$ ve $i$'in birleşmiş hâli</td></tr>
-<tr><td>$r_t$ (reset)</td><td>Geçmişin ne kadarı yeni aday hesabına girsin</td><td>Doğrudan karşılığı yok (GRU'da output kapısı da yoktur)</td></tr>
+<tr><th>GRU kapısı</th><th>İşlevi</th><th>LSTM karşılığı</th></tr>
+<tr><td>$z_t$ (güncelleme)</td><td>Eski ve yeni değerin karışım oranı</td><td>$f$ ve $i$'nin birleşmiş hâli</td></tr>
+<tr><td>$r_t$ (sıfırlama)</td><td>Geçmişin ne kadarı yeni aday hesabına girer</td><td>Doğrudan karşılığı yoktur. GRU'da çıkış kapısı da yoktur.</td></tr>
 </table>
 
-<p><b>Param sayısı:</b> GRU'da 3 ağırlık bloğu ($z$, $r$, $\tilde h$) var, LSTM'de 4 ($f$, $i$, $o$, $\tilde c$) → GRU, LSTM'in yaklaşık <b>%75</b>'i kadar parametre taşır: $3(D+H+1)H$. Eğitim biraz daha hızlı, performans çoğu görevde benzer.</p>
+<p><b>Parametre sayısı:</b> GRU'da 3 ağırlık bloğu ($z$, $r$, $\tilde h$) vardır. LSTM'de 4 blok ($f$, $i$, $o$, $\tilde c$) vardır. Bu nedenle GRU, LSTM'in yaklaşık <b>%75</b>'i kadar parametre taşır: $3(D+H+1)H$. GRU'nun eğitimi biraz daha hızlıdır. Performans çoğu görevde benzerdir.</p>
 
 <!-- ===================================================== -->
 <!-- 18.7 LSTM vs GRU                                       -->
@@ -418,20 +418,20 @@ h_t &= (1 - z_t) \odot h_{t-1} + z_t \odot \tilde h_t \quad &&\text{son hidden}
 <table>
 <tr><th>Özellik</th><th>Vanilla RNN</th><th>LSTM</th><th>GRU</th></tr>
 <tr><td>Kapı sayısı</td><td>0</td><td>3 (f, i, o)</td><td>2 (z, r)</td></tr>
-<tr><td>Cell state</td><td>—</td><td>var ($c_t$)</td><td>—</td></tr>
-<tr><td>Param ($H$ hidden)</td><td>$\sim H^2$</td><td>$\sim 4 H^2$</td><td>$\sim 3 H^2$</td></tr>
+<tr><td>Hücre durumu</td><td>Yok</td><td>Var ($c_t$)</td><td>Yok</td></tr>
+<tr><td>Param ($H$ gizli boyut)</td><td>$\sim H^2$</td><td>$\sim 4 H^2$</td><td>$\sim 3 H^2$</td></tr>
 <tr><td>Vanishing</td><td>Yüksek</td><td>Çok düşük</td><td>Düşük</td></tr>
 <tr><td>Uzun bağımlılık (kaba, göreve bağlı)</td><td>~10 adım</td><td>yüzlerce adım</td><td>yüzlerce adım (LSTM'e yakın)</td></tr>
 <tr><td>Eğitim hızı</td><td>1×</td><td>~0.4×</td><td>~0.5×</td></tr>
-<tr><td>Empirik performans</td><td>Zayıf</td><td>En iyi (genelde)</td><td>LSTM'e yakın</td></tr>
+<tr><td>Ampirik performans</td><td>Zayıf</td><td>En iyi (genelde)</td><td>LSTM'e yakın</td></tr>
 </table>
 
 <div class="info-box">
-<b>Hangisini seç?</b>
+<b>Hangisini seçmeli?</b>
 <ul style="margin:6px 0 0 18px;">
-<li>Az veri / küçük model → <b>GRU</b> (overfit riski az, hızlı)</li>
-<li>Çok veri / kritik performans → <b>LSTM</b> (hâlâ küçük marjla önde)</li>
-<li>Modern üretim → <b>Transformer</b> (Modül 21) — RNN'i çoğu görevde geçti</li>
+<li>Az veri veya küçük model: <b>GRU</b> (aşırı öğrenme riski azdır, hızlıdır)</li>
+<li>Çok veri veya kritik performans: <b>LSTM</b> (küçük farkla önde)</li>
+<li>Modern üretim: <b>Transformer</b> (Modül 21). RNN'i çoğu görevde geçmiştir.</li>
 </ul>
 </div>
 
@@ -442,15 +442,15 @@ h_t &= (1 - z_t) \odot h_{t-1} + z_t \odot \tilde h_t \quad &&\text{son hidden}
 
 <table>
 <tr><th>Varyant</th><th>Değişiklik</th><th>Pratik etki</th></tr>
-<tr><td>Peephole LSTM</td><td>Kapılar $c_{t-1}$'i de görür</td><td>Marjinal +%0.5</td></tr>
-<tr><td>Coupled (CIFG)</td><td>$i_t = 1 - f_t$ (tek kapı)</td><td>Param azalır, performans aynı</td></tr>
-<tr><td>LayerNorm-LSTM</td><td>Her gate öncesi LayerNorm</td><td>Çok derin LSTM'de yardımcı</td></tr>
-<tr><td>ConvLSTM</td><td>Matmul yerine conv</td><td>Video, uzaysal-zamansal</td></tr>
-<tr><td>Bidirectional</td><td>İleri + geri (Modül 17.7)</td><td>Standart NLP</td></tr>
-<tr><td>Stacked (deep)</td><td>$h^{(\ell)}$'in $h^{(\ell+1)}$ girdisi</td><td>Tipik 2-4 katman</td></tr>
+<tr><td>Peephole LSTM</td><td>Kapılar $c_{t-1}$'i de görür</td><td>Marjinal, yaklaşık +%0.5</td></tr>
+<tr><td>Coupled (CIFG)</td><td>$i_t = 1 - f_t$ (tek kapı)</td><td>Parametre azalır, performans aynı kalır</td></tr>
+<tr><td>LayerNorm-LSTM</td><td>Her kapıdan önce LayerNorm uygulanır</td><td>Çok derin LSTM'lerde yardımcı olur</td></tr>
+<tr><td>ConvLSTM</td><td>Matris çarpımı yerine konvolüsyon</td><td>Video, uzaysal-zamansal veri</td></tr>
+<tr><td>Bidirectional</td><td>İleri ve geri yön (Modül 17.7)</td><td>Standart NLP</td></tr>
+<tr><td>Stacked (derin)</td><td>$h^{(\ell)}$, $h^{(\ell+1)}$ katmanının girdisidir</td><td>Tipik 2-4 katman</td></tr>
 </table>
 
-<p>Greff et al. (2017) "LSTM: A Search Space Odyssey" — tüm varyantları test etti, sonuç: <b>standart LSTM zaten neredeyse en iyi</b>. Çoğu varyant marjinal.</p>
+<p>Greff ve ark. (2017), "LSTM: A Search Space Odyssey" makalesinde tüm varyantları test etti. Sonuç: <b>standart LSTM zaten neredeyse en iyisidir</b>. Çoğu varyantın etkisi marjinaldir.</p>
 
 <!-- ===================================================== -->
 <!-- 18.9 PYTORCH                                           -->
@@ -530,9 +530,9 @@ nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)</pre>
 <div class="warn-box">
 <b>3 ipucu:</b>
 <ol style="margin:6px 0 0 18px;">
-<li><b>Forget bias = 1</b>: LSTM eğitiminin başında "her şeyi tut" → öğrenme kararlı olsun.</li>
-<li><b>Gradient clipping (1.0)</b>: RNN'lerde exploding hâlâ olabilir, BN gibi otomatik koruma yok.</li>
-<li><b>Dropout LSTM içinde</b>: <code>nn.LSTM(..., dropout=0.3)</code> sadece <b>katmanlar arasında</b> uygular, zaman içine değil. Zamansal dropout için variational dropout kullan.</li>
+<li><b>Forget bias = 1</b>: Eğitimin başında forget kapısını 1 yapın. Ağ başta bilgiyi tutar ve öğrenme kararlı olur.</li>
+<li><b>Gradient clipping (1.0)</b>: RNN'lerde exploding gradient hâlâ oluşabilir. BN gibi otomatik bir koruma yoktur.</li>
+<li><b>LSTM içinde dropout</b>: <code>nn.LSTM(..., dropout=0.3)</code> yalnızca <b>katmanlar arasında</b> uygulanır, zaman boyunca değil. Zamansal dropout için variational dropout kullanın.</li>
 </ol>
 </div>
 
@@ -541,19 +541,19 @@ nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)</pre>
 <!-- ===================================================== -->
 <h2 id="cozumlu-ornekler">✍️ Çözümlü Örnekler</h2>
 
-<div class="info-box"><b>Örnek 1 (Kolay) — Parametre sayımı</b><br><b>Soru:</b> Girdi boyutu $D=10$, hidden boyutu $H=20$ olan tek katmanlı bir vanilla RNN, LSTM ve GRU'nun parametre sayılarını bulun (her blokta tek bias varsayın). PyTorch'un <code>nn.LSTM</code>'i neden farklı bir sayı verir?</div>
+<div class="info-box"><b>Örnek 1 (Kolay) — Parametre sayımı</b><br><b>Soru:</b> Girdi boyutu $D=10$, gizli boyut $H=20$ olan tek katmanlı bir vanilla RNN, LSTM ve GRU'nun parametre sayılarını bulun. Her blokta tek bias olduğunu varsayın. PyTorch'un <code>nn.LSTM</code> modülü neden farklı bir sayı verir?</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>Bir "blok" (bir kapı veya aday) = $W_x$ ($H\times D$) + $W_h$ ($H\times H$) + $b$ ($H$) → $DH + H^2 + H = 200 + 400 + 20 = 620$.</li>
+<li>Bir blok (bir kapı veya aday) = $W_x$ ($H\times D$) + $W_h$ ($H\times H$) + $b$ ($H$). Sayı: $DH + H^2 + H = 200 + 400 + 20 = 620$.</li>
 <li>Vanilla RNN: 1 blok → $620$.</li>
 <li>LSTM: 4 blok ($f, i, o, \tilde c$) → $4 \times 620 = 2480$.</li>
 <li>GRU: 3 blok ($z, r, \tilde h$) → $3 \times 620 = 1860$.</li>
-<li>PyTorch her blok için iki bias tutar (<code>bias_ih</code> ve <code>bias_hh</code>) → LSTM: $4(DH + H^2 + 2H) = 4 \times 640 = 2560$.</li>
+<li>PyTorch her blok için iki bias tutar (<code>bias_ih</code> ve <code>bias_hh</code>). LSTM: $4(DH + H^2 + 2H) = 4 \times 640 = 2560$.</li>
 </ol>
 <div class="success-box"><b>Sonuç:</b> RNN 620, LSTM 2480 (PyTorch: 2560), GRU 1860. GRU/LSTM = 1860/2480 = %75.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> $H\times H$ tekrarlayan ağırlığı unutup yalnızca $D\times H$ saymak. Bir de PyTorch'un çift bias'ı yüzünden elle hesap ile <code>sum(p.numel() ...)</code> arasında $4H$ fark çıkması normaldir.</div>
+<div class="warn-box"><b>Sık yapılan hata:</b> $H\times H$ tekrarlayan ağırlığı unutup yalnızca $D\times H$ saymak. PyTorch'un çift bias'ı nedeniyle elle hesap ile <code>sum(p.numel() ...)</code> arasında $4H$ fark çıkması normaldir.</div>
 
-<div class="info-box"><b>Örnek 2 (Kolay) — Tek boyutlu cell güncellemesi</b><br><b>Soru:</b> Skaler bir LSTM'de $c_{t-1}=2$, $f_t=0.9$, $i_t=0.5$, $\tilde c_t=-0.4$, $o_t=0.8$ verilmiş. $c_t$ ve $h_t$'yi hesaplayın.</div>
+<div class="info-box"><b>Örnek 2 (Kolay) — Tek boyutlu hücre güncellemesi</b><br><b>Soru:</b> Skaler bir LSTM'de $c_{t-1}=2$, $f_t=0.9$, $i_t=0.5$, $\tilde c_t=-0.4$, $o_t=0.8$ verilmiştir. $c_t$ ve $h_t$ değerlerini hesaplayın.</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>Eski bilginin tutulan kısmı: $f_t c_{t-1} = 0.9 \times 2 = 1.8$.</li>
@@ -562,9 +562,9 @@ nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)</pre>
 <li>$\tanh(1.6) \approx 0.9217$ → $h_t = o_t \tanh(c_t) = 0.8 \times 0.9217 \approx 0.7373$.</li>
 </ol>
 <div class="success-box"><b>Sonuç:</b> $c_t = 1.6$, $h_t \approx 0.737$.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> $h_t = o_t \cdot c_t$ yazmak ($\tanh$'ı unutmak). $c_t$ sınırsız büyüyebilir ($|c_t|>1$ olabilir), ama $h_t$ her zaman $(-1, 1)$ aralığındadır.</div>
+<div class="warn-box"><b>Sık yapılan hata:</b> $h_t = o_t \cdot c_t$ yazmak ve $\tanh$'ı unutmak. $c_t$ sınırsız büyüyebilir ($|c_t|>1$ olabilir). $h_t$ ise her zaman $(-1, 1)$ aralığındadır.</div>
 
-<div class="info-box"><b>Örnek 3 (Orta) — 50 adım geriye gradient</b><br><b>Soru:</b> Gradient 50 adım geriye akıyor. (a) Vanilla RNN'de her adımın Jacobian çarpanı ortalama 0.5 ise, (b) LSTM'de cell yolu üzerinden $f_t = 0.9$ ve (c) $f_t = 0.99$ ise toplam çarpan ne olur? (Kapıların $c$ üzerinden dolaylı etkilerini ihmal edin.)</div>
+<div class="info-box"><b>Örnek 3 (Orta) — 50 adım geriye gradient</b><br><b>Soru:</b> Gradient 50 adım geriye akıyor. (a) Vanilla RNN'de her adımın Jacobian çarpanı ortalama 0.5 ise, (b) LSTM'de hücre yolu üzerinden $f_t = 0.9$ ve (c) $f_t = 0.99$ ise toplam çarpan ne olur? Kapıların $c$ üzerindeki dolaylı etkilerini ihmal edin.</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>Zincir kuralı: $\dfrac{\partial c_{50}}{\partial c_0} = \prod_{t=1}^{50} \dfrac{\partial c_t}{\partial c_{t-1}} = \prod f_t$.</li>
@@ -573,65 +573,65 @@ nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)</pre>
 <li>(c) $0.99^{50} \approx 0.605$ → gradientin %60'ı korunur.</li>
 </ol>
 <div class="success-box"><b>Sonuç:</b> $8.9\times10^{-16}$ / $0.0052$ / $0.605$. Forget kapısı 1'e yaklaştıkça uzun vadeli bağımlılık öğrenilebilir hâle gelir.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> "LSTM vanishing gradient'i tamamen yok eder" demek. Yalnızca $f_t \approx 1$ olduğu sürece korunur; ağ unutmayı seçerse ($f_t$ küçük) gradient yine söner — bu bir hata değil, tasarımın kendisidir.</div>
+<div class="warn-box"><b>Sık yapılan hata:</b> "LSTM vanishing gradient'i tamamen yok eder" demek. Gradient yalnızca $f_t \approx 1$ olduğu sürece korunur. Ağ unutmayı seçerse ($f_t$ küçükse) gradient yine söner. Bu bir hata değil, tasarımın kendisidir.</div>
 
-<div class="info-box"><b>Örnek 4 (Orta) — Forget bias'ın etkisi</b><br><b>Soru:</b> Eğitimin başında ağırlıklar küçük olduğu için kapı girişi yaklaşık $z_f \approx b_f$'dir. $b_f = 0, 1, 2$ için $f$ değerini ve 10 adım sonra cell'de kalan oranı ($f^{10}$) hesaplayın.</div>
+<div class="info-box"><b>Örnek 4 (Orta) — Forget bias'ın etkisi</b><br><b>Soru:</b> Eğitimin başında ağırlıklar küçüktür. Bu nedenle kapı girişi yaklaşık $z_f \approx b_f$ olur. $b_f = 0, 1, 2$ için $f$ değerini ve 10 adım sonra hücrede kalan oranı ($f^{10}$) hesaplayın.</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>$b_f=0$: $f=\sigma(0)=0.5$ → $0.5^{10} \approx 0.00098$.</li>
 <li>$b_f=1$: $f=\sigma(1)\approx 0.731$ → $0.731^{10} \approx 0.0436$.</li>
 <li>$b_f=2$: $f=\sigma(2)\approx 0.881$ → $0.881^{10} \approx 0.281$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> Bias 0 ile 10 adımda bilginin %99.9'u silinir; bias 1 ile ~%4, bias 2 ile ~%28 kalır. Bu yüzden forget bias'ı 1 (veya daha büyük) başlatmak yaygın bir ipucudur.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> PyTorch'ta <code>bias_ih</code> ve <code>bias_hh</code> toplandığı için ikisine de 1 yazarsanız etkin bias 2 olur. Bias düzeni $[i, f, g, o]$'dur; yanlış dilimi doldurmak input kapısını açar.</div>
+<div class="success-box"><b>Sonuç:</b> Bias 0 ile 10 adımda bilginin %99.9'u silinir. Bias 1 ile yaklaşık %4, bias 2 ile yaklaşık %28 kalır. Bu nedenle forget bias'ını 1 (veya daha büyük) başlatmak yaygın bir ipucudur.</div>
+<div class="warn-box"><b>Sık yapılan hata:</b> PyTorch'ta <code>bias_ih</code> ve <code>bias_hh</code> toplanır. İkisine de 1 yazarsanız etkin bias 2 olur. Bias düzeni $[i, f, g, o]$'dur. Yanlış dilimi doldurursanız giriş kapısı açılır.</div>
 
-<div class="info-box"><b>Örnek 5 (Zor) — Skaler GRU adımı</b><br><b>Soru:</b> Skaler GRU: $h_{t-1}=0.5$, $x_t=1$. Update: $W_{xz}=1, W_{hz}=1, b_z=0$; reset: $W_{xr}=0.5, W_{hr}=-1, b_r=0$; aday: $W_{xh}=1, W_{hh}=2, b_h=0$. $h_t$'yi bulun.</div>
+<div class="info-box"><b>Örnek 5 (Zor) — Skaler GRU adımı</b><br><b>Soru:</b> Skaler GRU: $h_{t-1}=0.5$, $x_t=1$. Güncelleme: $W_{xz}=1, W_{hz}=1, b_z=0$. Sıfırlama: $W_{xr}=0.5, W_{hr}=-1, b_r=0$. Aday: $W_{xh}=1, W_{hh}=2, b_h=0$. $h_t$ değerini bulun.</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>Update: $z_t = \sigma(1 \cdot 1 + 1 \cdot 0.5) = \sigma(1.5) \approx 0.8176$.</li>
-<li>Reset: $r_t = \sigma(0.5 \cdot 1 - 1 \cdot 0.5) = \sigma(0) = 0.5$.</li>
+<li>Güncelleme: $z_t = \sigma(1 \cdot 1 + 1 \cdot 0.5) = \sigma(1.5) \approx 0.8176$.</li>
+<li>Sıfırlama: $r_t = \sigma(0.5 \cdot 1 - 1 \cdot 0.5) = \sigma(0) = 0.5$.</li>
 <li>Aday: $\tilde h_t = \tanh(1 \cdot 1 + 2 \cdot (0.5 \times 0.5)) = \tanh(1.5) \approx 0.9051$.</li>
 <li>Karışım: $h_t = (1-0.8176)\cdot 0.5 + 0.8176 \cdot 0.9051 \approx 0.0912 + 0.7400 = 0.8312$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> $h_t \approx 0.831$. $z_t$ büyük olduğu için yeni aday ağır basmıştır.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Reset kapısını $h_t$'ye uygulamak. $r_t$ yalnızca <b>aday hesabının içinde</b> $h_{t-1}$'i çarpar. Ayrıca bazı kaynaklar (ve PyTorch) $h_t = (1-z)\tilde h + z h_{t-1}$ yazar: $z$'nin anlamı ters çevrilmiştir, ikisi de geçerlidir ama karıştırılmamalıdır.</div>
+<div class="success-box"><b>Sonuç:</b> $h_t \approx 0.831$. $z_t$ büyük olduğu için yeni aday daha fazla ağırlık alır.</div>
+<div class="warn-box"><b>Sık yapılan hata:</b> Sıfırlama kapısını $h_t$'ye uygulamak. $r_t$ yalnızca <b>aday hesabının içinde</b> $h_{t-1}$ ile çarpılır. Bazı kaynaklar ve PyTorch $h_t = (1-z)\tilde h + z h_{t-1}$ yazar. Bu durumda $z$'nin anlamı tersine çevrilmiştir. İki yazım da geçerlidir, ama karıştırılmamalıdır.</div>
 
 <!-- ===================================================== -->
 <!-- BÖLÜM SONU                                             -->
 <!-- ===================================================== -->
 <h3>Sık Yapılan Hatalar / Kavram Yanılgıları</h3>
 <ul>
-<li><b>Kapıları ikili (açık/kapalı) anahtarlar sanmak.</b> Sigmoid çıkışı $(0,1)$ aralığında sürekli bir değerdir; kapılar bilgiyi "kısmen" geçirir. Tam 0 veya 1 değerleri pratikte nadiren görülür.</li>
-<li><b>$h_t$ ile $c_t$'yi karıştırmak.</b> Sonraki katmana ve çıkış başlığına giden $h_t$'dir; $c_t$ hücrenin içinde kalan iç hafızadır. PyTorch'ta <code>out</code> yalnızca $h_t$'leri içerir, $c_n$ ayrıca döner.</li>
-<li><b>"LSTM sınırsız uzunlukta bağımlılık öğrenir."</b> Pratikte yüzlerce adım civarında bağımlılıklar öğrenilebilir; binlerce adımlık bağlamda performans düşer. Attention mekanizmasının (Modül 20) ortaya çıkış nedenlerinden biri budur.</li>
+<li><b>Kapıları açık/kapalı anahtar sanmak.</b> Sigmoid çıkışı $(0,1)$ aralığında sürekli bir değerdir. Kapılar bilgiyi kısmen geçirir. Tam 0 veya 1 değerleri pratikte nadir görülür.</li>
+<li><b>$h_t$ ile $c_t$'yi karıştırmak.</b> Sonraki katmana ve çıkış başlığına giden $h_t$'dir. $c_t$, hücrenin içinde kalan iç hafızadır. PyTorch'ta <code>out</code> yalnızca $h_t$ değerlerini içerir. $c_n$ ayrıca döner.</li>
+<li><b>"LSTM sınırsız uzunlukta bağımlılık öğrenir."</b> Pratikte yüzlerce adım civarındaki bağımlılıklar öğrenilebilir. Binlerce adımlık bağlamda performans düşer. Attention mekanizmasının (Modül 20) ortaya çıkış nedenlerinden biri budur.</li>
 </ul>
 
 <div class="info-box">
-<b>Sahada:</b> LSTM'ler 2010'ların ortasında konuşma tanıma, el yazısı tanıma ve makine çevirisi sistemlerinin temel yapı taşı oldu. Bugün dil işlemede Transformer'lar öne geçmiş olsa da LSTM/GRU; enerji tüketimi ve talep tahmini gibi zaman serisi problemlerinde, endüstriyel sensörlerden gelen verilerde anomali tespitinde ve düşük bellekli cihazlarda akış hâlinde çalışan modellerde yaygın olarak kullanılmaya devam etmektedir.
+<b>Sahada:</b> LSTM'ler 2010'ların ortasında konuşma tanıma, el yazısı tanıma ve makine çevirisi sistemlerinin temel yapı taşı oldu. Bugün dil işlemede Transformer'lar öne geçti. LSTM ve GRU ise enerji tüketimi ve talep tahmini gibi zaman serisi problemlerinde yaygın olarak kullanılmaya devam ediyor. Endüstriyel sensör verilerinde anomali tespiti ve düşük bellekli cihazlarda akış hâlinde çalışan modeller de bu kapsamdadır.
 </div>
 
 <h3>Alıştırmalar</h3>
 <ol>
 <li>Skaler bir LSTM'de $c_{t-1} = 1$, $f_t = 0.5$, $i_t = 1$, $\tilde c_t = 0.6$, $o_t = 1$ ise $c_t$ ve $h_t$ nedir? <i>(Cevap: $c_t = 0.5 + 0.6 = 1.1$; $h_t = \tanh(1.1) \approx 0.800$.)</i></li>
-<li>$D = 32$, $H = 64$ için tek katmanlı LSTM ve GRU'nun parametre sayısı (blok başına tek bias)? <i>(Cevap: LSTM $4(32+64+1)\cdot64 = 24\,832$; GRU $3(32+64+1)\cdot64 = 18\,624$.)</i></li>
-<li>Bir LSTM'de forget kapısı 100 adım boyunca sabit $0.95$ ise ilk adımdaki bilginin cell state yolunda kalan oranı nedir? <i>(Cevap: $0.95^{100} \approx 0.0059$, yani yaklaşık %0.6.)</i></li>
+<li>$D = 32$, $H = 64$ için tek katmanlı LSTM ve GRU'nun parametre sayısı nedir? Her blokta tek bias olduğunu varsayın. <i>(Cevap: LSTM $4(32+64+1)\cdot64 = 24\,832$; GRU $3(32+64+1)\cdot64 = 18\,624$.)</i></li>
+<li>Bir LSTM'de forget kapısı 100 adım boyunca sabit $0.95$ ise ilk adımdaki bilginin hücre yolunda kalan oranı nedir? <i>(Cevap: $0.95^{100} \approx 0.0059$, yani yaklaşık %0.6.)</i></li>
 </ol>
 
 <h2>📋 Bölüm Özeti</h2>
 
 <table>
 <tr><th>Konu</th><th>Anahtar formül</th><th>Etki</th></tr>
-<tr><td>Forget gate</td><td>$f_t = \sigma(W_f \cdot [h, x] + b_f)$</td><td>"Eskiyi ne kadar tut"</td></tr>
-<tr><td>Cell update</td><td>$c_t = f_t c_{t-1} + i_t \tilde c_t$</td><td>Doğrusal akış → gradient otobanı</td></tr>
-<tr><td>Hidden output</td><td>$h_t = o_t \tanh(c_t)$</td><td>Filtrelenmiş dış çıkış</td></tr>
-<tr><td>Gradient akışı</td><td>$\partial c_t / \partial c_{t-1} = f_t$</td><td>Vanishing kaybolur ($f \approx 1$ ise)</td></tr>
-<tr><td>GRU update</td><td>$h_t = (1-z) h + z \tilde h$</td><td>2 kapı, ~%75 LSTM param</td></tr>
-<tr><td>Forget bias = 1</td><td>başlangıç ipucu</td><td>Kararlı eğitim</td></tr>
-<tr><td>Gradient clip</td><td>$\|g\| \le 1.0$</td><td>Exploding'e karşı standart</td></tr>
+<tr><td>Forget kapısı</td><td>$f_t = \sigma(W_f \cdot [h, x] + b_f)$</td><td>Eskiyi ne kadar tutar</td></tr>
+<tr><td>Hücre güncellemesi</td><td>$c_t = f_t c_{t-1} + i_t \tilde c_t$</td><td>Doğrusal akış, gradient yolu</td></tr>
+<tr><td>Gizli çıkış</td><td>$h_t = o_t \tanh(c_t)$</td><td>Filtrelenmiş dış çıkış</td></tr>
+<tr><td>Gradient akışı</td><td>$\partial c_t / \partial c_{t-1} = f_t$</td><td>$f \approx 1$ ise vanishing olmaz</td></tr>
+<tr><td>GRU güncellemesi</td><td>$h_t = (1-z) h + z \tilde h$</td><td>2 kapı, LSTM parametrelerinin yaklaşık %75'i</td></tr>
+<tr><td>Forget bias = 1</td><td>Başlangıç ipucu</td><td>Kararlı eğitim</td></tr>
+<tr><td>Gradient clip</td><td>$\|g\| \le 1.0$</td><td>Exploding gradient'e karşı standart yöntem</td></tr>
 </table>
 
 <div class="info-box">
-<b>Sonraki Bölüm:</b> Modül 19'da <b>Sequence-to-Sequence</b>'a geçeceğiz: encoder-decoder mimarisi ile değişken uzunlukta <b>çıkış</b> üretmek (çeviri, özetleme). LSTM'in iki nüshasını yan yana koyup attention'a giden yolu göreceğiz.
+<b>Sonraki Bölüm:</b> Modül 19'da <b>Sequence-to-Sequence</b> yapısını göreceğiz. Encoder-decoder mimarisiyle değişken uzunlukta çıkış üretiriz (çeviri, özetleme). LSTM'in iki kopyasını yan yana koyup attention'a giden yolu inceleyeceğiz.
 </div>
 
 <p style="margin-top:32px;">
@@ -643,7 +643,7 @@ nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)</pre>
 </p>
 
             </div>
-        </article>
+</article>
       </div>
     </div>
 

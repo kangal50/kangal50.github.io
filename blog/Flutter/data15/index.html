@@ -207,17 +207,17 @@
 <div class="hedef-kutu">
   <b class="bas">🎯 Bu bölümün sonunda şunları yapabileceksiniz:</b>
   <ol>
-    <li>Yerel (ephemeral) state ile uygulama (app) state'ini ayırt etmek ve state'i doğru seviyeye “yukarı taşımak”,</li>
+    <li>Yerel (ephemeral) state ile uygulama (app) state'ini ayırt etmek ve state'i doğru seviyeye taşımak,</li>
     <li><code>InheritedWidget</code>'ın ağaç boyunca veri taşıma mantığını açıklamak,</li>
-    <li><b>Provider</b> + <code>ChangeNotifier</code> ile paylaşılan state kurmak; <code>watch</code>, <code>read</code>, <code>select</code> farkını bilmek,</li>
+    <li><b>Provider</b> ve <code>ChangeNotifier</code> ile paylaşılan state kurmak. <code>watch</code>, <code>read</code> ve <code>select</code> farkını bilmek,</li>
     <li><b>Riverpod</b> (<code>Notifier</code> / <code>StateNotifier</code>) ve <b>Bloc/Cubit</b> ile aynı problemi çözmek,</li>
     <li>Proje büyüklüğüne göre uygun yaklaşımı seçmek.</li>
   </ol>
 </div>
 
-<p><b>State (durum)</b>, arayüzün o anki görünüşünü belirleyen veridir: sepetteki ürünler, giriş yapmış kullanıcı, seçili sekme… Küçük bir widget'ın kendi verisi için <code>setState</code> yeterlidir. Ancak aynı veriye <b>birçok ekran</b> ihtiyaç duyduğunda (sepet sayısı hem AppBar'da hem ödeme sayfasında), veriyi constructor'dan constructor'a elle taşımak (“prop drilling”) hızla içinden çıkılmaz hale gelir. <b>State management</b> çözümleri bu paylaşılan veriyi tek bir yerde tutar ve değiştiğinde yalnızca ilgili widget'ları yeniden çizer.</p>
+<p><b>State (durum)</b>, arayüzün o anki görünüşünü belirleyen veridir. Örnekler: sepetteki ürünler, giriş yapmış kullanıcı, seçili sekme. Tek bir widget'ın kendi verisi için <code>setState</code> yeterlidir. Aynı veriye <b>birçok ekran</b> ihtiyaç duyarsa, veriyi constructor'dan constructor'a elle taşımak gerekir. Buna “prop drilling” denir ve kodu karmaşıklaştırır. <b>State management</b> çözümleri bu paylaşılan veriyi tek bir yerde tutar. Veri değişince yalnızca ilgili widget'lar yeniden çizilir.</p>
 
-<div class="sezgi"><span class="sz-bas">💡 SEZGİ — Okuldaki duyuru panosu</span><p>Her öğretmenin her öğrenciye tek tek not iletmesi yerine koridora bir <b>pano</b> asılır. Bilgi güncellenince panoya bakanlar (abone olanlar) yeni hâli görür. Provider, Riverpod ve Bloc farklı pano tasarımlarıdır; hepsinin ortak fikri: <b>veri tek yerde, dinleyenler haberdar</b>.</p></div>
+<div class="sezgi"><span class="sz-bas">💡 SEZGİ — Veri tek yerde, dinleyenler haberdar</span><p>Birden çok ekran aynı veriyi kullanıyorsa veriyi her ekrana ayrı ayrı göndermeyin. Veriyi tek bir yerde tutun. Veri değişince bu veriyi dinleyen widget'lar yeni değeri alır. Provider, Riverpod ve Bloc, bu işi farklı yapılarla yapan kütüphanelerdir. Ortak fikir aynıdır: veri tek yerde durur, dinleyenler değişikliği görür.</p></div>
 
 <h3>1. setState ve State'i Yukarı Taşımak</h3>
 <div class="tablo-kap"><table>
@@ -225,8 +225,8 @@
   <tr><td><b>Ephemeral (yerel)</b></td><td>Bir sekmenin seçili olması, animasyon ilerlemesi, form alanının metni</td><td><code>StatefulWidget</code> + <code>setState</code></td></tr>
   <tr><td><b>App state (paylaşılan)</b></td><td>Oturum, sepet, tema tercihi, okunmamış bildirim sayısı</td><td>Provider / Riverpod / Bloc</td></tr>
 </table></div>
-<p><b>Lifting state up</b>: İki kardeş widget aynı veriyi kullanıyorsa, veri onların <b>en yakın ortak atasına</b> taşınır; ata veriyi parametreyle aşağı, değişiklik isteklerini callback ile yukarı alır.</p>
-<p>Aşağıda durum ataya (<code>_SayacEkraniState</code>) konuyor; kardeş widget'lar değeri parametreyle alıp değişiklik isteğini callback ile bildiriyor:</p>
+<p><b>Lifting state up</b>: İki kardeş widget aynı veriyi kullanıyorsa veri, onların <b>en yakın ortak atasına</b> taşınır. Ata veriyi parametreyle aşağı gönderir. Değişiklik isteklerini ise callback ile yukarı iletir.</p>
+<p>Aşağıda durum ataya (<code>_SayacEkraniState</code>) konuyor. Kardeş widget'lar değeri parametreyle alıyor ve değişiklik isteğini callback ile bildiriyor:</p>
 <pre>
 class SayacEkrani extends StatefulWidget {
   const SayacEkrani({super.key});
@@ -263,7 +263,7 @@ class ArtirmaDugmesi extends StatelessWidget {
 <pre class="cikti">Düğmeye iki kez basılınca: Sayı: 2</pre>
 
 <h3>2. InheritedWidget: Temel Mekanizma</h3>
-<p><code>InheritedWidget</code>, ağacın altındaki her widget'ın <code>context</code> üzerinden O(1) sürede ulaşabildiği veri taşıyıcısıdır. <code>Theme.of(context)</code> ve <code>MediaQuery.of(context)</code> bu mekanizmayla çalışır. Provider da arka planda bunu kullanır.</p>
+<p><code>InheritedWidget</code>, ağacın altındaki widget'ların <code>context</code> üzerinden doğrudan erişebildiği bir veri taşıyıcısıdır. <code>Theme.of(context)</code> ve <code>MediaQuery.of(context)</code> bu mekanizmayla çalışır. Provider da arka planda bunu kullanır.</p>
 <pre>
 class KullaniciBilgisi extends InheritedWidget {
   const KullaniciBilgisi({super.key, required this.ad, required super.child});
@@ -277,7 +277,7 @@ class KullaniciBilgisi extends InheritedWidget {
 }
 // Alt widget'ta: Text(KullaniciBilgisi.of(context).ad)
 </pre>
-<p>Ham InheritedWidget değişmezdir ve veriyi değiştirme yolu sunmaz; bu yüzden pratikte Provider gibi sarmalayıcılar kullanılır.</p>
+<p>Ham InheritedWidget değiştirilemez. Veriyi değiştirme yolu sunmaz. Bu yüzden pratikte Provider gibi sarmalayıcılar kullanılır.</p>
 <div class="viz-card">
   <div class="viz-title">🌳 Şekil 1 — InheritedWidget ağaçta nasıl çalışır</div>
   <svg class="viz-svg" viewBox="0 0 640 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Kökte KullaniciBilgisi, altında Scaffold ve Column; ad değişince yalnızca adı okuyan Text yeniden kurulur">
@@ -311,7 +311,7 @@ class KullaniciBilgisi extends InheritedWidget {
 <h3>3. Provider + ChangeNotifier</h3>
 <div class="tanim">
   <h4>TANIM — ChangeNotifier</h4>
-  <p>Dinleyici listesi tutan bir sınıftır; veri değişince <code>notifyListeners()</code> çağrılır ve tüm dinleyiciler (ör. <code>context.watch</code> yapan widget'lar) yeniden çizilir.</p>
+  <p>Dinleyici listesi tutan bir sınıftır. Veri değişince <code>notifyListeners()</code> çağrılır. Tüm dinleyiciler (ör. <code>context.watch</code> kullanan widget'lar) yeniden çizilir.</p>
 </div>
 <pre>
 // pubspec: provider: ^6.1.0
@@ -343,14 +343,14 @@ void main() =&gt; runApp(
 </pre>
 <div class="tablo-kap"><table>
   <tr><th>Erişim</th><th>Yeniden çizer mi?</th><th>Nerede kullanılır?</th></tr>
-  <tr><td><code>context.watch&lt;Sepet&gt;()</code></td><td>Evet, her notifyListeners'ta</td><td><code>build</code> içinde, değeri göstermek için</td></tr>
+  <tr><td><code>context.watch&lt;Sepet&gt;()</code></td><td>Evet, her notifyListeners çağrısında</td><td><code>build</code> içinde, değeri göstermek için</td></tr>
   <tr><td><code>context.read&lt;Sepet&gt;()</code></td><td>Hayır</td><td>Olay işleyicilerde (<code>onPressed</code>) metot çağırmak için</td></tr>
   <tr><td><code>context.select&lt;Sepet, int&gt;((s) =&gt; s.toplamAdet)</code></td><td>Sadece seçilen değer değişirse</td><td>Büyük nesnenin bir parçasını izlemek</td></tr>
   <tr><td><code>Consumer&lt;Sepet&gt;(builder: ...)</code></td><td>Yalnızca builder kısmını</td><td>Yeniden çizimi küçük bir alt ağaca sınırlamak</td></tr>
 </table></div>
 
 <h3>4. Riverpod</h3>
-<p>Riverpod, Provider'ın yazarının geliştirdiği; <code>BuildContext</code>'e bağlı olmayan, derleme zamanında güvenli bir alternatiftir. Provider'lar global değişken olarak tanımlanır, uygulama kökü <code>ProviderScope</code> ile sarılır.</p>
+<p>Riverpod, Provider'ın yazarının geliştirdiği bir kütüphanedir. <code>BuildContext</code>'e bağlı değildir ve derleme zamanında hataları yakalar. Provider'lar global değişken olarak tanımlanır. Uygulama kökü <code>ProviderScope</code> ile sarılır.</p>
 <pre>
 // pubspec: flutter_riverpod
 class SayacNotifier extends Notifier&lt;int&gt; {
@@ -373,10 +373,10 @@ class SayacEkrani extends ConsumerWidget {
 }
 // main: runApp(const ProviderScope(child: Uygulama()));
 </pre>
-<p>Eski projelerde aynı iş <code>StateNotifier&lt;int&gt;</code> + <code>StateNotifierProvider</code> ile yapılır (<code>state = state + 1;</code>). Riverpod 2.x'ten itibaren yeni kodda <code>Notifier</code> önerilir; StateNotifier “legacy” kabul edilir.</p>
+<p>Eski projelerde aynı iş <code>StateNotifier&lt;int&gt;</code> ve <code>StateNotifierProvider</code> ile yapılır (<code>state = state + 1;</code>). Riverpod 2.x sürümünden itibaren yeni kodda <code>Notifier</code> önerilir. StateNotifier “legacy” kabul edilir.</p>
 
 <h3>5. Bloc / Cubit</h3>
-<p><b>Cubit</b>, metot çağrılarıyla yeni state <b>yayan</b> (emit) bir sınıftır. <b>Bloc</b> ise metot yerine <b>event</b> nesneleri alır ve her event'i bir state'e dönüştürür; daha fazla tören ama daha izlenebilir akış sağlar.</p>
+<p><b>Cubit</b>, metot çağrılarıyla yeni state <b>yayan</b> (emit) bir sınıftır. <b>Bloc</b> ise metot yerine <b>event</b> nesneleri alır ve her event'i bir state'e dönüştürür. Daha fazla kod yazılır, ama veri akışı daha kolay izlenir.</p>
 <div class="viz-card">
   <div class="viz-title">🔄 Şekil 2 — Cubit ve Bloc akışı</div>
   <svg class="viz-svg" viewBox="0 0 640 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Cubit: artir çağrısı, emit, BlocBuilder. Bloc: ArtirEvent, olay işleyicisi, emit, BlocBuilder">
@@ -433,9 +433,9 @@ BlocProvider(
 <h3>6. Hangisini Seçmeli?</h3>
 <div class="tablo-kap"><table>
   <tr><th>Yaklaşım</th><th>Artı</th><th>Eksi</th><th>Uygun olduğu yer</th></tr>
-  <tr><td>setState</td><td>Sıfır bağımlılık, basit</td><td>Paylaşım zor</td><td>Tek widget'a ait veri</td></tr>
-  <tr><td>Provider</td><td>Öğrenmesi kolay, resmi dokümanda önerilen başlangıç</td><td>context'e bağlı, çalışma zamanında “provider bulunamadı” hatası</td><td>Küçük-orta uygulamalar</td></tr>
-  <tr><td>Riverpod</td><td>Derleme zamanı güvenli, test kolay, async desteği (AsyncValue)</td><td>Kavram sayısı fazla</td><td>Orta-büyük uygulamalar</td></tr>
+  <tr><td>setState</td><td>Ek bağımlılık yok, basit</td><td>Paylaşım zor</td><td>Tek widget'a ait veri</td></tr>
+  <tr><td>Provider</td><td>Öğrenmesi kolay, resmi dokümanda önerilen başlangıç</td><td>context'e bağlı; çalışma zamanında “provider bulunamadı” hatası verebilir</td><td>Küçük ve orta uygulamalar</td></tr>
+  <tr><td>Riverpod</td><td>Derleme zamanında güvenli, test kolay, async desteği (AsyncValue)</td><td>Kavram sayısı fazla</td><td>Orta ve büyük uygulamalar</td></tr>
   <tr><td>Bloc/Cubit</td><td>Katı mimari, olay günlüğü, ekip çalışması</td><td>Daha çok şablon kod</td><td>Büyük ekipler, kurumsal projeler</td></tr>
 </table></div>
 
@@ -449,20 +449,20 @@ BlocProvider(
 <h3>✍️ Çözümlü Örnekler</h3>
 
 <div class="kod-acik"><b class="bas">Örnek 1 (Kolay) — State nerede tutulmalı?</b>
-<p><b>Soru:</b> Bir ürün sayfasında (a) resim galerisinde hangi resmin açık olduğu, (b) sepet, (c) “karanlık mod” tercihi, (d) arama kutusundaki yazı. Her biri için yer seçin.</p>
-<p><b>Çözüm (adım adım):</b> “Bu veriye başka ekran ihtiyaç duyuyor mu? Uygulama kapanıp açılınca hatırlanmalı mı?”</p>
+<p><b>Soru:</b> Bir ürün sayfasında (a) resim galerisinde hangi resmin açık olduğu, (b) sepet, (c) “karanlık mod” tercihi ve (d) arama kutusundaki yazı var. Her biri için yer seçin.</p>
+<p><b>Çözüm (adım adım):</b> Şu soruyu sorun: “Bu veriye başka ekran ihtiyaç duyuyor mu? Uygulama kapanıp açılınca hatırlanmalı mı?”</p>
 <ol>
   <li>(a) Yalnızca galeri widget'ı kullanır → <b>setState</b> (yerel).</li>
-  <li>(b) Ürün listesi, AppBar rozeti, ödeme sayfası kullanır → <b>app state</b> (Provider/Riverpod/Bloc).</li>
-  <li>(c) Tüm uygulamayı etkiler, ayrıca kalıcı olmalı → <b>app state</b> + SharedPreferences ile saklama.</li>
+  <li>(b) Ürün listesi, AppBar rozeti ve ödeme sayfası kullanır → <b>app state</b> (Provider, Riverpod veya Bloc).</li>
+  <li>(c) Tüm uygulamayı etkiler ve kalıcı olmalı → <b>app state</b> ve SharedPreferences ile saklama.</li>
   <li>(d) Sadece arama ekranı kullanır → yerel (TextEditingController). Arama sonuçları başka yerde gösterilecekse sonuçlar app state olabilir.</li>
 </ol>
-<p><b>Sonuç:</b> a, d yerel; b, c paylaşılan.</p>
-<p><b>⚠️ Sık hata / ipucu:</b> Her şeyi global state'e koymak da hatadır: gereksiz yeniden çizimler ve karmaşa doğar. Önce en dar kapsamı seçin.</p>
+<p><b>Sonuç:</b> a ve d yerel; b ve c paylaşılan.</p>
+<p><b>⚠️ Sık hata / ipucu:</b> Her şeyi global state'e koymak da hatadır. Gereksiz yeniden çizimler ve karmaşa oluşur. Önce en dar kapsamı seçin.</p>
 </div>
 
 <div class="kod-acik"><b class="bas">Örnek 2 (Orta) — Sepet hesaplarını izlemek</b>
-<p><b>Soru:</b> Yukarıdaki <code>Sepet</code> ile sırayla: <code>ekle('Kalem', 12.5)</code>, <code>ekle('Kalem', 12.5)</code>, <code>ekle('Defter', 45)</code>, <code>cikar('Kalem')</code>. Her adımdan sonra <code>toplamAdet</code> ve <code>toplamTutar</code> nedir? notifyListeners kaç kez çağrılır?</p>
+<p><b>Soru:</b> Yukarıdaki <code>Sepet</code> ile sırayla şu işlemler yapılıyor: <code>ekle('Kalem', 12.5)</code>, <code>ekle('Kalem', 12.5)</code>, <code>ekle('Defter', 45)</code> ve <code>cikar('Kalem')</code>. Her adımdan sonra <code>toplamAdet</code> ve <code>toplamTutar</code> nedir? <code>notifyListeners</code> kaç kez çağrılır?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <div class="tablo-kap"><table>
   <tr><th>Adım</th><th>_adet</th><th>toplamAdet</th><th>toplamTutar</th></tr>
@@ -471,52 +471,52 @@ BlocProvider(
   <tr><td>ekle Defter</td><td>{Kalem: 2, Defter: 1}</td><td>3</td><td>25 + 45 = 70.0</td></tr>
   <tr><td>cikar Kalem</td><td>{Kalem: 1, Defter: 1}</td><td>2</td><td>12.5 + 45 = 57.5</td></tr>
 </table></div>
-<p><b>Sonuç:</b> Son durum 2 ürün, 57.5 ₺; <code>notifyListeners</code> 4 kez çağrıldı (her değişiklikte bir).</p>
-<p><b>⚠️ Sık hata / ipucu:</b> Listeyi/Map'i dışarı doğrudan açmak (<code>Map get adet =&gt; _adet;</code>) ve dışarıdan <code>sepet.adet['x'] = 5</code> yapmak notifyListeners'ı atlatır; ekran güncellenmez. Dışarıya ya değiştirilemez kopya (<code>Map.unmodifiable(_adet)</code>) verin ya da sadece metotlar sunun.</p>
+<p><b>Sonuç:</b> Son durumda 2 ürün ve 57.5 ₺ vardır. <code>notifyListeners</code> 4 kez çağrıldı (her değişiklikte bir kez).</p>
+<p><b>⚠️ Sık hata / ipucu:</b> Listeyi veya Map'i dışarı doğrudan açmak (<code>Map get adet =&gt; _adet;</code>) ve dışarıdan <code>sepet.adet['x'] = 5</code> yazmak, notifyListeners'ı atlatır. Ekran güncellenmez. Dışarıya değiştirilemez kopya (<code>Map.unmodifiable(_adet)</code>) verin veya yalnızca metotlar sunun.</p>
 </div>
 
 <div class="kod-acik"><b class="bas">Örnek 3 (Orta) — watch, select ve yeniden çizim sayısı</b>
-<p><b>Soru:</b> Widget A <code>context.watch&lt;Sepet&gt;()</code> ile toplam tutarı, widget B <code>context.select&lt;Sepet, int&gt;((s) =&gt; s.toplamAdet)</code> ile adedi gösteriyor. Örnek 2'deki 4 işlem boyunca (ilk çizim hariç) A ve B kaç kez yeniden çizilir?</p>
+<p><b>Soru:</b> Widget A, <code>context.watch&lt;Sepet&gt;()</code> ile toplam tutarı gösteriyor. Widget B, <code>context.select&lt;Sepet, int&gt;((s) =&gt; s.toplamAdet)</code> ile adedi gösteriyor. Örnek 2'deki 4 işlem boyunca (ilk çizim hariç) A ve B kaç kez yeniden çizilir?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-  <li>A <code>watch</code> kullandığı için her <code>notifyListeners</code>'ta yeniden çizilir → <b>4</b>.</li>
-  <li>B yalnızca <code>toplamAdet</code> değiştiğinde çizilir. Adet dizisi: 1 → 2 → 3 → 2; her adımda değişti → <b>4</b>.</li>
-  <li>Şimdi Kalem'in fiyatını değiştiren ama adedi değiştirmeyen bir <code>fiyatGuncelle</code> metodu düşünün: A yeniden çizilir, B <b>çizilmez</b>.</li>
+  <li>A, <code>watch</code> kullandığı için her <code>notifyListeners</code> çağrısında yeniden çizilir → <b>4</b>.</li>
+  <li>B yalnızca <code>toplamAdet</code> değiştiğinde çizilir. Adet dizisi: 1 → 2 → 3 → 2. Her adımda değişti → <b>4</b>.</li>
+  <li>Kalem'in fiyatını değiştiren ama adedi değiştirmeyen bir <code>fiyatGuncelle</code> metodu düşünün. A yeniden çizilir, B <b>çizilmez</b>.</li>
 </ol>
-<p><b>Sonuç:</b> Bu senaryoda 4 ve 4; fiyat değişiminde A çizilir, B çizilmez. <code>select</code>, büyük state nesnelerinde gereksiz çizimi azaltır.</p>
-<p><b>⚠️ Sık hata / ipucu:</b> <code>select</code> içinde her seferinde yeni liste üreten ifade (<code>s.urunler.toList()</code>) döndürmek: yeni liste <code>==</code> ile eski listeye eşit olmadığından her seferinde çizim olur.</p>
+<p><b>Sonuç:</b> Bu senaryoda 4 ve 4. Fiyat değişiminde A çizilir, B çizilmez. <code>select</code>, büyük state nesnelerinde gereksiz çizimi azaltır.</p>
+<p><b>⚠️ Sık hata / ipucu:</b> <code>select</code> içinde her seferinde yeni liste üreten bir ifade (<code>s.urunler.toList()</code>) döndürmeyin. Yeni liste eski listeye <code>==</code> ile eşit olmaz. Bu yüzden her seferinde çizim olur.</p>
 </div>
 
 <div class="kod-acik"><b class="bas">Örnek 4 (Orta) — Cubit state dizisini izlemek</b>
-<p><b>Soru:</b> <code>SayacCubit</code> üzerinde sırayla <code>artir(), artir(), azalt()</code> çağrılıyor; sonra <code>emit(state)</code> ile aynı değer tekrar yayılıyor. BlocBuilder hangi değerleri gösterir, kaç kez yeniden çizilir?</p>
+<p><b>Soru:</b> <code>SayacCubit</code> üzerinde sırayla <code>artir()</code>, <code>artir()</code> ve <code>azalt()</code> çağrılıyor. Sonra <code>emit(state)</code> ile aynı değer tekrar yayılıyor. BlocBuilder hangi değerleri gösterir ve kaç kez yeniden çizer?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
   <li>Başlangıç state: 0 (ilk çizim).</li>
-  <li>artir → 1, artir → 2, azalt → 1: üç farklı state → 3 yeniden çizim.</li>
-  <li><code>emit(1)</code> mevcut state'e eşit → Cubit bu emit'i <b>yok sayar</b>; çizim olmaz.</li>
+  <li>artir → 1, artir → 2, azalt → 1. Üç farklı state var → 3 yeniden çizim.</li>
+  <li><code>emit(1)</code> mevcut state ile eşit. Cubit bu emit'i <b>yok sayar</b>. Çizim olmaz.</li>
 </ol>
 <div class="cikti">0 → 1 → 2 → 1</div>
-<p><b>Sonuç:</b> İlk çizim + 3 yeniden çizim; son ekranda 1.</p>
-<p><b>⚠️ Sık hata / ipucu:</b> State olarak <b>değiştirilebilir</b> bir liste kullanıp <code>state.add(x); emit(state);</code> yapmak: aynı nesne olduğu için eşit sayılır ve ekran güncellenmez. Her seferinde yeni nesne yayın: <code>emit([...state, x]);</code></p>
+<p><b>Sonuç:</b> İlk çizim ve 3 yeniden çizim. Son ekranda 1 görünür.</p>
+<p><b>⚠️ Sık hata / ipucu:</b> State olarak <b>değiştirilebilir</b> bir liste kullanıp <code>state.add(x); emit(state);</code> yazmak. Aynı nesne olduğu için eşit sayılır ve ekran güncellenmez. Her seferinde yeni nesne yayın: <code>emit([...state, x]);</code></p>
 </div>
 
 <div class="kod-acik"><b class="bas">Örnek 5 (Zor) — Aynı sayacı üç yöntemle karşılaştırmak</b>
-<p><b>Soru:</b> “Artır” düğmesi ve sayıyı gösteren metin farklı ekranlarda olan bir sayaç için Provider, Riverpod ve Cubit'te (a) state'in tanımı, (b) okunması, (c) değiştirilmesi nasıl yazılır?</p>
+<p><b>Soru:</b> “Artır” düğmesi ile sayıyı gösteren metin farklı ekranlarda olan bir sayaç var. Provider, Riverpod ve Cubit'te (a) state tanımı, (b) okunması ve (c) değiştirilmesi nasıl yazılır?</p>
 <div class="tablo-kap"><table>
   <tr><th></th><th>Provider</th><th>Riverpod</th><th>Cubit</th></tr>
   <tr><td>(a) Tanım</td><td><code>class Sayac extends ChangeNotifier { int d = 0; void artir() { d++; notifyListeners(); } }</code></td><td><code>class Sayac extends Notifier&lt;int&gt; { int build() =&gt; 0; void artir() =&gt; state++; }</code></td><td><code>class Sayac extends Cubit&lt;int&gt; { Sayac() : super(0); void artir() =&gt; emit(state + 1); }</code></td></tr>
   <tr><td>Kök</td><td><code>ChangeNotifierProvider</code></td><td><code>ProviderScope</code></td><td><code>BlocProvider</code></td></tr>
-  <tr><td>(b) Okuma</td><td><code>context.watch&lt;Sayac&gt;().d</code></td><td><code>ref.watch(sayacProvider)</code></td><td><code>BlocBuilder</code> / <code>context.watch&lt;Sayac&gt;().state</code></td></tr>
+  <tr><td>(b) Okuma</td><td><code>context.watch&lt;Sayac&gt;().d</code></td><td><code>ref.watch(sayacProvider)</code></td><td><code>BlocBuilder</code> veya <code>context.watch&lt;Sayac&gt;().state</code></td></tr>
   <tr><td>(c) Değiştirme</td><td><code>context.read&lt;Sayac&gt;().artir()</code></td><td><code>ref.read(sayacProvider.notifier).artir()</code></td><td><code>context.read&lt;Sayac&gt;().artir()</code></td></tr>
 </table></div>
-<p><b>Çözüm (adım adım):</b> Üçünde de desen aynıdır: <b>(1)</b> state'i ve onu değiştiren metotları bir sınıfta topla, <b>(2)</b> sınıfı ağacın üst kısmında sağla, <b>(3)</b> göstermek için “izle” (watch), değiştirmek için “oku ve çağır” (read).</p>
-<p><b>Sonuç:</b> Farklar sözdizimsel; kavram aynı. Provider'da değişikliği <b>siz</b> bildirirsiniz (notifyListeners), Riverpod ve Cubit'te yeni <code>state</code> atamak/emit etmek bildirimi otomatik yapar.</p>
-<p><b>⚠️ Sık hata / ipucu:</b> Provider'ı sağladığınız widget'ın <b>altında</b> olmayan bir context ile okumak <code>ProviderNotFoundException</code> verir (ör. ChangeNotifierProvider'ı aynı build metodunda oluşturup hemen o context ile okumak). Ya provider'ı daha yukarı taşıyın ya da <code>Builder</code>/<code>Consumer</code> kullanın.</p>
+<p><b>Çözüm (adım adım):</b> Üç yöntemde desen aynıdır. <b>(1)</b> State ve onu değiştiren metotları bir sınıfta toplayın. <b>(2)</b> Sınıfı ağacın üst kısmında sağlayın. <b>(3)</b> Göstermek için watch, değiştirmek için read kullanın.</p>
+<p><b>Sonuç:</b> Farklar sözdizimseldir. Kavram aynıdır. Provider'da değişikliği <b>siz</b> bildirirsiniz (notifyListeners). Riverpod ve Cubit'te yeni <code>state</code> atamak veya <code>emit</code> çağırmak bildirimi otomatik yapar.</p>
+<p><b>⚠️ Sık hata / ipucu:</b> Provider'ı sağladığınız widget'ın <b>altında</b> olmayan bir context ile okumak <code>ProviderNotFoundException</code> hatası verir. Örneğin ChangeNotifierProvider'ı aynı build metodunda oluşturup hemen o context ile okumak. Provider'ı daha yukarı taşıyın veya <code>Builder</code>/<code>Consumer</code> kullanın.</p>
 </div>
 
 <h3>🎓 Ders Sonu Alıştırmaları</h3>
 <ol>
-  <li>Bir <code>TemaModeli extends ChangeNotifier</code> yazın; <code>karanlik</code> bool'u ve <code>degistir()</code> metodu olsun.
+  <li>Bir <code>TemaModeli extends ChangeNotifier</code> yazın. <code>karanlik</code> bool'u ve <code>degistir()</code> metodu olsun.
     <details><summary>Cevabı göster</summary><code>class TemaModeli extends ChangeNotifier { bool karanlik = false; void degistir() { karanlik = !karanlik; notifyListeners(); } }</code> → <code>MaterialApp(themeMode: context.watch&lt;TemaModeli&gt;().karanlik ? ThemeMode.dark : ThemeMode.light)</code></details></li>
   <li>Birden çok provider'ı köke nasıl eklersiniz?
     <details><summary>Cevabı göster</summary><code>MultiProvider(providers: [ChangeNotifierProvider(create: (_) =&gt; Sepet()), ChangeNotifierProvider(create: (_) =&gt; TemaModeli())], child: ...)</code></details></li>
@@ -525,20 +525,20 @@ BlocProvider(
   <li>Riverpod'da yapılacaklar listesini tutan bir <code>Notifier&lt;List&lt;String&gt;&gt;</code> yazın.
     <details><summary>Cevabı göster</summary><code>class Yapilacaklar extends Notifier&lt;List&lt;String&gt;&gt; { @override List&lt;String&gt; build() =&gt; []; void ekle(String s) =&gt; state = [...state, s]; }</code></details></li>
   <li>Cubit'te state olarak liste kullanırken neden <code>state.add</code> yerine yeni liste emit edilir?
-    <details><summary>Cevabı göster</summary>Aynı liste nesnesi emit edilirse önceki state'e eşit sayılır ve dinleyiciler güncellenmez; ayrıca immutability hataları önler.</details></li>
+    <details><summary>Cevabı göster</summary>Aynı liste nesnesi emit edilirse önceki state ile eşit sayılır. Dinleyiciler güncellenmez. Yeni nesne yayınlamak bu hatayı önler.</details></li>
   <li>Prop drilling nedir, hangi sorunu doğurur?
-    <details><summary>Cevabı göster</summary>Veriyi kullanmayan ara widget'ların sırf alt widget'a iletmek için parametre almasıdır; kodu kırılgan ve okunaksız yapar. InheritedWidget/Provider ile çözülür.</details></li>
+    <details><summary>Cevabı göster</summary>Veriyi kullanmayan ara widget'ların, sadece alt widget'a iletmek için parametre almasıdır. Kodu kırılgan ve okunaksız yapar. InheritedWidget veya Provider ile çözülür.</details></li>
   <li><code>Consumer</code>'ın <code>child</code> parametresi ne işe yarar?
-    <details><summary>Cevabı göster</summary>State'e bağlı olmayan pahalı alt ağacı bir kez oluşturup builder'a hazır olarak verir; yeniden çizimde tekrar kurulmaz.</details></li>
+    <details><summary>Cevabı göster</summary>State'e bağlı olmayan pahalı alt ağacı bir kez oluşturup builder'a hazır olarak verir. Yeniden çizimde bu alt ağaç tekrar kurulmaz.</details></li>
 </ol>
-<div class="ozet-kutu"><b>💡 Özet:</b> Yerel state → setState; paylaşılan state → Provider / Riverpod / Bloc. Ortak desen: state + metotlar tek sınıfta, ağacın üstünde sağlanır; gösterirken <b>watch</b>, değiştirirken <b>read</b>. ChangeNotifier'da <code>notifyListeners</code>, Riverpod'da <code>state =</code>, Cubit'te <code>emit</code>. State'i yeni nesneyle değiştirin (immutability).</div>
+<div class="ozet-kutu"><b>💡 Özet:</b> Yerel state için setState; paylaşılan state için Provider, Riverpod veya Bloc kullanın. Ortak desen: state ve metotlar tek sınıfta toplanır, ağacın üstünde sağlanır. Göstermek için <b>watch</b>, değiştirmek için <b>read</b> kullanılır. ChangeNotifier'da <code>notifyListeners</code>, Riverpod'da <code>state =</code>, Cubit'te <code>emit</code> çağrılır. State'i yeni nesneyle değiştirin (immutability).</div>
 <div class="quiz-box"><h3 class="quiz-title">🧠 Kendini Sına</h3><div class="quiz-intro">Bu bölümü anladın mı? Aşağıdaki 5 soruyu yanıtla.</div><div class="quiz-body"></div><div class="quiz-result"></div>
 <script type="application/json" class="quiz-data">{"questions":[{"q":"Yalnızca bir ekranın içinde kullanılan, seçili sekme gibi geçici bir veri için hangi yaklaşım uygundur?","opts":["Bloc","Riverpod","Provider","setState (yerel state)"],"correct":3,"explain":"Veri tek bir widget'a aitse setState yeterlidir; paylaşılan state için Provider, Riverpod veya Bloc kullanılır."},{"q":"context.read ile context.watch arasındaki temel fark nedir?","opts":["read yeniden çizim yaptırmaz; watch değişince widget'ı yeniden çizer","read her zaman build içinde kullanılır","watch yalnızca onPressed içinde kullanılabilir","İkisi de aynı davranır"],"correct":0,"explain":"Göstermek için watch, olay işleyicide metot çağırmak için read kullanılır."},{"q":"Sepet sınıfında önce ekle('Kalem', 12.5) iki kez, sonra ekle('Defter', 45) bir kez ve en son cikar('Kalem') bir kez çağrılırsa toplamAdet ve toplamTutar ne olur?","opts":["2 ve 70.0","3 ve 70.0","2 ve 57.5","4 ve 57.5"],"correct":2,"explain":"Son durumda Kalem 1 adet (12.5), Defter 1 adet (45) var: toplam adet 2, toplam tutar 57.5."},{"q":"Cubit'in state değeri 0 iken artir() iki kez çağrılıyor. Son state ve yeniden çizim sayısı (ilk çizim hariç) nedir?","opts":["Son state 2, 2 yeniden çizim","Son state 1, 1 yeniden çizim","Son state 2, 1 yeniden çizim","Son state 0, çizim olmaz"],"correct":0,"explain":"0'dan 1'e, sonra 1'den 2'ye geçişte iki farklı state yayılır; her biri için bir yeniden çizim olur."},{"q":"Provider'da state değiştikten sonra dinleyicilerin güncellenmesi için ChangeNotifier içinde hangi çağrı yapılır?","opts":["setState","notifyListeners","emit","runApp"],"correct":1,"explain":"notifyListeners tüm dinleyicilere değişikliği bildirir. Riverpod'da state atamak, Cubit'te emit bu bildirimi kendiliğinden yapar."}]}</script></div>
 
 <div class="ozet-kutu" style="text-align:center"><a href="/blog/Flutter/data14/index.html">← Önceki: Veritabanı &amp; Firebase</a> · <a href="/blog/Flutter/index.html">Ders ana sayfası</a> · <a href="/blog/Flutter/data16/index.html">Sonraki: HTTP &amp; REST API →</a></div>
 
           </div>
-        </article>
+</article>
       </div>
     </div>
     <!-- Footer -->    

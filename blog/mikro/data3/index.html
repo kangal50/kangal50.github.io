@@ -149,19 +149,19 @@
 <div class="hedef-kutu">
 <b>🎯 Bu haftanın hedefleri</b>
 <ul>
-  <li>8086'nın iki işlevsel birimini — BIU (Bus Interface Unit) ve EU (Execution Unit) — ve aralarındaki iş bölümünü açıklayabilmek.</li>
-  <li>Komut kuyruğunun (prefetch queue) neden hız kazandırdığını ve atlamalarda neden boşaltıldığını anlamak.</li>
-  <li>14 register'ı (genel amaçlı, segment, işaretçi, indeks, IP, FLAGS) görevleriyle birlikte sayabilmek; AX/AH/AL ilişkisini kullanabilmek.</li>
-  <li>FLAGS register'ındaki 9 bayrağın bit konumlarını bilmek ve bir FLAGS değerini çözebilmek.</li>
-  <li>8086'nın pin yapısını, adres/veri çoğullamasını (multiplexing) ve minimum/maksimum modu kısaca açıklayabilmek.</li>
+  <li>8086'nın iki işlevsel birimini, BIU (Bus Interface Unit) ve EU (Execution Unit) birimlerini açıklayabilmek. Bu birimler arasındaki iş bölümünü de açıklayabilmek.</li>
+  <li>Komut kuyruğunun (prefetch queue) neden hız sağladığını ve atlamalarda neden boşaltıldığını anlamak.</li>
+  <li>14 register'ı (genel amaçlı, segment, işaretçi, indeks, IP, FLAGS) görevleriyle birlikte sayabilmek. AX, AH ve AL ilişkisini kullanabilmek.</li>
+  <li>FLAGS register'ındaki 9 bayrağın bit konumlarını bilmek. Bir FLAGS değerini çözebilmek.</li>
+  <li>8086'nın pin yapısını, adres ve veri çoğullamasını (multiplexing) ve minimum/maksimum modu kısaca açıklayabilmek.</li>
 </ul>
 </div>
 
-<h3>💡 Sezgi: Bir işlemcinin içinde iki ekip</h3>
+<h3>💡 Giriş: İşlemcinin içindeki iki birim</h3>
 <div class="sezgi-kutu">
-<b>Bir montaj hattı düşünün.</b> Bir işçi (EU) parçaları birleştirir; diğeri (BIU) depodan sıradaki parçaları getirip işçinin yanındaki rafa (kuyruk) dizer. İşçi bir parçayla uğraşırken depocu boş durmaz; böylece işçi hiç "depoya yürümek" zorunda kalmaz. Ama ustabaşı "planı değiştirdik, başka bir modele geç" derse (<b>atlama</b> — jump), raftaki parçalar işe yaramaz, raf boşaltılır ve depocu yeni modelin parçalarını getirmeye başlar.
+<b>BIU ve EU iş bölümü yapar.</b> EU komutları çözer ve yürütür. BIU ise bellekten sıradaki komutları getirir ve bunları kuyruğa koyar. EU bir komutu işlerken BIU bir sonraki komutu getirmeye devam eder. Ancak programın akışı bir <b>atlama</b> (jump) ile değişirse, kuyruktaki komutlar işe yaramaz. Bu durumda kuyruk boşaltılır ve BIU yeni adresten komut getirmeye başlar.
 </div>
-<p>8086, bu iş bölümüyle getirme ve yürütmeyi kısmen <b>örtüştüren</b> (overlap) ilk Intel işlemcisidir. Bugünkü işlemcilerin onlarca aşamalı boru hatlarının (pipeline) atası bu basit fikirdir.</p>
+<p>8086, bu iş bölümüyle komut getirme ve yürütmeyi kısmen <b>örtüştüren</b> (overlap) ilk Intel işlemcisidir. Bugünkü işlemcilerin onlarca aşamalı boru hatlarının (pipeline) temeli bu basit fikirdir.</p>
 
 <h3>1. BIU ve EU</h3>
 <div class="viz-card">
@@ -222,19 +222,19 @@
 </div>
 <table>
 <tr><th>Birim</th><th>Görevleri</th><th>İçerdiği yapılar</th></tr>
-<tr><td><b>BIU</b></td><td>Komut getirme, kuyruğu doldurma, işlenen okuma/yazma, fiziksel adres hesaplama</td><td>CS, DS, SS, ES, IP, Σ adres toplayıcı, 6 byte kuyruk, yol kontrolü</td></tr>
+<tr><td><b>BIU</b></td><td>Komut getirme, kuyruğu doldurma, işlenen okuma ve yazma, fiziksel adres hesaplama</td><td>CS, DS, SS, ES, IP, Σ adres toplayıcı, 6 byte kuyruk, yol kontrolü</td></tr>
 <tr><td><b>EU</b></td><td>Komutu kuyruktan alıp çözme ve yürütme, bayrakları güncelleme</td><td>AX, BX, CX, DX, SP, BP, SI, DI, ALU, FLAGS, kontrol birimi</td></tr>
 </table>
 <h4>Komut kuyruğu (prefetch queue)</h4>
-<p>EU yol kullanmayan bir iş yaptığı (ör. <code>MUL</code>) her an, BIU kuyrukta en az 2 boş byte varsa (8088'de 1) sonraki komut byte'larını getirir. Kuyruk EU'nun komut beklemesini azaltır. <b>Ancak</b> <code>JMP</code>, <code>CALL</code>, <code>RET</code>, <code>INT</code> veya alınan bir koşullu atlama programın akışını değiştirdiğinde kuyruktaki byte'lar geçersizdir; kuyruk <b>boşaltılır</b> (flush) ve yeni adresten doldurulur. Sık atlayan kod bu yüzden yavaştır.</p>
-<h4>🌍 Sahada: Kuyruğun bugünkü torunları</h4>
-<p>8086'nın 6 byte'lık kuyruğu, bugünkü işlemcilerdeki <b>boru hattının</b> (pipeline) en basit hâlidir. Modern bir çekirdek bir komutu getirirken bir öncekini çözer, ondan öncekini yürütür; aynı anda onlarca komut farklı aşamalarda bulunur. Kuyruktaki "atlamada boşaltma" sorunu da büyüyerek sürmüştür: derin bir boru hattında yanlış yöne gidilirse çok sayıda yarım kalmış iş çöpe gider. Bu yüzden modern işlemciler <b>dallanma tahmini</b> (branch prediction) yapar: bir koşullu atlamanın alınıp alınmayacağını geçmiş davranışa bakarak tahmin eder ve tahmin edilen yoldan komut getirmeye devam eder. Tahmin doğruysa kayıp olmaz, yanlışsa boru hattı 8086'daki gibi boşaltılır. Performans kritik kodda (ör. oyun motorları, veri tabanları) programcıların "tahmin edilemeyen dallanmalardan" kaçınmaya çalışmasının nedeni budur.</p>
+<p>EU bellek erişimi gerektirmeyen bir iş yaptığında (ör. <code>MUL</code>), BIU kuyrukta en az 2 boş byte varsa sonraki komut byte'larını getirir. 8088'de bu eşik 1 byte'tır. Kuyruk, EU'nun komut beklemesini azaltır. <b>Ancak</b> <code>JMP</code>, <code>CALL</code>, <code>RET</code>, <code>INT</code> ve alınan koşullu atlamalar program akışını değiştirir. Bu durumda kuyruktaki byte'lar geçersizdir. Kuyruk <b>boşaltılır</b> (flush) ve yeni adresten yeniden doldurulur. Sık atlama yapan kod bu nedenle yavaştır.</p>
+<h4>🌍 Uygulamada: Kuyruğun bugünkü karşılıkları</h4>
+<p>8086'nın 6 byte'lık kuyruğu, bugünkü işlemcilerdeki <b>boru hattının</b> (pipeline) en basit biçimidir. Modern bir çekirdek bir komutu getirirken bir önceki komutu çözer, ondan önceki komutu yürütür. Böylece onlarca komut aynı anda farklı aşamalarda bulunur. Atlamada kuyruğun boşaltılması sorunu da büyümüştür. Derin bir boru hattında yanlış yöne gidilirse çok sayıda yarım kalmış iş atılır. Bu nedenle modern işlemciler <b>dallanma tahmini</b> (branch prediction) yapar. Koşullu bir atlamanın alınıp alınmayacağını geçmiş davranışa bakarak tahmin eder. Tahmin edilen yoldan komut getirmeye devam eder. Tahmin doğruysa kayıp olmaz. Yanlışsa boru hattı 8086'da olduğu gibi boşaltılır. Bu nedenle performans kritik kodda (ör. oyun motorları ve veri tabanları) tahmin edilemeyen dallanmalardan kaçınılır.</p>
 
 <h3>2. Register'lar</h3>
 <div class="tbl-wrap">
 <table>
-<tr><th>Grup</th><th>Register</th><th>Adı / tipik görevi</th><th>Örtük (implicit) kullanımı</th></tr>
-<tr><td rowspan="4">Genel amaçlı (8 bitlik yarılarıyla)</td><td>AX = AH:AL</td><td>Akümülatör</td><td>MUL/DIV, IN/OUT, string LODS/STOS, INT 21h işlev no (AH)</td></tr>
+<tr><th>Grup</th><th>Register</th><th>Adı ve tipik görevi</th><th>Örtük (implicit) kullanımı</th></tr>
+<tr><td rowspan="4">Genel amaçlı (8 bitlik yarılarıyla)</td><td>AX = AH:AL</td><td>Akümülatör</td><td>MUL/DIV, IN/OUT, string LODS/STOS, INT 21h işlev numarası (AH)</td></tr>
 <tr><td>BX = BH:BL</td><td>Taban (base)</td><td>Bellek adreslemede taban, XLAT</td></tr>
 <tr><td>CX = CH:CL</td><td>Sayaç (count)</td><td>LOOP, REP, kaydırma sayısı (CL)</td></tr>
 <tr><td>DX = DH:DL</td><td>Veri (data)</td><td>MUL/DIV'in üst yarısı, IN/OUT port adresi</td></tr>
@@ -246,20 +246,20 @@
 <tr><td>DS</td><td>Veri segmenti</td><td>Varsayılan veri erişimi</td></tr>
 <tr><td>SS</td><td>Yığın segmenti</td><td>SP ve BP ile erişim</td></tr>
 <tr><td>ES</td><td>Ek (extra) segment</td><td>String hedefi</td></tr>
-<tr><td>Diğer</td><td>IP, FLAGS</td><td>Komut işaretçisi; durum + kontrol bayrakları</td><td>Programcı IP'ye doğrudan MOV yapamaz</td></tr>
+<tr><td>Diğer</td><td>IP, FLAGS</td><td>Komut işaretçisi; durum ve kontrol bayrakları</td><td>Programcı IP'ye doğrudan MOV ile değer atayamaz</td></tr>
 </table>
 </div>
-<p>AX, BX, CX ve DX'in her biri iki 8 bitlik register olarak da kullanılabilir: <code>MOV AH,56h</code> yalnızca AX'in üst byte'ını değiştirir. SP, BP, SI, DI ve segment register'ları bölünemez.</p>
-<h4>Neden böyle? Register'lar neden bu kadar değerli?</h4>
-<p>Register'ı çalışma masanızdaki kâğıtlar, belleği ise binanın bodrumundaki arşiv gibi düşünün. Masadaki bir sayıya bakmak anlıktır; arşivdeki bir dosya için ise birinin (BIU) koridordan inip dosyayı getirmesi, yani bir <b>yol çevrimi</b> gerekir. 8086'nın komut süreleri bunu açıkça gösterir: <code>MOV AX,BX</code> 2 saat sürerken <code>MOV BX,[1234h]</code> 8 + EA (etkin adres hesabı; doğrudan adreslemede 6) = 14 saat sürer; <code>ADD AX,BX</code> 3 saat, <code>ADD AX,[mem]</code> ise 9 + EA saattir. Yani sık kullanılan değişkenleri (döngü sayacı, toplam, işaretçi) register'da tutmak, programı birkaç kat hızlandırabilir. C derleyicilerinin en önemli işlerinden biri olan <b>register tahsisi</b> (register allocation) tam olarak budur.</p>
-<p>Peki neden daha çok register konmamış? Her register yonga üzerinde yer kaplar ve komut kodunda onu seçmek için bit gerekir: 8 genel register 3 bitle seçilir; 16 register olsaydı 4 bit gerekir ve komutlar uzardı. 8086 bu dengeyi 8 genel amaçlı register ve her birine örtük görevler vererek kurmuştur; x86-64 ise register sayısını 16'ya çıkarmıştır (13. hafta).</p>
+<p>AX, BX, CX ve DX'in her biri iki 8 bitlik register olarak da kullanılabilir. Örneğin <code>MOV AH,56h</code> yalnızca AX'in üst byte'ını değiştirir. SP, BP, SI, DI ve segment register'ları bölünemez.</p>
+<h4>Register'lar neden önemli?</h4>
+<p>Register, işlemcinin içindeki en hızlı depolama alanıdır. Belleğe erişim ise yol çevrimi gerektirir. 8086'nın komut süreleri bunu açıkça gösterir. <code>MOV AX,BX</code> 2 saat sürer. <code>MOV BX,[1234h]</code> ise 8 + EA saat sürer. EA, etkin adres hesabıdır. Doğrudan adreslemede bu değer 6'dır. <code>ADD AX,BX</code> 3 saat sürer. <code>ADD AX,[mem]</code> ise 9 + EA saattir. Sık kullanılan değişkenleri (döngü sayacı, toplam, işaretçi) register'da tutmak programı birkaç kat hızlandırabilir. C derleyicilerinin en önemli işlerinden biri olan <b>register tahsisi</b> (register allocation) tam olarak budur.</p>
+<p>Peki neden daha fazla register eklenmemiş? Her register çipte yer kaplar. Ayrıca komut kodunda register seçmek için bit gerekir. 8 genel register 3 bitle seçilir. 16 register olsaydı 4 bit gerekirdi ve komutlar uzardı. 8086 bu dengeyi 8 genel amaçlı register ve her birine örtük görevler vererek kurmuştur. x86-64 ise register sayısını 16'ya çıkarmıştır (13. hafta).</p>
 
 <h4>⚠️ Sık rastlanan kavram yanılgıları</h4>
 <ul>
-  <li><b>"BIU ve EU iki ayrı işlemcidir."</b> İkisi aynı yonga üzerinde, aynı komut akışı için çalışan iki iş birimidir; BIU yalnızca getirme ve yol erişimini, EU çözme ve yürütmeyi üstlenir.</li>
-  <li><b>"16 bitlik işlemci yalnızca 64 KB adresleyebilir."</b> Register'lar 16 bit olsa da 8086 segment:offset birleşimiyle 20 bitlik fiziksel adres üretir (4. hafta).</li>
-  <li><b>"Her komut bayrakları günceller."</b> <code>MOV</code>, <code>XCHG</code>, <code>PUSH/POP</code> (POPF hariç), <code>LOOP</code> ve atlama komutları bayrakları değiştirmez; bir bayrağı test etmeden önce onu en son hangi komutun etkilediğini kontrol edin.</li>
-  <li><b>"IP de diğer register'lar gibi yazılabilir."</b> IP'ye <code>MOV</code> ile değer atanamaz; yalnızca <code>JMP</code>, <code>CALL</code>, <code>RET</code>, <code>INT</code>/<code>IRET</code> ve koşullu atlamalar onu değiştirir.</li>
+  <li><b>"BIU ve EU iki ayrı işlemcidir."</b> İkisi aynı çip üzerinde, aynı komut akışı için çalışan iki iş birimidir. BIU yalnızca getirme ve yol erişimini, EU ise çözme ve yürütmeyi yapar.</li>
+  <li><b>"16 bitlik işlemci yalnızca 64 KB adresleyebilir."</b> Register'lar 16 bittir. Ancak 8086 segment:offset birleşimiyle 20 bitlik fiziksel adres üretir (4. hafta).</li>
+  <li><b>"Her komut bayrakları günceller."</b> <code>MOV</code>, <code>XCHG</code>, <code>PUSH/POP</code> (POPF hariç), <code>LOOP</code> ve atlama komutları bayrakları değiştirmez. Bir bayrağı test etmeden önce, onu en son hangi komutun etkilediğini kontrol edin.</li>
+  <li><b>"IP de diğer register'lar gibi yazılabilir."</b> IP'ye <code>MOV</code> ile değer atanamaz. IP yalnızca <code>JMP</code>, <code>CALL</code>, <code>RET</code>, <code>INT</code>/<code>IRET</code> ve koşullu atlamalarla değişir.</li>
 </ul>
 
 <h3>3. FLAGS register'ı</h3>
@@ -295,31 +295,31 @@
 </div>
 <table>
 <tr><th>Bit</th><th>Bayrak</th><th>Anlamı</th></tr>
-<tr><td>0</td><td>CF — Carry</td><td>İşaretsiz elde/ödünç</td></tr>
-<tr><td>2</td><td>PF — Parity</td><td>Sonucun alt byte'ında çift sayıda 1</td></tr>
-<tr><td>4</td><td>AF — Auxiliary carry</td><td>Bit 3 → bit 4 eldesi (BCD)</td></tr>
-<tr><td>6</td><td>ZF — Zero</td><td>Sonuç sıfır</td></tr>
+<tr><td>0</td><td>CF — Carry</td><td>İşaretsiz elde veya ödünç</td></tr>
+<tr><td>2</td><td>PF — Parity</td><td>Sonucun alt byte'ında çift sayıda 1 bulunur</td></tr>
+<tr><td>4</td><td>AF — Auxiliary carry</td><td>Bit 3'ten bit 4'e elde (BCD)</td></tr>
+<tr><td>6</td><td>ZF — Zero</td><td>Sonuç 0</td></tr>
 <tr><td>7</td><td>SF — Sign</td><td>Sonucun MSB'si</td></tr>
-<tr><td>8</td><td>TF — Trap</td><td>1 ise her komuttan sonra INT 1 (adım adım hata ayıklama)</td></tr>
+<tr><td>8</td><td>TF — Trap</td><td>1 ise her komuttan sonra INT 1 çalışır (adım adım hata ayıklama)</td></tr>
 <tr><td>9</td><td>IF — Interrupt enable</td><td>1 ise INTR donanım kesmeleri kabul edilir (STI/CLI)</td></tr>
-<tr><td>10</td><td>DF — Direction</td><td>String komutlarında 0: artan, 1: azalan adres (CLD/STD)</td></tr>
+<tr><td>10</td><td>DF — Direction</td><td>String komutlarında 0 artan, 1 azalan adres (CLD/STD)</td></tr>
 <tr><td>11</td><td>OF — Overflow</td><td>İşaretli taşma</td></tr>
 </table>
-<p>Bit 1, 3, 5 ve 12–15 tanımsızdır. Gerçek 8086'da <code>PUSHF</code> ile okunduğunda bit 12–15 daima 1, bit 1 de 1 gelir; bazı emülatörler bit 12–15'i 0 gösterebilir.</p>
+<p>Bit 1, 3, 5 ve 12–15 tanımsızdır. Gerçek 8086'da <code>PUSHF</code> ile okunduğunda bit 12–15 her zaman 1 gelir. Bit 1 de 1 gelir. Bazı emülatörler bit 12–15'i 0 gösterebilir.</p>
 
 <h3>4. Pin yapısı ve minimum/maksimum mod (kısaca)</h3>
-<p>8086 40 bacaklı (DIP-40) bir kılıftır. Bacak sayısını azaltmak için adres ve veri <b>çoğullanmıştır</b> (multiplexed):</p>
+<p>8086, 40 bacaklı (DIP-40) bir kılıftır. Bacak sayısını azaltmak için adres ve veri <b>çoğullanmıştır</b> (multiplexed):</p>
 <ul>
-  <li><b>AD0–AD15</b>: T1'de adresin alt 16 biti, T2–T4'te veri.</li>
-  <li><b>A16/S3–A19/S6</b>: T1'de adresin üst 4 biti, sonra durum bilgisi.</li>
-  <li><b>ALE</b> (Address Latch Enable): T1'de adresin dış tutuculara (8282/74LS373) kilitlenmesini sağlar.</li>
+  <li><b>AD0–AD15</b>: T1 anında adresin alt 16 bitini, T2–T4 anlarında veriyi taşır.</li>
+  <li><b>A16/S3–A19/S6</b>: T1 anında adresin üst 4 bitini, sonraki anlarda durum bilgisini taşır.</li>
+  <li><b>ALE</b> (Address Latch Enable): T1 anında adresin dış tutuculara (8282/74LS373) kilitlenmesini sağlar.</li>
   <li><b>BHE̅</b> (Bus High Enable): Veri yolunun üst yarısının (D8–D15) kullanılacağını bildirir.</li>
-  <li><b>RD̅, WR̅, M/IO̅</b>: Okuma, yazma, bellek/G/Ç ayrımı (minimum modda).</li>
-  <li><b>MN/MX̅</b>: 1 (Vcc) → <b>minimum mod</b>: tek işlemcili küçük sistem, kontrol sinyallerini 8086 kendisi üretir. 0 (GND) → <b>maksimum mod</b>: kontrol sinyallerini 8288 yol denetleyicisi üretir; 8087 matematik yardımcı işlemcisi gibi birimlerle çok işlemcili yapı mümkün olur (IBM PC bu moddadır).</li>
+  <li><b>RD̅, WR̅, M/IO̅</b>: Okuma, yazma ve bellek/G/Ç ayrımı. Minimum modda kullanılır.</li>
+  <li><b>MN/MX̅</b>: 1 (Vcc) ise <b>minimum mod</b>. Tek işlemcili küçük sistemdir ve kontrol sinyallerini 8086 kendisi üretir. 0 (GND) ise <b>maksimum mod</b>. Kontrol sinyallerini 8288 yol denetleyicisi üretir. Bu modda 8087 matematik yardımcı işlemcisi gibi birimlerle çok işlemcili yapı kurulabilir. IBM PC bu modda çalışır.</li>
 </ul>
 
 <h3>✍️ Çözümlü Örnekler</h3>
-<p>İzlerde başlangıçta bayraklar 0 kabul edilmiştir; değişen hücreler <b style="color:#C62828">kalın-kırmızı</b>dır.</p>
+<p>İzlerde başlangıçta bayraklar 0 kabul edilmiştir. Değişen hücreler <b style="color:#C62828">kalın-kırmızı</b> gösterilir.</p>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 1 (Kolay) — 16 bitlik register ve 8 bitlik yarıları</div>
@@ -341,17 +341,17 @@ ADD AL,BH
 </table></div>
   <ol>
     <li><code>MOV AH,56h</code> yalnızca üst byte'ı değiştirir: 1234h → 5634h.</li>
-    <li>BL ← AL (34h), BH ← AH (56h) → BX = 5634h.</li>
-    <li>AL = 34h + 56h = 8Ah. İşaretli: +52 + 86 = 138 &gt; 127 → <b>OF = 1</b>, sonuç negatif görünür → SF = 1. İşaretsiz 138 &lt; 256 → CF = 0. 4h + 6h = Ah &lt; 10h → AF = 0. 8Ah = 1000 1010b'de üç adet 1 → PF = 0.</li>
-    <li>AH bu toplamadan etkilenmez: 8 bitlik işlemde elde AH'ye geçmez, CF'ye gider.</li>
+    <li>BL ← AL (34h), BH ← AH (56h). Sonuç BX = 5634h.</li>
+    <li>AL = 34h + 56h = 8Ah. İşaretli yorumda +52 + 86 = 138 &gt; 127 olduğundan <b>OF = 1</b>. Sonuç negatif görünür, SF = 1. İşaretsiz yorumda 138 &lt; 256 olduğundan CF = 0. 4h + 6h = Ah &lt; 10h olduğundan AF = 0. 8Ah = 1000 1010b değerinde üç adet 1 vardır, PF = 0.</li>
+    <li>AH bu toplamadan etkilenmez. 8 bitlik işlemde elde AH'ye geçmez, CF'ye gider.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> AX = 568Ah, BX = 5634h; CF=0, ZF=0, SF=1, OF=1, PF=0, AF=0.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> AX = 568Ah, BX = 5634h. CF = 0, ZF = 0, SF = 1, OF = 1, PF = 0, AF = 0.</p>
   <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> <code>MOV AL,…</code> veya <code>ADD AL,…</code> yapıldığında AH'nin sıfırlandığını sanmak. 8 bitlik işlemler diğer yarıya dokunmaz.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 2 (Kolay) — Komut uzunlukları, IP ve fiziksel adres</div>
-  <p><b>Soru:</b> Örnek 1'deki program CS = 2000h, IP = 0150h'den başlıyor. Makine kodları ve uzunlukları aşağıdaki gibidir. Her komutun getirileceği fiziksel adresi ve son komuttan sonra IP'yi bulun.</p>
+  <p><b>Soru:</b> Örnek 1'deki program CS = 2000h, IP = 0150h adresinden başlıyor. Makine kodları ve uzunlukları aşağıdaki gibidir. Her komutun getirileceği fiziksel adresi ve son komuttan sonraki IP değerini bulun.</p>
   <table>
   <tr><th>Komut</th><th>Makine kodu</th><th>Uzunluk</th><th>IP</th><th>Fiziksel adres = CS×16 + IP</th></tr>
   <tr><td><code>MOV AX,1234h</code></td><td>B8 34 12</td><td>3</td><td>0150h</td><td>20150h</td></tr>
@@ -360,14 +360,14 @@ ADD AL,BH
   <tr><td><code>MOV BH,AH</code></td><td>88 E7</td><td>2</td><td>0157h</td><td>20157h</td></tr>
   <tr><td><code>ADD AL,BH</code></td><td>00 F8</td><td>2</td><td>0159h</td><td>20159h</td></tr>
   </table>
-  <p>Toplam 11 byte → son komuttan sonra IP = 0150h + 0Bh = <b>015Bh</b>. Makine kodundaki <code>34 12</code>'nin de little-endian olduğuna dikkat.</p>
-  <p class="co-sonuc"><b>Sonuç:</b> Adresler 20150h, 20153h, 20155h, 20157h, 20159h; IP = 015Bh.</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> IP'nin her komutta 1 arttığını sanmak. 8086 komutları 1–6 byte uzunluğundadır; IP komut uzunluğu kadar ilerler.</p>
+  <p>Toplam 11 byte vardır. Son komuttan sonra IP = 0150h + 0Bh = <b>015Bh</b>. Makine kodundaki <code>34 12</code> değerinin little-endian olduğuna dikkat edin.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> Adresler 20150h, 20153h, 20155h, 20157h, 20159h. IP = 015Bh.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> IP'nin her komutta 1 arttığını sanmak. 8086 komutları 1 ile 6 byte arasındadır. IP, komutun uzunluğu kadar ilerler.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 3 (Orta) — FLAGS değerini okumak ve çözmek</div>
-  <p><b>Soru:</b> <code>7Fh − 80h</code> işleminden sonra FLAGS'ı <code>PUSHF / POP DX</code> ile DX'e alın. DX'in değerini bitlerine ayırarak doğrulayın.</p>
+  <p><b>Soru:</b> <code>7Fh − 80h</code> işleminden sonra FLAGS değerini <code>PUSHF / POP DX</code> ile DX'e alın. DX değerini bitlerine ayırarak doğrulayın.</p>
 <pre>
 MOV AL,7Fh
 SUB AL,80h     ; 127 - (-128) işaretli; 127 - 128 işaretsiz
@@ -382,16 +382,16 @@ POP DX
 <tr><td>POP DX</td><td>00FF</td><td><b>0887</b></td><td>1</td><td>0</td><td>1</td><td>1</td><td>1</td><td>0</td></tr>
 </table></div>
   <ol>
-    <li>7Fh − 80h = FFh. İşaretsiz 127 &lt; 128 → ödünç → CF = 1. İşaretli 127 − (−128) = 255 &gt; 127 → OF = 1. MSB = 1 → SF = 1. FFh'de sekiz adet 1 → PF = 1. Alt nibble F − 0 ödünç istemez → AF = 0.</li>
-    <li>Bitler: OF(11)=1, SF(7)=1, PF(2)=1, bit 1 = 1, CF(0)=1 → 0000 1000 1000 0111b = <b>0887h</b>.</li>
+    <li>7Fh − 80h = FFh. İşaretsiz yorumda 127 &lt; 128 olduğundan ödünç alınır, CF = 1. İşaretli yorumda 127 − (−128) = 255 &gt; 127 olduğundan OF = 1. MSB = 1 olduğundan SF = 1. FFh değerinde sekiz adet 1 vardır, PF = 1. Alt nibble F − 0 için ödünç gerekmez, AF = 0.</li>
+    <li>Bitler: OF (bit 11) = 1, SF (bit 7) = 1, PF (bit 2) = 1, bit 1 = 1, CF (bit 0) = 1. Sonuç 0000 1000 1000 0111b = <b>0887h</b>.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> DX = 0887h (emülatörde); gerçek bir 8086'da üst 4 bit 1 okunacağı için <b>F887h</b>.</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Bit 1'in daima 1 olduğunu unutup 0885h yazmak. FLAGS çözülürken önce sabit bitleri ayırın.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> DX = 0887h (emülatörde). Gerçek bir 8086'da üst 4 bit 1 okunacağı için <b>F887h</b> olur.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Bit 1'in her zaman 1 olduğunu unutup 0885h yazmak. FLAGS çözülürken önce sabit bitler ayrılmalıdır.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 4 (Orta) — CX'in örtük sayaç rolü</div>
-  <p><b>Soru:</b> Aşağıdaki döngü kaç kez döner, sonunda AX ne olur? <code>LOOP</code> komutu CX'i 1 azaltır, CX ≠ 0 ise etikete atlar ve bayrakları etkilemez.</p>
+  <p><b>Soru:</b> Aşağıdaki döngü kaç kez döner? Sonunda AX ne olur? <code>LOOP</code> komutu CX'i 1 azaltır. CX ≠ 0 ise etikete atlar. Bayrakları etkilemez.</p>
 <pre>
     MOV AX,0
     MOV CX,3
@@ -409,49 +409,49 @@ L:  ADD AX,CX
 <tr><td>L: ADD AX,CX</td><td><b>0006</b></td><td>0001</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
 <tr><td>LOOP L</td><td>0006</td><td><b>0000</b></td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
 </table></div>
-  <p>Döngü 3 kez döner: AX = 3 + 2 + 1 = 6. Son <code>ADD</code>'den sonra AX = 6 = 0110b (iki adet 1) → PF = 1; LOOP'lar PF'yi değiştirmez.</p>
-  <p class="co-sonuc"><b>Sonuç:</b> 3 tur, AX = 0006h, CX = 0000h. Her alınan LOOP atlaması kuyruğu boşaltır.</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Döngüye CX = 0 ile girmek: LOOP önce azaltır (0 → FFFFh), sonra test eder; döngü 65 536 kez döner! Bunu önlemek için <code>JCXZ</code> kullanılır (8. hafta).</p>
+  <p>Döngü 3 kez döner. AX = 3 + 2 + 1 = 6. Son <code>ADD</code>'den sonra AX = 6 = 0110b, iki adet 1 vardır. PF = 1. LOOP komutları PF'yi değiştirmez.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> 3 tur. AX = 0006h, CX = 0000h. Alınan her LOOP atlaması kuyruğu boşaltır.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Döngüye CX = 0 ile girmek. LOOP önce azaltır (0 → FFFFh), sonra test eder. Döngü 65 536 kez döner. Bunu önlemek için <code>JCXZ</code> kullanılır (8. hafta).</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 5 (Orta) — Kuyruğu doldurmak: 8086 ve 8088</div>
-  <p><b>Soru:</b> 12 byte'lık atlamasız bir kod bloğu 5 MHz'de getirilecek (yol çevrimi 800 ns). (a) 8086, blok çift adreste başlıyorsa; (b) 8086, tek adreste başlıyorsa; (c) 8088 için getirme çevrimi sayısını ve süresini bulun.</p>
+  <p><b>Soru:</b> 12 byte'lık atlamasız bir kod bloğu 5 MHz'de getirilecektir. Yol çevrimi 800 ns'dir. (a) 8086'da blok çift adreste başlıyorsa, (b) 8086'da blok tek adreste başlıyorsa, (c) 8088 için getirme çevrimi sayısını ve süresini bulun.</p>
   <table>
   <tr><th>Durum</th><th>Getirmeler</th><th>Çevrim</th><th>Süre</th></tr>
   <tr><td>(a) 8086, çift başlangıç</td><td>6 × word</td><td>6</td><td>4,8 µs</td></tr>
   <tr><td>(b) 8086, tek başlangıç</td><td>1 byte + 5 word + 1 byte</td><td>7</td><td>5,6 µs</td></tr>
   <tr><td>(c) 8088</td><td>12 × byte</td><td>12</td><td>9,6 µs</td></tr>
   </table>
-  <p>8086, kod tek adresten başlıyorsa ilk getirmede yalnızca 1 byte alır ve böylece çift adrese hizalanır. Ayrıca 8086'da kuyruk 6 byte, 8088'de 4 byte'tır; 8086'da 2 byte boşalınca, 8088'de 1 byte boşalınca getirme başlar.</p>
-  <p class="co-sonuc"><b>Sonuç:</b> 6, 7 ve 12 getirme çevrimi; 4,8 / 5,6 / 9,6 µs.</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Kuyruğu bir "önbellek" (cache) sanmak. Kuyruk yalnızca ileri akar, tüketilen byte'ları saklamaz; atlanan yere ait byte'lar daha önce getirilmiş olsa bile yeniden getirilir.</p>
+  <p>8086, kod tek adresten başlıyorsa ilk getirmede yalnızca 1 byte alır. Böylece sonraki erişimler çift adrese hizalanır. Ayrıca 8086'da kuyruk 6 byte, 8088'de 4 byte'tır. 8086'da 2 byte boşalınca, 8088'de 1 byte boşalınca getirme başlar.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> 6, 7 ve 12 getirme çevrimi. Süreler sırasıyla 4,8 µs, 5,6 µs ve 9,6 µs.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Kuyruğu bir önbellek (cache) sanmak. Kuyruk yalnızca ileri akar. Tüketilen byte'ları saklamaz. Atlanan yere ait byte'lar daha önce getirilmiş olsa bile yeniden getirilir.</p>
 </div>
 
 <div class="cozum-ornek">
-  <div class="co-baslik">Örnek 6 (Zor) — Çoğullanmış yol: T1'de ve T3'te pinlerde ne var?</div>
-  <p><b>Soru:</b> Minimum modda bir 8086, fiziksel adres 12344h'teki word'ü (değeri ABCDh) okuyor. T1 ve T3 anlarında AD15–AD0, A19–A16, BHE̅, ALE, M/IO̅ ve RD̅ pinlerinin durumunu yazın. Adres 12345h olsaydı ne değişirdi?</p>
+  <div class="co-baslik">Örnek 6 (Zor) — Çoğullanmış yol: T1 ve T3 anlarında pinlerde ne var?</div>
+  <p><b>Soru:</b> Minimum modda bir 8086, fiziksel adres 12344h'teki word'ü okuyor. Word'ün değeri ABCDh'dir. T1 ve T3 anlarında AD15–AD0, A19–A16, BHE̅, ALE, M/IO̅ ve RD̅ pinlerinin durumunu yazın. Adres 12345h olsaydı ne değişirdi?</p>
   <table>
   <tr><th>Sinyal</th><th>T1</th><th>T3</th></tr>
-  <tr><td>A19–A16</td><td>1h (adres üst 4 bit)</td><td>S6–S3 durum bitleri</td></tr>
-  <tr><td>AD15–AD0</td><td>2344h (adres alt 16 bit)</td><td>ABCDh (bellekten gelen veri)</td></tr>
-  <tr><td>ALE</td><td>1 darbesi (tutucular adresi kilitler)</td><td>0</td></tr>
-  <tr><td>BHE̅ / A0</td><td>0 / 0 → her iki bank</td><td>—</td></tr>
+  <tr><td>A19–A16</td><td>1h (adresin üst 4 biti)</td><td>S6–S3 durum bitleri</td></tr>
+  <tr><td>AD15–AD0</td><td>2344h (adresin alt 16 biti)</td><td>ABCDh (bellekten gelen veri)</td></tr>
+  <tr><td>ALE</td><td>1 darbesi (tutucu adresi kilitler)</td><td>0</td></tr>
+  <tr><td>BHE̅ / A0</td><td>0 / 0, yani iki bank da seçilir</td><td>—</td></tr>
   <tr><td>M/IO̅</td><td>1 (bellek)</td><td>1</td></tr>
   <tr><td>RD̅</td><td>1 (pasif)</td><td>0 (aktif)</td></tr>
   </table>
   <ol>
-    <li>12344h = 0001 0010 0011 0100 0100b → üst 4 bit 1h, alt 16 bit 2344h.</li>
-    <li>A0 = 0 (çift adres) ve word okunduğu için BHE̅ = 0: tek çevrimde D0–D7'den CDh (çift bank), D8–D15'ten ABh (tek bank) gelir.</li>
-    <li>12345h (tek adres) olsaydı: 1. çevrim BHE̅ = 0, A0 = 1 → yalnızca tek bank, düşük byte D8–D15'ten; 2. çevrim adres 12346h, BHE̅ = 1, A0 = 0 → yalnızca çift bank, yüksek byte D0–D7'den. Toplam <b>2 yol çevrimi</b>.</li>
+    <li>12344h = 0001 0010 0011 0100 0100b. Üst 4 bit 1h, alt 16 bit 2344h.</li>
+    <li>A0 = 0 (çift adres) ve word okunduğu için BHE̅ = 0. Tek çevrimde D0–D7 üzerinden CDh (çift bank), D8–D15 üzerinden ABh (tek bank) gelir.</li>
+    <li>12345h (tek adres) olsaydı: 1. çevrimde BHE̅ = 0 ve A0 = 1 olur. Yalnızca tek bank seçilir ve düşük byte D8–D15 üzerinden gelir. 2. çevrimde adres 12346h olur, BHE̅ = 1 ve A0 = 0 olur. Yalnızca çift bank seçilir ve yüksek byte D0–D7 üzerinden gelir. Toplam <b>2 yol çevrimi</b> sürer.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> T1'de pinler adresi (1h + 2344h), T3'te veriyi (ABCDh) taşır; ALE adresi dışarıda tutar. Hizasız word erişimi 2 çevrim sürer.</p>
-  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Adres tutucuları (latch) olmadan belleğe AD hatlarını doğrudan bağlamak: T2'den itibaren adres kaybolur ve bellek yanlış göze bakar.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> T1 anında pinler adresi taşır (1h + 2344h). T3 anında pinler veriyi (ABCDh) taşır. ALE adresi dışarıda tutar. Hizasız word erişimi 2 çevrim sürer.</p>
+  <p class="co-ipucu"><b>⚠️ Sık yapılan hata:</b> Adres tutucuları (latch) olmadan AD hatlarını doğrudan belleğe bağlamak. T2'den itibaren adres kaybolur ve bellek yanlış göze bakar.</p>
 </div>
 
 <h3>🧪 Laboratuvar / Kendin dene</h3>
 <div class="lab-kutu">
-<b>Görev:</b> Bayrakları "canlı" izleyin. emu8086'da aşağıdaki programı <b>single step</b> ile çalıştırın; her adımda <i>flags</i> penceresini açıp tahmininizle karşılaştırın. Ardından AL ve BL değerlerini değiştirip (ör. 0FFh ve 01h) tekrar deneyin.
+<b>Görev:</b> Bayrakları adım adım izleyin. emu8086'da aşağıdaki programı <b>single step</b> (tek adım) ile çalıştırın. Her adımda <i>flags</i> penceresini açın ve tahmininizi gerçek değerle karşılaştırın. Sonra AL ve BL değerlerini değiştirin (ör. 0FFh ve 01h) ve tekrar deneyin.
 </div>
 <pre>
 .MODEL SMALL
@@ -474,41 +474,41 @@ MAIN PROC
 MAIN ENDP
 END MAIN
 </pre>
-<p><b>Gözlem soruları:</b> STC/CLC hangi biti değiştirdi? <code>XCHG AH,AL</code> bayrakları etkiledi mi? (Hayır — veri transfer komutları bayrak değiştirmez.)</p>
+<p><b>Gözlem soruları:</b> STC ve CLC hangi biti değiştirdi? <code>XCHG AH,AL</code> bayrakları etkiledi mi? (Hayır. Veri transfer komutları bayrak değiştirmez.)</p>
 
 <h3>📝 Alıştırmalar</h3>
 <ol>
-  <li>BIU ve EU'nun her biri hangi register'ları içerir?
+  <li>BIU ve EU her biri hangi register'ları içerir?
     <details><summary>Cevabı göster</summary>BIU: CS, DS, SS, ES, IP (+ kuyruk, adres toplayıcı). EU: AX, BX, CX, DX, SP, BP, SI, DI, FLAGS (+ ALU).</details></li>
-  <li>AX = 0ABCDh iken <code>MOV AL,12h</code> sonrası AX nedir? <code>MOV AH,0</code> sonrası?
-    <details><summary>Cevabı göster</summary>AB12h; sonra 0012h.</details></li>
-  <li>FLAGS = 0246h (emülatör gösterimi). Hangi bayraklar 1'dir?
-    <details><summary>Cevabı göster</summary>0246h = 0000 0010 0100 0110b → bit 1 (sabit), bit 2 PF, bit 6 ZF, bit 9 IF. Yani PF=1, ZF=1, IF=1; diğerleri 0.</details></li>
-  <li>Kuyruk neden <code>JMP</code> sonrası boşaltılır? Bu, döngülerin performansını nasıl etkiler?
-    <details><summary>Cevabı göster</summary>Kuyruktaki byte'lar atlamadan sonraki ardışık adreslere aittir; yeni hedef farklı bir adres olduğu için geçersizdir. Her döngü turunda alınan atlama kuyruğu boşalttığından, döngü gövdesinin ilk komutu bellekten yeniden getirilmeyi bekler; kısa döngülerde bu belirgin bir yavaşlamadır (döngü açma — loop unrolling bunu azaltır).</details></li>
+  <li>AX = 0ABCDh iken <code>MOV AL,12h</code> sonrası AX nedir? <code>MOV AH,0</code> sonrası nedir?
+    <details><summary>Cevabı göster</summary>AB12h. Sonra 0012h.</details></li>
+  <li>FLAGS = 0246h (emülatör gösterimi). Hangi bayraklar 1 durumdadır?
+    <details><summary>Cevabı göster</summary>0246h = 0000 0010 0100 0110b. Bit 1 sabittir. Bit 2 PF, bit 6 ZF, bit 9 IF. Yani PF = 1, ZF = 1, IF = 1. Diğerleri 0.</details></li>
+  <li>Kuyruk neden <code>JMP</code> sonrası boşaltılır? Bu durum döngülerin performansını nasıl etkiler?
+    <details><summary>Cevabı göster</summary>Kuyruktaki byte'lar atlamadan sonraki ardışık adreslere aittir. Yeni hedef farklı bir adres olduğu için bu byte'lar geçersizdir. Her döngü turunda alınan atlama kuyruğu boşaltır. Döngü gövdesinin ilk komutu bellekten yeniden getirilir. Kısa döngülerde bu belirgin bir yavaşlamadır. Döngü açma (loop unrolling) bunu azaltır.</details></li>
   <li>MN/MX̅ pini GND'ye bağlıysa RD̅, WR̅ gibi sinyalleri kim üretir?
-    <details><summary>Cevabı göster</summary>Maksimum mod: 8086'nın S0̅–S2̅ durum çıkışlarını çözen 8288 yol denetleyicisi (MRDC̅, MWTC̅, IORC̅, IOWC̅ vb.).</details></li>
-  <li>Hangi bayraklar programcı tarafından doğrudan tek komutla 1/0 yapılabilir?
-    <details><summary>Cevabı göster</summary>CF (STC/CLC/CMC), DF (STD/CLD), IF (STI/CLI). TF için doğrudan komut yoktur; PUSHF → bit değiştir → POPF ile ayarlanır.</details></li>
-  <li>8088 ile 8086 arasındaki iki iç ve dış fark nedir?
-    <details><summary>Cevabı göster</summary>İç: kuyruk 4 byte (8086: 6). Dış: veri yolu 8 bit (AD0–AD7 + A8–A15), BHE̅ yerine SS0̅ pini vardır; word erişimi her zaman 2 çevrim sürer.</details></li>
+    <details><summary>Cevabı göster</summary>Maksimum mod. 8086'nın S0̅–S2̅ durum çıkışlarını çözen 8288 yol denetleyicisi üretir (MRDC̅, MWTC̅, IORC̅, IOWC̅ vb.).</details></li>
+  <li>Hangi bayraklar programcı tarafından tek komutla 1 veya 0 yapılabilir?
+    <details><summary>Cevabı göster</summary>CF (STC/CLC/CMC), DF (STD/CLD), IF (STI/CLI). TF için doğrudan komut yoktur. TF, PUSHF → bit değiştir → POPF yoluyla ayarlanır.</details></li>
+  <li>8088 ile 8086 arasındaki iç ve dış farklar nelerdir?
+    <details><summary>Cevabı göster</summary>İç fark: kuyruk 8088'de 4 byte, 8086'da 6 byte. Dış fark: veri yolu 8088'de 8 bit (AD0–AD7 ve A8–A15), BHE̅ yerine SS0̅ pini vardır. Word erişimi 8088'de her zaman 2 çevrim sürer.</details></li>
 </ol>
 
 <div class="ozet-kutu">
 <b>📋 Özet</b>
 <ul>
   <li>8086 = BIU (adres, yol, 6 byte kuyruk, segment register'ları, IP) + EU (ALU, genel register'lar, FLAGS).</li>
-  <li>Kuyruk getirme ile yürütmeyi örtüştürür; atlamalar kuyruğu boşaltır.</li>
-  <li>AX/BX/CX/DX 8 bitlik yarılara bölünür; her register'ın örtük görevleri vardır (CX sayaç, SI/DI string, BP/SP yığın).</li>
-  <li>FLAGS: CF(0), PF(2), AF(4), ZF(6), SF(7), TF(8), IF(9), DF(10), OF(11).</li>
-  <li>AD0–AD15 çoğullanmıştır; ALE ile adres kilitlenir; BHE̅/A0 bank seçer. MN/MX̅ = 1 minimum, 0 maksimum mod.</li>
+  <li>Kuyruk, getirme ile yürütmeyi örtüştürür. Atlamalar kuyruğu boşaltır.</li>
+  <li>AX, BX, CX ve DX 8 bitlik yarılara bölünür. Her register'ın örtük görevleri vardır: CX sayaç, SI/DI string, BP/SP yığın.</li>
+  <li>FLAGS bitleri: CF(0), PF(2), AF(4), ZF(6), SF(7), TF(8), IF(9), DF(10), OF(11).</li>
+  <li>AD0–AD15 çoğullanmıştır. ALE ile adres kilitlenir. BHE̅ ve A0 bank seçer. MN/MX̅ = 1 minimum mod, 0 maksimum mod.</li>
 </ul>
 </div>
 
 
 <div class="ders-nav"><a href="/blog/mikro/data2/">← Önceki: Sayı Sistemleri ve Veri Gösterimi</a><a href="/blog/mikro/">📚 Ders ana sayfası</a><a href="/blog/mikro/data4/">Sonraki: Bellek Organizasyonu ve Segmentasyon →</a></div>
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

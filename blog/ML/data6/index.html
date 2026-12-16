@@ -70,34 +70,32 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> Lineer regresyonda parametre sayısı veri sayısına yaklaştıkça <b>overfitting</b>
-kaçınılmazdır. Bu yüzden katsayılara bir <b>ceza</b> ekleyerek modeli sadeleştiririz. <b>Ridge</b>
-(L2 cezası) tüm katsayıları sıfıra doğru çeker, <b>Lasso</b> (L1 cezası) bazı katsayıları tam
-sıfır yaparak özellik seçimi yapar, <b>ElasticNet</b> ikisini birleştirir.
+<b>Özet:</b> Lineer regresyonda parametre sayısı veri sayısına yaklaştıkça <b>aşırı öğrenme (overfitting)</b> kaçınılmaz olur.
+Bu yüzden katsayılara <b>ceza</b> ekleyerek modeli sadeleştiririz. <b>Ridge</b> (L2 cezası) tüm katsayıları sıfıra doğru çeker.
+<b>Lasso</b> (L1 cezası) bazı katsayıları tam sıfır yaparak özellik seçimi yapar. <b>ElasticNet</b> ikisini birleştirir.
 </div>
 
 <div class="tip-box">
-<b>Sezgi — Neden önemli?</b> OLS, eğitim verisine olabildiğince iyi uyan katsayıları arar; özellikler birbirine çok benziyorsa
-(<b>multicollinearity</b> — özellikler arasında güçlü doğrusal ilişki) "hangisine ne kadar ağırlık vereceğini" bilemez ve katsayılar
-aşırı büyük, işaretleri tutarsız çıkabilir. <b>Düzenlileştirme (regularization)</b>, kayıp fonksiyonuna katsayıların büyüklüğüyle orantılı
-bir <b>ceza terimi</b> ekleyerek "veriye uy, ama gereksiz yere büyük katsayı kullanma" der. Ceza gücünü belirleyen \(\lambda\)
-(scikit-learn'de <code>alpha</code>) bir <b>hiperparametredir</b>: veriden öğrenilmez, cross-validation ile seçilir.
+<b>Neden önemli?</b> En küçük kareler (OLS), eğitim verisine olabildiğince iyi uyan katsayıları arar. Özellikler birbirine çok benzerse
+(<b>çoklu doğrusal bağlantı (multicollinearity)</b>: özellikler arasında güçlü doğrusal ilişki) hangisine ne kadar ağırlık vereceğini bilemez.
+Bu durumda katsayılar aşırı büyük çıkar ve işaretleri tutarsız olabilir. <b>Düzenlileştirme (regularization)</b>, kayıp fonksiyonuna
+katsayıların büyüklüğüyle orantılı bir <b>ceza terimi</b> ekler. Böylece model veriye uyar, ama gereksiz yere büyük katsayı kullanmaz.
+Ceza gücünü belirleyen \(\lambda\) (scikit-learn'de <code>alpha</code>) bir <b>hiperparametredir</b>. Veriden öğrenilmez, cross-validation ile seçilir.
 </div>
 
 <h2>Matematiksel İçerikler ve İspatlar</h2>
 
-<p>Lasso ve Ridge'in altındaki beş temel formülü ve ispatlarını sırayla göreceğiz. Bu kısım
-<b>teorik temel</b>; sonraki bölümde tek bir problem üzerinde uygulayacağız.</p>
+<p>Lasso ve Ridge'in altındaki beş temel formülü ve ispatlarını sırayla inceleyeceğiz. Bu kısım
+<b>teorik temeldir</b>. Sonraki bölümde tek bir problem üzerinde uygulayacağız.</p>
 
-<h3>(0) OLS ve Overfitting Problemi</h3>
+<h3>(0) OLS ve Aşırı Öğrenme Problemi</h3>
 
 <p>Standart en küçük kareler (OLS):</p>
 
 $$\hat\beta_{\text{OLS}} = \arg\min_{\beta}\; \|y - X\beta\|^2$$
 
-<p>Türev sıfır: \(\hat\beta = (X^T X)^{-1} X^T y\). Sorun: \(X^T X\) tekil (collinear özellikler)
-ya da kötü koşullu ise çözüm patlar; ayrıca özellik sayısı arttıkça eğitim hatası düşer ama test
-hatası artar.</p>
+<p>Türev sıfırlanarak \(\hat\beta = (X^T X)^{-1} X^T y\) elde edilir. Sorun şudur: \(X^T X\) tekil ise (özellikler birbirine bağımlıysa) veya kötü koşullu ise çözüm patlar.
+Ayrıca özellik sayısı arttıkça eğitim hatası düşer, ama test hatası artar.</p>
 
 <h3>(1) Ridge Regresyonu — L2 Cezası ve Kapalı Form</h3>
 
@@ -106,138 +104,127 @@ hatası artar.</p>
 $$\mathcal{L}_{\text{ridge}}(\beta) = \|y - X\beta\|^2 + \lambda \|\beta\|_2^2
 = \|y - X\beta\|^2 + \lambda \sum_{j=1}^{p} \beta_j^2$$
 
-<p><b>İspat (kapalı form):</b> \(\beta\)'ya göre türev:</p>
+<p><b>İspat (kapalı form):</b> \(\beta\)'ya göre türev alınır:</p>
 
 $$\frac{\partial \mathcal{L}}{\partial \beta} = -2 X^T(y - X\beta) + 2\lambda \beta = 0$$
 
 $$(X^T X + \lambda I)\beta = X^T y \;\Longrightarrow\;
 \boxed{\hat\beta_{\text{ridge}} = (X^T X + \lambda I)^{-1} X^T y}$$
 
-<p><b>Neden \(\lambda I\) eklemek işe yarar?</b> \(X^T X\) tekil olsa bile \(X^T X + \lambda I\)
-ile özdeğerlerin hepsi \(\ge \lambda > 0\) → her zaman tersi alınabilir. Geometrik olarak Ridge,
-katsayıları orijinden çıkan bir <b>küre</b> içinde tutar.</p>
+<p><b>Neden \(\lambda I\) eklemek işe yarar?</b> \(X^T X\) tekil olsa bile \(X^T X + \lambda I\) matrisinin özdeğerlerinin hepsi \(\ge \lambda > 0\) olur. Matrisin tersi her zaman alınabilir.
+Geometrik olarak Ridge, katsayıları orijinden çıkan bir <b>küre</b> içinde tutar.</p>
 
 <p><b>En basit durumda Ridge ne yapar?</b> Tek bir özellik olsun ve sütun normalize edilmiş olsun
 (\(x^Tx = 1\)). O zaman \(\hat\beta_{\text{OLS}} = x^Ty\) olur ve kapalı form tek satıra iner:</p>
 
 $$\hat\beta_{\text{ridge}} = \frac{x^Ty}{x^Tx+\lambda} = \frac{\hat\beta_{\text{OLS}}}{1+\lambda}$$
 
-<p>Yani Ridge her katsayıyı <b>aynı oranda</b> küçültür: \(\lambda = 1\) iken her katsayı yarıya iner.
-Bölme işlemi bir sayıyı hiçbir zaman tam sıfır yapmadığı için Ridge özellik <b>atmaz</b>, yalnızca kısar
+<p>Ridge her katsayıyı <b>aynı oranda</b> küçültür. \(\lambda = 1\) iken her katsayı yarıya iner.
+Bölme işlemi bir sayıyı hiçbir zaman tam sıfır yapmaz. Bu yüzden Ridge özellik <b>atmaz</b>, yalnızca katsayıları <b>küçültür</b>
 (shrinkage). Bunu az sonra Lasso ile karşılaştıracağız.</p>
 
-<div class="warn-box"><b>⚠️ Dikkat — ölçek meselesi:</b> Ceza \(\sum\beta_j^2\) tüm katsayılara aynı
-şekilde uygulanır, ama katsayının büyüklüğü özelliğin birimine bağlıdır. Ev alanı m² yerine km² ile
-ölçülürse aynı etki için katsayı \(10^6\) kat büyür ve çok daha ağır cezalandırılır. Bu yüzden
-düzenlileştirmeden önce özellikler standartlaştırılır (ortalama 0, standart sapma 1).</div>
+<div class="warn-box"><b>⚠️ Dikkat — ölçek meselesi:</b> Ceza \(\sum\beta_j^2\) tüm katsayılara aynı şekilde uygulanır. Ancak katsayının büyüklüğü özelliğin birimine bağlıdır.
+Ev alanı m² yerine km² ile ölçülürse aynı etki için katsayı \(10^6\) kat büyür ve çok daha ağır cezalandırılır. Bu yüzden düzenlileştirmeden önce özellikleri standartlaştırın
+(ortalama 0, standart sapma 1).</div>
 
-<h3>(2) Lasso Regresyonu — L1 Cezası ve Sparsity</h3>
+<h3>(2) Lasso Regresyonu — L1 Cezası ve Seyreklik (Sparsity)</h3>
 
 <p>Lasso'nun amaç fonksiyonu:</p>
 
 $$\mathcal{L}_{\text{lasso}}(\beta) = \|y - X\beta\|^2 + \lambda \|\beta\|_1
 = \|y - X\beta\|^2 + \lambda \sum_{j=1}^{p} |\beta_j|$$
 
-<p>L1 normu \(\beta_j = 0\)'da türevlenemez; çözüm için <b>alt-gradyan</b> kullanılır. Tek değişkenli
-durumda (\(X\) sütunları normalize, ortogonal) kapalı form:</p>
+<p>L1 normu \(\beta_j = 0\) noktasında türevlenemez. Çözüm için <b>alt-gradyan (subgradient)</b> kullanılır. Tek değişkenli
+durumda (\(X\) sütunları normalize ve ortogonal) kapalı form şöyledir:</p>
 
 $$\hat\beta_j^{\text{lasso}} = \text{sign}(\hat\beta_j^{\text{OLS}}) \cdot \max\bigl(|\hat\beta_j^{\text{OLS}}| - \tfrac{\lambda}{2},\; 0\bigr)$$
 
-<p>Bu <b>soft-thresholding</b> operatörüdür. \(|\hat\beta_j^{\text{OLS}}| \le \lambda/2\) ise
-katsayı <b>tam olarak sıfır</b>; aksi halde mutlak değerinden \(\lambda/2\) kadar düşürülür.</p>
+<p>Bu işleme <b>yumuşak eşikleme (soft-thresholding)</b> denir. \(|\hat\beta_j^{\text{OLS}}| \le \lambda/2\) ise
+katsayı <b>tam olarak sıfır</b> olur. Aksi halde mutlak değeri \(\lambda/2\) kadar azalır.</p>
 
-<p><b>Bu formül nereden geliyor?</b> \(x^Tx = 1\) iken kayıp, \(\beta\)'ya bağlı kısmıyla
+<p><b>Bu formül nereden gelir?</b> \(x^Tx = 1\) iken kayıp, \(\beta\)'ya bağlı kısmıyla
 \(\mathcal{L}(\beta) = (\beta - \hat\beta_{\text{OLS}})^2 + \lambda|\beta| + \text{sabit}\) biçimine gelir.
-\(|\beta|\) sıfırda kırık olduğu için üç durumu ayrı ayrı inceleriz:</p>
+\(|\beta|\) sıfırda kırıldığı için üç durumu ayrı ayrı inceleriz:</p>
 <ul>
   <li>\(\beta > 0\): türev \(2(\beta - \hat\beta_{\text{OLS}}) + \lambda = 0 \Rightarrow \beta = \hat\beta_{\text{OLS}} - \lambda/2\).
-      Bu, yalnızca sonuç gerçekten pozitifse, yani \(\hat\beta_{\text{OLS}} > \lambda/2\) ise geçerlidir.</li>
-  <li>\(\beta < 0\): benzer şekilde \(\beta = \hat\beta_{\text{OLS}} + \lambda/2\); geçerli olması için \(\hat\beta_{\text{OLS}} < -\lambda/2\).</li>
-  <li>\(\beta = 0\): \(|\beta|\)'nın sıfırdaki <b>alt-gradyanı</b> \([-1, 1]\) aralığındaki herhangi bir sayıdır.
+      Bu çözüm yalnızca sonuç pozitifse, yani \(\hat\beta_{\text{OLS}} > \lambda/2\) ise geçerlidir.</li>
+  <li>\(\beta < 0\): benzer şekilde \(\beta = \hat\beta_{\text{OLS}} + \lambda/2\). Geçerli olması için \(\hat\beta_{\text{OLS}} < -\lambda/2\) gerekir.</li>
+  <li>\(\beta = 0\): \(|\beta|\)'nın sıfırdaki alt-gradyanı \([-1, 1]\) aralığındaki herhangi bir sayıdır.
       \(0 \in -2\hat\beta_{\text{OLS}} + \lambda[-1,1]\) koşulu \(|\hat\beta_{\text{OLS}}| \le \lambda/2\) demektir.</li>
 </ul>
-<p>Üç durum birleşince yukarıdaki soft-thresholding formülü çıkar. Sezgi: L1 cezasının eğimi sıfıra
-yaklaşırken küçülmez (hep \(\lambda\)'dır); veri katsayıyı bu sabit "sürtünmeyi" yenecek kadar
-güçlü çekmiyorsa katsayı sıfırda takılı kalır. L2 cezasının eğimi ise \(2\lambda\beta\) olduğu için
-sıfıra yaklaştıkça kendisi de sıfırlanır; bu yüzden Ridge katsayıyı sıfırda tutacak kuvvete sahip değildir.</p>
+<p>Üç durum birleşince yukarıdaki yumuşak eşikleme formülü çıkar. Sezgi şudur: L1 cezasının eğimi sıfıra yaklaşırken küçülmez; her zaman \(\lambda\) kadardır.
+Veri, katsayıyı bu sabit cezayı yenecek kadar güçlü çekmiyorsa katsayı sıfırda kalır. L2 cezasının eğimi ise \(2\lambda\beta\) olduğu için
+sıfıra yaklaştıkça kendisi de sıfırlanır. Bu yüzden Ridge katsayıyı sıfırda tutacak güce sahip değildir.</p>
 
 <table>
-  <tr><th>\(\hat\beta_{\text{OLS}}\)</th><th>Ridge: \(\hat\beta_{\text{OLS}}/(1+\lambda)\)</th><th>Lasso: soft-threshold</th></tr>
+  <tr><th>\(\hat\beta_{\text{OLS}}\)</th><th>Ridge: \(\hat\beta_{\text{OLS}}/(1+\lambda)\)</th><th>Lasso: yumuşak eşikleme</th></tr>
   <tr><td>2.0</td><td>1.0</td><td>1.5</td></tr>
   <tr><td>0.8</td><td>0.4</td><td>0.3</td></tr>
   <tr><td>0.4</td><td>0.2</td><td><b>0</b></td></tr>
   <tr><td>−0.3</td><td>−0.15</td><td><b>0</b></td></tr>
 </table>
-<p style="font-size:0.9em">(\(\lambda = 1\), normalize ve ortogonal sütunlar.) Ridge büyük katsayıyı daha çok kısar
-(oransal), Lasso her katsayıdan sabit 0.5 çıkarır ve küçükleri tamamen sıfırlar.</p>
+<p style="font-size:0.9em">(\(\lambda = 1\), normalize ve ortogonal sütunlar.) Ridge büyük katsayıyı daha çok küçültür (oransal olarak). Lasso her katsayıdan sabit 0.5 çıkarır ve küçük katsayıları tamamen sıfırlar.</p>
 
-<h3>(3) Neden Lasso Sparsity Üretir? Geometrik İspat</h3>
+<h3>(3) Lasso Neden Seyreklik Üretir? Geometrik İspat</h3>
 
-<p>Hem Ridge hem Lasso aslında kısıtlı optimizasyon:</p>
+<p>Hem Ridge hem Lasso aslında kısıtlı optimizasyon problemidir:</p>
 
 $$\text{Ridge}: \;\min \|y - X\beta\|^2 \;\;\text{s.t.}\;\; \sum \beta_j^2 \le t$$
 $$\text{Lasso}: \;\min \|y - X\beta\|^2 \;\;\text{s.t.}\;\; \sum |\beta_j| \le t$$
 
-<p>Ridge kısıtı bir <b>küre</b>, Lasso kısıtı bir <b>elmas (köşeli)</b>. OLS kayıp eğrileri
-(elipsler), kısıt kümesine ilk dokunduğu noktada minimum verir. <b>Elmasın köşeleri eksenler
-üzerinde</b> → Lasso çözümü büyük olasılıkla bir köşede, yani bazı \(\beta_j = 0\). Ridge'in
-küresinin köşesi yok → katsayılar küçülür ama sıfır olmazlar.</p>
+<p>Ridge kısıtı bir <b>küre</b>dir. Lasso kısıtı bir <b>elmas (köşeli)</b> şekildir. OLS kayıp eğrileri (elipsler) kısıt kümesine ilk dokunduğu noktada minimum verir.
+<b>Elmasın köşeleri eksenler üzerindedir.</b> Bu yüzden Lasso çözümü büyük olasılıkla bir köşeye düşer. Yani bazı \(\beta_j = 0\) olur.
+Ridge'in kürenin köşesi yoktur. Katsayılar küçülür ama sıfır olmaz.</p>
 
-<p>Cezalı biçim (\(\lambda\)) ile kısıtlı biçim (\(t\)) aynı problemin iki yazılışıdır (Lagrange çarpanı
-ilişkisi): her \(\lambda\) değeri için aynı çözümü veren bir \(t\) bütçesi vardır. \(\lambda\) büyüdükçe
-\(t\) küçülür, yani katsayılara ayrılan "bütçe" daralır. Günlük hayat benzetmesiyle: \(t\) toplam
-harcama limitidir; Ridge bu limiti tüm kalemlere biraz biraz dağıtır, Lasso ise bazı kalemleri
-tamamen iptal edip parayı önemli olanlara ayırır.</p>
+<p>Cezalı biçim (\(\lambda\)) ile kısıtlı biçim (\(t\)) aynı problemin iki yazılışıdır (Lagrange çarpanı ilişkisi). Her \(\lambda\) değeri için aynı çözümü veren bir \(t\) değeri vardır.
+\(\lambda\) büyüdükçe \(t\) küçülür. Yani katsayıların toplam büyüklüğü daha sıkı sınırlanır.
+Ridge bu sınırı tüm katsayılara biraz biraz dağıtır. Lasso ise bazı katsayıları tamamen sıfırlayıp kalan payı önemli olanlara verir.</p>
 
-<h3>(4) Bias-Variance Trade-off</h3>
+<h3>(4) Yanlılık-Varyans Dengesi (Bias-Variance Trade-off)</h3>
 
 <p>Bir tahmin \(\hat{f}(x)\) için test hatası ayrıştırması:</p>
 
 $$\mathbb{E}[(y - \hat{f})^2] = \underbrace{\bigl(\mathbb{E}[\hat{f}] - f\bigr)^2}_{\text{bias}^2}
 + \underbrace{\text{Var}(\hat{f})}_{\text{variance}} + \sigma^2$$
 
-<p>\(\lambda = 0\) (OLS) → bias düşük, variance yüksek. \(\lambda \to \infty\) → bias yüksek
-(\(\hat\beta \to 0\)), variance düşük. <b>Optimal \(\lambda\)</b> arada bir yerdedir; cross-validation
-ile seçilir.</p>
+<p>\(\lambda = 0\) (OLS) durumunda bias düşük, variance yüksektir. \(\lambda \to \infty\) olduğunda bias yüksek (\(\hat\beta \to 0\)), variance düşüktür.
+<b>Optimal \(\lambda\)</b> bu ikisinin arasında bir yerdedir ve cross-validation ile seçilir.</p>
 
-<p>Terimleri tek tek okuyalım: \(f\) gerçek (bilinmeyen) ilişki, \(\hat f\) eğitim verisinden öğrenilen
-model, \(\mathbb{E}[\hat f]\) farklı eğitim örneklemleriyle tekrar tekrar eğitseydik elde edeceğimiz
-ortalama model. <b>Bias</b>, bu ortalama modelin gerçekten ne kadar saptığıdır (sistematik hata).
-<b>Variance</b>, eğitim verisi değiştikçe modelin ne kadar oynadığıdır. \(\sigma^2\) ise verideki
-gürültüdür ve hiçbir model onu azaltamaz (indirgenemez hata). Ridge/Lasso, biraz bias kabul edip
-karşılığında variance'ı belirgin biçimde düşürür; toplam hata azalıyorsa bu iyi bir takastır.</p>
+<p>Terimleri tek tek ele alalım. \(f\) gerçek (bilinmeyen) ilişkidir. \(\hat f\) eğitim verisinden öğrenilen modeldir.
+\(\mathbb{E}[\hat f]\) ise farklı eğitim örneklemleriyle tekrar tekrar eğitseydik elde edeceğimiz ortalama modeldir.
+<b>Bias</b> (yanlılık), bu ortalama modelin gerçek ilişkiden ne kadar saptığıdır (sistematik hata).
+<b>Variance</b> (varyans), eğitim verisi değiştikçe modelin ne kadar oynadığıdır. \(\sigma^2\) ise verideki gürültüdür.
+Hiçbir model bu gürültüyü azaltamaz (indirgenemez hata). Ridge ve Lasso biraz bias kabul eder. Karşılığında variance'ı belirgin biçimde düşürür.
+Toplam hata azalıyorsa bu iyi bir takastır.</p>
 
 <h3>(5) ElasticNet — İkisini Birleştiren</h3>
 
 $$\mathcal{L}_{\text{EN}}(\beta) = \|y - X\beta\|^2 + \lambda_1 \|\beta\|_1 + \lambda_2 \|\beta\|_2^2$$
 
-<p>Genellikle \(\alpha = \lambda_1/(\lambda_1 + \lambda_2)\) parametresi ile yazılır. \(\alpha=1\)
-saf Lasso, \(\alpha=0\) saf Ridge. Faydası: Lasso'nun gruplanmış (highly correlated) özelliklerden
-sadece birini seçme eğilimini yumuşatır — ElasticNet ilişkili özellikleri birlikte tutar.</p>
+<p>Bu ceza şu parametre ile de yazılır: \(\alpha = \lambda_1/(\lambda_1 + \lambda_2)\). \(\alpha=1\) saf Lasso, \(\alpha=0\) saf Ridge demektir.
+Faydası şudur: Lasso, yüksek korelasyonlu (gruplanmış) özelliklerden yalnızca birini seçme eğilimindedir. ElasticNet ise ilişkili özellikleri birlikte tutar.</p>
 
-<p><b>Lasso neden yalnızca birini seçer?</b> İki özellik neredeyse aynıysa (\(x_1 \approx x_2\)), tahmin
-yalnızca \(\beta_1 + \beta_2\) toplamına bağlıdır. Toplam 2 olsun: \((2, 0)\) ve \((1, 1)\) aynı tahmini
-verir. L1 cezası ikisinde de \(|2|+|0| = |1|+|1| = 2\) olduğundan Lasso için fark yoktur ve
-optimizasyon genellikle köşedeki \((2, 0)\) gibi bir çözüme düşer; hangisinin seçileceği küçük
-gürültülere bağlıdır. L2 cezası ise \(2^2+0^2 = 4\) yerine \(1^2+1^2 = 2\) olan eşit paylaşımı
-açıkça tercih eder. ElasticNet'in L2 bileşeni bu yüzden ağırlığı ilişkili özellikler arasında paylaştırır.
+<p><b>Lasso neden yalnızca birini seçer?</b> İki özellik neredeyse aynıysa (\(x_1 \approx x_2\)), tahmin yalnızca \(\beta_1 + \beta_2\) toplamına bağlıdır.
+Toplam 2 olsun. \((2, 0)\) ve \((1, 1)\) aynı tahmini verir. L1 cezası ikisinde de \(|2|+|0| = |1|+|1| = 2\) olduğundan Lasso için fark yoktur.
+Optimizasyon genellikle \((2, 0)\) gibi bir köşe çözümüne düşer. Hangisinin seçileceği küçük gürültülere bağlıdır.
+L2 cezası ise \(2^2+0^2 = 4\) yerine \(1^2+1^2 = 2\) olan eşit paylaşımı açıkça tercih eder.
+ElasticNet'in L2 bileşeni bu yüzden ağırlığı ilişkili özellikler arasında paylaştırır.
 scikit-learn'de bu karışım oranı <code>l1_ratio</code> parametresiyle verilir.</p>
 
 <div class="info-box">
 <b>İspatların özet zinciri:</b>
-(0) OLS \(\hat\beta = (X^TX)^{-1}X^Ty\); tekil/kötü koşullu matriste başarısız.
-(1) Ridge: \(\hat\beta = (X^TX + \lambda I)^{-1} X^T y\); türev sıfırlayarak elde edilir.
-(2) Lasso: alt-gradyan, soft-thresholding ile sparsity.
-(3) Geometrik: L1 elması köşeli → bazı katsayılar tam sıfır olur.
-(4) Bias-variance: \(\lambda\) düğme; CV ile optimum seçilir.
-(5) ElasticNet: L1 + L2 birleşimi, grup etkisi.
+(0) OLS \(\hat\beta = (X^TX)^{-1}X^Ty\). Tekil veya kötü koşullu matriste başarısız olur.
+(1) Ridge: \(\hat\beta = (X^TX + \lambda I)^{-1} X^T y\). Türev sıfırlanarak elde edilir.
+(2) Lasso: alt-gradyan ve yumuşak eşikleme ile seyreklik.
+(3) Geometrik: L1 elması köşelidir. Bazı katsayılar tam sıfır olur.
+(4) Bias-variance: \(\lambda\) bir düğmedir. CV ile optimum seçilir.
+(5) ElasticNet: L1 ve L2 birleşimi, grup etkisi.
 </div>
 
 <h2>Önerilen Problem ve Tam Çözüm</h2>
 
-<p><b>Problem:</b> 5 örneklik, 2 özellikli regresyon (özellikler yüksek korelasyonlu).
-\(\lambda = 1\) ile Ridge ve Lasso uygula, OLS ile karşılaştır. Özellikler arasında multicollinearity
-var → düzenlileştirmenin neden gerekli olduğunu göreceğiz.</p>
+<p><b>Problem:</b> 5 örneklik, 2 özellikli regresyon. Özellikler yüksek korelasyonludur.
+\(\lambda = 1\) ile Ridge ve Lasso uygulayın. OLS ile karşılaştırın. Özellikler arasında çoklu doğrusal bağlantı vardır. Düzenlileştirmenin neden gerekli olduğunu göreceğiz.</p>
 
 <h3>Adım 1 — Veri</h3>
 
@@ -250,9 +237,8 @@ var → düzenlileştirmenin neden gerekli olduğunu göreceğiz.</p>
   <tr><td>5</td><td>5</td><td>4.9</td><td>11</td></tr>
 </table>
 
-<p>\(x_1\) ve \(x_2\) neredeyse aynı (korelasyon ≈ 1) → \(X^T X\) kötü koşullu, OLS bunalır.
-Merkezleme (\(\bar y = 7\), \(\bar x_1 = 3\), \(\bar x_2 = 3.02\)) sonrası tilde değerleriyle
-çalışacağız (sabit terim ayrıca).</p>
+<p>\(x_1\) ve \(x_2\) neredeyse aynıdır (korelasyon ≈ 1). Bu yüzden \(X^T X\) kötü koşullu olur ve OLS zorlanır.
+Merkezleme (\(\bar y = 7\), \(\bar x_1 = 3\), \(\bar x_2 = 3.02\)) yapıp merkezlenmiş değerlerle çalışacağız. Sabit terim ayrıca hesaplanır.</p>
 
 <h3>Adım 2 — \(X^T X\) ve \(X^T y\) Hesabı (Merkezlenmiş)</h3>
 
@@ -274,14 +260,14 @@ $$X^T X = \begin{pmatrix} \sum \tilde x_1^2 & \sum \tilde x_1 \tilde x_2 \\
 $$X^T y = \begin{pmatrix} \sum \tilde x_1 \tilde y \\ \sum \tilde x_2 \tilde y \end{pmatrix}
 = \begin{pmatrix} 20.00 \\ 19.20 \end{pmatrix}$$
 
-<p><b>Determinant:</b> \(\det(X^TX) = 10 \cdot 9.228 - 9.60^2 = 92.28 - 92.16 = 0.12\) — küçük!
-Kötü koşullu → OLS hassas olacak.</p>
+<p><b>Determinant:</b> \(\det(X^TX) = 10 \cdot 9.228 - 9.60^2 = 92.28 - 92.16 = 0.12\). Değer küçüktür.
+Matris kötü koşullu olduğundan OLS hassas olacaktır.</p>
 
 <h3>Adım 3 — OLS Çözümü</h3>
 
 $$\hat\beta_{\text{OLS}} = (X^T X)^{-1} X^T y$$
 
-<p>2×2 ters: \(\frac{1}{\det}\begin{pmatrix} 9.228 & -9.60 \\ -9.60 & 10 \end{pmatrix} =
+<p>2×2 ters matris: \(\frac{1}{\det}\begin{pmatrix} 9.228 & -9.60 \\ -9.60 & 10 \end{pmatrix} =
 \frac{1}{0.12}\begin{pmatrix} 9.228 & -9.60 \\ -9.60 & 10 \end{pmatrix}\):</p>
 
 $$(X^T X)^{-1} = \begin{pmatrix} 76.90 & -80.00 \\ -80.00 & 83.33 \end{pmatrix}$$
@@ -290,9 +276,9 @@ $$\hat\beta_{\text{OLS}} = \begin{pmatrix} 76.90 \cdot 20 + (-80) \cdot 19.20 \\
 -80 \cdot 20 + 83.33 \cdot 19.20 \end{pmatrix} = \begin{pmatrix} 1538 - 1536 \\ -1600 + 1600 \end{pmatrix}
 = \begin{pmatrix} 2 \\ 0 \end{pmatrix}$$
 
-<p><b>Yorum:</b> OLS \(\beta_1 = 2, \beta_2 = 0\) buldu (bu veride \(y = 2x_1 + 1\) tam olarak sağlandığı için).
-Ancak ters matrisin elemanları (~80) çok büyük: \(X^Ty\)'deki 0.1'lik bir değişim katsayıları ±8 kadar oynatabilir.
-Verideki küçük bir gürültü ile çözüm \((0, 2)\) ya da \((1, 1)\) gibi tamamen farklı çıkabilirdi → <b>kararsız</b>.</p>
+<p><b>Yorum:</b> OLS \(\beta_1 = 2, \beta_2 = 0\) buldu. Bu veride \(y = 2x_1 + 1\) tam olarak sağlandığı için sonuç doğrudur.
+Ancak ters matrisin elemanları (~80) çok büyüktür. \(X^Ty\) içindeki 0.1'lik bir değişim katsayıları ±8 kadar oynatabilir.
+Verideki küçük bir gürültüyle çözüm \((0, 2)\) ya da \((1, 1)\) gibi tamamen farklı çıkabilir. Yani OLS <b>kararsızdır</b>.</p>
 
 <h3>Adım 4 — Ridge Çözümü (\(\lambda = 1\))</h3>
 
@@ -310,40 +296,39 @@ $$\hat\beta_{\text{ridge}} = \begin{pmatrix} 0.5027 \cdot 20 - 0.4718 \cdot 19.2
 = \begin{pmatrix} 10.053 - 9.058 \\ -9.436 + 10.379 \end{pmatrix}
 = \boxed{\begin{pmatrix} 0.995 \\ 0.944 \end{pmatrix}}$$
 
-<p><b>Yorum:</b> Ridge \((0.995, 0.944)\) — yükü iki özelliğe <b>yaklaşık eşit</b> dağıttı, makul. Determinant
-0.12 → 20.35'e çıktı, ters matrisin elemanları ~80'den ~0.5'e indi: çözüm artık kararlı.</p>
+<p><b>Yorum:</b> Ridge \((0.995, 0.944)\) değerini buldu. Yükü iki özelliğe <b>yaklaşık eşit</b> dağıttı, bu makul bir sonuçtur. Determinant
+0.12'den 20.35'e çıktı. Ters matrisin elemanları ~80'den ~0.5'e indi. Çözüm artık kararlıdır.</p>
 
 <h3>Adım 5 — Lasso Çözümü (\(\lambda = 1\))</h3>
 
-<p>Lasso için koordinat inişi (coordinate descent) ile çözüyoruz. Tek tek her \(\beta_j\) için
-soft-thresholding uygula. Diğer \(\beta\)'lar sabit tutularak \(j\)'nci için kısmi kalıntı:</p>
+<p>Lasso'yu koordinat inişi (coordinate descent) ile çözeriz. Her \(\beta_j\) için tek tek yumuşak eşikleme uygularız.
+Diğer \(\beta\) değerleri sabit tutulur. \(j\). katsayı için kısmi kalıntı şöyle hesaplanır:</p>
 
 $$r_j = y - \sum_{k \neq j} x_k \beta_k, \quad
 \hat\beta_j = \text{sign}\!\left(\frac{x_j^T r_j}{\|x_j\|^2}\right)
 \max\!\left(\left|\frac{x_j^T r_j}{\|x_j\|^2}\right| - \frac{\lambda}{2 \|x_j\|^2},\; 0\right)$$
 
-<p>Burada \(x_j^T r_j\) "kısmi korelasyon" (\(\rho_j\)) ve \(\|x_j\|^2\) sütunun kare toplamıdır. \(\beta = (0,0)\)'dan başlayalım:</p>
+<p>Burada \(x_j^T r_j\) "kısmi korelasyon" (\(\rho_j\)) değeridir. \(\|x_j\|^2\) ise sütunun kareler toplamıdır. \(\beta = (0,0)\) değerinden başlayalım:</p>
 <ul>
-  <li><b>\(\beta_1\) güncellemesi:</b> \(r_1 = \tilde y\), \(\rho_1 = \tilde x_1^T \tilde y = 20\), \(\|\tilde x_1\|^2 = 10\) →
-      \(\beta_1 = (20 - 0.5)/10 = 1.95\).</li>
+  <li><b>\(\beta_1\) güncellemesi:</b> \(r_1 = \tilde y\), \(\rho_1 = \tilde x_1^T \tilde y = 20\), \(\|\tilde x_1\|^2 = 10\).
+      Buradan \(\beta_1 = (20 - 0.5)/10 = 1.95\).</li>
   <li><b>\(\beta_2\) güncellemesi:</b> \(r_2 = \tilde y - 1.95\,\tilde x_1\), \(\rho_2 = \tilde x_2^T r_2 = 19.20 - 1.95 \cdot 9.60 = 0.48\).
-      \(|\rho_2| = 0.48 < \lambda/2 = 0.5\) → \(\beta_2 = 0\).</li>
-  <li>İkinci turda \(\beta_2 = 0\) olduğundan \(\beta_1\) yine 1.95 çıkar → yakınsadı.</li>
+      \(|\rho_2| = 0.48 < \lambda/2 = 0.5\) olduğundan \(\beta_2 = 0\).</li>
+  <li>İkinci turda \(\beta_2 = 0\) kaldığı için \(\beta_1\) yine 1.95 çıkar. Çözüm yakınsamıştır.</li>
 </ul>
 
 $$\hat\beta_{\text{lasso}} = \boxed{\begin{pmatrix} 1.95 \\ 0.00 \end{pmatrix}}$$
 
-<p><b>Yorum:</b> Lasso \(\beta_2\)'yi <b>tam sıfır</b> yaptı — özellik seçimi! İki özellik aynı
-bilgiyi taşıdığı için Lasso bunlardan birini elemeyi seçti. Hangi özelliği eleyeceği veriye/başlangıca
-bağlı (Lasso'nun grup zayıflığı).</p>
+<p><b>Yorum:</b> Lasso \(\beta_2\) değerini <b>tam sıfır</b> yaptı. Bu bir özellik seçimidir. İki özellik aynı bilgiyi taşıdığı için
+Lasso bunlardan birini elemeyi seçti. Hangi özelliğin elenceği veriye ve başlangıç noktasına bağlıdır. Bu, Lasso'nun grup zayıflığıdır.</p>
 
 <h3>Adım 6 — Karşılaştırma</h3>
 
 <table>
   <tr><th>Yöntem</th><th>\(\beta_1\)</th><th>\(\beta_2\)</th><th>\(\|\beta\|_1\)</th><th>\(\|\beta\|_2^2\)</th><th>Yorum</th></tr>
-  <tr><td>OLS</td><td>2.00</td><td>0.00</td><td>2.00</td><td>4.00</td><td>Kararsız — gürültüye duyarlı</td></tr>
+  <tr><td>OLS</td><td>2.00</td><td>0.00</td><td>2.00</td><td>4.00</td><td>Kararsız, gürültüye duyarlı</td></tr>
   <tr><td><b>Ridge</b></td><td>0.995</td><td>0.944</td><td>1.94</td><td>1.88</td><td>Yükü eşit dağıttı, kararlı</td></tr>
-  <tr><td><b>Lasso</b></td><td>1.95</td><td>0.00</td><td>1.95</td><td>3.80</td><td>Bir özelliği eledi (sparsity)</td></tr>
+  <tr><td><b>Lasso</b></td><td>1.95</td><td>0.00</td><td>1.95</td><td>3.80</td><td>Bir özelliği eledi (seyreklik)</td></tr>
 </table>
 
 <h3>Adım 7 — Tahminler ve MSE</h3>
@@ -357,25 +342,23 @@ bağlı (Lasso'nun grup zayıflığı).</p>
   <tr><td>5</td><td>11</td><td>11.00</td><td>10.76</td><td>10.90</td></tr>
 </table>
 
-<p>Sabit terimler: \(\beta_0 = \bar y - \beta_1 \bar x_1 - \beta_2 \bar x_2\) → OLS 1.00, Ridge 1.166, Lasso 1.15.
-Eğitim MSE: OLS = 0.000, Ridge ≈ 0.022, Lasso ≈ 0.005. (Düzenli modeller eğitimde biraz daha kötü
-ama gürültüye dayanıklı — ceza, eğitim hatasını bilerek biraz artırıp varyansı düşürür.)</p>
+<p>Sabit terimler: \(\beta_0 = \bar y - \beta_1 \bar x_1 - \beta_2 \bar x_2\) ile OLS 1.00, Ridge 1.166, Lasso 1.15 bulunur.
+Eğitim MSE değerleri: OLS = 0.000, Ridge ≈ 0.022, Lasso ≈ 0.005. Düzenli modeller eğitimde biraz daha kötüdür ama gürültüye dayanıklıdır.
+Ceza, eğitim hatasını bilerek biraz artırır ve varyansı düşürür.</p>
 
 <h3>Adım 8 — Çözümün Yorumu</h3>
 
 <ul>
-  <li><b>OLS kararsız:</b> Kötü koşullu \(X^T X\), küçük gürültüde tamamen farklı katsayılar.</li>
-  <li><b>Ridge dengeli:</b> \((0.995, 0.944)\) — iki özelliği de kullanır, multicollinearity'yi tolere eder.</li>
-  <li><b>Lasso seçici:</b> \(\beta_2 = 0\) — gereksiz olduğunu düşündüğü özelliği eledi; model
-      yorumlanabilirliği artar.</li>
-  <li><b>Hangisi tercih edilmeli?</b> Özellik sayısı çok ve seyrek yapı bekleniyorsa Lasso;
-      tüm özellikler kullanışlı ama collinear ise Ridge; ikisinin karışımı için ElasticNet.</li>
+  <li><b>OLS kararsız:</b> Kötü koşullu \(X^T X\) nedeniyle küçük gürültüde tamamen farklı katsayılar çıkar.</li>
+  <li><b>Ridge dengeli:</b> \((0.995, 0.944)\). İki özelliği de kullanır ve çoklu doğrusal bağlantıya tolerans gösterir.</li>
+  <li><b>Lasso seçici:</b> \(\beta_2 = 0\). Gereksiz gördüğü özelliği eledi. Model yorumlanabilirliği artar.</li>
+  <li><b>Hangisi tercih edilmeli?</b> Özellik sayısı çoksa ve seyrek bir yapı bekleniyorsa Lasso kullanın.
+      Tüm özellikler kullanışlıysa ama birbiriyle ilişkiliyse Ridge kullanın. İkisinin karışımı için ElasticNet kullanın.</li>
 </ul>
 
 <div class="info-box">
-<b>Genel Sonuç:</b> Aynı 5×2 veride üç farklı çözüm: OLS \((2, 0)\) kararsız, Ridge \((0.995, 0.944)\)
-dengeli, Lasso \((1.95, 0)\) sparse. \(\lambda = 1\) cezası ile multicollinearity problemi
-çözüldü, modeller test verisinde daha kararlı tahminler üretecek.
+<b>Genel Sonuç:</b> Aynı 5×2 veride üç farklı çözüm vardır. OLS \((2, 0)\) kararsızdır. Ridge \((0.995, 0.944)\) dengelidir.
+Lasso \((1.95, 0)\) seyrektir. \(\lambda = 1\) cezasıyla çoklu doğrusal bağlantı sorunu çözüldü. Modeller test verisinde daha kararlı tahminler üretir.
 </div>
 
 <h2>Python ile Kullanım</h2>
@@ -411,48 +394,52 @@ lcv = LassoCV(alphas=np.logspace(-3, 3, 50), cv=3).fit(X, y)
 print(f"Best Lasso alpha: {lcv.alpha_:.4f}")</pre>
 
 <div class="info-box">
-<b>Dikkat — scikit-learn'deki <code>alpha</code> ile buradaki \(\lambda\) aynı değil:</b>
-<code>Ridge</code> \(\|y-Xw\|^2 + \alpha\|w\|^2\) kullanır → <code>Ridge(alpha=1)</code> yukarıdaki \(\lambda=1\) çözümünü,
-yani yaklaşık <code>[0.995, 0.944]</code> verir. <code>Lasso</code> ise \(\frac{1}{2n}\|y-Xw\|^2 + \alpha\|w\|_1\) kullanır;
-bu, bizim gösterimimizde \(\lambda = 2n\alpha\) demektir. \(n=5\), <code>alpha=1</code> → \(\lambda=10\) → katsayılar yaklaşık
-<code>[1.5, 0.0]</code> çıkar (aşağıdaki Örnek 5). Ayrıca <code>LassoCV(cv=3)</code> 5 örnekle çalışır ama bu kadar küçük veride CV sonucu güvenilir değildir; yalnızca sözdizimini göstermek içindir.
+<b>Dikkat — scikit-learn'deki <code>alpha</code> ile buradaki \(\lambda\) aynı değildir:</b>
+<code>Ridge</code> \(\|y-Xw\|^2 + \alpha\|w\|^2\) kullanır. Bu yüzden <code>Ridge(alpha=1)</code> yukarıdaki \(\lambda=1\) çözümünü verir.
+Yani sonuç yaklaşık <code>[0.995, 0.944]</code> olur. <code>Lasso</code> ise \(\frac{1}{2n}\|y-Xw\|^2 + \alpha\|w\|_1\) kullanır.
+Bu, bizim gösterimimizde \(\lambda = 2n\alpha\) demektir. \(n=5\) ve <code>alpha=1</code> için \(\lambda=10\) olur. Katsayılar yaklaşık
+<code>[1.5, 0.0]</code> çıkar (aşağıdaki Örnek 5). Ayrıca <code>LassoCV(cv=3)</code> 5 örnekle çalışır. Ancak bu kadar küçük veride CV sonucu güvenilir değildir. Bu kod yalnızca sözdizimini gösterir.
 </div>
 
 <div class="warn-box">
 <b>Pratik notlar:</b>
 <ul>
-  <li>\(\lambda\) seçimi kritik — cross-validation kullan (RidgeCV/LassoCV).</li>
-  <li>Özelliklerin <b>ölçeklenmiş</b> olması gerekir (StandardScaler), aksi halde büyük ölçekli
-      özellikler daha küçük cezalanır.</li>
-  <li>Lasso highly correlated özelliklerden rastgele birini seçer — bu istenmiyorsa ElasticNet.</li>
-  <li>n &lt; p (örnek sayısı &lt; özellik sayısı) durumunda OLS imkânsız; Ridge/Lasso zorunlu.</li>
+  <li>\(\lambda\) seçimi kritiktir. Cross-validation kullanın (RidgeCV, LassoCV).</li>
+  <li>Özellikleri <b>ölçeklendirin</b> (StandardScaler). Aksi halde büyük ölçekli özellikler daha küçük cezalandırılır.</li>
+  <li>Lasso, yüksek korelasyonlu özelliklerden rastgele birini seçer. Bunu istemiyorsanız ElasticNet kullanın.</li>
+  <li>n &lt; p (örnek sayısı &lt; özellik sayısı) durumunda OLS uygulanamaz. Ridge veya Lasso zorunludur.</li>
 </ul>
 </div>
 
 <h3>\(\lambda\) Nasıl Seçilir? Düzenlileştirme Yolu ve Cross-Validation</h3>
-<p><code>RidgeCV</code> ve <code>LassoCV</code>'nin arka planda yaptığı iş şudur:</p>
+<p><code>RidgeCV</code> ve <code>LassoCV</code> arka planda şu adımları izler:</p>
 <ol>
-  <li><b>Aday ızgarası:</b> \(\lambda\) için logaritmik aralıklı bir liste hazırlanır (ör. \(10^{-3}, 10^{-2}, \dots, 10^{3}\)). Logaritmik aralık kullanılır çünkü \(\lambda\)'nın etkisi oransaldır: 0.01 ile 0.02 arasındaki fark, 100 ile 100.01 arasındakinden çok daha önemlidir.</li>
-  <li><b>Katlama:</b> Eğitim verisi \(k\) parçaya bölünür. Her \(\lambda\) için model \(k-1\) parçada eğitilir, kalan parçada doğrulama hatası ölçülür; bu \(k\) kez tekrarlanıp ortalama alınır.</li>
-  <li><b>Seçim:</b> Ortalama doğrulama hatası en küçük olan \(\lambda\) seçilir ve model bu değerle tüm eğitim verisinde yeniden eğitilir. Test verisi bu sürecin hiçbir adımında kullanılmaz.</li>
+  <li><b>Aday ızgarası:</b> \(\lambda\) için logaritmik aralıklı bir liste hazırlanır (ör. \(10^{-3}, 10^{-2}, \dots, 10^{3}\)). Logaritmik aralık kullanılır, çünkü \(\lambda\)'nın etkisi oransaldır. 0.01 ile 0.02 arasındaki fark, 100 ile 100.01 arasındaki farktan çok daha önemlidir.</li>
+  <li><b>Katlama:</b> Eğitim verisi \(k\) parçaya bölünür. Her \(\lambda\) için model \(k-1\) parçada eğitilir. Kalan parçada doğrulama hatası ölçülür. Bu işlem \(k\) kez tekrarlanır ve ortalama alınır.</li>
+  <li><b>Seçim:</b> Ortalama doğrulama hatası en küçük olan \(\lambda\) seçilir. Model bu değerle tüm eğitim verisinde yeniden eğitilir. Test verisi bu sürecin hiçbir adımında kullanılmaz.</li>
 </ol>
-<p>Her katsayının \(\lambda\)'ya göre değişimini çizen grafiğe <b>düzenlileştirme yolu</b> (regularization path) denir. Ridge'de tüm eğriler yumuşak biçimde sıfıra doğru yaklaşır ama ona hiç değmez. Lasso'da ise eğriler parça parça doğrusaldır ve \(\lambda\) büyüdükçe katsayılar sırayla tam sıfıra düşer; Örnek 3'te bulduğumuz \(\lambda_{max} = 2|x^Ty|\), tüm katsayıların sıfır olduğu noktadır ve <code>LassoCV</code> ızgarasını bu değerden geriye doğru kurar. Yolun hangi \(\lambda\)'da hangi özelliği "içeri aldığına" bakmak, özelliklerin göreli önemi hakkında da fikir verir.</p>
+<p>Her katsayının \(\lambda\)'ya göre değişimini gösteren grafiğe <b>düzenlileştirme yolu</b> (regularization path) denir. Ridge'de tüm eğriler sıfıra doğru yumuşakça yaklaşır ama ona hiç değmez.
+Lasso'da eğriler parça parça doğrusaldır. \(\lambda\) büyüdükçe katsayılar sırayla tam sıfıra düşer. Örnek 3'te bulduğumuz \(\lambda_{max} = 2|x^Ty|\) değeri, tüm katsayıların sıfır olduğu noktadır.
+<code>LassoCV</code> ızgarasını bu değerden geriye doğru kurar. Yolda hangi özelliğin hangi \(\lambda\)'da modele girdiğine bakmak, özelliklerin göreli önemi hakkında fikir verir.</p>
 
 <h3>Sık Yapılan Hatalar ve Kavram Yanılgıları</h3>
 <ul>
-  <li><b>Sabit terimi (\(\beta_0\)) cezalandırmak.</b> Ceza yalnızca eğim katsayılarına uygulanır; sabiti cezalandırmak tahminleri keyfi olarak hedefin ortalamasından uzaklaştırırdı. Yukarıdaki elle çözümde veriyi merkezlememizin ve scikit-learn'ün sabiti ayrı tutmasının sebebi budur.</li>
-  <li><b>"Lasso'nun sıfırladığı özellik önemsizdir."</b> Her zaman değil. İlişkili özellikler arasında Lasso birini seçer; elenen özellik, seçilen kadar bilgi taşıyor olabilir (Adım 5'te \(x_2\)). Seçilen küme, verinin küçük bir değişiminde değişebilir.</li>
-  <li><b>\(\lambda\)'yı test verisine bakarak ayarlamak.</b> Bu, test setini dolaylı olarak eğitime katar ve iyimser bir skor verir; \(\lambda\) yalnızca eğitim verisi içindeki CV ile seçilmelidir.</li>
-  <li><b>Düzenlileştirmenin her zaman test hatasını düşüreceğini sanmak.</b> Veri çok ve özellik az ise OLS'nin variance'ı zaten küçüktür; bu durumda en iyi \(\lambda\) sıfıra yakın çıkar ve kazanç çok azdır.</li>
+  <li><b>Sabit terimi (\(\beta_0\)) cezalandırmak.</b> Ceza yalnızca eğim katsayılarına uygulanır. Sabiti cezalandırmak tahminleri keyfi olarak hedefin ortalamasından uzaklaştırır. Yukarıdaki elle çözümde veriyi merkezlememizin ve scikit-learn'ün sabiti ayrı tutmasının nedeni budur.</li>
+  <li><b>"Lasso'nun sıfırladığı özellik önemsizdir."</b> Her zaman doğru değildir. İlişkili özellikler arasında Lasso birini seçer. Elenen özellik, seçilen kadar bilgi taşıyor olabilir (Adım 5'teki \(x_2\) gibi). Seçilen küme, verideki küçük bir değişiklikle değişebilir.</li>
+  <li><b>\(\lambda\)'yı test verisine bakarak ayarlamak.</b> Bu, test kümesini dolaylı olarak eğitime katar ve iyimser bir skor verir. \(\lambda\) yalnızca eğitim verisi içindeki CV ile seçilmelidir.</li>
+  <li><b>Düzenlileştirmenin her zaman test hatasını düşüreceğini sanmak.</b> Veri çok, özellik az ise OLS'nin variance'ı zaten küçüktür. Bu durumda en iyi \(\lambda\) sıfıra yakın çıkar ve kazanç çok azdır.</li>
 </ul>
 
-<p><b>Sahada nerede?</b> Genomikte binlerce gen ifadesi ile yalnızca yüzlerce hastanın bulunduğu (\(n \ll p\)) çalışmalarda Lasso ve ElasticNet, hastalıkla ilişkili küçük bir gen kümesini seçmek için standart araçlardır. Finansta birbiriyle güçlü ilişkili göstergelerle (faiz oranları, endeksler) kurulan modellerde Ridge katsayıları kararlı hâle getirir. Metin sınıflandırmada on binlerce kelime sütunu olan seyrek verilerde L1/L2 cezalı lojistik regresyon yaygın bir başlangıç modelidir; aynı ceza fikri sinir ağlarında "weight decay" adıyla karşımıza çıkar.</p>
+<p><b>Sahada nerede?</b> Genomikte binlerce gen ifadesi ile yalnızca yüzlerce hastanın bulunduğu (\(n \ll p\)) çalışmalarda Lasso ve ElasticNet, hastalıkla ilişkili küçük bir gen kümesini seçmek için standart araçlardır.
+Finansta birbiriyle güçlü ilişkili göstergelerle (faiz oranları, endeksler) kurulan modellerde Ridge, katsayıları kararlı hâle getirir.
+Metin sınıflandırmada on binlerce kelime sütunu olan seyrek verilerde L1 veya L2 cezalı lojistik regresyon yaygın bir başlangıç modelidir.
+Aynı ceza fikri sinir ağlarında "weight decay" adıyla karşımıza çıkar.</p>
 
 
 <h2 id="cozumlu-ornekler">✍️ Çözümlü Örnekler</h2>
 
 <div class="ex-card"><h4>Örnek 1 (Kolay) — Tek değişkenli Ridge</h4>
-<p><b>Soru:</b> Sabit terimsiz model \(y = \beta x\); veri \(x = (1, 2, 3)\), \(y = (2, 4, 6)\). OLS ve \(\lambda = 1\) ile \(\lambda = 14\) için Ridge katsayısını bulun.</p>
+<p><b>Soru:</b> Sabit terimsiz model \(y = \beta x\). Veri: \(x = (1, 2, 3)\), \(y = (2, 4, 6)\). OLS ve \(\lambda = 1\), \(\lambda = 14\) için Ridge katsayısını bulun.</p>
 <p><b>Çözüm:</b></p>
 <ol>
   <li>Tek değişkende Ridge kapalı formu: \(\hat\beta = \dfrac{\sum x_i y_i}{\sum x_i^2 + \lambda}\).</li>
@@ -460,32 +447,32 @@ bu, bizim gösterimimizde \(\lambda = 2n\alpha\) demektir. \(n=5\), <code>alpha=
   <li>OLS (\(\lambda=0\)): \(28/14 = 2\). \(\lambda=1\): \(28/15 \approx 1.867\). \(\lambda=14\): \(28/28 = 1\).</li>
 </ol>
 <p class="ex-res"><b>Sonuç:</b> \(\hat\beta_{OLS}=2\), \(\hat\beta_{\lambda=1}\approx1.867\), \(\hat\beta_{\lambda=14}=1\). \(\lambda\) büyüdükçe katsayı sıfıra yaklaşır ama hiçbir zaman tam sıfır olmaz.</p>
-<p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> \(\lambda\)'yı paya değil paydaya eklemek gerekir; "\(\sum xy - \lambda\)" yazmak Lasso'ya benzer yanlış bir formül verir.</p></div>
+<p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> \(\lambda\), paya değil paydaya eklenir. "\(\sum xy - \lambda\)" yazmak Lasso'ya benzer yanlış bir formül verir.</p></div>
 
 <div class="ex-card"><h4>Örnek 2 (Kolay) — Ortonormal tasarımda Lasso ve Ridge</h4>
 <p><b>Soru:</b> Özellikler ortonormal (\(X^TX = I\)) ve \(\hat\beta^{OLS} = (3,\; -0.4,\; 1.2)\). \(\lambda = 2\) için Lasso ve Ridge katsayılarını bulun.</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>Lasso = soft-thresholding, eşik \(\lambda/2 = 1\): \(\text{sign}(\beta)\max(|\beta| - 1, 0)\).</li>
+  <li>Lasso yumuşak eşiklemedir. Eşik \(\lambda/2 = 1\): \(\text{sign}(\beta)\max(|\beta| - 1, 0)\).</li>
   <li>\(3 \to 2\); \(-0.4 \to 0\) (çünkü \(0.4 \le 1\)); \(1.2 \to 0.2\).</li>
-  <li>Ridge (ortonormalde): \(\hat\beta^{ridge} = \hat\beta^{OLS}/(1+\lambda) = \hat\beta^{OLS}/3\) → \((1,\; -0.133,\; 0.4)\).</li>
+  <li>Ridge (ortonormalde): \(\hat\beta^{ridge} = \hat\beta^{OLS}/(1+\lambda) = \hat\beta^{OLS}/3\). Sonuç \((1,\; -0.133,\; 0.4)\).</li>
 </ol>
-<p class="ex-res"><b>Sonuç:</b> Lasso \((2, 0, 0.2)\) — bir katsayı tam sıfır; Ridge \((1, -0.133, 0.4)\) — hepsi orantılı küçüldü.</p>
-<p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> Lasso <i>sabit miktar</i> (\(\lambda/2\)) çıkarır, Ridge <i>sabit oranla</i> böler. Bu fark, Lasso'nun neden sıfır üretip Ridge'in üretmediğini tek satırda açıklar.</p></div>
+<p class="ex-res"><b>Sonuç:</b> Lasso \((2, 0, 0.2)\). Bir katsayı tam sıfır oldu. Ridge \((1, -0.133, 0.4)\). Tüm katsayılar orantılı küçüldü.</p>
+<p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> Lasso sabit miktar (\(\lambda/2\)) çıkarır. Ridge sabit oranla böler. Bu fark, Lasso'nun neden sıfır üretip Ridge'in üretmediğini tek satırda açıklar.</p></div>
 
 <div class="ex-card"><h4>Örnek 3 (Orta) — Lasso katsayısını sıfırlayan \(\lambda\)</h4>
-<p><b>Soru:</b> Örnek 1'deki veriyle \(\|y - x\beta\|^2 + \lambda|\beta|\) amaç fonksiyonunu kullanın. (a) \(\lambda = 7\) için \(\hat\beta\)? (b) \(\beta\)'nın tam sıfır olduğu en küçük \(\lambda\)?</p>
+<p><b>Soru:</b> Örnek 1'deki veriyle \(\|y - x\beta\|^2 + \lambda|\beta|\) amaç fonksiyonunu kullanın. (a) \(\lambda = 7\) için \(\hat\beta\) nedir? (b) \(\beta\)'nın tam sıfır olduğu en küçük \(\lambda\) nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>\(\beta>0\) için türev: \(-2\sum x_i(y_i - x_i\beta) + \lambda = 0\) → \(\beta = \dfrac{\sum x_iy_i - \lambda/2}{\sum x_i^2}\).</li>
+  <li>\(\beta>0\) için türev: \(-2\sum x_i(y_i - x_i\beta) + \lambda = 0\). Buradan \(\beta = \dfrac{\sum x_iy_i - \lambda/2}{\sum x_i^2}\).</li>
   <li>(a) \(\beta = (28 - 3.5)/14 = 24.5/14 = 1.75\).</li>
-  <li>(b) Pay sıfır olduğunda: \(28 - \lambda/2 = 0\) → \(\lambda = 56\). \(\lambda \ge 56\) için \(\hat\beta = 0\).</li>
+  <li>(b) Pay sıfır olduğunda: \(28 - \lambda/2 = 0\), yani \(\lambda = 56\). \(\lambda \ge 56\) için \(\hat\beta = 0\).</li>
 </ol>
 <p class="ex-res"><b>Sonuç:</b> (a) 1.75, (b) \(\lambda_{max} = 2|x^Ty| = 56\).</p>
-<p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> \(|\beta|\)'nın türevi \(\beta>0\) iken \(+1\), \(\beta<0\) iken \(-1\)'dir; \(\beta=0\)'da türev yoktur (alt-gradyan \([-1,1]\)). İşareti önce varsayıp sonra kontrol edin.</p></div>
+<p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> \(|\beta|\)'nın türevi \(\beta>0\) iken \(+1\), \(\beta<0\) iken \(-1\)'dir. \(\beta=0\) noktasında türev yoktur (alt-gradyan \([-1,1]\)). İşareti önce varsayın, sonra kontrol edin.</p></div>
 
 <div class="ex-card"><h4>Örnek 4 (Orta) — ElasticNet ceza değeri ve scikit-learn gösterimi</h4>
-<p><b>Soru:</b> \(\beta = (1, -2, 0)\). (a) \(\lambda_1 = 0.5,\ \lambda_2 = 0.1\) için \(\lambda_1\|\beta\|_1 + \lambda_2\|\beta\|_2^2\)? (b) scikit-learn'ün ceza terimi \(\alpha\rho\|\beta\|_1 + \tfrac{\alpha(1-\rho)}{2}\|\beta\|_2^2\) (\(\rho\) = <code>l1_ratio</code>) ile <code>alpha=1, l1_ratio=0.5</code> için ceza?</p>
+<p><b>Soru:</b> \(\beta = (1, -2, 0)\). (a) \(\lambda_1 = 0.5\), \(\lambda_2 = 0.1\) için \(\lambda_1\|\beta\|_1 + \lambda_2\|\beta\|_2^2\) nedir? (b) scikit-learn'ün ceza terimi \(\alpha\rho\|\beta\|_1 + \tfrac{\alpha(1-\rho)}{2}\|\beta\|_2^2\) biçimindedir (\(\rho\) = <code>l1_ratio</code>). <code>alpha=1, l1_ratio=0.5</code> için ceza nedir?</p>
 <p><b>Çözüm:</b></p>
 <ol>
   <li>\(\|\beta\|_1 = 1 + 2 + 0 = 3\), \(\|\beta\|_2^2 = 1 + 4 + 0 = 5\).</li>
@@ -493,34 +480,34 @@ bu, bizim gösterimimizde \(\lambda = 2n\alpha\) demektir. \(n=5\), <code>alpha=
   <li>(b) \(1 \cdot 0.5 \cdot 3 + \tfrac{1 \cdot 0.5}{2}\cdot 5 = 1.5 + 1.25 = 2.75\).</li>
 </ol>
 <p class="ex-res"><b>Sonuç:</b> (a) 2.0, (b) 2.75.</p>
-<p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> scikit-learn'de L2 kısmında \(1/2\) çarpanı vardır; kitaplardaki \(\lambda_1, \lambda_2\) gösterimiyle birebir eşleştirmeden önce dokümantasyondaki formüle bakın.</p></div>
+<p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> scikit-learn'de L2 kısmında \(1/2\) çarpanı vardır. Kitaplardaki \(\lambda_1, \lambda_2\) gösterimiyle birebir eşleştirmeden önce dokümantasyondaki formüle bakın.</p></div>
 
 <div class="ex-card"><h4>Örnek 5 (Zor) — <code>Lasso(alpha=1)</code> bu veride ne verir?</h4>
-<p><b>Soru:</b> Yukarıdaki 5×2 multicollinear veriye <code>Lasso(alpha=1.0)</code> uygulanırsa katsayılar ne olur? (İpucu: scikit-learn amacı \(\frac{1}{2n}\|y-Xw\|^2 + \alpha\|w\|_1\).)</p>
+<p><b>Soru:</b> Yukarıdaki 5×2 çoklu doğrusal bağlantılı veriye <code>Lasso(alpha=1.0)</code> uygulanırsa katsayılar ne olur? (İpucu: scikit-learn amacı \(\frac{1}{2n}\|y-Xw\|^2 + \alpha\|w\|_1\).)</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>Amacı \(2n\) ile çarpınca: \(\|y-Xw\|^2 + 2n\alpha\|w\|_1\) → \(\lambda = 2 \cdot 5 \cdot 1 = 10\), eşik \(\lambda/2 = 5\).</li>
-  <li>\(\beta_1\): \(\rho_1 = 20\) → \(\beta_1 = (20 - 5)/10 = 1.5\).</li>
-  <li>\(\beta_2\): \(\rho_2 = 19.20 - 1.5 \cdot 9.60 = 4.8 < 5\) → \(\beta_2 = 0\).</li>
-  <li>Tekrar \(\beta_1\): \(\beta_2=0\) değişmediği için yine 1.5 → yakınsadı. Sabit: \(7 - 1.5\cdot3 = 2.5\).</li>
+  <li>Amacı \(2n\) ile çarpın: \(\|y-Xw\|^2 + 2n\alpha\|w\|_1\). Buradan \(\lambda = 2 \cdot 5 \cdot 1 = 10\) ve eşik \(\lambda/2 = 5\).</li>
+  <li>\(\beta_1\): \(\rho_1 = 20\), dolayısıyla \(\beta_1 = (20 - 5)/10 = 1.5\).</li>
+  <li>\(\beta_2\): \(\rho_2 = 19.20 - 1.5 \cdot 9.60 = 4.8 < 5\), dolayısıyla \(\beta_2 = 0\).</li>
+  <li>\(\beta_1\) yeniden: \(\beta_2=0\) değişmediği için yine 1.5. Çözüm yakınsadı. Sabit: \(7 - 1.5\cdot3 = 2.5\).</li>
 </ol>
-<p class="ex-res"><b>Sonuç:</b> <code>coef_ ≈ [1.5, 0.0]</code>, <code>intercept_ ≈ 2.5</code>. Elle \(\lambda=1\) ile bulduğumuz (1.95, 0)'dan farklı, çünkü ceza 10 kat daha güçlü.</p>
+<p class="ex-res"><b>Sonuç:</b> <code>coef_ ≈ [1.5, 0.0]</code>, <code>intercept_ ≈ 2.5</code>. Elle \(\lambda=1\) ile bulduğumuz (1.95, 0) değerinden farklıdır. Çünkü bu cezanın gücü 10 kat daha fazladır.</p>
 <p class="ex-tip"><b>⚠️ Sık hata / ipucu:</b> Kütüphanenin amaç fonksiyonunu kontrol etmeden "alpha = λ" varsaymak, elle hesapla kodu karşılaştırırken en sık yapılan hatadır.</p></div>
 
 <h2>Alıştırmalar</h2>
 <ol>
-  <li>Ridge neden \(X^TX\) tekil olsa bile çözüm verir?
-    <details><summary>Cevabı göster</summary>\(X^TX\) pozitif yarı-tanımlıdır (özdeğerler \(\ge 0\)); \(\lambda I\) eklemek her özdeğeri \(\lambda\) kadar artırır, hepsi \(>0\) olur ve matris terslenebilir.</details></li>
-  <li>Ortonormal tasarımda \(\hat\beta^{OLS} = (0.8, -2.5)\), \(\lambda = 2\). Lasso katsayıları?
-    <details><summary>Cevabı göster</summary>Eşik 1: \(0.8 \to 0\), \(-2.5 \to -1.5\) → \((0, -1.5)\).</details></li>
+  <li>Ridge, \(X^TX\) tekil olsa bile neden çözüm verir?
+    <details><summary>Cevabı göster</summary>\(X^TX\) pozitif yarı-tanımlıdır (özdeğerleri \(\ge 0\)). \(\lambda I\) eklemek her özdeğeri \(\lambda\) kadar artırır. Özdeğerlerin hepsi \(>0\) olur ve matris terslenebilir.</details></li>
+  <li>Ortonormal tasarımda \(\hat\beta^{OLS} = (0.8, -2.5)\) ve \(\lambda = 2\). Lasso katsayıları nedir?
+    <details><summary>Cevabı göster</summary>Eşik 1: \(0.8 \to 0\), \(-2.5 \to -1.5\). Sonuç \((0, -1.5)\).</details></li>
   <li>Özellikleri ölçeklemeden Lasso uygulamak neden yanlıştır?
-    <details><summary>Cevabı göster</summary>Ceza katsayının büyüklüğüne bağlıdır; birimi büyük (ör. gram yerine kilogram) bir özelliğin katsayısı küçük olur ve az cezalanır. Seçim, özelliğin önemine değil birimine bağlı hâle gelir.</details></li>
-  <li>Birbirine çok benzeyen 10 özellik var ve hepsinin modelde kalmasını istiyorsunuz. Ridge, Lasso, ElasticNet'ten hangisi?
-    <details><summary>Cevabı göster</summary>Ridge (hepsini tutar) veya küçük <code>l1_ratio</code>'lu ElasticNet (grup etkisi). Lasso birini seçip diğerlerini sıfırlama eğilimindedir.</details></li>
+    <details><summary>Cevabı göster</summary>Ceza, katsayının büyüklüğüne bağlıdır. Birimi büyük (ör. gram yerine kilogram) bir özelliğin katsayısı küçük olur ve daha az cezalandırılır. Seçim, özelliğin önemine değil birimine bağlı hâle gelir.</details></li>
+  <li>Birbirine çok benzeyen 10 özellik var ve hepsinin modelde kalmasını istiyorsunuz. Ridge, Lasso ve ElasticNet'ten hangisini seçersiniz?
+    <details><summary>Cevabı göster</summary>Ridge (hepsini tutar) veya küçük <code>l1_ratio</code> değerli ElasticNet (grup etkisi). Lasso birini seçip diğerlerini sıfırlama eğilimindedir.</details></li>
 </ol>
 
             </div>
-        </article>
+</article>
       </div>
     </div>
   <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script><script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.min.js"></script></body>

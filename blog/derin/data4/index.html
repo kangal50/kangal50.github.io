@@ -141,15 +141,15 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> Geri yayılım = <b>zincir kuralının verimli organize edilişi</b>. Kayıp $L$'den başlayıp her parametreye karşı türevi ($\partial L/\partial W_\ell$, $\partial L/\partial b_\ell$) ağı tersine dolaşarak hesaplar. Bu modülde Modül 3'teki <b>aynı 3-2-2 ağı</b> üzerinden tüm gradientleri elle çıkaracak, SGD ile bir adım atıp ağırlıkları güncelleyeceğiz; sonra batch versiyonunu, vanishing/exploding gradient sorununu ve PyTorch autograd'ını göreceğiz.
+<b>Özet:</b> Geri yayılım (backpropagation), <b>zincir kuralının verimli düzenlenmiş hâlidir</b>. Kayıp $L$'den başlar. Her parametreye göre türevi ($\partial L/\partial W_\ell$, $\partial L/\partial b_\ell$) ağda tersine doğru hesaplar. Bu modülde Modül 3'teki <b>aynı 3-2-2 ağı</b> üzerinde tüm gradient'leri elle hesaplayacağız. Sonra SGD ile bir adım atıp ağırlıkları güncelleyeceğiz. Ardından batch sürümünü, kaybolan (vanishing) ve patlayan (exploding) gradient sorununu ve PyTorch autograd'ını göreceğiz.
 </div>
 
 <!-- ===================================================== -->
 <!-- 4.1 NEDEN BACKPROP?                                    -->
 <!-- ===================================================== -->
-<h2>4.1) Neden Backprop? Sayısal vs Analitik Gradient</h2>
+<h2>4.1) Neden Backprop? Sayısal ve Analitik Gradient</h2>
 
-<p>Bir parametrenin gradientini hesaplamak için iki yol var:</p>
+<p>Bir parametrenin gradient'ini hesaplamak için iki yol vardır:</p>
 
 <table>
 <tr><th>Yöntem</th><th>Formül</th><th>Maliyet (P parametre için)</th><th>Hata</th></tr>
@@ -157,14 +157,13 @@
 <tr><td>Analitik (backprop)</td><td>Zincir kuralı</td><td>$O(1)$ ileri + $O(1)$ geri pass</td><td>Kesin (makine hassasiyeti)</td></tr>
 </table>
 
-<p>GPT-3'te $P \approx 1.75 \times 10^{11}$ parametre var. Sayısal yöntem her ileri pass başına ~350 GFLOP × 175B = pratikte <b>imkânsız</b>. Backprop ise ileri pass'in ~2 katı maliyetle <b>tüm</b> gradientleri verir. Bu nedenle modern derin öğrenme = backprop.</p>
-<p><b>Backprop neden bu kadar ucuz?</b> Kaybımız $L$ tek bir <b>sayıdır</b> (skaler), ama parametreler milyonlarcadır. Sonlu fark yöntemi her parametre için "bir şeyi oynat, kayba bak" yaptığından $P$ kez ileri geçiş ister. Backprop ise tersini yapar: sondan başlayıp "kayıp, bu ara değere ne kadar duyarlı?" sorusunu her düğüm için <b>bir kez</b> cevaplar ve cevabı bir önceki düğüme aktarır. Her ara sonuç bir kez hesaplanıp tekrar kullanıldığı için toplam iş, ağdaki işlem sayısıyla orantılı kalır. Bu tekniğe otomatik türevde <b>ters mod</b> (reverse-mode autodiff) denir; çıktısı az, girdisi çok olan fonksiyonlar için idealdir.</p>
-<p>Bir benzetme: bir fabrikada nihai ürünün kalitesi düştü ve her makinenin payını bulmak istiyorsunuz. Her makineyi tek tek ayarlayıp üretimi baştan çalıştırmak (sonlu fark) çok pahalıdır. Bunun yerine kusur raporunu son istasyondan geriye doğru elden ele geçirip her istasyonun "bana gelen kusurun ne kadarı benden kaynaklandı?" sorusunu yerel olarak cevaplaması (backprop) tek turda işi bitirir.</p>
-<div class="warn-box"><b>⚠️ Dikkat:</b> Sayısal gradient işe yaramaz değildir; <b>gradient kontrolü</b> (gradient checking) için çok değerlidir. Elle yazdığınız backprop kodunu doğrulamak için birkaç parametrede sonlu farkla karşılaştırma yapılır. Örneğin aşağıdaki $L=\sin(x^2+1)$ için $\epsilon=10^{-3}$ ile $\frac{L(1.001)-L(0.999)}{0.002}\approx -0.83229$ çıkar; analitik sonuç $2\cos 2 \approx -0.83229$ ile neredeyse birebir örtüşür.</div>
+<p>GPT-3'te $P \approx 1.75 \times 10^{11}$ parametre vardır. Sayısal yöntem, ileri geçiş başına yaklaşık 350 GFLOP'luk işlemi her parametre için tekrarlar: 350 GFLOP × 175 milyar. Bu, pratikte mümkün değildir. Backprop ise ileri geçişin yaklaşık 2 katı maliyetle <b>tüm</b> gradient'leri verir. Bu nedenle modern derin öğrenme backprop kullanır.</p>
+<p><b>Backprop neden bu kadar ucuz?</b> Kayıp $L$ tek bir <b>sayıdır</b> (skaler), ama parametreler milyonlarca tanedir. Sonlu fark yöntemi her parametre için bir kez ileri geçiş ister. Yani toplam $P$ kez ileri geçiş yapılır. Backprop ise tersini yapar. Sondan başlar ve her düğüm için "kayıp, bu ara değere ne kadar duyarlı?" sorusunu bir kez yanıtlar. Yanıtı bir önceki düğüme aktarır. Her ara sonuç bir kez hesaplanıp tekrar kullanıldığından toplam iş, ağdaki işlem sayısıyla orantılı kalır. Bu tekniğe ters mod otomatik türev (reverse-mode autodiff) denir. Çıktısı az, girdisi çok olan fonksiyonlar için idealdir.</p>
+<div class="warn-box"><b>⚠️ Dikkat:</b> Sayısal gradient işe yaramaz değildir. Bu yöntem <b>gradient kontrolü</b> (gradient checking) için çok değerlidir. Elle yazılmış backprop kodunu doğrulamak için birkaç parametrede sonlu farkla karşılaştırma yapılır. Örneğin $L=\sin(x^2+1)$ ve $\epsilon=10^{-3}$ için $\frac{L(1.001)-L(0.999)}{0.002}\approx -0.83229$ çıkar. Analitik sonuç $2\cos 2 \approx -0.83229$'dur. İki sonuç neredeyse birebir örtüşür.</div>
 
 
 <div class="info-box">
-<b>Tarihsel not:</b> Backprop'un sinir ağlarına uygulanışı Rumelhart, Hinton ve Williams (1986) ile yaygınlaştı. Aslında genel bir <b>otomatik türev</b> (autodiff) tekniğinin özel hâlidir; PyTorch/TF/JAX bu prensibi genişleterek <b>autograd</b>'ı verir.
+<b>Tarihsel not:</b> Backprop'un sinir ağlarına uygulanması, Rumelhart, Hinton ve Williams (1986) ile yaygınlaştı. Bu, genel bir <b>otomatik türev</b> (autodiff) tekniğinin özel bir hâlidir. PyTorch, TF ve JAX bu ilkeyi genişleterek <b>autograd</b>'ı sunar.
 </div>
 
 <!-- ===================================================== -->
@@ -172,13 +171,13 @@
 <!-- ===================================================== -->
 <h2>4.2) Zincir Kuralının Anlamı</h2>
 
-<div class="tip-box"><b>Sezgi / Neden önemli?</b> Bir ağırlığı biraz değiştirince kaybın ne kadar değişeceğini bilmek istiyoruz. Ağırlık kayba doğrudan değil, bir dizi ara hesap (katman) üzerinden etki eder. Zincir kuralı "her halkanın etkisini çarp" der; geri yayılım bu çarpımları sondan başa doğru <b>bir kez</b> hesaplayıp ara sonuçları tekrar kullanarak tüm gradientleri tek geçişte bulur.</div>
+<div class="tip-box"><b>Sezgi / Neden önemli?</b> Bir ağırlığı biraz değiştirince kaybın ne kadar değişeceğini bilmek istiyoruz. Ağırlık, kayba doğrudan değil, ara hesaplar (katmanlar) üzerinden etki eder. Zincir kuralı, her halkanın etkisini çarpar. Geri yayılım bu çarpımları sondan başa doğru <b>bir kez</b> hesaplar. Ara sonuçları tekrar kullanarak tüm gradient'leri tek geçişte bulur.</div>
 
 <p>Bileşke fonksiyon $L = f(g(h(x)))$ için tek değişkenli zincir kuralı:</p>
 
 $$\dfrac{dL}{dx} = \dfrac{dL}{dg} \cdot \dfrac{dg}{dh} \cdot \dfrac{dh}{dx}$$
 
-<p>Çok değişkende ise <b>Jacobian</b>'ların (bir vektör fonksiyonun tüm kısmi türevlerinden oluşan matris) matris çarpımı. Anahtar fikir: bir düğümün gradient'i, <b>"yukarıdan gelen gradient"</b> ile <b>"yerel türev"</b>in çarpımıdır.</p>
+<p>Çok değişkenli durumda türev, <b>Jacobian</b>'ların (bir vektör fonksiyonun tüm kısmi türevlerinden oluşan matris) çarpımıdır. Temel fikir şudur: bir düğümün gradient'i, <b>yukarıdan gelen gradient</b> ile <b>yerel türevin</b> çarpımıdır.</p>
 
 <div class="viz-card">
   <div class="viz-title">🔗 Şekil 1 — Zincir Kuralı: Bileşke Fonksiyon Gradient Akışı</div>
@@ -233,16 +232,16 @@ $$\dfrac{dL}{dx} = \dfrac{dL}{dg} \cdot \dfrac{dg}{dh} \cdot \dfrac{dh}{dx}$$
   <div class="viz-caption">İleri yönde değer akar (mavi), geri yönde gradient akar (kırmızı). Her ok bir <b>çarpan</b>. Soldaki gradient = bütün ok-çarpanlarının çarpımı. Bu, vanishing gradient'in geometrik kaynağıdır: küçük çarpanlar zincirde üs alır.</div>
 </div>
 
-<h3>4.2 — Sayısal Mini-Örnek</h3>
+<h3>4.2 — Sayısal Mini Örnek</h3>
 
-<p>$L = \sin(x^2 + 1)$, $x = 1$ noktasında $dL/dx$:</p>
+<p>$L = \sin(x^2 + 1)$ ve $x = 1$ noktasında $dL/dx$ değerini hesaplayalım:</p>
 
 <p>Ara değişkenler: $h = x^2 = 1$, $g = h + 1 = 2$, $L = \sin(g) = \sin(2) = 0.9093$.</p>
 
 <p>Yerel türevler:</p>
 $$dh/dx = 2x = 2, \quad dg/dh = 1, \quad dL/dg = \cos(g) = \cos(2) = -0.4161$$
 
-<p>Zincirle çarp:</p>
+<p>Zincirle çarpalım:</p>
 $$\dfrac{dL}{dx} = (-0.4161) \cdot 1 \cdot 2 = \boxed{-0.8323}$$
 
 <!-- ===================================================== -->
@@ -250,7 +249,7 @@ $$\dfrac{dL}{dx} = (-0.4161) \cdot 1 \cdot 2 = \boxed{-0.8323}$$
 <!-- ===================================================== -->
 <h2>4.3) Tek Nöronun Geri Yayılımı</h2>
 
-<p>Tek nöron forward: $z = w^\top x + b$, $a = \sigma(z)$, $L = \mathcal{L}(a, y)$. Bizim için "yukarıdan gelen gradient" $\partial L/\partial a$ verili kabul edilir. Backprop kuralları:</p>
+<p>Tek nöronun ileri hesabı: $z = w^\top x + b$, $a = \sigma(z)$, $L = \mathcal{L}(a, y)$. Yukarıdan gelen gradient $\partial L/\partial a$ verili kabul edilir. Geri yayılım kuralları:</p>
 
 $$\boxed{\;\frac{\partial L}{\partial z} = \frac{\partial L}{\partial a} \cdot \sigma'(z), \qquad \frac{\partial L}{\partial w_i} = \frac{\partial L}{\partial z} \cdot x_i, \qquad \frac{\partial L}{\partial b} = \frac{\partial L}{\partial z}, \qquad \frac{\partial L}{\partial x_i} = \frac{\partial L}{\partial z} \cdot w_i\;}$$
 
@@ -379,12 +378,12 @@ $$\boxed{\;\delta = \frac{\partial L}{\partial a'} \odot \sigma'(z), \qquad \fra
 <!-- ===================================================== -->
 <!-- 4.5 TAM SAYISAL ÖRNEK                                  -->
 <!-- ===================================================== -->
-<h2>4.5) Tam Sayısal Backprop: 3-2-2 Ağı (Modül 3'ün Devamı)</h2>
+<h2>4.5) Tam Sayısal Geri Yayılım: 3-2-2 Ağı (Modül 3'ün Devamı)</h2>
 
-<p>Modül 3'teki forward pass'in çıktılarını kullanıyoruz. <b>Hedef sınıf:</b> $y = (1, 0)$ (gerçek sınıf 1'di). <b>Kayıp:</b> Cross-entropy.</p>
+<p>Modül 3'teki ileri geçişin çıktılarını kullanıyoruz. <b>Hedef sınıf:</b> $y = (1, 0)$. Gerçek sınıf 1'dir. <b>Kayıp fonksiyonu:</b> çapraz entropi (cross-entropy).</p>
 
 <table>
-<tr><th>Sembol</th><th>Değer (forward'dan)</th></tr>
+<tr><th>Sembol</th><th>Değer (ileri geçişten)</th></tr>
 <tr><td>$x$</td><td>$(1.0, -0.5, 0.8)$</td></tr>
 <tr><td>$z^{(1)}$</td><td>$(0.91, -0.82)$</td></tr>
 <tr><td>$a^{(1)}$</td><td>$(0.91, 0)$</td></tr>
@@ -393,29 +392,29 @@ $$\boxed{\;\delta = \frac{\partial L}{\partial a'} \odot \sigma'(z), \qquad \fra
 <tr><td>$y$ (one-hot)</td><td>$(1, 0)$</td></tr>
 </table>
 
-<h3>Adım 0 — Kayıp Hesabı (Cross-Entropy)</h3>
+<h3>Adım 0 — Kayıp Hesabı (Çapraz Entropi)</h3>
 
 $$L = -\sum_i y_i \log \hat{y}_i = -1 \cdot \log(0.541) - 0 \cdot \log(0.459) = -\log(0.541) = \boxed{0.614}$$
 
 <h3>Adım 1 — Çıkış Katmanı: $\partial L / \partial z^{(2)}$</h3>
 
-<p>Softmax + cross-entropy birleşiminin meşhur sonucu (türev sade):</p>
+<p>Softmax ile çapraz entropinin birleşiminin sonucu çok sadedir:</p>
 
 $$\boxed{\;\frac{\partial L}{\partial z^{(2)}} = \hat{y} - y\;}$$
 
 $$\frac{\partial L}{\partial z^{(2)}} = (0.541 - 1,\ 0.459 - 0) = \begin{pmatrix} -0.459 \\ 0.459 \end{pmatrix}$$
 
 <div class="info-box">
-<b>Niye bu kadar temiz?</b> Softmax'in Jacobian'ı ile $-\log$ türevi karşılıklı olarak çoğu terimi sadeleştirir. Sonuç: "tahmin − gerçek". Bu, eğitimi sayısal olarak çok kararlı yapar.
+<b>Neden bu kadar sade?</b> Softmax'in Jacobian'ı ile $-\log$ türevi, birbirinin çoğu terimini sadeleştirir. Sonuç: "tahmin eksi gerçek". Bu, eğitimi sayısal olarak çok kararlı yapar.
 </div>
-<p>Bu sadeleşmeyi kendimiz görelim. Softmax $\hat y_i = e^{z_i}/\sum_k e^{z_k}$'nin türevi $\dfrac{\partial \hat y_i}{\partial z_k} = \hat y_i(\mathbb{1}[i=k] - \hat y_k)$'dir ($\mathbb{1}[i=k]$: $i=k$ ise 1, değilse 0). Cross-entropy $L=-\sum_i y_i\log \hat y_i$ için $\partial L/\partial \hat y_i = -y_i/\hat y_i$. Zincir kuralıyla:</p>
+<p>Bu sadeleşmeyi kendimiz görelim. Softmax $\hat y_i = e^{z_i}/\sum_k e^{z_k}$'nin türevi $\dfrac{\partial \hat y_i}{\partial z_k} = \hat y_i(\mathbb{1}[i=k] - \hat y_k)$'dir. Burada $\mathbb{1}[i=k]$, $i=k$ ise 1, değilse 0'dır. Çapraz entropi $L=-\sum_i y_i\log \hat y_i$ için $\partial L/\partial \hat y_i = -y_i/\hat y_i$'dir. Zincir kuralıyla:</p>
 $$\frac{\partial L}{\partial z_k} = \sum_i \Bigl(-\frac{y_i}{\hat y_i}\Bigr)\hat y_i\bigl(\mathbb{1}[i=k]-\hat y_k\bigr) = -y_k + \hat y_k \sum_i y_i = \hat y_k - y_k$$
-<p>Son adımda one-hot etiket için $\sum_i y_i = 1$ kullandık. Böylece $\hat y_i$ paydaları tamamen kaybolur; küçük olasılıklara bölme yapılmadığı için sayısal taşma riski de ortadan kalkar. PyTorch'ta <code>F.cross_entropy</code>'nin softmax'i kendi içinde yapmasının nedeni budur.</p>
+<p>Son adımda one-hot etiket için $\sum_i y_i = 1$ kullandık. Böylece $\hat y_i$ paydaları tamamen kaybolur. Küçük olasılıklara bölme yapılmadığından sayısal taşma riski de ortadan kalkar. PyTorch'ta <code>F.cross_entropy</code>, softmax işlemini kendi içinde yapar. Nedeni budur.</p>
 
 
 <h3>Adım 2 — $\partial L / \partial W_2$ ve $\partial L / \partial b_2$</h3>
 
-<p>Outer product ile (önceki katmanın aktivasyonu $a^{(1)} = (0.91, 0)$):</p>
+<p>Dış çarpım ile (önceki katmanın aktivasyonu $a^{(1)} = (0.91, 0)$):</p>
 
 $$\frac{\partial L}{\partial W_2} = \frac{\partial L}{\partial z^{(2)}} \cdot \bigl(a^{(1)}\bigr)^\top = \begin{pmatrix} -0.459 \\ 0.459 \end{pmatrix} (0.91 \quad 0)$$
 
@@ -424,7 +423,7 @@ $$= \begin{pmatrix} -0.459 \cdot 0.91 & -0.459 \cdot 0 \\ 0.459 \cdot 0.91 & 0.4
 $$\frac{\partial L}{\partial b_2} = \frac{\partial L}{\partial z^{(2)}} = \begin{pmatrix} -0.459 \\ 0.459 \end{pmatrix}$$
 
 <div class="warn-box">
-<b>Dikkat:</b> $W_2$'nin 2. sütunu (yani 2. <b>gizli</b> nörondan çıkan ağırlıklar) için <b>tüm gradient sıfır</b>! Çünkü 2. nöron forward'da ölmüştü ($a^{(1)}_2 = 0$). Bu sütun bu örnekte güncellenmeyecek.
+<b>Dikkat:</b> $W_2$'nin 2. sütunu, yani 2. <b>gizli</b> nörondan çıkan ağırlıklar için <b>tüm gradient sıfırdır</b>. Nedeni: 2. nöron ileri geçişte ölmüştü ($a^{(1)}_2 = 0$). Bu sütun bu örnekte güncellenmeyecek.
 </div>
 
 <h3>Adım 3 — Önceki Katmana Geri Yayılım: $\partial L / \partial a^{(1)}$</h3>
@@ -440,21 +439,21 @@ $$\frac{\partial L}{\partial a^{(1)}} = \begin{pmatrix} -0.1836 \\ 0.5967 \end{p
 
 <h3>Adım 4 — ReLU'dan Geçiş: $\partial L / \partial z^{(1)}$</h3>
 
-<p>$\mathrm{ReLU}'(z)$: $z>0$ ise 1, değilse 0. $z^{(1)} = (0.91, -0.82)$:</p>
+<p>ReLU'nun türevi: $z>0$ ise 1, değilse 0. $z^{(1)} = (0.91, -0.82)$ için:</p>
 
 $$\mathrm{ReLU}'(z^{(1)}) = \begin{pmatrix} 1 \\ 0 \end{pmatrix}$$
 
-<p>Element-wise çarpım:</p>
+<p>Her eleman için çarpım yapılır:</p>
 
 $$\frac{\partial L}{\partial z^{(1)}} = \frac{\partial L}{\partial a^{(1)}} \odot \mathrm{ReLU}'(z^{(1)}) = \begin{pmatrix} -0.1836 \cdot 1 \\ 0.5967 \cdot 0 \end{pmatrix} = \begin{pmatrix} -0.1836 \\ 0 \end{pmatrix}$$
 
 <div class="danger-box">
-<b>Dying ReLU canlı:</b> 2. nöron için gradient <b>yok edildi</b> ($\mathrm{ReLU}'(z)=0$ kapısı). Bu nöronun ağırlıkları ($W_1$'in 2. satırı) ve bias'ı ($b_1$'in 2. elemanı) güncellenemeyecek. Eğer her batch'te bu nöron ölü kalırsa, kalıcı olarak ölür.
+<b>Ölen ReLU (dying ReLU):</b> 2. nöronun gradient'i kesildi ($\mathrm{ReLU}'(z)=0$). Bu nöronun ağırlıkları ($W_1$'in 2. satırı) ve bias'ı ($b_1$'in 2. elemanı) güncellenemez. Her batch'te bu nöron ölü kalırsa, kalıcı olarak ölür.
 </div>
 
 <h3>Adım 5 — $\partial L / \partial W_1$ ve $\partial L / \partial b_1$</h3>
 
-<p>Outer product, önceki katmanın aktivasyonu artık girdi $x = (1.0, -0.5, 0.8)$:</p>
+<p>Dış çarpım yapılır. Bu kez önceki katmanın aktivasyonu, yani girdi $x = (1.0, -0.5, 0.8)$'dir:</p>
 
 $$\frac{\partial L}{\partial W_1} = \frac{\partial L}{\partial z^{(1)}} \cdot x^\top = \begin{pmatrix} -0.1836 \\ 0 \end{pmatrix}(1.0 \quad -0.5 \quad 0.8)$$
 
@@ -662,9 +661,9 @@ $$\frac{\partial L}{\partial a^{(0)}} = \prod_{\ell=1}^{L}\, W_\ell^\top \,\math
 <tr><th>Yöntem</th><th>Nasıl yardım eder</th><th>Modül</th></tr>
 <tr><td>ReLU/GELU aktivasyon</td><td>Pozitif tarafta σ'=1 → çarpan bozulmaz</td><td>5</td></tr>
 <tr><td>Batch/Layer Norm</td><td>Aktivasyonu ölçekler → çarpan ≈1</td><td>11</td></tr>
-<tr><td>Skip connection (ResNet)</td><td>Gradient'e <b>kestirme yol</b> verir</td><td>14</td></tr>
-<tr><td>Xavier/He init</td><td>$W$'yu $\mathrm{Var}(W)=1/n_{\text{in}}$ (Xavier) veya $2/n_{\text{in}}$ (He) olacak şekilde başlatır → aktivasyon/gradient varyansı katmanlar boyunca korunur</td><td>10</td></tr>
-<tr><td>Gradient clipping</td><td>Gradient normu eşiği aşınca ölçekleyip kırpar → patlamayı önler</td><td>7, 17</td></tr>
+<tr><td>Skip connection (ResNet)</td><td>Gradient'e <b>kısa yol</b> sağlar</td><td>14</td></tr>
+<tr><td>Xavier/He init</td><td>$W$'yi Xavier ($\mathrm{Var}(W)=1/n_{\text{in}}$) veya He ($2/n_{\text{in}}$) ile başlatır. Aktivasyon ve gradient varyansı katmanlar boyunca korunur.</td><td>10</td></tr>
+<tr><td>Gradient clipping</td><td>Gradient normu eşiği aşarsa ölçekler ve kırpar. Patlamayı önler.</td><td>7, 17</td></tr>
 </table>
 
 <!-- ===================================================== -->
@@ -706,7 +705,7 @@ with torch.no_grad():
         p.grad.zero_()</pre>
 
 <div class="info-box">
-<b>Autograd ne yaptı?</b> Forward sırasında her tensör operasyonu için bir <b>geri-fonksiyon</b> kaydetti (mat-mul, add, ReLU, log_softmax). <code>loss.backward()</code> bu DAG'ı tersine dolaşıp her <code>requires_grad=True</code> tensöre gradient bağladı — biz elle yaptığımız 5 adımı.
+<b>Autograd ne yaptı?</b> İleri geçiş sırasında her tensör işlemi için bir <b>geri fonksiyon</b> kaydedildi (mat-mul, add, ReLU, log_softmax). <code>loss.backward()</code> bu DAG'ı tersine dolaşır. Her <code>requires_grad=True</code> tensöre gradient'i bağlar. Biz bunu elle 5 adımda yaptık.
 </div>
 
 <!-- ===================================================== -->
@@ -714,7 +713,7 @@ with torch.no_grad():
 <!-- ===================================================== -->
 <h2 id="cozumlu-ornekler">✍️ Çözümlü Örnekler</h2>
 
-<div class="info-box"><b>Örnek 1 (Kolay) — Zincir kuralı</b><br><b>Soru:</b> $L = (3x+1)^2$ için $x=1$ noktasında $dL/dx$'i ara değişken kullanarak bulun.</div>
+<div class="info-box"><b>Örnek 1 (Kolay) — Zincir kuralı</b><br><b>Soru:</b> $L = (3x+1)^2$ için $x=1$ noktasında $dL/dx$ değerini ara değişken kullanarak bulun.</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>Ara değişken: $u = 3x+1 = 4$, $L = u^2 = 16$.</li>
@@ -723,31 +722,31 @@ with torch.no_grad():
 <li>Kontrol (doğrudan türev): $dL/dx = 2(3x+1)\cdot 3 = 6\cdot 4 = 24$ ✓</li>
 </ol>
 <div class="success-box"><b>Sonuç:</b> $dL/dx = 24$.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> İç fonksiyonun türevini ($\times 3$) unutmak. Backprop'ta her düğüm kendi yerel türeviyle çarpmayı asla atlamaz.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> İç fonksiyonun türevini ($\times 3$) unutmak. Backprop'ta her düğüm, kendi yerel türeviyle çarpmayı atlamaz.</div>
 
-<div class="info-box"><b>Örnek 2 (Kolay) — Sigmoid nöron + MSE</b><br><b>Soru:</b> $x=(1,\,2)$, $w=(0.5,\,-0.25)$, $b=0.1$, $a=\sigma(z)$, hedef $y=1$, kayıp $L=\tfrac12(a-y)^2$. $\partial L/\partial w$ ve $\partial L/\partial b$'yi bulun.</div>
+<div class="info-box"><b>Örnek 2 (Kolay) — Sigmoid nöron + MSE</b><br><b>Soru:</b> $x=(1,\,2)$, $w=(0.5,\,-0.25)$, $b=0.1$, $a=\sigma(z)$, hedef $y=1$ ve kayıp $L=\tfrac12(a-y)^2$. $\partial L/\partial w$ ve $\partial L/\partial b$ değerlerini bulun.</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>Forward: $z = 0.5\cdot1 + (-0.25)\cdot 2 + 0.1 = 0.1$; $a=\sigma(0.1)=0.5250$.</li>
+<li>İleri geçiş: $z = 0.5\cdot1 + (-0.25)\cdot 2 + 0.1 = 0.1$; $a=\sigma(0.1)=0.5250$.</li>
 <li>Üst gradient: $\partial L/\partial a = a - y = -0.4750$.</li>
 <li>Yerel türev: $\sigma'(z) = a(1-a) = 0.5250\cdot 0.4750 = 0.2494$.</li>
 <li>$\delta = \partial L/\partial z = -0.4750\cdot 0.2494 = -0.1185$.</li>
 <li>$\partial L/\partial w = \delta\, x = (-0.1185,\ -0.2369)$; $\partial L/\partial b = \delta = -0.1185$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> $\nabla_w L = (-0.1185,\,-0.2369)$, $\partial L/\partial b = -0.1185$. Negatif gradient → $w \leftarrow w-\eta\nabla$ ile ağırlıklar <b>artar</b>, $a$ hedef 1'e yaklaşır.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> $\sigma'(z)$'yi $\sigma(z)$ ile karıştırmak. Pratik formül: $\sigma'(z)=\sigma(z)(1-\sigma(z))$ — forward'da hesaplanan $a$'yı tekrar kullanırsınız.</div>
+<div class="success-box"><b>Sonuç:</b> $\nabla_w L = (-0.1185,\,-0.2369)$, $\partial L/\partial b = -0.1185$. Gradient negatif olduğu için $w \leftarrow w-\eta\nabla$ güncellemesiyle ağırlıklar artar ve $a$ hedef 1'e yaklaşır.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> $\sigma'(z)$ ile $\sigma(z)$'yi karıştırmak. Pratik formül $\sigma'(z)=\sigma(z)(1-\sigma(z))$'dir. İleri geçişte hesaplanan $a$ değerini tekrar kullanırsınız.</div>
 
-<div class="info-box"><b>Örnek 3 (Orta) — Gradient kontrolü (gradient check)</b><br><b>Soru:</b> Örnek 2'deki $\partial L/\partial w_1$'i merkezi sonlu farkla ($\epsilon = 10^{-4}$) doğrulayın.</div>
+<div class="info-box"><b>Örnek 3 (Orta) — Gradient kontrolü (gradient check)</b><br><b>Soru:</b> Örnek 2'deki $\partial L/\partial w_1$ değerini merkezi sonlu fark ile ($\epsilon = 10^{-4}$) doğrulayın.</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>Formül: $\dfrac{L(w_1+\epsilon) - L(w_1-\epsilon)}{2\epsilon}$; yalnızca $w_1$ değiştirilir, diğer her şey sabit.</li>
-<li>$w_1 = 0.5001$ ve $0.4999$ için iki ayrı forward pass yapılır ($z=0.1001$ ve $0.0999$).</li>
+<li>Formül: $\dfrac{L(w_1+\epsilon) - L(w_1-\epsilon)}{2\epsilon}$. Yalnızca $w_1$ değişir, diğer her şey sabit kalır.</li>
+<li>$w_1 = 0.5001$ ve $0.4999$ için iki ayrı ileri geçiş yapılır ($z=0.1001$ ve $0.0999$).</li>
 <li>Sayısal sonuç: $-0.118459$; analitik sonuç: $-0.118459$. Göreli fark $\approx 10^{-9}$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> İki yöntem uyuşuyor → backprop kodu doğru. Göreli fark $<10^{-6}$ ise genellikle "geçti" sayılır.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Gradient check'i eğitim sırasında açık bırakmak: her parametre için 2 forward gerekir ($O(P)$), çok yavaştır. Sadece hata ayıklarken, küçük bir ağda kullanın.</div>
+<div class="success-box"><b>Sonuç:</b> İki yöntem uyuşuyor, yani backprop kodu doğru. Göreli fark $10^{-6}$'dan küçükse test geçmiş sayılır.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Gradient check'i eğitim sırasında açık bırakmak. Her parametre için 2 ileri geçiş gerekir ($O(P)$), bu çok yavaştır. Yalnızca hata ayıklarken ve küçük bir ağda kullanın.</div>
 
-<div class="info-box"><b>Örnek 4 (Orta) — Softmax + Cross-Entropy gradienti</b><br><b>Soru:</b> 3 sınıflı çıkışta logit'ler $z=(2,\,1,\,0)$, doğru sınıf 1. sınıf ($y=(1,0,0)$). Kaybı ve $\partial L/\partial z$'yi bulun.</div>
+<div class="info-box"><b>Örnek 4 (Orta) — Softmax + Cross-Entropy gradient'i</b><br><b>Soru:</b> 3 sınıflı çıkışta logit'ler $z=(2,\,1,\,0)$ ve doğru sınıf 1. sınıftır ($y=(1,0,0)$). Kaybı ve $\partial L/\partial z$ değerini bulun.</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>$e^{z} = (7.389,\ 2.718,\ 1)$, toplam $= 11.107$.</li>
@@ -755,39 +754,39 @@ with torch.no_grad():
 <li>Kayıp: $L = -\ln 0.6652 = 0.4076$.</li>
 <li>Gradient: $\hat y - y = (0.6652-1,\ 0.2447,\ 0.0900) = (-0.3348,\ 0.2447,\ 0.0900)$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> $L=0.4076$; $\partial L/\partial z = (-0.3348,\,0.2447,\,0.0900)$. Gradient bileşenlerinin toplamı 0'dır (softmax'in özelliği).</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> PyTorch'ta <code>F.cross_entropy</code>'ye softmax'lanmış olasılık vermek. Bu fonksiyon <b>ham logit</b> bekler; softmax'ı kendisi uygular.</div>
+<div class="success-box"><b>Sonuç:</b> $L=0.4076$; $\partial L/\partial z = (-0.3348,\,0.2447,\,0.0900)$. Gradient bileşenlerinin toplamı 0'dır. Bu, softmax'in özelliğidir.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> PyTorch'ta <code>F.cross_entropy</code>'ye softmax'lanmış olasılık vermek. Bu fonksiyon <b>ham logit</b> bekler. Softmax'i kendisi uygular.</div>
 
-<div class="info-box"><b>Örnek 5 (Zor) — Vanishing gradient hesabı</b><br><b>Soru:</b> Her katmanda ağırlık çarpanı ≈1 ve sigmoid türevi en iyi hâlde $0.25$ olsun. (a) 10 katman sonra gradient ölçeği ne olur? (b) Ölçek kaç katmanda $10^{-3}$'ün altına düşer? (c) Aktif ReLU'lu ağda ne olur?</div>
+<div class="info-box"><b>Örnek 5 (Zor) — Vanishing gradient hesabı</b><br><b>Soru:</b> Her katmanda ağırlık çarpanı ≈1 ve sigmoid türevinin en iyi değeri $0.25$ olsun. (a) 10 katman sonra gradient ölçeği ne olur? (b) Ölçek kaç katmanda $10^{-3}$'ün altına düşer? (c) ReLU'lu ağda ne olur?</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>(a) $0.25^{10} = 9.54\times 10^{-7}$ — yaklaşık bir milyonda bir.</li>
-<li>(b) $0.25^n < 10^{-3} \Rightarrow n > \dfrac{\ln 10^{-3}}{\ln 0.25} = \dfrac{-6.908}{-1.386} = 4.98$; yani $n=5$ ($0.25^5 = 9.77\times10^{-4}$).</li>
-<li>(c) ReLU'nun pozitif bölgede türevi 1'dir: $1^{10} = 1$ → gradient ölçeği korunur (ağırlık ölçeği uygun başlatıldıysa).</li>
+<li>(a) $0.25^{10} = 9.54\times 10^{-7}$. Yaklaşık milyonda bir.</li>
+<li>(b) $0.25^n < 10^{-3} \Rightarrow n > \dfrac{\ln 10^{-3}}{\ln 0.25} = \dfrac{-6.908}{-1.386} = 4.98$. Yani $n=5$ ($0.25^5 = 9.77\times10^{-4}$).</li>
+<li>(c) ReLU'nun pozitif bölgedeki türevi 1'dir: $1^{10} = 1$. Gradient ölçeği korunur (ağırlık ölçeği uygun başlatıldıysa).</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> (a) $\approx 10^{-6}$, (b) 5 katman, (c) ölçek $\approx 1$. Bu yüzden derin ağlarda gizli katmanlarda sigmoid yerine ReLU tercih edilir.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Vanishing'i yalnızca aktivasyona bağlamak. Ağırlıkların ölçeği de çarpandadır: $\|W\|$ çok küçükse ReLU ile bile gradient söner, çok büyükse patlar (bkz. Modül 10 — başlatma).</div>
+<div class="success-box"><b>Sonuç:</b> (a) yaklaşık $10^{-6}$, (b) 5 katman, (c) ölçek yaklaşık 1. Bu nedenle derin ağların gizli katmanlarında sigmoid yerine ReLU tercih edilir.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Kaybolan gradient'i yalnızca aktivasyona bağlamak. Ağırlıkların ölçeği de çarpandadır. $\|W\|$ çok küçükse ReLU ile bile gradient söner. Çok büyükse patlar (bkz. Modül 10, başlatma).</div>
 
 <!-- ===================================================== -->
 <!-- BÖLÜM SONU                                             -->
 <!-- ===================================================== -->
 <h3>Sık Yapılan Hatalar / Kavram Yanılgıları</h3>
 <ul>
-<li><b>"Backprop bir öğrenme algoritmasıdır."</b> Tam olarak değil: backprop yalnızca gradientleri <i>hesaplar</i>. Ağırlıkları değiştiren şey ayrı bir optimizasyon kuralıdır (SGD, Adam vb.). İkisi çoğu zaman birlikte anıldığı için karıştırılır.</li>
-<li><b>Forward'daki değerleri saklamamak.</b> $\delta a^\top$ formülü forward sırasındaki $a$'ya, ReLU maskesi ise $z$'ye ihtiyaç duyar. Bu değerler güncellemeden <i>önceki</i> ağırlıklarla hesaplanmış olmalıdır; önce $W_2$'yi güncelleyip sonra $W_2^\top\delta$ ile geri yaymak yanlış gradient verir.</li>
-<li><b>PyTorch'ta <code>grad.zero_()</code> unutmak.</b> Autograd gradientleri <i>biriktirir</i> (toplar); sıfırlanmazsa her adımda önceki batch'lerin gradientleri de eklenir.</li>
-<li><b>"Gradient sıfırsa minimumdayız."</b> Örneğimizde ölü nöronun gradienti sıfırdı ama bu, o nöronun "optimal" olduğu anlamına gelmiyordu; yalnızca sinyal akmıyordu. Sıfır gradient eyer noktası (saddle point) veya düz bir bölge de olabilir.</li>
+<li><b>"Backprop bir öğrenme algoritmasıdır."</b> Tam olarak değil. Backprop yalnızca gradient'leri <i>hesaplar</i>. Ağırlıkları değiştiren şey ayrı bir optimizasyon kuralıdır (SGD, Adam vb.). İkisi sık birlikte anıldığı için karıştırılır.</li>
+<li><b>Forward'daki değerleri saklamamak.</b> $\delta a^\top$ formülü ileri geçişteki $a$ değerine, ReLU maskesi ise $z$ değerine ihtiyaç duyar. Bu değerler, güncellemeden <i>önceki</i> ağırlıklarla hesaplanmış olmalıdır. Önce $W_2$'yi güncelleyip sonra $W_2^\top\delta$ ile geri yaymak yanlış gradient verir.</li>
+<li><b>PyTorch'ta <code>grad.zero_()</code> unutmak.</b> Autograd gradient'leri <i>biriktirir</i> (toplar). Sıfırlanmazsa her adımda önceki batch'lerin gradient'leri de eklenir.</li>
+<li><b>"Gradient sıfırsa minimumdayız."</b> Örneğimizde ölü nöronun gradient'i sıfırdı. Bu, nöronun "optimal" olduğu anlamına gelmez. Yalnızca sinyal akmıyordu. Sıfır gradient, eyer noktasında (saddle point) veya düz bir bölgede de oluşabilir.</li>
 </ul>
 
 <div class="info-box">
-<b>Gerçek dünyada:</b> Bugün eğitilen neredeyse her sinir ağı — görüntü tanıyan CNN'ler, konuşmayı yazıya çeviren modeller, büyük dil modelleri — bu sayfadaki algoritmayla, otomatik türev kütüphaneleri aracılığıyla eğitilir. Mühendislerin günlük karşılaştığı pratik sorunlar da backprop'tan doğar: eğitim sırasındaki GPU belleğinin büyük kısmı geri yayılım için saklanan aktivasyonlara gider; bunu azaltmak için bazı ara değerleri saklamayıp geri yayılımda yeniden hesaplayan <i>gradient checkpointing</i> tekniği kullanılır (bellekten kazanıp ek hesapla öder).
+<b>Gerçek dünyada:</b> Bugün eğitilen neredeyse her sinir ağı bu algoritmayla eğitilir: görüntü tanıyan CNN'ler, konuşmayı yazıya çeviren modeller ve büyük dil modelleri. Bunlar otomatik türev kütüphaneleri üzerinden eğitilir. Mühendislerin günlük sorunları da backprop'tan doğar. Eğitim sırasında GPU belleğinin büyük kısmı, geri yayılım için saklanan aktivasyonlara gider. Bunu azaltmak için bazı ara değerler saklanmaz ve geri yayılımda yeniden hesaplanır. Bu teknik <i>gradient checkpointing</i> olarak adlandırılır. Bellekten kazanılır, ek hesapla ödenir.
 </div>
 
 <h3>Alıştırmalar</h3>
 <ol>
 <li>$L = \tfrac12(wx - y)^2$, $w=1$, $x=2$, $y=3$ için $\partial L/\partial w$ nedir? Bir SGD adımı ($\eta=0.1$) sonrası $w$ kaç olur? <i>(Cevap: $(wx-y)\,x = (2-3)\cdot2 = -2$; $w \leftarrow 1 - 0.1(-2) = 1.2$.)</i></li>
-<li>Bir ReLU katmanında $z = (1,\,-2,\,3)$ ve yukarıdan gelen gradient $\partial L/\partial a = (0.5,\,0.5,\,0.5)$ ise $\partial L/\partial z$ nedir? <i>(Cevap: $(0.5,\,0,\,0.5)$ — negatif ön-aktivasyonlu nöron gradienti keser.)</i></li>
-<li>$W \in \mathbb{R}^{64\times128}$ olan bir katmanda $N=32$'lik batch ile $\Delta$, $A$ ve $\partial L/\partial W$ boyutları nedir? <i>(Cevap: $\Delta$: $32\times64$, $A$: $32\times128$, $\Delta^\top A$: $64\times128$ — $W$ ile aynı boyut ✓.)</i></li>
+<li>Bir ReLU katmanında $z = (1,\,-2,\,3)$ ve yukarıdan gelen gradient $\partial L/\partial a = (0.5,\,0.5,\,0.5)$ ise $\partial L/\partial z$ nedir? <i>(Cevap: $(0.5,\,0,\,0.5)$. Negatif ön-aktivasyonlu nöron gradient'i keser.)</i></li>
+<li>$W \in \mathbb{R}^{64\times128}$ olan bir katmanda $N=32$'lik batch ile $\Delta$, $A$ ve $\partial L/\partial W$ boyutları nedir? <i>(Cevap: $\Delta$: $32\times64$, $A$: $32\times128$, $\Delta^\top A$: $64\times128$. $W$ ile aynı boyut ✓.)</i></li>
 </ol>
 
 <h2>📋 Bölüm Özeti</h2>
@@ -795,15 +794,15 @@ with torch.no_grad():
 <table>
 <tr><th>Adım</th><th>Formül</th><th>Bizim ağda</th></tr>
 <tr><td>Çıkış gradient</td><td>$\delta_L = \hat y - y$</td><td>$(-0.459, 0.459)$</td></tr>
-<tr><td>Ağırlık gradient</td><td>$\partial L/\partial W_\ell = \delta_\ell\, a_{\ell-1}^\top$</td><td>outer product</td></tr>
-<tr><td>Bias gradient</td><td>$\partial L/\partial b_\ell = \delta_\ell$</td><td>direkt</td></tr>
-<tr><td>Önceki katmana</td><td>$\partial L/\partial a_{\ell-1} = W_\ell^\top \delta_\ell$</td><td>matrix-vec</td></tr>
-<tr><td>Aktivasyondan geçiş</td><td>$\delta_{\ell-1} = (\partial L/\partial a_{\ell-1}) \odot \sigma'(z_{\ell-1})$</td><td>ReLU mask</td></tr>
+<tr><td>Ağırlık gradient</td><td>$\partial L/\partial W_\ell = \delta_\ell\, a_{\ell-1}^\top$</td><td>dış çarpım</td></tr>
+<tr><td>Bias gradient</td><td>$\partial L/\partial b_\ell = \delta_\ell$</td><td>doğrudan</td></tr>
+<tr><td>Önceki katmana</td><td>$\partial L/\partial a_{\ell-1} = W_\ell^\top \delta_\ell$</td><td>matris-vektör</td></tr>
+<tr><td>Aktivasyondan geçiş</td><td>$\delta_{\ell-1} = (\partial L/\partial a_{\ell-1}) \odot \sigma'(z_{\ell-1})$</td><td>ReLU maskesi</td></tr>
 <tr><td>Parametre güncelleme</td><td>$W \leftarrow W - \eta \nabla_W L$</td><td>SGD</td></tr>
 </table>
 
 <div class="info-box">
-<b>Sonraki Bölüm:</b> Modül 5'te <b>Aktivasyon Fonksiyonları</b>'nı detaylı inceleyeceğiz: ReLU, Sigmoid, Tanh, GELU, Swish, Mish — her birinin türevi backprop'ta nasıl davranır, vanishing problemine nasıl etki eder?
+<b>Sonraki Bölüm:</b> Modül 5'te <b>Aktivasyon Fonksiyonları</b>'nı inceleyeceğiz: ReLU, Sigmoid, Tanh, GELU, Swish ve Mish. Her birinin türevi backprop'ta nasıl davranır? Kaybolan gradient sorununa nasıl etki eder?
 </div>
 
 <p style="margin-top:32px;">
@@ -815,7 +814,7 @@ with torch.no_grad():
 </p>
 
             </div>
-        </article>
+</article>
       </div>
     </div>
 

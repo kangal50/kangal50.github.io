@@ -153,28 +153,28 @@
 <ul>
 <li>Oturum (session) tabanlı ve token tabanlı (stateless) kimlik doğrulamayı karşılaştırmak.</li>
 <li>JWT'nin <code>Header.Payload.Signature</code> yapısını çözümleyebilmek ve imzanın neyi garanti ettiğini açıklamak.</li>
-<li><code>firebase/php-jwt</code> ile token üretmek ve doğrulamak; <code>Authorization: Bearer</code> başlığını okuyan bir middleware yazmak.</li>
+<li><code>firebase/php-jwt</code> ile token üretmek ve doğrulamak. <code>Authorization: Bearer</code> başlığını okuyan bir middleware yazmak.</li>
 <li>Access token / refresh token ayrımını ve refresh token rotation (döndürme) mantığını kavramak.</li>
 </ul>
 </div>
 
 <h3>1. Kimlik doğrulama: session mı token mı?</h3>
-<p><b>Kimlik doğrulama</b> (authentication) "sen kimsin?" sorusunu, <b>yetkilendirme</b> (authorization) ise "bunu yapmaya iznin var mı?" sorusunu yanıtlar. 21. derste gördüğümüz <b>session</b> yönteminde sunucu, giriş yapan kullanıcının bilgisini kendi tarafında saklar ve tarayıcıya yalnızca bir oturum kimliği çerezi (cookie) verir. Bu, <b>durum tutan</b> (stateful) bir yaklaşımdır.</p>
-<p><b>JWT</b> (JSON Web Token, RFC 7519) yaklaşımında sunucu, kullanıcı bilgisini <b>imzalayarak</b> istemciye verir; istemci her istekte bu token'ı gönderir. Sunucu hiçbir şey saklamadan imzayı doğrulayıp kullanıcıyı tanır. Buna <b>durumsuz</b> (stateless) kimlik doğrulama denir.</p>
+<p><b>Kimlik doğrulama</b> (authentication) "sen kimsin?" sorusunu yanıtlar. <b>Yetkilendirme</b> (authorization) ise "bunu yapmaya iznin var mı?" sorusunu yanıtlar. 21. derste gördüğümüz <b>session</b> yönteminde sunucu, giriş yapan kullanıcının bilgisini kendi tarafında saklar. Tarayıcıya yalnızca bir oturum kimliği çerezi (cookie) verir. Bu, <b>durum tutan</b> (stateful) bir yaklaşımdır.</p>
+<p><b>JWT</b> (JSON Web Token, RFC 7519) yaklaşımında sunucu, kullanıcı bilgisini <b>imzalayarak</b> istemciye verir. İstemci her istekte bu token'ı gönderir. Sunucu hiçbir şey saklamadan imzayı doğrular ve kullanıcıyı tanır. Buna <b>durumsuz</b> (stateless) kimlik doğrulama denir.</p>
 <table>
 <tr><th></th><th>Session + cookie</th><th>JWT (Bearer token)</th></tr>
 <tr><td>Durum nerede?</td><td>Sunucuda (dosya/Redis)</td><td>Token'ın içinde (istemcide)</td></tr>
-<tr><td>Ölçekleme</td><td>Birden çok sunucuda ortak session deposu gerekir</td><td>Her sunucu yalnızca anahtarı bilmeli</td></tr>
-<tr><td>Anında iptal (logout)</td><td>Kolay: session'ı sil</td><td>Zor: token süresi dolana kadar geçerli (kara liste gerekir)</td></tr>
+<tr><td>Ölçekleme</td><td>Birden çok sunucuda ortak session deposu gerekir</td><td>Her sunucu yalnızca anahtarı bilmelidir</td></tr>
+<tr><td>Anında iptal (logout)</td><td>Kolay: session'ı silin</td><td>Zor: token süresi dolana kadar geçerli (kara liste gerekir)</td></tr>
 <tr><td>Tipik kullanım</td><td>Klasik sunucu render'lı siteler</td><td>Mobil uygulamalar, SPA, servisler arası API</td></tr>
 </table>
 
 <div class="sezgi-kutu">
-<b>💡 Sezgi:</b> Session, vestiyerdeki numaralı fiş gibidir: fişin kendisi bir şey söylemez, bilgi vestiyer defterindedir. JWT ise mühürlü bir kimlik kartı gibidir: bilgi kartın üzerinde yazılıdır, görevli yalnızca mührün gerçek olup olmadığına bakar. Mühür (imza) kartın <b>değiştirilmediğini</b> garanti eder, ama kartı <b>gizlemez</b> — herkes üzerindeki yazıyı okuyabilir.
+<b>💡 Önemli fark:</b> Session'da bilgi sunucudadır. İstemciye yalnızca bir kimlik numarası gider. JWT'de bilgi token'ın içindedir ve sunucu yalnızca imzayı doğrular. İmza, token'ın değiştirilmediğini garanti eder. Ama token'ı <b>gizlemez</b>: token'ı alan herkes içindeki bilgiyi okuyabilir.
 </div>
 
 <h3>2. JWT'nin yapısı</h3>
-<p>JWT, noktayla ayrılmış üç <b>Base64URL</b> parçasından oluşur. Base64URL, Base64'ün URL'de sorun çıkarmayan sürümüdür: <code>+</code> yerine <code>-</code>, <code>/</code> yerine <code>_</code> kullanılır ve sondaki <code>=</code> dolgu karakterleri atılır.</p>
+<p>JWT, noktayla ayrılmış üç <b>Base64URL</b> parçasından oluşur. Base64URL, Base64'ün URL'de sorun çıkarmayan sürümüdür. <code>+</code> yerine <code>-</code>, <code>/</code> yerine <code>_</code> kullanılır. Sondaki <code>=</code> dolgu karakterleri atılır.</p>
 <pre><code>eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOjQyLCJyb2wiOiJvZ3JlbmNpIiwiaWF0IjoxNzAwMDAwMDAwLCJleHAiOjE3MDAwMDA5MDB9._ovYDJnjmodDsDoqMANCA8-oigBUl0PRYd8iR_BIB_Q</code></pre>
 <table>
 <tr><th>Parça</th><th>Çözülmüş hali</th><th>Görevi</th></tr>
@@ -182,8 +182,8 @@
 <tr><td>Payload</td><td><code>{"sub":42,"rol":"ogrenci","iat":1700000000,"exp":1700000900}</code></td><td>Talepler (claims): kullanıcı ve süre bilgisi</td></tr>
 <tr><td>Signature</td><td><code>HMAC-SHA256(header + "." + payload, gizli_anahtar)</code></td><td>Bütünlük: içerik değişirse imza tutmaz</td></tr>
 </table>
-<p>Standart talepler: <code>sub</code> (subject — kullanıcı kimliği), <code>iat</code> (issued at — üretilme zamanı), <code>exp</code> (expiration — bitiş zamanı), <code>nbf</code> (not before), <code>iss</code> (issuer — üreten), <code>aud</code> (audience — hedef). Zamanlar <b>Unix zaman damgasıdır</b> (1 Ocak 1970'ten beri geçen saniye).</p>
-<p><b>Algoritmalar:</b> <code>HS256</code> simetriktir — imzalayan ve doğrulayan aynı gizli anahtarı bilir. <code>RS256</code> / <code>ES256</code> asimetriktir — özel anahtarla imzalanır, açık anahtarla doğrulanır; token'ı üreten servis ile doğrulayan servisler ayrıysa tercih edilir.</p>
+<p>Standart talepler: <code>sub</code> (subject, kullanıcı kimliği), <code>iat</code> (issued at, üretilme zamanı), <code>exp</code> (expiration, bitiş zamanı), <code>nbf</code> (not before), <code>iss</code> (issuer, üreten), <code>aud</code> (audience, hedef). Zamanlar <b>Unix zaman damgasıdır</b> (1 Ocak 1970'ten bu yana geçen saniye).</p>
+<p><b>Algoritmalar:</b> <code>HS256</code> simetriktir. İmzalayan ve doğrulayan aynı gizli anahtarı bilir. <code>RS256</code> / <code>ES256</code> asimetriktir. Özel anahtarla imzalanır, açık anahtarla doğrulanır. Token'ı üreten servis ile doğrulayan servisler ayrıysa bu algoritmalar tercih edilir.</p>
 
 <div class="viz-card">
   <div class="viz-title">🔐 Şekil 1 — Token tabanlı giriş akışı</div>
@@ -261,19 +261,19 @@ $kullanici = kimlikDogrula($_ENV["JWT_SECRET"]);
 if ($kullanici-&gt;rol !== "admin") {
     jsonHata(403, "Bu işlem için yetkin yok");   // kimlik doğru ama yetki yok
 }</code></pre>
-<p>Apache bazı yapılandırmalarda <code>Authorization</code> başlığını PHP'ye iletmez; <code>.htaccess</code>'e <code>RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]</code> veya <code>CGIPassAuth On</code> eklemek gerekir. <b>401</b> "kim olduğunu bilmiyorum", <b>403</b> "kim olduğunu biliyorum ama iznin yok" demektir.</p>
+<p>Apache bazı yapılandırmalarda <code>Authorization</code> başlığını PHP'ye iletmez. Bu durumda <code>.htaccess</code> dosyasına <code>RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]</code> veya <code>CGIPassAuth On</code> eklemek gerekir. <b>401</b>, "kim olduğunu bilmiyorum" demektir. <b>403</b>, "kim olduğunu biliyorum ama iznin yok" demektir.</p>
 
 <h3>5. Access token ve refresh token</h3>
 <p>JWT iptal edilemediği için <b>kısa ömürlü</b> tutulur (5–15 dk). Kullanıcıyı her 15 dakikada bir yeniden giriş yapmaya zorlamamak için ikinci bir token kullanılır:</p>
 <table>
 <tr><th></th><th>Access token</th><th>Refresh token</th></tr>
 <tr><td>Ömür</td><td>Kısa (≈15 dk)</td><td>Uzun (7–30 gün)</td></tr>
-<tr><td>Biçim</td><td>JWT</td><td>Genelde rastgele opak string (<code>bin2hex(random_bytes(32))</code>)</td></tr>
-<tr><td>Sunucuda saklanır mı?</td><td>Hayır</td><td>Evet — veritabanında <b>hash'i</b> tutulur</td></tr>
+<tr><td>Biçim</td><td>JWT</td><td>Genellikle rastgele opak string (<code>bin2hex(random_bytes(32))</code>)</td></tr>
+<tr><td>Sunucuda saklanır mı?</td><td>Hayır</td><td>Evet. Veritabanında <b>hash'i</b> tutulur</td></tr>
 <tr><td>Nereye gönderilir?</td><td>Her API isteğine</td><td>Yalnızca <code>POST /token/yenile</code></td></tr>
 <tr><td>İstemcide saklama</td><td>Bellekte (JS değişkeni)</td><td><code>HttpOnly; Secure; SameSite=Strict</code> çerez</td></tr>
 </table>
-<p><b>Refresh token rotation:</b> Her yenilemede eski refresh token geçersiz kılınır ve yenisi verilir. Daha önce kullanılmış (iptal edilmiş) bir refresh token tekrar gelirse bu, token'ın çalındığının işaretidir → o kullanıcının tüm refresh token'ları iptal edilir.</p>
+<p><b>Refresh token rotation:</b> Her yenilemede eski refresh token geçersiz kılınır ve yenisi verilir. Daha önce kullanılmış (iptal edilmiş) bir refresh token tekrar gelirse, bu token'ın çalındığının işaretidir. Bu durumda o kullanıcının tüm refresh token'ları iptal edilir.</p>
 <pre><code>&lt;?php
 // POST /token/yenile
 $gelen = $_COOKIE["refresh"] ?? "";
@@ -294,7 +294,7 @@ $yeniRefresh = bin2hex(random_bytes(32));
 
 <div class="anti-pattern">
 <h4>⚠️ JWT'de yapılan klasik hatalar</h4>
-<p>1) Payload'a şifre, TC kimlik no gibi gizli veri koymak — payload yalnızca Base64URL'dir, <b>şifreli değildir</b>. 2) Kısa/tahmin edilebilir anahtar (<code>"secret"</code>) — HS256 anahtarı kaba kuvvetle kırılabilir. 3) <code>exp</code> koymamak. 4) Token'ı <code>localStorage</code>'da tutmak — XSS ile çalınabilir.</p>
+<p>1) Payload'a şifre, TC kimlik no gibi gizli veri koymak. Payload yalnızca Base64URL'dir, <b>şifreli değildir</b>. 2) Kısa veya tahmin edilebilir anahtar (<code>"secret"</code>). HS256 anahtarı kaba kuvvetle kırılabilir. 3) <code>exp</code> koymamak. 4) Token'ı <code>localStorage</code>'da tutmak. XSS ile çalınabilir.</p>
 <div class="bad">JWT::encode(["sub" =&gt; 42, "sifre" =&gt; $sifre], "secret", "HS256");</div>
 <div class="good">JWT::encode(["sub" =&gt; 42, "exp" =&gt; time() + 900], $_ENV["JWT_SECRET"], "HS256");</div>
 </div>
@@ -302,32 +302,32 @@ $yeniRefresh = bin2hex(random_bytes(32));
 <h3>✍️ Çözümlü Örnekler</h3>
 
 <div class="ornek">
-<h4><span class="etiket kolay">Kolay</span> Örnek 1 — Payload'ı elle çöz</h4>
-<p><b>Soru:</b> Yukarıdaki örnek token'ın payload'ını PHP ile çöz. Token kaç dakika geçerlidir?</p>
+<h4><span class="etiket kolay">Kolay</span> Örnek 1 — Payload'ı elle çözün</h4>
+<p><b>Soru:</b> Yukarıdaki örnek token'ın payload'ını PHP ile çözün. Token kaç dakika geçerlidir?</p>
 <pre><code>&lt;?php
 [$h, $p, $s] = explode(".", $token);
 $json = base64_decode(strtr($p, "-_", "+/"));   // Base64URL → Base64 (PHP dolgusuz da çözer)
 print_r(json_decode($json, true));</code></pre>
 <p><b>Çözüm:</b></p>
 <ol>
-<li><code>explode</code> üç parçayı ayırır; ikinci parça payload'dır.</li>
-<li><code>strtr</code> ile <code>-</code>→<code>+</code>, <code>_</code>→<code>/</code> dönüştürülür; <code>base64_decode</code> JSON'u verir: <code>{"sub":42,"rol":"ogrenci","iat":1700000000,"exp":1700000900}</code>.</li>
+<li><code>explode</code> üç parçayı ayırır. İkinci parça payload'dır.</li>
+<li><code>strtr</code> ile <code>-</code> → <code>+</code>, <code>_</code> → <code>/</code> dönüşümü yapılır. <code>base64_decode</code> JSON'u verir: <code>{"sub":42,"rol":"ogrenci","iat":1700000000,"exp":1700000900}</code>.</li>
 <li>Geçerlilik = exp − iat = 1700000900 − 1700000000 = 900 s = 900 / 60 = <b>15 dakika</b>.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> <code>sub</code>=42, <code>rol</code>=ogrenci; 15 dakika geçerli (UTC 14.11.2023 22:13:20 – 22:28:20).</div>
+<div class="sonuc"><b>Sonuç:</b> <code>sub</code>=42, <code>rol</code>=ogrenci. Token 15 dakika geçerlidir (UTC 14.11.2023 22:13:20 – 22:28:20).</div>
 <div class="ipucu"><b>Ders:</b> Gizli anahtar olmadan payload'ı herkes okuyabilir. İmza yalnızca <b>değiştirilmediğini</b> kanıtlar.</div>
 </div>
 
 <div class="ornek">
 <h4><span class="etiket kolay">Kolay</span> Örnek 2 — 401 mi 403 mü?</h4>
-<p><b>Soru:</b> Aşağıdaki durumlarda API hangi durum kodunu döndürmeli? (a) Authorization başlığı yok. (b) Token'ın <code>exp</code>'i geçmiş. (c) Geçerli token, rol "ogrenci", ama <code>DELETE /api/kullanicilar/5</code> isteniyor. (d) Geçerli admin token'ı.</p>
-<p><b>Çözüm:</b> Kimlik doğrulanamıyorsa 401; doğrulanmış ama yetkisizse 403.</p>
+<p><b>Soru:</b> Aşağıdaki durumlarda API hangi durum kodunu döndürmelidir? (a) Authorization başlığı yok. (b) Token'ın <code>exp</code>'i geçmiş. (c) Geçerli token, rol "ogrenci", ama <code>DELETE /api/kullanicilar/5</code> isteniyor. (d) Geçerli admin token'ı.</p>
+<p><b>Çözüm:</b> Kimlik doğrulanamıyorsa 401. Doğrulanmış ama yetkisizse 403.</p>
 <div class="sonuc"><b>Sonuç:</b> (a) 401, (b) 401, (c) 403, (d) 200 veya 204 (silme başarılı, gövde yok).</div>
 </div>
 
 <div class="ornek">
 <h4><span class="etiket orta">Orta</span> Örnek 3 — İmzayı elle hesaplama (kütüphanesiz)</h4>
-<p><b>Soru:</b> HS256 imzasının nasıl üretildiğini göstermek için kütüphane kullanmadan token üreten fonksiyonu yaz.</p>
+<p><b>Soru:</b> HS256 imzasının nasıl üretildiğini göstermek için kütüphane kullanmadan token üreten fonksiyonu yazın.</p>
 <pre><code>&lt;?php
 function b64url(string $veri): string {
     return rtrim(strtr(base64_encode($veri), "+/", "-_"), "=");
@@ -342,22 +342,22 @@ echo jwtUret(["sub" =&gt; 42, "rol" =&gt; "ogrenci", "iat" =&gt; 1700000000, "ex
              "bu-anahtar-en-az-32-bayt-uzunlugunda-olmali");</code></pre>
 <p><b>Çözüm:</b></p>
 <ol>
-<li><code>json_encode</code> boşluksuz JSON üretir; header → <code>eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9</code>.</li>
+<li><code>json_encode</code> boşluksuz JSON üretir. Header → <code>eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9</code>.</li>
 <li>Payload → <code>eyJzdWIiOjQy...MDB9</code> (yukarıdaki ile aynı).</li>
-<li>HMAC-SHA256 32 baytlık ham çıktı verir; Base64URL ile 43 karakter olur.</li>
+<li>HMAC-SHA256 32 baytlık ham çıktı verir. Base64URL ile 43 karakter olur.</li>
 </ol>
-<div class="sonuc"><b>Sonuç:</b> Bölüm 2'deki token'ın aynısı; imza parçası <code>_ovYDJnjmodDsDoqMANCA8-oigBUl0PRYd8iR_BIB_Q</code>. (Bu değer Python <code>hmac</code> modülüyle aynı girdilerle hesaplanarak doğrulanmıştır.)</div>
-<div class="ipucu"><b>Uyarı:</b> Bu fonksiyon öğretim amaçlıdır. Doğrulamada imzaları <code>===</code> ile değil, zamanlama saldırısına dayanıklı <code>hash_equals()</code> ile karşılaştırmak gerekir; gerçek projede kütüphane kullan.</div>
+<div class="sonuc"><b>Sonuç:</b> Bölüm 2'deki token'ın aynısı. İmza parçası <code>_ovYDJnjmodDsDoqMANCA8-oigBUl0PRYd8iR_BIB_Q</code>. (Bu değer Python <code>hmac</code> modülüyle aynı girdilerle hesaplanarak doğrulanmıştır.)</div>
+<div class="ipucu"><b>Dikkat:</b> Bu fonksiyon öğretim amaçlıdır. Doğrulamada imzaları <code>===</code> ile değil, zamanlama saldırısına dayanıklı <code>hash_equals()</code> ile karşılaştırın. Gerçek projede kütüphane kullanın.</div>
 </div>
 
 <div class="ornek">
 <h4><span class="etiket orta">Orta</span> Örnek 4 — Payload'ı değiştirme girişimi</h4>
-<p><b>Soru:</b> Saldırgan yukarıdaki token'da payload'ı <code>"rol":"admin"</code> olacak şekilde değiştirip yeniden Base64URL kodluyor, imzayı aynı bırakıyor. Sunucu ne yapar?</p>
+<p><b>Soru:</b> Saldırgan yukarıdaki token'da payload'ı <code>"rol":"admin"</code> olacak şekilde değiştiriyor. Ardından yeniden Base64URL ile kodluyor ve imzayı aynı bırakıyor. Sunucu ne yapar?</p>
 <p><b>Çözüm:</b></p>
 <ol>
 <li>Sunucu <code>HMAC(header.yeni_payload, anahtar)</code> hesaplar.</li>
 <li>Payload değiştiği için sonuç, token'daki eski imzayla eşleşmez.</li>
-<li>Saldırgan doğru imzayı üretemez çünkü anahtarı bilmez → <code>SignatureInvalidException</code> → 401.</li>
+<li>Saldırgan doğru imzayı üretemez, çünkü anahtarı bilmez. Sonuç <code>SignatureInvalidException</code> olur ve istek 401 alır.</li>
 </ol>
 <div class="sonuc"><b>Sonuç:</b> Token reddedilir. JWT'nin güvenliği tamamen anahtarın gizliliğine ve gücüne bağlıdır.</div>
 </div>
@@ -368,35 +368,35 @@ echo jwtUret(["sub" =&gt; 42, "rol" =&gt; "ogrenci", "iat" =&gt; 1700000000, "ex
 <p><b>Çözüm:</b></p>
 <table>
 <tr><th>Adım</th><th>Olay</th><th>Veritabanı durumu</th></tr>
-<tr><td>1</td><td>Saldırgan R1 gönderir; R1 geçerli</td><td>R1 iptal, R2 (saldırganda) oluşturulur</td></tr>
-<tr><td>2</td><td>Kullanıcı R1 gönderir; R1 <b>iptal edilmiş</b></td><td>Tekrar kullanım tespit edildi</td></tr>
-<tr><td>3</td><td>Sunucu kullanıcının tüm refresh token'larını iptal eder</td><td>R2 de iptal</td></tr>
-<tr><td>4</td><td>Saldırganın access token'ı en fazla 15 dk sonra biter; R2 ile yenileyemez</td><td>Saldırgan dışarıda</td></tr>
+<tr><td>1</td><td>Saldırgan R1 gönderir. R1 geçerlidir.</td><td>R1 iptal edilir, R2 (saldırganda) oluşturulur</td></tr>
+<tr><td>2</td><td>Kullanıcı R1 gönderir. R1 <b>iptal edilmiş</b>.</td><td>Tekrar kullanım tespit edildi</td></tr>
+<tr><td>3</td><td>Sunucu kullanıcının tüm refresh token'larını iptal eder</td><td>R2 de iptal edilir</td></tr>
+<tr><td>4</td><td>Saldırganın access token'ı en fazla 15 dk sonra biter. R2 ile yenileyemez.</td><td>Saldırgan dışarıda</td></tr>
 <tr><td>5</td><td>Kullanıcı e-posta/şifre ile yeniden giriş yapar</td><td>Yeni R oluşturulur</td></tr>
 </table>
-<div class="sonuc"><b>Sonuç:</b> Saldırganın erişimi en fazla bir access token ömrüyle (15 dk) sınırlanır. Rotation olmasaydı R1 7 gün boyunca kullanılabilirdi.</div>
+<div class="sonuc"><b>Sonuç:</b> Saldırganın erişimi en fazla bir access token ömrüyle (15 dk) sınırlanır. Rotation olmasaydı R1, 7 gün boyunca kullanılabilirdi.</div>
 </div>
 
 <h3>📝 Alıştırmalar</h3>
 <ol>
 <li>JWT payload'ı neden kişisel veri içermemelidir?
-<details><summary>Cevabı göster</summary>Payload yalnızca Base64URL kodludur, şifrelenmemiştir; token'ı ele geçiren veya gören herkes çözebilir.</details></li>
-<li>Access token 15 dk, refresh 7 gün. 7 günde en az kaç kez yenileme yapılır (kullanıcı sürekli aktifse)?
-<details><summary>Cevabı göster</summary>7 × 24 × 60 / 15 = 10080 / 15 = 672 dönem → ilk token hariç ≈ 671 yenileme.</details></li>
-<li><code>Authorization: Bearer abc.def.ghi</code> başlığından token'ı ayıran düzenli ifadeyi yaz.
+<details><summary>Cevabı göster</summary>Payload yalnızca Base64URL kodludur, şifrelenmemiştir. Token'ı ele geçiren veya gören herkes çözebilir.</details></li>
+<li>Access token 15 dk, refresh token 7 gün geçerlidir. Kullanıcı sürekli aktifse 7 günde en az kaç kez yenileme yapılır?
+<details><summary>Cevabı göster</summary>7 × 24 × 60 / 15 = 10080 / 15 = 672 dönem. İlk token hariç ≈ 671 yenileme.</details></li>
+<li><code>Authorization: Bearer abc.def.ghi</code> başlığından token'ı ayıran düzenli ifadeyi yazın.
 <details><summary>Cevabı göster</summary><code>preg_match('/^Bearer\s+(\S+)$/', $h, $m)</code> → <code>$m[1]</code> = <code>"abc.def.ghi"</code></details></li>
 <li>HS256 yerine RS256 ne zaman tercih edilir?
-<details><summary>Cevabı göster</summary>Token'ı bir servis üretip birçok başka servis doğruluyorsa: doğrulayıcılara yalnızca açık anahtar dağıtılır, imzalama yetkisi tek yerde kalır.</details></li>
+<details><summary>Cevabı göster</summary>Token'ı bir servis üretip birçok başka servis doğruluyorsa tercih edilir. Doğrulayıcılara yalnızca açık anahtar dağıtılır. İmzalama yetkisi tek yerde kalır.</details></li>
 </ol>
 
 
 <div class="ozet-kutu">
 <b>📌 Özet</b>
 <ul>
-<li>JWT = <code>base64url(header).base64url(payload).imza</code>; imza bütünlüğü sağlar, gizlilik sağlamaz.</li>
-<li><code>JWT::encode($payload, $anahtar, "HS256")</code> / <code>JWT::decode($t, new Key($anahtar, "HS256"))</code>; anahtar .env'de, en az 32 bayt.</li>
-<li>İstemci <code>Authorization: Bearer &lt;token&gt;</code> gönderir; middleware doğrular. 401 = kimlik yok, 403 = yetki yok.</li>
-<li>Kısa ömürlü access + uzun ömürlü, sunucuda hash'i saklanan refresh token; her yenilemede rotation.</li>
+<li>JWT = <code>base64url(header).base64url(payload).imza</code>. İmza bütünlük sağlar, gizlilik sağlamaz.</li>
+<li><code>JWT::encode($payload, $anahtar, "HS256")</code> ve <code>JWT::decode($t, new Key($anahtar, "HS256"))</code> kullanın. Anahtar .env dosyasında, en az 32 bayt olmalıdır.</li>
+<li>İstemci <code>Authorization: Bearer &lt;token&gt;</code> gönderir. Middleware doğrular. 401 = kimlik yok, 403 = yetki yok.</li>
+<li>Kısa ömürlü access token ve uzun ömürlü refresh token kullanın. Refresh token'ın hash'i sunucuda saklanır ve her yenilemede rotation uygulanır.</li>
 </ul>
 </div>
 
@@ -406,7 +406,7 @@ echo jwtUret(["sub" =&gt; 42, "rol" =&gt; "ogrenci", "iat" =&gt; 1700000000, "ex
   <a href="/blog/Php/data26/index.html">Sonraki: Middleware ve PSR-15 →</a>
 </div>
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

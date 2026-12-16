@@ -107,7 +107,7 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> Vision Transformer (Dosovitskiy et al., 2020), yıllardır süren CNN hâkimiyetini sarsan radikal fikir: <b>"Görüntü için özel mimariye gerek yok — patch'lere böl, kelime gibi davran."</b> 16×16 yamaları lineer projekte ederek 196 "token" elde et, üzerine standart Transformer yığını koy. Yeterli veri ile (JFT-300M) ImageNet'te ResNet-152'yi geçti. Bu modülde patch embedding'in tam matematiğini, [CLS] token'ı, mimari boru hattını, "veri açlığı" sorununu, modern türevleri (Swin, MAE, DINO) ve CNN'in dönüşünü inceleyeceğiz.</div>
+<b>Özet:</b> Vision Transformer (Dosovitskiy et al., 2020), CNN'lerin uzun süredir sürdürdüğü üstünlüğünü sorgulayan bir yaklaşımdır. Temel fikir şudur: <b>Görüntü için özel bir mimari gerekmez. Görüntüyü yamalara böl ve her yamayı bir kelime gibi işle.</b> 16×16 yamaları lineer projeksiyonla dönüştürerek 196 "token" elde edilir. Bu token'lar standart bir Transformer yığınına girer. Yeterli veriyle (JFT-300M) ImageNet'te ResNet-152'yi geçti. Bu modülde patch embedding'in tam matematiğini, [CLS] token'ını, mimari akışı, "veri açlığı" sorununu, modern türevleri (Swin, MAE, DINO) ve CNN'in yeniden öne çıkışını inceleyeceğiz.</div>
 
 <!-- ===================================================== -->
 <!-- 23.1 NEDEN VIT?                                        -->
@@ -116,13 +116,13 @@
 
 <p>CNN'in 2 büyük varsayımı (Modül 13'ten):</p>
 <ul>
-<li><b>Yerellik (locality):</b> Yakın pikseller alakalı.</li>
-<li><b>Ağırlık paylaşımı → öteleme eşdeğişkenliği (translation equivariance):</b> Aynı filtre görüntünün her yerinde kullanılır; nesne kayarsa özellik haritası da aynı miktar kayar. (Pooling ile birlikte yaklaşık öteleme <i>değişmezliği</i> elde edilir.)</li>
+<li><b>Yerellik (locality):</b> Yakın pikseller birbiriyle ilişkilidir.</li>
+<li><b>Ağırlık paylaşımı → öteleme eşdeğişkenliği (translation equivariance):</b> Aynı filtre görüntünün her yerinde kullanılır. Nesne kayarsa özellik haritası da aynı miktarda kayar. (Pooling ile birlikte yaklaşık öteleme <i>değişmezliği</i> elde edilir.)</li>
 </ul>
 
-<div class="tip-box"><b>Terim — İndüktif yanlılık (inductive bias):</b> Bir modelin veriyi görmeden önce mimarisine gömülü olan varsayımlarıdır. Doğru varsayım az veriyle öğrenmeyi kolaylaştırır; ama varsayım kısıtlayıcıysa çok veride modelin önünü keser.</div>
+<div class="tip-box"><b>Terim — İndüktif yanlılık (inductive bias):</b> Bir modelin veriyi görmeden önce mimarisine gömülü olan varsayımlarıdır. Doğru varsayım az veriyle öğrenmeyi kolaylaştırır. Varsayım kısıtlayıcıysa çok veride modelin önünü keser.</div>
 
-<p>Bu varsayımlar küçük veride yardımcı, ama <b>kısıtlayıcı</b>. Görüntünün uzak iki bölgesi (örn. üst sol köşe + alt sağ köşe) alakalıysa, CNN bunu çok katmanda anca öğrenir. Transformer 1 attention adımıyla bağlar.</p>
+<p>Bu varsayımlar küçük veride yardımcıdır, ama <b>kısıtlayıcıdır</b>. Görüntünün uzak iki bölgesi (ör. sol üst köşe ve sağ alt köşe) ilişkiliyse CNN bunu ancak çok katmanda öğrenir. Transformer bunu 1 attention adımında bağlar.</p>
 
 <table>
 <tr><th>Özellik</th><th>CNN (ResNet-50)</th><th>ViT-B/16</th></tr>
@@ -139,15 +139,15 @@
 <!-- ===================================================== -->
 <h2>23.2) Patch Embedding: Görüntü → Token Dizisi</h2>
 
-<p>Adım 1: $H \times W \times C$ görüntüyü $P \times P$ yamalara böl. Yama sayısı:</p>
+<p>Adım 1: $H \times W \times C$ görüntüyü $P \times P$ yamalara bölün. Yama sayısı:</p>
 
 $$N = \dfrac{H \times W}{P^2}$$
 
-<p>Adım 2: Her yamayı düzleştir → $P^2 \cdot C$ boyutlu vektör. Lineer projeksiyon ile $D$ boyutlu gömüye dönüştür:</p>
+<p>Adım 2: Her yamayı düzleştirin. Sonuç $P^2 \cdot C$ boyutlu bir vektördür. Lineer projeksiyonla bu vektörü $D$ boyutlu gömüye (embedding) dönüştürün:</p>
 
 $$x_p = \mathrm{Flatten}(I_p) \cdot E, \qquad E \in \mathbb{R}^{P^2 C \times D}$$
 
-<p>Sonuç: $N \times D$ matris — tıpkı NLP'deki "token sequence" gibi!</p>
+<p>Sonuç: $N \times D$ matris. Bu, NLP'deki token dizisiyle aynı yapıdadır.</p>
 
 <div class="viz-card">
   <div class="viz-title">🧩 Şekil 1 — Görüntüden Patch Token'a</div>
@@ -227,7 +227,7 @@ $$x_p = \mathrm{Flatten}(I_p) \cdot E, \qquad E \in \mathbb{R}^{P^2 C \times D}$
 $$N = \dfrac{224 \times 224}{16 \times 16} = \dfrac{50\,176}{256} = \boxed{196 \text{ patch}}$$
 
 <p>Her patch düzleştirildiğinde: $16 \times 16 \times 3 = 768$ değer.</p>
-<p>Lineer projeksiyon $E \in \mathbb{R}^{768 \times 768}$ → her patch 768 boyutlu token.</p>
+<p>Lineer projeksiyon $E \in \mathbb{R}^{768 \times 768}$ → her patch 768 boyutlu bir token olur.</p>
 
 <table>
 <tr><th>Adım</th><th>Şekil</th></tr>
@@ -241,20 +241,20 @@ $$N = \dfrac{224 \times 224}{16 \times 16} = \dfrac{50\,176}{256} = \boxed{196 \
 <!-- ===================================================== -->
 <!-- 23.3 CLS + PE                                          -->
 <!-- ===================================================== -->
-<h3>Oyuncak Örnek: 4×4 Görüntüden 4 Token</h3>
-<p>Patch embedding'i elle görebileceğimiz kadar küçültelim: tek kanallı (gri) $4\times4$ bir görüntü, $P = 2$, $D = 2$.</p>
+<h3>Küçük Örnek: 4×4 Görüntüden 4 Token</h3>
+<p>Patch embedding'i elle izleyebilmek için küçük bir örnek alalım: tek kanallı (gri) $4\times4$ bir görüntü, $P = 2$, $D = 2$.</p>
 $$X = \begin{pmatrix} 1 & 2 & 3 & 4 \\ 5 & 6 & 7 & 8 \\ 9 & 10 & 11 & 12 \\ 13 & 14 & 15 & 16 \end{pmatrix} \;\Rightarrow\; N = \frac{4\cdot4}{2\cdot2} = 4 \text{ yama}$$
-<p>Yamaları satır satır düzleştirelim: sol-üst $(1,2,5,6)$, sağ-üst $(3,4,7,8)$, sol-alt $(9,10,13,14)$, sağ-alt $(11,12,15,16)$. Projeksiyon matrisi olarak (öğrenilmiş olduğunu varsaydığımız) $W = \begin{pmatrix} 1 & 0 & 0 & 0 \\ 0.25 & 0.25 & 0.25 & 0.25 \end{pmatrix}$ alalım: 1. satır "yamanın sol-üst pikseli", 2. satır "yamanın ortalama parlaklığı" özelliğini çıkarıyor. Token'lar:</p>
+<p>Yamaları satır satır düzleştirelim: sol üst $(1,2,5,6)$, sağ üst $(3,4,7,8)$, sol alt $(9,10,13,14)$, sağ alt $(11,12,15,16)$. Projeksiyon matrisi olarak $W = \begin{pmatrix} 1 & 0 & 0 & 0 \\ 0.25 & 0.25 & 0.25 & 0.25 \end{pmatrix}$ alalım (bu matrisin öğrenilmiş olduğunu varsayıyoruz). Birinci satır yamanın sol üst pikselini, ikinci satır yamanın ortalama parlaklığını verir. Token'lar:</p>
 $$z_1 = (1,\ 3.5),\quad z_2 = (3,\ 5.5),\quad z_3 = (9,\ 11.5),\quad z_4 = (11,\ 13.5)$$
-<p>Artık görüntü, 4 token'lık ve her biri 2 boyutlu bir "cümle"dir; bundan sonrası Modül 21'deki encoder'ın aynısıdır. <b>Önemli bir eşdeğerlik:</b> bu işlem, çekirdek boyutu ve adımı (stride) $P$ olan bir konvolüsyonla tamamen aynıdır — yamalar örtüşmez ve her yamaya aynı ağırlıklar uygulanır. PyTorch uygulamalarında patch embedding'in çoğunlukla <code>nn.Conv2d(3, D, kernel_size=P, stride=P)</code> ile yazılmasının nedeni budur. Yani ViT'te de "konvolüsyon" vardır; ama yalnızca girişte, tek bir katmanda.</p>
+<p>Artık görüntü 4 token'lık bir dizidir ve her token 2 boyutludur. Sonraki işlemler Modül 21'deki encoder ile aynıdır. <b>Önemli bir eşdeğerlik:</b> Bu işlem, çekirdek boyutu ve adımı (stride) $P$ olan bir konvolüsyonla tamamen aynıdır. Yamalar örtüşmez ve her yamaya aynı ağırlıklar uygulanır. PyTorch uygulamalarında patch embedding çoğunlukla <code>nn.Conv2d(3, D, kernel_size=P, stride=P)</code> ile yazılır. Nedeni budur. Yani ViT'te konvolüsyon vardır; ama yalnızca girişte, tek bir katmanda.</p>
 
 <h2>23.3) [CLS] Token + Positional Embedding</h2>
 
 <p>BERT'ten esinlenen iki ekleme:</p>
 
 <ol>
-<li><b>[CLS] token:</b> Öğrenilebilir özel token, dizinin başına eklenir. Dizinin tamamının "özetini" tutar (sınıflama için).</li>
-<li><b>Positional embedding:</b> Self-attention permütasyona eşdeğişkendir, yani yamaların yerini bilmez (Modül 21.3) → konum bilgisi gerek. ViT <b>öğrenilebilir</b> PE kullanır (sin/cos değil).</li>
+<li><b>[CLS] token:</b> Öğrenilebilir özel bir token, dizinin başına eklenir. Dizinin tamamının "özetini" tutar (sınıflama için).</li>
+<li><b>Positional embedding:</b> Self-attention permütasyona eşdeğişkendir. Yani yamaların yerini bilmez (Modül 21.3). Bu nedenle konum bilgisi gerekir. ViT <b>öğrenilebilir</b> PE kullanır (sin/cos değil).</li>
 </ol>
 
 $$x_0 = [\text{CLS};\ x_{\text{patch}}^{(1)};\ ...;\ x_{\text{patch}}^{(196)}] + \mathrm{PosEmbed}$$
@@ -334,9 +334,9 @@ $$x_0 = [\text{CLS};\ x_{\text{patch}}^{(1)};\ ...;\ x_{\text{patch}}^{(196)}] +
 <!-- ===================================================== -->
 <!-- 23.5 DATA HUNGER                                       -->
 <!-- ===================================================== -->
-<h2>23.5) Veri Açlığı: ViT'in Aşil Topuğu</h2>
+<h2>23.5) Veri Açlığı: ViT'in Zayıf Noktası</h2>
 
-<p>Orijinal makalenin en sürpriz bulgusu: ViT, küçük dataset'te (ImageNet-1K) ResNet'i <b>geçemez</b>; ImageNet-21K (14M) ölçeğinde yakalar/geçer, JFT-300M'de açık ara önde olur.</p>
+<p>Orijinal makalenin en şaşırtıcı bulgusu şudur: ViT, küçük veri kümesinde (ImageNet-1K) ResNet'i <b>geçemez</b>. ImageNet-21K (14M) ölçeğinde yakalar veya geçer. JFT-300M'de ise açık ara önde olur.</p>
 
 <div class="viz-card">
   <div class="viz-title">📊 Şekil 3 — Veri Ölçeği Etkisi: ViT vs ResNet</div>
@@ -391,7 +391,7 @@ $$x_0 = [\text{CLS};\ x_{\text{patch}}^{(1)};\ ...;\ x_{\text{patch}}^{(196)}] +
 <tr><td>ImageNet-21K (14M)</td><td>%82</td><td>%85 ✓</td></tr>
 <tr><td>JFT-300M (Google özel)</td><td>%84</td><td>%88 ✓</td></tr>
 </table>
-<p style="font-size:0.9em;color:#666">Not: Değerler makaledeki eğrilerden okunmuş yaklaşık top-1 doğruluklardır; amaç eğilimi göstermektir.</p>
+<p style="font-size:0.9em;color:#666">Not: Değerler makaledeki eğrilerden okunmuş yaklaşık top-1 doğruluklardır. Amaç eğilimi göstermektir.</p>
 
 <!-- ===================================================== -->
 <!-- 23.6 VARYANTLAR                                        -->
@@ -399,38 +399,38 @@ $$x_0 = [\text{CLS};\ x_{\text{patch}}^{(1)};\ ...;\ x_{\text{patch}}^{(196)}] +
 <h2>23.6) Modern Türevler</h2>
 
 <h3>DeiT (Touvron et al. 2021)</h3>
-<p>"Data-efficient ViT" — distillation token + ağır augmentation ile ImageNet-1K'da ResNet-50 seviyesi. Veri açlığı problemi büyük ölçüde çözüldü.</p>
+<p>"Data-efficient ViT": distillation token ve ağır augmentation ile ImageNet-1K'da ResNet-50 seviyesine ulaşır. Veri açlığı sorunu büyük ölçüde çözüldü.</p>
 
 <h3>Swin Transformer (Liu et al. 2021)</h3>
 
-<p>ViT'in 2 zayıflığı: (1) sabit token sayısı = sabit çözünürlük, (2) $O(N^2)$ attention. Swin <b>hiyerarşik</b> ViT — CNN'in piramit yapısını taklit:</p>
+<p>ViT'in 2 zayıflığı vardır: (1) Sabit token sayısı, yani sabit çözünürlük. (2) $O(N^2)$ attention. Swin <b>hiyerarşik</b> bir ViT'tir. CNN'in piramit yapısını taklit eder:</p>
 
 <ul>
-<li><b>Local window attention:</b> 7×7 pencerede attention → $O(N)$ kompleksite.</li>
-<li><b>Shifted window:</b> Sonraki katmanda pencere yarım kayar → çapraz iletişim.</li>
-<li><b>Patch merging:</b> Her aşamada 2× downsample (CNN'in pool'u).</li>
+<li><b>Yerel pencere attention'ı (local window attention):</b> 7×7 pencerede attention uygulanır. Böylece karmaşıklık $O(N)$ olur.</li>
+<li><b>Kaydırılmış pencere (shifted window):</b> Sonraki katmanda pencere yarım kaydırılır. Pencereler arası iletişim sağlanır.</li>
+<li><b>Yama birleştirme (patch merging):</b> Her aşamada 2× küçültme yapılır (CNN'deki pooling katmanı gibi).</li>
 </ul>
 
-<p>Detection ve segmentation için ideal — CNN-tipi feature pyramid sağlar.</p>
+<p>Detection ve segmentation için idealdir. CNN tipi bir özellik piramidi sağlar.</p>
 
 <h3>MAE — Masked Autoencoder (He et al. 2022)</h3>
 
-<p>BERT'in MLM'sinin görüntü versiyonu: %75 patch'i maskele, encoder sadece görünenleri görür, decoder maskelenmişleri tahmin eder. Sonuç: ImageNet-1K ile %87 (eskiden 14M gerekiyordu).</p>
+<p>BERT'in MLM yönteminin görüntü versiyonudur. Patch'lerin %75'i maskelenir. Encoder yalnızca görünen patch'leri görür. Decoder maskelenmiş patch'leri tahmin eder. Sonuç: ImageNet-1K ile %87. Daha önce bu doğruluk için 14M veri gerekiyordu.</p>
 
 <h3>DINO (Caron et al. 2021)</h3>
-<p>Self-distillation: aynı görüntünün iki augmentasyonu → öğretmen-öğrenci iki ViT, çıkışları benzer olsun. Etiket yok. Çıktı: nesneleri otomatik segmente eden attention haritaları.</p>
+<p>Kendi kendine damıtma (self-distillation): Aynı görüntünün iki augmentasyonu üretilir. Öğretmen ve öğrenci olmak üzere iki ViT'nin çıktıları benzer olacak şekilde eğitilir. Etiket kullanılmaz. Çıktı: nesneleri otomatik olarak bölütleyen attention haritaları.</p>
 
 <!-- ===================================================== -->
 <!-- 23.7 HİBRİT                                            -->
 <!-- ===================================================== -->
 <h2>23.7) Hibrit: CNN + Transformer</h2>
 
-<p>"İyi yanlarını al, kötü yanlarını at":</p>
+<p>Hibrit yaklaşım, iki mimarinin güçlü yanlarını birleştirir:</p>
 
 <ul>
-<li><b>CoAtNet</b> (Dai et al. 2021): İlk evreler convolution (yerel öncelik), sonraki evreler attention (uzun mesafe).</li>
-<li><b>BEiT, EVA</b>: ViT + masked image modeling pre-training.</li>
-<li><b>LeViT</b>: ViT'i hızlı çıkarım için CNN'le karıştır.</li>
+<li><b>CoAtNet</b> (Dai et al. 2021): İlk evrelerde convolution (yerel bilgi), sonraki evrelerde attention (uzun mesafe bilgi) kullanılır.</li>
+<li><b>BEiT, EVA</b>: ViT ile maskeli görüntü modelleme ön eğitimi.</li>
+<li><b>LeViT</b>: ViT'i hızlı çıkarım için CNN ile birleştirir.</li>
 </ul>
 
 <!-- ===================================================== -->
@@ -438,14 +438,14 @@ $$x_0 = [\text{CLS};\ x_{\text{patch}}^{(1)};\ ...;\ x_{\text{patch}}^{(196)}] +
 <!-- ===================================================== -->
 <h2>23.8) ConvNeXt: CNN'in Dönüşü (2022)</h2>
 
-<p>Liu et al. (Meta AI), provokatif bir soru: "ViT'in başarısı mimari mi, yoksa modern eğitim hilelerinden mi?" ResNet'i adım adım modernize etti:</p>
+<p>Liu et al. (Meta AI) bir soru sordu: "ViT'in başarısı mimariden mi, yoksa modern eğitim tekniklerinden mi geliyor?" Ekip ResNet'i adım adım modernleştirdi:</p>
 
 <ol>
 <li>Eğitim: AdamW, RandAugment, Mixup, label smoothing, EMA</li>
 <li>Mimari: 7×7 depthwise conv, GELU, LayerNorm, daha az aktivasyon, daha geniş kanallar</li>
 </ol>
 
-<p>Sonuç: <b>ConvNeXt</b> ViT/Swin ile aynı veya üstün doğruluk. Mesaj: <b>CNN ölmedi</b>; sadece güncellenmesi gerekiyordu. 2022-2024 arası vision'da CNN ve Transformer tekrar kafa kafaya.</p>
+<p>Sonuç: <b>ConvNeXt</b>, ViT/Swin ile aynı veya daha yüksek doğruluk verir. Mesaj: <b>CNN ölmedi</b>; yalnızca güncellenmesi gerekiyordu. 2022-2024 arasında görme alanında CNN ve Transformer birbirine yakın performans gösterdi.</p>
 
 <table>
 <tr><th>Model</th><th>Param</th><th>FLOPs</th><th>ImageNet-1K top-1</th></tr>
@@ -566,7 +566,7 @@ swin = timm.create_model('swin_base_patch4_window7_224', pretrained=True)
 <li>$E \in \mathbb{R}^{3072\times768}$: $3072\cdot768 = 2\,359\,296$ ağırlık + 768 bias $= 2\,360\,064$.</li>
 </ol>
 <p><b>Sonuç:</b> 49 token; 2.36M parametre. (Eşdeğer: <code>Conv2d(3, 768, kernel_size=32, stride=32)</code> → $768\cdot3\cdot32\cdot32 + 768$, aynı sayı.)</p>
-<div class="tip-box"><b>İpucu:</b> Patch büyüdükçe token sayısı $P^2$ ile azalır → attention çok ucuzlar ama ince detay kaybolur. B/32, B/16'dan ~4 kat hızlı ama daha az doğrudur.</div>
+<div class="tip-box"><b>İpucu:</b> Patch büyüdükçe token sayısı azalır ve attention ucuzlar. Ancak ince detaylar kaybolabilir. B/32, B/16'dan ~4 kat hızlıdır, ama daha az doğrudur.</div>
 
 <h3>Örnek 3 (Orta) — Çözünürlük artınca attention maliyeti</h3>
 <p><b>Soru:</b> ViT-B/16'da girdiyi 224'ten 384'e çıkarmak, head başına attention matrisinin eleman sayısını kaç kat artırır?</p>
@@ -576,8 +576,8 @@ swin = timm.create_model('swin_base_patch4_window7_224', pretrained=True)
 <li>384: $577^2 = 332\,929$ eleman.</li>
 <li>Oran: $332\,929 / 38\,809 \approx 8.58$.</li>
 </ol>
-<p><b>Sonuç:</b> Piksel sayısı $(384/224)^2 \approx 2.94$ kat artarken attention maliyeti ≈ <b>8.6 kat</b> artar (yaklaşık $2.94^2$).</p>
-<div class="warn-box"><b>Sık yapılan hata:</b> Maliyetin piksel sayısıyla doğrusal arttığını sanmak. Token sayısı pikselle doğrusal, attention ise token sayısının karesiyle büyür.</div>
+<p><b>Sonuç:</b> Piksel sayısı $(384/224)^2 \approx 2.94$ kat artar. Attention maliyeti ise ≈ <b>8.6 kat</b> artar (yaklaşık $2.94^2$).</p>
+<div class="warn-box"><b>Sık yapılan hata:</b> Maliyetin piksel sayısıyla doğrusal arttığını sanmak. Token sayısı pikselle doğrusal artar. Attention ise token sayısının karesiyle büyür.</div>
 
 <h3>Örnek 4 (Orta) — ViT-B/16 toplam parametresi</h3>
 <p><b>Soru:</b> $D=768$, 12 blok, FFN $=3072$, 1000 sınıf. Parametre sayısını hesaplayın ve tablodaki "86M" ile karşılaştırın.</p>
@@ -590,7 +590,7 @@ swin = timm.create_model('swin_base_patch4_window7_224', pretrained=True)
 <li>Son LN: 1536; Sınıflandırıcı: $768\cdot1000+1000 = 769\,000$.</li>
 <li>Toplam: $590\,592 + 768 + 151\,296 + 85\,054\,464 + 1536 + 769\,000 = 86\,567\,656$.</li>
 </ol>
-<p><b>Sonuç:</b> ≈ <b>86.6M</b> — tablodaki 86M ile uyumlu. Parametrelerin %98'i encoder bloklarındadır.</p>
+<p><b>Sonuç:</b> ≈ <b>86.6M</b>. Bu değer tablodaki 86M ile uyumludur. Parametrelerin %98'i encoder bloklarındadır.</p>
 <div class="tip-box"><b>İpucu:</b> Kaba tahmin: $12 \cdot 12D^2 = 12\cdot12\cdot768^2 \approx 84.9$M.</div>
 
 <h3>Örnek 5 (Zor) — Swin pencere attention'ının kazancı</h3>
@@ -601,7 +601,7 @@ swin = timm.create_model('swin_base_patch4_window7_224', pretrained=True)
 <li>Pencere sayısı: $(56/7)^2 = 64$; her pencerede $49^2 = 2401$ çift → $64\cdot2401 = 153\,664$.</li>
 <li>Oran: $9\,834\,496 / 153\,664 = 64$.</li>
 </ol>
-<p><b>Sonuç:</b> 64 kat daha az skor. Genel olarak global $N^2$, pencereli $N\cdot M^2$ ($M^2$ = pencere boyutu) → $N$'de <b>doğrusal</b>.</p>
+<p><b>Sonuç:</b> 64 kat daha az skor hesaplanır. Genel olarak global $N^2$, pencereli $N\cdot M^2$ ($M^2$ = pencere boyutu) olur. Yani $N$'de <b>doğrusal</b> büyür.</p>
 <div class="warn-box"><b>Sık yapılan hata:</b> Pencereler sabit kalırsa pencereler arası bilgi hiç akmaz. Bu yüzden Swin bir sonraki katmanda pencereleri yarım pencere kaydırır (shifted window).</div>
 
 <!-- ===================================================== -->
@@ -610,18 +610,18 @@ swin = timm.create_model('swin_base_patch4_window7_224', pretrained=True)
 <h3>Sık Yapılan Hatalar / Kavram Yanılgıları</h3>
 <ul>
 <li><b>"ViT her zaman CNN'den iyidir."</b> 23.5'te görüldüğü gibi, büyük ön eğitim verisi ya da güçlü augmentation/distillation olmadan ViT küçük veri setlerinde CNN'in gerisinde kalabilir. 23.8'deki ConvNeXt, iyi eğitim tarifleriyle CNN'lerin hâlâ rekabetçi olduğunu gösterir.</li>
-<li><b>Ön eğitimli ViT'e farklı çözünürlükte görüntü verip positional embedding'i ayarlamamak.</b> Token sayısı değişir; PE interpolasyonu yapılmazsa model hata verir ya da performans düşer (Örnek 1).</li>
-<li><b>Patch boyutunu yalnızca hız için büyütmek.</b> $P=32$ attention'ı ucuzlatır ama küçük nesneler ve ince ayrıntılar tek bir yamanın içinde kaybolabilir; segmentasyon ve tespit gibi yoğun tahmin görevlerinde bu özellikle zararlıdır.</li>
+<li><b>Ön eğitimli ViT'e farklı çözünürlükte görüntü verip positional embedding'i ayarlamamak.</b> Token sayısı değişir. PE interpolasyonu yapılmazsa model hata verir ya da performans düşer (Örnek 1).</li>
+<li><b>Patch boyutunu yalnızca hız için büyütmek.</b> $P=32$ attention'ı ucuzlatır, ama küçük nesneler ve ince ayrıntılar tek bir yamanın içinde kaybolabilir. Segmentasyon ve tespit gibi yoğun tahmin görevlerinde bu özellikle zararlıdır.</li>
 </ul>
 
 <div class="info-box">
-<b>Sahada:</b> Transformer tabanlı görüntü modelleri; görüntü sınıflandırma, nesne tespiti ve segmentasyon sistemlerinin omurgası olarak, tıbbi görüntü analizinde ve uydu görüntülerinin yorumlanmasında kullanılmaktadır. En büyük etkilerinden biri çok kipli (multimodal) modellerdir: görüntüyü token dizisine çeviren bir ViT ile metni işleyen bir dil modeli aynı "token" dilini konuştuğu için, görüntüyü metinle eşleştiren (ör. görselle arama) veya bir fotoğraf hakkında soru yanıtlayan sistemler kurulabilmiştir.
+<b>Sahada:</b> Transformer tabanlı görüntü modelleri; görüntü sınıflandırma, nesne tespiti ve segmentasyon sistemlerinin omurgası olarak kullanılır. Tıbbi görüntü analizinde ve uydu görüntülerinin yorumlanmasında da kullanılırlar. En büyük etkilerinden biri çok kipli (multimodal) modellerdir. Görüntüyü token dizisine çeviren bir ViT ile metni işleyen bir dil modeli aynı token yapısını kullanır. Bu sayede görüntüyü metinle eşleştiren (ör. görselle arama) ve bir fotoğraf hakkında soru yanıtlayan sistemler kurulabildi.
 </div>
 
 <h3>Alıştırmalar</h3>
 <ol>
-<li>$256\times256$ RGB görüntü, $P=16$ için patch sayısı ve düzleşmiş patch boyutu? <i>(Cevap: $(256/16)^2 = 256$ patch; $16\cdot16\cdot3 = 768$.)</i></li>
-<li>Yukarıdaki oyuncak örnekte $P = 4$ seçilseydi kaç token olurdu ve düzleşmiş yama kaç boyutlu olurdu? <i>(Cevap: tek token; 16 boyutlu — tüm görüntü tek yama.)</i></li>
+<li>$256\times256$ RGB görüntü, $P=16$ için patch sayısı ve düzleşmiş patch boyutu nedir? <i>(Cevap: $(256/16)^2 = 256$ patch; $16\cdot16\cdot3 = 768$.)</i></li>
+<li>Yukarıdaki küçük örnekte $P = 4$ seçilseydi kaç token olurdu ve düzleşmiş yama kaç boyutlu olurdu? <i>(Cevap: tek token; 16 boyutlu. Tüm görüntü tek yamadır.)</i></li>
 <li>ViT-B/16'da 224 çözünürlükte (196 patch + [CLS]) head başına attention matrisi kaç elemandır? <i>(Cevap: $197^2 = 38\,809$.)</i></li>
 </ol>
 
@@ -631,16 +631,16 @@ swin = timm.create_model('swin_base_patch4_window7_224', pretrained=True)
 <tr><th>Konu</th><th>Anahtar fikir</th><th>Not</th></tr>
 <tr><td>Patch embedding</td><td>$N = (HW)/P^2$ yama</td><td>16×16 → 196 token</td></tr>
 <tr><td>[CLS] token</td><td>Sınıflama için "özet"</td><td>BERT'ten miras</td></tr>
-<tr><td>Pos embedding</td><td>Öğrenilebilir (sin/cos değil)</td><td>Yamaların konumunu modele bildir</td></tr>
-<tr><td>Veri açlığı</td><td>14M+ ile parlar</td><td>İndüktif yanlılık eksikliği</td></tr>
+<tr><td>Pos embedding</td><td>Öğrenilebilir (sin/cos değil)</td><td>Yamaların konumunu modele bildirir</td></tr>
+<tr><td>Veri açlığı</td><td>14M+ veriyle iyi sonuç verir</td><td>İndüktif yanlılık eksikliği</td></tr>
 <tr><td>Swin</td><td>Hiyerarşik + lokal pencere</td><td>$O(N)$ attention</td></tr>
-<tr><td>MAE</td><td>%75 patch maske + decoder tahmin</td><td>Self-supervised, çok güçlü</td></tr>
+<tr><td>MAE</td><td>%75 patch maske + decoder tahmini</td><td>Self-supervised, çok güçlü</td></tr>
 <tr><td>DINO</td><td>Self-distillation, etiketsiz</td><td>Otomatik segmentasyon</td></tr>
 <tr><td>ConvNeXt</td><td>Modernize edilmiş ResNet</td><td>"CNN hâlâ rekabetçi"</td></tr>
 </table>
 
 <div class="info-box">
-<b>Sonraki Bölüm:</b> Modül 24'te <b>Autoencoder ve VAE</b>'ye geçeceğiz: encoder + decoder + bottleneck = sıkıştırma + üretim. ViT'teki [CLS] gibi "özet" temsillerin generative kullanımı. Üretken Modeller temasının ilk halkası.
+<b>Sonraki Bölüm:</b> Modül 24'te <b>Autoencoder ve VAE</b>'ye geçeceğiz: encoder + decoder + bottleneck = sıkıştırma ve üretim. ViT'teki [CLS] gibi "özet" temsillerin üretken kullanımı, Üretken Modeller konusunun ilk halkasıdır.
 </div>
 
 <p style="margin-top:32px;">
@@ -652,7 +652,7 @@ swin = timm.create_model('swin_base_patch4_window7_224', pretrained=True)
 </p>
 
             </div>
-        </article>
+</article>
       </div>
     </div>
 

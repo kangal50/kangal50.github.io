@@ -147,18 +147,18 @@
           <div class="container">
 <div class="hedef-kutu"><b>🎯 Bu haftanın hedefleri</b>
 <ul>
-  <li>Kesme (interrupt) türlerini — donanım, yazılım ve istisna (exception) — ayırt etmek.</li>
+  <li>Kesme türlerini ayırt etmek: donanım kesmesi, yazılım kesmesi ve istisna (exception).</li>
   <li>Kesme vektör tablosunu (IVT) okumak: tip numarasından vektör adresini (tip × 4) ve ISR'nin fiziksel adresini hesaplamak.</li>
-  <li>8086'nın bir kesmeye yanıt verirken yaptığı adımları (FLAGS/CS/IP'nin yığına atılması, IF/TF'nin silinmesi, IRET) sırasıyla açıklamak.</li>
-  <li>INTR ile NMI arasındaki farkı ve 8086'daki kesme önceliklerini bilmek.</li>
-  <li>8259A PIC'in görevini, maske (OCW1) ve EOI komutlarını kullanmak.</li>
-  <li>Kendi kesme servis rutinini (ISR) yazıp INT 21h/25h ve 35h ile kurmak/geri almak.</li>
+  <li>8086'nın kesmeye yanıt verirken yaptığı adımları sırasıyla açıklamak: FLAGS/CS/IP'nin yığına atılması, IF/TF'nin silinmesi, IRET.</li>
+  <li>INTR ile NMI arasındaki farkı bilmek ve 8086'daki kesme önceliklerini sıralamak.</li>
+  <li>8259A PIC'in görevini açıklamak; maske (OCW1) ve EOI komutlarını kullanmak.</li>
+  <li>Kendi kesme servis rutinini (ISR) yazmak; INT 21h/25h ve 35h ile kurmak ve geri almak.</li>
 </ul>
 </div>
 
-<h3>💡 Sezgi: Kapı zili ve sürekli kapıya bakmak</h3>
-<div class="sezgi-kutu"><b>Benzetme:</b> Misafir bekliyorsunuz. İki yol var: ya her 30 saniyede bir kalkıp kapıya bakarsınız (<b>yoklama</b> — polling), ya da işinize devam edip zil çalınca kapıya gidersiniz (<b>kesme</b> — interrupt). Zil çalınca yaptığınız işin neresinde kaldığınızı aklınızda tutarsınız (sayfa numarası = <b>dönüş adresi</b>), kapıya bakarsınız (= <b>kesme servis rutini</b>, ISR), sonra kaldığınız yerden devam edersiniz (= <b>IRET</b>).</div>
-<p>Kesme, işlemcinin o anda çalıştırdığı programı geçici olarak durdurup özel bir alt programa (ISR — Interrupt Service Routine, <i>kesme servis rutini</i>) dallanmasına neden olan olaydır. Klavyeye basılması, zamanlayıcının "tik"i, sıfıra bölme hatası ya da programın kendisinin <code>INT 21h</code> yazması hep birer kesmedir. Kesmeler sayesinde işlemci çevre birimlerini sürekli yoklamakla vakit kaybetmez ve hatalar kontrollü biçimde yakalanır.</p>
+<h3>💡 Kavram: Kapı zili ve sürekli kontrol</h3>
+<div class="sezgi-kutu"><b>Kısa açıklama:</b> İki yöntem vardır. Birincisi <b>yoklama</b> (polling): işlemci aygıtı sürekli kontrol eder. İkincisi <b>kesme</b> (interrupt): işlemci kendi işini yapar, aygıt sinyal gönderince işlemci durumu kaydedip servis rutinine geçer. Kaydedilen dönüş adresi, <b>kesme servis rutini</b> (ISR) sonunda <b>IRET</b> ile geri yüklenir.</div>
+<p>Kesme, işlemcinin çalıştırdığı programı geçici olarak durdurup özel bir alt programa (ISR — Interrupt Service Routine, <i>kesme servis rutini</i>) dallanmasına neden olan olaydır. Klavye tuşuna basılması, zamanlayıcı tiki, sıfıra bölme hatası ve programın <code>INT 21h</code> komutu birer kesmedir. Kesmeler sayesinde işlemci çevre birimlerini sürekli yoklamak zorunda kalmaz ve hatalar kontrollü biçimde yakalanır.</p>
 
 <h3>1. Kesme türleri</h3>
 <table>
@@ -167,22 +167,22 @@
 <tr><td><b>Yazılım kesmesi</b> (software interrupt)</td><td>Programdaki <code>INT n</code> komutu</td><td><code>INT 21h</code> (DOS), <code>INT 10h</code> (BIOS ekran), <code>INT 3</code> (kesme noktası — breakpoint)</td><td>Hayır, IF'ten etkilenmez</td></tr>
 <tr><td><b>İstisna</b> (exception / internal interrupt)</td><td>İşlemcinin kendisi, bir koşul oluşunca</td><td>Tip 0: bölme hatası, tip 1: tek adım (TF=1), tip 4: <code>INTO</code> ile taşma (OF=1)</td><td>Hayır (tek adım TF ile açılır/kapanır)</td></tr>
 </table>
-<p><b>Maskeleme</b> (masking): bir kesmenin geçici olarak yok sayılmasıdır. 8086'da <code>CLI</code> (IF=0) INTR'yi kapatır, <code>STI</code> (IF=1) açar. NMI (Non-Maskable Interrupt) adından da anlaşılacağı gibi kapatılamaz; bu yüzden yalnızca kritik olaylar için kullanılır.</p>
+<p><b>Maskeleme</b> (masking): bir kesmenin geçici olarak yok sayılmasıdır. 8086'da <code>CLI</code> (IF=0) INTR'yi kapatır. <code>STI</code> (IF=1) INTR'yi açar. NMI (Non-Maskable Interrupt) kapatılamaz. Bu yüzden yalnızca kritik olaylar için kullanılır.</p>
 
-<p><b>Ayrılmış tipler:</b> 0 = bölme hatası (bölen 0 ya da bölüm sığmıyor), 1 = tek adım (TF=1), 2 = NMI, 3 = kesme noktası (1 baytlık <code>INT 3</code>, CCh), 4 = taşma (<code>INTO</code> ve OF=1). 5–31 Intel'e ayrılmıştır, 32–255 kullanıcıya açıktır (ör. 21h, 60h).</p>
-<p>Not: IBM PC, 8259A'yı 08h–0Fh tiplerine yerleştirdiği için zamanlayıcı (08h) ve klavye (09h) Intel'in ayrılmış aralığında kalır — bir PC tasarım tercihi.</p>
+<p><b>Ayrılmış tipler:</b> 0 = bölme hatası (bölen 0 ya da bölüm sığmıyor), 1 = tek adım (TF=1), 2 = NMI, 3 = kesme noktası (1 baytlık <code>INT 3</code>, CCh), 4 = taşma (<code>INTO</code> ve OF=1). 5–31 Intel'e ayrılmıştır. 32–255 kullanıcıya açıktır (ör. 21h, 60h).</p>
+<p>Not: IBM PC, 8259A'yı 08h–0Fh tiplerine yerleştirdi. Bu yüzden zamanlayıcı (08h) ve klavye (09h) Intel'in ayrılmış aralığında kalır. Bu bir PC tasarım tercihidir.</p>
 
-<h4>Neden böyle? Yoklama (polling) ne kadar pahalı?</h4>
-<p>Kapı zili benzetmesini sayılarla görelim. 5 MHz'lik bir 8086'da bir aygıtın durum portunu okuyup "veri hazır mı?" diye bakan küçük bir döngünün 50 saat sürdüğünü varsayalım.</p>
+<h4>Neden böyle? Yoklama ne kadar pahalı?</h4>
+<p>Sayısal bir örnek verelim. 5 MHz'lik bir 8086'da, bir aygıtın durum portunu okuyup "veri hazır mı?" diye bakan döngünün 50 saat çevrimi sürdüğünü varsayalım.</p>
 <ol>
-  <li>Saniyede 1000 kez bakarsak: 1000 × 50 = 50 000 saat/s, yani işlemci zamanının 50 000 / 5 000 000 = <b>%1</b>'i. Bedeli gecikmedir: olay iki bakış arasında gelirse 1 ms'ye kadar fark edilmez.</li>
-  <li>Gecikmeyi 10 µs'ye indirmek için saniyede 100 000 kez bakmak gerekir: 100 000 × 50 = 5 000 000 saat/s → işlemcinin <b>tamamı</b> yalnızca kapıya bakmakla geçer.</li>
-  <li>Kesmede ise maliyet yalnızca olay olduğunda ödenir: INT yanıtı (~51 saat) + IRET (32 saat) + ISR gövdesi. Saniyede 10 tuş basılan bir klavye için bu, işlemci zamanının ihmal edilebilir bir kesridir ve gecikme birkaç mikrosaniyedir.</li>
+  <li>Saniyede 1000 kez bakılırsa: 1000 × 50 = 50 000 saat/s. Bu, işlemci zamanının 50 000 / 5 000 000 = <b>%1</b>'idir. Bedeli gecikmedir: olay iki bakış arasında gelirse 1 ms'ye kadar fark edilmez.</li>
+  <li>Gecikmeyi 10 µs'ye indirmek için saniyede 100 000 kez bakmak gerekir: 100 000 × 50 = 5 000 000 saat/s. Bu, işlemcinin <b>tamamının</b> yalnızca kontrol ile geçmesi demektir.</li>
+  <li>Kesmede maliyet yalnızca olay olduğunda ödenir: INT yanıtı (~51 saat) + IRET (32 saat) + ISR gövdesi. Saniyede 10 tuş basılan bir klavye için bu, işlemci zamanının çok küçük bir kısmıdır. Gecikme birkaç mikrosaniyedir.</li>
 </ol>
-<p>Yoklama yine de her zaman kötü değildir: olaylar çok sık ve düzenli geliyorsa (ör. saniyede yüz binlerce paket alan bir ağ kartı) her olay için kesme yanıtının sabit maliyeti yoklamadan pahalıya gelebilir. Linux'un ağ alt sistemi (NAPI) bu yüzden yük artınca kesmeleri kapatıp yoklamaya geçer, yük azalınca kesmeye döner.</p>
+<p>Yoklama her zaman kötü değildir. Olaylar çok sık geliyorsa, örneğin saniyede yüz binlerce paket alan bir ağ kartında, her olay için kesme yanıtının sabit maliyeti yoklamadan pahalı olabilir. Linux ağ alt sistemi (NAPI) bu nedenle yük arttığında kesmeleri kapatıp yoklamaya geçer. Yük azalınca kesmeye döner.</p>
 
 <h3>2. Kesme vektör tablosu (IVT)</h3>
-<p>8086, 256 farklı kesme tipini destekler. Her tipin ISR adresi (<b>vektör</b>), belleğin en başındaki <b>kesme vektör tablosunda</b> (Interrupt Vector Table, IVT) 4 bayt olarak saklanır: önce 2 baytlık <b>IP</b> (offset), sonra 2 baytlık <b>CS</b> (segment), her ikisi de little-endian. Tablo 256 × 4 = 1024 bayttır ve <b>00000h–003FFh</b> (0000:0000–0000:03FF) aralığını kaplar.</p>
+<p>8086, 256 farklı kesme tipini destekler. Her tipin ISR adresi (<b>vektör</b>), belleğin başındaki <b>kesme vektör tablosunda</b> (Interrupt Vector Table, IVT) 4 bayt olarak saklanır. Önce 2 baytlık <b>IP</b> (offset), sonra 2 baytlık <b>CS</b> (segment) gelir. İkisi de little-endian sıradadır. Tablo 256 × 4 = 1024 bayttır ve <b>00000h–003FFh</b> (0000:0000–0000:03FF) aralığını kaplar.</p>
 <pre><code>Vektör adresi  = tip × 4           (segment 0000h)
 ISR IP         = word [tip×4]
 ISR CS         = word [tip×4 + 2]
@@ -216,14 +216,14 @@ ISR fiziksel   = CS × 16 + IP</code></pre>
 </div>
 
 <h3>3. 8086 bir kesmeye nasıl yanıt verir?</h3>
-<p>Kesme isteği, işlemci <b>o anki komutu bitirdikten sonra</b> kabul edilir (komutun ortasında kesilmez; <code>REP</code>'li string komutları istisnadır — her tekrar arasında kesilebilir). Kabul edildikten sonra sıra hep aynıdır:</p>
+<p>İşlemci kesme isteğini <b>o anki komutu bitirdikten sonra</b> kabul eder. Komutun ortasında kesmez. <code>REP</code>'li string komutları istisnadır: her tekrar arasında kesilebilir. Kabulden sonra sıra her zaman aynıdır:</p>
 <ol>
-  <li>Tip numarası belirlenir: <code>INT n</code>'de komuttan, istisnalarda sabit (0, 1, 4), NMI'de 2, INTR'de ise 8259A'nın ikinci <b>INTA</b> (interrupt acknowledge — kesme onayı) darbesinde veri yoluna koyduğu bayttan.</li>
+  <li>Tip numarası belirlenir. <code>INT n</code>'de tip komuttan gelir. İstisnalarda tip sabittir (0, 1, 4). NMI'de tip 2'dir. INTR'de tip, 8259A'nın ikinci <b>INTA</b> (interrupt acknowledge — kesme onayı) darbesinde veri yoluna koyduğu bayttır.</li>
   <li><b>FLAGS</b> yığına atılır (SP ← SP − 2).</li>
-  <li><b>IF = 0</b> ve <b>TF = 0</b> yapılır (ISR'nin kendisi INTR ile ya da tek adımla kesilmesin diye).</li>
-  <li><b>CS</b> yığına atılır, sonra <b>IP</b> (bir sonraki komutun adresi) yığına atılır.</li>
-  <li>IVT'den yeni IP = [tip×4], yeni CS = [tip×4+2] yüklenir; ISR çalışmaya başlar.</li>
-  <li>ISR sonunda <b>IRET</b>: IP, CS ve FLAGS sırayla yığından geri alınır (6 bayt, SP ← SP + 6). Böylece IF de eski değerine döner.</li>
+  <li><b>IF = 0</b> ve <b>TF = 0</b> yapılır. Böylece ISR, INTR ya da tek adım ile kesilmez.</li>
+  <li><b>CS</b> yığına atılır. Ardından <b>IP</b> (bir sonraki komutun adresi) yığına atılır.</li>
+  <li>IVT'den yeni IP = [tip×4] ve yeni CS = [tip×4+2] yüklenir. ISR çalışmaya başlar.</li>
+  <li>ISR sonunda <b>IRET</b> çalışır. IP, CS ve FLAGS sırayla yığından alınır (6 bayt, SP ← SP + 6). IF de eski değerine döner.</li>
 </ol>
 <div class="viz-card">
   <div class="viz-title">🔌 Şekil 2 — INT sonrası yığın çerçevesi (SS:SP başlangıçta 2000:0100)</div>
@@ -242,15 +242,15 @@ ISR fiziksel   = CS × 16 + IP</code></pre>
 </div>
 
 <h4>Öncelikler</h4>
-<p>Aynı anda birden çok kesme bekliyorsa 8086 şu sırayla ele alır (yüksekten düşüğe): <b>bölme hatası, INT n, INTO</b> (komutun kendisinden doğanlar) → <b>NMI</b> → <b>INTR</b> → <b>tek adım</b>. INTR yalnızca IF=1 iken dikkate alınır.</p>
-<p><b>INT n ile CALL FAR farkı:</b> INT, CS ve IP'ye ek olarak FLAGS'ı da iter (6 bayt), hedefi komuttan değil IVT'den alır, IF/TF'yi siler ve IRET ile döner. 8086'da <code>INT n</code> 51 saat çevrimi (INT 3: 52), <code>IRET</code> 32 çevrim sürer.</p>
+<p>Aynı anda birden çok kesme bekliyorsa 8086 şu sırayla işler (yüksekten düşüğe): <b>bölme hatası, INT n, INTO</b> (komutun kendisinden doğanlar), sonra <b>NMI</b>, sonra <b>INTR</b>, en son <b>tek adım</b>. INTR yalnızca IF=1 iken dikkate alınır.</p>
+<p><b>INT n ile CALL FAR farkı:</b> INT, CS ve IP'ye ek olarak FLAGS'ı da yığına iter (6 bayt). Hedefi komuttan değil IVT'den alır. IF/TF'yi siler ve IRET ile döner. 8086'da <code>INT n</code> 51 saat çevrimi sürer (INT 3: 52). <code>IRET</code> 32 çevrim sürer.</p>
 
 <h3>4. 8259A Programlanabilir Kesme Denetleyicisi (PIC)</h3>
-<p>8086'nın tek bir INTR girişi vardır; ama bir PC'de zamanlayıcı, klavye, seri port, disk gibi birçok kaynak kesme ister. <b>8259A PIC</b> (Programmable Interrupt Controller) 8 kesme isteğini (IR0–IR7, PC'de IRQ0–IRQ7) toplar, önceliklendirir, maskeler ve kazananın <b>tip numarasını</b> INTA döngüsünde veri yoluna koyar. Birden fazla 8259A kaskad (cascade) bağlanarak 64 girişe kadar çıkılabilir (PC/AT'de 2 adet → 15 IRQ).</p>
-<p>8259A INTR'yi sürer; 8086 iki INTA darbesi gönderir, ikincisinde PIC tipi (taban + IR no) veri yoluna koyar. PIC iki grup komutla programlanır:</p>
+<p>8086'nın tek bir INTR girişi vardır. Bir PC'de ise zamanlayıcı, klavye, seri port ve disk gibi birçok kaynak kesme ister. <b>8259A PIC</b> (Programmable Interrupt Controller) 8 kesme isteğini (IR0–IR7, PC'de IRQ0–IRQ7) toplar. İstekleri önceliklendirir, maskeler ve kazananın <b>tip numarasını</b> INTA döngüsünde veri yoluna koyar. Birden fazla 8259A kaskad (cascade) bağlanabilir. PC/AT'de 2 adet kullanılır ve 15 IRQ elde edilir.</p>
+<p>8259A INTR'yi sürer. 8086 iki INTA darbesi gönderir. İkincisinde PIC tipi (taban + IR no) veri yoluna koyar. PIC iki grup komutla programlanır:</p>
 <ul>
-  <li><b>ICW</b> (Initialization Command Words — başlatma kelimeleri, ICW1–ICW4): açılışta bir kez gönderilir. En önemlisi <b>ICW2</b>: IR0'ın tip numarası (taban vektör). 8086 modunda alt 3 bit 0 olmalıdır; IRn'nin tipi = taban + n. IBM PC'de taban 08h'dir: IRQ0 → 08h, IRQ1 → 09h …</li>
-  <li><b>OCW</b> (Operation Command Words — çalışma kelimeleri): çalışırken kullanılır. <b>OCW1</b> (PC'de port 21h) = maske register'ı (IMR): bit n = 1 ise IRn kapalı. <b>OCW2</b> (port 20h) = 20h değeri <b>EOI</b> (End Of Interrupt — kesme sonu) komutudur; ISR sonunda gönderilmezse PIC aynı ve daha düşük öncelikli kesmeleri bir daha iletmez.</li>
+  <li><b>ICW</b> (Initialization Command Words — başlatma kelimeleri, ICW1–ICW4): açılışta bir kez gönderilir. En önemlisi <b>ICW2</b>: IR0'ın tip numarasıdır (taban vektör). 8086 modunda alt 3 bit 0 olmalıdır. IRn'nin tipi = taban + n. IBM PC'de taban 08h'dir: IRQ0 → 08h, IRQ1 → 09h.</li>
+  <li><b>OCW</b> (Operation Command Words — çalışma kelimeleri): çalışırken kullanılır. <b>OCW1</b> (PC'de port 21h) maske register'ıdır (IMR). Bit n = 1 ise IRn kapalıdır. <b>OCW2</b> (port 20h) değer 20h iken <b>EOI</b> (End Of Interrupt — kesme sonu) komutudur. ISR sonunda EOI gönderilmezse PIC aynı ve daha düşük öncelikli kesmeleri bir daha iletmez.</li>
 </ul>
 <pre><code>; IBM PC tarzı 8259A başlatma (tek PIC, kenar tetiklemeli, 8086 modu)
 MOV AL,13h      ; ICW1: kenar tetikleme, tek PIC, ICW4 gelecek
@@ -264,12 +264,12 @@ OUT 21h,AL</code></pre>
 
 <h3>5. Kesme servis rutini (ISR) yazma kuralları</h3>
 <ol>
-  <li>ISR'nin kullandığı <b>tüm register'ları sakla</b> (PUSH) ve sonunda geri yükle (POP). Kesilen program, register'larının değiştiğini bilemez!</li>
-  <li>Donanım ISR'si ise sonunda 8259A'ya <b>EOI</b> gönder: <code>MOV AL,20h / OUT 20h,AL</code>.</li>
+  <li>ISR'nin kullandığı <b>tüm register'ları sakla</b> (PUSH). Sonunda geri yükle (POP). Kesilen program register'ların değiştiğini bilmez.</li>
+  <li>Donanım ISR'si sonunda 8259A'ya <b>EOI</b> gönderir: <code>MOV AL,20h / OUT 20h,AL</code>.</li>
   <li><code>RET</code> değil <b>IRET</b> ile dön.</li>
-  <li>Kısa tut; uzun iş gerekiyorsa bir bayrak kur, ana program işlesin. Gerekirse ISR içinde <code>STI</code> ile daha öncelikli kesmelere izin ver.</li>
-  <li>DS'nin ne olduğunu varsayma: kesme herhangi bir anda geldiği için veriye <code>CS:</code> önekiyle eriş ya da DS'yi kendin kur.</li>
-  <li>Vektörü değiştirirken tabloya doğrudan yazıyorsan <code>CLI</code> … <code>STI</code> arasında yap (yarım yazılmış vektöre kesme gelmesin); DOS altında <code>INT 21h / AH=25h</code> kullan, eskisini <code>AH=35h</code> ile alıp çıkarken geri yükle.</li>
+  <li>ISR'yi kısa tut. Uzun iş gerekiyorsa bir bayrak kur ve ana program işlesin. Gerekirse ISR içinde <code>STI</code> ile daha öncelikli kesmelere izin ver.</li>
+  <li>DS'nin değerini varsayma. Kesme herhangi bir anda gelir. Veriye <code>CS:</code> önekiyle eriş veya DS'yi kendin kur.</li>
+  <li>Vektörü tabloya doğrudan yazıyorsan <code>CLI</code> ile <code>STI</code> arasında yap. Böylece yarım yazılmış vektöre kesme gelmez. DOS altında <code>INT 21h / AH=25h</code> kullan. Eski vektörü <code>AH=35h</code> ile al ve çıkarken geri yükle.</li>
 </ol>
 <pre><code>; Vektörü doğrudan IVT'ye yazmak (tip 60h -> 0000:0180h)
 CLI
@@ -281,15 +281,15 @@ STI</code></pre>
 
 <h4>⚠️ Sık rastlanan kavram yanılgıları</h4>
 <ul>
-  <li><b>"CLI tüm kesmeleri kapatır."</b> CLI yalnızca INTR'yi maskeler. NMI, <code>INT n</code> yazılım kesmeleri ve bölme hatası gibi istisnalar IF'den bağımsızdır.</li>
-  <li><b>"ISR içinden istediğim DOS servisini çağırabilirim."</b> DOS yeniden girişli (reentrant) değildir: donanım kesmesi DOS'un bir INT 21h işleminin ortasına denk gelirse ve ISR yeniden INT 21h çağırırsa DOS'un iç verileri bozulabilir. Bu yüzden ISR'lerde DOS çağrısından kaçınılır ya da yalnızca bir bayrak kurulur.</li>
-  <li><b>"EOI'yi ISR'nin başında göndermek daha güvenli."</b> EOI erken gönderilip IF de açılırsa aynı seviyeden yeni bir kesme, ISR bitmeden onu yeniden kesebilir. Basit ISR'lerde EOI, IRET'ten hemen önce gönderilir.</li>
+  <li><b>"CLI tüm kesmeleri kapatır."</b> Yanlış. CLI yalnızca INTR'yi maskeler. NMI, <code>INT n</code> yazılım kesmeleri ve bölme hatası gibi istisnalar IF'den bağımsızdır.</li>
+  <li><b>"ISR içinden istediğim DOS servisini çağırabilirim."</b> Yanlış. DOS yeniden girişli (reentrant) değildir. Donanım kesmesi DOS'un bir INT 21h işleminin ortasına denk gelir ve ISR yeniden INT 21h çağırırsa DOS'un iç verileri bozulabilir. Bu yüzden ISR'lerde DOS çağrısından kaçınılır. Yalnızca bir bayrak kurulur.</li>
+  <li><b>"EOI'yi ISR'nin başında göndermek daha güvenlidir."</b> Yanlış. EOI erken gönderilip IF açılırsa aynı seviyeden yeni bir kesme, ISR bitmeden onu yeniden kesebilir. Basit ISR'lerde EOI, IRET'ten hemen önce gönderilir.</li>
 </ul>
 <h4>🌍 Sahada: Kesmeler bugün</h4>
-<p>8259A artık ayrı bir yonga olarak yok, ama işlevi yaşıyor: PC'lerde onun yerini APIC (Advanced PIC) almıştır ve PCIe aygıtları kesmeyi ayrı bir hat yerine belleğe yapılan bir yazma işlemiyle bildirir (MSI — Message Signaled Interrupts). Mikrodenetleyicilerde ise kesme her şeydir: bir buton, bir UART byte'ı, bir zamanlayıcı taşması ya da ADC dönüşümünün bitmesi hep kesmeyle bildirilir ve işlemci boş zamanında uyku moduna geçerek pil ömrünü uzatır (ARM Cortex-M'deki NVIC, 13. hafta). "ISR'yi kısa tut, uzun işi ana programa bırak" kuralı da işletim sistemlerinde "üst yarı / alt yarı" (top half / bottom half) ayrımı olarak karşınıza çıkar.</p>
+<p>8259A artık ayrı bir yonga olarak kullanılmıyor. Ama işlevi sürüyor. PC'lerde yerini APIC (Advanced PIC) almıştır. PCIe aygıtları kesmeyi ayrı bir hat yerine belleğe yapılan bir yazma işlemiyle bildirir (MSI — Message Signaled Interrupts). Mikrodenetleyicilerde kesme temel yöntemdir. Bir buton, bir UART byte'ı, bir zamanlayıcı taşması veya ADC dönüşümünün bitmesi kesmeyle bildirilir. İşlemci boşken uyku moduna geçer ve pil ömrü uzar (ARM Cortex-M'deki NVIC, 13. hafta). "ISR'yi kısa tut, uzun işi ana programa bırak" kuralı işletim sistemlerinde "üst yarı / alt yarı" (top half / bottom half) ayrımı olarak geçer.</p>
 
 <h3>✍️ Çözümlü Örnekler</h3>
-<p>Örnek 3–6'daki register/bayrak tabloları, kod <b>Unicorn</b> (QEMU tabanlı x86 emülatörü, 16-bit gerçek mod) ile gerçekten çalıştırılarak üretildi. Unicorn yazılım kesmelerini IVT üzerinden kendisi işlemediği için 8086'nın kesme kabul sırası (FLAGS, CS, IP'nin itilmesi, IF/TF=0, IVT'den yükleme) küçük bir Python kancasıyla taklit edildi; IRET ise emülatörün kendisi tarafından çalıştırıldı.</p>
+<p>Örnek 3–6'daki register ve bayrak tabloları, kodların <b>Unicorn</b> (QEMU tabanlı x86 emülatörü, 16-bit gerçek mod) ile çalıştırılmasıyla üretildi. Unicorn yazılım kesmelerini IVT üzerinden kendisi işlemez. Bu yüzden 8086'nın kesme kabul sırası (FLAGS, CS, IP'nin itilmesi, IF/TF=0, IVT'den yükleme) küçük bir Python kancasıyla taklit edildi. IRET ise emülatörün kendisi tarafından çalıştırıldı.</p>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 1 — Vektör adresi hesaplama <span class="co-seviye">Kolay</span></div>
@@ -303,25 +303,25 @@ STI</code></pre>
     <tr><td>1Ch (kullanıcı zamanlayıcı kancası)</td><td>1Ch × 4 = 70h</td><td>0000:0070 – 0000:0073</td></tr>
   </table>
   <p>Ters yön: 70h ÷ 4 = 1Ch.</p>
-  <p class="co-sonuc"><b>Sonuç:</b> 84h, 40h, 08h, 70h; 0000:0070 → tip 1Ch.</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Onaltılık sayıyı ondalık gibi çarpmak: 1Ch × 4 için "1C × 4 = 4C" yazmak. Doğrusu 1Ch = 28, 28 × 4 = 112 = 70h. Emin değilseniz 4 ile çarpmayı iki kez sola kaydırma (×2 ×2) olarak düşünün: 1Ch → 38h → 70h.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> 84h, 40h, 08h, 70h. 0000:0070 adresi tip 1Ch'dir.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Onaltılık sayıyı ondalık gibi çarpmak. Örneğin "1C × 4 = 4C" yazmak yanlıştır. Doğrusu: 1Ch = 28, 28 × 4 = 112 = 70h. Emin değilseniz 4 ile çarpmayı iki kez sola kaydırma (×2, ×2) olarak düşünün: 1Ch → 38h → 70h.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 2 — IVT içeriğinden ISR adresi <span class="co-seviye">Kolay</span></div>
   <p><b>Soru:</b> Bir IBM PC'de 0000:0040h'tan başlayan 4 bayt sırasıyla <code>65 F0 00 F0</code>'dır. INT 10h'in ISR'si hangi segment:offset ve fiziksel adrestedir?</p>
   <ol>
-    <li>İlk word (little-endian) = IP: bayt 65h düşük, F0h yüksek → <b>IP = F065h</b>.</li>
-    <li>İkinci word = CS: 00h düşük, F0h yüksek → <b>CS = F000h</b>.</li>
+    <li>İlk word (little-endian) = IP: bayt 65h düşük, F0h yüksek. Yani <b>IP = F065h</b>.</li>
+    <li>İkinci word = CS: 00h düşük, F0h yüksek. Yani <b>CS = F000h</b>.</li>
     <li>Fiziksel adres = F000h × 16 + F065h = F0000h + F065h = <b>FF065h</b>.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> INT 10h ISR'si F000:F065'te (fiziksel FF065h, BIOS ROM bölgesi).</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Sırayı tersine çevirip CS'yi önce okumak (CS=65F0h gibi) ya da baytları "big-endian" birleştirmek (IP=65F0h). IVT'de <b>önce IP, sonra CS</b> durur ve her ikisi little-endian'dır.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> INT 10h ISR'si F000:F065'tedir. Fiziksel adresi FF065h'dir ve BIOS ROM bölgesindedir.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Sırayı tersine çevirip CS'yi önce okumak (CS=65F0h gibi). Baytları big-endian birleştirmek (IP=65F0h gibi). IVT'de <b>önce IP, sonra CS</b> durur. İkisi de little-endian'dır.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 3 — INT ve IRET sırasında yığın <span class="co-seviye">Orta</span></div>
-  <p><b>Soru:</b> Aşağıdaki kod CS=1000h, IP=0050h'tan başlıyor; IVT'de tip 60h'in vektörü 1000:005Dh (ISR = <code>INC BX / IRET</code>). <code>INT 60h</code>'den hemen sonra SP ve yığındaki 6 bayt ne olur? IRET'ten sonra CS:IP ve IF ne olur?</p>
+  <p><b>Soru:</b> Aşağıdaki kod CS=1000h, IP=0050h'tan başlıyor. IVT'de tip 60h'in vektörü 1000:005Dh'dir (ISR = <code>INC BX / IRET</code>). <code>INT 60h</code>'den hemen sonra SP ve yığındaki 6 bayt ne olur? IRET'ten sonra CS:IP ve IF ne olur?</p>
 <pre><code>      MOV AX,2000h
       MOV SS,AX
       MOV SP,0100h
@@ -340,14 +340,14 @@ ISR:  INC BX            ; 1000:005D
 <tr><td>5</td><td><code>NOP</code></td><td>1000h</td><td>005Ch</td><td>0100h</td><td>0001h</td><td>1</td><td>0</td><td>0</td><td>0</td></tr>
 </table></div>
   <ol>
-    <li><code>INT 60h</code> 2 bayt olduğundan dönüş adresi 0059h + 2 = <b>005Bh</b>.</li>
-    <li>FLAGS (0202h: yalnız IF ve her zaman 1 olan bit 1) → 2000:00FE; CS=1000h → 00FC; IP=005Bh → 00FA. SP = 0100h − 6 = <b>00FAh</b>.</li>
-    <li>IF ve TF temizlendi (tablo satır 2: IF=0). CS:IP ← IVT[180h] = 1000:005D.</li>
-    <li>IRET üç word'ü geri aldı: IP=005Bh, CS=1000h, FLAGS=0202h → IF yeniden 1, SP=0100h.</li>
+    <li><code>INT 60h</code> 2 bayttır. Dönüş adresi 0059h + 2 = <b>005Bh</b>.</li>
+    <li>FLAGS (0202h: yalnız IF ve her zaman 1 olan bit 1) → 2000:00FE. CS=1000h → 00FC. IP=005Bh → 00FA. SP = 0100h − 6 = <b>00FAh</b>.</li>
+    <li>IF ve TF temizlenir (tablo satır 2: IF=0). CS:IP ← IVT[180h] = 1000:005D.</li>
+    <li>IRET üç word'ü geri alır: IP=005Bh, CS=1000h, FLAGS=0202h. IF yeniden 1 olur ve SP=0100h olur.</li>
   </ol>
-  <p>Emülatörde 2000:00FA'dan itibaren okunan baytlar: <code>5B 00 00 10 02 02</code> = IP 005Bh, CS 1000h, FLAGS 0202h.</p>
-  <p class="co-sonuc"><b>Sonuç:</b> INT sonrası SP=00FAh; IRET sonrası CS:IP=1000:005B, SP=0100h, IF=1.</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Yığına INT komutunun <b>kendi</b> adresinin (0059h) itildiğini sanmak. İtilen adres, bir sonraki komutun adresidir; aksi halde IRET aynı INT'i sonsuza kadar tekrar çalıştırırdı.</p>
+  <p>Emülatörde 2000:00FA'dan itibaren okunan baytlar: <code>5B 00 00 10 02 02</code>. Bu değerler sırasıyla IP 005Bh, CS 1000h, FLAGS 0202h'dir.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> INT sonrası SP=00FAh. IRET sonrası CS:IP=1000:005B, SP=0100h ve IF=1.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Yığına INT komutunun <b>kendi</b> adresinin (0059h) itildiğini sanmak. İtilen adres, bir sonraki komutun adresidir. Aksi halde IRET aynı INT'i sonsuza kadar tekrar çalıştırırdı.</p>
 </div>
 
 <div class="cozum-ornek">
@@ -358,19 +358,19 @@ ISR:  INC BX            ; 1000:005D
 <tr><td>2</td><td><code>MOV BL,08h</code></td><td>1000h</td><td>0008h</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 </table></div>
   <ol>
-    <li><code>DIV BL</code> 8-bit bölmedir: AX ÷ BL, bölüm AL'ye, kalan AH'ye yazılmalı.</li>
-    <li>1000h ÷ 08h = 4096 ÷ 8 = 512 = <b>200h</b>. Bölüm 8 bite (en fazla FFh) sığmıyor.</li>
-    <li>İşlemci sonucu yazmaz, <b>tip 0</b> kesmesini üretir: FLAGS/CS/IP yığına, CS:IP ← [0000:0000] ve [0000:0002]. Emülatör de kesme numarası olarak 0 raporladı. DIV sonrası bayraklar tanımsızdır.</li>
+    <li><code>DIV BL</code> 8-bit bölmedir. AX ÷ BL işleminde bölüm AL'ye, kalan AH'ye yazılır.</li>
+    <li>1000h ÷ 08h = 4096 ÷ 8 = 512 = <b>200h</b>. Bölüm 8 bite (en fazla FFh) sığmaz.</li>
+    <li>İşlemci sonucu yazmaz. <b>Tip 0</b> kesmesini üretir: FLAGS/CS/IP yığına atılır, CS:IP ← [0000:0000] ve [0000:0002] yüklenir. Emülatör kesme numarası olarak 0 bildirdi. DIV sonrası bayraklar tanımsızdır.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> Bölüm taşması → tip 0 (bölme hatası), vektör 0000:0000–0003. Aynı kesme BL=0 olsaydı da oluşurdu.</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> "Bölen sıfır değil, o halde hata olmaz" demek. Bölme hatası <b>bölüm sığmadığında</b> da oluşur. Çözüm: 16-bit bölme kullanmak (<code>XOR DX,DX / MOV BX,8 / DIV BX</code> → AX=0200h). Ayrıca: 8086'da yığına itilen IP <b>DIV'den sonraki</b> komutu gösterir; 80286 ve sonrasında ise hatalı DIV komutunun kendisini gösterir (yeniden denenebilsin diye).</p>
+  <p class="co-sonuc"><b>Sonuç:</b> Bölüm taşması tip 0 (bölme hatası) üretir. Vektör 0000:0000–0003'tür. BL=0 olsaydı da aynı kesme oluşurdu.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> "Bölen sıfır değil, o halde hata olmaz" demek. Bölme hatası <b>bölüm sığmadığında</b> da oluşur. Çözüm: 16-bit bölme kullanmak (<code>XOR DX,DX / MOV BX,8 / DIV BX</code> → AX=0200h). Ayrıca: 8086'da yığına itilen IP, <b>DIV'den sonraki</b> komutu gösterir. 80286 ve sonrasında ise hatalı DIV komutunun kendisini gösterir. Böylece komut yeniden denenebilir.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 5 — 8259A: tip numarası, maske ve EOI <span class="co-seviye">Orta</span></div>
   <p><b>Soru:</b> PC'de 8259A taban vektörü 08h. (a) IRQ3'ün (COM2) tipi ve vektör adresi nedir? (b) IMR'nin şu anki değeri B8h iken <b>yalnızca</b> IRQ4'ü açan, diğer bitlere dokunmayan kodu yazın. (c) ISR sonunda EOI nasıl gönderilir?</p>
-  <p>(a) Tip = 08h + 3 = <b>0Bh</b>; vektör adresi = 0Bh × 4 = <b>2Ch</b> (0000:002C–002F).</p>
-  <p>(b)–(c) Oku–değiştir–yaz (read-modify-write) ve EOI; IN AL,21h emülatörde B8h döndürecek şekilde ayarlandı:</p>
+  <p>(a) Tip = 08h + 3 = <b>0Bh</b>. Vektör adresi = 0Bh × 4 = <b>2Ch</b> (0000:002C–002F).</p>
+  <p>(b)–(c) Oku-değiştir-yaz (read-modify-write) ve EOI. IN AL,21h emülatörde B8h döndürecek şekilde ayarlandı:</p>
   <div class="iz-wrap"><table class="iz"><tr><th>#</th><th>Komut</th><th>AL</th><th>CF</th><th>ZF</th><th>SF</th><th>OF</th><th>PF</th><th>AF</th></tr>
 <tr><td>1</td><td><code>IN AL,21h</code></td><td>B8h</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>2</td><td><code>AND AL,0EFh</code></td><td>A8h</td><td>0</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td></tr>
@@ -379,18 +379,18 @@ ISR:  INC BX            ; 1000:005D
 <tr><td>5</td><td><code>OUT 20h,AL</code></td><td>20h</td><td>0</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td></tr>
 </table></div>
   <ol>
-    <li>B8h = 1011 1000b → IRQ3, 4, 5, 7 maskeli.</li>
-    <li><code>AND AL,0EFh</code> (1110 1111b) yalnız bit 4'ü sıfırlar: 1010 1000b = <b>A8h</b>. AND her zaman CF=OF=0 yapar; SF=1 (bit 7=1), ZF=0, A8h'de üç adet 1 olduğundan PF=0.</li>
-    <li><code>OUT 21h,AL</code> → yeni IMR=A8h (emülatörün port kaydı: 21h ← A8h).</li>
-    <li><code>MOV AL,20h / OUT 20h,AL</code> → OCW2 = non-specific EOI (port 20h ← 20h).</li>
+    <li>B8h = 1011 1000b. IRQ3, 4, 5 ve 7 maskelidir.</li>
+    <li><code>AND AL,0EFh</code> (1110 1111b) yalnız bit 4'ü sıfırlar: 1010 1000b = <b>A8h</b>. AND her zaman CF=OF=0 yapar. SF=1 (bit 7=1), ZF=0. A8h'de üç adet 1 olduğu için PF=0.</li>
+    <li><code>OUT 21h,AL</code> ile yeni IMR=A8h yazılır (emülatörün port kaydı: 21h ← A8h).</li>
+    <li><code>MOV AL,20h / OUT 20h,AL</code> ile OCW2 = non-specific EOI gönderilir (port 20h ← 20h).</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> (a) 0Bh, 0000:002Ch; (b) IMR B8h → A8h; (c) port 20h'ye 20h.</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Maskeyi "1 = açık" sanmak ya da doğrudan <code>MOV AL,0EFh / OUT 21h,AL</code> yazıp diğer IRQ'ların ayarını bozmak. 8259A'da <b>1 = maskeli (kapalı)</b>; tek bit değiştirmek için oku-değiştir-yaz kullanılır.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> (a) 0Bh, 0000:002Ch. (b) IMR B8h → A8h. (c) Port 20h'ye 20h yazılır.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Maskeyi "1 = açık" sanmak. Ya da doğrudan <code>MOV AL,0EFh / OUT 21h,AL</code> yazıp diğer IRQ'ların ayarını bozmak. 8259A'da <b>1 = maskeli (kapalı)</b>. Tek bit değiştirmek için oku-değiştir-yaz kullanılır.</p>
 </div>
 
 <div class="cozum-ornek">
   <div class="co-baslik">Örnek 6 — Zamanlayıcı ISR'si: 32-bit tik sayacı ve CPU yükü <span class="co-seviye">Zor</span></div>
-  <p><b>Soru:</b> PC'de zamanlayıcı kesmesi (IRQ0, tip 08h) 1 193 182 Hz'lik saatin 65536'ya bölünmesiyle üretilir. (a) Kesme frekansı ve 10 saniyedeki tik sayısı nedir? (b) 16-bitlik bir sayaç kaç saniyede taşar? (c) Aşağıdaki 32-bitlik sayaç ISR parçası, SAYAC = 0012:FFFFh iken nasıl çalışır (başlangıçta CF=1)? (d) ISR gövdesi 100 saat çevrimi sürerse 5 MHz'lik 8086'da CPU yükü nedir? Kesme 1 kHz'e çıkarılsa?</p>
+  <p><b>Soru:</b> PC'de zamanlayıcı kesmesi (IRQ0, tip 08h) 1 193 182 Hz'lik saatin 65536'ya bölünmesiyle üretilir. (a) Kesme frekansı ve 10 saniyedeki tik sayısı nedir? (b) 16-bitlik bir sayaç kaç saniyede taşar? (c) Aşağıdaki 32-bitlik sayaç ISR parçası, SAYAC = 0012:FFFFh iken nasıl çalışır (başlangıçta CF=1)? (d) ISR gövdesi 100 saat çevrimi sürerse 5 MHz'lik 8086'da CPU yükü nedir? Kesme 1 kHz'e çıkarılsa ne olur?</p>
 <pre><code>        INC WORD PTR CS:[SAYAC]      ; düşük word
         JNZ SON
         INC WORD PTR CS:[SAYAC+2]    ; yüksek word
@@ -402,17 +402,17 @@ SAYAC   DW 0FFFFh, 0012h</code></pre>
 <tr><td>3</td><td><code>INC WORD PTR CS:[SAYAC+2]</code></td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 </table></div>
   <ol>
-    <li>(a) f = 1 193 182 / 65 536 ≈ <b>18,2065 Hz</b>; 10 s → 182,07 ≈ <b>182 tik</b>.</li>
-    <li>(b) 65 536 / 18,2065 ≈ <b>3599,6 s</b> ≈ 1 saat → 16 bit yetmez, BIOS da 32-bit sayaç tutar.</li>
-    <li>(c) İlk INC: FFFFh → 0000h; ZF=1, PF=1 (düşük bayt 00h), AF=1 (bit 3'ten elde), SF=0, OF=0. <b>CF=1 değişmedi</b> — INC/DEC CF'yi etkilemez. JNZ atlamadı (ZF=1), yüksek word 0012h → 0013h (ZF=0, PF=0 çünkü 13h'te üç adet 1). Bellekteki sayaç: <b>0013:0000h</b>.</li>
-    <li>(d) Bir kesmenin maliyeti ≈ INT kabulü 51 + IRET 32 + gövde 100 = 183 çevrim (8259A'lı donanım kesmesinde INTA döngüsü biraz daha ekler). 18,2065 × 183 ≈ 3332 çevrim/s → 3332 / 5 000 000 ≈ <b>%0,067</b>. 1 kHz'de 183 000 çevrim/s → <b>%3,7</b>.</li>
+    <li>(a) f = 1 193 182 / 65 536 ≈ <b>18,2065 Hz</b>. 10 saniyede 182,07 ≈ <b>182 tik</b> oluşur.</li>
+    <li>(b) 65 536 / 18,2065 ≈ <b>3599,6 s</b>, yani yaklaşık 1 saat. 16 bit yetmez. Bu yüzden BIOS 32-bit sayaç tutar.</li>
+    <li>(c) İlk INC: FFFFh → 0000h. ZF=1, PF=1 (düşük bayt 00h), AF=1 (bit 3'ten elde), SF=0, OF=0. <b>CF=1 değişmedi.</b> INC ve DEC, CF'yi etkilemez. JNZ atlamadı (ZF=1). Yüksek word 0012h → 0013h olur (ZF=0, PF=0, çünkü 13h'te üç adet 1 vardır). Bellekteki sayaç: <b>0013:0000h</b>.</li>
+    <li>(d) Bir kesmenin maliyeti ≈ INT kabulü 51 + IRET 32 + gövde 100 = 183 çevrim. Donanım kesmesinde INTA döngüsü biraz daha ekler. 18,2065 × 183 ≈ 3332 çevrim/s. 3332 / 5 000 000 ≈ <b>%0,067</b>. 1 kHz'de 183 000 çevrim/s olur, yani <b>%3,7</b>.</li>
   </ol>
-  <p class="co-sonuc"><b>Sonuç:</b> 18,2 Hz, 182 tik, ≈ 1 saatte taşma; sayaç 0013:0000h olur; yük %0,067 (1 kHz'de %3,7).</p>
-  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Taşmayı <code>JNC</code> ile yakalamaya çalışmak. INC, CF'ye dokunmaz; taşma ZF ile (sonuç 0) anlaşılır. Ya da <code>ADD WORD PTR [SAYAC],1 / ADC WORD PTR [SAYAC+2],0</code> kullanılır.</p>
+  <p class="co-sonuc"><b>Sonuç:</b> 18,2 Hz, 182 tik, yaklaşık 1 saatte taşma. Sayaç 0013:0000h olur. Yük %0,067'dir. 1 kHz'de yük %3,7'dir.</p>
+  <p class="co-ipucu"><b>⚠️ Sık hata:</b> Taşmayı <code>JNC</code> ile yakalamaya çalışmak. INC, CF'ye dokunmaz. Taşma ZF ile anlaşılır (sonuç 0). Ya da <code>ADD WORD PTR [SAYAC],1 / ADC WORD PTR [SAYAC+2],0</code> kullanılır.</p>
 </div>
 
 <h3>🧪 Laboratuvar: Kendi INT 60h servisini kur</h3>
-<div class="lab-kutu"><b>Araç:</b> emu8086 ya da DOSBox + MASM/TASM. Program, kullanıcıya açık tip 60h için bir ISR kurar, eski vektörü saklar, kesmeyi bir döngüde 3 kez çağırır ve çıkmadan önce eski vektörü geri yükler. emu8086'da <i>emulate → single step</i> ile <code>INT 60h</code>'de SP'nin 6 azaldığını, <i>aux → memory</i> penceresinde 0000:0180 adresindeki 4 baytın değiştiğini izleyin.</div>
+<div class="lab-kutu"><b>Araç:</b> emu8086 ya da DOSBox + MASM/TASM. Program, kullanıcıya açık tip 60h için bir ISR kurar. Eski vektörü saklar, kesmeyi bir döngüde 3 kez çağırır ve çıkmadan önce eski vektörü geri yükler. emu8086'da <i>emulate → single step</i> ile <code>INT 60h</code> sırasında SP'nin 6 azaldığını izleyin. <i>aux → memory</i> penceresinde 0000:0180 adresindeki 4 baytın değiştiğini görün.</div>
 <pre><code>.MODEL SMALL
 .STACK 100h
 .DATA
@@ -470,8 +470,8 @@ ISR60   PROC FAR
         IRET
 ISR60   ENDP
 END MAIN</code></pre>
-<p><b>Beklenen çıktı:</b> "INT 60h servisi calisti!" satırı 3 kez. Program, INT 21h çağrıları küçük bir DOS taklidiyle (AH=09h, 25h, 35h, 4Ch) Unicorn üzerinde çalıştırılarak denendi: 3 satır basıldı ve çıkışta 0000:0180'deki vektör başlangıç değerine geri döndü.</p>
-<p><b>Deneyin:</b> (1) ISR'deki <code>PUSH/POP</code>'ları silin ve <code>LOOP</code>'un hâlâ 3 kez dönüp dönmediğine bakın (AX ve DX bozulur; CX'e dokunulmadığı için döngü sürer, ama başka bir programda register kaybı fark edilmez hatalara yol açar). (2) <code>IRET</code> yerine <code>RET</code> yazın: yığında FLAGS kalır ve SP her çağrıda 2 bayt kayar.</p>
+<p><b>Beklenen çıktı:</b> "INT 60h servisi calisti!" satırı 3 kez basılır. Program, INT 21h çağrılarını küçük bir DOS taklidiyle (AH=09h, 25h, 35h, 4Ch) Unicorn üzerinde denedi. 3 satır basıldı. Çıkışta 0000:0180'deki vektör başlangıç değerine döndü.</p>
+<p><b>Deneyin:</b> (1) ISR'deki <code>PUSH/POP</code> komutlarını silin. LOOP'un hâlâ 3 kez dönüp dönmediğine bakın. AX ve DX bozulur. CX'e dokunulmadığı için döngü sürer. Ama başka bir programda register kaybı fark edilmez ve hatalara yol açar. (2) <code>IRET</code> yerine <code>RET</code> yazın. Yığında FLAGS kalır ve SP her çağrıda 2 bayt kayar.</p>
 
 <h3>📝 Alıştırmalar</h3>
 <ol>
@@ -480,33 +480,33 @@ END MAIN</code></pre>
   <li>0000:0084'ten itibaren bayt değerleri <code>A0 14 2B 01</code>. INT 21h servisinin fiziksel adresi nedir?
     <details><summary><b>Cevabı göster</b></summary>IP = 14A0h, CS = 012Bh → 012B0h + 14A0h = <b>02750h</b>.</details></li>
   <li>SS=3000h, SP=0200h iken bir donanım kesmesi kabul ediliyor. Kabulden sonra SP kaçtır ve CS hangi fiziksel adrese yazılmıştır?
-    <details><summary><b>Cevabı göster</b></summary>SP = 0200h − 6 = 01FAh. Sıra FLAGS (01FEh), CS (01FCh), IP (01FAh) → CS 30000h + 01FCh = <b>301FCh</b>'ye yazılır.</details></li>
+    <details><summary><b>Cevabı göster</b></summary>SP = 0200h − 6 = 01FAh. Sıra FLAGS (01FEh), CS (01FCh), IP (01FAh). CS 30000h + 01FCh = <b>301FCh</b>'ye yazılır.</details></li>
   <li>IF=0 iken hangi kesmeler yine de işlenir?
     <details><summary><b>Cevabı göster</b></summary>NMI, tüm <code>INT n</code> yazılım kesmeleri ve istisnalar (bölme hatası, INTO, TF=1 ise tek adım). IF yalnızca INTR pinini maskeler.</details></li>
   <li>8259A'da ICW2 = 70h ise IR5'in tipi ve vektör adresi nedir? (PC/AT'deki ikinci PIC bu tabanı kullanır.)
-    <details><summary><b>Cevabı göster</b></summary>Tip = 70h + 5 = 75h; vektör adresi 75h × 4 = <b>1D4h</b> (0000:01D4).</details></li>
+    <details><summary><b>Cevabı göster</b></summary>Tip = 70h + 5 = 75h. Vektör adresi 75h × 4 = <b>1D4h</b> (0000:01D4).</details></li>
   <li>Yalnızca IRQ0 (zamanlayıcı), IRQ1 (klavye) ve IRQ6 (disket) açık olacak şekilde OCW1 değeri nedir?
     <details><summary><b>Cevabı göster</b></summary>Açık bitler 0, diğerleri 1: bit7..0 = 1 0 1 1 1 1 0 0 = <b>BCh</b>. <code>MOV AL,0BCh / OUT 21h,AL</code>.</details></li>
   <li><code>MOV AL,7Fh / ADD AL,1 / INTO</code> çalışınca ne olur?
-    <details><summary><b>Cevabı göster</b></summary>7Fh + 1 = 80h: iki pozitif sayının toplamı negatif çıktı → OF=1. INTO, OF=1 olduğu için tip 4 kesmesini üretir (vektör 0000:0010).</details></li>
+    <details><summary><b>Cevabı göster</b></summary>7Fh + 1 = 80h. İki pozitif sayının toplamı negatif çıktı, yani OF=1. INTO, OF=1 olduğu için tip 4 kesmesini üretir (vektör 0000:0010).</details></li>
   <li>Bir donanım ISR'sinde EOI gönderilmezse ne gözlenir?
-    <details><summary><b>Cevabı göster</b></summary>8259A, o IRQ'nun hâlâ serviste olduğunu sanır (ISR bit'i 1 kalır); aynı ve daha düşük öncelikli IRQ'lar bir daha iletilmez. Ör. zamanlayıcı ISR'si EOI göndermezse saat donar, klavye de çalışmaz.</details></li>
+    <details><summary><b>Cevabı göster</b></summary>8259A, o IRQ'nun hâlâ serviste olduğunu varsayar (ISR biti 1 kalır). Aynı ve daha düşük öncelikli IRQ'lar bir daha iletilmez. Örneğin zamanlayıcı ISR'si EOI göndermezse saat durur ve klavye de çalışmaz.</details></li>
 </ol>
 
 <div class="ozet-kutu"><b>📋 Özet:</b>
 <ul>
-  <li>Kesme türleri: donanım (INTR maskelenebilir, NMI maskelenemez), yazılım (<code>INT n</code>), istisna (tip 0 bölme, 1 tek adım, 4 INTO).</li>
-  <li>IVT: 00000h–003FFh, 256 × 4 bayt; tip n'nin vektörü 0000:(4n) — önce IP, sonra CS.</li>
-  <li>Kabul sırası: FLAGS itilir → IF=TF=0 → CS ve IP itilir → IVT'den CS:IP yüklenir. IRET bunları ters sırada alır (SP+6).</li>
-  <li>Öncelik: bölme hatası/INT/INTO → NMI → INTR → tek adım.</li>
-  <li>8259A: 8 IRQ'yu toplar; ICW2 taban tipi belirler (PC'de 08h), OCW1 maskedir (1 = kapalı), EOI = port 20h'ye 20h.</li>
-  <li>ISR: register'ları sakla, kısa tut, EOI gönder, IRET ile dön; vektörü DOS altında AH=35h/25h ile al/kur.</li>
+  <li>Kesme türleri: donanım (INTR maskelenebilir, NMI maskelenemez), yazılım (<code>INT n</code>), istisna (tip 0 bölme, tip 1 tek adım, tip 4 INTO).</li>
+  <li>IVT: 00000h–003FFh, 256 × 4 bayt. Tip n'nin vektörü 0000:(4n) adresindedir. Önce IP, sonra CS gelir.</li>
+  <li>Kabul sırası: FLAGS itilir, IF=TF=0 yapılır, CS ve IP itilir, IVT'den CS:IP yüklenir. IRET bunları ters sırada alır (SP+6).</li>
+  <li>Öncelik: bölme hatası/INT/INTO, NMI, INTR, tek adım.</li>
+  <li>8259A: 8 IRQ'yu toplar. ICW2 taban tipi belirler (PC'de 08h). OCW1 maskedir (1 = kapalı). EOI, port 20h'ye 20h yazılarak gönderilir.</li>
+  <li>ISR: register'ları sakla, kısa tut, EOI gönder, IRET ile dön. DOS altında vektörü AH=35h ile al, AH=25h ile kur.</li>
 </ul>
 </div>
 
 <div class="ders-nav"><a href="/blog/mikro/data10/">← Önceki: String Komutları ve DOS/BIOS Servisleri</a><a href="/blog/mikro/">📚 Ders ana sayfası</a><a href="/blog/mikro/data12/">Sonraki: Giriş/Çıkış Arayüzü ve Çevre Birimleri →</a></div>
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

@@ -88,9 +88,7 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> Buffer overflow, bir programın ayrılan bellek alanının dışına yazmasıdır. C/C++'ın bellek yönetimi
-sisteminden ötürü hâlâ en yaygın düşük seviye açıktır. Modern mitigasyonlarla (ASLR, DEP, Stack Canary) zor
-hâle geldi ama CVE'lerin büyük kısmı hâlâ memory corruption'dan gelir.
+<b>Özet:</b> Buffer overflow (tampon taşması), bir programın ayrılmış bellek alanının dışına yazmasıdır. C ve C++ bellek yönetimi nedeniyle bu hâlâ en yaygın düşük seviyeli açıktır. Modern korumalar (ASLR, DEP, stack canary) bu açığı zorlaştırdı. Ama CVE'lerin büyük kısmı hâlâ bellek bozulmasından (memory corruption) gelir.
 </div>
 
 <div class="viz-card">
@@ -120,25 +118,15 @@ hâle geldi ama CVE'lerin büyük kısmı hâlâ memory corruption'dan gelir.
 └──────────────────────┘ Düşük adresler</pre>
 
 <h2>Stack Nasıl Çalışır?</h2>
-Her fonksiyon çağrısında stack'e bir <b>stack frame</b> push edilir:
+Her fonksiyon çağrısında stack'e bir <b>stack frame</b> eklenir:
 <ul>
   <li>Parametreler</li>
-  <li>Return address (çağıran fonksiyona geri dönüş adresi)</li>
+  <li>Return address (çağıran fonksiyona dönüş adresi)</li>
   <li>Saved base pointer (önceki frame)</li>
   <li>Yerel değişkenler</li>
 </ul>
-<p><b>Sezgi:</b> Stack'i üst üste konan tabaklara benzetebilirsiniz: her fonksiyon çağrısı yığının üstüne yeni bir
-tabak (frame) koyar, fonksiyon bitince en üstteki tabak kaldırılır. Sorun, bir frame'in içinde <b>veri</b> (kullanıcının
-gönderdiği metni tutan buffer) ile <b>kontrol bilgisinin</b> (fonksiyon bitince nereye dönüleceğini söyleyen return
-address) yan yana durmasıdır. x86/x86-64'te stack aşağı doğru (düşük adreslere) büyür, ama bir dizi düşük adresten
-yüksek adrese doğru doldurulur; bu yüzden buffer'ın sonunu aşan yazma, kendisinden "önce" konmuş kontrol bilgisinin
-üzerine düşer. Benzetmeyle: bir formdaki "Açıklama" kutusuna sığmayan yazı, kutunun altındaki "Teslimat adresi"
-satırının üzerine taşıyorsa, uzun bir açıklama yazan herkes paketin nereye gideceğini değiştirebilir.</p>
-<p><b>Neden C'de bu mümkün?</b> C ve C++, bir dizinin uzunluğunu dizinin yanında saklamaz ve <code>strcpy</code> gibi
-fonksiyonlar hedefin ne kadar büyük olduğunu bilmeden kaynak bitene kadar kopyalar. Bu tercih, 1970'lerin kısıtlı
-donanımında hız ve basitlik içindi; bedeli ise sınır kontrolünün tamamen programcıya bırakılmasıdır. Java, C#, Go,
-Python veya Rust'ta aynı hatalı kod bir istisna (exception) ya da kontrollü bir çökmeyle sonuçlanır; bellekte rastgele
-yere yazma gerçekleşmez. Bu dersteki savunmaların tamamı bu temel eksikliği farklı katmanlarda telafi etmeye çalışır.</p>
+<p><b>Temel fikir:</b> Stack bir yığın gibi çalışır. Her fonksiyon çağrısı yeni bir frame ekler. Fonksiyon bitince en üstteki frame kaldırılır. Sorun, bir frame içinde <b>veri</b> ile <b>kontrol bilgisinin</b> yan yana durmasıdır. Veri, kullanıcının gönderdiği metni tutan buffer'dır. Kontrol bilgisi ise fonksiyon bitince nereye dönüleceğini söyleyen return address'tir. x86 ve x86-64'te stack yüksek adresten düşük adrese doğru büyür. Ama buffer düşük adresten yükseğe doğru doldurulur. Bu yüzden buffer'ın sonunu aşan yazma, daha önce yerleşmiş kontrol bilgisinin üzerine düşer.</p>
+<p><b>Neden C'de bu mümkün?</b> C ve C++, bir dizinin uzunluğunu dizinin yanında saklamaz. <code>strcpy</code> gibi fonksiyonlar hedefin boyutunu bilmeden kaynak bitene kadar kopyalar. Bu tercih, 1970'lerin kısıtlı donanımında hız ve sadelik için yapıldı. Bedeli, sınır kontrolünün tamamen programcıya bırakılmasıdır. Java, C#, Go, Python ve Rust'ta aynı hatalı kod bir istisna (exception) veya kontrollü bir çökme ile sonuçlanır. Bellekte rastgele yere yazma gerçekleşmez. Bu dersteki savunmaların tamamı bu temel eksikliği farklı katmanlarda telafi etmeye çalışır.</p>
 
 <h2>Klasik Stack Buffer Overflow</h2>
 <pre>#include &lt;stdio.h&gt;
@@ -155,15 +143,14 @@ int main(int argc, char *argv[]) {
     return 0;
 }</pre>
 
-Eğer <code>input</code> 16 bayttan uzun ise, <code>strcpy</code> buffer'ın sınırını aşar ve yazmaya devam
-eder. Stack'teki <b>return address</b>'i overwrite edebilir.
+Eğer <code>input</code> 16 bayttan uzunsa, <code>strcpy</code> buffer'ın sınırını aşar ve yazmaya devam eder. Stack'teki <b>return address</b> değerinin üzerine yazabilir.
 
 <h3>Exploit Mantığı</h3>
 <ol>
-  <li>Saldırgan buffer'ı doldurur</li>
-  <li>Return address'i kendi shellcode'una veya başka bir adrese yönlendirir</li>
-  <li>Fonksiyon döndüğünde CPU saldırganın belirlediği adrese atlar</li>
-  <li>Shellcode çalışır → code execution</li>
+  <li>Saldırgan buffer'ı doldurur.</li>
+  <li>Return address'i kendi shellcode'una veya başka bir adrese yönlendirir.</li>
+  <li>Fonksiyon döndüğünde CPU, saldırganın belirlediği adrese atlar.</li>
+  <li>Shellcode çalışır. Bu code execution'dır.</li>
 </ol>
 
 <h3>Örnek Payload Yapısı</h3>
@@ -172,46 +159,36 @@ eder. Stack'teki <b>return address</b>'i overwrite edebilir.
  Landing zone           Exec edilecek   Buffer overflow
                                         ile overwrite</pre>
 
-<h2>Modern Mitigasyonlar</h2>
+<h2>Modern Korumalar</h2>
 
 <h3>1) Stack Canary (Stack Cookie)</h3>
 <div class="info-box">
-Fonksiyon başında stack'e rastgele bir değer ("canary") konulur. Fonksiyon sonunda bu değer değişmiş mi kontrol
-edilir. Değişmişse — buffer overflow — program crash eder.
+Fonksiyon başında stack'e rastgele bir değer (canary) konur. Fonksiyon sonunda bu değer kontrol edilir. Değiştiyse buffer overflow olmuştur ve program çöker.
 </div>
 
 <pre># gcc otomatik ekler (genelde)
 gcc -fstack-protector-strong prog.c</pre>
 
 <h3>2) DEP / NX (Data Execution Prevention)</h3>
-Stack ve heap <b>çalıştırılamaz</b> (NX — No eXecute). Saldırgan shellcode'u stack'e koysa bile CPU çalıştırmaz.
+Stack ve heap <b>çalıştırılamaz</b> (NX: No eXecute). Saldırgan shellcode'u stack'e koysa bile CPU onu çalıştırmaz.
 
 <h3>3) ASLR (Address Space Layout Randomization)</h3>
-Her program çalıştırıldığında stack, heap, library'ler <b>rastgele</b> adreslere yüklenir. Saldırgan sabit bir
-adresi hedefleyemez.
+Her çalıştırmada stack, heap ve kütüphaneler <b>rastgele</b> adreslere yüklenir. Saldırgan sabit bir adresi hedefleyemez.
 
 <h3>4) PIE (Position Independent Executable)</h3>
-Executable'ın kendisi bile rastgele adrese yüklenir. ASLR'ı tamamlar.
+Çalıştırılabilir dosyanın kendisi de rastgele adrese yüklenir. ASLR'ı tamamlar.
 
 <h3>5) RELRO (Relocation Read-Only)</h3>
-GOT (Global Offset Table) yazılamaz yapılır (Full RELRO: <code>-Wl,-z,relro,-z,now</code>; Partial RELRO'da GOT yazılabilir kalır).
+GOT (Global Offset Table) yazılamaz yapılır. Full RELRO için <code>-Wl,-z,relro,-z,now</code> kullanın. Partial RELRO'da GOT yazılabilir kalır.
 
 <h3>6) FORTIFY_SOURCE</h3>
-Compile zamanında <code>strcpy</code>, <code>memcpy</code> gibi fonksiyonlara sınır kontrolü eklenir.
+Derleme zamanında <code>strcpy</code>, <code>memcpy</code> gibi fonksiyonlara sınır kontrolü eklenir.
 
-<p><b>Mitigasyonlar neden birlikte kullanılır?</b> Her biri saldırı zincirinin farklı bir halkasını kırar ve tek
-başına aşılabilir: canary sıralı taşmayı yakalar ama sızdırılabilir; NX veriyi kod olarak çalıştırmayı engeller ama
-mevcut kodun yeniden kullanılmasını (ROP) engellemez; ASLR adresleri gizler ama bir bilgi sızıntısı adresleri ortaya
-çıkarabilir. Hepsi açıkken saldırganın aynı anda birkaç ayrı zayıflığı bulup birleştirmesi gerekir; bu da
-istismarın maliyetini ve başarısızlık olasılığını büyük ölçüde artırır. Ders 1'deki derinlemesine savunma ilkesinin
-düşük seviyedeki karşılığı budur. Savunmacı açısından pratik sonuç basittir: modern derleyicilerin ve işletim
-sistemlerinin bu korumaları varsayılan olarak açtığından emin olun ve eski derleme betiklerinde kapatılmış olanları
-(<code>-fno-stack-protector</code>, <code>-z execstack</code>) kod incelemesinde arayın.</p>
+<p><b>Korumalar neden birlikte kullanılır?</b> Her koruma saldırı zincirinin bir halkasını kırar. Tek başına aşılabilir. Canary sıralı taşmayı yakalar ama sızdırılabilir. NX veriyi kod olarak çalıştırmayı engeller ama mevcut kodun yeniden kullanılmasını (ROP) engellemez. ASLR adresleri gizler ama bir bilgi sızıntısı adresleri ortaya çıkarabilir. Hepsi açıkken saldırgan birkaç ayrı zayıflığı bulup birleştirmek zorundadır. Bu, istismarın maliyetini ve başarısızlık olasılığını büyük ölçüde artırır. Ders 1'deki derinlemesine savunma ilkesinin düşük seviyedeki karşılığı budur. Savunmacı için pratik sonuç basittir: Modern derleyici ve işletim sistemi korumalarını açık tutun. Eski derleme betiklerinde kapatılmış olanları (<code>-fno-stack-protector</code>, <code>-z execstack</code>) kod incelemesinde arayın.</p>
 
 <h2>ROP — Return-Oriented Programming</h2>
 <div class="info-box">
-DEP/NX ile shellcode çalıştırılamıyor. Çözüm: <b>Mevcut kod parçalarını</b> birleştirmek. ROP, program içindeki
-küçük "gadget"lardan (return ile biten kısa instrüksiyon dizileri) zincirleme kullanıma dayanır.
+DEP/NX ile shellcode çalıştırılamaz. Çözüm, <b>mevcut kod parçalarını</b> birleştirmektir. ROP, program içindeki küçük "gadget"lara dayanır. Gadget, return ile biten kısa komut dizisidir.
 </div>
 
 <h3>ROP Gadget Örneği</h3>
@@ -236,27 +213,25 @@ gadget3: syscall; ret        # syscall çağır
 <pre>char *buf = malloc(16);
 strcpy(buf, user_input);    // overflow</pre>
 
-Stack overflow'dan farklı olarak heap metadata'sını (free chunks, size) bozar. Modern allocator'lar (glibc
-malloc, jemalloc) bunu zor hâle getirdi ama hâlâ exploitable.
+Stack overflow'dan farklı olarak heap overflow, heap metadata'sını (free chunk'lar, boyut bilgisi) bozar. Modern allocator'lar (glibc malloc, jemalloc) bunu zorlaştırdı. Ama yine de istismar edilebilir.
 
 <h3>Use-After-Free (UAF)</h3>
-Free edilmiş pointer kullanmaya devam etmek:
+Serbest bırakılmış (free edilmiş) bir pointer'ı kullanmaya devam etmek:
 <pre>char *p = malloc(16);
 free(p);
 strcpy(p, "data");    // UAF — başka bir malloc bu adresi kullanmış olabilir</pre>
 
-Saldırgan bu belleği kendi kontrollü verisiyle doldurup object injection yapabilir. Tarayıcı exploit'lerinin
-çoğu UAF'tır.
+Saldırgan bu belleği kendi verisiyle doldurabilir ve nesne enjeksiyonu yapabilir. Tarayıcı istismarlarının çoğu UAF'tır.
 
 <h3>Double Free</h3>
 <pre>free(p);
-free(p);    // çökebilir veya exploit edilebilir</pre>
+free(p);    // çökebilir veya istismar edilebilir</pre>
 
 <h3>Format String Bug</h3>
 <pre>printf(user_input);    // YANLIS
 printf("%s", user_input);    // DOGRU</pre>
 
-<code>%n</code> formatı ile belleğe yazma, <code>%x</code> ile bellek okuma mümkün.
+<code>%n</code> formatı ile belleğe yazma, <code>%x</code> ile bellek okuma mümkündür.
 
 <h2>Integer Overflow</h2>
 <pre>unsigned int size = user_input;    // 4294967290 girdi
@@ -265,8 +240,7 @@ memcpy(buf, source, size);         // 4 milyar bayt kopyala → crash</pre>
 
 <h2>Pratik Exploit Örneği</h2>
 <div class="warn-box">
-<b>Uyarı:</b> Bu teknikler sadece <b>size ait</b> veya izinli ortamlarda (CTF, Hack The Box, kendi VM'niz)
-kullanılmalıdır.
+<b>Dikkat:</b> Bu teknikleri yalnızca size ait veya izinli ortamlarda (CTF, Hack The Box, kendi sanal makineniz) kullanın.
 </div>
 
 <h3>GDB ile Debug</h3>
@@ -322,7 +296,7 @@ printf(buf);    // format string bug
 
 <h2>Savunma: Güvenli C/C++</h2>
 <div class="info-box">
-Modern C/C++'da buffer overflow'u engellemenin yolu güvenli API kullanmak:
+Modern C/C++'ta buffer overflow'u önlemenin yolu güvenli API kullanmaktır:
 </div>
 
 <table>
@@ -346,10 +320,9 @@ auto ptr = std::make_unique&lt;int&gt;(42);
 std::array&lt;int, 10&gt; arr;
 std::vector&lt;int&gt; vec(10);</pre>
 
-<h2>Memory-Safe Diller — Çözüm</h2>
+<h2>Bellek Güvenli Diller — Çözüm</h2>
 <div class="info-box">
-Microsoft ve Google araştırmaları, güvenlik açıklarının <b>%70</b>'inin memory safety hatalarından geldiğini
-gösterdi. Bu yüzden Rust, Go, C#, Swift gibi memory-safe diller tercih ediliyor.
+Microsoft ve Google araştırmaları, güvenlik açıklarının <b>%70</b>'inin bellek güvenliği (memory-safety) hatalarından geldiğini gösterdi. Bu yüzden Rust, Go, C#, Swift gibi bellek güvenli diller tercih ediliyor.
 </div>
 
 <h3>Rust</h3>
@@ -360,13 +333,11 @@ gösterdi. Bu yüzden Rust, Go, C#, Swift gibi memory-safe diller tercih ediliyo
     // Safe Rust'ta buffer overflow olmaz — sınırlar kontrol edilir (unsafe blokları hariç)
 }</pre>
 
-ABD Beyaz Saray Ulusal Siber Direktörlüğü (ONCD) Şubat 2024 raporunda ve CISA yol haritalarında yazılım üreticilerine
-memory-safe dillere geçmeyi <b>şiddetle önerdi</b> (yasal bir zorunluluk değil, güçlü bir politika yönlendirmesi).
+ABD Beyaz Saray Ulusal Siber Direktörlüğü (ONCD) Şubat 2024 raporunda ve CISA yol haritalarında, yazılım üreticilerine bellek güvenli dillere geçmeyi <b>şiddetle önerdi</b>. Bu yasal bir zorunluluk değil, güçlü bir politika yönlendirmesidir.
 
-<h2>Fuzzing — Memory Corruption Avcılığı</h2>
+<h2>Fuzzing — Bellek Bozulması Avcılığı</h2>
 <div class="info-box">
-<b>Fuzzing</b>, bir programa rastgele/anomali girdiler verip crash beklemek. Modern fuzzing (AFL, libFuzzer)
-son 10 yılda binlerce memory corruption açığı buldu.
+<b>Fuzzing</b>, bir programa rastgele veya anormal girdiler verip çökme beklemektir. Modern fuzzing (AFL, libFuzzer) son 10 yılda binlerce bellek bozulması açığı buldu.
 </div>
 
 <pre># AFL++ ile
@@ -377,7 +348,7 @@ afl-fuzz -i inputs -o outputs ./target
 clang -fsanitize=fuzzer,address target.c -o fuzz
 ./fuzz</pre>
 
-<h2>Sanitizers — Debug Araçları</h2>
+<h2>Sanitizers — Hata Ayıklama Araçları</h2>
 <pre># AddressSanitizer — memory corruption tespiti
 gcc -fsanitize=address prog.c
 ./a.out   # detaylı hata raporu verir
@@ -394,28 +365,25 @@ gcc -fsanitize=thread prog.c</pre>
 <h2>Önemli CVE'ler</h2>
 <ul>
   <li><b>Heartbleed</b> (2014): OpenSSL buffer over-read</li>
-  <li><b>EternalBlue</b> (2017): SMBv1 buffer overflow → WannaCry</li>
-  <li><b>Log4Shell</b> (2021): JNDI injection (buffer değil ama RCE)</li>
-  <li><b>Pegasus iMessage</b>: iMessage'da integer overflow, sıfır-tıklama</li>
+  <li><b>EternalBlue</b> (2017): SMBv1 buffer overflow, WannaCry'nin yayılma yolu</li>
+  <li><b>Log4Shell</b> (2021): JNDI injection (buffer açığı değil, ama uzaktan kod çalıştırma)</li>
+  <li><b>Pegasus iMessage</b>: iMessage'da integer overflow, sıfır tıklama (zero-click)</li>
   <li><b>BlueKeep</b> (2019): RDP UAF</li>
 </ul>
 
 <div class="tip-box">
-<b>İpucu:</b> Modern mitigasyonlar klasik stack overflow'u zorlaştırdı ama yok etmedi. Binary exploitation
-öğrenmek için <b>pwn.college</b>, <b>pwnable.kr</b>, <b>ROP Emporium</b> mükemmel ücretsiz platformlardır.
-Pratik CTF'ler gerçek dünya bilgisayar güvenlik bilgisini en çok geliştiren aktivitedir.
+<b>İpucu:</b> Modern korumalar klasik stack overflow'u zorlaştırdı ama yok etmedi. Binary exploitation öğrenmek için <b>pwn.college</b>, <b>pwnable.kr</b> ve <b>ROP Emporium</b> ücretsiz ve iyi platformlardır. Pratik CTF'ler, gerçek dünya bilgisayar güvenliği bilgisini en çok geliştiren etkinliklerdir.
 </div>
 <h2>✍️ Çözümlü Örnekler</h2>
 
 <div class="ex-box">
-<h4>Örnek 1 (Kolay) — Tamsayı taşmasını hesapla</h4>
-<p><b>Soru:</b> 32 bit <code>unsigned int size = 4294967290;</code> için <code>size + 16</code> kaçtır? Bu değerle
-<code>malloc(size + 16)</code> çağrılıp ardından <code>memcpy(buf, src, size)</code> yapılırsa ne olur? Güvenli kontrolü yazın.</p>
+<h4>Örnek 1 (Kolay) — Tamsayı taşmasını hesaplayın</h4>
+<p><b>Soru:</b> 32 bit <code>unsigned int size = 4294967290;</code> için <code>size + 16</code> kaçtır? Bu değerle <code>malloc(size + 16)</code> çağrılıp ardından <code>memcpy(buf, src, size)</code> yapılırsa ne olur? Güvenli kontrolü yazın.</p>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li>unsigned aritmetik mod 2<sup>32</sup> = 4 294 967 296 ile yapılır.</li>
-  <li>4 294 967 290 + 16 = 4 294 967 306 → 4 294 967 306 − 4 294 967 296 = <b>10</b>.</li>
-  <li>Yalnızca 10 bayt ayrılır, ama ~4 milyar bayt kopyalanmaya çalışılır → heap taşması / çökme.</li>
+  <li>Unsigned aritmetik mod 2<sup>32</sup> = 4 294 967 296 ile yapılır.</li>
+  <li>4 294 967 290 + 16 = 4 294 967 306. Buradan 4 294 967 306 − 4 294 967 296 = <b>10</b>.</li>
+  <li>Yalnızca 10 bayt ayrılır. Ama yaklaşık 4 milyar bayt kopyalanmaya çalışılır. Sonuç heap taşması veya çökmedir.</li>
 </ol>
 <pre>if (size &gt; UINT32_MAX - 16) { /* reddet */ }      /* toplama ÖNCESİ kontrol */
 /* GCC/Clang: if (__builtin_add_overflow(size, 16u, &amp;toplam)) ...   (C23: ckd_add) */
@@ -423,116 +391,99 @@ Pratik CTF'ler gerçek dünya bilgisayar güvenlik bilgisini en çok geliştiren
 /* Gerçek çalıştırma çıktısı:
    size+16 = 10
    reddedildi: tasma */</pre>
-<p><b>Sonuç:</b> malloc(10). <b>Sık yapılan hata:</b> Kontrolü toplamadan <i>sonra</i> yapmak
-(<code>if (size + 16 &gt; LIMIT)</code>) — taşma çoktan olmuştur ve 10 &lt; LIMIT olduğu için kontrol geçilir.</p>
+<p><b>Sonuç:</b> <code>malloc(10)</code>. <b>Sık yapılan hata:</b> Kontrolü toplamadan <i>sonra</i> yapmak (<code>if (size + 16 &gt; LIMIT)</code>). Taşma o noktada çoktan olmuştur. 10 &lt; LIMIT olduğu için kontrol geçilir.</p>
 </div>
 
 <div class="ex-box">
 <h4>Örnek 2 (Kolay) — AddressSanitizer ile tespit</h4>
-<p><b>Soru:</b> Yukarıdaki <code>vulnerable()</code> fonksiyonu 24 karakterlik bir argümanla çalıştırıldığında hatayı
-<b>güvenli şekilde</b> nasıl görürüz? Çıktıyı yorumlayın.</p>
+<p><b>Soru:</b> Yukarıdaki <code>vulnerable()</code> fonksiyonu 24 karakterlik bir argümanla çalıştırıldığında hatayı <b>güvenli şekilde</b> nasıl görürüz? Çıktıyı yorumlayın.</p>
 <pre>$ clang -fsanitize=address -g -o vuln_asan vuln.c
 $ ./vuln_asan AAAAAAAAAAAAAAAAAAAAAAAA
 ==78685==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x00016dd2a5d0 ...
 WRITE of size 25 at 0x00016dd2a5d0 thread T0
     #1 ... in vulnerable vuln.c:6
     #2 ... in main vuln.c:11</pre>
-<p><b>Çözüm:</b> "WRITE of size 25": 24 karakter + sondaki <code>'\0'</code> = 25 bayt, 16 baytlık buffer'a yazılmış.
-Hata satırı <code>vuln.c:6</code> → <code>strcpy</code>. ASan bunu, program normalde çökmese bile yakalar.</p>
-<p><b>Sonuç:</b> Taşma 9 bayt (25 − 16). <b>İpucu:</b> Testleri ve fuzzing'i ASan/UBSan ile derlenmiş sürümle çalıştırmak, bellek
-hatalarını üretime çıkmadan bulmanın en ucuz yoludur.</p>
+<p><b>Çözüm:</b> "WRITE of size 25": 24 karakter ve sondaki <code>'\0'</code> toplam 25 bayt eder. Bu, 16 baytlık buffer'a yazılmıştır. Hata satırı <code>vuln.c:6</code>, yani <code>strcpy</code> çağrısıdır. ASan, program normalde çökmese bile bu hatayı yakalar.</p>
+<p><b>Sonuç:</b> Taşma 9 bayttır (25 − 16). <b>İpucu:</b> Testleri ve fuzzing'i ASan veya UBSan ile derlenmiş sürümle çalıştırın. Bu, bellek hatalarını üretime çıkmadan bulmanın en ucuz yoludur.</p>
 </div>
 
 <div class="ex-box">
 <h4>Örnek 3 (Orta) — Return address'e uzaklık ve canary'nin yeri</h4>
-<p><b>Soru:</b> x86-64'te, optimizasyonsuz ve canary'siz derlenmiş <code>char buffer[16]</code> için return address'e kadar kaç bayt
-vardır? Canary eklenince yerleşim nasıl değişir?</p>
+<p><b>Soru:</b> x86-64'te, optimizasyonsuz ve canary'siz derlenmiş <code>char buffer[16]</code> için return address'e kadar kaç bayt vardır? Canary eklenince yerleşim nasıl değişir?</p>
 <p><b>Çözüm:</b></p>
 <pre>Canary'siz (tipik):            Canary'li (-fstack-protector-strong):
 [buffer 16][saved RBP 8][RET]    [buffer 16][canary 8][saved RBP 8][RET]
   → RET'e uzaklık 16 + 8 = 24      → RET'e ulaşmak için önce canary ezilmeli</pre>
 <ol>
-  <li>Tipik uzaklık 16 + 8 = <b>24 bayt</b>; derleyici hizalama veya başka yerel değişkenler eklerse artar, bu yüzden gerçek
-  değer debugger veya sanitizer ile ölçülür.</li>
-  <li>Canary, buffer ile kontrol verisi arasına konur. Sıralı bir taşma RET'e ulaşmadan canary'yi bozar; fonksiyon dönmeden
-  <code>__stack_chk_fail</code> çağrılır ve program durdurulur.</li>
+  <li>Tipik uzaklık 16 + 8 = <b>24 bayt</b>. Derleyici hizalama yapar veya başka yerel değişkenler eklerse uzaklık artar. Bu yüzden gerçek değer debugger veya sanitizer ile ölçülür.</li>
+  <li>Canary, buffer ile kontrol verisi arasına konur. Sıralı bir taşma RET'e ulaşmadan canary'yi bozar. Fonksiyon dönmeden <code>__stack_chk_fail</code> çağrılır ve program durdurulur.</li>
 </ol>
-<p><b>Sonuç:</b> 24 bayt (tipik). <b>İpucu:</b> Canary sıralı taşmaları durdurur; rastgele adrese yazma (format string,
-işaretçi bozulması) veya canary'nin sızdırılması durumunda tek başına yetmez — bu yüzden ASLR/NX/PIE ile birlikte kullanılır.</p>
+<p><b>Sonuç:</b> 24 bayt (tipik). <b>İpucu:</b> Canary sıralı taşmaları durdurur. Ama rastgele adrese yazma (format string, işaretçi bozulması) veya canary'nin sızdırılması durumunda tek başına yetmez. Bu yüzden ASLR, NX ve PIE ile birlikte kullanılır.</p>
 </div>
 
 <div class="ex-box">
 <h4>Örnek 4 (Orta) — "Güvenli" fonksiyonların tuzakları</h4>
-<p><b>Soru:</b> <code>snprintf(buf, 8, "%s", "merhaba dunya")</code> ve <code>strncpy(d, "123456789", 8)</code> sonrası
-buffer'larda ne vardır?</p>
+<p><b>Soru:</b> <code>snprintf(buf, 8, "%s", "merhaba dunya")</code> ve <code>strncpy(d, "123456789", 8)</code> çağrılarından sonra buffer'larda ne vardır?</p>
 <pre>/* Gerçek çalıştırma çıktısı */
 buf='merhaba' n=13 kesildi=1
 strncpy son bayt sifir mi? 0</pre>
 <p><b>Çözüm:</b></p>
 <ol>
-  <li><code>snprintf</code> en fazla 7 karakter + <code>'\0'</code> yazar → <code>"merhaba"</code>. Dönüş değeri 13,
-  yazılmak <i>istenen</i> uzunluktur; <code>n &gt;= sizeof buf</code> ise kesilme olmuştur ve kontrol edilmelidir.</li>
-  <li><code>strncpy</code> kaynak hedeften uzunsa <b>sonlandırıcı sıfır eklemez</b>; <code>d</code> NUL'suz kalır ve sonraki
-  <code>printf("%s", d)</code> buffer'ın dışını okur. Doğrusu: <code>d[sizeof d - 1] = '\0';</code> eklemek veya
-  <code>snprintf</code>/<code>strlcpy</code> kullanmak.</li>
+  <li><code>snprintf</code> en fazla 7 karakter ve <code>'\0'</code> yazar. Sonuç <code>"merhaba"</code> olur. Dönüş değeri 13'tür. Bu, yazılmak istenen uzunluktur. <code>n &gt;= sizeof buf</code> ise kesilme olmuştur ve kontrol edilmelidir.</li>
+  <li><code>strncpy</code>, kaynak hedeften uzunsa sonlandırıcı sıfır eklemez. <code>d</code> NUL'suz kalır. Sonraki <code>printf("%s", d)</code> buffer'ın dışını okur. Doğrusu: <code>d[sizeof d - 1] = '\0';</code> eklemek veya <code>snprintf</code>/<code>strlcpy</code> kullanmaktır.</li>
 </ol>
-<p><b>Sonuç:</b> Sınırlı fonksiyonlar taşmayı önler ama <b>kesilme ve NUL sonlandırma</b> ayrıca ele alınmalıdır.</p>
+<p><b>Sonuç:</b> Sınırlı fonksiyonlar taşmayı önler. Ama kesilme ve NUL sonlandırma ayrıca ele alınmalıdır.</p>
 </div>
 
 <div class="ex-box">
-<h4>Örnek 5 (Zor) — Sertleştirme raporunu yorumla</h4>
-<p><b>Soru:</b> <code>checksec</code> bir ikili dosya için şunu raporluyor: <i>No canary found, NX disabled, No PIE,
-Partial RELRO, No FORTIFY</i>. Riskleri ve derleme düzeltmesini yazın. Ayrıca 64 bit Linux'ta mmap ASLR'si 28 bit
-rastgelelik sağlıyorsa, adres tahmini ortalama kaç deneme gerektirir?</p>
+<h4>Örnek 5 (Zor) — Sertleştirme raporunu yorumlayın</h4>
+<p><b>Soru:</b> <code>checksec</code> bir ikili dosya için şunu raporluyor: <i>No canary found, NX disabled, No PIE, Partial RELRO, No FORTIFY</i>. Riskleri ve derleme düzeltmesini yazın. Ayrıca 64 bit Linux'ta mmap ASLR'si 28 bit rastgelelik sağlıyorsa, adres tahmini ortalama kaç deneme gerektirir?</p>
 <p><b>Çözüm:</b></p>
 <table>
   <tr><th>Bulgu</th><th>Risk</th><th>Düzeltme</th></tr>
   <tr><td>No canary</td><td>Sıralı stack taşması RET'i sessizce ezer</td><td><code>-fstack-protector-strong</code></td></tr>
   <tr><td>NX disabled</td><td>Stack'e konan veri kod olarak çalışabilir</td><td><code>-z execstack</code> kullanmayın (NX varsayılan)</td></tr>
-  <tr><td>No PIE</td><td>Program kodu sabit adreste → ASLR kısmen etkisiz</td><td><code>-fPIE -pie</code></td></tr>
+  <tr><td>No PIE</td><td>Program kodu sabit adreste. ASLR kısmen etkisiz kalır</td><td><code>-fPIE -pie</code></td></tr>
   <tr><td>Partial RELRO</td><td>GOT yazılabilir kalır</td><td><code>-Wl,-z,relro,-z,now</code> (Full RELRO)</td></tr>
   <tr><td>No FORTIFY</td><td>Bilinen boyutlu buffer'larda çalışma zamanı kontrolü yok</td><td><code>-O2 -D_FORTIFY_SOURCE=2</code> (veya 3)</td></tr>
 </table>
 <pre>gcc -O2 -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fPIE -pie \
     -Wl,-z,relro,-z,now -Wall -Wextra -o prog prog.c</pre>
-<p>ASLR: 2<sup>28</sup> = 268 435 456 olası konum; ortalama 2<sup>27</sup> ≈ <b>1,34 × 10<sup>8</sup></b> deneme. Her yanlış
-tahmin genelde süreci çökerttiği için bu kadar deneme izleme sistemlerince fark edilir. (32 bit sistemlerde yalnızca ~8 bit
-rastgelelikle ortalama 128 deneme yeterliydi — 64 bit'in güvenlik avantajı buradan gelir.)</p>
-<p><b>Sonuç:</b> Tüm mitigasyonları açan tek satırlık derleme komutu + çökme izleme. <b>Sık yapılan hata:</b> Mitigasyonları
-"açığın düzeltilmesi" saymak; asıl çözüm güvenli koda/memory-safe dile geçmektir.</p>
+<p>ASLR: 2<sup>28</sup> = 268 435 456 olası konum vardır. Ortalama 2<sup>27</sup> ≈ <b>1,34 × 10<sup>8</sup></b> deneme gerekir. Her yanlış tahmin genelde süreci çökertir. Bu kadar çökme, izleme sistemleri tarafından fark edilir. 32 bit sistemlerde yalnızca yaklaşık 8 bit rastgelelik vardı ve ortalama 128 deneme yeterliydi. 64 bit'in güvenlik avantajı buradan gelir.</p>
+<p><b>Sonuç:</b> Tüm korumaları açan tek satırlık derleme komutu ve çökme izleme. <b>Sık yapılan hata:</b> Korumaları "açığın düzeltilmesi" saymak. Asıl çözüm güvenli koda veya bellek güvenli bir dile geçmektir.</p>
 </div>
 
 <h2>📝 Alıştırmalar</h2>
 <ol>
   <li>Bir kod incelemesinde <code>char ad[32]; strcpy(ad, istek-&gt;kullanici_adi);</code> satırını görüyorsunuz. Riski ve iki farklı düzeltmeyi yazın.
-    <details><summary>Cevabı göster</summary>Kullanıcı adı 31 karakterden uzunsa (NUL dâhil 32 baytı aşarsa) stack taşması olur. Düzeltmeler: (1) uzunluğu önceden doğrulayıp reddetmek ve <code>snprintf(ad, sizeof ad, "%s", ...)</code> kullanıp dönüş değeriyle kesilmeyi kontrol etmek; (2) C++'ta <code>std::string</code> kullanmak ya da bileşeni memory-safe bir dilde yazmak.</details></li>
+    <details><summary>Cevabı göster</summary>Kullanıcı adı 31 karakterden uzunsa (NUL dâhil 32 baytı aşarsa) stack taşması olur. Düzeltmeler: (1) uzunluğu önceden doğrulayıp reddetmek ve <code>snprintf(ad, sizeof ad, "%s", ...)</code> kullanıp dönüş değeriyle kesilmeyi kontrol etmek; (2) C++'ta <code>std::string</code> kullanmak veya bileşeni bellek güvenli bir dilde yazmak.</details></li>
   <li>16 bit <code>unsigned short</code> türünde <code>uzunluk = 65530</code> iken <code>unsigned short toplam = uzunluk + 10;</code> işleminin sonucu kaçtır? Bu <code>toplam</code> bir bellek ayırma hesabında kullanılırsa ne olur?
-    <details><summary>Cevabı göster</summary>(C'de işlem önce <code>int</code>'e yükseltilir ve 65 540 çıkar; sonuç 16 bitlik değişkene atanınca) 65 540 mod 65 536 = <b>4</b>. Yalnızca 4 baytlık alan ayrılıp ardından 65 530 bayt kopyalanmaya çalışılırsa heap taşması olur. Kontrol toplamadan önce yapılmalı: <code>if (uzunluk &gt; MAX - 10) hata;</code></details></li>
-  <li>Bir güvenlik ekibi tüm C servislerini Rust'a taşımak için bütçe istiyor; yönetim "ASLR ve canary zaten açık" diyor. Ekibin karşı argümanı ne olabilir?
-    <details><summary>Cevabı göster</summary>Mitigasyonlar istismarı zorlaştırır ama hatayı ortadan kaldırmaz; bilgi sızıntısı + ROP gibi zincirlerle aşılabilirler ve çökme (hizmet engelleme) yine olur. Memory-safe dil ise hata sınıfını derleme zamanında büyük ölçüde ortadan kaldırır. Gerçekçi yaklaşım: yeni kodu memory-safe dilde yazmak, internete bakan ve güvenilmeyen girdi işleyen bileşenlerden başlayarak kademeli geçiş yapmak, kalan C kodunu fuzzing ve sanitizer'larla test etmek.</details></li>
+    <details><summary>Cevabı göster</summary>C'de işlem önce <code>int</code>'e yükseltilir ve 65 540 çıkar. Sonuç 16 bitlik değişkene atanınca 65 540 mod 65 536 = <b>4</b> olur. Yalnızca 4 baytlık alan ayrılıp ardından 65 530 bayt kopyalanmaya çalışılırsa heap taşması olur. Kontrol, toplamadan önce yapılmalıdır: <code>if (uzunluk &gt; MAX - 10) hata;</code></details></li>
+  <li>Bir güvenlik ekibi tüm C servislerini Rust'a taşımak için bütçe istiyor. Yönetim "ASLR ve canary zaten açık" diyor. Ekibin karşı argümanı ne olabilir?
+    <details><summary>Cevabı göster</summary>Korumalar istismarı zorlaştırır ama hatayı ortadan kaldırmaz. Bilgi sızıntısı ve ROP gibi zincirlerle aşılabilirler. Çökme (hizmet engelleme) yine olabilir. Bellek güvenli bir dil ise bu hata sınıfını derleme zamanında büyük ölçüde ortadan kaldırır. Gerçekçi yaklaşım şudur: yeni kodu bellek güvenli bir dilde yazın. İnternete bakan ve güvenilmeyen girdi işleyen bileşenlerden başlayarak kademeli geçiş yapın. Kalan C kodunu fuzzing ve sanitizer'larla test edin.</details></li>
 </ol>
 
 <div class="sum-box">
 <b>📌 Özet</b>
 <ul>
-  <li>Buffer overflow, verinin ayrılan alanın dışına taşıp yanındaki kontrol bilgisini (ör. return address) bozmasıdır; kök neden C/C++'ta otomatik sınır kontrolünün olmamasıdır.</li>
-  <li>Stack canary, NX/DEP, ASLR, PIE, RELRO ve FORTIFY_SOURCE zincirin farklı halkalarını kırar; birlikte kullanıldıklarında istismar maliyeti çok artar ama hata yok olmaz.</li>
+  <li>Buffer overflow, verinin ayrılmış alanın dışına taşıp yanındaki kontrol bilgisini (ör. return address) bozmasıdır. Kök neden, C ve C++'ta otomatik sınır kontrolünün olmamasıdır.</li>
+  <li>Stack canary, NX/DEP, ASLR, PIE, RELRO ve FORTIFY_SOURCE zincirin farklı halkalarını kırar. Birlikte kullanıldığında istismar maliyeti çok artar, ama hata yok olmaz.</li>
   <li>Heap taşması, use-after-free, double free, format string ve integer overflow aynı ailenin farklı biçimleridir.</li>
-  <li>Kalıcı çözüm: güvenli API'ler, uzunluk kontrolünün aritmetikten <i>önce</i> yapılması, fuzzing + sanitizer'lar ve mümkün olan yerde memory-safe dillere geçiş.</li>
+  <li>Kalıcı çözüm: güvenli API'ler, uzunluk kontrolünü aritmetikten <i>önce</i> yapmak, fuzzing ve sanitizer'lar, mümkün olan yerde bellek güvenli dillere geçmek.</li>
 </ul>
 </div>
 
 <details style="background:#f8f9fa;border-left:4px solid #b71c1c;padding:12px 16px;margin:18px 0;border-radius:4px;">
   <summary style="font-weight:600;color:#b71c1c;cursor:pointer;">📝 Mini Sorular — Buffer Overflow</summary>
   <ol style="margin-top:10px;">
-    <li>Stack buffer overflow'da ne overwrite edilir?<details><summary>İpucu</summary>Return address (fonksiyon dönüş adresi)</details></li>
-    <li>Stack Canary ne yapar?<details><summary>İpucu</summary>Fonksiyon başında stack'e rastgele değer koyar, sonunda kontrol eder</details></li>
-    <li>ASLR ne için kullanılır?<details><summary>İpucu</summary>Bellek adreslerini rastgeleleştirerek sabit adres exploitlerini engellemek</details></li>
+    <li>Stack buffer overflow'da ne üzerine yazılır?<details><summary>İpucu</summary>Return address (fonksiyon dönüş adresi)</details></li>
+    <li>Stack canary ne yapar?<details><summary>İpucu</summary>Fonksiyon başında stack'e rastgele bir değer koyar, sonunda kontrol eder</details></li>
+    <li>ASLR ne için kullanılır?<details><summary>İpucu</summary>Bellek adreslerini rastgeleleştirerek sabit adres istismarlarını engeller</details></li>
     <li>DEP/NX ne sağlar?<details><summary>İpucu</summary>Stack ve heap'i çalıştırılamaz yapar</details></li>
-    <li>ROP nedir?<details><summary>İpucu</summary>Mevcut kod parçalarından (gadgets) zincirleme exploit</details></li>
+    <li>ROP nedir?<details><summary>İpucu</summary>Mevcut kod parçalarından (gadget) zincirleme istismar</details></li>
     <li>Use-After-Free nedir?<details><summary>İpucu</summary>Free edilmiş bellek bölgesini kullanmaya devam etmek</details></li>
     <li>strcpy yerine ne kullanılmalı?<details><summary>İpucu</summary>snprintf veya strlcpy (strncpy kullanılırsa NUL sonlandırma elle yapılmalı)</details></li>
-    <li>Memory-safe dil örneği nedir?<details><summary>İpucu</summary>Rust, Go, C#, Swift</details></li>
+    <li>Bellek güvenli dil örneği nedir?<details><summary>İpucu</summary>Rust, Go, C#, Swift</details></li>
   </ol>
 </details>
 <div class="nav-lessons">
@@ -541,7 +492,7 @@ rastgelelikle ortalama 128 deneme yeterliydi — 64 bit'in güvenlik avantajı b
   <a href="/blog/siber/data17/index.html">Ders 17: Privilege Escalation →</a>
 </div>
             </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

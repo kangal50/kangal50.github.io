@@ -155,7 +155,8 @@
 </div>
 
 <h3>1. Sezgi: Neden istisna?</h3>
-<p>Programlar her zaman "mutlu yol"da ilerlemez: dosya bulunamaz, veritabanı bağlantısı kopar, kullanıcı sıfıra böler. Eski yöntem, her fonksiyonun <code>false</code> veya <code>-1</code> gibi özel bir değer döndürmesi ve çağıranın her seferinde bunu kontrol etmesiydi. Bu kontrol unutulunca hata sessizce yayılır. <b>İstisna (exception)</b>, "bu noktada normal akış devam edemez" diyen bir <b>nesnedir</b>. Fırlatıldığında (<code>throw</code>) fonksiyon hemen durur ve istisna, onu yakalayan (<code>catch</code>) ilk bloğa kadar çağrı yığınında (call stack) yukarı doğru çıkar. Hiç yakalanmazsa program "Fatal error: Uncaught ..." ile sonlanır.</p>
+<p>Programlar her zaman beklendiği gibi çalışmaz. Dosya bulunamaz, veritabanı bağlantısı kopar, kullanıcı sıfıra bölme yapar. Eski yöntemde her fonksiyon <code>false</code> veya <code>-1</code> gibi özel bir değer döndürürdü. Çağıran kod bu değeri her seferinde kontrol etmek zorundaydı. Kontrol unutulursa hata sessizce yayılır.</p>
+<p><b>İstisna (exception)</b>, normal akışın devam edemediğini belirten bir <b>nesnedir</b>. <code>throw</code> ile fırlatılır. Fonksiyon hemen durur. İstisna, onu yakalayan ilk <code>catch</code> bloğuna kadar çağrı yığınında (call stack) yukarı çıkar. Hiç yakalanmazsa program "Fatal error: Uncaught ..." mesajıyla sonlanır.</p>
 
 <div class="viz-card">
   <div class="viz-title">🐘 Şekil 1 — İstisna çağrı yığınında yukarı çıkar</div>
@@ -186,7 +187,7 @@
     ├── InvalidArgumentException  (LogicException altında)
     ├── JsonException
     └── PDOException ...</code></pre>
-<p><b>Kural:</b> <code>catch (Exception $e)</code> yalnızca Exception ailesini yakalar; <code>Error</code> ailesini (ör. <code>TypeError</code>) yakalamak için <code>catch (Error $e)</code> ya da her ikisi için <code>catch (Throwable $t)</code> gerekir. Uyarılar (Warning) ve bildirimler (Notice) ise istisna <b>değildir</b>; try/catch onları yakalamaz.</p>
+<p><b>Kural:</b> <code>catch (Exception $e)</code> yalnızca Exception ailesini yakalar. <code>Error</code> ailesini (ör. <code>TypeError</code>) yakalamak için <code>catch (Error $e)</code> gerekir. İki ailedeki hataları birlikte yakalamak için <code>catch (Throwable $t)</code> kullanılır. Uyarılar (Warning) ve bildirimler (Notice) istisna <b>değildir</b>. try/catch bu uyarıları yakalamaz.</p>
 
 <h3>3. try / catch / finally</h3>
 <pre><code>&lt;?php
@@ -212,10 +213,10 @@ Hata: Bölen sıfır olamaz
 finally her durumda çalışır
 program devam ediyor</pre>
 <ul>
-  <li><b>try</b>: Hata çıkabilecek kod.</li>
-  <li><b>catch (Tür $e)</b>: Fırlatılan nesne bu türden (veya alt sınıfından) ise çalışır. Birden çok catch yazılabilir; <b>yukarıdan aşağı</b> ilk eşleşen çalışır. PHP 8'den itibaren değişken adı isteğe bağlıdır: <code>catch (Exception)</code>.</li>
-  <li><b>finally</b>: İstisna olsa da olmasa da, hatta try içinde <code>return</code> olsa bile çalışır. Dosya kapatma, kilit bırakma gibi temizlik işleri için.</li>
-  <li>Birden çok türü tek blokta: <code>catch (TypeError | ValueError $e)</code>.</li>
+  <li><b>try</b>: Hata çıkabilecek kod buraya yazılır.</li>
+  <li><b>catch (Tür $e)</b>: Fırlatılan nesne bu türden (veya alt sınıfından) ise çalışır. Birden çok catch yazılabilir. PHP bunları <b>yukarıdan aşağı</b> dener ve ilk eşleşeni çalıştırır. PHP 8'den itibaren değişken adı isteğe bağlıdır: <code>catch (Exception)</code>.</li>
+  <li><b>finally</b>: İstisna olsa da olmasa da çalışır. try içinde <code>return</code> olsa bile çalışır. Dosya kapatma ve kilit bırakma gibi temizlik işleri için kullanılır.</li>
+  <li>Birden çok türü tek blokta yakalayabilirsin: <code>catch (TypeError | ValueError $e)</code>.</li>
 </ul>
 
 <h4>Exception nesnesinin metodları</h4>
@@ -229,7 +230,7 @@ program devam ediyor</pre>
 </table>
 
 <h3>4. Özel exception sınıfları</h3>
-<p>Kendi hata türlerini tanımlamak, çağıranın hataları <b>türe göre</b> ayırt etmesini sağlar (mesaj metnini karşılaştırmak kırılgandır). Bir sınıfın <code>Exception</code>'dan türemesi (<code>extends</code>) yeterlidir; sınıf kavramı 19–20. derslerde ayrıntılı işlenecek.</p>
+<p>Kendi hata türlerini tanımlayabilirsin. Çağıran kod hataları <b>türe göre</b> ayırt eder. Mesaj metnini karşılaştırmak güvenilir değildir. Bir sınıfın <code>Exception</code>'dan türemesi (<code>extends</code>) yeterlidir. Sınıf kavramı 19–20. derslerde ayrıntılı işlenecek.</p>
 <pre><code>&lt;?php
 class UygulamaHatasi extends Exception {}
 
@@ -262,7 +263,7 @@ Bakiye yetersiz: 200.00 &lt; 500.00 (kod 402, eksik 300)
 Geçersiz: Tutar pozitif olmalı</pre>
 
 <h3>5. Yeniden fırlatma ve zincirleme</h3>
-<p>Alt katmandaki teknik bir hatayı (ör. <code>PDOException</code>) üst katmana anlamlı bir hataya çevirerek iletmek yaygındır. Orijinal hatayı kaybetmemek için üçüncü parametre <code>$previous</code> olarak verilir:</p>
+<p>Alt katmandaki teknik bir hatayı (ör. <code>PDOException</code>) üst katmanda anlamlı bir hataya çevirmek yaygındır. Orijinal hatayı kaybetmemek için üçüncü parametre olarak <code>$previous</code> verilir:</p>
 <pre><code>&lt;?php
 try {
     $veri = json_decode('{bozuk', true, 512, JSON_THROW_ON_ERROR);
@@ -271,13 +272,13 @@ try {
     echo $yeni-&gt;getMessage(), " &lt;- ", $yeni-&gt;getPrevious()-&gt;getMessage(), "\n";
 }</code></pre>
 <pre class="out">Ayar dosyası okunamadı &lt;- Syntax error</pre>
-<p>Gerçek kodda <code>echo</code> yerine <code>throw $yeni;</code> yazılır. Yakalayıp hiçbir şey yapmamak (<code>catch (Exception $e) {}</code>) hatayı <b>yutmak</b>tır ve hata ayıklamayı çok zorlaştırır.</p>
+<p>Gerçek kodda <code>echo</code> yerine <code>throw $yeni;</code> yazılır. Bir istisnayı yakalayıp hiçbir şey yapmamak (<code>catch (Exception $e) {}</code>) hatayı <b>gizler</b>. Bu, hata ayıklamayı çok zorlaştırır.</p>
 
 <h3>6. Hata raporlama ve global işleyiciler</h3>
 <table>
   <tr><th>Ayar</th><th>Geliştirme</th><th>Üretim (production)</th></tr>
   <tr><td><code>error_reporting</code></td><td><code>E_ALL</code></td><td><code>E_ALL</code></td></tr>
-  <tr><td><code>display_errors</code></td><td>On (ekranda gör)</td><td><b>Off</b> (dosya yolu, SQL sorgusu gibi bilgiler saldırgana sızmasın)</td></tr>
+  <tr><td><code>display_errors</code></td><td>On (ekranda gör)</td><td><b>Off</b> (dosya yolu, SQL sorgusu gibi bilgiler saldırgana ulaşmasın)</td></tr>
   <tr><td><code>log_errors</code> / <code>error_log</code></td><td>İsteğe bağlı</td><td>On, dosyaya yaz</td></tr>
 </table>
 <pre><code>&lt;?php
@@ -295,7 +296,7 @@ set_exception_handler(function (Throwable $t) {
 
 <div class="anti-pattern">
   <h4>⚠️ Kaçınılacak kalıplar</h4>
-  <div class="bad">try { ... } catch (Exception $e) { }                  // hatayı yutmak
+  <div class="bad">try { ... } catch (Exception $e) { }                  // hatayı gizlemek
 catch (Exception $e) { echo $e->getMessage(); }        // SQL/dosya yolu kullanıcıya sızar
 $x = @file_get_contents($yol);                         // @ ile uyarıyı susturmak</div>
   <div class="good">catch (VeriBulunamadi $e) { http_response_code(404); ... }   // beklenen hatayı özgül yakala
@@ -318,7 +319,7 @@ try {
     echo "D";
 }
 echo "E\n";</code></pre>
-<p><b>Çözüm:</b> "A" yazılır; throw sonrası "B" atlanır; catch "C" yazar; finally "D"; blok sonrası "E".</p>
+<p><b>Çözüm:</b> "A" yazılır. throw'dan sonra "B" atlanır. catch "C" yazar. finally "D" yazar. Blok bittikten sonra "E" yazılır.</p>
 <p><b>Sonuç:</b> <code>ACDE</code></p>
 <div class="ipucu">💡 throw'dan sonraki satırlar aynı blokta asla çalışmaz.</div>
 </div>
@@ -334,9 +335,9 @@ try {
 } catch (DivisionByZeroError $e) {
     echo "Sıfıra bölme: ", $e-&gt;getMessage(), "\n";
 }</code></pre>
-<p><b>Çözüm:</b> <code>DivisionByZeroError</code>, <code>Error</code> ailesindendir, <code>Exception</code>'ın alt sınıfı değildir. İlk catch eşleşmez; ikincisi eşleşir.</p>
+<p><b>Çözüm:</b> <code>DivisionByZeroError</code>, <code>Error</code> ailesindendir. <code>Exception</code>'ın alt sınıfı değildir. İlk catch eşleşmez. İkinci catch eşleşir.</p>
 <pre class="out">Sıfıra bölme: Division by zero</pre>
-<div class="ipucu">💡 "catch (Exception) yazdım ama TypeError yakalanmadı" şikâyetinin cevabı budur: Error ile Exception kardeştir, ebeveyn-çocuk değil. (PHP 8'de <code>1 / 0</code> ve <code>1 % 0</code> da <code>DivisionByZeroError</code> fırlatır; PHP 7'de <code>/</code> yalnızca Warning verirdi.)</div>
+<div class="ipucu">💡 "catch (Exception) yazdım ama TypeError yakalanmadı" sorununun nedeni budur. Error ve Exception ayrı dallardır. Biri diğerinin alt sınıfı değildir. (PHP 8'de <code>1 / 0</code> ve <code>1 % 0</code> da <code>DivisionByZeroError</code> fırlatır. PHP 7'de <code>/</code> yalnızca Warning verirdi.)</div>
 </div>
 
 <div class="ornek">
@@ -351,14 +352,14 @@ function f() {
     }
 }
 echo f(), "\n";</code></pre>
-<p><b>Çözüm:</b> <code>return "try"</code> değeri hazırlanır, fakat fonksiyondan çıkmadan önce finally çalışır ve "temizlik " yazar. Sonra "try" döndürülür ve echo edilir.</p>
+<p><b>Çözüm:</b> <code>return "try"</code> değeri hazırlanır. Fonksiyondan çıkmadan önce finally çalışır ve "temizlik " yazar. Sonra "try" döndürülür ve echo ile yazdırılır.</p>
 <pre class="out">temizlik try</pre>
-<div class="ipucu">💡 finally içinde <code>return</code> yazarsan try'daki dönüş değerini <b>ezer</b> ve hatta fırlatılmış istisnayı yok eder. finally'de return kullanma.</div>
+<div class="ipucu">💡 finally içinde <code>return</code> yazarsan try'daki dönüş değerini <b>değiştirir</b>. Fırlatılmış bir istisnayı da yok edebilir. finally içinde return kullanma.</div>
 </div>
 
 <div class="ornek">
 <h4>Örnek 4 (orta) — Doğrulama hatalarını toplamak</h4>
-<p><b>Soru:</b> Bir kayıt fonksiyonu tüm alan hatalarını tek bir istisnada taşısın; çağıran hepsini listeleyebilsin.</p>
+<p><b>Soru:</b> Bir kayıt fonksiyonu tüm alan hatalarını tek bir istisnada taşısın. Çağıran hepsini listeleyebilsin.</p>
 <pre><code>&lt;?php
 class DogrulamaHatasi extends Exception {
     public function __construct(public array $hatalar) {
@@ -381,12 +382,12 @@ try {
 <pre class="out">2 alan hatalı
 - ad: zorunlu
 - eposta: geçersiz</pre>
-<div class="ipucu">💡 İstisnaya ek veri koymak için özelliği (property) özel sınıfta tanımla; mesaj string'ini parse etmeye çalışma.</div>
+<div class="ipucu">💡 İstisnaya ek veri eklemek için özelliği (property) özel sınıfta tanımla. Mesaj metnini ayrıştırmaya çalışma.</div>
 </div>
 
 <div class="ornek">
 <h4>Örnek 5 (zor) — Kaynak temizliği ve yeniden deneme</h4>
-<p><b>Soru:</b> Kararsız bir servise en fazla 3 kez bağlanmayı dene; her denemede bağlantı kapatılsın; 3'ü de başarısız olursa son hatayı zincirleyerek fırlat.</p>
+<p><b>Soru:</b> Kararsız bir servise en fazla 3 kez bağlan. Her denemede bağlantı kapatılsın. 3'ü de başarısız olursa son hatayı zincirleyerek fırlat.</p>
 <pre><code>&lt;?php
 function baglan(int $n) {                 // simülasyon: ilk 2 deneme başarısız
     if ($n &lt; 3) throw new RuntimeException("Zaman aşımı (deneme $n)");
@@ -407,29 +408,29 @@ function tekrarla(callable $is, int $max = 3) {
     throw new RuntimeException("$max deneme başarısız", 0, $son);
 }
 echo tekrarla('baglan'), "\n";</code></pre>
-<p><b>Adımlar:</b> i=1 → istisna, mesaj + finally. i=2 → aynı. i=3 → <code>baglan(3)</code> başarılı; return öncesi finally çalışır; sonra değer döner.</p>
+<p><b>Adımlar:</b> i=1 → istisna, mesaj yazılır ve finally çalışır. i=2 → aynısı. i=3 → <code>baglan(3)</code> başarılı olur. return öncesi finally çalışır. Sonra değer döner.</p>
 <pre class="out">Başarısız: Zaman aşımı (deneme 1)
   (deneme 1 kapatıldı)
 Başarısız: Zaman aşımı (deneme 2)
   (deneme 2 kapatıldı)
   (deneme 3 kapatıldı)
 bağlantı#3</pre>
-<div class="ipucu">💡 Gerçek sistemlerde denemeler arasında artan bekleme (exponential backoff: 1 s, 2 s, 4 s...) eklenir. Yalnızca geçici hataları (zaman aşımı) tekrar dene; "şifre yanlış" gibi kalıcı hataları değil.</div>
+<div class="ipucu">💡 Gerçek sistemlerde denemeler arasında bekleme süresi artırılır (exponential backoff: 1 s, 2 s, 4 s...). Yalnızca geçici hataları (zaman aşımı) yeniden dene. "Şifre yanlış" gibi kalıcı hataları yeniden deneme.</div>
 </div>
 
 
 <h3>📝 Alıştırmalar</h3>
 <ol>
-  <li><code>yasHesapla(int $dogumYili)</code> fonksiyonu gelecekteki yıl için <code>InvalidArgumentException</code> fırlatsın; çağıran mesajı yazdırsın.
+  <li><code>yasHesapla(int $dogumYili)</code> fonksiyonu gelecekteki yıl için <code>InvalidArgumentException</code> fırlatsın. Çağıran mesajı yazdırsın.
     <details><summary>Cevabı göster</summary><code>if ($dogumYili &gt; (int)date('Y')) throw new InvalidArgumentException("Doğum yılı gelecekte olamaz"); return (int)date('Y') - $dogumYili;</code> — çağıran: <code>try { ... } catch (InvalidArgumentException $e) { echo $e-&gt;getMessage(); }</code></details>
   </li>
   <li><code>strlen([])</code> neden try/catch(Exception) ile yakalanmaz? Nasıl yakalanır?
-    <details><summary>Cevabı göster</summary>PHP 8'de <code>TypeError</code> fırlatır (Error ailesi). <code>catch (TypeError $e)</code> veya <code>catch (Throwable $t)</code>.</details>
+    <details><summary>Cevabı göster</summary>PHP 8'de <code>TypeError</code> fırlatır. Bu hata Error ailesindendir. <code>catch (TypeError $e)</code> veya <code>catch (Throwable $t)</code> ile yakalanır.</details>
   </li>
   <li><code>json_decode</code> hatasında istisna almak için ne yapılır?
-    <details><summary>Cevabı göster</summary>4. parametreye <code>JSON_THROW_ON_ERROR</code> bayrağı verilir; hata olursa <code>JsonException</code> fırlatılır.</details>
+    <details><summary>Cevabı göster</summary>4. parametreye <code>JSON_THROW_ON_ERROR</code> bayrağı verilir. Hata olursa <code>JsonException</code> fırlatılır.</details>
   </li>
-  <li><code>UrunBulunamadi</code> ve <code>StokYetersiz</code> sınıflarını ortak bir <code>SiparisHatasi</code>'ndan türet. Tek catch ile ikisini birden nasıl yakalarsın?
+  <li><code>UrunBulunamadi</code> ve <code>StokYetersiz</code> sınıflarını ortak bir <code>SiparisHatasi</code> sınıfından türet. Tek catch ile ikisini birden nasıl yakalarsın?
     <details><summary>Cevabı göster</summary><code>class SiparisHatasi extends Exception {} class UrunBulunamadi extends SiparisHatasi {} class StokYetersiz extends SiparisHatasi {}</code> → <code>catch (SiparisHatasi $e)</code>. Alternatif: <code>catch (UrunBulunamadi | StokYetersiz $e)</code>.</details>
   </li>
 </ol>
@@ -437,11 +438,11 @@ bağlantı#3</pre>
 <div class="ozet-kutu">
 <b>📌 Özet</b>
 <ul>
-  <li><code>throw</code> normal akışı keser; istisna ilk uygun <code>catch</code>'e kadar yığında yukarı çıkar.</li>
+  <li><code>throw</code> normal akışı keser. İstisna, ilk uygun <code>catch</code> bloğuna kadar çağrı yığınında yukarı çıkar.</li>
   <li><code>Throwable</code> → <code>Error</code> (programlama hataları) ve <code>Exception</code> (uygulama hataları). <code>catch (Exception)</code> Error'u yakalamaz.</li>
-  <li><code>finally</code> her durumda çalışır; temizlik için kullan, içinde return yazma.</li>
-  <li>Özel istisna sınıfları ile hataları türe göre ayırt et; <code>$previous</code> ile zincirle.</li>
-  <li>Üretimde <code>display_errors=Off</code>, <code>log_errors=On</code>; <code>set_exception_handler</code> ile son savunma.</li>
+  <li><code>finally</code> her durumda çalışır. Temizlik için kullan. İçinde return yazma.</li>
+  <li>Özel istisna sınıflarıyla hataları türe göre ayır. <code>$previous</code> ile zincirle.</li>
+  <li>Üretimde <code>display_errors=Off</code>, <code>log_errors=On</code> kullan. <code>set_exception_handler</code> ile son savunma hattını kur.</li>
 </ul>
 </div>
 
@@ -452,7 +453,7 @@ bağlantı#3</pre>
 </div>
 
           </div>
-        </article>
+</article>
       </div>
     </div>
     <footer class="fixed-bottom">

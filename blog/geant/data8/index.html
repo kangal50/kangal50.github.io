@@ -77,21 +77,21 @@
 <div class="hedef-kutu">
   <b>🎯 Bu haftanın hedefleri</b>
   <ul>
-    <li><code>G4AnalysisManager</code> ile 1D/2D histogram ve n-tuple tanımlayıp doldurmak.</li>
-    <li>Çıktı formatını (ROOT, CSV, XML, HDF5) seçmek ve dosya yaşam döngüsünü (aç → doldur → yaz → kapat) doğru yerlere koymak.</li>
-    <li>Bin genişliği, underflow/overflow ve normalizasyon kavramlarını sayısal olarak uygulamak.</li>
-    <li>Multithread çalışmada histogramların ve n-tuple'ların nasıl birleştiğini bilmek; çıktıyı Python/ROOT ile analiz etmek.</li>
+    <li><code>G4AnalysisManager</code> ile 1D ve 2D histogram ile n-tuple tanımlayın ve doldurun.</li>
+    <li>Çıktı formatını (ROOT, CSV, XML, HDF5) seçin. Dosya yaşam döngüsünü (aç, doldur, yaz, kapat) doğru yerlere koyun.</li>
+    <li>Bin genişliği, underflow ve overflow kavramlarını sayısal olarak uygulayın. Normalizasyonu hesaplayın.</li>
+    <li>Multithread çalışmada histogramların ve n-tuple'ların nasıl birleştiğini öğrenin. Çıktıyı Python veya ROOT ile analiz edin.</li>
   </ul>
 </div>
 
-<h3>1. Sezgi: Neden histogram?</h3>
+<h3>1. Neden histogram?</h3>
 
-<p>Bir milyon event simüle ettiğinde her event için "detektörde bırakılan enerji" gibi bir sayı elde edersin. Bir milyon sayıyı tek tek okumak anlamsızdır; bunun yerine sayıları <b>aralıklara (bin)</b> bölüp her aralığa kaç değer düştüğünü sayarsın. Bu sayım tablosu <b>histogramdır</b> ve bir detektörün <b>enerji spektrumu</b>, bir dozun <b>derinlik eğrisi</b> gibi fiziksel sonuçlar doğrudan histogram olarak okunur.</p>
+<p>Bir milyon event (olay) simüle edersiniz. Her event için "detektörde bırakılan enerji" gibi bir sayı elde edersiniz. Bir milyon sayıyı tek tek okumak uygun değildir. Bunun yerine sayıları <b>aralıklara (bin)</b> bölersiniz. Her aralığa kaç değer düştüğünü sayarsınız. Bu sayım tablosu <b>histogramdır</b>. Bir detektörün <b>enerji spektrumu</b> ve bir dozun <b>derinlik eğrisi</b> doğrudan histogram olarak okunur.</p>
 
 <ul>
-  <li><b>Histogram (H1, H2, H3)</b>: Önceden belirlenen bin'lerde sayım tutar; belleği küçüktür, ham veriyi saklamaz.</li>
-  <li><b>N-tuple</b>: Her satırı bir kayıt (ör. bir event ya da hit), her sütunu bir değişken olan tablo. Ham veriyi saklar; sonradan istediğin kesimi (cut) ve binlemeyi yapabilirsin, ama dosya büyüktür.</li>
-  <li><b>Underflow / overflow</b>: Histogram aralığının altına / üstüne düşen değerlerin sayıldığı iki gizli bin.</li>
+  <li><b>Histogram (H1, H2, H3)</b>: Önceden belirlenmiş bin'lerde sayım tutar. Belleği küçüktür. Ham veriyi saklamaz.</li>
+  <li><b>N-tuple</b>: Her satır bir kayıttır (ör. bir event veya bir hit). Her sütun bir değişkendir. Ham veriyi saklar. Sonradan kesim (cut) ve binleme yapabilirsiniz. Dosya büyüktür.</li>
+  <li><b>Underflow / overflow</b>: Histogram aralığının altına veya üstüne düşen değerlerin sayıldığı iki gizli bin.</li>
 </ul>
 
 <div class="viz-card">
@@ -117,12 +117,12 @@
   <div class="viz-caption">Her bin alt sınırını içerir, üst sınırını içermez: 4,0 MeV üçüncü bin'e, tam 10,0 MeV ise overflow'a düşer. Aralığın dışındaki değerler kaybolmaz, gizli bin'lerde sayılır.</div>
 </div>
 
-<p><b>Bin genişliği nasıl seçilir?</b> <i>n</i> bin'li ve [<i>a</i>, <i>b</i>) aralığındaki bir histogramda bin genişliği Δ = (<i>b</i> − <i>a</i>)/<i>n</i>'dir. Burada iki istek çatışır: dar bin'ler spektrumdaki ince yapıları (ör. bir fotopiki) gösterir ama her bin'e az sayım düşer ve histogram "gürültülü" görünür; geniş bin'ler pürüzsüzdür ama ayrıntıyı yutar. Pratik bir başlangıç noktası, bin genişliğini detektörün enerji çözünürlüğünden biraz küçük seçmektir: detektör zaten 0,5 MeV'den ince ayrım yapamıyorsa 0,01 MeV'lik bin'ler yalnızca gürültü ekler.</p>
+<p><b>Bin genişliği nasıl seçilir?</b> <i>n</i> bin'li ve [<i>a</i>, <i>b</i>) aralığındaki bir histogramda bin genişliği Δ = (<i>b</i> − <i>a</i>)/<i>n</i>'dir. İki istek çakışır. Dar bin'ler spektrumdaki ince yapıları (ör. bir fotopiki) gösterir. Ancak her bin'e az sayım düşer ve histogram gürültülü görünür. Geniş bin'ler pürüzsüz görünür, ama ayrıntıyı kaybettirir. Başlangıç için bin genişliğini detektörün enerji çözünürlüğünden biraz küçük seçin. Detektör 0,5 MeV'den ince ayrım yapamıyorsa 0,01 MeV'lik bin'ler yalnızca gürültü ekler.</p>
 
-<p><b>Her bin'in kendi hatası vardır.</b> Bir bin'e düşen sayım <i>k</i> rastgele bir sayıdır ve yaklaşık Poisson dağılımına uyar; bu yüzden belirsizliği yaklaşık √<i>k</i>'dir. Göreli hata √<i>k</i>/<i>k</i> = 1/√<i>k</i> olduğundan, az sayımlı bin'ler çok daha belirsizdir.</p>
-<p><b>Neden √<i>k</i>?</b> Monte Carlo'da her event birbirinden bağımsızdır ve belirli bir bin'e <i>p</i> olasılıkla düşer. <i>N</i> event'te o bin'deki sayım binom dağılımlıdır: ortalaması <i>Np</i>, varyansı <i>Np</i>(1 − <i>p</i>). Bin'ler dar olduğunda <i>p</i> küçüktür, (1 − <i>p</i>) ≈ 1 olur ve varyans ≈ <i>Np</i> ≈ <i>k</i> kalır; bu, Poisson dağılımının "varyans = ortalama" özelliğidir. Bir benzetme: yağmurda bir kovaya düşen damla sayısı her dakika biraz farklıdır; ortalama 100 damla düşüyorsa dakikadan dakikaya tipik sapma ≈ 10 damladır. Dikkat: <i>p</i> büyükse (ör. Örnek 4'teki gibi tüm event'lerin önemli bir kısmının düştüğü bir tepe) binom formülü √(<i>Np</i>(1−<i>p</i>)) kullanılmalıdır; boş bir bin'in hatası da "0 ± 0" değil, yalnızca "bu istatistikle görülemedi" demektir.</p>
+<p><b>Her bin'in kendi hatası vardır.</b> Bir bin'e düşen sayım <i>k</i> rastgele bir sayıdır. Bu sayım yaklaşık Poisson dağılımına uyar. Bu nedenle belirsizlik yaklaşık √<i>k</i>'dir. Göreli hata √<i>k</i>/<i>k</i> = 1/√<i>k</i>'dir. Az sayımlı bin'ler daha belirsizdir.</p>
+<p><b>Neden √<i>k</i>?</b> Monte Carlo'da her event bağımsızdır. Bir event belirli bir bin'e <i>p</i> olasılıkla düşer. <i>N</i> event'te o bin'deki sayım binom dağılımına uyar. Ortalama <i>Np</i>, varyans <i>Np</i>(1 − <i>p</i>)'dir. Bin'ler dar olduğunda <i>p</i> küçüktür. Bu durumda (1 − <i>p</i>) ≈ 1 olur ve varyans ≈ <i>k</i> kalır. Bu, Poisson dağılımının "varyans = ortalama" özelliğidir. Örnek: ortalama 100 sayım beklenirse tipik sapma √100 = 10 sayımdır. Dikkat: <i>p</i> büyükse (ör. Örnek 4'teki gibi event'lerin önemli bir kısmının düştüğü bir tepe) √(<i>Np</i>(1−<i>p</i>)) formülünü kullanın. Boş bir bin'in hatası "0 ± 0" değildir. Bu, yalnızca "bu istatistikle görülemedi" anlamına gelir.</p>
 
-<p><b>Normalizasyon (normalization)</b>, farklı event sayılarıyla veya farklı bin genişlikleriyle yapılmış histogramları karşılaştırılabilir hale getirmektir. Ham sayım <i>k</i>'yi, toplam event sayısı <i>N</i> ve bin genişliği Δ'ya bölersen "event başına, birim enerji başına" yoğunluk elde edersin: <i>k</i> / (<i>N</i> · Δ). Mini örnek: 10<sup>5</sup> event, Δ = 0,1 MeV ve bir bin'de <i>k</i> = 500 sayım varsa:</p>
+<p><b>Normalizasyon (normalization)</b>, farklı event sayılarıyla veya farklı bin genişlikleriyle yapılmış histogramları karşılaştırılabilir hale getirir. Ham sayım <i>k</i>'yi toplam event sayısı <i>N</i> ve bin genişliği Δ'ya bölün. Böylece "event başına, birim enerji başına" yoğunluk elde edersiniz: <i>k</i> / (<i>N</i> · Δ). Örnek: 10<sup>5</sup> event, Δ = 0,1 MeV ve bir bin'de <i>k</i> = 500 sayım varsa:</p>
 
 <pre>
 yoğunluk = 500 / (100000 × 0.1 MeV) = 0.05  /(MeV·event)
@@ -130,7 +130,7 @@ hata     = √500 ≈ 22.4 sayım  → %4.5 göreli → ±0.0022 /(MeV·event)
 </pre>
 
 <div class="ozet-kutu">
-  <b>⚠️ Dikkat:</b> Bin genişliği farklı iki histogramı ham sayılarla üst üste çizersen, geniş bin'li olan sırf daha fazla değer topladığı için "daha yüksek" görünür. Karşılaştırmadan önce her zaman Δ'ya ve <i>N</i>'ye böl.
+  <b>⚠️ Dikkat:</b> Bin genişliği farklı iki histogramı ham sayılarla üst üste çizerseniz, geniş bin'li olan daha yüksek görünür. Çünkü daha fazla değer toplar. Karşılaştırmadan önce her zaman Δ'ya ve <i>N</i>'ye bölün.
 </div>
 
 <h3>2. G4AnalysisManager: dört adımlık yaşam döngüsü</h3>
@@ -187,7 +187,7 @@ void EventAction::EndOfEventAction(const G4Event*) {
 </pre>
 
 <div class="ozet-kutu">
-  <b>Birim notu:</b> <code>CreateH1(..., 0., 10.*MeV, "MeV")</code> yazınca sınırlar iç birimde verilir ve eksen MeV olarak etiketlenir; <code>FillH1(0, fEdep)</code>'e iç birimdeki değeri verirsin, yönetici kendisi MeV'e böler. Histogram ID'leri varsayılan olarak <b>0</b>'dan başlar (<code>SetFirstHistoId(1)</code> ile değiştirilebilir).
+  <b>Not:</b> <code>CreateH1(..., 0., 10.*MeV, "MeV")</code> ile sınırları iç birimde verirsiniz. Eksen MeV olarak etiketlenir. <code>FillH1(0, fEdep)</code> çağrısına iç birimdeki değeri verirsiniz. Yönetici değeri MeV'e kendisi çevirir. Histogram ID'leri varsayılan olarak <b>0</b>'dan başlar. <code>SetFirstHistoId(1)</code> ile değiştirebilirsiniz.
 </div>
 
 <h3>3. Çıktı formatları</h3>
@@ -200,22 +200,22 @@ void EventAction::EndOfEventAction(const G4Event*) {
   <tr><td><b>HDF5</b></td><td>Bilimsel standart, büyük veri</td><td>Geant4'ün HDF5 desteğiyle derlenmiş olması gerekir</td><td><code>h5py</code></td></tr>
 </table>
 
-<p>CSV'de her histogram ayrı dosyaya yazılır: <code>B1_cikti_h1_Edep.csv</code>. Dosyanın başında <code>#</code> ile başlayan açıklama satırları, ardından <code>entries,Sw,Sw2,Sxw0,Sxxw0</code> sütun başlığı gelir. <b>İlk veri satırı underflow, son satır overflow</b> bin'idir. <code>Sw</code> ağırlık toplamı (ağırlıksız doldurmada sayım), <code>Sxw0</code> değerlerin toplamıdır.</p>
+<p>CSV'de her histogram ayrı dosyaya yazılır. Örnek: <code>B1_cikti_h1_Edep.csv</code>. Dosyanın başında <code>#</code> ile başlayan açıklama satırları bulunur. Ardından <code>entries,Sw,Sw2,Sxw0,Sxxw0</code> sütun başlığı gelir. <b>İlk veri satırı underflow, son satır overflow</b> bin'idir. <code>Sw</code> ağırlık toplamıdır. Ağırlıksız doldurmada bu, sayımdır. <code>Sxw0</code> değerlerin toplamıdır.</p>
 
-<p>Bu sütunlar, histogramın her bin'i için yalnızca "kaç tane" değil, hata ve ortalama hesabı için gereken toplamları da tutar. Ağırlıklı doldurmada (<code>FillH1(0, x, w)</code>) her değer bir <i>w</i> ağırlığıyla sayılır; ağırlıksız doldurmada <i>w</i> = 1'dir. <code>Sw2</code> = Σ<i>w</i><sup>2</sup> ağırlıkların karelerinin toplamıdır ve bin hatası √<code>Sw2</code> olarak hesaplanır; ağırlıksız durumda Σ1<sup>2</sup> = <i>k</i> olduğundan bu, yukarıdaki √<i>k</i> ile aynıdır. <code>Sxw0</code>/<code>Sw</code> ise o bin'e düşen değerlerin ortalamasını verir. Kısacası, CSV'den hatalı bir analiz yapmamak için hata çubuğunu kendi tahminine göre değil, <code>Sw2</code> sütunundan üretmelisin.</p>
+<p>Bu sütunlar her bin için yalnızca sayımı tutmaz. Hata ve ortalama hesabı için gereken toplamları da tutar. Ağırlıklı doldurmada (<code>FillH1(0, x, w)</code>) her değer <i>w</i> ağırlığıyla sayılır. Ağırlıksız doldurmada <i>w</i> = 1'dir. <code>Sw2</code> = Σ<i>w</i><sup>2</sup> ağırlıkların karelerinin toplamıdır. Bin hatası √<code>Sw2</code> ile hesaplanır. Ağırlıksız durumda Σ1<sup>2</sup> = <i>k</i> olur. Bu nedenle sonuç yukarıdaki √<i>k</i> ile aynıdır. <code>Sxw0</code>/<code>Sw</code> o bin'e düşen değerlerin ortalamasını verir. CSV'den hatalı analiz yapmamak için hata çubuğunu <code>Sw2</code> sütunundan üretin. Tahmin etmeyin.</p>
 
 <h3>4. Multithread'de toplama</h3>
 
 <ul>
-  <li>Her worker thread'in kendi (thread-local) <code>G4AnalysisManager</code> örneği vardır; aynı kodu yazarsın, kilitleme gerekmez.</li>
-  <li><b>Histogramlar</b>: <code>Write()</code> sırasında master'da otomatik toplanır; tek dosyada tek histogram görürsün.</li>
+  <li>Her worker thread'in kendi (thread-local) <code>G4AnalysisManager</code> örneği vardır. Aynı kodu yazarsınız. Kilitleme gerekmez.</li>
+  <li><b>Histogramlar</b>: <code>Write()</code> sırasında master'da otomatik toplanır. Tek dosyada tek histogram görürsünüz.</li>
   <li><b>N-tuple'lar</b>: Varsayılan olarak her thread ayrı dosya yazar (<code>B1_cikti_t0.root</code>, <code>_t1</code>, ...). ROOT formatında <code>SetNtupleMerging(true)</code> ile tek dosyada birleşir.</li>
 </ul>
 
-<p>Bu farkın nedeni iki veri türünün yapısıdır. Bütün thread'lerdeki histogramlar <b>aynı bin'lere</b> sahip olduğu için birleştirmek basittir: her bin'in sayımı (ve <code>Sw</code>, <code>Sw2</code> gibi toplamları) thread'ler arasında bin bin toplanır. Örneğin 4 thread'de 7. bin'e 120, 98, 105 ve 111 sayım düşmüşse, birleşik histogramda bu bin 434 sayım içerir. N-tuple'da ise toplanacak bir "bin" yoktur; her satır ayrı bir kayıttır ve birleştirmek, bütün satırları tek bir dosyaya kopyalamak anlamına gelir. Bu daha pahalı bir işlemdir ve satırların sırası event numarası sırasıyla aynı olmak zorunda değildir.</p>
+<p>Bu farkın nedeni iki veri türünün yapısıdır. Bütün thread'lerdeki histogramlar <b>aynı bin'lere</b> sahiptir. Bu nedenle birleştirmek basittir. Her bin'in sayımı (ve <code>Sw</code>, <code>Sw2</code> gibi toplamları) thread'ler arasında bin bin toplanır. Örnek: 4 thread'de 7. bin'e 120, 98, 105 ve 111 sayım düşmüşse, birleşik histogramda bu bin 434 sayım içerir. N-tuple'da toplanacak bir bin yoktur. Her satır ayrı bir kayıttır. Birleştirmek, tüm satırları tek bir dosyaya kopyalamak demektir. Bu daha pahalı bir işlemdir. Satırların sırası event numarası sırasıyla aynı olmak zorunda değildir.</p>
 
 <div class="anti-pattern">
-  <h4>YAYGIN HATA: Dosyayı yanlış yerde açmak / kapatmamak</h4>
+  <h4>YAYGIN HATA: Dosyayı yanlış yerde açmak veya kapatmamak</h4>
   <div class="bad">EventAction::EndOfEventAction(...) {
   am-&gt;OpenFile("out");      // her event'te açılır: önceki veri silinir
   am-&gt;FillH1(0, fEdep);
@@ -251,28 +251,28 @@ print(df["Edep"].mean())
   <p><b>Soru:</b> <code>CreateH1("Edep","",100,0.,10.*MeV)</code> tanımlı. (a) Bin genişliği nedir? (b) 3,27 MeV hangi bine düşer? (c) 12 MeV ve −0,1 MeV nereye gider?</p>
   <ol>
     <li>Δx = (10 − 0)/100 = 0,1 MeV.</li>
-    <li>İndeks = ⌊(3,27 − 0)/0,1⌋ = ⌊32,7⌋ = 32 → 0'dan sayınca 32. bin, aralık [3,2; 3,3) MeV. (ROOT bin numaralandırması 1'den başladığı için ROOT'ta 33. bin.)</li>
-    <li>12 MeV &gt; 10 MeV → overflow; −0,1 MeV &lt; 0 → underflow.</li>
+    <li>İndeks = ⌊(3,27 − 0)/0,1⌋ = ⌊32,7⌋ = 32. 0'dan saydığınızda 32. bin, aralık [3,2; 3,3) MeV'dir. ROOT bin numaralandırması 1'den başlar. ROOT'ta bu 33. bindir.</li>
+    <li>12 MeV &gt; 10 MeV, bu overflow'dur. −0,1 MeV &lt; 0, bu underflow'dur.</li>
   </ol>
   <div class="sonuc"><b>Sonuç:</b> 0,1 MeV · 32 (ROOT'ta 33) · overflow / underflow.</div>
-  <div class="ipucu"><b>Sık hata:</b> Bin sınırına tam denk gelen değerleri elle hesaplarken kayan nokta hatası: Python'da <code>int(0.3/0.1)</code> = 2 çıkar (çünkü 0.3/0.1 = 2.9999...). Değerler bin <i>alt</i> sınırına dahildir; sınırda bir tepe bekliyorsan bin'i biraz kaydır.</div>
+  <div class="ipucu"><b>Dikkat:</b> Sık yapılan hata, bin sınırına tam denk gelen değerlerde kayan nokta hatasıdır. Python'da <code>int(0.3/0.1)</code> değeri 2 çıkar. Çünkü 0.3/0.1 = 2.9999... değeridir. Değerler bin <i>alt</i> sınırına dahildir. Sınırda bir tepe bekliyorsanız bin'i biraz kaydırın.</div>
 </div>
 
 <div class="ornek">
   <h4>Örnek 2 (kolay) — Binleme seçimi</h4>
-  <p><b>Soru:</b> NaI(Tl) detektörüyle 662 keV (Cs-137) piki simüle ediyorsun; detektör çözünürlüğü yaklaşık %7 FWHM (≈ 46 keV). 0–800 keV aralığında kaç bin seçmelisin?</p>
+  <p><b>Soru:</b> NaI(Tl) detektörüyle 662 keV (Cs-137) piki simüle ediyorsunuz. Detektör çözünürlüğü yaklaşık %7 FWHM (≈ 46 keV). 0–800 keV aralığında kaç bin seçmelisiniz?</p>
   <ol>
-    <li>Bir piki düzgün çizmek için FWHM başına en az 4–5 bin istenir: Δx ≲ 46/5 ≈ 9 keV.</li>
-    <li>Bin sayısı ≈ 800/9 ≈ 89; yuvarlak bir sayı seçelim: 100 bin ⇒ Δx = 8 keV.</li>
+    <li>Bir piki düzgün çizmek için FWHM başına en az 4–5 bin gerekir: Δx ≲ 46/5 ≈ 9 keV.</li>
+    <li>Bin sayısı ≈ 800/9 ≈ 89. Yuvarlak bir sayı seçin: 100 bin ⇒ Δx = 8 keV.</li>
     <li>Çok ince binleme (ör. 10 000 bin) her bin'de az sayım ve gürültülü görünüm verir.</li>
   </ol>
   <div class="sonuc"><b>Sonuç:</b> <code>CreateH1("Spektrum","",100,0.,800.*keV,"keV")</code> (Δx = 8 keV).</div>
-  <div class="ipucu"><b>İpucu:</b> Simülasyonda detektör çözünürlüğü kendiliğinden yoktur; gerçek spektrumla karşılaştıracaksan bırakılan enerjiyi Gauss ile "bulanıklaştırman" (smearing) gerekir. Ham n-tuple saklarsan bunu sonradan Python'da yapabilirsin.</div>
+  <div class="ipucu"><b>İpucu:</b> Simülasyonda detektör çözünürlüğü kendiliğinden yoktur. Gerçek spektrumla karşılaştıracaksanız bırakılan enerjiyi Gauss ile bulanıklaştırmanız (smearing) gerekir. Ham n-tuple saklarsanız bunu sonradan Python'da yapabilirsiniz.</div>
 </div>
 
 <div class="ornek">
   <h4>Örnek 3 (orta) — CSV histogramını Python ile analiz</h4>
-  <p><b>Soru:</b> Aşağıdaki CSV (5 bin, 0–5 MeV) verildi. Underflow/overflow sayılarını, aralık içi giriş sayısını, ortalamayı, rms'i ve olasılık yoğunluğunu hesapla.</p>
+  <p><b>Soru:</b> Aşağıdaki CSV dosyası 5 bin ve 0–5 MeV aralığını içerir. Underflow ve overflow sayılarını, aralık içi giriş sayısını, ortalamayı, rms değerini ve olasılık yoğunluğunu hesaplayın.</p>
 <pre>
 #class tools::histo::h1d
 #title Enerji depolama
@@ -306,7 +306,7 @@ for i, b in enumerate(ic):
     x = xmin + (i + 0.5) * w
     print(f"bin {i}: merkez {x:.1f} MeV  sayim {b['Sw']:&gt;3}  yogunluk {float(b['Sw'])/(N*w):.3f} /MeV")
 </pre>
-  <p><b>Adımlar:</b> (1) <code>#</code> satırlarını at; (2) ilk ve son satırı underflow/overflow olarak ayır; (3) ortalama = ΣSxw0/ΣSw, rms = √(ΣSxxw0/ΣSw − ortalama²); (4) yoğunluk = sayım/(N·Δx).</p>
+  <p><b>Adımlar:</b> (1) <code>#</code> satırlarını atın. (2) İlk ve son satırı underflow ve overflow olarak ayırın. (3) Ortalama = ΣSxw0/ΣSw. rms = √(ΣSxxw0/ΣSw − ortalama²). (4) Yoğunluk = sayım/(N·Δx).</p>
   <p><b>Çıktı</b> (python3 ile çalıştırıldı):</p>
 <pre>
 underflow=2  overflow=1  ic giris=96
@@ -317,75 +317,76 @@ bin 2: merkez 2.5 MeV  sayim  40  yogunluk 0.417 /MeV
 bin 3: merkez 3.5 MeV  sayim  15  yogunluk 0.156 /MeV
 bin 4: merkez 4.5 MeV  sayim   6  yogunluk 0.062 /MeV
 </pre>
-  <div class="sonuc"><b>Sonuç:</b> 2 underflow, 1 overflow, 96 aralık içi giriş; ortalama ≈ 2,30 MeV, rms ≈ 1,01 MeV. Yoğunlukların toplamı × Δx = 1 olur (normalizasyon kontrolü).</div>
-  <div class="ipucu"><b>Sık hata:</b> Underflow/overflow satırlarını histograma dahil etmek; bu, bin sayısını 7'ye çıkarır ve ortalamayı kaydırır.</div>
+  <div class="sonuc"><b>Sonuç:</b> 2 underflow, 1 overflow, 96 aralık içi giriş. Ortalama ≈ 2,30 MeV, rms ≈ 1,01 MeV. Yoğunlukların toplamı × Δx = 1 olur. Bu normalizasyon kontrolüdür.</div>
+  <div class="ipucu"><b>Dikkat:</b> Sık yapılan hata, underflow ve overflow satırlarını histograma dahil etmektir. Bu, bin sayısını 7'ye çıkarır ve ortalamayı kaydırır.</div>
 </div>
 
 <div class="ornek">
   <h4>Örnek 4 (orta) — Tepe verimi (photopeak efficiency)</h4>
-  <p><b>Soru:</b> 10<sup>5</sup> adet 662 keV foton gönderildi. Spektrumda 640–680 keV aralığında 8 450 sayım, toplamda (sıfır olmayan tüm bin'ler) 31 200 sayım var. Tepe verimini, tepe-toplam oranını ve verimin istatistik hatasını bul.</p>
+  <p><b>Soru:</b> 10<sup>5</sup> adet 662 keV foton gönderildi. Spektrumda 640–680 keV aralığında 8 450 sayım var. Toplamda (sıfır olmayan tüm bin'lerde) 31 200 sayım var. Tepe verimini, tepe-toplam oranını ve verimin istatistik hatasını bulun.</p>
   <ol>
     <li>Tepe verimi ε = 8 450 / 100 000 = 0,0845 (%8,45).</li>
     <li>Tepe-toplam oranı = 8 450 / 31 200 ≈ 0,271.</li>
     <li>Binom hata: σ<sub>ε</sub> = √(ε(1−ε)/N) = √(0,0845 × 0,9155 / 10<sup>5</sup>) ≈ √(7,736×10<sup>−7</sup>) ≈ 8,8×10<sup>−4</sup>.</li>
   </ol>
-  <div class="sonuc"><b>Sonuç:</b> ε = 0,0845 ± 0,0009 (bağıl hata ≈ %1); tepe-toplam ≈ 0,27.</div>
-  <div class="ipucu"><b>İpucu:</b> Bu hesap için histogram yeterlidir; ama "pike düşen event'lerde kaç hit vardı?" gibi sonradan sorular için n-tuple gerekir.</div>
+  <div class="sonuc"><b>Sonuç:</b> ε = 0,0845 ± 0,0009 (bağıl hata ≈ %1). Tepe-toplam ≈ 0,27.</div>
+  <div class="ipucu"><b>İpucu:</b> Bu hesap için histogram yeterlidir. "Pike düşen event'lerde kaç hit vardı?" gibi sonradan sorular için ise n-tuple gerekir.</div>
 </div>
 
 <div class="ornek">
   <h4>Örnek 5 (zor) — Dosya boyutu: histogram mı n-tuple mı?</h4>
-  <p><b>Soru:</b> 10<sup>7</sup> event'lik bir run'da her event için 3 adet <code>double</code> (8 bayt) saklamak istiyorsun. Sıkıştırmasız n-tuple boyutu nedir? Aynı bilgiyi 3 adet 1 000 binlik H1 ile tutsan boyut ne olur?</p>
+  <p><b>Soru:</b> 10<sup>7</sup> event'lik bir run'da her event için 3 adet <code>double</code> (8 bayt) saklamak istiyorsunuz. Sıkıştırmasız n-tuple boyutu nedir? Aynı bilgiyi 3 adet 1 000 binlik H1 ile tutarsanız boyut ne olur?</p>
   <ol>
-    <li>N-tuple: 10<sup>7</sup> × 3 × 8 B = 2,4×10<sup>8</sup> B ≈ 240 MB (ROOT sıkıştırması genellikle birkaç kat küçültür).</li>
-    <li>H1: her bin için birkaç toplam (Sw, Sw2, Sxw, Sxxw ≈ 4 double = 32 B): 3 × 1 002 × 32 B ≈ 96 kB.</li>
+    <li>N-tuple: 10<sup>7</sup> × 3 × 8 B = 2,4×10<sup>8</sup> B ≈ 240 MB. ROOT sıkıştırması genellikle birkaç kat küçültür.</li>
+    <li>H1: her bin için birkaç toplam tutulur (Sw, Sw2, Sxw, Sxxw ≈ 4 double = 32 B). Boyut: 3 × 1 002 × 32 B ≈ 96 kB.</li>
     <li>Oran ≈ 240 MB / 96 kB ≈ 2 500 kat.</li>
   </ol>
-  <div class="sonuc"><b>Sonuç:</b> N-tuple ≈ 240 MB, histogramlar ≈ 0,1 MB. Ne ölçeceğin belliyse histogram; keşif aşamasındaysan n-tuple'ı az event ile kullan.</div>
-  <div class="ipucu"><b>Sık hata:</b> SteppingAction içinde her step için n-tuple satırı eklemek; event sayısı × step sayısı kadar satır oluşur ve dosya GB'larca büyür.</div>
+  <div class="sonuc"><b>Sonuç:</b> N-tuple ≈ 240 MB, histogramlar ≈ 0,1 MB. Neyi ölçeceğiniz belliyse histogram kullanın. Keşif aşamasındaysanız n-tuple'ı az event ile kullanın.</div>
+  <div class="ipucu"><b>Dikkat:</b> Sık yapılan hata, SteppingAction içinde her step için n-tuple satırı eklemektir. Event sayısı × step sayısı kadar satır oluşur. Dosya GB'larca büyür.</div>
 </div>
 
 <div class="ornek">
   <h4>Örnek 6 (orta) — Simülasyonu ölçümle karşılaştırmak (χ²)</h4>
-  <p><b>Soru:</b> Bir ölçümde 10<sup>5</sup> kaynak bozunmasına karşılık gelen sürede üç enerji bin'inde 400, 900 ve 250 sayım alındı. Simülasyon 4×10<sup>5</sup> bozunma ile çalıştırıldı ve aynı bin'lerde 1 650, 3 500 ve 1 050 sayım verdi. Simülasyon ölçümle uyumlu mu?</p>
+  <p><b>Soru:</b> Bir ölçümde 10<sup>5</sup> kaynak bozunmasına karşılık gelen sürede üç enerji bin'inde 400, 900 ve 250 sayım alındı. Simülasyon 4×10<sup>5</sup> bozunma ile çalıştırıldı. Aynı bin'lerde 1 650, 3 500 ve 1 050 sayım verdi. Simülasyon ölçümle uyumlu mu?</p>
   <ol>
-    <li>Normalize et: ölçek = 10<sup>5</sup>/(4×10<sup>5</sup>) = 0,25 ⇒ s' = 412,5; 875; 262,5.</li>
-    <li>Hatalar: ölçüm σ<sub>m</sub> = √m (20; 30; 15,8); ölçeklenmiş simülasyon σ<sub>s'</sub> = 0,25·√s (10,2; 14,8; 8,1). Sayı ölçekle çarpılınca hata da aynı ölçekle çarpılır.</li>
+    <li>Normalize edin: ölçek = 10<sup>5</sup>/(4×10<sup>5</sup>) = 0,25 ⇒ s' = 412,5; 875; 262,5.</li>
+    <li>Hatalar: ölçüm σ<sub>m</sub> = √m (20; 30; 15,8). Ölçeklenmiş simülasyon σ<sub>s'</sub> = 0,25·√s (10,2; 14,8; 8,1). Sayı ölçekle çarpılırsa hata da aynı ölçekle çarpılır.</li>
     <li>Her bin'in katkısı (m − s')² / (σ<sub>m</sub>² + σ<sub>s'</sub>²): 156,25/503,1 ≈ 0,31; 625/1118,8 ≈ 0,56; 156,25/315,6 ≈ 0,50.</li>
-    <li>χ² ≈ 1,36, serbestlik derecesi 3 (normalizasyon serbest bırakılmadığı için) ⇒ χ²/sd ≈ 0,45.</li>
+    <li>χ² ≈ 1,36. Serbestlik derecesi 3'tür, çünkü normalizasyon serbest bırakılmamıştır. Bu nedenle χ²/sd ≈ 0,45.</li>
   </ol>
-  <div class="sonuc"><b>Sonuç:</b> χ²/sd ≈ 0,45 &lt; 1 civarı: farklar istatistik dalgalanmalarla açıklanabilir, simülasyon ölçümle uyumludur.</div>
-  <div class="ipucu"><b>İpucu:</b> Simülasyonu ölçümden birkaç kat fazla event ile çalıştırmak, simülasyonun kendi hatasını (σ<sub>s'</sub>) küçültür ve karşılaştırmada baskın hatayı ölçüme bırakır. Gerçek analizlerde sistematik hatalar (kalibrasyon, kaynak aktivitesi) da paydaya eklenir.</div>
+  <div class="sonuc"><b>Sonuç:</b> χ²/sd ≈ 0,45 &lt; 1. Farklar istatistik dalgalanmalarla açıklanabilir. Simülasyon ölçümle uyumludur.</div>
+  <div class="ipucu"><b>İpucu:</b> Simülasyonu ölçümden birkaç kat fazla event ile çalıştırın. Bu, simülasyonun kendi hatasını (σ<sub>s'</sub>) küçültür. Karşılaştırmada baskın hata ölçüme kalır. Gerçek analizlerde sistematik hatalar (kalibrasyon, kaynak aktivitesi) da paydaya eklenir.</div>
 </div>
 
 <h4>Sık yapılan hatalar</h4>
 <ul>
-  <li><b>Histogramdan ortalamayı bin merkezleriyle hesaplamak:</b> Geniş bin'lerde sapma verir; <code>Sxw0/Sw</code> toplamları gerçek ortalamayı korur.</li>
+  <li><b>Histogramdan ortalamayı bin merkezleriyle hesaplamak:</b> Geniş bin'lerde sapma oluşur. <code>Sxw0/Sw</code> toplamları gerçek ortalamayı korur.</li>
   <li><b>Değişken bin genişliğinde Δ'ya bölmeyi unutmak:</b> Logaritmik binlenmiş bir spektrumda geniş yüksek enerji bin'leri sahte bir yükselme gösterir.</li>
-  <li><b>Normalizasyonu "toplam sayım"a göre yapmak:</b> Mutlak verim gerekiyorsa atılan birincil sayısına (<i>N</i>) böl; toplam sayıma bölmek verim bilgisini siler.</li>
+  <li><b>Normalizasyonu "toplam sayım"a göre yapmak:</b> Mutlak verim gerekiyorsa atılan birincil sayısına (<i>N</i>) bölün. Toplam sayıya bölmek verim bilgisini siler.</li>
 </ul>
-<p><b>Sahada:</b> Radyoterapide su fantomundaki derinlik-doz eğrisi (percentage depth dose) ve proton ışınının Bragg piki, Geant4'te tam olarak bu araçlarla, derinlik ekseninde binlenmiş ağırlıklı bir H1 (ağırlık = bırakılan enerji) olarak üretilir ve ölçülen eğriyle χ² benzeri ölçütlerle karşılaştırılır.</p>
+<p><b>Sahada:</b> Radyoterapide su fantomundaki derinlik-doz eğrisi (percentage depth dose) ve proton ışınının Bragg piki, Geant4 ile üretilir. Derinlik ekseninde binlenmiş, ağırlıklı bir H1 kullanılır. Ağırlık bırakılan enerjidir. Üretilen eğri, ölçülen eğriyle χ² benzeri ölçütlerle karşılaştırılır.</p>
 
 <h3>🎓 Hafta 9 Alıştırmaları</h3>
 <ol>
-  <li>B1'e bir H1 ekle (id 0): event başına biriken enerji, 200 bin, 0–6 MeV. ROOT ve CSV çıktısını karşılaştır.
-    <details><summary>Cevabı göster</summary>RunAction kurucusunda <code>CreateH1("Edep","",200,0.,6.*MeV,"MeV")</code>, EndOfEventAction'da <code>FillH1(0,fEdep)</code>. Dosya tipini <code>SetDefaultFileType</code> ile değiştir; CSV'de <code>..._h1_Edep.csv</code> oluşur.</details></li>
+  <li>B1'e bir H1 ekleyin (id 0): event başına biriken enerji, 200 bin, 0–6 MeV. ROOT ve CSV çıktısını karşılaştırın.
+    <details><summary>Cevabı göster</summary>RunAction kurucusunda <code>CreateH1("Edep","",200,0.,6.*MeV,"MeV")</code> yazın. EndOfEventAction'da <code>FillH1(0,fEdep)</code> çağırın. Dosya tipini <code>SetDefaultFileType</code> ile değiştirin. CSV'de <code>..._h1_Edep.csv</code> dosyası oluşur.</details></li>
   <li>50 bin, 0–25 cm aralıklı bir H1'de 12,5 cm hangi bine düşer?
-    <details><summary>Cevabı göster</summary>Δx = 0,5 cm; 12,5/0,5 = 25 ⇒ 0'dan sayınca 25. bin ([12,5; 13,0) cm). Değer bin alt sınırına dahildir.</details></li>
-  <li>Bir H2 ile x–z düzleminde enerji haritası oluştur (SteppingAction'da step orta noktası).
-    <details><summary>Cevabı göster</summary>Orta nokta: <code>0.5*(pre-&gt;GetPosition()+post-&gt;GetPosition())</code>; <code>FillH2(0, p.x(), p.z(), edep)</code> — üçüncü argüman ağırlıktır.</details></li>
-  <li>4 thread ile çalışıp n-tuple merging kapalıyken kaç dosya oluşur?
-    <details><summary>Cevabı göster</summary>Ana dosya (histogramlar) + her thread için bir n-tuple dosyası: <code>_t0</code>...<code>_t3</code>, toplam 5 dosya.</details></li>
-  <li>Örnek 4'te foton sayısını 4 katına çıkarırsan verimin mutlak hatası ne olur?
-    <details><summary>Cevabı göster</summary>Hata 1/√N ile küçülür ⇒ yarıya iner: ≈ 4,4×10<sup>−4</sup>.</details></li>
+    <details><summary>Cevabı göster</summary>Δx = 0,5 cm. 12,5/0,5 = 25 ⇒ 0'dan saydığınızda 25. bin ([12,5; 13,0) cm). Değer bin alt sınırına dahildir.</details></li>
+  <li>Bir H2 ile x–z düzleminde enerji haritası oluşturun (SteppingAction'da step orta noktası).
+    <details><summary>Cevabı göster</summary>Orta nokta: <code>0.5*(pre-&gt;GetPosition()+post-&gt;GetPosition())</code>. Ardından <code>FillH2(0, p.x(), p.z(), edep)</code> çağırın. Üçüncü argüman ağırlıktır.</details></li>
+  <li>4 thread ile çalışırken n-tuple merging kapalıysa kaç dosya oluşur?
+    <details><summary>Cevabı göster</summary>Ana dosya (histogramlar) ve her thread için bir n-tuple dosyası: <code>_t0</code>...<code>_t3</code>. Toplam 5 dosya.</details></li>
+  <li>Örnek 4'te foton sayısını 4 katına çıkarırsanız verimin mutlak hatası ne olur?
+    <details><summary>Cevabı göster</summary>Hata 1/√N ile küçülür. Hata yarıya iner: ≈ 4,4×10<sup>−4</sup>.</details></li>
 </ol>
+
 <div class="ozet-kutu">
   <b>📌 Özet</b>
   <ul>
-    <li>Yaşam döngüsü: kurucu → <code>Create...</code>; run başı → <code>OpenFile</code>; event sonu → <code>Fill...</code>; run sonu → <code>Write</code> + <code>CloseFile</code>.</li>
-    <li>Histogram küçük ve hızlı; n-tuple esnek ama büyük.</li>
-    <li>Δx = (x<sub>max</sub> − x<sub>min</sub>)/N<sub>bin</sub>; aralık dışı değerler underflow/overflow'a gider.</li>
-    <li>MT: histogramlar otomatik birleşir; n-tuple'lar için <code>SetNtupleMerging(true)</code> (ROOT).</li>
+    <li>Yaşam döngüsü: kurucu → <code>Create...</code>. Run başı → <code>OpenFile</code>. Event sonu → <code>Fill...</code>. Run sonu → <code>Write</code> ve <code>CloseFile</code>.</li>
+    <li>Histogram küçük ve hızlıdır. N-tuple esnek ama büyüktür.</li>
+    <li>Δx = (x<sub>max</sub> − x<sub>min</sub>)/N<sub>bin</sub>. Aralık dışı değerler underflow veya overflow'a gider.</li>
+    <li>MT: Histogramlar otomatik birleşir. N-tuple için <code>SetNtupleMerging(true)</code> kullanın (ROOT).</li>
   </ul>
 </div>
 
@@ -395,7 +396,7 @@ bin 4: merkez 4.5 MeV  sayim   6  yogunluk 0.062 /MeV
 </div>
 
           </div>
-        </article>
+</article>
       </div>
     </div>
 

@@ -109,44 +109,44 @@
             <div class="container">
 
 <div class="info-box">
-<b>Özet:</b> Attention = "girdinin farklı bölümlerine ne kadar bakmalıyım?" sorusunu öğrenilebilir kılmak. Modül 19'da seq2seq'in tek-context bottleneck'ini gördük — attention bunu, decoder'ın her adımda kaynak token'lara <b>farklı ağırlıklı</b> bakmasıyla çözer. Bu modülde Bahdanau additive ve Luong dot-product skorlarından modern <b>scaled dot-product attention</b>'a, Q/K/V sezgisine, tam sayısal örneğe, self-attention'a, multi-head ve masked varyantlarına kadar inceleyeceğiz.
+<b>Özet:</b> Attention, girdinin farklı bölümlerine ne kadar bakılacağını öğrenilebilir hale getirir. Modül 19'da seq2seq modelinin tek context vektöründen oluşan <b>darboğazını</b> (bottleneck) gördük. Attention bu sorunu çözer: decoder her adımda kaynak token'lara <b>farklı ağırlıklarla</b> bakar. Bu modülde Bahdanau additive ve Luong dot-product skorlarını, modern <b>scaled dot-product attention</b>'ı, Q/K/V sezgisini, tam sayısal bir örneği, self-attention'ı, multi-head ve masked varyantları inceleyeceğiz.
 </div>
 
 <!-- ===================================================== -->
 <!-- 20.1 NEDEN ATTENTION?                                  -->
 <!-- ===================================================== -->
-<h2>20.1) Neden Attention? Modül 19'un Bottleneck'i</h2>
+<h2>20.1) Neden Attention? Modül 19'un Darboğazı</h2>
 
-<p>Klasik seq2seq'te decoder her adımda <b>aynı</b> context vektörünü ($h_T^{\text{enc}}$) kullanıyordu. Sezgi olarak yanlış: çeviri yapılırken hedef cümlede bir kelimeyi üretirken kaynağın o kelimeyle <b>ilgili</b> kelimesine (veya kelimelerine) bakmak istersin; tüm cümlenin tek bir vektöre sıkıştırılmış özetine değil. Uzun cümlelerde bu tek vektör bir darboğaz (bottleneck) olur: bilgi sığmaz ve kaybolur.</p>
+<p>Klasik seq2seq modelinde decoder, her adımda <b>aynı</b> context vektörünü ($h_T^{\text{enc}}$) kullanır. Bu yetersizdir. Çeviri yaparken hedef cümlede bir kelimeyi üretirken, kaynağın o kelimeyle <b>ilgili</b> kelimelerine bakmak gerekir. Tüm cümlenin tek vektöre sıkıştırılmış özetine bakmak yeterli değildir. Uzun cümlelerde bu tek vektör bir darboğaz (bottleneck) olur. Bilgi bu vektöre sığmaz ve kaybolur.</p>
 
 <p><b>Attention'ın iki cevabı:</b></p>
 <ol>
-<li>Her decoder adımında <b>farklı</b> bir context vektörü hesapla.</li>
-<li>Bu context, encoder'ın <b>tüm</b> hidden state'lerinin <b>ağırlıklı ortalaması</b> olsun. Ağırlıklar veriden öğrenilsin.</li>
+<li>Her decoder adımında <b>farklı</b> bir context vektörü hesaplanır.</li>
+<li>Bu context, encoder'ın <b>tüm</b> hidden state'lerinin <b>ağırlıklı ortalamasıdır</b>. Ağırlıklar veriden öğrenilir.</li>
 </ol>
 
 $$\boxed{\;c_t = \sum_{i=1}^{T_{\text{src}}} \alpha_{t,i}\, h_i^{\text{enc}}, \qquad \sum_i \alpha_{t,i} = 1\;}$$
 
-<p>$\alpha_{t,i}$ "decoder t-adımı kaynağın i-token'ına ne kadar dikkat etsin?" — softmax skorları.</p>
+<p>$\alpha_{t,i}$, decoder t. adımının kaynağın i. token'ına ne kadar dikkat edeceğini gösterir. Bu değerler softmax skorlarıdır.</p>
 
 <!-- ===================================================== -->
 <!-- 20.2 BAHDANAU                                          -->
 <!-- ===================================================== -->
 <h2>20.2) Bahdanau (Additive) Attention</h2>
 
-<p>Bahdanau, Cho, Bengio (2014) — ilk modern attention. Skor küçük bir MLP ile:</p>
+<p>Bahdanau, Cho, Bengio (2014): ilk modern attention yöntemidir. Skor, küçük bir MLP ile hesaplanır:</p>
 
 $$e_{t,i} = v^\top \tanh(W_1 h_i^{\text{enc}} + W_2 s_{t-1}^{\text{dec}})$$
 $$\alpha_{t,i} = \dfrac{\exp(e_{t,i})}{\sum_j \exp(e_{t,j})} \quad (\text{softmax})$$
 
-<p>$v, W_1, W_2$ öğrenilebilir. Decoder'ın bir önceki state'i $s_{t-1}$ ile encoder hidden'larını karşılaştırır → skor.</p>
+<p>$v, W_1, W_2$ öğrenilebilir parametrelerdir. Decoder'ın önceki state'i $s_{t-1}$, encoder hidden state'lerini karşılaştırarak skor üretir.</p>
 
 <!-- ===================================================== -->
 <!-- 20.3 LUONG                                             -->
 <!-- ===================================================== -->
 <h2>20.3) Luong (Dot-Product) Attention</h2>
 
-<p>Luong et al. (2015) sadeleştirdi:</p>
+<p>Luong et al. (2015) yöntemi sadeleştirdi:</p>
 
 <table>
 <tr><th>Türü</th><th>Skor formülü</th></tr>
@@ -155,27 +155,27 @@ $$\alpha_{t,i} = \dfrac{\exp(e_{t,i})}{\sum_j \exp(e_{t,j})} \quad (\text{softma
 <tr><td>Concat (Bahdanau benzeri)</td><td>$e_{t,i} = v^\top \tanh(W_a [s_t; h_i])$</td></tr>
 </table>
 
-<p>Dot-product en ucuz; "general" küçük matris ekler. Empirik olarak hepsi yakın performans, ama <b>dot</b> en hızlı → modern tercih.</p>
+<p>Dot-product en ucuz yöntemdir. General, küçük bir matris ekler. Deneysel olarak üçü de birbirine yakın performans verir. Ancak dot en hızlıdır. Bu nedenle modern tercih budur.</p>
 
 <!-- ===================================================== -->
 <!-- 20.4 SCALED DOT-PRODUCT                                -->
 <!-- ===================================================== -->
 <h2>20.4) Scaled Dot-Product Attention (Modern)</h2>
 
-<p>Vaswani et al. (2017), "Attention Is All You Need". Üç projeksiyon yapar:</p>
+<p>Vaswani et al. (2017), "Attention Is All You Need". Bu yöntem üç projeksiyon yapar:</p>
 
 <ul>
-<li><b>Query (Q):</b> "Ne arıyorum?" — soru veya hedef token</li>
-<li><b>Key (K):</b> "Ne sunuyorum?" — kaynak token'ların etiketi</li>
-<li><b>Value (V):</b> "Hangi içeriği taşıyorum?" — kaynak token'ların gerçek içeriği</li>
+<li><b>Query (Q):</b> "Ne arıyorum?" Soru veya hedef token.</li>
+<li><b>Key (K):</b> "Ne sunuyorum?" Kaynak token'ların etiketi.</li>
+<li><b>Value (V):</b> "Hangi içeriği taşıyorum?" Kaynak token'ların gerçek içeriği.</li>
 </ul>
 
 $$\boxed{\;\mathrm{Attention}(Q, K, V) = \mathrm{softmax}\!\left(\dfrac{QK^\top}{\sqrt{d_k}}\right) V\;}$$
 
-<p>Boyutlar: $Q \in \mathbb{R}^{T_q \times d_k}$, $K \in \mathbb{R}^{T_k \times d_k}$, $V \in \mathbb{R}^{T_k \times d_v}$. Çıkış $\mathbb{R}^{T_q \times d_v}$.</p>
+<p>Boyutlar: $Q \in \mathbb{R}^{T_q \times d_k}$, $K \in \mathbb{R}^{T_k \times d_k}$, $V \in \mathbb{R}^{T_k \times d_v}$. Çıkış $\mathbb{R}^{T_q \times d_v}$ boyutundadır.</p>
 
 <div class="info-box">
-<b>$\sqrt{d_k}$ neden?</b> $d_k$ büyükse $QK^\top$ skorları geniş varyansa sahip → softmax doyuma girer (en büyük skor 1, diğerleri 0). Örneğin $q, k$ bileşenleri bağımsız, ortalama 0 ve varyans 1 ise $q \cdot k = \sum_{j=1}^{d_k} q_j k_j$'nin varyansı $d_k$'dir. $\sqrt{d_k}$ ile bölmek varyansı 1'e döndürür → "sağlıklı" gradient.
+<b>$\sqrt{d_k}$ neden?</b> $d_k$ büyükse $QK^\top$ skorlarının varyansı büyür. Softmax doyuma girer: en büyük skor 1 olur, diğerleri 0'a yakın kalır. $q$ ve $k$ bileşenleri bağımsız, ortalaması 0 ve varyansı 1 ise $q \cdot k = \sum_{j=1}^{d_k} q_j k_j$ toplamının varyansı $d_k$'dir. $\sqrt{d_k}$ ile bölmek varyansı 1'e döndürür. Böylece gradyan sağlıklı kalır.
 </div>
 
 <div class="viz-card">
@@ -240,26 +240,26 @@ $$\boxed{\;\mathrm{Attention}(Q, K, V) = \mathrm{softmax}\!\left(\dfrac{QK^\top}
 <!-- ===================================================== -->
 <!-- 20.5 Q/K/V SEZGİ                                       -->
 <!-- ===================================================== -->
-<h2>20.5) Q, K, V'nin Sezgisi: "Veritabanı Sorgusu"</h2>
+<h2>20.5) Q, K, V'nin Sezgisi: Veritabanı Sorgusu</h2>
 
-<p>Klasik veritabanı analojisi:</p>
+<p>Veritabanı sorgusuyla karşılaştırma:</p>
 
 <table>
 <tr><th>Veritabanı</th><th>Attention</th></tr>
-<tr><td>Sorgu (query): "isim=Ali olanları getir"</td><td>$Q$ — neyi arıyorum?</td></tr>
-<tr><td>Anahtar (key): tabloda her satırın index'i</td><td>$K$ — her token'ın "etiketi"</td></tr>
-<tr><td>Değer (value): satırların asıl içeriği</td><td>$V$ — her token'ın taşıdığı içerik</td></tr>
+<tr><td>Sorgu (query): "isim=Ali olanları getir"</td><td>$Q$: neyi arıyorum?</td></tr>
+<tr><td>Anahtar (key): tabloda her satırın index'i</td><td>$K$: her token'ın "etiketi"</td></tr>
+<tr><td>Değer (value): satırların asıl içeriği</td><td>$V$: her token'ın taşıdığı içerik</td></tr>
 <tr><td>Tam eşleşme: "Ali = Ali" → bu satırı al</td><td>Yumuşak eşleşme: skor → softmax → tüm satırlar ağırlıklı</td></tr>
 </table>
 
-<p>Attention "yumuşak veritabanı sorgusu" gibi. Klasik DB'de tek satır gelir; attention'da <b>her satır biraz</b> gelir — softmax skorları kadar.</p>
+<p>Attention, yumuşak bir veritabanı sorgusudur. Klasik veritabanında tek satır gelir. Attention'da ise her satır, softmax skoru kadar pay alarak gelir.</p>
 
 <!-- ===================================================== -->
 <!-- 20.6 SAYISAL ÖRNEK                                     -->
 <!-- ===================================================== -->
 <h2>20.6) Tam Sayısal Örnek: 2 Token, $d_k=4$</h2>
 
-<p>İki token, $d_k = d_v = 4$. $Q = K$ (self-attention), $V$ farklı:</p>
+<p>İki token, $d_k = d_v = 4$. $Q = K$ (self-attention), $V$ farklıdır:</p>
 
 $$Q = K = \begin{pmatrix} 1 & 0 & 1 & 0 \\ 0 & 1 & 0 & 1 \end{pmatrix}, \quad V = \begin{pmatrix} 1 & 2 & 3 & 4 \\ 5 & 6 & 7 & 8 \end{pmatrix}$$
 
@@ -278,7 +278,7 @@ $$S_{\text{scaled}} = \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix}$$
 $$e^1 = 2.7183, \quad e^0 = 1.0000, \quad Z = 3.7183$$
 $$\alpha_{1,1} = 2.7183/3.7183 = 0.7311, \quad \alpha_{1,2} = 1/3.7183 = 0.2689$$
 
-<p><b>Satır 2:</b> $(0, 1)$ — simetrik: $\alpha_{2,1} = 0.2689$, $\alpha_{2,2} = 0.7311$.</p>
+<p><b>Satır 2:</b> $(0, 1)$, simetrik: $\alpha_{2,1} = 0.2689$, $\alpha_{2,2} = 0.7311$.</p>
 
 $$A = \begin{pmatrix} 0.7311 & 0.2689 \\ 0.2689 & 0.7311 \end{pmatrix}$$
 
@@ -296,7 +296,7 @@ $$= (3.924,\ 4.924,\ 5.924,\ 6.924)$$
 $$Z = \begin{pmatrix} 2.076 & 3.076 & 4.076 & 5.076 \\ 3.924 & 4.924 & 5.924 & 6.924 \end{pmatrix}$$
 
 <div class="success-box">
-<b>Anahtar gözlem:</b> Token 1'in çıkışı kendi V'siyle (%73) + token 2'nin V'siyle (%27) karışım. Token 2 simetrik. Self-attention "her token diğerlerinden bilgi toplar" prensibinin matematiksel hâlidir.
+<b>Anahtar gözlem:</b> Token 1'in çıkışı, kendi V'sinin %73'ü ile token 2'nin V'sinin %27'sinin karışımıdır. Token 2 simetriktir. Self-attention, her token'ın diğer token'lardan bilgi topladığı ilkesinin matematiksel karşılığıdır.
 </div>
 
 <!-- ===================================================== -->
@@ -304,11 +304,11 @@ $$Z = \begin{pmatrix} 2.076 & 3.076 & 4.076 & 5.076 \\ 3.924 & 4.924 & 5.924 & 6
 <!-- ===================================================== -->
 <h2>20.7) Self-Attention: Q=K=V Aynı Diziden</h2>
 
-<p>"Cross-attention"da Q decoder'dan, K/V encoder'dan gelir (klasik seq2seq attention'ı). <b>Self-attention</b>'da hepsi <b>aynı</b> diziden gelir:</p>
+<p>Cross-attention'da Q decoder'dan, K ve V encoder'dan gelir. Klasik seq2seq attention budur. <b>Self-attention</b>'da ise üçü de aynı diziden gelir:</p>
 
 $$Q = X W_Q, \quad K = X W_K, \quad V = X W_V$$
 
-<p>$W_Q, W_K, W_V$ öğrenilebilir projeksiyonlar. Sonuç: her token diğerlerinin (kendi dahil) ağırlıklı karışımı olarak güncellenir → <b>bağlam-zenginleştirilmiş</b> temsil.</p>
+<p>$W_Q, W_K, W_V$ öğrenilebilir projeksiyonlardır. Sonuç olarak her token, diğer token'ların (kendisi dahil) ağırlıklı karışımı olarak güncellenir. Bu, <b>bağlam zenginleştirilmiş</b> bir temsil üretir.</p>
 
 <div class="viz-card">
   <div class="viz-title">🪞 Şekil 2 — Self-Attention: "Bank" Kelimesinin İki Anlamı</div>
@@ -369,25 +369,25 @@ $$Q = X W_Q, \quad K = X W_K, \quad V = X W_V$$
 <!-- 20.8 MULTI-HEAD                                        -->
 <!-- ===================================================== -->
 <h3>Önemli Bir Özellik: Self-Attention Sırayı Bilmez</h3>
-<p>20.6'daki örnekte iki token'ın yerini değiştirelim: artık 1. satır $(0,1,0,1)$ ve V'si $(5,6,7,8)$, 2. satır $(1,0,1,0)$ ve V'si $(1,2,3,4)$. Skor matrisi yine $\begin{pmatrix}2&0\\0&2\end{pmatrix}$ çıkar, dikkat ağırlıkları aynıdır ve çıkış satırları da yalnızca <b>yer değiştirir</b>: $Z' = \begin{pmatrix} 3.924 & \cdots \\ 2.076 & \cdots \end{pmatrix}$. Yani her token için hesaplanan sonuç, dizideki konumuna değil yalnızca içeriğine bağlıdır. Bu özelliğe <b>permütasyon eşdeğişkenliği</b> (permutation equivariance) denir.</p>
-<p>Sonuç önemlidir: konum bilgisi eklenmezse self-attention için "köpek kediyi kovaladı" ile "kedi köpeği kovaladı" aynı kelime torbasıdır (ekler dışında). RNN sırayı yapısı gereği işlerken, attention tabanlı modellerde sıra bilgisinin ayrıca verilmesi gerekir; Modül 21'deki <b>positional encoding</b> tam olarak bu eksikliği kapatır. Benzetme: self-attention, masaya dağılmış kartların her birinin diğer kartlara bakarak kendini güncellemesi gibidir; kartlara sıra numarası yazılmadıkça hangisinin önce geldiği bilinmez.</p>
+<p>20.6'daki örnekte iki token'ın yerini değiştirelim. Artık 1. satır $(0,1,0,1)$ ve V'si $(5,6,7,8)$ olur. 2. satır $(1,0,1,0)$ ve V'si $(1,2,3,4)$ olur. Skor matrisi yine $\begin{pmatrix}2&0\\0&2\end{pmatrix}$ çıkar ve dikkat ağırlıkları aynıdır. Çıkış satırları yalnızca yer değiştirir: $Z' = \begin{pmatrix} 3.924 & \cdots \\ 2.076 & \cdots \end{pmatrix}$. Yani her token için sonuç yalnızca içeriğine bağlıdır, dizideki konumuna bağlı değildir. Bu özelliğe <b>permütasyon eşdeğişkenliği</b> (permutation equivariance) denir.</p>
+<p>Bu sonuç önemlidir. Konum bilgisi eklenmezse self-attention için "köpek kediyi kovaladı" ile "kedi köpeği kovaladı" ekler dışında aynı kelime torbasıdır. RNN sırayı yapısı gereği işler. Attention tabanlı modellerde ise sıra bilgisinin ayrıca verilmesi gerekir. Modül 21'deki <b>positional encoding</b> (konum kodlaması) bu eksikliği giderir.</p>
 
 <h2>20.8) Multi-Head Attention</h2>
 
-<p>Tek attention bir tek "ilişki türü" yakalar. <b>Multi-head:</b> $h$ paralel attention'ı çalıştır, sonuçları birleştir. Her başlık farklı şeylere bakabilir (sözdizimi, anlamsal, koreferans, vs.).</p>
+<p>Tek attention, tek bir "ilişki türünü" yakalar. <b>Multi-head</b> ise $h$ paralel attention çalıştırır ve sonuçları birleştirir. Her başlık farklı ilişkilere bakabilir: sözdizimi, anlam, koreferans gibi.</p>
 
 $$\text{head}_i = \mathrm{Attention}(Q W_Q^{(i)},\ K W_K^{(i)},\ V W_V^{(i)})$$
 
 $$\boxed{\;\mathrm{MultiHead}(Q, K, V) = \mathrm{Concat}(\text{head}_1, ..., \text{head}_h)\, W_O\;}$$
 
-<p>Her başlığın boyutu $d_k = d_{\text{model}} / h$. Toplam parametre <b>tek-head</b> ile <b>aynı</b>:</p>
+<p>Her başlığın boyutu $d_k = d_{\text{model}} / h$'dir. Toplam parametre sayısı tek başlıkla aynıdır:</p>
 
 $$\#\text{params} = 4 \cdot d_{\text{model}}^2 \quad (W_Q, W_K, W_V, W_O;\ \text{bias hariç})$$
 
-<p>Yani başlık sayısı parametreyi artırmaz; sadece "aynı bütçeyi farklı altuzaylara ayırır".</p>
+<p>Başlık sayısı parametre sayısını artırmaz. Aynı bütçeyi farklı alt uzaylara böler.</p>
 
 <div class="info-box">
-<b>Tipik konfigürasyon:</b> BERT-base $d_{\text{model}}=768$, $h=12$ → her başlık $d_k = 64$. GPT-3 $d_{\text{model}}=12288$, $h=96$ → $d_k = 128$. Daha büyük modelde daha çok başlık.
+<b>Tipik konfigürasyon:</b> BERT-base $d_{\text{model}}=768$, $h=12$; her başlık $d_k = 64$. GPT-3 $d_{\text{model}}=12288$, $h=96$; $d_k = 128$. Daha büyük modelde daha çok başlık kullanılır.
 </div>
 
 <!-- ===================================================== -->
@@ -395,14 +395,14 @@ $$\#\text{params} = 4 \cdot d_{\text{model}}^2 \quad (W_Q, W_K, W_V, W_O;\ \text
 <!-- ===================================================== -->
 <h2>20.9) Masked Attention: Geleceği Kapat</h2>
 
-<p>Otoregresif modellerde (GPT, decoder) token $t$ <b>sadece</b> $1, ..., t$'yi görmeli — gelecek tahmin edilmeli, kopya değil. <b>Causal mask</b>: skor matrisinin üst-üçgen kısmına $-\infty$ ekle.</p>
+<p>Otoregresif modellerde (GPT, decoder) token $t$ <b>yalnızca</b> $1, ..., t$'yi görmelidir. Gelecek tahmin edilmelidir, kopyalanmamalıdır. <b>Causal mask</b>: skor matrisinin üst üçgen kısmına $-\infty$ eklenir.</p>
 
 $$\mathrm{Attention}_{\text{masked}}(Q, K, V) = \mathrm{softmax}\!\left(\dfrac{QK^\top}{\sqrt{d_k}} + M\right) V$$
 
 <p>Maske $M$:</p>
 $$M_{ij} = \begin{cases} 0, & j \le i \\ -\infty, & j > i \end{cases}$$
 
-<p>Softmax sonrası $-\infty \to 0$ olur → token $i$ sadece $j \le i$'ye bakar.</p>
+<p>Softmax sonrasında $-\infty$, 0 olur. Böylece token $i$ yalnızca $j \le i$ olan token'lara bakar.</p>
 
 <div class="viz-card">
   <div class="viz-title">🔒 Şekil 3 — Causal Mask: Üst Üçgen Sıfırlanır</div>
@@ -538,7 +538,7 @@ class MultiHeadAttention(nn.Module):
 
     def forward(self, x, mask=None):
         B, T, _ = x.shape
-        # Project + reshape için çoklu başlık
+        # Projeksiyon ve çok başlıklı yeniden şekillendirme
         Q = self.W_Q(x).view(B, T, self.h, self.d_k).transpose(1, 2)   # (B, h, T, d_k)
         K = self.W_K(x).view(B, T, self.h, self.d_k).transpose(1, 2)
         V = self.W_V(x).view(B, T, self.h, self.d_k).transpose(1, 2)
@@ -558,15 +558,15 @@ class MultiHeadAttention(nn.Module):
 <!-- ===================================================== -->
 <h2 id="cozumlu-ornekler">✍️ Çözümlü Örnekler</h2>
 
-<div class="info-box"><b>Örnek 1 (Kolay) — Skorlardan context vektörüne</b><br><b>Soru:</b> Bir decoder adımında üç kaynak token için skorlar $e = (2, 1, 0)$, encoder hidden'ları skaler olarak $h = (10, 20, 30)$. Dikkat ağırlıklarını ve context $c$'yi bulun.</div>
+<div class="info-box"><b>Örnek 1 (Kolay) — Skorlardan context vektörüne</b><br><b>Soru:</b> Bir decoder adımında üç kaynak token için skorlar $e = (2, 1, 0)$, encoder hidden state'leri skaler olarak $h = (10, 20, 30)$. Dikkat ağırlıklarını ve context $c$'yi bulun.</div>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>Üsler: $e^2 = 7.389$, $e^1 = 2.718$, $e^0 = 1$ → $Z = 11.107$.</li>
 <li>$\alpha = (7.389, 2.718, 1)/11.107 = (0.665,\ 0.245,\ 0.090)$. Toplam = 1 ✓.</li>
 <li>$c = 0.665 \cdot 10 + 0.245 \cdot 20 + 0.090 \cdot 30 = 6.65 + 4.89 + 2.70 \approx 14.25$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> $\alpha \approx (0.665, 0.245, 0.090)$, $c \approx 14.25$. Context en yüksek skorlu token'a (10) yakın ama diğerlerinden de pay alır.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Skorları doğrudan ağırlık olarak kullanmak ($2\cdot10+1\cdot20+0\cdot30$). Skorlar önce softmax'tan geçmeli ki toplamları 1 olsun. Kodda sayısal kararlılık için softmax'tan önce her satırdan maksimum çıkarılır — sonuç değişmez.</div>
+<div class="success-box"><b>Sonuç:</b> $\alpha \approx (0.665, 0.245, 0.090)$, $c \approx 14.25$. Context, en yüksek skorlu token'a (10) yakındır. Ancak diğer token'lardan da pay alır.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Skorları doğrudan ağırlık olarak kullanmak ($2\cdot10+1\cdot20+0\cdot30$). Skorlar önce softmax'ten geçmelidir; böylece toplamları 1 olur. Kodda sayısal kararlılık için softmax'tan önce her satırdan maksimum çıkarılır. Sonuç değişmez.</div>
 
 <div class="info-box"><b>Örnek 2 (Kolay) — $\sqrt{d_k}$ ölçeğinin etkisi</b><br><b>Soru:</b> $d_k = 64$ için ham skorlar $QK^\top$ satırı $(16, 8, 0)$. Ölçeksiz ve ölçekli softmax'ı karşılaştırın.</div>
 <p><b>Çözüm (adım adım):</b></p>
@@ -575,8 +575,8 @@ class MultiHeadAttention(nn.Module):
 <li>$\sqrt{64} = 8$ → ölçekli skorlar $(2, 1, 0)$.</li>
 <li>Ölçekli: $\mathrm{softmax}(2, 1, 0) \approx (0.665,\ 0.245,\ 0.090)$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> Ölçeksiz softmax doyuma girer; en büyük dışındaki token'ların ağırlığı ve gradienti ~0 olur. Ölçekleme dağılımı yumuşatır ve gradient akışını korur.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> $\sqrt{d_k}$ yerine $d_k$'ye bölmek (fazla yumuşatır). Gerekçe: $q, k$ bileşenleri ortalama 0, varyans 1 ise $q\cdot k$'nin varyansı $d_k$ olur; standart sapması $\sqrt{d_k}$'dir.</div>
+<div class="success-box"><b>Sonuç:</b> Ölçeksiz softmax doyuma girer. En büyük dışındaki token'ların ağırlığı ve gradyanı ~0 olur. Ölçekleme dağılımı yumuşatır ve gradyan akışını korur.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> $\sqrt{d_k}$ yerine $d_k$'ye bölmek, dağılımı fazla yumuşatır. Gerekçe: $q$ ve $k$ bileşenleri ortalaması 0, varyansı 1 ise $q\cdot k$'nin varyansı $d_k$ olur. Standart sapması $\sqrt{d_k}$'dir.</div>
 
 <div class="info-box"><b>Örnek 3 (Orta) — Tek sorgu, üç anahtar</b><br><b>Soru:</b> $d_k=2$; $q = (1,1)$; $K = \{(1,0), (0,1), (1,1)\}$; $V = \{(1,0), (0,1), (2,2)\}$. Scaled dot-product attention çıkışını hesaplayın.</div>
 <p><b>Çözüm (adım adım):</b></p>
@@ -586,8 +586,8 @@ class MultiHeadAttention(nn.Module):
 <li>Softmax: $e^{0.707} = 2.028$, $e^{1.414} = 4.113$ → $Z = 8.169$ → $\alpha \approx (0.248,\ 0.248,\ 0.503)$.</li>
 <li>Çıkış: $0.248(1,0) + 0.248(0,1) + 0.503(2,2) = (0.248 + 1.007,\ 0.248 + 1.007) \approx (1.255,\ 1.255)$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> Çıkış $\approx (1.255, 1.255)$. Sorguya en çok benzeyen 3. anahtar ağırlığın yarısını alır.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Ağırlıkları $K$ ile çarpmak. Benzerlik $K$ ile ölçülür, ama içerik $V$'den toplanır; çıkış boyutu $d_v$'dir.</div>
+<div class="success-box"><b>Sonuç:</b> Çıkış $\approx (1.255, 1.255)$. Sorguya en çok benzeyen 3. anahtar, ağırlığın yarısını alır.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Ağırlıkları $K$ ile çarpmak. Benzerlik $K$ ile ölçülür, ama içerik $V$'den toplanır. Çıkış boyutu $d_v$'dir.</div>
 
 <div class="info-box"><b>Örnek 4 (Orta) — Causal mask uygulama</b><br><b>Soru:</b> 3 token için ölçeklenmiş skor matrisi $S = \begin{pmatrix} 1 & 2 & 0 \\ 0 & 1 & 3 \\ 2 & 0 & 1 \end{pmatrix}$. Causal mask sonrası dikkat matrisini bulun.</div>
 <p><b>Çözüm (adım adım):</b></p>
@@ -597,8 +597,8 @@ class MultiHeadAttention(nn.Module):
 <li>Satır 2: $\mathrm{softmax}(0,1) = (0.269,\ 0.731)$ → $(0.269, 0.731, 0)$.</li>
 <li>Satır 3: $\mathrm{softmax}(2,0,1) = (0.665,\ 0.090,\ 0.245)$.</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> $A = \begin{pmatrix} 1 & 0 & 0 \\ 0.269 & 0.731 & 0 \\ 0.665 & 0.090 & 0.245 \end{pmatrix}$ — alt üçgen, her satır toplamı 1.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Softmax'tan <b>sonra</b> üst üçgeni sıfırlamak: o zaman satır toplamı 1 olmaz. Örneğin satır 2'de tam softmax $(0,1,3) \to (0.042, 0.114, 0.844)$; üçüncüyü sonradan sıfırlarsanız kalan toplam yalnızca $0.156$ olur ve normalizasyon gelecek token'ın skoruna bağlı kalır (bilgi sızıntısı). Maske softmax'tan <b>önce</b>, $-\infty$ olarak eklenmelidir. PyTorch'un <code>nn.MultiheadAttention</code>'ında boolean maskede <code>True</code> = "bakma" demektir.</div>
+<div class="success-box"><b>Sonuç:</b> $A = \begin{pmatrix} 1 & 0 & 0 \\ 0.269 & 0.731 & 0 \\ 0.665 & 0.090 & 0.245 \end{pmatrix}$. Matris alt üçgendir ve her satır toplamı 1'dir.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> Softmax'tan <b>sonra</b> üst üçgeni sıfırlamak. Bu durumda satır toplamı 1 olmaz. Örneğin satır 2'de tam softmax $(0,1,3) \to (0.042, 0.114, 0.844)$'tür. Üçüncüyü sonradan sıfırlarsanız kalan toplam yalnızca $0.156$ olur. Normalizasyon, gelecek token'ın skoruna bağlı kalır; bu bir bilgi sızıntısıdır. Maske softmax'tan <b>önce</b>, $-\infty$ olarak eklenmelidir. PyTorch'un <code>nn.MultiheadAttention</code>'ında boolean maskede <code>True</code>, "bakma" anlamına gelir.</div>
 
 <div class="info-box"><b>Örnek 5 (Zor) — Multi-head boyut ve maliyet</b><br><b>Soru:</b> $d_{\text{model}} = 512$, $h = 8$ başlık, dizi uzunluğu $T = 1000$. (a) Başlık boyutu $d_k$, (b) projeksiyon parametre sayısı, (c) bir katmanda saklanan dikkat matrisi eleman sayısı nedir?</div>
 <p><b>Çözüm (adım adım):</b></p>
@@ -607,21 +607,21 @@ class MultiHeadAttention(nn.Module):
 <li>(b) $W_Q, W_K, W_V, W_O$ her biri $512 \times 512$ → $4 \times 262\,144 = 1\,048\,576$ ağırlık; bias ile $+4 \times 512 = 2048$ → $1\,050\,624$.</li>
 <li>(c) Her başlıkta $T \times T = 10^6$ skor → $8 \times 10^6$ eleman (batch başına).</li>
 </ol>
-<div class="success-box"><b>Sonuç:</b> $d_k=64$; ~1.05 M parametre (başlık sayısından bağımsız); 8 M dikkat elemanı. Bellek $T^2$ ile büyür — $T$'yi 2 katına çıkarmak dikkat belleğini 4 katına çıkarır.</div>
-<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> "Başlık sayısını artırmak parametre sayısını artırır" sanmak. Parametre $d_{\text{model}}$'e bağlıdır; başlık sayısı yalnızca bu bütçeyi alt uzaylara böler. Maliyetin asıl darboğazı $O(T^2)$ dikkat matrisidir.</div>
+<div class="success-box"><b>Sonuç:</b> $d_k=64$; yaklaşık 1.05 M parametre (başlık sayısından bağımsız); 8 M dikkat elemanı. Bellek $T^2$ ile büyür. $T$'yi 2 katına çıkarmak, dikkat belleğini 4 katına çıkarır.</div>
+<div class="warn-box"><b>Sık yapılan hata / ipucu:</b> "Başlık sayısını artırmak parametre sayısını artırır" sanmak. Parametre sayısı $d_{\text{model}}$'e bağlıdır. Başlık sayısı yalnızca bu bütçeyi alt uzaylara böler. Maliyetin asıl darboğazı $O(T^2)$ dikkat matrisidir.</div>
 
 <!-- ===================================================== -->
 <!-- BÖLÜM SONU                                             -->
 <!-- ===================================================== -->
 <h3>Sık Yapılan Hatalar / Kavram Yanılgıları</h3>
 <ul>
-<li><b>"Dikkat ağırlıkları modelin neden o kararı verdiğini kesin olarak açıklar."</b> Dikkat haritaları yararlı ipuçları verir, ama çok katmanlı ve çok başlıklı bir modelde tek bir başlığın ağırlıkları kararın tam açıklaması değildir; açıklanabilirlik için dikkatli yorum gerekir.</li>
-<li><b>Q, K, V'yi farklı girdiler sanmak.</b> Self-attention'da üçü de <i>aynı</i> $X$'ten, farklı öğrenilmiş matrislerle üretilir. Farklı kaynaklardan gelmeleri yalnızca cross-attention'da olur (Q decoder'dan, K/V encoder'dan).</li>
-<li><b>PyTorch'ta mask anlamını karıştırmak.</b> <code>nn.MultiheadAttention</code>'da boolean <code>attn_mask</code>'te <code>True</code> "maskele (bakma)" demektir; bazı elle yazılmış kodlarda ise 1 "bak" anlamına gelir. Yanlış yorum, causal mask'ı tersine çevirip modelin yalnızca geleceğe bakmasına yol açar.</li>
+<li><b>"Dikkat ağırlıkları, modelin neden o kararı verdiğini kesin olarak açıklar."</b> Dikkat haritaları yararlı ipuçları verir. Ancak çok katmanlı ve çok başlıklı bir modelde tek bir başlığın ağırlıkları, kararın tam açıklaması değildir. Açıklanabilirlik için dikkatli yorum gerekir.</li>
+<li><b>Q, K, V'yi farklı girdiler sanmak.</b> Self-attention'da üçü de <i>aynı</i> $X$'ten, farklı öğrenilmiş matrislerle üretilir. Farklı kaynaklardan gelirler; bu yalnızca cross-attention'da olur (Q decoder'dan, K ve V encoder'dan).</li>
+<li><b>PyTorch'ta mask anlamını karıştırmak.</b> <code>nn.MultiheadAttention</code>'da boolean <code>attn_mask</code>'te <code>True</code>, "maskele (bakma)" demektir. Bazı elle yazılmış kodlarda ise 1, "bak" anlamına gelir. Yanlış yorum, causal mask'ı tersine çevirir. Model yalnızca geleceğe bakar.</li>
 </ul>
 
 <div class="info-box">
-<b>Sahada:</b> Attention bugün büyük dil modellerinin, makine çevirisinin, konuşma tanımanın ve görüntü Transformer'larının (ViT) merkezindedir. Mühendislik açısından en büyük sorun $O(T^2)$ maliyettir (Örnek 5): uzun belgeler ve yüksek çözünürlüklü görüntüler için dikkat matrisini bellekte hiç tam olarak oluşturmadan parça parça hesaplayan verimli uygulamalar (ör. FlashAttention) ve yalnızca belirli konumlara bakan seyrek dikkat türleri geliştirilmiştir. Üretim sırasında daha önce hesaplanan K ve V'lerin saklanıp yeniden kullanılması (KV önbelleği) da sohbet botlarının her yeni token'ı hızlı üretebilmesini sağlar.
+<b>Sahada:</b> Attention bugün büyük dil modellerinin, makine çevirisinin, konuşma tanımanın ve görüntü Transformer'larının (ViT) merkezindedir. Mühendislik açısından en büyük sorun $O(T^2)$ maliyettir (Örnek 5). Uzun belgeler ve yüksek çözünürlüklü görüntüler için iki yaklaşım geliştirilmiştir. Birincisi, dikkat matrisini bellekte tam olarak oluşturmadan parça parça hesaplayan verimli uygulamalardır (ör. FlashAttention). İkincisi, yalnızca belirli konumlara bakan seyrek dikkat türleridir. Üretim sırasında daha önce hesaplanan K ve V'lerin saklanması (KV önbelleği), sohbet botlarının her yeni token'ı hızlı üretmesini sağlar.
 </div>
 
 <h3>Alıştırmalar</h3>
@@ -640,13 +640,13 @@ class MultiHeadAttention(nn.Module):
 <tr><td>Scaled dot-product</td><td>$\mathrm{softmax}(QK^\top / \sqrt{d_k}) V$</td><td>Modern standart</td></tr>
 <tr><td>$\sqrt{d_k}$ ölçek</td><td>Skor varyansını 1'e normalleştir</td><td>Softmax sağlıklı kalsın</td></tr>
 <tr><td>Q, K, V</td><td>"yumuşak veritabanı sorgusu"</td><td>Soru, anahtar, içerik</td></tr>
-<tr><td>Self-attention</td><td>Q=K=V aynı dizinin projeksiyonu</td><td>Bağlam-zenginleştirme</td></tr>
-<tr><td>Multi-head</td><td>$h$ paralel head + concat + W_O</td><td>Param sabit, çeşitli ilişki</td></tr>
-<tr><td>Causal mask</td><td>Üst-üçgen $-\infty$</td><td>GPT, decoder</td></tr>
+<tr><td>Self-attention</td><td>Q=K=V aynı dizinin projeksiyonu</td><td>Bağlam zenginleştirme</td></tr>
+<tr><td>Multi-head</td><td>$h$ paralel başlık, birleştirme ve $W_O$</td><td>Parametre sayısı sabit, farklı ilişkiler</td></tr>
+<tr><td>Causal mask</td><td>Üst üçgen $-\infty$</td><td>GPT, decoder</td></tr>
 </table>
 
 <div class="info-box">
-<b>Sonraki Bölüm:</b> Modül 21'de <b>Transformer Mimarisi</b>'ne geçeceğiz: Attention + positional encoding + feed-forward + layer norm + residual = "Attention is all you need". Bu modüldeki self-attention bloklarının BERT/GPT'ye nasıl yığıldığı.
+<b>Sonraki Bölüm:</b> Modül 21'de <b>Transformer mimarisini</b> ele alacağız. Attention, positional encoding, feed-forward katmanı, layer normalization ve residual bağlantılar bir araya gelir. Bu modüldeki self-attention bloklarının BERT ve GPT'de nasıl üst üste yığıldığını göreceğiz.
 </div>
 
 <p style="margin-top:32px;">
@@ -658,7 +658,7 @@ class MultiHeadAttention(nn.Module):
 </p>
 
             </div>
-        </article>
+</article>
       </div>
     </div>
 
