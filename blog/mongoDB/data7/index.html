@@ -127,22 +127,22 @@
   <div class="viz-caption">Validator, MongoDB içinde çalışan bir 'kapı görevlisi'dir. Her insert/update'te dokümanı schema ile karşılaştırır; uymazsa reddeder.</div>
 </div>
 <h3>Giriş — Neden Veri Doğrulama?</h3>
-MongoDB varsayılan olarak <b>esnek şemalı</b> (flexible schema, halk arasında "schema-less") bir veritabanıdır. Yani aynı koleksiyona farklı yapıda dökümanlar ekleyebilirsiniz. Bu esneklik avantaj olabileceği gibi, kontrolsüz veri girişine de yol açabilir.
+MongoDB varsayılan olarak <b>esnek şemalı</b> (flexible schema, schema-less) bir veritabanıdır. Aynı koleksiyona farklı yapıda belgeler eklenebilir. Bu esneklik avantaj sağlar. Ancak kontrolsüz veri girişine de yol açabilir.
 <p></p>
-Veri doğrulama (schema validation), MongoDB'ye <b>"şu kurallara uymayan dökümanları kabul etme"</b> demektir.
-<div class="intu-box"><b>💡 Sezgi / Neden önemli?</b> Uygulama kodundaki bir hata, bir gün <code>yas: "yirmi"</code> veya <code>email</code>'siz bir kullanıcı yazabilir; bu hatalı kayıt aylar sonra raporları bozar. Doğrulama kuralını veritabanının kendisine koymak, hangi program yazarsa yazsın (Python, Node, Compass) aynı kuralın uygulanmasını garanti eder. Kurallar <b>JSON Schema</b> (bir JSON belgesinin hangi alanları, tipleri ve sınırları taşıması gerektiğini tanımlayan standart) ile yazılır; MongoDB bunun <code>$jsonSchema</code> adlı, BSON tiplerini (<code>bsonType</code>) de tanıyan sürümünü kullanır. Kural <b>insert</b> ve <b>update</b> sırasında kontrol edilir; mevcut dokümanlar geriye dönük kontrol edilmez.</div>
+Veri doğrulama (validation), kurallara uymayan belgelerin kabul edilmemesi demektir.
+<div class="intu-box"><b>💡 Sezgi / Neden önemli?</b> Uygulama kodundaki bir hata, bir gün <code>yas: "yirmi"</code> ya da e-postasız bir kullanıcı yazabilir. Bu hatalı kayıt aylar sonra raporları bozar. Doğrulama kuralını veritabanına koymak, kuralın hangi programla yazılırsa yazılsın uygulanmasını sağlar. Python, Node veya Compass fark etmez. Kurallar <b>JSON Schema</b> ile yazılır. JSON Schema, bir JSON belgesinin hangi alanları, tipleri ve sınırları taşıması gerektiğini tanımlayan standarttır. MongoDB bunun <code>$jsonSchema</code> sürümünü kullanır. Bu sürüm BSON tiplerini (<code>bsonType</code>) de tanır. Kural, <b>ekleme</b> (insert) ve <b>güncelleme</b> (update) sırasında kontrol edilir. Mevcut belgeler geriye dönük kontrol edilmez.</div>
 
 <div class="ex-card"><h4>Örnek — Şemasız koleksiyonda karışık tipler <span class="ex-lvl">Kolay</span></h4>
-<p><b>Soru:</b> Hiçbir doğrulama kuralı olmayan <code>kullanicilar</code> koleksiyonuna iki kayıt ekleniyor: birinde <code>yas</code> sayı, diğerinde metin. MongoDB hata verir mi?</p>
+<p><b>Soru:</b> Hiçbir doğrulama kuralı olmayan <code>kullanicilar</code> koleksiyonuna iki belge ekleniyor. Birinde <code>yas</code> sayı, diğerinde metindir. MongoDB hata verir mi?</p>
 <pre>db.kullanicilar.insertOne({ ad: "Ayşe", yas: 22 })
 db.kullanicilar.insertOne({ ad: "Mehmet", yas: "yirmi iki" })
 // Her iki işlem de acknowledged: true içeren bir sonuç döner</pre>
-<div class="ex-res"><b>Sonuç:</b> İkisi de kabul edilir. Doğrulama kuralı olmadığı için MongoDB tip denetimi yapmaz. Sorun, hatalı kaydın ilerleyen sorgularda ortaya çıkmasıdır.</div>
-<div class="ex-tip"><b>Günlük hayat benzetmesi:</b> Kapısında görevlisi olmayan bir binaya herkes girebilir; kimin ne olduğunu kontrol eden yoktur. Validation, bu kapıdaki görevlidir.</div>
+<div class="ex-res"><b>Sonuç:</b> MongoDB ikisini de kabul eder. Doğrulama kuralı olmadığı için tip denetimi yapmaz. Sorun, hatalı belgenin ilerleyen sorgularda ortaya çıkmasıdır.</div>
+<div class="ex-tip"><b>Not:</b> Doğrulama kuralı yoksa MongoDB tip hatasını ekleme anında fark etmez.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek — Tip karmaşası ortalamayı sessizce bozar <span class="ex-lvl">Orta</span></h4>
-<p><b>Soru:</b> Yukarıdaki iki kayıttan sonra yaş ortalaması <code>$avg</code> ile hesaplanırsa sonuç ne olur?</p>
+<p><b>Soru:</b> Yukarıdaki iki belgeden sonra yaş ortalaması <code>$avg</code> ile hesaplanırsa sonuç ne olur?</p>
 <pre>db.kullanicilar.aggregate([
   { $group: { _id: null, ortalamaYas: { $avg: "$yas" } } }
 ])</pre>
@@ -150,12 +150,12 @@ db.kullanicilar.insertOne({ ad: "Mehmet", yas: "yirmi iki" })
 <ol>
 <li><code>$avg</code> yalnızca sayısal değerleri hesaba katar.</li>
 <li>"yirmi iki" metni sayısal olmadığı için yok sayılır.</li>
-<li>Ortalama yalnızca <code>22</code> değeri üzerinden hesaplanır ve sonuç <code>ortalamaYas: 22</code> olur.</li>
+<li>Ortalama yalnızca <code>22</code> değeri üzerinden hesaplanır. Sonuç <code>ortalamaYas: 22</code> olur.</li>
 </ol>
-<div class="ex-res"><b>Sonuç:</b> Sorgu hata vermez, ama sonuç yanlıştır ve kimse fark etmeyebilir. Şema ile tipi baştan kilitlemek bu sessiz hatayı önler.</div>
+<div class="ex-res"><b>Sonuç:</b> Sorgu hata vermez. Ancak sonuç yanlıştır ve kimse fark etmeyebilir. Şema ile tipi baştan kilitlemek bu sessiz hatayı önler.</div>
 </div>
 
-<h3>1. JSON Schema ile Validation</h3>
+<h3>1. JSON Schema ile Doğrulama</h3>
 <pre>
 db.createCollection("kullanicilar", {
   validator: {
@@ -189,11 +189,11 @@ db.createCollection("kullanicilar", {
 </pre>
 
 <div class="ex-card"><h4>Örnek — Zorunlu alan eksik <span class="ex-lvl">Kolay</span></h4>
-<p><b>Soru:</b> Yukarıdaki <code>kullanicilar</code> şemasında <code>ad</code>, <code>email</code> ve <code>yas</code> zorunludur. <code>yas</code> alanı olmayan bu kayıt eklenebilir mi?</p>
+<p><b>Soru:</b> Yukarıdaki <code>kullanicilar</code> şemasında <code>ad</code>, <code>email</code> ve <code>yas</code> zorunludur. <code>yas</code> alanı olmayan bu belge eklenebilir mi?</p>
 <pre>db.kullanicilar.insertOne({ ad: "Ali", email: "ali@x.com" })
 // MongoServerError: Document failed validation</pre>
-<div class="ex-res"><b>Sonuç:</b> Kayıt reddedilir. <code>required</code> listesindeki her alan dokümanda bulunmak zorundadır; eksik olan alan, kuralın ihlali sayılır.</div>
-<div class="ex-tip"><b>Günlük hayat benzetmesi:</b> Bir başvuru formunda "T.C. kimlik no" kutusu zorunlu işaretlenmişse, boş bırakılan form işleme alınmaz.</div>
+<div class="ex-res"><b>Sonuç:</b> MongoDB kaydı reddeder. <code>required</code> listesindeki her alan belgede bulunmalıdır. Eksik alan kuralı ihlal eder.</div>
+<div class="ex-tip"><b>Not:</b> Zorunlu kontrolü alanın varlığına bakar. Tip kontrolü ayrıca yapılır.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek — Desen (pattern) kontrolü, PyMongo ile <span class="ex-lvl">Orta</span></h4>
@@ -206,11 +206,11 @@ try:
     db.kullanicilar.insert_one({"ad": "Ali", "email": "ali@x", "yas": 20})
 except WriteError as e:
     print("Reddedildi, kod:", e.code)</pre>
-<div class="ex-res"><b>Sonuç:</b> <code>"ali@x"</code> <code>^.+@.+\..+$</code> desenine uymaz; çıktı <code>Reddedildi, kod: 121</code> olur.</div>
-<div class="ex-tip"><b>Sık yapılan hata:</b> Desen şemanın içinde bir metin olarak yazıldığı için ters bölü kaçış gerektirir: mongosh/JavaScript metninde <code>"^.+@.+\\..+$"</code> yazılır (yukarıdaki şemada olduğu gibi). Python metninde de aynı şekilde <code>\\.</code> yazılır ya da ham metin (<code>r"^.+@.+\..+$"</code>) kullanılır.</div>
+<div class="ex-res"><b>Sonuç:</b> <code>"ali@x"</code> değeri <code>^.+@.+\..+$</code> desenine uymaz. Çıktı <code>Reddedildi, kod: 121</code> olur.</div>
+<div class="ex-tip"><b>Dikkat:</b> Desen şemanın içinde metin olarak yazıldığı için ters bölü kaçış gerektirir. mongosh/JavaScript metninde <code>"^.+@.+\\..+$"</code> yazılır (yukarıdaki şemada olduğu gibi). Python metninde de <code>\\.</code> yazılır. Ya da ham metin (<code>r"^.+@.+\..+$"</code>) kullanılır.</div>
 </div>
 
-<h3>2. Mevcut Koleksiyona Validation Ekleme</h3>
+<h3>2. Mevcut Koleksiyona Doğrulama Ekleme</h3>
 <pre>
 db.runCommand({
   collMod: "kullanicilar",
@@ -228,7 +228,7 @@ db.runCommand({
 })
 </pre>
 
-<h4>📊 Validation Level &amp; Action</h4>
+<h4>📊 Doğrulama Seviyesi (validationLevel) ve Eylemi (validationAction)</h4>
 <div class="viz-card">
   <div class="viz-title">validationLevel — hangi işlemde kontrol yapılır?</div>
   <svg class="viz-svg" viewBox="0 0 640 250" xmlns="http://www.w3.org/2000/svg">
@@ -271,14 +271,14 @@ db.runCommand({
 </div>
 <table>
   <tr><th>Parametre</th><th>Değer</th><th>Anlamı</th></tr>
-  <tr><td rowspan="2"><b>validationLevel</b></td><td><code>strict</code></td><td>Tüm insert/update'lerde kontrol</td></tr>
-  <tr><td><code>moderate</code></td><td>Insert'ler her zaman kontrol edilir; update'lerde ise yalnızca zaten kurallara uyan dokümanlar kontrol edilir (kural eklenmeden önceki hatalı eski dokümanlar güncellenebilir)</td></tr>
-  <tr><td rowspan="2"><b>validationAction</b></td><td><code>error</code></td><td>Hata fırlatır, işlem reddedilir</td></tr>
-  <tr><td><code>warn</code></td><td>Uyarı verir ama işlemi kabul eder</td></tr>
+  <tr><td rowspan="2"><b>validationLevel</b></td><td><code>strict</code></td><td>Tüm ekleme ve güncellemelerde kontrol eder</td></tr>
+  <tr><td><code>moderate</code></td><td>Ekleme işlemlerini her zaman kontrol eder. Güncellemelerde yalnızca zaten kurala uyan belgeleri kontrol eder. Kural eklenmeden önce hatalı olan belgeler güncellenebilir.</td></tr>
+  <tr><td rowspan="2"><b>validationAction</b></td><td><code>error</code></td><td>Hata verir ve işlemi reddeder</td></tr>
+  <tr><td><code>warn</code></td><td>Uyarı verir, ama işlemi kabul eder</td></tr>
 </table>
 
 <div class="ex-card"><h4>Örnek — warn modunda kuralı kademeli açmak <span class="ex-lvl">Kolay</span></h4>
-<p><b>Soru:</b> Canlı <code>siparisler</code> koleksiyonuna "tutar sıfırdan büyük olmalı" kuralı eklenecek. Hemen hata vermesini istemiyoruz; önce uyarı izleyeceğiz.</p>
+<p><b>Soru:</b> Canlı <code>siparisler</code> koleksiyonuna "tutar sıfırdan büyük olmalı" kuralı eklenecek. Hemen hata vermesini istemiyoruz. Önce uyarıları izleyeceğiz.</p>
 <pre>db.runCommand({
   collMod: "siparisler",
   validator: {
@@ -293,12 +293,12 @@ db.runCommand({
 
 db.siparisler.insertOne({ tutar: -5 })
 // Beklenen: kayıt eklenir (acknowledged: true); sunucu logunda uyarı kaydı oluşur</pre>
-<div class="ex-res"><b>Sonuç:</b> <code>warn</code> modunda ihlal edilen kayıt yine de yazılır. Sunucu logunda yeni uyarı görünmemeye başlayınca <code>validationAction: "error"</code> yapılabilir.</div>
-<div class="ex-tip"><b>Not:</b> Bu örnekteki kural <code>minimum: 0</code> olduğu için sıfır değeri kabul edilir; "kesinlikle sıfırdan büyük" için ayrıca <code>exclusiveMinimum: true</code> gerekir.</div>
+<div class="ex-res"><b>Sonuç:</b> <code>warn</code> modunda ihlal edilen belge yine de yazılır. Sunucu logunda yeni uyarı kalmayınca <code>validationAction: "error"</code> ayarlanabilir.</div>
+<div class="ex-tip"><b>Not:</b> Bu örnekteki kural <code>minimum: 0</code> olduğu için sıfır değeri kabul edilir. "Kesinlikle sıfırdan büyük" için ayrıca <code>exclusiveMinimum: true</code> gerekir.</div>
 </div>
 
-<div class="ex-card"><h4>Örnek — moderate ile eski hatalı kayıt güncellemesi <span class="ex-lvl">Orta</span></h4>
-<p><b>Soru:</b> Kural eklenmeden önce <code>kullanicilar2</code> içine <code>email: "yok"</code> olan bir kayıt girilmiş. Kural eklendikten sonra bu kaydın yalnızca <code>yas</code> alanı güncellenirse ne olur? <code>moderate</code> ile <code>strict</code> farklı mı davranır?</p>
+<div class="ex-card"><h4>Örnek — moderate ile eski hatalı belge güncellemesi <span class="ex-lvl">Orta</span></h4>
+<p><b>Soru:</b> Kural eklenmeden önce <code>kullanicilar2</code> koleksiyonuna <code>email: "yok"</code> içeren bir belge girilmiş. Kural eklendikten sonra bu belgenin yalnızca <code>yas</code> alanı güncellenirse ne olur? <code>moderate</code> ile <code>strict</code> farklı mı davranır?</p>
 <pre>db.kullanicilar2.insertOne({ ad: "Ali", email: "yok" })
 
 db.runCommand({
@@ -311,8 +311,8 @@ db.runCommand({
 db.kullanicilar2.updateOne({ ad: "Ali" }, { $set: { yas: 30 } })
 // moderate: acknowledged, modifiedCount: 1 (eski kayıt kontrol edilmez)
 // validationLevel: "strict" yapılıp aynı güncelleme tekrarlanırsa: WriteError</pre>
-<div class="ex-res"><b>Sonuç:</b> <code>moderate</code> seviyesinde güncelleme kabul edilir; <code>strict</code> seviyesinde ise dokümanın kuralı hâlâ çiğnediği için reddedilir.</div>
-<div class="ex-tip"><b>Günlük hayat benzetmesi:</b> Yeni trafik kuralı çıktığında eski, kurala aykırı bir araç yalnızca park yeri değiştirirken denetlenir; her hareketinde değil. <code>moderate</code> bu yaklaşımdır.</div>
+<div class="ex-res"><b>Sonuç:</b> <code>moderate</code> seviyesinde güncelleme kabul edilir. <code>strict</code> seviyesinde ise belge kuralı hâlâ çiğnediği için güncelleme reddedilir.</div>
+<div class="ex-tip"><b>Not:</b> <code>moderate</code> seviyesinde eski hatalı belgeler güncellenirken kural kontrol edilmez.</div>
 </div>
 
 <h3>3. JSON Schema Veri Tipleri</h3>
@@ -355,7 +355,7 @@ db.kullanicilar2.updateOne({ ad: "Ali" }, { $set: { yas: 30 } })
   <tr><td><code>"string"</code></td><td>Metin</td></tr>
   <tr><td><code>"int"</code> / <code>"long"</code></td><td>Tam sayı</td></tr>
   <tr><td><code>"double"</code> / <code>"decimal"</code></td><td>Ondalık sayı</td></tr>
-  <tr><td><code>"number"</code></td><td>Herhangi bir sayı (int, long, double, decimal) — tip karmaşasını önlemek için kullanışlı</td></tr>
+  <tr><td><code>"number"</code></td><td>Herhangi bir sayı (int, long, double, decimal). Tip karmaşasını önlemek için kullanışlıdır.</td></tr>
   <tr><td><code>"bool"</code></td><td>Boolean</td></tr>
   <tr><td><code>"date"</code></td><td>Tarih</td></tr>
   <tr><td><code>"objectId"</code></td><td>MongoDB ID</td></tr>
@@ -374,12 +374,12 @@ db.createCollection("tipTest", { validator: { $jsonSchema: {
 
 db.tipTest.insertOne({ sayi: NumberInt(5) })    // kabul
 db.tipTest.insertOne({ sayi: NumberLong(5) })   // red: Document failed validation</pre>
-<div class="ex-res"><b>Sonuç:</b> Yalnızca 32 bit <code>NumberInt</code> kabul edilir. 64 bit <code>NumberLong</code> ise <code>int</code> değildir. Kuralı "tüm tam sayılar" olarak yazmak için <code>bsonType: ["int", "long"]</code> veya <code>"number"</code> kullanılır.</div>
-<div class="ex-tip"><b>Sık yapılan hata:</b> Değerin küçük olması tipinin <code>int</code> olduğu anlamına gelmez; kullandığınız sürücü ya da araç sayıyı <code>long</code> veya <code>double</code> olarak gönderebilir. Emin değilseniz şemada <code>"number"</code> kullanın.</div>
+<div class="ex-res"><b>Sonuç:</b> Yalnızca 32 bit <code>NumberInt</code> kabul edilir. 64 bit <code>NumberLong</code> ise <code>int</code> değildir. Tüm tam sayıları kabul etmek için <code>bsonType: ["int", "long"]</code> veya <code>"number"</code> kullanılır.</div>
+<div class="ex-tip"><b>Dikkat:</b> Değerin küçük olması, tipinin <code>int</code> olduğu anlamına gelmez. Kullandığınız sürücü ya da araç sayıyı <code>long</code> veya <code>double</code> olarak gönderebilir. Emin değilseniz şemada <code>"number"</code> kullanın.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek — Opsiyonel alan için birden çok tip <span class="ex-lvl">Kolay</span></h4>
-<p><b>Soru:</b> <code>ikinciAd</code> alanı hem metin hem de <code>null</code> olabilsin; <code>ad</code> ise yalnızca metin olsun.</p>
+<p><b>Soru:</b> <code>ikinciAd</code> alanı hem metin hem de <code>null</code> olabilsin. <code>ad</code> ise yalnızca metin olsun.</p>
 <pre>db.createCollection("kisiler", { validator: { $jsonSchema: {
   bsonType: "object",
   required: ["ad"],
@@ -391,11 +391,11 @@ db.tipTest.insertOne({ sayi: NumberLong(5) })   // red: Document failed validati
 
 db.kisiler.insertOne({ ad: "Ali", ikinciAd: null })   // kabul
 db.kisiler.insertOne({ ad: "Ali", ikinciAd: 5 })      // red</pre>
-<div class="ex-res"><b>Sonuç:</b> <code>bsonType</code> bir dizi alabilir; alan, dizideki tiplerden herhangi biriyse kabul edilir.</div>
-<div class="ex-tip"><b>Günlük hayat benzetmesi:</b> Formdaki "ikinci ad" kutusu boş bırakılabilir. Bu, "boş ya da metin" kuralının karşılığıdır.</div>
+<div class="ex-res"><b>Sonuç:</b> <code>bsonType</code> bir dizi alabilir. Alan, dizideki tiplerden herhangi biriyse kabul edilir.</div>
+<div class="ex-tip"><b>Not:</b> Bu kural "boş ya da metin" anlamına gelir. Alan, null veya metin değerini alabilir.</div>
 </div>
 
-<h3>4. Karmaşık Schema Örneği</h3>
+<h3>4. Karmaşık Şema Örneği</h3>
 <pre>
 db.createCollection("urunler", {
   validator: {
@@ -440,7 +440,7 @@ db.createCollection("urunler", {
   }
 })
 
-// Geçerli döküman
+// Geçerli belge
 db.urunler.insertOne({
   ad: "Klavye",
   fiyat: 299.99,
@@ -460,7 +460,7 @@ db.urunler.insertOne({
 </pre>
 
 <details style="background:#f8f9fa;border-left:4px solid #2e7d32;padding:12px 16px;margin:14px 0;border-radius:4px;">
-  <summary style="font-weight:600;color:#2e7d32;cursor:pointer;">📝 Mini Sorular — Validation</summary>
+  <summary style="font-weight:600;color:#2e7d32;cursor:pointer;">📝 Mini Sorular — Doğrulama</summary>
   <ol style="margin-top:10px;">
     <li>Bir koleksiyonun zorunlu alanları nasıl belirlenir?
       <details><summary>İpucu</summary><code>required: ["alan1", "alan2"]</code></details>
@@ -468,42 +468,42 @@ db.urunler.insertOne({
     <li>Bir alanın belirli değerlerden biri olmasını nasıl sağlarsınız?
       <details><summary>İpucu</summary><code>enum: ["a", "b", "c"]</code></details>
     </li>
-    <li>String alanın min/max uzunluğu nasıl ayarlanır?
+    <li>Metin alanın en az ve en çok uzunluğu nasıl ayarlanır?
       <details><summary>İpucu</summary><code>minLength</code> ve <code>maxLength</code></details>
     </li>
-    <li>Sayısal alanın minimum değeri nasıl belirlenir?
-      <details><summary>İpucu</summary><code>minimum: 0</code> (exclusiveMinimum ile sıkı)</details>
+    <li>Sayısal alanın en küçük değeri nasıl belirlenir?
+      <details><summary>İpucu</summary><code>minimum: 0</code> (exclusiveMinimum ile sıkılaştırılır)</details>
     </li>
-    <li>Email regex doğrulaması için hangi özellik?
+    <li>E-posta için regex doğrulaması hangi özellikle yapılır?
       <details><summary>İpucu</summary><code>pattern: "^.+@.+\\..+$"</code></details>
     </li>
-    <li>Validation hatası verince işlem reddedilsin için?
+    <li>Doğrulama hatası olunca işlemin reddedilmesi için hangi değer kullanılır?
       <details><summary>İpucu</summary><code>validationAction: "error"</code></details>
     </li>
   </ol>
 </details>
 
 <div class="ex-card"><h4>Örnek — Birden çok kural aynı anda ihlal edilir <span class="ex-lvl">Orta</span></h4>
-<p><b>Soru:</b> <code>urunler</code> şemasında <code>ad</code> en az 2 karakter ve <code>fiyat</code> sıfırdan büyük olmalı. Aşağıdaki kayıt kaç kuralı çiğner?</p>
+<p><b>Soru:</b> <code>urunler</code> şemasında <code>ad</code> en az 2 karakter olmalı. <code>fiyat</code> sıfırdan büyük olmalı. Aşağıdaki belge kaç kuralı çiğner?</p>
 <pre>db.urunler.insertOne({ ad: "A", fiyat: 0, stok: 3, kategori: "kitap" })</pre>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li><code>"A"</code> metni 1 karakterdir; <code>minLength: 2</code> ihlal edilir.</li>
-<li><code>fiyat: 0</code>, <code>exclusiveMinimum: true</code> ile çelişir (0 kabul edilmez).</li>
-<li>İki ihlal de aynı hata içinde raporlanır, sonuç <b>red</b>.</li>
+<li><code>"A"</code> metni 1 karakterdir. <code>minLength: 2</code> ihlal edilir.</li>
+<li><code>fiyat: 0</code>, <code>exclusiveMinimum: true</code> ile çelişir. 0 kabul edilmez.</li>
+<li>İki ihlal de aynı hata içinde raporlanır. Sonuç: <b>red</b>.</li>
 </ol>
-<div class="ex-res"><b>Sonuç:</b> Kayıt reddedilir. Hata ayrıntısında her iki kuralın da ihlal edildiği görülür.</div>
+<div class="ex-res"><b>Sonuç:</b> Belge reddedilir. Hata ayrıntısında her iki kuralın da ihlal edildiği görülür.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek — Dizi sınırları ve opsiyonel alan <span class="ex-lvl">Kolay</span></h4>
-<p><b>Soru:</b> <code>etiketler</code> alanı yazılırsa en az 1, en fazla 10 elemanlı olmalı. Şu iki kayıt ne olur?</p>
+<p><b>Soru:</b> <code>etiketler</code> alanı yazılırsa en az 1, en fazla 10 elemanlı olmalıdır. Şu iki belge ne olur?</p>
 <pre>// (a) etiketler alanı hiç yazılmamış
 db.urunler.insertOne({ ad: "Kalem", fiyat: 12.5, stok: 100, kategori: "kitap" })
 
 // (b) etiketler boş dizi
 db.urunler.insertOne({ ad: "Kalem", fiyat: 12.5, stok: 100, kategori: "kitap", etiketler: [] })</pre>
-<div class="ex-res"><b>Sonuç:</b> (a) kabul edilir, çünkü <code>etiketler</code> zorunlu değildir ve kural yalnızca alan varsa denetlenir. (b) reddedilir, çünkü <code>minItems: 1</code> boş diziye izin vermez.</div>
-<div class="ex-tip"><b>Sık yapılan hata:</b> "Opsiyonel" ile "boş olabilir" aynı şey değildir. Alan yazıldığında kuralın tamamı uygulanır.</div>
+<div class="ex-res"><b>Sonuç:</b> (a) kabul edilir. <code>etiketler</code> zorunlu değildir ve kural yalnızca alan varsa denetlenir. (b) reddedilir. <code>minItems: 1</code> boş diziye izin vermez.</div>
+<div class="ex-tip"><b>Dikkat:</b> "Opsiyonel" ile "boş olabilir" aynı anlama gelmez. Alan yazıldığında kuralın tamamı uygulanır.</div>
 </div>
 
 <h3>5. Doğrulama Hatalarını Anlama</h3>
@@ -517,8 +517,8 @@ try {
 }
 </pre>
 
-<div class="ex-card"><h4>Örnek — PyMongo ile reddedilen kaydın kuralını okumak <span class="ex-lvl">Orta</span></h4>
-<p><b>Soru:</b> Uygulama, reddedilen bir kaydın hangi kuralı çiğnediğini loglamak istiyor. <code>WriteError</code> içinden bu bilgiyi nasıl alırız?</p>
+<div class="ex-card"><h4>Örnek — PyMongo ile reddedilen belgenin kuralını okumak <span class="ex-lvl">Orta</span></h4>
+<p><b>Soru:</b> Uygulama, reddedilen bir belgenin hangi kuralı çiğnediğini loglamak istiyor. <code>WriteError</code> içinden bu bilgiyi nasıl alırız?</p>
 <pre>from pymongo import MongoClient
 from pymongo.errors import WriteError
 
@@ -528,12 +528,12 @@ try:
 except WriteError as e:
     detay = e.details["errInfo"]["details"]
     print(detay["operatorName"])   # beklenen: $jsonSchema</pre>
-<div class="ex-res"><b>Sonuç:</b> Ekranda <code>$jsonSchema</code> yazar; bu, hatanın bir şema kuralından geldiğini gösterir. Alan ayrıntısı için <code>schemaRulesNotSatisfied</code> listesine bakılır.</div>
-<div class="ex-tip"><b>İpucu:</b> Hata ayrıntısının biçimi MongoDB sürümüne göre küçük farklılıklar gösterebilir; kodda sabit bir metin yerine anahtar adlarını kullanın.</div>
+<div class="ex-res"><b>Sonuç:</b> Ekranda <code>$jsonSchema</code> yazar. Bu, hatanın bir şema kuralından geldiğini gösterir. Alan ayrıntısı için <code>schemaRulesNotSatisfied</code> listesine bakılır.</div>
+<div class="ex-tip"><b>İpucu:</b> Hata ayrıntısının biçimi MongoDB sürümüne göre küçük farklılıklar gösterebilir. Kodda sabit metin yerine anahtar adlarını kullanın.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek — mongosh'ta ihlal edilen kuralları listelemek <span class="ex-lvl">Orta</span></h4>
-<p><b>Soru:</b> Aynı kayıt mongosh'ta eklenirken hangi kuralların çiğnendiğini tek tek yazdırın.</p>
+<p><b>Soru:</b> Aynı belge mongosh'ta eklenirken hangi kuralların çiğnendiğini tek tek yazdırın.</p>
 <pre>try {
   db.urunler.insertOne({ ad: "A", fiyat: 0, stok: 3, kategori: "kitap" })
 } catch (e) {
@@ -541,34 +541,34 @@ except WriteError as e:
     printjson(kural)
   })
 }</pre>
-<div class="ex-res"><b>Sonuç:</b> Her kural için bir nesne yazdırılır. Nesnelerin içinde ihlal edilen alan adları ve kural adları bulunur. Çıktının kesin metni sürüme göre değişebilir; önemli olan yapıyı okuyabilmektir.</div>
-<div class="ex-tip"><b>Günlük hayat benzetmesi:</b> Sınav kağıdında "yanlış" işaretlenen her soru ayrı ayrı gösterilir; sadece "sınav başarısız" yazması yetmez.</div>
+<div class="ex-res"><b>Sonuç:</b> Her kural için bir nesne yazdırılır. Nesnelerde ihlal edilen alan adları ve kural adları bulunur. Çıktının kesin metni sürüme göre değişebilir. Önemli olan yapıyı okuyabilmektir.</div>
+<div class="ex-tip"><b>Not:</b> Liste, ihlal edilen her kuralı ayrı bir öğe olarak içerir.</div>
 </div>
 
 <h3>Sorular</h3>
 <ol>
-  <li><b>Zorunlu Alan:</b> Kullanıcı koleksiyonunda <code>email</code> ve <code>sifre</code>'yi zorunlu yapın.
+  <li><b>Zorunlu Alan:</b> <code>kullanicilar</code> koleksiyonunda <code>email</code> ve <code>sifre</code> alanlarını zorunlu yapın.
     <details><summary>İpucu</summary><code>required: ["email", "sifre"]</code></details>
   </li>
-  <li><b>Email Doğrulama:</b> Email alanına regex pattern ekleyin.
+  <li><b>E-posta Doğrulama:</b> E-posta alanına regex deseni ekleyin.
     <details><summary>İpucu</summary><code>pattern: "^.+@.+\\..+$"</code></details>
   </li>
   <li><b>Yaş Aralığı:</b> Yaş alanı 0-150 arasında olsun.
     <details><summary>İpucu</summary><code>minimum: 0, maximum: 150</code></details>
   </li>
-  <li><b>Enum:</b> Rol alanı sadece "admin", "user", "guest" olsun.
+  <li><b>Enum:</b> Rol alanı yalnızca "admin", "user", "guest" değerlerini alsın.
     <details><summary>İpucu</summary><code>enum: ["admin", "user", "guest"]</code></details>
   </li>
-  <li><b>Array Doğrulama:</b> Etiketler 1-10 arası string olsun.
+  <li><b>Dizi Doğrulama:</b> Etiketler 1-10 arasında metin olsun.
     <details><summary>İpucu</summary><code>bsonType: "array", items: { bsonType: "string" }, minItems: 1, maxItems: 10</code></details>
   </li>
-  <li><b>İç İçe Nesne:</b> Adres alanında "sehir" zorunlu olsun.
+  <li><b>İç İçe Nesne:</b> Adres alanında <code>sehir</code> zorunlu olsun.
     <details><summary>İpucu</summary><code>adres: { bsonType: "object", required: ["sehir"], properties: {...} }</code></details>
   </li>
-  <li><b>Mevcut Koleksiyona Ekle:</b> Var olan bir koleksiyona validation kuralı ekleyin.
+  <li><b>Mevcut Koleksiyona Ekleme:</b> Var olan bir koleksiyona doğrulama kuralı ekleyin.
     <details><summary>İpucu</summary><code>db.runCommand({ collMod: "...", validator: {...} })</code></details>
   </li>
-  <li><b>Warn Modu:</b> Validation'ı warn moduna alın (hatayı reddetmesin, sadece uyarsın).
+  <li><b>Warn Modu:</b> Doğrulamayı warn moduna alın. Hata vermesin, yalnızca uyarı versin.
     <details><summary>İpucu</summary><code>validationAction: "warn"</code></details>
   </li>
 </ol>
@@ -576,10 +576,10 @@ except WriteError as e:
             </div>
         <section class="ex-section" id="cozumlu-ornekler">
 <h2>✍️ Çözümlü Örnekler</h2>
-<p>Örnek 1–2, 1. bölümdeki <code>kullanicilar</code> şemasını kullanır: zorunlu <code>ad</code> (string), <code>email</code> (string, desen <code>^.+@.+\..+$</code>), <code>yas</code> (int, 0–150); isteğe bağlı <code>rol</code> ∈ {admin, user, guest}.</p>
+<p>Örnek 1–2, 1. bölümdeki <code>kullanicilar</code> şemasını kullanır: zorunlu <code>ad</code> (string), <code>email</code> (string, desen <code>^.+@.+\..+$</code>), <code>yas</code> (int, 0–150). İsteğe bağlı <code>rol</code> ∈ {admin, user, guest}.</p>
 
-<div class="ex-card"><h4>Örnek 1 <span class="ex-lvl">Kolay</span> — Hangi doküman kabul edilir?</h4>
-<p><b>Soru:</b> Aşağıdaki insert'lerden hangileri başarılı olur?<br>
+<div class="ex-card"><h4>Örnek 1 <span class="ex-lvl">Kolay</span> — Hangi belge kabul edilir?</h4>
+<p><b>Soru:</b> Aşağıdaki ekleme işlemlerinden hangileri başarılı olur?<br>
 (a) <code>{ad: "Ali", email: "ali@x.com", yas: 20}</code><br>
 (b) <code>{ad: "Ayşe", email: "ayse@x", yas: 22}</code><br>
 (c) <code>{ad: "Can", email: "can@x.com", yas: 200}</code><br>
@@ -587,39 +587,39 @@ except WriteError as e:
 (e) <code>{ad: "Efe", email: "efe@x.com"}</code></p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>(a) Tüm zorunlu alanlar var, desen ✅, 0 ≤ 20 ≤ 150 ✅ → <b>kabul</b>.</li>
-<li>(b) <code>"ayse@x"</code>'te @'ten sonra nokta yok → desen ❌ → <b>red</b>.</li>
-<li>(c) 200 &gt; 150 → maximum ❌ → <b>red</b>.</li>
+<li>(a) Tüm zorunlu alanlar var. Desen ✅. 0 ≤ 20 ≤ 150 ✅. → <b>kabul</b>.</li>
+<li>(b) <code>"ayse@x"</code> değerinde @ işaretinden sonra nokta yok. Desen ❌ → <b>red</b>.</li>
+<li>(c) 200 &gt; 150. Maximum kuralı ❌ → <b>red</b>.</li>
 <li>(d) "editor" enum listesinde yok → <b>red</b>.</li>
-<li>(e) <code>yas</code> zorunlu ama yok → required ❌ → <b>red</b>.</li>
+<li>(e) <code>yas</code> zorunlu ama yok. Required kuralı ❌ → <b>red</b>.</li>
 </ol>
 <div class="ex-res"><b>Sonuç:</b> Yalnızca (a) kabul edilir. (Desen kontrolleri Python <code>re</code> ile doğrulandı.)</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Bu desen çok gevşektir: <code>"ali x@y.co"</code> (boşluklu) da geçer. Desen sadece kaba kontrol içindir; gerçek doğrulama için onay e-postası gerekir.</div>
+<div class="ex-tip"><b>Dikkat:</b> Bu desen çok gevşektir. <code>"ali x@y.co"</code> (boşluklu) da geçer. Desen yalnızca kaba kontrol içindir. Gerçek doğrulama için onay e-postası gerekir.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek 2 <span class="ex-lvl">Orta</span> — int mi double mı? (Python tuzağı)</h4>
 <p><b>Soru:</b> PyMongo ile <code>{"ad": "Ali", "email": "ali@x.com", "yas": 20.0}</code> eklenmek isteniyor. Sonuç ne olur?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>Python'da <code>20.0</code> bir <code>float</code>'tır; PyMongo bunu BSON <b>double</b> olarak gönderir (<code>20</code> ise int32 gider).</li>
-<li>Şema <code>bsonType: "int"</code> istiyor → double ≠ int → <code>WriteError: Document failed validation</code>.</li>
-<li>Çözüm: ya veriyi <code>int(yas)</code> ile dönüştürün, ya da şemada <code>bsonType: ["int", "long"]</code> veya <code>"number"</code> kullanın.</li>
+<li>Python'da <code>20.0</code> bir <code>float</code> değeridir. PyMongo bunu BSON <b>double</b> olarak gönderir. <code>20</code> ise int32 olarak gider.</li>
+<li>Şema <code>bsonType: "int"</code> ister. Double, int değildir → <code>WriteError: Document failed validation</code>.</li>
+<li>Çözüm: Veriyi <code>int(yas)</code> ile dönüştürün. Ya da şemada <code>bsonType: ["int", "long"]</code> veya <code>"number"</code> kullanın.</li>
 </ol>
 <pre>from pymongo.errors import WriteError
 try:
     db.kullanicilar.insert_one({"ad": "Ali", "email": "ali@x.com", "yas": 20.0})
 except WriteError as e:
     print(e.code)    # 121 = DocumentValidationFailure</pre>
-<div class="ex-res"><b>Sonuç:</b> Ekleme reddedilir (hata kodu 121).</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Formdan veya JSON'dan gelen sayılar çoğu zaman metin ("20") ya da float'tır. Veritabanına yazmadan önce tip dönüşümünü uygulama katmanında yapın.</div>
+<div class="ex-res"><b>Sonuç:</b> Ekleme reddedilir. Hata kodu 121 döner.</div>
+<div class="ex-tip"><b>Dikkat:</b> Forma veya JSON'a girilen sayılar çoğu zaman metin ("20") ya da float olur. Veritabanına yazmadan önce tip dönüşümünü uygulama katmanında yapın.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek 3 <span class="ex-lvl">Orta</span> — Öğrenci koleksiyonu için şema yazma</h4>
-<p><b>Soru:</b> <code>ogrenciler</code> için kural: <code>no</code> 9 haneli rakam dizisi (string), <code>ad</code> zorunlu string, <code>gpa</code> 0.0–4.0 arası sayı, <code>dersler</code> en az 1 elemanlı string dizisi.</p>
+<p><b>Soru:</b> <code>ogrenciler</code> için kurallar şunlardır: <code>no</code> 9 haneli rakam dizisi (metin). <code>ad</code> zorunlu metin. <code>gpa</code> 0.0–4.0 arasında sayı. <code>dersler</code> en az 1 elemanlı metin dizisi.</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>Zorunlular: <code>required: ["no", "ad", "gpa", "dersler"]</code>.</li>
-<li>9 hane: <code>pattern: "^[0-9]{9}$"</code> (başta <code>^</code>, sonda <code>$</code> şart; yoksa 10 haneli de geçer).</li>
+<li>Zorunlu alanlar: <code>required: ["no", "ad", "gpa", "dersler"]</code>.</li>
+<li>9 hane: <code>pattern: "^[0-9]{9}$"</code>. Başta <code>^</code> ve sonda <code>$</code> şarttır. Yoksa 10 haneli değer de geçer.</li>
 <li>GPA: <code>bsonType: "number", minimum: 0, maximum: 4</code>.</li>
 <li>Dizi: <code>bsonType: "array", minItems: 1, items: {bsonType: "string"}</code>.</li>
 </ol>
@@ -635,37 +635,37 @@ except WriteError as e:
     }
   }}
 })</pre>
-<div class="ex-res"><b>Sonuç:</b> <code>{no: "202401001", ad: "Ali", gpa: 3.2, dersler: ["VT"]}</code> kabul; <code>no: "2024"</code> veya <code>gpa: 4.5</code> veya <code>dersler: []</code> red.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Öğrenci numarası gibi "sayıya benzeyen kimlikleri" string saklayın; başındaki sıfırlar sayı tipinde kaybolur.</div>
+<div class="ex-res"><b>Sonuç:</b> <code>{no: "202401001", ad: "Ali", gpa: 3.2, dersler: ["VT"]}</code> kabul edilir. <code>no: "2024"</code>, <code>gpa: 4.5</code> ve <code>dersler: []</code> reddedilir.</div>
+<div class="ex-tip"><b>Dikkat:</b> Öğrenci numarası gibi sayıya benzeyen kimlikleri metin olarak saklayın. Başındaki sıfırlar sayı tipinde kaybolur.</div>
 </div>
 
-<div class="ex-card"><h4>Örnek 4 <span class="ex-lvl">Zor</span> — Kurala uymayan eski kayıtları bulma</h4>
-<p><b>Soru:</b> Koleksiyona kural sonradan <code>collMod</code> ile eklendi. Kurala uymayan eski dokümanları nasıl listelersiniz? <code>moderate</code> seviyesi bunlar için ne anlama gelir?</p>
+<div class="ex-card"><h4>Örnek 4 <span class="ex-lvl">Zor</span> — Kurala uymayan eski belgeleri bulma</h4>
+<p><b>Soru:</b> Koleksiyona kural sonradan <code>collMod</code> ile eklendi. Kurala uymayan eski belgeleri nasıl listelersiniz? <code>moderate</code> seviyesi bunlar için ne anlama gelir?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li><code>$jsonSchema</code> sorgu operatörü olarak da kullanılabilir. Uymayanlar için <code>$nor</code> ile tersini alırız.</li>
-<li><code>moderate</code>: bu eski hatalı dokümanlar güncellenirken kural kontrol edilmez; yeni insert'ler ve zaten geçerli olan dokümanların güncellemeleri kontrol edilir.</li>
+<li><code>$jsonSchema</code> sorgu operatörü olarak da kullanılabilir. Uymayan belgeler için <code>$nor</code> ile kuralın tersini alırsınız.</li>
+<li><code>moderate</code> seviyesinde eski hatalı belgeler güncellenirken kural kontrol edilmez. Yeni ekleme ve geçerli belgelerin güncellemeleri kontrol edilir.</li>
 </ol>
 <pre>const sema = db.getCollectionInfos({name: "kullanicilar"})[0].options.validator.$jsonSchema
 db.kullanicilar.find({ $nor: [ { $jsonSchema: sema } ] })   // kurala UYMAYANLAR</pre>
-<div class="ex-res"><b>Sonuç:</b> Hatalı eski kayıtlar listelenir; temizlendikten sonra seviye <code>strict</code>'e alınabilir.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Canlı sistemde kuralı önce <code>validationAction: "warn"</code> ile açıp loglardaki uyarıları izlemek, sonra <code>"error"</code>'a geçmek güvenli bir yoldur.</div>
+<div class="ex-res"><b>Sonuç:</b> Hatalı eski belgeler listelenir. Temizlendikten sonra seviye <code>strict</code> yapılabilir.</div>
+<div class="ex-tip"><b>İpucu:</b> Canlı sistemde kuralı önce <code>validationAction: "warn"</code> ile açın. Logdaki uyarıları izleyin. Sonra <code>"error"</code> değerine geçin.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek 5 <span class="ex-lvl">Zor</span> — additionalProperties: false tuzağı</h4>
-<p><b>Soru:</b> Fazladan alan girilmesini engellemek için şemaya <code>additionalProperties: false</code> eklendi ve <code>properties</code> içinde yalnızca <code>ad</code> ve <code>email</code> tanımlı. <code>{ad: "Ali", email: "ali@x.com"}</code> neden reddedilir?</p>
+<p><b>Soru:</b> Fazladan alan girilmesini engellemek için şemaya <code>additionalProperties: false</code> eklendi. <code>properties</code> içinde yalnızca <code>ad</code> ve <code>email</code> tanımlı. <code>{ad: "Ali", email: "ali@x.com"}</code> neden reddedilir?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>MongoDB her dokümana otomatik <code>_id</code> ekler.</li>
-<li><code>_id</code>, <code>properties</code> listesinde olmadığı için "ek alan" sayılır → doküman reddedilir.</li>
-<li>Düzeltme: <code>properties: { _id: { bsonType: "objectId" }, ad: {...}, email: {...} }</code>.</li>
+<li>MongoDB her belgeye otomatik olarak <code>_id</code> ekler.</li>
+<li><code>_id</code>, <code>properties</code> listesinde yoktur. Bu nedenle ek alan sayılır ve belge reddedilir.</li>
+<li>Düzeltme: <code>properties: { _id: { bsonType: "objectId" }, ad: {...}, email: {...} }</code> yazın.</li>
 </ol>
-<div class="ex-res"><b>Sonuç:</b> <code>_id</code> şemaya eklenince kayıt kabul edilir.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Katı şemalar esnekliği öldürür; <code>additionalProperties: false</code>'u yalnızca yapısı kesin bilinen koleksiyonlarda kullanın.</div>
+<div class="ex-res"><b>Sonuç:</b> <code>_id</code> şemaya eklenince belge kabul edilir.</div>
+<div class="ex-tip"><b>Dikkat:</b> Katı şemalar esnekliği azaltır. <code>additionalProperties: false</code> seçeneğini yalnızca yapısı kesin bilinen koleksiyonlarda kullanın.</div>
 </div>
 <p><small>Not: mongomock <code>$jsonSchema</code> doğrulamasını desteklemediği için bu örnekler MongoDB belgelerindeki kurallara göre elle kontrol edilmiştir.</small></p>
 
-<div class="study-box"><b>📌 Özet:</b> Doğrulama <code>createCollection</code> (yeni) veya <code>collMod</code> (mevcut) ile <code>$jsonSchema</code> üzerinden tanımlanır. Temel anahtarlar: <code>required, bsonType, minimum/maximum, minLength/maxLength, pattern, enum, items, minItems/maxItems, additionalProperties</code>. <code>validationLevel</code> (strict/moderate) neyin kontrol edileceğini, <code>validationAction</code> (error/warn) ihlalde ne olacağını belirler. Sayı tiplerine (int/double) dikkat.</div>
+<div class="study-box"><b>📌 Özet:</b> Doğrulama, <code>createCollection</code> (yeni koleksiyon) veya <code>collMod</code> (mevcut koleksiyon) ile <code>$jsonSchema</code> üzerinden tanımlanır. Temel anahtarlar: <code>required, bsonType, minimum/maximum, minLength/maxLength, pattern, enum, items, minItems/maxItems, additionalProperties</code>. <code>validationLevel</code> (strict/moderate) hangi belgelerin kontrol edileceğini belirler. <code>validationAction</code> (error/warn) ihlalde ne olacağını belirler. Sayı tiplerine (int/double) dikkat edin.</div>
 </section>
 
 <div class="lesson-nav"><a href="/blog/mongoDB/data6/index.html">← 6. İndeksleme</a><a href="/blog/mongoDB/index.html">🏠 MongoDB Ders Ana Sayfası</a><a href="/blog/mongoDB/data8/index.html">8. Python Entegrasyonu →</a></div>

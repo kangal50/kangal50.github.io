@@ -111,11 +111,11 @@
   </svg>
   <div class="viz-caption">İndekssiz tarama tüm dokümanları okur (O(N)). B-Tree indeksi sıralı yapısında log N adımda hedefe varır. createIndex({field:1}) ile oluşturulur.</div>
 </div>
-<h3>Giriş — Neden Index?</h3>
-Bir MongoDB koleksiyonunda 1 milyon kayıt olduğunu düşünün. Bir kullanıcıyı email ile arıyorsunuz. Index olmazsa MongoDB <b>1 milyon dökümanı tek tek tarar</b> (collection scan). Index ile bu işlem milisaniyelere düşer.
+<h3>Giriş — Neden İndeks?</h3>
+Bir MongoDB koleksiyonunda 1 milyon belge olduğunu düşünün. Bir kullanıcıyı e-posta ile arıyorsunuz. İndeks yoksa MongoDB <b>1 milyon belgeyi tek tek tarar</b> (koleksiyon taraması, collection scan). İndeks ile arama milisaniyelere düşer.
 <p></p>
-İndeks bir kitabın "indeks sayfası" gibidir — aradığınız kelime hangi sayfada olduğunu hızlıca bulmanızı sağlar.
-<div class="intu-box"><b>💡 Sezgi / Neden önemli?</b> <b>İndeks</b>, bir alanın değerlerini <b>sıralı</b> biçimde ve her değerin hangi dokümanda olduğunu gösteren işaretçilerle tutan ayrı bir veri yapısıdır (MongoDB'de <b>B-ağacı</b> / B-tree — her düğümü çok sayıda sıralı anahtar tutan dengeli arama ağacı). İndekssiz aramada her doküman okunur: buna <b>koleksiyon taraması</b> (COLLSCAN) denir ve maliyeti doküman sayısıyla doğru orantılıdır (O(N)). İndeksle arama ağaçta yukarıdan aşağı inerek yapılır (IXSCAN) ve maliyeti yaklaşık O(log N)'dir. Bedeli: her ekleme/güncellemede indeksin de güncellenmesi ve ek disk/RAM kullanımıdır. MongoDB her koleksiyonda <code>_id</code> alanı için otomatik bir tekil indeks oluşturur.</div>
+İndeks ile MongoDB aramayı sıralı bir yapı üzerinden yapar. İndeks yoksa her belge okunur.
+<div class="intu-box"><b>💡 Sezgi / Neden önemli?</b> <b>İndeks</b>, bir alanın değerlerini <b>sıralı</b> tutan ayrı bir veri yapısıdır. Her değerin hangi belgede olduğunu gösteren işaretçiler de tutar. MongoDB'de bu yapı <b>B-ağacı</b> (B-tree) adı verilen dengeli bir arama ağacıdır. Ağaçtaki her düğüm çok sayıda sıralı anahtar tutar. İndekssiz aramada her belge okunur. Buna <b>koleksiyon taraması</b> (COLLSCAN) denir. Maliyeti belge sayısıyla doğru orantılıdır (O(N)). İndeksle arama ağaçta yukarıdan aşağı inerek yapılır (IXSCAN). Maliyeti yaklaşık O(log N)'dir. Bedeli, her ekleme ve güncellemede indeksin de güncellenmesi ve ek disk ile RAM kullanımıdır. MongoDB her koleksiyonda <code>_id</code> alanı için otomatik bir tekil indeks oluşturur.</div>
 
 <div class="viz-card">
   <div class="viz-title">🗃️ Şekil 2 — MongoDB Index Türleri</div>
@@ -178,7 +178,7 @@ Bir MongoDB koleksiyonunda 1 milyon kayıt olduğunu düşünün. Bir kullanıc�
   </svg>
   <div class="viz-caption">MongoDB sadece B-Tree değil; metin arama (text), zaman aşımı (TTL), konum (2dsphere), tekillik (unique), bileşik anahtar (compound) için özel index'ler sunar.</div>
 </div>
-<h3>1. Tek Alanlı (Single Field) Index</h3>
+<h3>1. Tek Alanlı (Single Field) İndeks</h3>
 <pre>
 // Email alanına index ekle (1 = artan, -1 = azalan)
 db.kullanicilar.createIndex({ email: 1 })
@@ -193,7 +193,7 @@ db.kullanicilar.dropIndex("email_1")
 // Not: Tek alanlı indekste 1 / -1 yönü fark etmez; MongoDB indeksi iki yönde de gezebilir.
 </pre>
 <div class="ex-card"><h4>Örnek 1 <span class="ex-lvl">Kolay</span> — Sipariş numarasıyla hızlı arama</h4>
-<p><b>Soru:</b> <code>siparisler</code> koleksiyonunda 2 000 000 sipariş var. Müşteri "S-1042" numaralı siparişini sorguladığında, indeks yoksa MongoDB ne yapar; indeks eklenince ne değişir?</p>
+<p><b>Soru:</b> <code>siparisler</code> koleksiyonunda 2 000 000 sipariş var. Müşteri "S-1042" numaralı siparişi sorguladığında MongoDB indeks yoksa ne yapar? İndeks eklenince ne değişir?</p>
 <pre>
 // İndeks yokken: aynı sorgunun explain() planı COLLSCAN olur (tüm belgeler taranır)
 db.siparisler.createIndex({ siparisNo: 1 })
@@ -203,8 +203,8 @@ db.siparisler.find({ siparisNo: "S-1042" }).explain("executionStats")
 // winningPlan: FETCH, altında inputStage: IXSCAN
 // totalKeysExamined: 1, totalDocsExamined: 1 (siparisNo benzersizse)
 </pre>
-<div class="ex-res"><b>Beklenen:</b> Tek belge döner. Koleksiyon 2 milyon belge olsa da incelenen belge sayısı 1 kalır.</div>
-<div class="ex-tip"><b>Benzetme:</b> Kütüphanede kitabın rafını bilmek ile bütün rafları tek tek gezmek arasındaki fark gibidir. Sipariş numarası indeksi "raf etiketi" işlevi görür.</div>
+<div class="ex-res"><b>Beklenen:</b> Tek belge döner. Koleksiyonda 2 milyon belge olsa da incelenen belge sayısı 1 kalır.</div>
+<div class="ex-tip"><b>Not:</b> Sipariş numarası indeksi, sorguyu tüm belgeleri okumadan indeksteki tek bir girişe yönlendirir.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek 2 <span class="ex-lvl">Orta</span> — Sıralamayı indeksle yapmak</h4>
@@ -218,12 +218,12 @@ db.urunler.createIndex({ fiyat: 1 })
 // İndeks varken: ayrı SORT aşaması yoktur; belgeler zaten fiyat sırasında okunur
 db.urunler.find().sort({ fiyat: 1 }).limit(3).explain("executionStats")
 </pre>
-<div class="ex-res"><b>Sonuç:</b> Sıralama indeks sırasına dayandığında belgeler zaten fiyat sırasında okunur; MongoDB ilk üç belgeyi bulunca durabilir, tüm koleksiyonu sıralamaz.</div>
-<div class="ex-tip"><b>İpucu:</b> Sorgu alanı ile sıralama alanı birlikte kullanılıyorsa bileşik indeks gerekir. Örneğin <code>find({ kategori: "tv" }).sort({ fiyat: 1 })</code> için <code>{ kategori: 1, fiyat: 1 }</code> indeksi uygundur (ESR kuralında önce Eşitlik, sonra Sıralama).</div>
+<div class="ex-res"><b>Sonuç:</b> Sıralama indeks sırasına dayanırsa belgeler zaten fiyat sırasında okunur. MongoDB ilk üç belgeyi bulunca durabilir. Tüm koleksiyonu sıralamaz.</div>
+<div class="ex-tip"><b>İpucu:</b> Sorgu alanı ile sıralama alanı birlikte kullanılıyorsa birleşik indeks gerekir. Örneğin <code>find({ kategori: "tv" }).sort({ fiyat: 1 })</code> için <code>{ kategori: 1, fiyat: 1 }</code> uygundur. ESR kuralında (Eşitlik, Sıralama, Aralık) önce eşitlik alanları gelir.</div>
 </div>
 
-<h3>2. Compound (Birleşik) Index</h3>
-Birden fazla alana göre sorgular için.
+<h3>2. Birleşik (Compound) İndeks</h3>
+Birden fazla alana göre yapılan sorgular için kullanılır.
 <pre>
 // ad ve yas birlikte indexlenir
 db.kullanicilar.createIndex({ ad: 1, yas: -1 })
@@ -235,7 +235,7 @@ db.kullanicilar.find({ ad: "Ali", yas: { $gt: 18 } })
 // Ama bu indeksi verimli KULLANAMAZ (soldaki 'ad' alanı sorguda yok):
 db.kullanicilar.find({ yas: { $gt: 18 } })
 </pre>
-<b>Kural:</b> Compound index'te alan sırası önemlidir. Bir sorgu indeksi ancak indeksin <b>soldan başlayan bir önekini</b> (prefix) kullanıyorsa verimli kullanabilir (left-prefix rule): <code>{ad:1, yas:-1}</code> indeksi <code>{ad}</code> ve <code>{ad, yas}</code> sorgularına yarar, yalnız <code>{yas}</code> sorgusuna yaramaz. Alan sırası seçerken pratik kural <b>ESR</b>'dir: önce Eşitlik (Equality), sonra Sıralama (Sort), en son Aralık (Range) alanları.
+<b>Kural:</b> Birleşik indekste alan sırası önemlidir. Bir sorgu indeksi verimli kullanabilmek için indeksin <b>soldan başlayan önekini</b> (prefix) kullanmalıdır. Buna soldan önek kuralı (left-prefix rule) denir. <code>{ad:1, yas:-1}</code> indeksi <code>{ad}</code> ve <code>{ad, yas}</code> sorgularına yarar. Yalnız <code>{yas}</code> sorgusuna yaramaz. Alan sırası seçerken pratik kural <b>ESR</b>'dir. Önce Eşitlik (Equality), sonra Sıralama (Sort), en son Aralık (Range) alanları gelir.
 <div class="viz-card">
   <div class="viz-title">📚 Şekil 3 — { ad: 1, yas: -1 } bileşik indeksinin sıralı yapısı</div>
   <svg class="viz-svg" viewBox="0 0 600 260" xmlns="http://www.w3.org/2000/svg">
@@ -282,7 +282,7 @@ db.kullanicilar.find({ yas: { $gt: 18 } })
   <div class="viz-caption">Sorgu indeksin soldaki önekiyle başlıyorsa yalnızca ilgili bloğa gidilir; önek atlanırsa değerler farklı bloklara dağıldığı için indeksten verim alınamaz.</div>
 </div>
 
-<h3>3. Unique Index (Tekil Index)</h3>
+<h3>3. Tekil (Unique) İndeks</h3>
 Aynı değerin iki kez girilmesini engeller.
 <div class="ex-card"><h4>Örnek 1 <span class="ex-lvl">Kolay</span> — Aynı e-posta ikinci kez girilirse</h4>
 <p><b>Soru:</b> Üyelik sisteminde iki kullanıcı aynı e-posta ile kayıt olmaya çalışırsa ne olur? Python tarafında hatayı nasıl yakalarız?</p>
@@ -301,12 +301,12 @@ try:
 except DuplicateKeyError as e:
     print("Hata kodu:", e.code)
 </pre>
-<div class="ex-res"><b>Beklenen çıktı:</b> <code>Hata kodu: 11000</code> — ikinci kayıt yazılmaz.</div>
-<div class="ex-tip"><b>Benzetme:</b> Bir sınıfta her okul numarası tek olmalıdır; aynı numara iki kez kaydedilmez. Unique indeks bu kuralı veritabanının kendisine uygulatır.</div>
+<div class="ex-res"><b>Beklenen çıktı:</b> <code>Hata kodu: 11000</code>. İkinci kayıt yazılmaz.</div>
+<div class="ex-tip"><b>Not:</b> Tekil indeks, aynı değerin ikinci kez yazılmasını veritabanının kendisinde engeller.</div>
 </div>
 
-<div class="ex-card"><h4>Örnek 2 <span class="ex-lvl">Orta</span> — Tuzak: alan hiç yoksa unique ne yapar?</h4>
-<p><b>Soru:</b> <code>telefon</code> alanı unique indekslenmiş. Telefonu olmayan iki kullanıcı eklenirse ne olur?</p>
+<div class="ex-card"><h4>Örnek 2 <span class="ex-lvl">Orta</span> — Tuzak: alan hiç yoksa tekil indeks ne yapar?</h4>
+<p><b>Soru:</b> <code>telefon</code> alanına tekil indeks tanımlıdır. Telefonu olmayan iki kullanıcı eklenirse ne olur?</p>
 <pre>
 uyeler = db["uyeler"]       # önceki örnekteki email indeksinden ayrı, yeni bir koleksiyon
 uyeler.drop()
@@ -315,8 +315,8 @@ uyeler.create_index([("telefon", 1)], unique=True)
 uyeler.insert_one({"ad": "Ayşe"})     # telefon alanı yok
 uyeler.insert_one({"ad": "Burak"})    # telefon alanı yok → hata
 </pre>
-<div class="ex-res"><b>Beklenen:</b> İkinci <code>insert_one</code> <code>DuplicateKeyError</code> (E11000) verir. Eksik alan indekste <code>null</code> olarak tutulur ve unique indekste iki belgede <code>null</code> değeri bulunamaz.</div>
-<div class="ex-tip"><b>Çözüm:</b> Kısıtı yalnızca alanı olan belgelere uygulamak için kısmi indeks kullanın: <code>create_index([("telefon", 1)], unique=True, partialFilterExpression={"telefon": {"$exists": True}})</code>.</div>
+<div class="ex-res"><b>Beklenen:</b> İkinci <code>insert_one</code> <code>DuplicateKeyError</code> (E11000) verir. Eksik alan indekste <code>null</code> olarak tutulur. Tekil indeks, iki belgede <code>null</code> değerine izin vermez.</div>
+<div class="ex-tip"><b>İpucu:</b> Kısıtı yalnızca alanı olan belgelere uygulamak için kısmi indeks (partial index) kullanın: <code>create_index([("telefon", 1)], unique=True, partialFilterExpression={"telefon": {"$exists": True}})</code>.</div>
 </div>
 <pre>
 db.kullanicilar.createIndex({ email: 1 }, { unique: true })
@@ -325,8 +325,8 @@ db.kullanicilar.createIndex({ email: 1 }, { unique: true })
 // E11000 duplicate key error
 </pre>
 
-<h3>4. Text Index (Metin Arama)</h3>
-<p>Bir koleksiyonda en fazla <b>bir</b> text index olabilir; birden çok alan aynı text index'e eklenir.</p>
+<h3>4. Metin İndeksi (Text Index)</h3>
+<p>Bir koleksiyonda en fazla <b>bir</b> metin indeksi olabilir. Birden çok alan aynı metin indeksine eklenir.</p>
 <div class="ex-card"><h4>Örnek 1 <span class="ex-lvl">Kolay</span> — Başlık ve içerikte kelime arama</h4>
 <p><b>Soru:</b> <code>makaleler</code> koleksiyonunda başlığında veya içeriğinde "python" geçen yazıların başlıklarını listeleyin.</p>
 <pre>
@@ -337,20 +337,20 @@ db.makaleler.find(
   { _id: 0, baslik: 1 }
 )
 </pre>
-<div class="ex-res"><b>Beklenen:</b> Metin indeksi iki alanı birlikte taradığı için, "python" kelimesi başlıkta ya da içerikte geçen belgeler gelir.</div>
-<div class="ex-tip"><b>İpucu:</b> <code>$text</code> sorgusu, indekslenmiş alanlara bakar. İndeks yoksa sorgu hata verir; önce <code>createIndex</code> ile metin indeksi oluşturulmalıdır.</div>
+<div class="ex-res"><b>Beklenen:</b> Metin indeksi iki alanı birlikte tarar. Bu nedenle "python" kelimesi başlıkta veya içerikte geçen belgeler gelir.</div>
+<div class="ex-tip"><b>İpucu:</b> <code>$text</code> sorgusu yalnızca indekslenmiş alanlara bakar. İndeks yoksa sorgu hata verir. Önce <code>createIndex</code> ile metin indeksi oluşturun.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek 2 <span class="ex-lvl">Orta</span> — Kelime hariç tutma ve alaka skoru</h4>
-<p><b>Soru:</b> Makaleler arasında "MongoDB" geçen ama "SQL" geçmeyen yazıları, en alakalıdan başlayarak listeleyin.</p>
+<p><b>Soru:</b> Makalelerde "MongoDB" geçen, ama "SQL" geçmeyen yazıları en alakalıdan başlayarak listeleyin.</p>
 <pre>
 db.makaleler.find(
   { $text: { $search: "MongoDB -SQL" } },
   { baslik: 1, skor: { $meta: "textScore" } }
 ).sort({ skor: { $meta: "textScore" } })
 </pre>
-<div class="ex-res"><b>Beklenen:</b> Koleksiyonda yalnızca "MongoDB ile başlangıç" ve "SQL ve MongoDB karşılaştırması" başlıklı iki yazı varsa, ilki gelir; ikincisi içinde "SQL" geçtiği için hariç tutulur.</div>
-<div class="ex-tip"><b>Dikkat:</b> Hariç tutma yalnızca <code>$search</code> metninde, kelimenin önüne eksi işareti konarak yapılır (<code>"-SQL"</code>). <code>$text</code> içinde <code>$not</code> kullanılamaz.</div>
+<div class="ex-res"><b>Beklenen:</b> Koleksiyonda yalnızca "MongoDB ile başlangıç" ve "SQL ve MongoDB karşılaştırması" başlıklı iki yazı varsa ilki gelir. İkincisi "SQL" geçtiği için hariç tutulur.</div>
+<div class="ex-tip"><b>Dikkat:</b> Hariç tutma yalnızca <code>$search</code> metninde yapılır. Kelimenin önüne eksi işareti konur (<code>"-SQL"</code>). <code>$text</code> içinde <code>$not</code> kullanılamaz.</div>
 </div>
 <pre>
 db.makaleler.createIndex({ baslik: "text", icerik: "text" })
@@ -365,8 +365,8 @@ db.makaleler.find(
 ).sort({ score: { $meta: "textScore" } })
 </pre>
 
-<h3>5. TTL (Time-To-Live) Index</h3>
-Belirli süre sonra otomatik silinen kayıtlar (oturum, OTP, log).
+<h3>5. TTL (Time-To-Live) İndeksi</h3>
+Belirli süre sonra otomatik silinen kayıtlar için kullanılır (oturum, OTP, log).
 <div class="ex-card"><h4>Örnek 1 <span class="ex-lvl">Kolay</span> — OTP kodu 5 dakika geçerli</h4>
 <p><b>Soru:</b> Doğrulama kodu (OTP) kaydı 5 dakika sonra otomatik silinsin.</p>
 <pre>
@@ -378,7 +378,7 @@ db.otp_kodlari.insertOne({
   olusturma: new Date()
 })
 </pre>
-<div class="ex-res"><b>Beklenen:</b> Kayıt en erken 5 dakika sonra silinmeye uygun olur. Gerçek silme TTL görevi çalıştığında olur; bu yüzden tam saniyesinde değil, birkaç saniye ile bir dakika arasında silinir.</div>
+<div class="ex-res"><b>Beklenen:</b> Kayıt en erken 5 dakika sonra silinmeye uygun olur. Silmeyi TTL görevi yapar. Kayıt, süre dolduktan birkaç saniye ile bir dakika arasında silinir.</div>
 <div class="ex-tip"><b>Dikkat:</b> TTL alanı <code>Date</code> tipinde olmalıdır. <code>olusturma</code> alanına metin ("2026-01-01") yazılırsa kayıt silinmez.</div>
 </div>
 
@@ -399,7 +399,7 @@ sepetler.insert_many([
     {"kullanici": "Zeynep", "son_guncelleme": simdi}
 ])
 </pre>
-<div class="ex-res"><b>Beklenen:</b> TTL görevi çalıştığında yalnızca Zeynep'in sepeti kalır; Ali'nin sepeti silinir.</div>
+<div class="ex-res"><b>Beklenen:</b> TTL görevi çalıştığında yalnızca Zeynep'in sepeti kalır. Ali'nin sepeti silinir.</div>
 <div class="ex-tip"><b>Dikkat:</b> pymongo, saat dilimi bilgisi olmayan datetime değerlerini UTC kabul eder. Saat dilimi bilgisi olan UTC değeri kullanmak bu karışıklığı önler.</div>
 </div>
 <pre>
@@ -453,8 +453,8 @@ db.oturumlar.insertOne({
   <div class="viz-caption">Kayıt süre dolar dolmaz değil, arka planda çalışan TTL görevinin bir sonraki turunda silinir; bu yüzden silme anı kesin değildir.</div>
 </div>
 
-<h3>6. Geospatial Index (Konum)</h3>
-Harita uygulamaları için.
+<h3>6. Coğrafi (Geospatial) İndeks (Konum)</h3>
+Harita uygulamaları için kullanılır.
 <div class="ex-card"><h4>Örnek 1 <span class="ex-lvl">Kolay</span> — Bir noktaya en yakın 2 yer</h4>
 <p><b>Soru:</b> Kullanıcı (28.9770, 41.0230) noktasındadır. Yerler koleksiyonundaki en yakın 2 yeri listeleyin.</p>
 <pre>
@@ -469,8 +469,8 @@ db.yerler.find({
   konum: { $near: { $geometry: { type: "Point", coordinates: [28.9770, 41.0230] } } }
 }, { ad: 1, _id: 0 }).limit(2)
 </pre>
-<div class="ex-res"><b>Beklenen:</b> Galata Kulesi (yaklaşık 373 m), sonra Sultanahmet Meydanı (yaklaşık 1,65 km). Kadıköy Moda (yaklaşık 6 km) limitin dışında kalır.</div>
-<div class="ex-tip"><b>İpucu:</b> <code>$near</code> sonuçları uzaklığa göre kendiliğinden sıralar. <code>$maxDistance</code> verilmezse tüm yerler gelir; <code>.limit()</code> ile sayı sınırlanır.</div>
+<div class="ex-res"><b>Beklenen:</b> Galata Kulesi (yaklaşık 373 m), sonra Sultanahmet Meydanı (yaklaşık 1,65 km) gelir. Kadıköy Moda (yaklaşık 6 km) limitin dışında kalır.</div>
+<div class="ex-tip"><b>İpucu:</b> <code>$near</code> sonuçları uzaklığa göre kendiliğinden sıralanır. <code>$maxDistance</code> verilmezse tüm yerler gelir. <code>.limit()</code> ile sayı sınırlanır.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek 2 <span class="ex-lvl">Orta</span> — 2 km yarıçap içinde kalanlar</h4>
@@ -481,8 +481,8 @@ db.yerler.find(
   { ad: 1, _id: 0 }
 )
 </pre>
-<div class="ex-res"><b>Beklenen:</b> Galata Kulesi ve Sultanahmet Meydanı gelir; Kadıköy Moda gelmez. Sonuçların sırası garanti edilmez.</div>
-<div class="ex-tip"><b>Fark:</b> <code>$near</code> sonuçları uzaklığa göre sıralı döner; <code>$geoWithin</code> ise yalnızca alanın içinde olup olmadığına bakar.</div>
+<div class="ex-res"><b>Beklenen:</b> Galata Kulesi ile Sultanahmet Meydanı gelir. Kadıköy Moda gelmez. Sonuçların sırası garanti edilmez.</div>
+<div class="ex-tip"><b>Fark:</b> <code>$near</code> sonuçları uzaklığa göre sıralı döner. <code>$geoWithin</code> ise yalnızca alanın içinde olup olmadığına bakar.</div>
 </div>
 <div class="viz-card">
   <div class="viz-title">🗺️ Şekil 5 — Kullanıcı noktası, 2 km yarıçap ve yakındaki yerler</div>
@@ -546,40 +546,40 @@ db.yerler.find({
 </pre>
 
 <details style="background:#f8f9fa;border-left:4px solid #2e7d32;padding:12px 16px;margin:14px 0;border-radius:4px;">
-  <summary style="font-weight:600;color:#2e7d32;cursor:pointer;">📝 Mini Sorular — Index Türleri</summary>
+  <summary style="font-weight:600;color:#2e7d32;cursor:pointer;">📝 Mini Sorular — İndeks Türleri</summary>
   <ol style="margin-top:10px;">
-    <li>Email alanına unique index nasıl eklenir?
+    <li>Email alanına tekil indeks nasıl eklenir?
       <details><summary>İpucu</summary><code>db.col.createIndex({ email: 1 }, { unique: true })</code></details>
     </li>
-    <li>Compound index'te left-prefix kuralı nedir?
-      <details><summary>İpucu</summary>İlk alandan başlayarak soldaki alanlar sorguda olmalı.</details>
+    <li>Birleşik indekste soldan önek kuralı nedir?
+      <details><summary>İpucu</summary>İlk alandan başlayarak soldaki alanlar sorguda bulunmalıdır.</details>
     </li>
-    <li>TTL index ne için kullanılır?
-      <details><summary>İpucu</summary>Belirli süre sonra otomatik silinen kayıtlar (oturum, OTP).</details>
+    <li>TTL indeksi ne için kullanılır?
+      <details><summary>İpucu</summary>Belirli süre sonra otomatik silinen kayıtlar için (oturum, OTP).</details>
     </li>
     <li>Bir koleksiyonun tüm indekslerini nasıl listelersiniz?
       <details><summary>İpucu</summary><code>db.col.getIndexes()</code></details>
     </li>
-    <li>Konum tabanlı index için hangi tip kullanılır?
+    <li>Konum tabanlı indeks için hangi tip kullanılır?
       <details><summary>İpucu</summary><code>"2dsphere"</code></details>
     </li>
   </ol>
 </details>
 
 <h3>7. explain() — Sorgu Analizi</h3>
-Bir sorgunun ne kadar verimli çalıştığını görmek için.
+Bir sorgunun verimliliğini görmek için kullanılır.
 <pre>
 db.kullanicilar.find({ email: "ali@x.com" }).explain("executionStats")
 </pre>
 Önemli alanlar:
 <ul>
-  <li><b>winningPlan.stage:</b> COLLSCAN (yavaş, tüm tarama) veya IXSCAN (hızlı, index kullanımı)</li>
+  <li><b>winningPlan.stage:</b> COLLSCAN (yavaş, tüm tarama) veya IXSCAN (hızlı, indeks kullanımı)</li>
   <li><b>executionTimeMillis:</b> Sorgu süresi</li>
-  <li><b>totalDocsExamined:</b> Kaç döküman incelendi</li>
-  <li><b>totalKeysExamined:</b> Kaç index girişi tarandı</li>
+  <li><b>totalDocsExamined:</b> İncelenen belge sayısı</li>
+  <li><b>totalKeysExamined:</b> Taranan indeks girişi sayısı</li>
 </ul>
 <div class="ex-card"><h4>Örnek 1 <span class="ex-lvl">Kolay</span> — İndeks öncesi ve sonrası plan</h4>
-<p><b>Soru:</b> <code>kullanicilar</code> koleksiyonunda email ile arama, indeks eklenmeden önce ve sonra hangi planı kullanır?</p>
+<p><b>Soru:</b> <code>kullanicilar</code> koleksiyonunda e-posta ile arama, indeks eklenmeden önce ve sonra hangi planı kullanır?</p>
 <pre>
 db.kullanicilar.find({ email: "ali@x.com" }).explain("executionStats")
 // İndeks yok → winningPlan.stage: "COLLSCAN"
@@ -592,7 +592,7 @@ db.kullanicilar.find({ email: "ali@x.com" }).explain("executionStats")
 // totalKeysExamined: 1, totalDocsExamined: 1 (email benzersizse)
 </pre>
 <div class="ex-res"><b>Sonuç:</b> İncelenen belge sayısı, koleksiyon büyüklüğünden 1'e düşer. Bu, indeksin etkisini ölçmenin en net yoludur.</div>
-<div class="ex-tip"><b>Not:</b> Planın kök aşaması her zaman doğrudan IXSCAN olmaz; FETCH altında IXSCAN görmek normal bir indeks kullanımıdır.</div>
+<div class="ex-tip"><b>Not:</b> Planın kök aşaması her zaman doğrudan IXSCAN olmaz. FETCH altında IXSCAN görmek normal bir indeks kullanımıdır.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek 2 <span class="ex-lvl">Orta</span> — SORT aşaması: indeks eksikliğinin işareti</h4>
@@ -607,41 +607,41 @@ db.urunler.find().sort({ fiyat: -1 }).explain("executionStats")
 // İndeks var → "SORT" aşaması kaybolur; sıralama indeks üzerinden gelir
 </pre>
 <div class="ex-res"><b>Sonuç:</b> Planda beklenmeyen bir <code>SORT</code> aşaması görürseniz sıralama alanı için indeks eklemeyi değerlendirin. Büyük veride bu aşama bellek sınırına takılabilir.</div>
-<div class="ex-tip"><b>Dikkat:</b> Her indeks yazma işlemlerini yavaşlatır; yalnızca sık çalışan sorgular için ekleyin. Tek alanlı indeks iki yönde de gezilebildiği için aynı koleksiyonda <code>{ fiyat: 1 }</code> indeksi zaten varsa, ikinci bir <code>{ fiyat: -1 }</code> indeksine gerek yoktur.</div>
+<div class="ex-tip"><b>Dikkat:</b> Her indeks yazma işlemlerini yavaşlatır. Yalnızca sık çalışan sorgular için indeks ekleyin. Tek alanlı indeks iki yönde de gezilebildiği için <code>{ fiyat: 1 }</code> indeksi varsa ikinci bir <code>{ fiyat: -1 }</code> indeksine gerek yoktur.</div>
 </div>
 
-<h3>📊 Index Avantajları ve Dezavantajları</h3>
+<h3>📊 İndeks Avantajları ve Dezavantajları</h3>
 <table>
   <tr><th>✅ Avantajlar</th><th>❌ Dezavantajlar</th></tr>
   <tr><td>Sorgular çok hızlanır</td><td>Disk alanı kullanır</td></tr>
-  <tr><td>Sıralama hızlanır</td><td>Insert/Update/Delete yavaşlar</td></tr>
-  <tr><td>Unique kontrolü sağlar</td><td>Yanlış index hiç işe yaramaz</td></tr>
+  <tr><td>Sıralama hızlanır</td><td>Ekleme, güncelleme ve silme yavaşlar</td></tr>
+  <tr><td>Tekil kontrolü sağlar</td><td>Yanlış indeks hiç işe yaramaz</td></tr>
 </table>
 
 <h3>Sorular</h3>
 <ol>
-  <li><b>Index Oluştur:</b> Bir <code>urunler</code> koleksiyonunda <code>kategori</code> alanına index ekleyin.
+  <li><b>İndeks Oluştur:</b> Bir <code>urunler</code> koleksiyonunda <code>kategori</code> alanına indeks ekleyin.
     <details><summary>İpucu</summary><code>db.urunler.createIndex({ kategori: 1 })</code></details>
   </li>
-  <li><b>Compound Index:</b> <code>kategori</code> ve <code>fiyat</code> için birleşik index oluşturun.
+  <li><b>Birleşik İndeks:</b> <code>kategori</code> ve <code>fiyat</code> için birleşik indeks oluşturun.
     <details><summary>İpucu</summary><code>db.urunler.createIndex({ kategori: 1, fiyat: -1 })</code></details>
   </li>
-  <li><b>Unique:</b> Email alanı tekrar etmesin.
-    <details><summary>İpucu</summary><code>{ unique: true }</code> opsiyonu ekleyin.</details>
+  <li><b>Tekil:</b> Email alanı tekrar etmesin.
+    <details><summary>İpucu</summary><code>{ unique: true }</code> seçeneğini ekleyin.</details>
   </li>
-  <li><b>Text Search:</b> Bir blog yazılarında başlık ve içerikte arama yapın.
+  <li><b>Metin Arama:</b> Bir blog yazılarında başlık ve içerikte arama yapın.
     <details><summary>İpucu</summary><code>db.col.createIndex({ baslik: "text", icerik: "text" })</code></details>
   </li>
-  <li><b>TTL:</b> 1 saat sonra otomatik silinen oturum kayıtları için index yapın.
+  <li><b>TTL:</b> 1 saat sonra otomatik silinen oturum kayıtları için indeks oluşturun.
     <details><summary>İpucu</summary><code>{ expireAfterSeconds: 3600 }</code></details>
   </li>
-  <li><b>Konum:</b> Yakındaki restoranları bulan sorgu yazın.
+  <li><b>Konum:</b> Yakındaki restoranları bulan bir sorgu yazın.
     <details><summary>İpucu</summary><code>2dsphere</code> + <code>$near</code> + <code>$maxDistance</code></details>
   </li>
-  <li><b>explain:</b> Bir sorgunun index kullanıp kullanmadığını kontrol edin.
-    <details><summary>İpucu</summary><code>.explain("executionStats")</code> + winningPlan.stage'i kontrol et.</details>
+  <li><b>explain:</b> Bir sorgunun indeks kullanıp kullanmadığını kontrol edin.
+    <details><summary>İpucu</summary><code>.explain("executionStats")</code> ile winningPlan.stage alanına bakın.</details>
   </li>
-  <li><b>Index Sil:</b> Eski bir indeksi silin.
+  <li><b>İndeks Sil:</b> Eski bir indeksi silin.
     <details><summary>İpucu</summary><code>db.col.dropIndex("alan_1")</code></details>
   </li>
 </ol>
@@ -651,66 +651,66 @@ db.urunler.find().sort({ fiyat: -1 }).explain("executionStats")
 <h2>✍️ Çözümlü Örnekler</h2>
 
 <div class="ex-card"><h4>Örnek 1 <span class="ex-lvl">Kolay</span> — İndeksli ve indekssiz arama maliyeti</h4>
-<p><b>Soru:</b> 1 000 000 dokümanlık koleksiyonda email ile tek kayıt aranıyor. İndekssiz ve sıralı (ikili arama mantığıyla çalışan) bir indeksle en kötü durumda kaç karşılaştırma gerekir?</p>
+<p><b>Soru:</b> 1 000 000 belgelik koleksiyonda email ile tek kayıt aranıyor. İndekssiz ve sıralı (ikili arama mantığıyla çalışan) bir indeksle en kötü durumda kaç karşılaştırma gerekir?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>İndekssiz (COLLSCAN): her doküman kontrol edilir → en kötü <b>1 000 000</b> doküman.</li>
-<li>Sıralı yapıda her adım arama alanını yarıya indirir: log<sub>2</sub>(1 000 000) ≈ 19,93 → <b>20</b> karşılaştırma.</li>
-<li>B-ağacında bir düğümde yüzlerce anahtar olduğu için ağaç sadece 3–4 seviye derinliğindedir; disk/RAM erişim sayısı daha da azdır.</li>
+<li>İndekssiz (COLLSCAN): her belge kontrol edilir. En kötü durumda <b>1 000 000</b> belge okunur.</li>
+<li>Sıralı yapıda her adım arama alanını yarıya indirir: log<sub>2</sub>(1 000 000) ≈ 19,93. Yani <b>20</b> karşılaştırma yapılır.</li>
+<li>B-ağacında bir düğümde yüzlerce anahtar bulunur. Ağaç bu nedenle yalnızca 3–4 seviye derindir. Disk ve RAM erişim sayısı daha da azdır.</li>
 </ol>
-<div class="ex-res"><b>Sonuç:</b> ≈ 1 000 000'a karşı ≈ 20 karşılaştırma: yaklaşık 50 000 kat daha az iş.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Küçük koleksiyonlarda (birkaç yüz doküman) fark hissedilmez; indeksin değeri veri büyüdükçe ortaya çıkar.</div>
+<div class="ex-res"><b>Sonuç:</b> ≈ 1 000 000'a karşı ≈ 20 karşılaştırma. Yaklaşık 50 000 kat daha az iş.</div>
+<div class="ex-tip"><b>Dikkat:</b> Küçük koleksiyonlarda (birkaç yüz belge) fark hissedilmez. İndeksin değeri veri büyüdükçe ortaya çıkar.</div>
 </div>
 
-<div class="ex-card"><h4>Örnek 2 <span class="ex-lvl">Orta</span> — Left-prefix kuralı</h4>
+<div class="ex-card"><h4>Örnek 2 <span class="ex-lvl">Orta</span> — Soldan önek kuralı</h4>
 <p><b>Soru:</b> <code>urunler</code> koleksiyonunda <code>{kategori: 1, marka: 1, fiyat: 1}</code> indeksi var. Aşağıdaki sorgulardan hangileri bu indeksi verimli kullanır? (a) <code>{kategori: "tv"}</code> (b) <code>{kategori: "tv", marka: "LG"}</code> (c) <code>{marka: "LG"}</code> (d) <code>{kategori: "tv", fiyat: {$lt: 20000}}</code> (e) <code>{marka: "LG", fiyat: {$lt: 20000}}</code></p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>Önekler: <code>{kategori}</code>, <code>{kategori, marka}</code>, <code>{kategori, marka, fiyat}</code>.</li>
 <li>(a) önek ✅ (b) önek ✅ (c) kategori yok ❌ (e) kategori yok ❌.</li>
-<li>(d) kategori var ama marka atlanmış: indeks <code>kategori</code> kısmı için kullanılır, <code>fiyat</code> koşulu ise o aralıktaki anahtarlar taranarak süzülür → <b>kısmen</b> verimli.</li>
+<li>(d) kategori var ama marka atlanmış. İndeks <code>kategori</code> kısmı için kullanılır. <code>fiyat</code> koşulu, o aralıktaki anahtarlar taranarak süzülür. Yani <b>kısmen</b> verimlidir.</li>
 </ol>
 <div class="ex-res"><b>Sonuç:</b> (a), (b) tam; (d) kısmen; (c), (e) kullanamaz (koleksiyon taraması veya başka indeks).</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Sorgudaki alanların <em>yazılış sırası</em> önemli değildir; önemli olan indeksteki alan sırasıdır. <code>{marka: "LG", kategori: "tv"}</code> da (b) gibi indeksi kullanır.</div>
+<div class="ex-tip"><b>Dikkat:</b> Sorgudaki alanların yazılış sırası önemli değildir. Önemli olan indeksteki alan sırasıdır. <code>{marka: "LG", kategori: "tv"}</code> da (b) gibi indeksi kullanır.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek 3 <span class="ex-lvl">Orta</span> — explain() çıktısını yorumlama</h4>
-<p><b>Soru:</b> Bir sorgu için <code>explain("executionStats")</code> şunu veriyor: <code>stage: "COLLSCAN"</code>, <code>nReturned: 12</code>, <code>totalDocsExamined: 480000</code>, <code>executionTimeMillis: 410</code>. Sorun nedir ve nasıl düzeltilir?</p>
+<p><b>Soru:</b> Bir sorgu için <code>explain("executionStats")</code> şunu verir: <code>stage: "COLLSCAN"</code>, <code>nReturned: 12</code>, <code>totalDocsExamined: 480000</code>, <code>executionTimeMillis: 410</code>. Sorun nedir ve nasıl düzeltilir?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>Verimlilik oranı = incelenen / dönen = 480 000 / 12 = <b>40 000</b>. İdeal değer 1'e yakın olmalıdır.</li>
-<li><code>COLLSCAN</code> → uygun indeks yok. Sorgunun filtre alanlarına (ESR sırasıyla) indeks eklenir.</li>
+<li><code>COLLSCAN</code> uygun indeks olmadığını gösterir. Sorgunun filtre alanlarına ESR sırasıyla indeks ekleyin.</li>
 <li>İndeks sonrası beklenen: <code>IXSCAN</code>, <code>totalKeysExamined ≈ 12</code>, <code>totalDocsExamined ≈ 12</code>, süre birkaç ms.</li>
 </ol>
-<div class="ex-res"><b>Sonuç:</b> Eksik indeks; oran 40 000:1. Filtre alanlarına indeks eklenmeli.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> <code>explain()</code> parametresiz çağrılırsa sadece plan döner (<code>queryPlanner</code>); süre ve sayaçları görmek için <code>"executionStats"</code> verin.</div>
+<div class="ex-res"><b>Sonuç:</b> Eksik indeks var. Oran 40 000:1. Filtre alanlarına indeks eklenmelidir.</div>
+<div class="ex-tip"><b>Dikkat:</b> <code>explain()</code> parametresiz çağrılırsa yalnızca plan döner (<code>queryPlanner</code>). Süre ve sayaçları görmek için <code>"executionStats"</code> değerini verin.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek 4 <span class="ex-lvl">Orta</span> — TTL ne zaman siler?</h4>
 <p><b>Soru:</b> <code>createIndex({olusturmaTarihi: 1}, {expireAfterSeconds: 3600})</code> indeksi var. Bir oturum 10:15:00'te oluşturuldu. En erken ne zaman silinebilir? Oturumun <code>olusturmaTarihi</code> alanı metin olarak <code>"2024-05-01 10:15"</code> girilseydi ne olurdu?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>Son kullanma = alan değeri + 3600 s = 10:15:00 + 1 saat = <b>11:15:00</b>.</li>
-<li>TTL görevi 60 saniyede bir çalıştığından silme 11:15:00 ile yaklaşık 11:16:00 arasında olur (yoğun sistemde biraz daha geç).</li>
-<li>Alan Date değil de metin olursa TTL o dokümanı <b>hiç silmez</b>.</li>
+<li>Son kullanma = alan değeri + 3600 sn = 10:15:00 + 1 saat = <b>11:15:00</b>.</li>
+<li>TTL görevi 60 saniyede bir çalışır. Silme, 11:15:00 ile yaklaşık 11:16:00 arasında olur. Yoğun bir sistemde bu biraz daha geç olabilir.</li>
+<li>Alan Date değil metin olursa TTL o belgeyi <b>hiç silmez</b>.</li>
 </ol>
-<div class="ex-res"><b>Sonuç:</b> En erken 11:15:00; metin tarih → hiç silinmez.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Her dokümanın farklı bir anda silinmesi için <code>expireAfterSeconds: 0</code> verip alana doğrudan son kullanma tarihini (<code>sonKullanma</code>) yazabilirsiniz.</div>
+<div class="ex-res"><b>Sonuç:</b> En erken 11:15:00. Metin tarih girilirse belge hiç silinmez.</div>
+<div class="ex-tip"><b>İpucu:</b> Her belgenin farklı bir anda silinmesi için <code>expireAfterSeconds: 0</code> verin. Alana doğrudan son kullanma tarihini (<code>sonKullanma</code>) yazın.</div>
 </div>
 
-<div class="ex-card"><h4>Örnek 5 <span class="ex-lvl">Zor</span> — Sorgu + sıralama için indeks tasarımı</h4>
-<p><b>Soru:</b> En sık sorgu: <code>db.siparisler.find({durum: "hazirlaniyor", tutar: {$gt: 500}}).sort({tarih: -1})</code>. Hangi bileşik indeksi önerirsiniz?</p>
+<div class="ex-card"><h4>Örnek 5 <span class="ex-lvl">Zor</span> — Sorgu ve sıralama için indeks tasarımı</h4>
+<p><b>Soru:</b> En sık sorgu: <code>db.siparisler.find({durum: "hazirlaniyor", tutar: {$gt: 500}}).sort({tarih: -1})</code>. Hangi birleşik indeksi önerirsiniz?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>ESR kuralı: <b>E</b>şitlik alanı → <code>durum</code>; <b>S</b>ıralama alanı → <code>tarih</code>; <b>R</b>ange (aralık) alanı → <code>tutar</code>.</li>
+<li>ESR kuralı: <b>E</b>şitlik alanı → <code>durum</code>. <b>S</b>ıralama alanı → <code>tarih</code>. <b>R</b>ange (aralık) alanı → <code>tutar</code>.</li>
 <li>Önerilen indeks: <code>db.siparisler.createIndex({durum: 1, tarih: -1, tutar: 1})</code>.</li>
-<li>Neden aralık sona? <code>tutar</code> ortada olsaydı, aralıktaki her tutar değeri için ayrı bir tarih sırası oluşur ve MongoDB sonuçları bellekte yeniden sıralamak zorunda kalırdı (<code>SORT</code> aşaması). ESR ile sonuçlar indeksten zaten sıralı gelir.</li>
+<li>Aralık alanı neden sonda? <code>tutar</code> ortada olsaydı, aralıktaki her tutar değeri için ayrı bir tarih sırası oluşurdu. MongoDB sonuçları bellekte yeniden sıralamak zorunda kalırdı (<code>SORT</code> aşaması). ESR ile sonuçlar indeksten zaten sıralı gelir.</li>
 </ol>
-<div class="ex-res"><b>Sonuç:</b> <code>{durum: 1, tarih: -1, tutar: 1}</code>; explain'de bellek içi <code>SORT</code> aşaması görülmez.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Bellek içi sıralama 100 MB'ı aşarsa sorgu hata verebilir (veya diske taşar); büyük koleksiyonlarda sıralama alanını indekse koymak bu yüzden önemlidir.</div>
+<div class="ex-res"><b>Sonuç:</b> <code>{durum: 1, tarih: -1, tutar: 1}</code>. Explain çıktısında bellek içi <code>SORT</code> aşaması görülmez.</div>
+<div class="ex-tip"><b>Dikkat:</b> Bellek içi sıralama 100 MB'ı aşarsa sorgu hata verebilir veya veri diske taşar. Bu nedenle büyük koleksiyonlarda sıralama alanını indekse koymak önemlidir.</div>
 </div>
 
-<div class="study-box"><b>📌 Özet:</b> İndeks = sıralı B-ağacı; COLLSCAN O(N), IXSCAN ≈ O(log N). Türler: tek alan, bileşik (left-prefix, ESR), unique, text (koleksiyon başına bir), TTL (Date alanı), 2dsphere ([boylam, enlem]). Doğrulamak için <code>explain("executionStats")</code>: incelenen/dönen oranı 1'e yakın olmalı. Her indeks yazmaları yavaşlatır; yalnızca gerçekten kullanılan sorgular için oluşturun.</div>
+<div class="study-box"><b>📌 Özet:</b> İndeks, sıralı bir B-ağacı yapısıdır. COLLSCAN maliyeti O(N), IXSCAN maliyeti yaklaşık O(log N)'dir. Türler: tek alanlı, birleşik (soldan önek ve ESR), tekil (unique), metin (koleksiyon başına bir), TTL (Date alanı) ve 2dsphere ([boylam, enlem]). Doğrulamak için <code>explain("executionStats")</code> kullanın. İncelenen/dönen oranı 1'e yakın olmalıdır. Her indeks yazma işlemlerini yavaşlatır. Yalnızca gerçekten kullanılan sorgular için indeks oluşturun.</div>
 </section>
 
 <div class="lesson-nav"><a href="/blog/mongoDB/data5/index.html">← 5. Veri Modelleme</a><a href="/blog/mongoDB/index.html">🏠 MongoDB Ders Ana Sayfası</a><a href="/blog/mongoDB/data7/index.html">7. Veri Doğrulama →</a></div>

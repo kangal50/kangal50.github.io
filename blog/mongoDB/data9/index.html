@@ -69,8 +69,8 @@
 </div>
 
 <h3>Giriş — Performans Neden Önemli?</h3>
-Bir veritabanı yavaşladığında tüm uygulama yavaşlar. MongoDB'de performansı artırmak için çeşitli teknikler vardır.
-<div class="intu-box"><b>💡 Sezgi / Neden önemli?</b> Performansı iki ölçüyle düşünün: <b>gecikme</b> (latency — tek bir sorgunun kaç ms sürdüğü) ve <b>verim</b> (throughput — saniyede kaç sorgu karşılanabildiği). Yavaşlığın çoğu üç kaynaktan gelir: (1) gereğinden fazla doküman okumak (indeks eksikliği), (2) gereğinden fazla veri taşımak (projection/sayfalama eksikliği), (3) tek sunucunun kapasitesini aşmak (replikasyon/sharding ihtiyacı). Bu sırayla ilerleyin: önce ölç (<code>explain</code>), sonra indeks ve sorguyu düzelt, en son donanım/ölçekleme düşün.</div>
+Veritabanı yavaşlarsa uygulamanın tamamı yavaşlar. MongoDB'de performansı artırmak için birkaç teknik kullanılır.
+<div class="intu-box"><b>💡 Sezgi / Neden önemli?</b> Performansı iki ölçüyle düşünün: <b>gecikme</b> (latency — tek bir sorgunun kaç ms sürdüğü) ve <b>verim</b> (throughput — saniyede kaç sorgunun karşılandığı). Yavaşlığın çoğu üç kaynaktan gelir: (1) gereğinden fazla belge okumak (indeks eksikliği), (2) gereğinden fazla veri taşımak (projection ve sayfalama eksikliği), (3) tek sunucunun kapasitesini aşmak (replikasyon veya sharding ihtiyacı). Bu sırayla ilerleyin: önce ölçün (<code>explain</code>), sonra indeksi ve sorguyu düzeltin, en son donanımı veya ölçeklemeyi düşünün.</div>
 <div class="ex-card"><h4>Örnek — Aynı sorgu, indeks öncesi ve sonrası <span class="ex-lvl">Kolay</span></h4>
 <p><b>Soru:</b> <code>kullanicilar</code> koleksiyonunda 1 000 000 belge var ve e-posta ile arama yapılıyor. İndeks eklenmeden ve eklendikten sonra <code>explain</code> ne gösterir?</p>
 <pre>// İndeks yok: totalDocsExamined yaklaşık 1.000.000 (COLLSCAN)
@@ -80,23 +80,23 @@ db.kullanicilar.createIndex({ email: 1 })
 
 // İndeks var: totalDocsExamined 1 (IXSCAN üzerinden)
 db.kullanicilar.find({ email: "ali@x.com" }).explain("executionStats")</pre>
-<div class="ex-res"><b>Sonuç:</b> Sorgunun sonucu değişmez, ama taranan belge sayısı milyondan bire düşer. Ölçüm yapmadan "indeks işe yaradı" demek yerine <code>totalDocsExamined</code> değerine bakılır.</div>
-<div class="ex-tip"><b>Günlük hayat benzetmesi:</b> Telefon rehberinde ada göre bakmak için baştan sona okumaya gerek yoktur; harf sırası (indeks) aramayı hızlandırır. İndeks yoksa her sayfa tek tek çevrilir.</div>
+<div class="ex-res"><b>Sonuç:</b> Sorgunun sonucu değişmez. Ancak taranan belge sayısı milyondan bire düşer. "İndeks işe yaradı" demek yerine <code>totalDocsExamined</code> değerine bakın.</div>
+<div class="ex-tip"><b>Not:</b> İndeks, aramanın sıralı bir yapı üzerinden yapılmasını sağlar. İndeks yoksa her belge tek tek taranır.</div>
 </div>
 
-<div class="ex-card"><h4>Örnek — Giriş: gecikme ve verim farkı <span class="ex-lvl">Kolay</span></h4>
-<p><b>Soru:</b> Bir sorgu tek başına 5 ms sürüyor, ama sistem saniyede yalnızca 50 sorgu karşılayabiliyor. Uygulamanın saniyede 500 sorgu beklediğini varsayarsak sorun gecikmede mi, verimde mi?</p>
+<div class="ex-card"><h4>Örnek — Gecikme ve verim farkı <span class="ex-lvl">Kolay</span></h4>
+<p><b>Soru:</b> Bir sorgu tek başına 5 ms sürüyor, ama sistem saniyede yalnızca 50 sorgu karşılayabiliyor. Uygulama saniyede 500 sorgu beklediğine göre sorun gecikmede mi, yoksa verimde mi?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>Tek sorgunun 5 ms sürmesi <b>gecikmenin</b> makul olduğunu gösterir.</li>
-<li>Saniyede 50 sorgu, beklenen 500 sorguyla kıyaslanınca <b>verimin</b> yetersiz kaldığını gösterir.</li>
-<li>Bu yüzden iki ölçü ayrı izlenir: biri iyi görünürken diğeri sorunlu olabilir.</li>
+<li>Saniyede 50 sorgu, beklenen 500 sorguyla karşılaştırılınca <b>verimin</b> yetersiz olduğu görülür.</li>
+<li>Bu nedenle iki ölçü ayrı izlenir. Biri iyi görünürken diğeri sorunlu olabilir.</li>
 </ol>
-<div class="ex-res"><b>Sonuç:</b> Bu varsayımla sorun gecikmede değil, verimdedir. Tek sorgu hızlı olsa da yük arttığında verim darboğaz olabilir; hangi ölçünün sorunlu olduğunu bilmek doğru çözümü seçmeyi kolaylaştırır.</div>
-<div class="ex-tip"><b>Günlük hayat benzetmesi:</b> Tek bir kasiyerin bir müşteriyi ne kadar sürede işlediği gecikmedir; mağazanın saatte kaç müşteri geçirdiği ise verimdir.</div>
+<div class="ex-res"><b>Sonuç:</b> Bu varsayımla sorun verimdedir, gecikmede değil. Tek sorgu hızlı olsa da yük arttığında verim darboğaz olabilir. Hangi ölçünün sorunlu olduğunu bilmek doğru çözümü seçmenizi sağlar.</div>
+<div class="ex-tip"><b>Not:</b> Gecikme, tek bir isteğin süresidir. Verim ise birim zamanda tamamlanan istek sayısıdır.</div>
 </div>
 
-<h3>1. Index Kullanımı (Tekrar)</h3>
+<h3>1. İndeks Kullanımı (Tekrar)</h3>
 <div class="viz-card">
   <div class="viz-title">Bileşik indeks sırası — ESR kuralı</div>
   <svg class="viz-svg" viewBox="0 0 640 230" xmlns="http://www.w3.org/2000/svg">
@@ -129,9 +129,9 @@ db.kullanicilar.find({ email: "ali@x.com" }).explain("executionStats")</pre>
   <div class="viz-caption">Bileşik indekste alanlar Equality, Sort, Range sırasıyla dizilir.</div>
 </div>
 <ul>
-  <li>Sık sorgulanan alanlara index ekleyin</li>
-  <li>Compound index'lerde sıralama önemli</li>
-  <li>Gereksiz index oluşturmayın (yazma işlemini yavaşlatır)</li>
+  <li>Sık sorgulanan alanlara indeks ekleyin</li>
+  <li>Bileşik indekslerde (compound index) alan sırası önemlidir</li>
+  <li>Gereksiz indeks oluşturmayın. Her indeks yazma işlemini yavaşlatır.</li>
 </ul>
 
 <div class="ex-card"><h4>Örnek — ESR kuralıyla bileşik indeks <span class="ex-lvl">Orta</span></h4>
@@ -141,19 +141,19 @@ db.ogrenciler.find({ bolum: "Bilgisayar", yas: { $gte: 20 } }).sort({ ad: 1 })
 
 // ESR'a uyan indeks: Equality (bolum) → Sort (ad) → Range (yas)
 db.ogrenciler.createIndex({ bolum: 1, ad: 1, yas: 1 })</pre>
-<div class="ex-res"><b>Sonuç:</b> İndeks, <code>bolum</code> eşitliğiyle daraltılmış belgeleri zaten <code>ad</code> sırasında verir. Ayrı bir bellek içi <code>SORT</code> aşamasına gerek kalmaz; <code>yas</code> aralığı ise indeks içinde süzülür.</div>
-<div class="ex-tip"><b>Sık yapılan hata:</b> Aralık alanını (<code>$gte</code>, <code>$lt</code>) sıralama alanından önceye koymak, sıralamanın indeks sırasıyla eşleşmesini bozar ve bellek içi sıralama gerekebilir. ESR sırasını koruyun.</div>
+<div class="ex-res"><b>Sonuç:</b> İndeks, <code>bolum</code> eşitliğiyle daraltılmış belgeleri zaten <code>ad</code> sırasında verir. Ayrı bir bellek içi <code>SORT</code> aşaması gerekmez. <code>yas</code> aralığı ise indeks içinde süzülür.</div>
+<div class="ex-tip"><b>Dikkat:</b> ESR, alanların Equality (eşitlik), Sort (sıralama) ve Range (aralık) sırasıyla dizilmesi kuralıdır. Aralık alanını sıralama alanından önce koymak, sıralamayı indeks sırasıyla eşleşmez hale getirir. Bu durumda bellek içi sıralama gerekebilir. ESR sırasını koruyun.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek — Gereksiz indeksi bulmak <span class="ex-lvl">Kolay</span></h4>
-<p><b>Soru:</b> <code>{email: 1}</code> ve <code>{email: 1, tarih: -1}</code> indekslerinin ikisi de oluşturulmuş. İkincisi zaten yeterli mi?</p>
+<p><b>Soru:</b> <code>{email: 1}</code> ve <code>{email: 1, tarih: -1}</code> indekslerinin ikisi de oluşturulmuş. İkincisi tek başına yeterli mi?</p>
 <pre>db.kullanicilar.createIndex({ email: 1 })
 db.kullanicilar.createIndex({ email: 1, tarih: -1 })
 
-// Bileşik indeksin ilk alanı email; yalnızca email'e göre yapılan sorgular da bu indeksi kullanabilir
-db.kullanicilar.dropIndex({ email: 1 })   // tekil indeks silinebilir (kaç indeks olduğunu getIndexes() ile görün)</pre>
-<div class="ex-res"><b>Sonuç:</b> <code>{email: 1, tarih: -1}</code>, önek (prefix) kuralı gereği <code>{email: 1}</code>'in işini görür. Tekil olanı silmek yazma yükünü azaltır.</div>
-<div class="ex-tip"><b>Dikkat:</b> <code>{email: 1}</code> bir <code>unique</code> kısıtı taşıyorsa silinmez; benzersizliği o indeks sağlar. Silmeden önce <code>getIndexes()</code> çıktısını kontrol edin.</div>
+// Bileşik indeksin ilk alanı email. Yalnızca email'e göre yapılan sorgular da bu indeksi kullanabilir.
+db.kullanicilar.dropIndex({ email: 1 })   // Tekil indeks silinebilir. Önce getIndexes() ile indeks listesine bakın.</pre>
+<div class="ex-res"><b>Sonuç:</b> <code>{email: 1, tarih: -1}</code>, önek (prefix) kuralı gereği <code>{email: 1}</code> işini görür. Tekil indeksi silmek yazma yükünü azaltır.</div>
+<div class="ex-tip"><b>Dikkat:</b> <code>{email: 1}</code> bir <code>unique</code> kısıtı taşıyorsa silmeyin. Benzersizliği o indeks sağlar. Silmeden önce <code>getIndexes()</code> çıktısını kontrol edin.</div>
 </div>
 
 <div class="viz-card">
@@ -198,17 +198,17 @@ db.kullanicilar.dropIndex({ email: 1 })   // tekil indeks silinebilir (kaç inde
 <pre>
 db.kullanicilar.find({ email: "ali@x.com" }).explain("executionStats")
 </pre>
-Önemli alanlar:
+Önemli alanlar şunlardır:
 <table>
-  <tr><th>Alan</th><th>Ne Demek</th></tr>
-  <tr><td><code>queryPlanner.winningPlan.stage: COLLSCAN</code></td><td>❌ Tüm tarama (yavaş)</td></tr>
-  <tr><td><code>IXSCAN</code> (genellikle <code>FETCH</code> aşamasının <code>inputStage</code>'i olarak görünür)</td><td>✅ Index kullanımı (hızlı)</td></tr>
+  <tr><th>Alan</th><th>Anlamı</th></tr>
+  <tr><td><code>queryPlanner.winningPlan.stage: COLLSCAN</code></td><td>❌ Tüm koleksiyon taraması (yavaş)</td></tr>
+  <tr><td><code>IXSCAN</code> (<code>FETCH</code> aşamasının <code>inputStage</code>'i olarak görünür)</td><td>✅ İndeks kullanımı (hızlı)</td></tr>
   <tr><td><code>executionStats.executionTimeMillis</code></td><td>Sorgu süresi (ms)</td></tr>
   <tr><td><code>totalKeysExamined</code></td><td>Taranan indeks anahtarı sayısı</td></tr>
-  <tr><td><code>totalDocsExamined</code></td><td>İncelenen döküman sayısı</td></tr>
-  <tr><td><code>nReturned</code></td><td>Dönen döküman sayısı</td></tr>
+  <tr><td><code>totalDocsExamined</code></td><td>İncelenen belge sayısı</td></tr>
+  <tr><td><code>nReturned</code></td><td>Dönen belge sayısı</td></tr>
 </table>
-<b>Hedef:</b> <code>totalDocsExamined</code> ile <code>nReturned</code> birbirine yakın olmalı.
+<b>Hedef:</b> <code>totalDocsExamined</code> değeri <code>nReturned</code> değerine yakın olmalıdır.
 
 <div class="ex-card"><h4>Örnek — mongosh'ta indeksli arama planı <span class="ex-lvl">Kolay</span></h4>
 <p><b>Soru:</b> <code>email</code> alanına indeks eklendikten sonra <code>explain</code> çıktısında hangi aşamalar görünür?</p>
@@ -216,8 +216,8 @@ db.kullanicilar.find({ email: "ali@x.com" }).explain("executionStats")
 db.kullanicilar.find({ email: "ali@x.com" }).explain("executionStats")
 // Beklenen aşamalar: winningPlan → FETCH → inputStage: IXSCAN
 // executionStats: nReturned 1, totalKeysExamined 1, totalDocsExamined 1</pre>
-<div class="ex-res"><b>Sonuç:</b> Sorgu indeksten bir anahtar bulur, belgeyi <code>FETCH</code> ile getirir. <code>COLLSCAN</code> yerine <code>IXSCAN</code> görülmesi indeksin kullanıldığını gösterir.</div>
-<div class="ex-tip"><b>Günlük hayat benzetmesi:</b> Kütüphanede kitabı raftan tek tek aramak (COLLSCAN) ile katalogdan raf numarasını bulup doğrudan gitmek (IXSCAN + FETCH) arasındaki fark gibidir.</div>
+<div class="ex-res"><b>Sonuç:</b> Sorgu indeksten bir anahtar bulur ve belgeyi <code>FETCH</code> ile getirir. <code>COLLSCAN</code> yerine <code>IXSCAN</code> görülmesi indeksin kullanıldığını gösterir.</div>
+<div class="ex-tip"><b>Not:</b> <code>COLLSCAN</code> tüm belgeleri tarar. <code>IXSCAN</code> ise önce indeksteki anahtarları tarar, sonra yalnızca eşleşen belgeleri okur.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek — PyMongo ile explain sonucunu okumak <span class="ex-lvl">Orta</span></h4>
@@ -232,8 +232,8 @@ plan = db.command(
 )
 stats = plan["executionStats"]
 print(stats["nReturned"], stats["totalDocsExamined"])   # örnek çıktı: 1 1</pre>
-<div class="ex-res"><b>Sonuç:</b> <code>nReturned</code> ve <code>totalDocsExamined</code> eşitse (ör. 1 ve 1), sorgu gereksiz belge okumamıştır. Süre değerleri sunucuya ve yüke göre değiştiği için karşılaştırmada süreye değil bu sayılara bakılır.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> <code>verbosity</code> değeri verilmezse ayrıntılı çalışma istatistikleri gelmeyebilir; <code>"executionStats"</code> açıkça belirtin.</div>
+<div class="ex-res"><b>Sonuç:</b> <code>nReturned</code> ve <code>totalDocsExamined</code> eşitse (ör. 1 ve 1), sorgu gereksiz belge okumamıştır. Süre değerleri sunucuya ve yüke göre değişir. Bu nedenle karşılaştırmada süre yerine bu sayılara bakın.</div>
+<div class="ex-tip"><b>Dikkat:</b> <code>verbosity</code> değeri verilmezse ayrıntılı çalışma istatistikleri gelmeyebilir. <code>"executionStats"</code> değerini açıkça belirtin.</div>
 </div>
 
 <h3>3. Projection — Sadece Gereken Alanları Çek</h3>
@@ -249,24 +249,24 @@ db.kullanicilar.find({ aktif: true }, { ad: 1, email: 1, _id: 0 })
 <p><b>Soru:</b> Aktif kullanıcıların yalnızca adını ve e-postasını, <code>_id</code> olmadan getirin.</p>
 <pre>for k in db.kullanicilar.find({"aktif": True}, {"_id": 0, "ad": 1, "email": 1}).limit(2):
     print(k)</pre>
-<div class="ex-res"><b>Sonuç:</b> Her satırda yalnızca <code>ad</code> ve <code>email</code> bulunur; örnek çıktı: <code>{'ad': 'Ali', 'email': 'ali@x.com'}</code>. Ağ üzerinden daha az veri taşınır.</div>
-<div class="ex-tip"><b>Günlük hayat benzetmesi:</b> Bir kişinin tam dosyasını istemek yerine yalnızca iletişim kartını istemek gibidir.</div>
+<div class="ex-res"><b>Sonuç:</b> Her satırda yalnızca <code>ad</code> ve <code>email</code> bulunur. Örnek çıktı: <code>{'ad': 'Ali', 'email': 'ali@x.com'}</code>. Ağ üzerinden daha az veri taşınır.</div>
+<div class="ex-tip"><b>Not:</b> Projection, sonuçta yalnızca belirtilen alanları döndürür. Böylece tam belgeyi taşımaya gerek kalmaz.</div>
 </div>
 
-<div class="ex-card"><h4>Örnek — Kapsanan (covered) sorgu <span class="ex-lvl">Zor</span></h4>
-<p><b>Soru:</b> Hem filtre hem de projection alanları tek bir indekste bulunuyorsa, belgelere hiç dokunulmadan cevap verilebilir mi?</p>
+<div class="ex-card"><h4>Örnek — Kapsanan sorgu (covered query) <span class="ex-lvl">Zor</span></h4>
+<p><b>Soru:</b> Filtre ve projection alanları tek bir indekste bulunuyorsa belgelere hiç dokunulmadan cevap verilebilir mi?</p>
 <pre>db.kullanicilar.createIndex({ aktif: 1, ad: 1, email: 1 })
 
 db.kullanicilar.find(
   { aktif: true },
   { _id: 0, ad: 1, email: 1 }
 ).explain("executionStats")
-// Beklenen: totalDocsExamined: 0 (çoğu sürümde aşama adı PROJECTION_COVERED)</pre>
-<div class="ex-res"><b>Sonuç:</b> Sorgu yalnızca indeks anahtarlarından cevaplanır. Bu yüzden belge okuma adımı (FETCH) yoktur. Koşul: <code>_id</code> projection'dan çıkarılmış olmalı ve tüm alanlar indekste bulunmalıdır.</div>
-<div class="ex-tip"><b>Sık yapılan hata:</b> Projection'a indekste olmayan bir alan (ör. <code>tarih</code>) eklenirse sorgu artık kapsanmaz; FETCH geri gelir.</div>
+// Beklenen: totalDocsExamined: 0 (aşama adı sürüme göre PROJECTION_COVERED olarak görünebilir)</pre>
+<div class="ex-res"><b>Sonuç:</b> Sorgu yalnızca indeks anahtarlarından cevaplanır. Bu nedenle belge okuma adımı (FETCH) yoktur. Koşul: <code>_id</code> projection'dan çıkarılmış olmalı ve tüm alanlar indekste bulunmalıdır.</div>
+<div class="ex-tip"><b>Dikkat:</b> Projection'a indekste olmayan bir alan (ör. <code>tarih</code>) eklenirse sorgu kapsanmaz ve <code>FETCH</code> geri gelir.</div>
 </div>
 
-<h3>4. Limit ve Pagination</h3>
+<h3>4. Limit ve Sayfalama (Pagination)</h3>
 <div class="viz-card">
   <div class="viz-title">skip ile keyset sayfalama — okunan kayıt karşılaştırması</div>
   <svg class="viz-svg" viewBox="0 0 640 270" xmlns="http://www.w3.org/2000/svg">
@@ -298,31 +298,31 @@ db.kullanicilar.find().limit(20)
 // Sayfa 2 (21-40 arası)
 db.kullanicilar.find().skip(20).limit(20)
 
-// Cursor-based (keyset) pagination (daha hızlı)
-// lastId: bir önceki sayfanın SON dokümanının _id'si. Sıralama mutlaka aynı alanda olmalı!
+// Keyset sayfalama (cursor-based pagination, daha hızlıdır)
+// lastId: önceki sayfanın SON belgesinin _id değeri. Sıralama aynı alanda olmalıdır!
 db.kullanicilar.find({ _id: { $gt: lastId } }).sort({ _id: 1 }).limit(20)
 </pre>
-<b>Not:</b> Büyük skip değerleri (skip(10000)) çok yavaştır, çünkü sunucu atlanan 10 000 kaydı yine de gezer. Cursor-based pagination ise indeks üzerinde doğrudan son kalınan yere atlar; tercih edilmelidir. Dezavantajı: "doğrudan 57. sayfaya git" yapılamaz, yalnızca "sonraki sayfa" ilerlenir.
+<b>Not:</b> Büyük skip değerleri (skip(10000)) çok yavaştır. Sunucu, atlanan 10 000 kaydı yine de tarar. Keyset sayfalama ise indeks üzerinde son kalınan yere doğrudan atlar; bu yöntem tercih edilmelidir. Dezavantajı: "57. sayfaya doğrudan git" işlemi yapılamaz. Yalnızca "sonraki sayfa" ilerlemesi yapılabilir.
 
 <div class="ex-card"><h4>Örnek — Ters sırada keyset (en yeniden geriye) <span class="ex-lvl">Orta</span></h4>
 <p><b>Soru:</b> Yazılar en yeniden eskiye doğru, 20'şer kayıt gösterilecek. Bir önceki sayfanın son <code>_id</code> değeri <code>lastId</code> ise sonraki sayfa nasıl alınır?</p>
 <pre>// lastId: önceki sayfanın EN SON (en eski) kaydının _id değeri
 db.yazilar.find({ _id: { $lt: lastId } }).sort({ _id: -1 }).limit(20)</pre>
-<div class="ex-res"><b>Sonuç:</b> Sorgu, <code>lastId</code>'den daha küçük <code>_id</code> değerlerini azalan sırada 20 tane getirir. Sıralama ile filtre aynı alan üzerinde olduğu için indeks doğrudan kullanılır.</div>
-<div class="ex-tip"><b>Günlük hayat benzetmesi:</b> Kitapta kaldığınız sayfanın işaretini (yer imi) kullanmak gibidir; baştan saymaya gerek yoktur.</div>
+<div class="ex-res"><b>Sonuç:</b> Sorgu, <code>lastId</code> değerinden küçük <code>_id</code> değerlerini azalan sırada 20 tane getirir. Sıralama ve filtre aynı alan üzerinde olduğu için indeks doğrudan kullanılır.</div>
+<div class="ex-tip"><b>Not:</b> Keyset sayfalamada sonraki sayfa, son görülen kaydın değerinden başlar. Baştan saymaya gerek yoktur.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek — skip maliyetini hesaplamak <span class="ex-lvl">Orta</span></h4>
 <p><b>Soru:</b> <code>find().skip(10000).limit(20)</code> sorgusu sunucuda yaklaşık kaç kayıt işler?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>Önce 10 000 kayıt atlanır; yani bu kayıtlar da okunup elenir.</li>
+<li>Önce 10 000 kayıt atlanır. Bu kayıtlar okunup elenir.</li>
 <li>Sonra 20 kayıt döndürülür.</li>
 <li>Toplam işlenen kayıt yaklaşık 10 000 + 20 = <b>10 020</b> olur.</li>
 </ol>
 <pre>db.kullanicilar.find().sort({ _id: 1 }).skip(10000).limit(20)</pre>
-<div class="ex-res"><b>Sonuç:</b> Sayfa numarası arttıkça maliyet doğrusal büyür. Derin sayfalarda keyset yöntemi tercih edilir.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Sayfa 1'den başlatılan skip ile keyset sonuçlarını karşılaştırırken, sıralamanın iki yöntemde de aynı olduğundan emin olun.</div>
+<div class="ex-res"><b>Sonuç:</b> Sayfa numarası arttıkça maliyet doğrusal olarak artar. Derin sayfalarda keyset yöntemi tercih edilir.</div>
+<div class="ex-tip"><b>Dikkat:</b> Skip ile keyset sonuçlarını karşılaştırırken iki yöntemde de sıralamanın aynı olduğundan emin olun.</div>
 </div>
 
 <div class="viz-card">
@@ -370,7 +370,7 @@ db.yazilar.find({ _id: { $lt: lastId } }).sort({ _id: -1 }).limit(20)</pre>
   <div class="viz-caption">Sharding büyük koleksiyonu mantıksal anahtara göre parçalar; her shard ayrı sunucu kümesidir. mongos sorguları doğru shard'a yönlendirir.</div>
 </div>
 <h3>5. Sharding (Yatay Bölümleme)</h3>
-<b>Sharding</b>, bir koleksiyonu <b>shard anahtarına</b> (shard key — dokümanın hangi sunucuya gideceğini belirleyen alan) göre parçalara bölüp birden fazla sunucuya (shard) dağıtmaktır. Çok büyük veri setleri ve yüksek yazma yükü için kullanılır. İyi bir shard anahtarı yüksek kardinaliteli (çok farklı değerli) olmalı ve sorgularda sık geçmelidir; <code>"hashed"</code> anahtar yazmaları eşit dağıtır ama aralık sorgularını tüm shard'lara yayar.
+<b>Sharding</b>, bir koleksiyonu <b>shard anahtarına</b> (shard key — belgenin hangi sunucuya gideceğini belirleyen alan) göre parçalara bölüp birden fazla sunucuya (shard) dağıtmaktır. Çok büyük veri setleri ve yüksek yazma yükü için kullanılır. İyi bir shard anahtarı yüksek kardinaliteli (çok farklı değer alan) olmalı ve sorgularda sık kullanılmalıdır. <code>"hashed"</code> anahtar yazmaları eşit dağıtır, ancak aralık sorgularını tüm shard'lara yayar.
 <pre>
 // Sharding'i etkinleştir
 sh.enableSharding("okul")
@@ -382,20 +382,20 @@ sh.shardCollection("okul.ogrenciler", { ogrenciNo: "hashed" })
 <div class="ex-card"><h4>Örnek — Düşük kardinaliteli shard anahtarı <span class="ex-lvl">Zor</span></h4>
 <p><b>Soru:</b> <code>ogrenciler</code> koleksiyonu, yalnızca 5 farklı değer alan <code>bolum</code> alanına göre shard'lanırsa ne olur?</p>
 <pre>sh.shardCollection("okul.ogrenciler", { bolum: 1 })</pre>
-<div class="ex-res"><b>Sonuç:</b> Yalnızca 5 farklı anahtar değeri olduğu için veriler en fazla 5 büyük parçaya ayrılabilir. Parçalar daha fazla bölünemediğinden yük dengesiz olur ve birkaç shard'a yığılır.</div>
-<div class="ex-tip"><b>Günlük hayat benzetmesi:</b> Kütüphanede kitapları yalnızca "Türkçe" ve "Yabancı" diye iki rafa ayırmak gibidir; raflardan biri hep dolu, diğeri boş kalır.</div>
+<div class="ex-res"><b>Sonuç:</b> Yalnızca 5 farklı anahtar değeri olduğu için veriler en fazla 5 büyük parçaya ayrılabilir. Parçalar daha fazla bölünemez. Bu nedenle yük dengesiz olur ve birkaç shard'a yığılır.</div>
+<div class="ex-tip"><b>Not:</b> Anahtarda az sayıda değer varsa bir shard dolu kalırken diğerleri boş kalabilir.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek — Shard anahtarı olmayan sorgu <span class="ex-lvl">Zor</span></h4>
 <p><b>Soru:</b> Koleksiyon <code>{ogrenciNo: "hashed"}</code> ile shard'lanmış. Aşağıdaki iki sorgudan hangisi tek bir shard'a gider?</p>
 <pre>db.ogrenciler.find({ ad: "Ali" })                      // shard anahtarı yok: tüm shard'lara sorulur
 db.ogrenciler.find({ ogrenciNo: "202401001" })         // eşitlik: tek shard'a yönlendirilir</pre>
-<div class="ex-res"><b>Sonuç:</b> İkinci sorgu tek shard'a gider. Birincisi tüm shard'lara dağıtılır ve sonuçlar <code>mongos</code> tarafından birleştirilir (scatter-gather); explain çıktısında birden çok shard'ın katıldığı görülür (ör. <code>SHARD_MERGE</code> aşaması).</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Shard anahtarını sorgularınızın çoğunda eşitlikle kullanılan alandan seçin. Sorgu desenini bilmeden shard'lamak, her sorguyu herkese gönderir.</div>
+<div class="ex-res"><b>Sonuç:</b> İkinci sorgu tek shard'a gider. Birinci sorgu tüm shard'lara sorulur ve sonuçlar <code>mongos</code> tarafından birleştirilir (scatter-gather). Explain çıktısında birden çok shard'ın katıldığı görülür (ör. <code>SHARD_MERGE</code> aşaması).</div>
+<div class="ex-tip"><b>Dikkat:</b> Shard anahtarını, sorgularınızın çoğunda eşitlikle kullanılan alandan seçin. Sorgu desenini bilmeden shard'lamak her sorguyu tüm shard'lara gönderir.</div>
 </div>
 
-<h3>6. Read Preference (Replica Set)</h3>
-<b>Replica set</b>, aynı verinin kopyasını tutan sunucu grubudur: bir <b>primary</b> (tüm yazmaları alır) ve bir ya da daha fazla <b>secondary</b> (primary'yi kopyalar). Okuma yükünü dağıtmak için okumalar secondary'lere yönlendirilebilir; ancak secondary'ler birkaç ms–saniye geride olabileceğinden en güncel veri gerekmeyen (rapor, analiz) okumalar için uygundur.
+<h3>6. Okuma Tercihi (Read Preference) — Replica Set</h3>
+<b>Replica set</b>, aynı verinin kopyasını tutan sunucu grubudur. Bir <b>primary</b> tüm yazmaları alır. Bir ya da daha fazla <b>secondary</b> primary'yi kopyalar. Okuma yükünü dağıtmak için okumalar secondary'lere yönlendirilebilir. Ancak secondary'ler birkaç ms ile birkaç saniye arasında geride kalabilir. Bu nedenle secondary'ye yönlendirilen okumalar, en güncel verinin gerekmediği raporlar ve analizler için uygundur.
 <pre>
 db.kullanicilar.find().readPref("secondary")
 </pre>
@@ -408,8 +408,8 @@ client = MongoClient("mongodb://localhost:27017/")
 ogrenciler = client["okul"]["ogrenciler"]
 rapor = ogrenciler.with_options(read_preference=ReadPreference.SECONDARY_PREFERRED)
 print(rapor.count_documents({"bolum": "Bilgisayar"}))</pre>
-<div class="ex-res"><b>Sonuç:</b> Sayı, secondary'lerden biri kullanılabilirse oradan okunur. Secondary birkaç saniye geride olabileceği için sonuç çok küçük bir gecikmeyle farklı görünebilir; rapor için bu kabul edilebilir. Tek sunuculu (replica set olmayan) bir kurulumda bu ayar etkisizdir ve okuma yine o sunucudan yapılır.</div>
-<div class="ex-tip"><b>Günlük hayat benzetmesi:</b> Gazete arşivinden genel istatistik okumak, son dakika haberini sormaktan farklıdır; arşiv biraz geriden gelebilir ama ana kaynağı yormaz.</div>
+<div class="ex-res"><b>Sonuç:</b> Sayı, secondary'lerden biri kullanılabilirse oradan okunur. Secondary birkaç saniye geride olabileceği için sonuç çok küçük bir gecikmeyle farklı görünebilir. Rapor için bu kabul edilebilir. Replica set olmayan tek sunucu kurulumunda bu ayar etkisizdir ve okuma o sunucudan yapılır.</div>
+<div class="ex-tip"><b>Not:</b> Raporlar anlık veriye ihtiyaç duymadığında okuma secondary'ye yönlendirilebilir. Anlık karar veren işlemlerde bu yöntem kullanılmaz.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek — Kritik okumada primary kullanmak <span class="ex-lvl">Orta</span></h4>
@@ -419,12 +419,12 @@ print(rapor.count_documents({"bolum": "Bilgisayar"}))</pre>
 client = MongoClient("mongodb://localhost:27017/")
 hesaplar = client["banka"]["hesaplar"].with_options(read_preference=ReadPreference.PRIMARY)
 hesap = hesaplar.find_one({"hesapNo": "TR01"})</pre>
-<div class="ex-res"><b>Sonuç:</b> <code>PRIMARY</code> her zaman en güncel veriyi verir. Secondary'den gelebilecek eski bir bakiye ile karar verilmesi istenmediğinden bu okuma primary'de yapılır. Varsayılan okuma tercihi de primary'dir.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Okuma yükünü dağıtmak için her sorguyu secondary'ye yönlendirmek, kararı etkileyen verilerde tutarsızlık yaratabilir. Tercihi veriye göre seçin.</div>
+<div class="ex-res"><b>Sonuç:</b> <code>PRIMARY</code> her zaman en güncel veriyi döndürür. Secondary'den gelebilecek eski bir bakiyeyle karar verilmemelidir. Bu nedenle okuma primary'de yapılır. Varsayılan okuma tercihi de primary'dir.</div>
+<div class="ex-tip"><b>Dikkat:</b> Okuma yükünü dağıtmak için her sorguyu secondary'ye yönlendirmek, kararı etkileyen verilerde tutarsızlığa yol açabilir. Tercihi veriye göre seçin.</div>
 </div>
 
-<h3>7. Connection Pooling</h3>
-Her sorgu için yeni bağlantı açmayın. Driver'lar otomatik <b>connection pool</b> (bağlantı havuzu — önceden açılmış ve tekrar kullanılan bağlantılar) kullanır. Uygulamada tek bir <code>MongoClient</code> oluşturup her yerde onu paylaşın (PyMongo'da <code>maxPoolSize</code> varsayılanı 100'dür).
+<h3>7. Bağlantı Havuzu (Connection Pool)</h3>
+Her sorgu için yeni bağlantı açmayın. Sürücüler otomatik bir <b>bağlantı havuzu</b> (connection pool — önceden açılmış ve tekrar kullanılan bağlantılar) kullanır. Uygulamada tek bir <code>MongoClient</code> oluşturun ve her yerde onu paylaşın. PyMongo'da <code>maxPoolSize</code> varsayılanı 100'dür.
 <pre>
 // PyMongo
 client = MongoClient("...", maxPoolSize=50, minPoolSize=10)
@@ -442,20 +442,20 @@ client = MongoClient("mongodb://localhost:27017/")
 
 def ogrenci_say_iyi():
     return client["okul"]["ogrenciler"].count_documents({})</pre>
-<div class="ex-res"><b>Sonuç:</b> İki fonksiyon da aynı sayıyı döndürür. Ancak kötü yapıda her istekte yeni bir havuz açılır ve kapatılmazsa bağlantılar bir süre açık kalır. İyi yapıda bağlantılar yeniden kullanılır.</div>
-<div class="ex-tip"><b>Günlük hayat benzetmesi:</b> Her müşteri için yeni bir taksi çağırmak yerine, hazırda bekleyen taksi filosunu paylaşmak gibidir.</div>
+<div class="ex-res"><b>Sonuç:</b> İki fonksiyon da aynı sayıyı döndürür. Kötü yapıda her istekte yeni bir havuz açılır. Kapatılmazsa bağlantılar bir süre açık kalır. İyi yapıda bağlantılar yeniden kullanılır.</div>
+<div class="ex-tip"><b>Not:</b> Her istekte yeni bir <code>MongoClient</code> oluşturmak, bağlantı kurma maliyetini her istekte tekrar öder.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek — Havuz boyutunu ayarlamak <span class="ex-lvl">Orta</span></h4>
-<p><b>Soru:</b> Yoğun saatlerde en fazla 50 eşzamanlı bağlantı, boşta kalındığında en az 10 bağlantı tutulsun ve 60 saniye boşta kalan bağlantılar kapansın istenmektedir. Nasıl yazılır?</p>
+<p><b>Soru:</b> Yoğun saatte en fazla 50 eşzamanlı bağlantı, boşta kalınca en az 10 bağlantı tutulsun. 60 saniye boşta kalan bağlantılar kapansın. Bunu nasıl yazarsınız?</p>
 <pre>client = MongoClient(
     "mongodb://localhost:27017/",
     maxPoolSize=50,
     minPoolSize=10,
     maxIdleTimeMS=60000
 )</pre>
-<div class="ex-res"><b>Sonuç:</b> Havuz, yük arttığında 50'ye kadar büyür; boşta kalınca en az 10 bağlantıyı açık tutar. 60 saniye boşta kalan fazla bağlantılar kapatılır.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> <code>maxPoolSize</code>'ı çok büyük tutmak sunucuda gereksiz bağlantı yükü yaratır. Değeri ölçüme ve sunucu kapasitesine göre belirleyin.</div>
+<div class="ex-res"><b>Sonuç:</b> Havuz, yük arttığında 50 bağlantıya kadar büyür. Boşta kalınca en az 10 bağlantıyı açık tutar. 60 saniye boşta kalan fazla bağlantılar kapatılır.</div>
+<div class="ex-tip"><b>Dikkat:</b> <code>maxPoolSize</code> değerini çok büyük tutmak sunucuda gereksiz bağlantı yükü oluşturur. Değeri ölçüme ve sunucu kapasitesine göre belirleyin.</div>
 </div>
 
 <details style="background:#f8f9fa;border-left:4px solid #2e7d32;padding:12px 16px;margin:14px 0;border-radius:4px;">
@@ -465,13 +465,13 @@ def ogrenci_say_iyi():
       <details><summary>İpucu</summary><code>.explain("executionStats")</code></details>
     </li>
     <li>COLLSCAN ne demektir?
-      <details><summary>İpucu</summary>Tüm koleksiyon taraması (index yok, yavaş).</details>
+      <details><summary>İpucu</summary>Tüm koleksiyon taraması (indeks yok, yavaş).</details>
     </li>
-    <li>Sadece belirli alanları çekmek için?
+    <li>Sadece belirli alanları çekmek için ne kullanılır?
       <details><summary>İpucu</summary>Projection: <code>{ ad: 1, _id: 0 }</code></details>
     </li>
     <li>Büyük listelerde sayfalama için skip neden kötüdür?
-      <details><summary>İpucu</summary>Skip(10000) önce 10000 kaydı tarar. Cursor-based pagination daha hızlı.</details>
+      <details><summary>İpucu</summary>Skip(10000) önce 10000 kaydı tarar. Keyset sayfalama daha hızlıdır.</details>
     </li>
     <li>Çok büyük veri setleri için hangi teknik kullanılır?
       <details><summary>İpucu</summary>Sharding (yatay bölümleme).</details>
@@ -482,23 +482,23 @@ def ogrenci_say_iyi():
 <h3>8. Yaygın Performans Hataları</h3>
 <table>
   <tr><th>❌ Yapma</th><th>✅ Yap</th></tr>
-  <tr><td>Index'siz alanda sorgu</td><td>Sık sorgulanan alana index ekle</td></tr>
-  <tr><td><code>find({}).limit(10)</code> büyük tabloda</td><td>Filtre + index kullan</td></tr>
-  <tr><td>Tüm dökümanları çek (find({}))</td><td>Projection ile sadece gerekli alanlar</td></tr>
-  <tr><td>Büyük skip değerleri</td><td>Cursor-based pagination</td></tr>
-  <tr><td>$where (JavaScript)</td><td>Aggregation pipeline</td></tr>
-  <tr><td>16 MB sınırına yaklaşan, sınırsız büyüyen dökümanlar</td><td>Referans (normalization)</td></tr>
+  <tr><td>İndekssiz alanda sorgu</td><td>Sık sorgulanan alana indeks ekleyin</td></tr>
+  <tr><td>Büyük tabloda <code>find({}).limit(10)</code></td><td>Filtre ve indeks kullanın</td></tr>
+  <tr><td>Tüm belgeleri çekmek (<code>find({})</code>)</td><td>Projection ile yalnızca gerekli alanları çekin</td></tr>
+  <tr><td>Büyük skip değerleri</td><td>Keyset sayfalama kullanın</td></tr>
+  <tr><td><code>$where</code> (JavaScript)</td><td>Aggregation pipeline kullanın</td></tr>
+  <tr><td>16 MB sınırına yaklaşan, sınırsız büyüyen belgeler</td><td>Referans (normalization) kullanın</td></tr>
 </table>
 
-<div class="ex-card"><h4>Örnek — $where yerine standart operatör <span class="ex-lvl">Orta</span></h4>
+<div class="ex-card"><h4>Örnek — <code>$where</code> yerine standart operatör <span class="ex-lvl">Orta</span></h4>
 <p><b>Soru:</b> 20 yaşından büyük öğrencileri bulmak için iki sorgudan hangisi tercih edilmeli?</p>
 <pre>// Kötü: $where her belgede JavaScript çalıştırır ve indeks kullanamaz
 db.ogrenciler.find({ $where: "this.yas > 20" })
 
 // İyi: standart operatör, indeksle birlikte kullanılabilir
 db.ogrenciler.find({ yas: { $gt: 20 } })</pre>
-<div class="ex-res"><b>Sonuç:</b> İki sorgu aynı belgeleri döndürür, ama ikincisi <code>yas</code> üzerindeki indeksten yararlanabilir ve çok daha hızlıdır.</div>
-<div class="ex-tip"><b>Günlük hayat benzetmesi:</b> Her öğrencinin dosyasını tek tek açıp elle bakmak ($where) yerine, dosya dolabının etiketlerine bakmaktır (indeks).</div>
+<div class="ex-res"><b>Sonuç:</b> İki sorgu aynı belgeleri döndürür. İkincisi <code>yas</code> üzerindeki indeksten yararlanabilir ve çok daha hızlıdır.</div>
+<div class="ex-tip"><b>Not:</b> <code>$where</code>, her belgeyi JavaScript ile tek tek değerlendirir. Standart operatör ise indeksle doğrudan çalışır.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek — Sınırsız büyüyen dizi <span class="ex-lvl">Zor</span></h4>
@@ -508,34 +508,34 @@ db.yazilar.updateOne({ _id: yaziId }, { $push: { yorumlar: { metin: "Harika!" } 
 
 // İyi: yorumlar ayrı koleksiyonda, yazı kimliğiyle bağlanır
 db.yorumlar.insertOne({ yaziId: yaziId, metin: "Harika!" })</pre>
-<div class="ex-res"><b>Sonuç:</b> İlk yaklaşımda belge zamanla MongoDB'nin 16 MB belge sınırına yaklaşır ve yazma hata verir. İkinci yaklaşımda her yorum kendi küçük belgesidir; sınır sorunu oluşmaz.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Belgede büyüyen dizi varsa, dizinin üst sınırını önceden tahmin edin. Sınırsız olabilecek her ilişki için referansla ayrı koleksiyon düşünün.</div>
+<div class="ex-res"><b>Sonuç:</b> İlk yaklaşımda belge zamanla MongoDB'nin 16 MB belge sınırına yaklaşır ve yazma işlemi hata verir. İkinci yaklaşımda her yorum kendi küçük belgesidir. Bu nedenle sınır sorunu oluşmaz.</div>
+<div class="ex-tip"><b>Dikkat:</b> Belgede büyüyen bir dizi varsa dizinin üst sınırını önceden tahmin edin. Sınırsız büyüyebilecek her ilişki için ayrı bir koleksiyon ve referans kullanın.</div>
 </div>
 
 <h3>Sorular</h3>
 <ol>
-  <li><b>explain:</b> Bir sorgunun index kullanıp kullanmadığını kontrol edin.
-    <details><summary>İpucu</summary><code>.explain("executionStats").queryPlanner.winningPlan</code> içinde <code>IXSCAN</code> var mı (çoğu zaman <code>FETCH → inputStage: IXSCAN</code>) bakın; <code>COLLSCAN</code> ise index kullanılmıyordur.</details>
+  <li><b>explain:</b> Bir sorgunun indeks kullanıp kullanmadığını kontrol edin.
+    <details><summary>İpucu</summary><code>.explain("executionStats").queryPlanner.winningPlan</code> içinde <code>IXSCAN</code> var mı bakın (çoğunlukla <code>FETCH → inputStage: IXSCAN</code> biçimindedir). <code>COLLSCAN</code> ise indeks kullanılmıyordur.</details>
   </li>
-  <li><b>Slow Query:</b> Yavaş bir sorguyu hızlandırmak için ne yaparsınız?
-    <details><summary>İpucu</summary>Sorgudaki alanlara index ekle, projection kullan.</details>
+  <li><b>Yavaş sorgu:</b> Yavaş bir sorguyu hızlandırmak için ne yaparsınız?
+    <details><summary>İpucu</summary>Sorgudaki alanlara indeks ekleyin ve projection kullanın.</details>
   </li>
-  <li><b>Pagination:</b> 100 elemanlık sayfalar halinde veri çekin.
-    <details><summary>İpucu</summary><code>.sort({_id: 1}).skip(sayfa * 100).limit(100)</code> (sayfa 0'dan başlar; sabit bir sıralama olmadan sayfalar tutarsız olabilir)</details>
+  <li><b>Sayfalama:</b> 100 elemanlık sayfalar halinde veri çekin.
+    <details><summary>İpucu</summary><code>.sort({_id: 1}).skip(sayfa * 100).limit(100)</code> (sayfa 0'dan başlar). Sabit bir sıralama olmadan sayfalar tutarsız olabilir.</details>
   </li>
-  <li><b>Cursor Pagination:</b> Son ID'den sonrasını çeken sorgu yazın.
+  <li><b>Keyset sayfalama:</b> Son ID'den sonrasını çeken sorgu yazın.
     <details><summary>İpucu</summary><code>find({ _id: { $gt: lastId } }).sort({ _id: 1 }).limit(100)</code></details>
   </li>
-  <li><b>Projection:</b> Sadece ad ve email çeken sorgu yazın.
+  <li><b>Projection:</b> Sadece ad ve e-postayı çeken sorgu yazın.
     <details><summary>İpucu</summary><code>find({}, { ad: 1, email: 1, _id: 0 })</code></details>
   </li>
-  <li><b>Index Tavsiyesi:</b> Email + tarih ile sorgu yapan bir koleksiyon için hangi index?
-    <details><summary>İpucu</summary><code>{ email: 1, tarih: -1 }</code> compound index.</details>
+  <li><b>İndeks önerisi:</b> E-posta ve tarih ile sorgu yapan bir koleksiyon için hangi indeks uygundur?
+    <details><summary>İpucu</summary><code>{ email: 1, tarih: -1 }</code> bileşik indeks (compound index).</details>
   </li>
   <li><b>Sharding:</b> Büyük bir koleksiyonu nasıl shard'larsınız?
     <details><summary>İpucu</summary><code>sh.shardCollection("db.col", { alanAdi: "hashed" })</code></details>
   </li>
-  <li><b>Connection Pool:</b> PyMongo'da pool boyutunu nasıl ayarlarsınız?
+  <li><b>Bağlantı havuzu:</b> PyMongo'da havuz boyutunu nasıl ayarlarsınız?
     <details><summary>İpucu</summary><code>MongoClient("...", maxPoolSize=50)</code></details>
   </li>
 </ol>
@@ -550,20 +550,20 @@ db.yorumlar.insertOne({ yaziId: yaziId, metin: "Harika!" })</pre>
 <ol>
 <li>Formül: <code>skip = (sayfa − 1) × boyut</code> = (5 − 1) × 20 = <b>80</b>.</li>
 <li><code>limit = 20</code>.</li>
-<li>Gösterilen kayıtlar: 81. – 100. kayıtlar.</li>
+<li>Gösterilen kayıtlar: 81. ile 100. kayıtlar.</li>
 </ol>
 <pre>db.urunler.find().sort({ _id: 1 }).skip(80).limit(20)</pre>
-<div class="ex-res"><b>Sonuç:</b> skip(80).limit(20) → 81–100. kayıtlar.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> <code>sort</code> olmadan skip/limit kullanmak, sayfalar arasında aynı kaydın tekrar görünmesine veya hiç görünmemesine yol açabilir; dönüş sırası garanti değildir.</div>
+<div class="ex-res"><b>Sonuç:</b> <code>skip(80).limit(20)</code> ile 81–100. kayıtlar gösterilir.</div>
+<div class="ex-tip"><b>Dikkat:</b> <code>sort</code> olmadan skip ve limit kullanmak, sayfalar arasında aynı kaydın tekrar görünmesine ya da hiç görünmemesine yol açabilir. Dönüş sırası garanti değildir.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek 2 <span class="ex-lvl">Orta</span> — Keyset (cursor-based) sayfalama adım adım</h4>
-<p><b>Soru:</b> <code>_id</code> değerleri 1–7 olan 7 doküman var. Sayfa boyutu 3 ile keyset sayfalama nasıl ilerler?</p>
+<p><b>Soru:</b> <code>_id</code> değerleri 1–7 olan 7 belge var. Sayfa boyutu 3 ile keyset sayfalama nasıl ilerler?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>1. sayfa: <code>find({}).sort({_id: 1}).limit(3)</code> → [1, 2, 3]; lastId = 3.</li>
 <li>2. sayfa: <code>find({_id: {$gt: 3}}).sort({_id: 1}).limit(3)</code> → [4, 5, 6]; lastId = 6.</li>
-<li>3. sayfa: <code>{_id: {$gt: 6}}</code> → [7]. 3'ten az kayıt geldi → son sayfa.</li>
+<li>3. sayfa: <code>{_id: {$gt: 6}}</code> → [7]. 3'ten az kayıt geldiği için bu son sayfadır.</li>
 </ol>
 <pre>last = None
 while True:
@@ -573,48 +573,48 @@ while True:
         break
     print([d["_id"] for d in sayfa])
     last = sayfa[-1]["_id"]</pre>
-<div class="ex-res"><b>Sonuç:</b> <code>[1, 2, 3]</code>, <code>[4, 5, 6]</code>, <code>[7]</code> (mongomock ile doğrulandı). Her sayfa indeksle doğrudan bulunur; skip(6) gibi atlama maliyeti yoktur.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Benzersiz olmayan bir alana (ör. <code>fiyat</code>) göre keyset yapılırsa eşit değerlerde kayıt kaçabilir; <code>{fiyat: 1, _id: 1}</code> gibi benzersiz bir ikinci anahtar ekleyin.</div>
+<div class="ex-res"><b>Sonuç:</b> <code>[1, 2, 3]</code>, <code>[4, 5, 6]</code>, <code>[7]</code> (mongomock ile doğrulandı). Her sayfa indeks ile doğrudan bulunur. <code>skip(6)</code> gibi bir atlama maliyeti yoktur.</div>
+<div class="ex-tip"><b>Dikkat:</b> Benzersiz olmayan bir alana (ör. <code>fiyat</code>) göre keyset sayfalama yaparsanız eşit değerlerdeki kayıtlar atlanabilir. <code>{fiyat: 1, _id: 1}</code> gibi benzersiz bir ikinci anahtar ekleyin.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek 3 <span class="ex-lvl">Orta</span> — explain sonuçlarını karşılaştırma</h4>
 <p><b>Soru:</b> Aynı sorgu iki kez ölçüldü. Önce: COLLSCAN, totalDocsExamined = 250 000, nReturned = 50, 320 ms. İndeks eklendikten sonra: IXSCAN, totalKeysExamined = 50, totalDocsExamined = 50, 2 ms. Verimlilik oranı ve hızlanma nedir?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>Önce: incelenen/dönen = 250 000 / 50 = <b>5 000</b>.</li>
+<li>Önce: incelenen / dönen = 250 000 / 50 = <b>5 000</b>.</li>
 <li>Sonra: 50 / 50 = <b>1</b> (ideal).</li>
 <li>Hızlanma: 320 / 2 = <b>160 kat</b>.</li>
 </ol>
-<div class="ex-res"><b>Sonuç:</b> Oran 5 000 → 1; sorgu ~160 kat hızlandı.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> İlk ölçüm "soğuk" önbellekle yapılmışsa süreler yanıltıcı olabilir; karşılaştırmada süre yerine <code>totalDocsExamined</code> ve <code>totalKeysExamined</code> daha güvenilirdir.</div>
+<div class="ex-res"><b>Sonuç:</b> Oran 5 000'den 1'e düşer. Sorgu yaklaşık 160 kat hızlanır.</div>
+<div class="ex-tip"><b>Dikkat:</b> İlk ölçüm soğuk önbellekle yapılmışsa süreler yanıltıcı olabilir. Karşılaştırmada süre yerine <code>totalDocsExamined</code> ve <code>totalKeysExamined</code> değerleri daha güvenilirdir.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek 4 <span class="ex-lvl">Orta</span> — Projection ile taşınan veri miktarı</h4>
-<p><b>Soru:</b> Liste ekranında 1 000 kullanıcı gösteriliyor. Her doküman ortalama 4 KB, ama ekranda yalnızca <code>ad</code> ve <code>email</code> (toplam ~60 bayt) kullanılıyor. Projection ile ağdan taşınan veri ne kadar azalır?</p>
+<p><b>Soru:</b> Liste ekranında 1 000 kullanıcı gösteriliyor. Her belge ortalama 4 KB, ama ekranda yalnızca <code>ad</code> ve <code>email</code> (toplam yaklaşık 60 bayt) kullanılıyor. Projection ile ağdan taşınan veri ne kadar azalır?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>Projection'sız: 1 000 × 4 096 bayt = 4 096 000 bayt ≈ <b>3,9 MB</b>.</li>
-<li>Projection'lı: 1 000 × 60 = 60 000 bayt ≈ <b>59 KB</b> (BSON başlıkları ihmal).</li>
+<li>Projection'lı: 1 000 × 60 = 60 000 bayt ≈ <b>59 KB</b> (BSON başlıkları ihmal edilmiştir).</li>
 <li>Oran: 4 096 / 60 ≈ <b>68 kat</b> daha az veri.</li>
 </ol>
 <pre>db.kullanicilar.find({ aktif: true }, { ad: 1, email: 1, _id: 0 }).limit(1000)</pre>
-<div class="ex-res"><b>Sonuç:</b> ≈ 3,9 MB yerine ≈ 59 KB; yaklaşık 68 kat azalma.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Filtre ve projection alanlarının hepsi aynı indeksteyse (ör. <code>{aktif: 1, ad: 1, email: 1}</code> ve <code>_id: 0</code>) MongoDB dokümanlara hiç dokunmadan cevap verebilir: buna <b>covered query</b> denir (explain'de <code>totalDocsExamined: 0</code>).</div>
+<div class="ex-res"><b>Sonuç:</b> Yaklaşık 3,9 MB yerine yaklaşık 59 KB taşınır. Bu, yaklaşık 68 kat azalmadır.</div>
+<div class="ex-tip"><b>Not:</b> Filtre ve projection alanlarının tamamı aynı indekste ise (ör. <code>{aktif: 1, ad: 1, email: 1}</code> ve <code>_id: 0</code>) MongoDB belgelere hiç dokunmadan cevap verebilir. Buna <b>kapsanan sorgu (covered query)</b> denir. Explain çıktısında <code>totalDocsExamined: 0</code> görünür.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek 5 <span class="ex-lvl">Zor</span> — Shard anahtarı seçimi</h4>
-<p><b>Soru:</b> Bir IoT sisteminde <code>olcumler</code> koleksiyonuna saniyede 50 000 kayıt yazılıyor: <code>{cihaz_id, zaman, deger}</code>. Sorgular çoğunlukla "bir cihazın son 24 saati". Shard anahtarı olarak (a) <code>{zaman: 1}</code>, (b) <code>{cihaz_id: "hashed"}</code>, (c) <code>{cihaz_id: 1, zaman: 1}</code> değerlendirin.</p>
+<p><b>Soru:</b> Bir IoT sisteminde <code>olcumler</code> koleksiyonuna saniyede 50 000 kayıt yazılıyor: <code>{cihaz_id, zaman, deger}</code>. Sorgular çoğunlukla "bir cihazın son 24 saati" için yapılıyor. Shard anahtarı olarak (a) <code>{zaman: 1}</code>, (b) <code>{cihaz_id: "hashed"}</code>, (c) <code>{cihaz_id: 1, zaman: 1}</code> değerlendirin.</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>(a) <code>zaman</code> sürekli artar (monoton) → tüm yeni yazmalar aynı "son" parçaya gider → tek shard'da <b>sıcak nokta</b> (hotspot). ❌</li>
-<li>(b) Yazmalar eşit dağılır ✅; bir cihazın sorgusu tek shard'a gider ✅; ama cihaz içi zaman aralığı için ayrıca indeks gerekir.</li>
-<li>(c) Cihazlar shard'lara dağılır, aynı cihazın verisi zamana göre sıralı ve bir arada tutulur → hem yazma dağılımı hem "cihaz + zaman aralığı" sorgusu verimli ✅✅.</li>
+<li>(a) <code>zaman</code> sürekli artar. Tüm yeni yazmalar aynı "son" parçaya gider. Bu, tek shard üzerinde <b>sıcak nokta</b> (hotspot) oluşturur. ❌</li>
+<li>(b) Yazmalar eşit dağılır ✅. Bir cihazın sorgusu tek shard'a gider ✅. Ancak cihaz içi zaman aralığı için ayrıca indeks gerekir.</li>
+<li>(c) Cihazlar shard'lara dağılır. Aynı cihazın verisi zamana göre sıralı ve bir arada tutulur. Böylece hem yazma dağılımı hem de "cihaz ve zaman aralığı" sorgusu verimli olur ✅✅.</li>
 </ol>
-<div class="ex-res"><b>Sonuç:</b> En uygunu (c) <code>{cihaz_id: 1, zaman: 1}</code>; (b) kabul edilebilir; (a) kötü.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Shard anahtarını sorgu desenine bakmadan seçmek, her sorgunun tüm shard'lara gönderilmesine (scatter-gather) yol açar. Sharding'e geçmeden önce indeks ve sorgu optimizasyonu tüketilmelidir.</div>
+<div class="ex-res"><b>Sonuç:</b> En uygun seçenek (c) <code>{cihaz_id: 1, zaman: 1}</code>. (b) kabul edilebilir. (a) kötüdür.</div>
+<div class="ex-tip"><b>Dikkat:</b> Shard anahtarını sorgu desenine bakmadan seçerseniz her sorgu tüm shard'lara gider (scatter-gather). Sharding'e geçmeden önce indeks ve sorgu optimizasyonunu tamamlayın.</div>
 </div>
 
-<div class="study-box"><b>📌 Özet:</b> Önce ölç (<code>explain("executionStats")</code>: COLLSCAN/IXSCAN, incelenen/dönen oranı). Sonra: doğru indeks (ESR), projection, sıralı + limitli sorgular, büyük veri için keyset sayfalama. Ölçek: replica set ile okuma dağıtma (secondary gecikmesine dikkat), sharding ile yatay bölme (iyi shard anahtarı). Uygulamada tek bir <code>MongoClient</code> ve bağlantı havuzu.</div>
+<div class="study-box"><b>📌 Özet:</b> Önce ölçün: <code>explain("executionStats")</code> ile COLLSCAN mi IXSCAN mi olduğuna ve incelenen/dönen oranına bakın. Sonra doğru indeksi (ESR) oluşturun, projection kullanın ve sıralı, limitli sorgular yazın. Büyük veride keyset sayfalama kullanın. Ölçek için replica set ile okumayı dağıtın (secondary gecikmesine dikkat edin) ve sharding ile yatay bölün (iyi bir shard anahtarı seçin). Uygulamada tek bir <code>MongoClient</code> ve bağlantı havuzu kullanın.</div>
 </section>
 
 <div class="lesson-nav"><a href="/blog/mongoDB/data8/index.html">← 8. Python Entegrasyonu</a><a href="/blog/mongoDB/index.html">🏠 MongoDB Ders Ana Sayfası</a><a href="/blog/mongoDB/data10/index.html">10. Güvenlik →</a></div>

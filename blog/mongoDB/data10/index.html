@@ -59,35 +59,35 @@
             <div class="container">
 
 <h3>Giriş</h3>
-Kendi kurduğunuz (self-managed) MongoDB varsayılan olarak <b>kimlik doğrulama olmadan</b> çalışır. 3.6 sürümünden beri varsayılan olarak yalnızca <code>localhost</code>'tan bağlantı kabul eder (<code>bindIp: 127.0.0.1</code>); ama bu ayar değiştirilip sunucu internete açılırsa veritabanı herkese açık hale gelir. İnternet üzerinden açık MongoDB sunucuları sıkça hacklenir (verisi silinip fidye istenir).
-<div class="intu-box"><b>💡 Sezgi / Neden önemli?</b> Güvenliği bir binaya girişe benzetin: <b>Kimlik doğrulama</b> (authentication — "sen kimsin?", kapıdaki kimlik kontrolü), <b>yetkilendirme</b> (authorization — "neye erişebilirsin?", kartınızın açtığı odalar), <b>şifreleme</b> (encryption — taşınan/saklanan verinin okunamaz hale getirilmesi; TLS ağda, encryption at rest diskte) ve <b>ağ kısıtlaması</b> (firewall/IP listesi — binaya hangi kapıdan girilebileceği). MongoDB'de kullanıcılar varsayılan olarak <b>SCRAM-SHA-256</b> (parolayı ağdan göndermeden kanıtlayan meydan okuma–yanıt protokolü) ile doğrulanır; yetkiler <b>rollerle</b> verilir. Temel ilke: <b>en az ayrıcalık</b> (least privilege) — herkes yalnızca işini yapacak kadar yetki alır.</div>
-<div class="ex-card"><h4>Örnek A <span class="ex-lvl">Kolay</span> — Aynı sorgu, auth açık ve kapalıyken</h4>
+Kendi kurduğunuz (self-managed) MongoDB, varsayılan olarak <b>kimlik doğrulama olmadan</b> çalışır. Sürüm 3.6'dan beri varsayılan olarak yalnızca <code>localhost</code> bağlantılarını kabul eder (<code>bindIp: 127.0.0.1</code>). Dikkat: Bu ayar değiştirilip sunucu internete açılırsa veritabanı herkese açık olur. İnternete açık MongoDB sunucuları sık hacklenir. Kötü niyetli kişiler verileri siler ve fidye ister.
+<div class="intu-box"><b>💡 Neden önemli?</b> Güvenlik dört temel konuya dayanır. <b>Kimlik doğrulama</b> (authentication) kullanıcının kim olduğunu denetler. <b>Yetkilendirme</b> (authorization) kullanıcının neye erişebileceğini belirler. <b>Şifreleme</b> (encryption) verinin okunamaz hale getirilmesidir. TLS, ağda taşınan veriyi korur. Encryption at rest, diskte saklanan veriyi korur. <b>Ağ kısıtlaması</b> (firewall ve IP listesi) sunucuya hangi adreslerden bağlanılabileceğini belirler. MongoDB, kullanıcıları varsayılan olarak <b>SCRAM-SHA-256</b> ile doğrular. Bu protokol parolayı ağdan göndermeden kanıtlar. Yetkiler <b>roller</b> ile verilir. Temel ilke <b>en az ayrıcalıktır</b> (least privilege). Her kullanıcı yalnızca işini yapacak kadar yetki alır.</div>
+<div class="ex-card"><h4>Örnek A <span class="ex-lvl">Kolay</span> — Aynı sorgu, kimlik doğrulama açık ve kapalıyken</h4>
 <p><b>Soru:</b> Aynı sunucuda <code>okul.ogrenciler</code> koleksiyonuna kimlik bilgisi girmeden sorgu atılırsa sonuç ne olur? Durum 1: <code>authorization</code> kapalı. Durum 2: <code>authorization: enabled</code>.</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>Durum 1'de sunucu kimlik istemez; sorgu doğrudan çalışır.</li>
-<li>Durum 2'de bağlantı kurulur ama sunucu yetkisiz komutu reddeder.</li>
+<li>Durum 1'de sunucu kimlik istemez. Sorgu doğrudan çalışır.</li>
+<li>Durum 2'de bağlantı kurulur, ama sunucu yetkisiz komutu reddeder.</li>
 </ol>
-<pre>// Durum 1: auth kapalı, giriş yapılmadan
+<pre>// Durum 1: kimlik doğrulama kapalı, giriş yapılmadan
 use okul
 db.ogrenciler.find({}, { ad: 1 }).limit(2)
 // [ { _id: ObjectId('...'), ad: 'Ayşe' }, { _id: ObjectId('...'), ad: 'Mehmet' } ]
 
-// Durum 2: auth açık, giriş yapılmadan
+// Durum 2: kimlik doğrulama açık, giriş yapılmadan
 db.ogrenciler.find({}, { ad: 1 }).limit(2)
 // MongoServerError: command find requires authentication</pre>
-<div class="ex-res"><b>Sonuç:</b> Veri aynıdır; fark yalnızca kimlik kontrolünün açık olup olmadığıdır. Ağa açık bırakılmış, auth kapalı bir sunucu, ulaşabilen herkese veriyi verir.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Hata metninin ayrıntısı sürüme göre değişebilir; önemli olan, yetkisiz komutun reddedilmesidir.</div>
+<div class="ex-res"><b>Sonuç:</b> Veri aynıdır. Fark yalnızca kimlik doğrulamanın açık olup olmadığıdır. Ağa açık ve kimlik doğrulaması kapalı bir sunucu, ulaşabilen herkese veriyi verir.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Dikkat: Hata metninin ayrıntısı sürüme göre değişebilir. Önemli olan, yetkisiz komutun reddedilmesidir.</div>
 </div>
 
-<div class="ex-card"><h4>Örnek B <span class="ex-lvl">Orta</span> — Dört katmanlı savunma (bina benzetmesi)</h4>
-<p><b>Soru:</b> Bir sunucuda dört ayrı katmanı aynı anda nasıl yapılandırırsınız? Katmanlar: ağ (kim bağlanabilir), TLS (trafik okunabilir mi), kimlik doğrulama (kim olduğu) ve yetki (ne yapabileceği).</p>
+<div class="ex-card"><h4>Örnek B <span class="ex-lvl">Orta</span> — Dört katmanlı savunma</h4>
+<p><b>Soru:</b> Bir sunucuda dört katmanı aynı anda nasıl yapılandırırsınız? Katmanlar: ağ (kim bağlanabilir), TLS (trafik okunabilir mi), kimlik doğrulama (kim olduğu) ve yetkilendirme (ne yapabileceği).</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>Ağ katmanı: <code>bindIp</code> ile yalnızca izinli arayüzler dinlenir.</li>
 <li>TLS katmanı: <code>requireTLS</code> ile şifresiz bağlantı kabul edilmez.</li>
-<li>Kimlik katmanı: <code>authorization: enabled</code>.</li>
-<li>Yetki katmanı: uygulamaya yalnızca gerekli rol verilir.</li>
+<li>Kimlik doğrulama katmanı: <code>authorization: enabled</code>.</li>
+<li>Yetkilendirme katmanı: Uygulamaya yalnızca gerekli rol verilir.</li>
 </ol>
 <pre># /etc/mongod.conf
 net:
@@ -98,8 +98,8 @@ net:
     certificateKeyFile: /etc/ssl/mongo.pem
 security:
   authorization: enabled</pre>
-<div class="ex-res"><b>Beklenen davranış:</b> 203.0.113.5 gibi izinli olmayan bir IP bağlantı alamaz (ağ katmanı). 10.0.0.12 üzerinden TLS'siz gelen istemci reddedilir (TLS katmanı). TLS'li ama kullanıcısız bağlantı komut çalıştıramaz (kimlik katmanı). Yetkisi olmayan komut "not authorized" hatası verir (yetki katmanı).</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Katmanlardan birinin eksik kalması saldırgana yol açmaya yeterlidir. Bu yüzden her katmanı ayrı ayrı test etmek gerekir.</div>
+<div class="ex-res"><b>Beklenen davranış:</b> 203.0.113.5 gibi izinli olmayan bir IP bağlantı alamaz (ağ katmanı). 10.0.0.12 üzerinden TLS'siz gelen istemci reddedilir (TLS katmanı). TLS'li ama kullanıcısız bağlantı komut çalıştıramaz (kimlik doğrulama katmanı). Yetkisi olmayan komut "not authorized" hatası verir (yetkilendirme katmanı).</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Dikkat: Katmanlardan birinin eksik kalması, saldırganın girmesine yetebilir. Bu yüzden her katmanı ayrı ayrı test edin.</div>
 </div>
 
 <div class="viz-card">
@@ -156,7 +156,7 @@ security:
   </svg>
   <div class="viz-caption">Auth iki adımlıdır: önce kim olduğunu kanıtla (SCRAM ile), sonra hangi yetkiye sahip olduğunu (rol). En az ayrıcalık ilkesi her zaman uygulanmalı.</div>
 </div>
-<h3>1. Authentication (Kimlik Doğrulama) Etkinleştirme</h3>
+<h3>1. Kimlik Doğrulama (Authentication) Etkinleştirme</h3>
 
 <h4>1.1 İlk Admin Kullanıcı Oluştur</h4>
 <pre>
@@ -176,19 +176,19 @@ db.createUser({
 // Tam yetkili süper kullanıcı gerekiyorsa rol "root" olmalıdır (dikkatli kullanın).
 </pre>
 
-<h4>1.2 mongod.conf'a Auth Ekle</h4>
+<h4>1.2 mongod.conf'a Kimlik Doğrulama Ekle</h4>
 <pre>
 # /etc/mongod.conf
 security:
   authorization: enabled
 </pre>
-Sonra MongoDB'yi restart edin.
-<div class="ex-card"><h4>Örnek C <span class="ex-lvl">Kolay</span> — Restart sonrası oturumu kontrol etmek</h4>
-<p><b>Soru:</b> Auth'u açıp sunucuyu yeniden başlattıktan sonra, bağlantının kimliğinin doğrulanıp doğrulanmadığını nasıl görürsünüz?</p>
+Ardından MongoDB'yi yeniden başlatın.
+<div class="ex-card"><h4>Örnek C <span class="ex-lvl">Kolay</span> — Yeniden başlattıktan sonra oturumu kontrol etmek</h4>
+<p><b>Soru:</b> Kimlik doğrulamayı açıp sunucuyu yeniden başlattıktan sonra, bağlantının kimliğinin doğrulanıp doğrulanmadığını nasıl görürsünüz?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>Giriş yapmadan <code>connectionStatus</code> komutunu çalıştırın.</li>
-<li>Sonra <code>admin</code> kullanıcısıyla giriş yapıp aynı komutu tekrar çalıştırın.</li>
+<li>Ardından <code>admin</code> kullanıcısıyla giriş yapın ve aynı komutu tekrar çalıştırın.</li>
 </ol>
 <pre>// Giriş yapmadan
 db.runCommand({ connectionStatus: 1 })
@@ -198,24 +198,24 @@ db.runCommand({ connectionStatus: 1 })
 db.runCommand({ connectionStatus: 1 })
 // { authInfo: { authenticatedUsers: [ { user: 'admin', db: 'admin' } ], ... }, ok: 1 }</pre>
 <div class="ex-res"><b>Sonuç:</b> <code>authenticatedUsers</code> dizisi boşsa bağlantı kimliksizdir. Dizi doluysa hangi kullanıcının hangi veritabanı üzerinden doğrulandığı görülür.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Giriş yapılmadan <code>show dbs</code> komutu "requires authentication" hatası verir; bu, auth'un gerçekten açık olduğunun kanıtıdır.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Dikkat: Giriş yapılmadan <code>show dbs</code> komutu "requires authentication" hatası verir. Bu hata, kimlik doğrulamanın gerçekten açık olduğunu gösterir.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek D <span class="ex-lvl">Orta</span> — "Authentication failed" hatası ve authSource</h4>
 <p><b>Soru:</b> <code>admin</code> kullanıcısı <code>admin</code> veritabanında tanımlı. Bağlantı dizesi <code>mongodb://admin:parola@localhost:27017/okul</code> neden başarısız olur? Doğrusu nasıl yazılır?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>Authentication kaynağı belirtilmezse, yoldaki <code>okul</code> veritabanı kimlik kaynağı sayılır.</li>
-<li>Kullanıcı <code>admin</code> içinde tanımlı olduğundan doğrulama bulunamaz.</li>
-<li>Düzeltme: <code>authSource=admin</code> eklenir.</li>
+<li>Kimlik kaynağı (authSource) belirtilmezse, yoldaki <code>okul</code> veritabanı kimlik kaynağı sayılır.</li>
+<li>Kullanıcı <code>admin</code> veritabanında tanımlı olduğu için doğrulama bulunamaz.</li>
+<li>Düzeltme: <code>authSource=admin</code> ekleyin.</li>
 </ol>
 <pre># Hatalı: "Authentication failed."
 mongodb://admin:parola@localhost:27017/okul
 
 # Doğru
 mongodb://admin:parola@localhost:27017/okul?authSource=admin</pre>
-<div class="ex-res"><b>Sonuç:</b> Doğru dize, kimliğin tanımlandığı veritabanını (<code>authSource</code>) ve bağlanılacak veritabanını (<code>/okul</code>) ayrı ayrı belirtir.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> <code>okulApp</code> gibi bir kullanıcı <code>okul</code> içinde oluşturulduysa, yol <code>/okul</code> olduğunda <code>authSource</code> yazmak zorunlu değildir.</div>
+<div class="ex-res"><b>Sonuç:</b> Doğru dize, kullanıcının tanımlandığı veritabanını (<code>authSource</code>) ve bağlanılacak veritabanını (<code>/okul</code>) ayrı ayrı belirtir.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Dikkat: <code>okulApp</code> gibi bir kullanıcı <code>okul</code> içinde oluşturulduysa, yol <code>/okul</code> olduğunda <code>authSource</code> yazmak zorunlu değildir.</div>
 </div>
 
 <h4>1.3 Kimlik Doğrulama ile Giriş</h4>
@@ -227,7 +227,7 @@ mongosh -u admin -p --authenticationDatabase admin
 mongodb://admin:&lt;parola&gt;@localhost:27017/?authSource=admin
 </pre>
 
-<h3>2. Roller (Built-in Roles)</h3>
+<h3>2. Yerleşik Roller (Built-in Roles)</h3>
 <table>
   <tr><th>Rol</th><th>Açıklama</th></tr>
   <tr><td><code>read</code></td><td>Sadece okuma</td></tr>
@@ -235,16 +235,16 @@ mongodb://admin:&lt;parola&gt;@localhost:27017/?authSource=admin
   <tr><td><code>dbAdmin</code></td><td>İndeks, istatistik yönetimi</td></tr>
   <tr><td><code>userAdmin</code></td><td>Kullanıcı yönetimi</td></tr>
   <tr><td><code>dbOwner</code></td><td>Tüm veritabanı yetkileri</td></tr>
-  <tr><td><code>readAnyDatabase</code></td><td>Tüm DB'lerde okuma</td></tr>
-  <tr><td><code>readWriteAnyDatabase</code></td><td>Tüm DB'lerde okuma+yazma</td></tr>
-  <tr><td><code>root</code></td><td>Süper kullanıcı (sadece admin DB)</td></tr>
+  <tr><td><code>readAnyDatabase</code></td><td>Tüm veritabanlarında okuma</td></tr>
+  <tr><td><code>readWriteAnyDatabase</code></td><td>Tüm veritabanlarında okuma + yazma</td></tr>
+  <tr><td><code>root</code></td><td>Süper kullanıcı (yalnızca admin veritabanında)</td></tr>
 </table>
 <div class="ex-card"><h4>Örnek E <span class="ex-lvl">Orta</span> — Her rolün izin verdiği işlemler</h4>
 <p><b>Soru:</b> <code>okul</code> veritabanında dört kullanıcı tanımlanmıştır. Her biri tek bir rolle çalışır. Hangi işlem hangi kullanıcıda başarılı olur?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>Her kullanıcıya yalnızca bir rol verin.</li>
-<li>Her işlemin hangi eylemi (action) gerektirdiğini düşünün: okuma <code>find</code>, ekleme <code>insert</code>, indeks <code>createIndex</code>.</li>
+<li>Her işlemin gerektirdiği eylemi (action) belirleyin: okuma <code>find</code>, ekleme <code>insert</code>, indeks <code>createIndex</code>.</li>
 <li>Rolün bu eylemi içerip içermediğine bakın.</li>
 </ol>
 <pre>use okul
@@ -254,16 +254,16 @@ db.createUser({ user: "uDBA",   pwd: passwordPrompt(), roles: [{ role: "dbAdmin"
 db.createUser({ user: "uUser",  pwd: passwordPrompt(), roles: [{ role: "userAdmin", db: "okul" }] })</pre>
 <div class="ex-res"><b>Beklenen sonuç:</b>
 <ul>
-<li><code>find</code>: yalnız uRead ve uRW başarılı; uDBA ve uUser "not authorized" hatası alır.</li>
-<li><code>insertOne</code>: yalnız uRW başarılı.</li>
-<li><code>createIndex</code>: uRW ve uDBA başarılı; uRead reddedilir.</li>
-<li><code>createUser</code>: yalnız uUser başarılı.</li>
+<li><code>find</code>: Yalnız uRead ve uRW başarılı olur. uDBA ve uUser "not authorized" hatası alır.</li>
+<li><code>insertOne</code>: Yalnız uRW başarılı olur.</li>
+<li><code>createIndex</code>: uRW ve uDBA başarılı olur. uRead reddedilir.</li>
+<li><code>createUser</code>: Yalnız uUser başarılı olur.</li>
 </ul></div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> <code>dbAdmin</code> ne veri okuyabilir ne de yazabilir; yalnızca yapı ve istatistik işlerini yapar. Rol seçerken "hangi işlem gerekli?" sorusunu sorun.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Dikkat: <code>dbAdmin</code> ne veri okuyabilir ne de yazabilir. Yalnızca yapı ve istatistik işlerini yapar. Rol seçerken "hangi işlem gerekli?" sorusunu sorun.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek F <span class="ex-lvl">Kolay</span> — Kullanıcının rollerini okumak</h4>
-<p><b>Soru:</b> Bir uygulama kullanıcısının hangi yetkilere sahip olduğunu nasıl görürsünüz? Benzetme: bir çalışanın kart kaydına bakıp hangi kapıların açıldığını öğrenmek gibidir.</p>
+<p><b>Soru:</b> Bir uygulama kullanıcısının hangi yetkilere sahip olduğunu nasıl görürsünüz?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>Kullanıcının tanımlandığı veritabanına geçin.</li>
@@ -279,7 +279,7 @@ db.getUser("okulApp")
 //   ...
 // }</pre>
 <div class="ex-res"><b>Sonuç:</b> Kullanıcının yalnızca <code>okul</code> veritabanında <code>readWrite</code> yetkisi vardır. Alan adları ve ek alanlar sürüme göre değişebilir.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Kullanıcıyı yanlış veritabanında aramak "user not found" sonucu verir. Önce <code>use</code> ile doğru veritabanına geçin.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Dikkat: Kullanıcıyı yanlış veritabanında aramak "user not found" sonucu verir. Önce <code>use</code> ile doğru veritabanına geçin.</div>
 </div>
 
 <h3>3. Uygulama Kullanıcısı Oluşturma</h3>
@@ -305,8 +305,8 @@ db.dropUser("okulApp")
 <p><b>Soru:</b> <code>okulApp</code> (readWrite, <code>okul</code>) kullanıcısıyla Python uygulaması bir öğrenci ekleyip sayısını okusun. Yönetim komutu (<code>listDatabases</code>) çalıştırmaya çalışırsa ne olur?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>Parolayı ortam değişkeninden okuyun; kodda yazmayın.</li>
-<li>Ekleme ve sayma işlemleri <code>okul</code> içinde yapılır; <code>readWrite</code> bunlara yeter.</li>
+<li>Parolayı ortam değişkeninden okuyun. Kodda yazmayın.</li>
+<li>Ekleme ve sayma işlemleri <code>okul</code> içinde yapılır. <code>readWrite</code> bunlara yeter.</li>
 <li>Sunucu düzeyindeki komut yetki dışıdır.</li>
 </ol>
 <pre>import os
@@ -319,15 +319,15 @@ client.okul.ogrenciler.insert_one({"ad": "Zeynep"})
 print(client.okul.ogrenciler.count_documents({}))
 
 client.admin.command("listDatabases")   # yetki dışı</pre>
-<div class="ex-res"><b>Beklenen çıktı:</b> Ekleme başarılı olur, sayı 1 veya daha büyük bir değer olarak yazılır. <code>listDatabases</code> satırı "not authorized" türünden bir <code>OperationFailure</code> hatası fırlatır.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Uygulamanın kullanıcısına <code>root</code> vermek yerine yalnızca ihtiyacı olan veritabanına <code>readWrite</code> verin.</div>
+<div class="ex-res"><b>Beklenen çıktı:</b> Ekleme başarılı olur. Sayı 1 veya daha büyük bir değer olarak yazılır. <code>listDatabases</code> satırı "not authorized" türünden bir <code>OperationFailure</code> hatası fırlatır.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Dikkat: Uygulamanın kullanıcısına <code>root</code> vermeyin. Yalnızca ihtiyacı olan veritabanına <code>readWrite</code> verin.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek H <span class="ex-lvl">Kolay</span> — Parolayı değiştirmek</h4>
-<p><b>Soru:</b> <code>okulApp</code> parolası sızdığı düşünülüyor. Parolayı, komut geçmişine yazmadan nasıl değiştirirsiniz?</p>
+<p><b>Soru:</b> <code>okulApp</code> parolasının sızdığı düşünülüyor. Parolayı, komut geçmişine yazmadan nasıl değiştirirsiniz?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>Doğru veritabanına geçin (kullanıcı <code>okul</code> içinde tanımlı).</li>
+<li>Doğru veritabanına geçin. Kullanıcı <code>okul</code> içinde tanımlı.</li>
 <li><code>passwordPrompt()</code> ile parolayı etkileşimli olarak girin.</li>
 <li>Eski parolanın artık çalışmadığını doğrulayın.</li>
 </ol>
@@ -335,9 +335,9 @@ client.admin.command("listDatabases")   # yetki dışı</pre>
 db.changeUserPassword("okulApp", passwordPrompt())
 // Yeni parola istenir; ekranda ve geçmişte düz metin görünmez.</pre>
 <div class="ex-res"><b>Sonuç:</b> Komut başarılı olur. Eski parolayla yapılan yeni bağlantı "Authentication failed." hatası verir. Uygulamanın ortam değişkenini de güncellemeniz gerekir.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Parolayı <code>changeUserPassword("okulApp", "yeni123")</code> gibi düz metin yazarsanız komut geçmişine kaydolur; yalnızca test ortamında kabul edilebilir.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Dikkat: Parolayı <code>changeUserPassword("okulApp", "yeni123")</code> gibi düz metin yazarsanız komut geçmişine kaydolur. Bu yalnızca test ortamında kabul edilebilir.</div>
 </div>
-<h3>4. Custom Roller</h3>
+<h3>4. Özel Roller (Custom Roles)</h3>
 <pre>
 use admin
 
@@ -353,10 +353,10 @@ db.createRole({
 })
 </pre>
 <div class="ex-card"><h4>Örnek I <span class="ex-lvl">Orta</span> — Rol kalıtımı: rapor görevlisi</h4>
-<p><b>Soru:</b> "raporcu" rolü, <code>okul</code> veritabanını okuyabilsin (yerleşik <code>read</code> rolünden miras alarak) ve ek olarak yalnızca <code>loglar</code> koleksiyonuna kayıt ekleyebilsin.</p>
+<p><b>Soru:</b> "raporcu" rolü, <code>okul</code> veritabanını okuyabilsin. Bunun için yerleşik <code>read</code> rolünden miras alsın. Ek olarak yalnızca <code>loglar</code> koleksiyonuna kayıt ekleyebilsin.</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>Ek yetki için <code>privileges</code> içinde <code>loglar</code> koleksiyonu ve <code>insert</code> eylemini yazın.</li>
+<li>Ek yetki için <code>privileges</code> içinde <code>loglar</code> koleksiyonunu ve <code>insert</code> eylemini yazın.</li>
 <li>Okuma yetkisini tekrar yazmak yerine <code>roles</code> içinde yerleşik <code>read</code> rolünü belirtin.</li>
 </ol>
 <pre>use admin
@@ -368,12 +368,12 @@ db.createRole({
   roles: [ { role: "read", db: "okul" } ]
 })
 db.getRole("raporcu", { showPrivileges: true })</pre>
-<div class="ex-res"><b>Beklenen sonuç:</b> <code>raporcu</code> rolüne sahip kullanıcı <code>okul.ogrenciler</code> üzerinde <code>find</code> yapabilir (kalıtım), <code>okul.loglar</code> içine <code>insertOne</code> yapabilir. <code>okul.ogrenciler</code> üzerinde <code>insertOne</code> reddedilir.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Rol <code>admin</code> içinde oluşturulsa da yetkinin hedef olduğu veritabanı <code>resource.db</code> alanında yazılır.</div>
+<div class="ex-res"><b>Beklenen sonuç:</b> <code>raporcu</code> rolüne sahip kullanıcı <code>okul.ogrenciler</code> üzerinde <code>find</code> yapabilir (kalıtım). <code>okul.loglar</code> içine <code>insertOne</code> yapabilir. <code>okul.ogrenciler</code> üzerinde <code>insertOne</code> reddedilir.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Dikkat: Rol <code>admin</code> içinde oluşturulsa da yetkinin hedef olduğu veritabanı <code>resource.db</code> alanına yazılır.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek J <span class="ex-lvl">Kolay</span> — Yetki verme ve geri alma</h4>
-<p><b>Soru:</b> Bir proje dönemi boyunca <code>okulApp</code> kullanıcısına <code>okul</code> üzerinde <code>dbAdmin</code> yetkisi verilecek, dönem bitince geri alınacak.</p>
+<p><b>Soru:</b> Bir proje dönemi boyunca <code>okulApp</code> kullanıcısına <code>okul</code> üzerinde <code>dbAdmin</code> yetkisi verilecek. Dönem bitince bu yetki geri alınacak.</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>Yetkiyi <code>grantRolesToUser</code> ile ekleyin.</li>
@@ -387,8 +387,8 @@ db.getUser("okulApp").roles
 db.revokeRolesFromUser("okulApp", [ { role: "dbAdmin", db: "okul" } ])
 db.getUser("okulApp").roles
 // [ { role: 'readWrite', db: 'okul' } ]</pre>
-<div class="ex-res"><b>Sonuç:</b> Yetki eklenip kaldırıldığında kullanıcının rol listesi önceki haline döner. Rol değişikliği genellikle kısa sürede geçerli olur; açık bağlantılar için yeniden bağlanmak en güvenli yoldur.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Geçici yetkiyi kalıcı bırakmak en sık yapılan güvenlik hatalarındandır. Dönem sonu kontrol listesine geri alma adımını ekleyin.</div>
+<div class="ex-res"><b>Sonuç:</b> Yetki eklenip kaldırıldığında kullanıcının rol listesi önceki haline döner. Rol değişikliği kısa sürede etkili olur. Açık bağlantılar için yeniden bağlanmak en güvenli yoldur.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Dikkat: Geçici yetkiyi kalıcı bırakmak en sık yapılan güvenlik hatalarındandır. Dönem sonu kontrol listesine geri alma adımını ekleyin.</div>
 </div>
 <h3>5. TLS/SSL Şifreleme</h3>
 <div class="viz-card">
@@ -448,7 +448,7 @@ net:
     certificateKeyFile: /etc/ssl/mongo.pem
 </pre>
 <div class="ex-card"><h4>Örnek K <span class="ex-lvl">Orta</span> — Python'dan TLS ile bağlanmak</h4>
-<p><b>Soru:</b> Sunucu TLS ile yapılandırılmış ve sertifikanın imzalayıcısı <code>/etc/ssl/ca.pem</code> dosyasındadır. Python istemcisini bu bilgilerle nasıl kurarsınız?</p>
+<p><b>Soru:</b> Sunucu TLS ile yapılandırılmış. Sertifikanın imzalayıcısı <code>/etc/ssl/ca.pem</code> dosyasındadır. Python istemcisini bu bilgilerle nasıl kurarsınız?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li><code>tls=True</code> ile şifreli bağlantı isteyin.</li>
@@ -467,8 +467,8 @@ client = MongoClient(
     tlsCAFile="/etc/ssl/ca.pem",
 )
 print(client.server_info()["version"])</pre>
-<div class="ex-res"><b>Beklenen çıktı:</b> Sunucunun sürüm numarası yazılır (örn. <code>7.0.x</code> biçiminde). Sertifika adı (<code>db.ornek.local</code>) ile sertifikadaki ad uyuşmazsa bağlantı, sertifika doğrulama hatasıyla kesilir.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> <code>tlsAllowInvalidCertificates=True</code> doğrulamayı kapatır; test için kullanılabilir ama üretimde saldırgana kapı açar.</div>
+<div class="ex-res"><b>Beklenen çıktı:</b> Sunucunun sürüm numarası yazılır (örneğin <code>7.0.x</code> biçiminde). Sertifika adı (<code>db.ornek.local</code>) ile sertifikadaki ad eşleşmezse bağlantı, sertifika doğrulama hatasıyla kesilir.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Dikkat: <code>tlsAllowInvalidCertificates=True</code> doğrulamayı kapatır. Test için kullanılabilir, ama üretimde saldırgana kapı açar.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek L <span class="ex-lvl">Kolay</span> — mongosh ile TLS'li ve TLS'siz bağlantı</h4>
@@ -485,19 +485,19 @@ mongosh "mongodb://db.ornek.local:27017/?tls=true&amp;tlsCAFile=/etc/ssl/ca.pem"
 mongosh "mongodb://db.ornek.local:27017/"
 // Bağlantı hatası verir (ayrıntısı sürüme göre değişir)</pre>
 <div class="ex-res"><b>Sonuç:</b> <code>requireTLS</code> açıkken şifresiz istemci bağlanamaz. Bu, trafiğin ağda düz metin olarak okunmasını engeller.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Eski dokümanlarda <code>ssl</code> ve <code>sslMode</code> görebilirsiniz; güncel sürümde <code>tls</code> ve <code>tls.mode</code> kullanılır.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Not: Eski dokümanlarda <code>ssl</code> ve <code>sslMode</code> görebilirsiniz. Güncel sürümde <code>tls</code> ve <code>tls.mode</code> kullanılır.</div>
 </div>
 
-<h3>6. NoSQL Injection</h3>
-SQL injection gibi NoSQL injection da vardır. Kullanıcı girdisini doğrudan sorguya yapıştırmayın!
+<h3>6. NoSQL Enjeksiyonu (NoSQL Injection)</h3>
+SQL enjeksiyonu gibi NoSQL enjeksiyonu da vardır. Kullanıcı girdisini doğrudan sorguya yapıştırmayın!
 <pre>
-# ❌ Kötü: NoSQL injection riski
+# ❌ Kötü: NoSQL enjeksiyon riski
 def login(email, sifre):
     return db.users.find_one({"email": email, "sifre": sifre})
 
-# Eğer JSON gövdesinde email = {"$gt": ""} ve sifre = {"$gt": ""} gönderilirse,
-# her ikisi de "boş metinden büyük" koşuluna dönüşür ve İLK kullanıcı döner (çoğu zaman admin)!
-# Ayrıca parolayı düz metin saklayıp sorguda karşılaştırmak da yanlıştır (bkz. Örnek 2).
+# JSON gövdesinde email ve sifre {"$gt": ""} olarak gelirse, iki koşul da boş olmayan her metinle eşleşir.
+# Sorgu ilk kullanıcıyı döndürür (çoğu zaman admin).
+# Parolayı düz metin saklayıp sorguda karşılaştırmak da yanlıştır (bkz. Örnek 2).
 
 # ✅ İyi: Girdi tipi kontrol edilir, parola hash ile doğrulanır
 import bcrypt
@@ -513,8 +513,8 @@ def login(email, sifre):
 <p><b>Soru:</b> Kullanıcı e-postası ve token ile parola sıfırlanıyor. Saldırgan token olarak <code>{"$ne": null}</code> gönderirse ne olur?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>Kod token'ı tip kontrolü yapmadan sorguya koyar.</li>
-<li><code>$ne: null</code> "alanı boş olmayan herhangi bir kayıt" anlamına gelir.</li>
+<li>Kod, token'ı tip kontrolü yapmadan sorguya koyar.</li>
+<li><code>$ne: null</code>, alanı boş olmayan herhangi bir kayıt anlamına gelir.</li>
 <li>Kurbanın hesabında geçerli bir token varsa sorgu o kaydı döndürür.</li>
 </ol>
 <pre># Kötü
@@ -529,7 +529,7 @@ def token_dogrula(email, token):
         return None                       # dict/list reddedilir
     return db.users.find_one({"email": email, "reset_token": token})</pre>
 <div class="ex-res"><b>Sonuç:</b> Kötü sürümde kullanıcı kaydı döner (kurbanın token'ı bilinmeden). İyi sürümde nesne girdisi <code>None</code> döner.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Token gibi gizli alanları da en az e-posta kadar dikkatle doğrulayın; sadece "dolu mu" kontrolü yeterli değildir.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Dikkat: Token gibi gizli alanları da e-posta kadar dikkatle doğrulayın. Alanın yalnızca dolu olup olmadığını kontrol etmek yeterli değildir.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek N <span class="ex-lvl">Kolay</span> — Arama kutusunda operatör enjeksiyonu</h4>
@@ -537,8 +537,8 @@ def token_dogrula(email, token):
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>Girdi JSON nesnesi olarak sorguya girer.</li>
-<li><code>.*</code> her metinle eşleştiğinden tüm kayıtlar döner.</li>
-<li>Düzeltme: metin tipi zorunlu tutulur ve <code>re.escape</code> ile kaçışlanır.</li>
+<li><code>.*</code> her metinle eşleştiği için tüm kayıtlar döner.</li>
+<li>Düzeltme: Metin tipi zorunlu tutulur ve <code>re.escape</code> ile özel karakterler kaçışlanır.</li>
 </ol>
 <pre>import re
 
@@ -549,24 +549,24 @@ db.users.find({"ad": arama})            # arama = {"$regex": ".*"} -> hepsi
 if not isinstance(arama, str):
     raise ValueError("Arama metin olmalı")
 db.users.find({"ad": {"$regex": re.escape(arama), "$options": "i"}})</pre>
-<div class="ex-res"><b>Beklenen sonuç:</b> Kötü sürümde tüm kullanıcılar listelenir. İyi sürümde "ali" gibi düz metin yalnızca ilgili adları bulur; nesne girdisi <code>ValueError</code> ile reddedilir.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Kullanıcı girdisini operatör değil, değer olarak kullandığınızdan emin olun.</div>
+<div class="ex-res"><b>Beklenen sonuç:</b> Kötü sürümde tüm kullanıcılar listelenir. İyi sürümde "ali" gibi düz metin yalnızca ilgili adları bulur. Nesne girdisi <code>ValueError</code> ile reddedilir.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Dikkat: Kullanıcı girdisini operatör değil, değer olarak kullandığınızdan emin olun.</div>
 </div>
 
 <details style="background:#f8f9fa;border-left:4px solid #2e7d32;padding:12px 16px;margin:14px 0;border-radius:4px;">
   <summary style="font-weight:600;color:#2e7d32;cursor:pointer;">📝 Mini Sorular — Güvenlik</summary>
   <ol style="margin-top:10px;">
-    <li>MongoDB'de auth nasıl etkinleştirilir?
-      <details><summary>İpucu</summary><code>mongod.conf</code>'a <code>authorization: enabled</code> ekle.</details>
+    <li>MongoDB'de kimlik doğrulama nasıl etkinleştirilir?
+      <details><summary>İpucu</summary><code>mongod.conf</code> dosyasına <code>authorization: enabled</code> satırını ekleyin.</details>
     </li>
     <li>Bir veritabanı için sadece okuma yetkisi olan kullanıcı?
       <details><summary>İpucu</summary><code>roles: [{ role: "read", db: "..." }]</code></details>
     </li>
     <li>Süper kullanıcı için hangi rol kullanılır?
-      <details><summary>İpucu</summary><code>root</code> (sadece admin DB'de tanımlanır).</details>
+      <details><summary>İpucu</summary><code>root</code> (yalnızca admin veritabanında tanımlanır).</details>
     </li>
-    <li>NoSQL injection'dan nasıl korunursunuz?
-      <details><summary>İpucu</summary>Tip kontrolü, güvenli driver kullanımı, parameterized queries.</details>
+    <li>NoSQL enjeksiyonundan nasıl korunursunuz?
+      <details><summary>İpucu</summary>Tip kontrolü, güvenli driver kullanımı, parametreli sorgular.</details>
     </li>
     <li>Bir kullanıcıyı nasıl silersiniz?
       <details><summary>İpucu</summary><code>db.dropUser("kullanici_adi")</code></details>
@@ -574,18 +574,18 @@ db.users.find({"ad": {"$regex": re.escape(arama), "$options": "i"}})</pre>
   </ol>
 </details>
 
-<h3>7. Güvenlik Best Practices</h3>
+<h3>7. Güvenlik En İyi Uygulamaları</h3>
 <ol>
-  <li>Asla auth olmadan production'da çalıştırma</li>
-  <li>Güçlü şifreler kullan</li>
-  <li>Her uygulama için ayrı kullanıcı oluştur</li>
-  <li>Minimum yetki prensibi (sadece gerekli yetkileri ver)</li>
-  <li>TLS/SSL ile şifrelenmiş bağlantı kullan</li>
-  <li>Firewall ile sadece güvenilir IP'lere izin ver</li>
-  <li>Düzenli backup al</li>
-  <li>Log'ları takip et</li>
-  <li>MongoDB sürümünü güncel tut</li>
-  <li>Şifreleri environment variable'da sakla, kodda değil</li>
+  <li>Üretim ortamını kimlik doğrulama olmadan çalıştırmayın.</li>
+  <li>Güçlü parolalar kullanın.</li>
+  <li>Her uygulama için ayrı kullanıcı oluşturun.</li>
+  <li>En az ayrıcalık ilkesini uygulayın. Yalnızca gerekli yetkileri verin.</li>
+  <li>TLS ile şifrelenmiş bağlantı kullanın.</li>
+  <li>Güvenlik duvarıyla yalnızca güvenilir IP adreslerine izin verin.</li>
+  <li>Düzenli yedek alın.</li>
+  <li>Günlük kayıtlarını (log) takip edin.</li>
+  <li>MongoDB sürümünü güncel tutun.</li>
+  <li>Parolaları ortam değişkeninde saklayın, kodda saklamayın.</li>
 </ol>
 <div class="ex-card"><h4>Örnek O <span class="ex-lvl">Kolay</span> — Bağlantı dizesini ortam değişkeninden okumak</h4>
 <p><b>Soru:</b> Uygulama <code>MONGO_URI</code> tanımlı değilse hiç bağlanmadan, anlaşılır bir hatayla kapansın.</p>
@@ -604,17 +604,17 @@ if not uri:
 # Kabukta tanımlama (dosyaya yazılmaz):
 # export MONGO_URI='mongodb://okulApp:...@db.ornek.local:27017/okul?authSource=okul'</pre>
 <div class="ex-res"><b>Beklenen çıktı:</b> Değişken yoksa program "MONGO_URI tanımlı değil" yazıp hata koduyla kapanır. Değişken tanımlıysa bağlantı kurulmaya devam eder.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> <code>.env</code> dosyası kullanıyorsanız bu dosyayı sürüm kontrolüne (git) eklemeyin.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Dikkat: <code>.env</code> dosyası kullanıyorsanız bu dosyayı sürüm kontrolüne (git) eklemeyin.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek P <span class="ex-lvl">Orta</span> — Güvenilir IP'lere port izni</h4>
 <p><b>Soru:</b> Sunucunun 27017 portu yalnızca <code>10.0.0.0/24</code> ağındaki uygulama sunucularına açık olsun. Linux'ta <code>ufw</code> ile nasıl yapılır?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>Önce SSH erişimini açın; aksi halde kendinizi dışarıda bırakabilirsiniz.</li>
+<li>Önce SSH erişimini açın. Aksi halde kendinizi dışarıda bırakabilirsiniz.</li>
 <li>Varsayılan gelen trafiği kapatın.</li>
 <li>Yalnızca belirtilen ağa 27017/tcp izni verin.</li>
-<li>Güvenlik duvarını etkinleştirin (kurallar bundan önce uygulanmaz).</li>
+<li>Güvenlik duvarını etkinleştirin. Kurallar bundan önce uygulanmaz.</li>
 </ol>
 <pre>sudo ufw allow OpenSSH
 sudo ufw default deny incoming
@@ -622,7 +622,7 @@ sudo ufw allow from 10.0.0.0/24 to any port 27017 proto tcp
 sudo ufw enable
 sudo ufw status numbered</pre>
 <div class="ex-res"><b>Beklenen sonuç:</b> <code>10.0.0.15</code> gibi bir adresten gelen bağlantı kabul edilir. <code>203.0.113.5</code> gibi dış bir adresten gelen bağlantı düşürülür (zaman aşımı görülür).</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Güvenlik duvarı kuralı ile <code>bindIp</code> ayarı birlikte kullanılmalıdır; biri tek başına yeterli değildir.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Dikkat: Güvenlik duvarı kuralı ile <code>bindIp</code> ayarı birlikte kullanılmalıdır. Biri tek başına yeterli değildir.</div>
 </div>
 
 <h3>Sorular</h3>
@@ -630,25 +630,25 @@ sudo ufw status numbered</pre>
   <li><b>Admin Oluştur:</b> Bir admin kullanıcı oluşturun.
     <details><summary>İpucu</summary><code>db.createUser({ user, pwd, roles: [...] })</code></details>
   </li>
-  <li><b>Read-Only Kullanıcı:</b> Sadece "raporlar" DB'sinde okuma yetkili kullanıcı oluşturun.
+  <li><b>Yalnızca Okuma Kullanıcısı:</b> Yalnızca "raporlar" veritabanında okuma yetkisi olan bir kullanıcı oluşturun.
     <details><summary>İpucu</summary><code>roles: [{ role: "read", db: "raporlar" }]</code></details>
   </li>
-  <li><b>Custom Role:</b> Sadece "ogrenciler" koleksiyonunu okuyabilen bir rol tanımlayın.
+  <li><b>Özel Rol:</b> Yalnızca "ogrenciler" koleksiyonunu okuyabilen bir rol tanımlayın.
     <details><summary>İpucu</summary><code>db.createRole({ role: ..., privileges: [...] })</code></details>
   </li>
-  <li><b>Kullanıcı Listesi:</b> Tüm kullanıcıları listeleyen komut.
+  <li><b>Kullanıcı Listesi:</b> Tüm kullanıcıları listeleyen komutu yazın.
     <details><summary>İpucu</summary><code>db.getUsers()</code></details>
   </li>
-  <li><b>Auth Bağlantı:</b> Python'dan auth ile bağlanın.
+  <li><b>Kimlik Doğrulamalı Bağlantı:</b> Python'dan kimlik doğrulamalı bağlantı kurun.
     <details><summary>İpucu</summary><code>MongoClient("mongodb://user:pass@host:27017/db")</code></details>
   </li>
-  <li><b>Injection:</b> NoSQL injection'a açık bir kodu güvenli hale getirin.
-    <details><summary>İpucu</summary>Tip kontrolü ekle: <code>isinstance(input, str)</code></details>
+  <li><b>Enjeksiyon:</b> NoSQL enjeksiyonuna açık bir kodu güvenli hale getirin.
+    <details><summary>İpucu</summary>Tip kontrolü ekleyin: <code>isinstance(input, str)</code></details>
   </li>
-  <li><b>Şifre Değiştir:</b> Bir kullanıcının şifresini güncelleyin.
+  <li><b>Parola Değiştirme:</b> Bir kullanıcının parolasını güncelleyin.
     <details><summary>İpucu</summary><code>db.updateUser("user", { pwd: "yeni" })</code></details>
   </li>
-  <li><b>Backup:</b> mongodump ile backup alın.
+  <li><b>Yedekleme:</b> mongodump ile yedek alın.
     <details><summary>İpucu</summary><code>mongodump --uri="mongodb://..." --out=/backup/</code></details>
   </li>
 </ol>
@@ -658,51 +658,51 @@ sudo ufw status numbered</pre>
 <h2>✍️ Çözümlü Örnekler</h2>
 
 <div class="ex-card"><h4>Örnek 1 <span class="ex-lvl">Kolay</span> — En az ayrıcalıkla rol seçimi</h4>
-<p><b>Soru:</b> Aşağıdaki hesaplara hangi yerleşik rolü verirsiniz? (a) <code>raporlar</code> DB'sinden grafik çizen BI aracı, (b) <code>okul</code> DB'sine yazan web uygulaması, (c) <code>okul</code>'da indeks oluşturan ama veri okumaması gereken DBA, (d) tüm sunucunun yedeğini alan betik.</p>
+<p><b>Soru:</b> Aşağıdaki hesaplara hangi yerleşik rolü verirsiniz? (a) <code>raporlar</code> veritabanından grafik çizen BI aracı, (b) <code>okul</code> veritabanına yazan web uygulaması, (c) <code>okul</code> veritabanında indeks oluşturan ama veri okumaması gereken DBA, (d) tüm sunucunun yedeğini alan betik.</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>Her hesap için "minimum hangi işlem gerekli?" sorusunu sorun ve yalnızca o DB ile sınırlayın.</li>
-<li>(a) Yalnızca okuma → <code>{role: "read", db: "raporlar"}</code>.</li>
-<li>(b) Okuma + yazma, tek DB → <code>{role: "readWrite", db: "okul"}</code>.</li>
-<li>(c) İndeks/istatistik yönetimi → <code>{role: "dbAdmin", db: "okul"}</code> (dbAdmin kullanıcı verisini okuyamaz).</li>
-<li>(d) Yedekleme için özel rol → <code>{role: "backup", db: "admin"}</code>.</li>
+<li>Her hesap için "minimum hangi işlem gerekli?" sorusunu sorun. Yetkiyi yalnızca o veritabanıyla sınırlayın.</li>
+<li>(a) Yalnızca okuma: <code>{role: "read", db: "raporlar"}</code>.</li>
+<li>(b) Okuma ve yazma, tek veritabanı: <code>{role: "readWrite", db: "okul"}</code>.</li>
+<li>(c) İndeks ve istatistik yönetimi: <code>{role: "dbAdmin", db: "okul"}</code>. dbAdmin kullanıcı verisini okuyamaz.</li>
+<li>(d) Yedekleme için yerleşik <code>backup</code> rolü: <code>{role: "backup", db: "admin"}</code>.</li>
 </ol>
 <div class="ex-res"><b>Sonuç:</b> (a) read, (b) readWrite, (c) dbAdmin, (d) backup. Hiçbirine <code>root</code> verilmez.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> "Çalışsın da" diye uygulamaya <code>root</code> vermek, uygulamadaki tek bir açığın tüm sunucuyu ele geçirmeye dönüşmesi demektir.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Dikkat: "Çalışsın da" diye uygulamaya <code>root</code> vermek, uygulamadaki tek bir açığın tüm sunucuyu ele geçirmesine yol açar.</div>
 </div>
 
-<div class="ex-card"><h4>Örnek 2 <span class="ex-lvl">Orta</span> — NoSQL injection'ı adım adım görmek</h4>
-<p><b>Soru:</b> <code>users</code>'ta iki kayıt var: admin@x.com ve ali@x.com. Saldırgan login formuna JSON olarak <code>{"email": {"$gt": ""}, "sifre": {"$gt": ""}}</code> gönderiyor. Güvensiz <code>login</code> ne döndürür?</p>
+<div class="ex-card"><h4>Örnek 2 <span class="ex-lvl">Orta</span> — NoSQL enjeksiyonunu adım adım görmek</h4>
+<p><b>Soru:</b> <code>users</code> koleksiyonunda iki kayıt var: admin@x.com ve ali@x.com. Saldırgan login formuna JSON olarak <code>{"email": {"$gt": ""}, "sifre": {"$gt": ""}}</code> gönderiyor. Güvensiz <code>login</code> ne döndürür?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>Kod girdiyi olduğu gibi sorguya koyar: <code>find_one({"email": {"$gt": ""}, "sifre": {"$gt": ""}})</code>.</li>
-<li>Her boş olmayan metin <code>""</code>'den büyüktür → <b>tüm</b> kullanıcılar eşleşir.</li>
-<li><code>find_one</code> ilkini döndürür → admin@x.com. Saldırgan parola bilmeden admin olarak giriş yapar.</li>
-<li>Benzer saldırı: <code>{"email": "admin@x.com", "sifre": {"$ne": "x"}}</code> → yine admin döner.</li>
+<li>Her boş olmayan metin <code>""</code> değerinden büyüktür. Bu nedenle <b>tüm</b> kullanıcılar eşleşir.</li>
+<li><code>find_one</code> ilk kullanıcıyı döndürür: admin@x.com. Saldırgan parolayı bilmeden admin olarak giriş yapar.</li>
+<li>Benzer saldırı: <code>{"email": "admin@x.com", "sifre": {"$ne": "x"}}</code> de yine admin döndürür.</li>
 </ol>
-<div class="ex-res"><b>Sonuç:</b> İlk kullanıcı (admin) döner (mongomock ile her iki saldırı da doğrulandı). Çözüm: tip kontrolü (<code>isinstance(..., str)</code>) + parolayı sorguda değil, <code>bcrypt.checkpw</code> ile karşılaştırmak.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> URL parametreleri (<code>?email=...</code>) genelde metin gelir, ama JSON gövdesi ve bazı çatılar (<code>email[$gt]=</code> biçimi) nesne üretebilir. Dışarıdan gelen her veriyi tip ve şema açısından doğrulayın.</div>
+<div class="ex-res"><b>Sonuç:</b> İlk kullanıcı (admin) döner. Bu iki saldırı da mongomock ile doğrulandı. Çözüm: tip kontrolü (<code>isinstance(..., str)</code>) ve parolayı sorguda değil, <code>bcrypt.checkpw</code> ile karşılaştırmak.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Dikkat: URL parametreleri (<code>?email=...</code>) metin olarak gelir. JSON gövdesi ve bazı çatılar (<code>email[$gt]=</code> biçimi) ise nesne üretebilir. Dışarıdan gelen her veriyi tip ve şema açısından doğrulayın.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek 3 <span class="ex-lvl">Orta</span> — Parola gücünü hesaplama</h4>
-<p><b>Soru:</b> (a) 8 küçük harften (26 harf) oluşan parola ile (b) büyük/küçük harf + rakamdan (62 karakter) oluşan 12 karakterli parolanın olası kombinasyon sayısını ve bit cinsinden gücünü (entropi) karşılaştırın.</p>
+<p><b>Soru:</b> (a) 8 küçük harften (26 harf) oluşan parola ile (b) büyük/küçük harf ve rakamdan (62 karakter) oluşan 12 karakterli parolanın olası kombinasyon sayısını ve bit cinsinden gücünü (entropi) karşılaştırın.</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>(a) 26<sup>8</sup> = 208 827 064 576 ≈ 2,1 × 10<sup>11</sup>; log<sub>2</sub> = 8 × log<sub>2</sub>26 ≈ 8 × 4,70 = <b>37,6 bit</b>.</li>
-<li>(b) 62<sup>12</sup> ≈ 3,23 × 10<sup>21</sup>; log<sub>2</sub> = 12 × log<sub>2</sub>62 ≈ 12 × 5,954 = <b>71,5 bit</b>.</li>
-<li>Saniyede 10<sup>10</sup> deneme yapan bir saldırgan: (a) ≈ 21 saniye; (b) ≈ 3,2 × 10<sup>11</sup> s ≈ 10 000 yıl.</li>
+<li>(a) 26<sup>8</sup> = 208 827 064 576 ≈ 2,1 × 10<sup>11</sup>. log<sub>2</sub> = 8 × log<sub>2</sub>26 ≈ 8 × 4,70 = <b>37,6 bit</b>.</li>
+<li>(b) 62<sup>12</sup> ≈ 3,23 × 10<sup>21</sup>. log<sub>2</sub> = 12 × log<sub>2</sub>62 ≈ 12 × 5,954 = <b>71,5 bit</b>.</li>
+<li>Saniyede 10<sup>10</sup> deneme yapan bir saldırgan için: (a) ≈ 21 saniye sürer. (b) ≈ 3,2 × 10<sup>11</sup> saniye, yani yaklaşık 10 000 yıl sürer.</li>
 </ol>
-<div class="ex-res"><b>Sonuç:</b> 37,6 bit'e karşı 71,5 bit; (b) yaklaşık 2<sup>33,9</sup> ≈ 1,5 × 10<sup>10</sup> kat daha zor.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Uzunluk, karakter çeşitliliğinden daha etkilidir. Uygulama kullanıcılarının parolaları da veritabanında asla düz metin değil, bcrypt gibi yavaş bir hash ile saklanmalıdır.</div>
+<div class="ex-res"><b>Sonuç:</b> 37,6 bit'e karşı 71,5 bit. (b), yaklaşık 2<sup>33,9</sup> ≈ 1,6 × 10<sup>10</sup> kat daha zordur.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Dikkat: Uzunluk, karakter çeşitliliğinden daha etkilidir. Kullanıcı parolaları veritabanında düz metin olarak saklanmaz. bcrypt gibi yavaş bir hash ile saklanmak zorunludur.</div>
 </div>
 
-<div class="ex-card"><h4>Örnek 4 <span class="ex-lvl">Orta</span> — Özel rol: sadece okuma + ekleme</h4>
-<p><b>Soru:</b> Bir anket uygulaması <code>anket.cevaplar</code> koleksiyonuna yalnızca kayıt eklemeli ve okumalı; güncelleme ve silme yapamamalı. Rolü ve kullanıcıyı tanımlayın.</p>
+<div class="ex-card"><h4>Örnek 4 <span class="ex-lvl">Orta</span> — Özel rol: yalnızca okuma ve ekleme</h4>
+<p><b>Soru:</b> Bir anket uygulaması <code>anket.cevaplar</code> koleksiyonuna yalnızca kayıt eklemeli ve okumalıdır. Güncelleme ve silme yapamamalıdır. Rolü ve kullanıcıyı tanımlayın.</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
 <li>Kaynak (resource): <code>{db: "anket", collection: "cevaplar"}</code>.</li>
-<li>Eylemler (actions): <code>"find"</code> ve <code>"insert"</code> (<code>"update"</code>, <code>"remove"</code> yok).</li>
-<li>Rolü oluşturup kullanıcıya atayın.</li>
+<li>Eylemler (actions): <code>"find"</code> ve <code>"insert"</code>. <code>"update"</code> ve <code>"remove"</code> eklenmez.</li>
+<li>Rolü oluşturun ve kullanıcıya atayın.</li>
 </ol>
 <pre>use anket
 db.createRole({
@@ -713,17 +713,17 @@ db.createRole({
 })
 db.createUser({ user: "anketApp", pwd: passwordPrompt(),
                 roles: [{ role: "cevapEkleyici", db: "anket" }] })</pre>
-<div class="ex-res"><b>Sonuç:</b> <code>anketApp</code> ile <code>insertOne</code>/<code>find</code> çalışır; <code>updateOne</code>/<code>deleteOne</code> "not authorized" hatası verir.</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Rol hangi DB'de oluşturulduysa kullanıcıya atarken <code>db</code> alanına o DB yazılmalıdır.</div>
+<div class="ex-res"><b>Sonuç:</b> <code>anketApp</code> ile <code>insertOne</code> ve <code>find</code> çalışır. <code>updateOne</code> ve <code>deleteOne</code> "not authorized" hatası verir.</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Dikkat: Rol hangi veritabanında oluşturulduysa, kullanıcıya atarken <code>db</code> alanına o veritabanını yazın.</div>
 </div>
 
 <div class="ex-card"><h4>Örnek 5 <span class="ex-lvl">Zor</span> — Parolada özel karakter ve bağlantı dizesi</h4>
 <p><b>Soru:</b> Parola <code>p@ss:w/rd#1</code>. <code>mongodb://okulApp:p@ss:w/rd#1@localhost:27017/okul</code> neden çalışmaz? Doğru dize nasıl üretilir?</p>
 <p><b>Çözüm (adım adım):</b></p>
 <ol>
-<li>URI'de <code>@ : / #</code> özel anlam taşır; sürücü kullanıcı/parola/sunucu sınırını yanlış ayırır.</li>
+<li>URI içinde <code>@ : / #</code> özel anlam taşır. Sürücü kullanıcı, parola ve sunucu sınırını yanlış ayırır.</li>
 <li>Parola <b>URL kodlaması</b> (percent-encoding) ile kaçışlanmalıdır: @ → %40, : → %3A, / → %2F, # → %23.</li>
-<li>Python'da <code>urllib.parse.quote_plus</code> bunu yapar; parola ortam değişkeninden okunur.</li>
+<li>Python'da <code>urllib.parse.quote_plus</code> bu kodlamayı yapar. Parola ortam değişkeninden okunur.</li>
 </ol>
 <pre>import os
 from urllib.parse import quote_plus
@@ -733,11 +733,11 @@ parola = os.environ["MONGO_PASS"]                  # "p@ss:w/rd#1"
 uri = f"mongodb://okulApp:{quote_plus(parola)}@localhost:27017/okul?authSource=okul"
 # → mongodb://okulApp:p%40ss%3Aw%2Frd%231@localhost:27017/okul?authSource=okul
 client = MongoClient(uri)</pre>
-<div class="ex-res"><b>Sonuç:</b> Kodlanmış parola <code>p%40ss%3Aw%2Frd%231</code> (Python ile doğrulandı).</div>
-<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Alternatif: <code>MongoClient("mongodb://localhost:27017", username="okulApp", password=parola, authSource="okul")</code> — parametreyle verince kodlama gerekmez.</div>
+<div class="ex-res"><b>Sonuç:</b> Kodlanmış parola <code>p%40ss%3Aw%2Frd%231</code> olur (Python ile doğrulandı).</div>
+<div class="ex-tip"><b>Sık yapılan hata / ipucu:</b> Not: Alternatif olarak <code>MongoClient("mongodb://localhost:27017", username="okulApp", password=parola, authSource="okul")</code> kullanabilirsiniz. Parola parametre olarak verildiğinde kodlama gerekmez.</div>
 </div>
 
-<div class="study-box"><b>📌 Özet:</b> Kimlik doğrulamayı aç (<code>security.authorization: enabled</code>), kullanıcıları SCRAM ile doğrula, rolleri en az ayrıcalıkla ver (read, readWrite, dbAdmin, özel roller), ağı kısıtla (bindIp, firewall), TLS kullan, parolaları koda yazma. Uygulama tarafında girdi tipini kontrol ederek NoSQL injection'ı önle, kullanıcı parolalarını bcrypt ile sakla.</div>
+<div class="study-box"><b>📌 Özet:</b> Kimlik doğrulamayı açın (<code>security.authorization: enabled</code>). Kullanıcıları SCRAM ile doğrulayın. Rolleri en az ayrıcalıkla verin (read, readWrite, dbAdmin, özel roller). Ağı kısıtlayın (bindIp, güvenlik duvarı). TLS kullanın. Parolaları koda yazmayın. Uygulama tarafında girdi tipini kontrol ederek NoSQL enjeksiyonunu önleyin. Kullanıcı parolalarını bcrypt ile saklayın.</div>
 </section>
 
 <div class="lesson-nav"><a href="/blog/mongoDB/data9/index.html">← 9. Performans Optimizasyonu</a><a href="/blog/mongoDB/index.html">🏠 MongoDB Ders Ana Sayfası</a><a href="/blog/mongoDB/data11/index.html">11. Gerçek Zamanlı Proje →</a></div>
